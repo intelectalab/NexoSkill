@@ -2,20 +2,22 @@
 
 **Una sola entrega con todo el alcance. No hay fases, MVP ni versión reducida.**
 
-Los paquetes `P01`–`P43` no son etapas de lanzamiento. Indican qué depende de qué, para que varias personas avancen a la vez sin bloquearse. El producto sale cuando todos están terminados.
+Los paquetes `P01`–`P54` no son etapas de lanzamiento. Indican qué depende de qué, para que varias personas avancen a la vez sin bloquearse. El producto sale cuando todos están terminados.
 
 ## 1. Orden de dependencias
 
 ```text
-P01 → P02 → P03 → P04
+P01 → P02 → P03 → P48 → P04
               └→ P05 → P06 → P07
                          └→ P10 ─┬→ P11   P13   P14
                                  ├→ P15   P16   P18   P19
                                  └→ P17
-        P12 (después de P03 y P05)       P08, P09 (después de P06)
+        P49 (después de P48)             P50 (después de P48)             P51 (después de P50)
+        P52 (después de P48)             P53 (después de P03)             P54 (después de P48 y P50)
+        P12 (después de P05 y P50)       P08, P09 (después de P06)
         P20 (después de P12 y P16)       P21 (desde P01, todo el proyecto)       P22 (cierra, después de todos)
         P23 (después de P10)             P24 (después de P04 y P17)
-        P25 (después de P04)             P26 (después de P07 y P16)
+        P25 (después de P04, P49, P51, P52, P53 y P54)             P26 (después de P07 y P16)
         P27 (después de P08 y P15)       P28 (después de P06 y P21)
         P29 (después de P06 y P25)       P30 (después de P20 y P25)
         P31 (después de P08 y P29)       P32 (después de P12, P17 y P29)
@@ -33,10 +35,10 @@ P01 → P02 → P03 → P04
 
 | Frente | Paquetes | Perfil |
 |---|---|---|
-| **A · Núcleo** | P01 P02 P03 P04 P05 P10 P23 | Backend sénior |
-| **B · Actividades y campus** | P06 P07 P08 P09 P28 P29 P31 P33 P34 P35 P36 P38 P41 P43 P45 | Full stack |
+| **A · Núcleo** | P01 P02 P03 P48 P04 P05 P10 P23 | Backend sénior |
+| **B · Actividades y campus** | P06 P07 P08 P09 P28 P29 P31 P33 P34 P35 P36 P38 P41 P43 P45 P49 P52 | Full stack |
 | **C · Experiencia del alumno** | P11 P13 P14 P21 P39 P42 P44 | Frontend |
-| **D · Negocio e integraciones** | P12 P16 P17 P19 P20 P24 P25 P26 P30 P32 P46 | Backend |
+| **D · Negocio e integraciones** | P12 P16 P17 P19 P20 P24 P25 P26 P30 P32 P46 P50 P51 P53 P54 | Backend |
 | **E · IA y datos** | P15 P18 P27 P37 P40 | Backend con experiencia en IA |
 | **F · Plataforma** | P47 | Backend con experiencia en infraestructura |
 | **Transversal** | P22, revisión y pruebas | QA / DevOps |
@@ -55,21 +57,21 @@ P01 → P02 → P03 → P04
 
 ## 3. Paquetes
 
-### P01 · Base reutilizada
-Copia de `cursos.intelectalab`, nombre y marca propios, PHP 8.4, Redis, Horizon, Reverb, `/services/math-evaluator`, CI. `docs/11` §4.
-- **Acepta:** sus 91 archivos de prueba pasan **antes** de cambiar nada (si alguno ya fallaba, se anota); un comando levanta todo; cada módulo copiado tiene su `ORIGEN.md`.
+### P01 · Proyecto nuevo
+Repositorio vacío con Laravel 12 y PHP 8.4, React 19 con TypeScript estricto, Redis, Horizon, Reverb, `/services/math-evaluator`, estructura de módulos de `docs/02` §1, Docker para desarrollo y CI. `docs/11` §3.
+- **Acepta:** un comando levanta todo en una máquina limpia; CI corre formato, tipos y pruebas; una prueba de arquitectura falla si un módulo usa a otro sin pasar por `Application/Contracts` o eventos; hay una pantalla de inicio que comprueba base, Redis, colas y evaluador.
 
 ### P02 · Base de datos y aislamiento
-Roles `nexo_owner`, `nexo_app` y `nexo_platform`; migraciones reutilizadas; SQL de este kit; `TenantContext` ampliado; middleware `setActor`; outbox y guardia.
-- **Acepta:** `database/ejecutar.sh` en verde; la app se niega a arrancar con un rol privilegiado; las pruebas reutilizadas pasan conectadas como `nexo_app`; la guardia falla si se agrega una tabla sin plantilla.
+Roles `nexo_owner`, `nexo_app` y `nexo_platform`; una migración por cada archivo de `database/sql`; `TenantContext`; middleware `ResolveTenant` y `SetActor`; outbox y guardia.
+- **Acepta:** `database/ejecutar.sh` en verde sobre una base vacía; las migraciones dejan el mismo esquema que ese script; la app se niega a arrancar con un rol privilegiado; las pruebas corren como `nexo_app`; la guardia falla si se agrega una tabla sin plantilla; el contexto de una petición no pasa a la siguiente.
 
-### P03 · Personas, apoderados y consentimientos
-Sobre `Identity`: ingreso con código escolar, perfil de aprendizaje, apoderados, consentimientos, exportación y baja de datos.
-- **Acepta:** un menor de 14 sin autorización no activa su cuenta; un alumno sin correo entra con su código; 6 intentos fallidos bloquean temporalmente.
-- **Tablas:** `learner_profiles` `guardian_links` `consents`
+### P03 · Identidad, personas, apoderados y consentimientos
+Módulos `Identity` y `Audit`: ingreso por correo y por código escolar, segundo factor, recuperación de contraseña, invitaciones, roles y permisos con `PermissionCatalog`, auditoría. Además perfil de aprendizaje, apoderados, consentimientos, exportación y baja de datos.
+- **Acepta:** un menor de 14 sin autorización no activa su cuenta; un alumno sin correo entra con su código; 6 intentos fallidos bloquean temporalmente; recuperar la contraseña responde igual exista o no el correo; el enlace vale una vez y vence; un docente no se da un rol; ninguna respuesta lleva un hash.
+- **Tablas:** `users` `user_credentials` `auth_tokens` `roles` `permissions` `role_permissions` `user_roles` `audit_events` `learner_profiles` `guardian_links` `consents`
 
 ### P04 · Sedes y ediciones
-Grupos con fecha y cupo sobre `Courses` y `Enrollments`. Lista de espera e importación de alumnos.
+Grupos con fecha y cupo sobre los cursos y matrículas de P48. Lista de espera e importación de alumnos.
 - **Acepta:** 1,000 alumnos importados en menos de 2 minutos con informe por fila; el cupo no se supera con 20 matrículas simultáneas; un docente solo ve sus ediciones.
 - **Tablas:** `campuses` `course_editions`, y `enrollments.edition_id`
 
@@ -107,7 +109,7 @@ Ruta propia, dominio, Misión de Hoy, semáforo, errores, flashcards, manos libr
 - **Tablas:** `student_learning_paths` `student_path_items` `skill_mastery` `video_progress` `error_notebook_entries` `student_flashcards` `daily_activity` `calendar_feeds`
 
 ### P12 · Planes y derechos
-`EntitlementService`, planes del alumno y de la institución, límites, Culqi como pasarela y pedidos de planes y bancos. Lo demás (cuotas, cupones, comprobantes) ya existe.
+`EntitlementService`, planes del alumno y de la institución, límites, Culqi como pasarela y pedidos de planes y bancos. Los pedidos, cupones y cuotas son de P50; los comprobantes, de P51.
 - **Acepta:** 10 peticiones simultáneas no superan 15 preguntas; webhook triple sin efecto doble; monto alterado rechazado; un pedido de una institución no vende un plan de otra.
 - **Tablas:** `plan_entitlements` `plan_cost_categories` `learner_plans` `student_subscriptions` `access_grants`
 
@@ -165,12 +167,10 @@ Módulos por tipo de institución, clases externas, asistencia, preferencias y c
 - **Acepta:** un módulo apagado no responde por la API; quien no está matriculado no obtiene el enlace de la clase; un enlace que no es `https` se rechaza; ningún aviso sale entre 20:00 y 08:00.
 - **Tablas:** `class_sessions` `class_session_joins` `notification_preferences`
 
-### P25 · Módulos comerciales reutilizados
-Poner en marcha `Sales`, `Invoicing`, `Certificates`, `Crm`, `B2b`, `Reports`, `Support`, `Claims` y `Cms` con la marca y los interruptores de NexoSkill. Retirar los cuestionarios viejos de `Academic`.
-Se construye aquí lo que Capacita360 aún no tiene: carrito, bloqueo por cuota vencida y resumen de boletas ante SUNAT. Culqi va en P12.
-**Tareas:** escala de calificación, varios archivos, plazo con hora y descuento por atraso sobre el módulo existente (`docs/17`).
+### P25 · Integración comercial y académica
+Une lo que construyen P49 a P54: interruptores de módulo por institución aplicados en un middleware, emisión del certificado al aprobar una evaluación y bloqueo por cuota vencida.
 **Venta en cuotas** (17/12/2026): un curso o paquete se vende en cuotas; cada una abre lo publicado hasta su fecha. Al vencer sin pagar, la política la fija la institución entre `KEEP_OPENED` (por omisión: conserva lo abierto y el avance, retiene lo nuevo), `CLOSE_COURSE` y `NO_CUT`. En jardines y colegios solo se admite `NO_CUT`.
-- **Acepta:** criterio 26; criterio 21; criterio 60; sus pruebas pasan; un certificado se emite al aprobar una evaluación de NexoSkill; un bloqueo por cuota no interrumpe un examen en curso; con `KEEP_OPENED`, vencer una cuota no borra ni oculta nada de lo ya abierto ni ningún avance, y pagar con atraso abre lo retenido sin pérdida.
+- **Acepta:** criterio 26; criterio 21; criterio 60; un certificado se emite al aprobar una evaluación de NexoSkill; un bloqueo por cuota no interrumpe un examen en curso; con `KEEP_OPENED`, vencer una cuota no borra ni oculta nada de lo ya abierto ni ningún avance, y pagar con atraso abre lo retenido sin pérdida.
 - **Tablas:** `task_submission_files`
 
 ### P26 · Moodle: registro y plugin
@@ -190,7 +190,7 @@ Cuatro estilos base, marca encima y los juegos de 3 a 11 años. `docs/14`.
 
 ### P29 · Campus virtual
 Sobre `Courses`, `Academic`, `Enrollments`, `Certificates` y `Reports`: contenido por secciones con índice, modo edición, condiciones, finalización, foros, libro de notas con historial, pesos por evaluación o por grupos, inscripción por grupo y con clave, diseñador de insignias y reportes de avance. `docs/18`.
-- **Acepta:** criterios 27, 28 y 32; las 12 pruebas de `docs/18` §10; las condiciones viajan en la versión publicada del curso; las pruebas de los módulos reutilizados siguen pasando.
+- **Acepta:** criterios 27, 28 y 32; las 12 pruebas de `docs/18` §10; las condiciones viajan en la versión publicada del curso.
 - **Tablas:** `course_item_rules` `course_item_prerequisites` `course_enroll_keys` `course_groups` `forum_topics` `forum_posts` `forum_likes` `gradebook_overrides` `grade_groups`
 
 ### P30 · Web de ventas, blog y prueba gratis
@@ -206,9 +206,9 @@ Adaptadores de YouTube, Vimeo, Bunny y archivo con sus bibliotecas oficiales; ed
 ### P32 · Panel y administración
 - Menú lateral desde una sola lista, con permiso y módulo por entrada; encogido, celular y contadores.
 - Panel por rol sobre `AcademyDashboard` y `PlatformDashboard`; tarjetas, periodo, personalización y tabla de cada gráfico.
-- Ampliar `PendingSummary`. Buscador `GET /search` y «+ Crear».
+- `PendingSummary`, que reúne los pendientes de `docs/21` §4. Buscador `GET /search` y «+ Crear».
 - Calendario único, anuncios de la institución, notas internas, aviso de pago, áreas y cumplimiento, sedes, novedades y cupones de planes.
-- Pantallas de los módulos reutilizados con el mismo componente de lista.
+- Pantallas de P48 a P54 con el mismo componente de lista.
 - **Acepta:** criterios 33 y 34; las 9 pruebas de `docs/21` §10.
 - **Tablas:** las de `database/sql/17_panel_gestion.sql`
 
@@ -346,7 +346,49 @@ Cinco piezas sueltas que ninguna plataforma e-learning puede no tener y que nadi
 - **Tablas:** `email_templates` `email_suppressions` `automation_rules` `automation_runs` `user_sessions`
 - Depende de P01 y P17.
 
+### P48 · Archivos, cursos y matrículas
+Módulos `Files`, `Courses` y `Enrollments`: subida con antivirus y enlace firmado, curso con secciones, recursos y actividades, borrador y versión publicada, docentes del curso, matrícula manual, por lista y por grupo, avance del alumno y anuncios del curso. `docs/18` §1 a §3.
+- **Acepta:** el alumno solo recibe la versión publicada; un archivo sin revisar o infectado no se entrega; el enlace de un archivo vence y no sirve a otra persona; matricular dos veces no duplica; un docente solo edita sus cursos; un alumno no se matricula escribiendo en la API.
+- **Tablas base:** `files` `courses` `course_teachers` `course_sections` `course_resources` `course_activities` `groups` `group_members` `enrollments`. **Por diseñar:** `course_versions` `enrollment_progress` `course_announcements`
+- Depende de P03.
+
+### P49 · Tareas, encuestas y SCORM
+Módulo `Academic`. Tareas con varios archivos, plazo con hora, descuento por atraso, devolución con comentario y nota con `GradingScale` (`docs/17`); encuestas; reproductor de SCORM 1.2 y 2004 servido desde otro dominio (`docs/18` §9).
+- **Acepta:** las pruebas de `docs/17` §8; una entrega calificada ya no la cambia el alumno; un paquete SCORM con `..` en una ruta se rechaza; un paquete no puede leer la sesión de quien lo abre; el avance se retoma donde quedó.
+- **Tablas base:** `tasks` `task_submissions` `task_submission_files` `grade_scales`. **Por diseñar:** encuestas y sus respuestas, paquetes e intentos SCORM
+- Depende de P48.
+
+### P50 · Ventas, cupones y cuotas
+Módulos `Sales` y `Promotions`: catálogo, carrito, pedidos, pagos, devoluciones, cupones, paquetes, cuotas y venta asistida. Interfaz `OnlineGateway`; Culqi se conecta en P12. `docs/02` §8 y `docs/21` §5.
+- **Acepta:** un pedido se paga solo con un cargo confirmado; el mismo aviso de la pasarela tres veces tiene un solo efecto; dos compras simultáneas no pasan el límite de un cupón; los céntimos de una venta en cuotas van en la última; devolver quita el acceso sin borrar el historial; un docente no ve ningún monto.
+- **Tablas base:** `orders` `order_items` `payment_reports`. **Por diseñar:** pagos, devoluciones, cupones, paquetes y cuotas
+- Depende de P48.
+
+### P51 · Comprobantes electrónicos
+Módulo `Invoicing`: boletas, facturas, notas de crédito, resumen diario de boletas y reenvío a SUNAT, desde la bandeja de salida.
+- **Acepta:** una venta emite un solo comprobante aunque el envío se repita; anular una venta emite su nota de crédito; con SUNAT caído la venta no se detiene y el envío se reintenta; la serie y el número no se saltan ni se repiten con 20 ventas simultáneas.
+- **Por diseñar:** comprobantes, series, resúmenes y respuestas de SUNAT. **Decisión pendiente:** emisión directa o por un proveedor autorizado
+- Depende de P50.
+
+### P52 · Certificados, horarios y asistencia
+Módulos `Certificates` y `Schedules`: plantilla, código, página pública de verificación y anulación con motivo; horarios, cruces de docente y aula, días no disponibles y asistencia (presente, tarde, falta, justificada).
+- **Acepta:** un curso terminado emite un solo certificado; uno anulado se encuentra y dice que está anulado; la verificación no muestra datos que el certificado no tenga; dos clases del mismo docente a la misma hora se avisan antes de guardar.
+- **Por diseñar:** certificados, plantillas, horarios y asistencia
+- Depende de P48.
+
+### P53 · CRM, soporte, reclamos y páginas
+Módulos `Crm`, `B2b`, `Support`, `Claims` y `Cms`: prospectos, empresas, contactos y oportunidades; tickets; Libro de Reclamaciones con los datos que exige la norma; páginas, medios y SEO. `docs/19`.
+- **Acepta:** un prospecto sin consentimiento no se crea; un docente no ve prospectos; un reclamo recibe número, constancia y fecha límite de respuesta; el HTML de una página se filtra al guardar y al mostrar.
+- **Tablas base:** `leads`. **Por diseñar:** las demás
+- Depende de P03.
+
+### P54 · Reportes, planes y administración de la plataforma
+Módulos `Reports`, `Billing` y `Platform`: tableros de la institución y del dueño, fichas de alumno y docente, `PendingSummary`, cobro del plan a la institución, y entrada de soporte con motivo, 30 minutos y a la vista del cliente. `docs/21` y `docs/24`.
+- **Acepta:** una cifra y su lista salen de la misma consulta; un docente no encuentra un monto en ninguna respuesta; el plan se activa solo con un cargo confirmado; la entrada de soporte queda en la auditoría de la institución.
+- **Tablas base:** `plans` `tenant_subscriptions` `plan_orders` `platform_admins`
+- Depende de P48 y P50.
+
 ## 5. Dimensión del proyecto
-Estimación gruesa, para planificar presupuesto, no un compromiso: **entre 141 y 193 semanas-persona** de desarrollo y pruebas. Baja respecto de la v6 (130 a 180) porque identidad, cursos, ventas, comprobantes y certificados se reutilizan; sube por el editor, el plugin, los circuitos y por construir aquí los cobros que Capacita360 aún no tiene. P32 es sobre todo interfaz, porque su servidor ya existe en gran parte: entra en el extremo alto del rango. P33 agrega unas 8 a 12 semanas-persona y P34, unas 3 a 5. P35 agrega unas 7 a 10 P36, unas 8 a 11, P37, unas 4 a 6, y P38, unas 6 a 8. Con 5 personas a tiempo completo equivale a unos 6 a 8 meses; con 3, a unos 9 a 13. El plazo depende también de las integraciones, la revisión, el contenido ni las aprobaciones de terceros. El equipo debe recalcularla al terminar P06.
+**Hay que recalcularla.** La cifra anterior, entre 141 y 193 semanas-persona, suponía copiar identidad, cursos, ventas, comprobantes y certificados de otro producto. Al construir desde cero se suman P48 a P54 y crecen P01 y P03, así que el total es **mayor**, y todavía no está estimado. El equipo debe calcularlo antes de comprometer una fecha y volver a hacerlo al terminar P06. El plazo depende también de las integraciones, la revisión, el contenido ni las aprobaciones de terceros.
 
 Entregar todo junto implica que **no habrá ingresos ni clientes usando el sistema hasta el final**. Para reducir ese riesgo sin dividir el alcance, invita a una facultad a probar en staging, sin nota, apenas estén listos P07, P10, P16 y P23.

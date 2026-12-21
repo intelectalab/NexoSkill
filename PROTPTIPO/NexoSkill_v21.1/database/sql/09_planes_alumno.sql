@@ -1,6 +1,6 @@
 -- ============================================================================
 -- 09 · PLANES PARA EL ALUMNO, SUSCRIPCIONES Y ACCESOS
--- `orders`, `payments`, `coupons`, cuotas e `invoices` vienen de Capacita360 (Sales, Promotions, Invoicing).
+-- `orders` y `order_items` están en 01_base.sql. Pagos, cupones, cuotas y comprobantes: P50 y P51.
 -- ============================================================================
 SET ROLE nexo_owner;
 
@@ -22,8 +22,8 @@ CREATE TABLE learner_plans (
 );
 CALL app.rls_tenant('learner_plans');
 
--- Un pedido de Capacita360 solo podía llevar cursos: ahora también un plan o un banco.
-ALTER TABLE order_items ALTER COLUMN course_id DROP NOT NULL,
+-- Un pedido lleva un curso, un plan o un banco.
+ALTER TABLE order_items
     ADD COLUMN learner_plan_id UUID NULL, ADD COLUMN bank_id UUID NULL,
     ADD CONSTRAINT order_items_one_product CHECK (num_nonnulls(course_id, learner_plan_id, bank_id) = 1),
     ADD FOREIGN KEY (tenant_id, learner_plan_id) REFERENCES learner_plans (tenant_id, id),

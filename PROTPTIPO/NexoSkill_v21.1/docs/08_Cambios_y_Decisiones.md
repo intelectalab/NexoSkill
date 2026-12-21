@@ -1,5 +1,18 @@
 # NexoSkill · Cambios y Decisiones v21.1
 
+## 00. Decisión del 21/12/2026: NexoSkill se construye desde cero
+
+**Lo que dijiste:** es un producto muy aparte de Capacita360 y se hace desde cero, sin nada de él. **Esto anula** lo que digan sobre copiar, heredar o reutilizar sus módulos las secciones de abajo y cualquier otro documento.
+
+| Qué cambió | Dónde |
+|---|---|
+| Las tablas que venían de fuera se diseñaron aquí, con aislamiento también entre personas | `database/sql/01_base.sql` |
+| Se retiró el modo sin restricción de la aplicación | `referencia/TenantContext.php`, `docs/02` §2.2 |
+| P01 crea un proyecto nuevo; P03 construye la identidad completa; P25 queda como integración | `docs/05` |
+| Siete paquetes nuevos, **P48 a P54**, para lo que antes se copiaba | `docs/05`, `docs/06` |
+| Lo «Heredado» pasa a «Por construir», con su paquete | `docs/30` |
+| La estimación anterior deja de valer: el trabajo es mayor y hay que recalcularlo | `docs/05` §5 |
+
 ## 0. Qué cambió de la v21 a la v21.1
 
 Revisión del 17/12/2026. El detalle completo está en `docs/28`.
@@ -101,7 +114,7 @@ Revisión del 17/12/2026. El detalle completo está en `docs/28`.
 5. Textos legales aprobados por un abogado.
 
 ## 3. Aviso sobre el repositorio
-`intelectalab/cursos.intelectalab` **estaba público en GitHub** al revisarlo: cualquiera puede leer y copiar el código. No se encontraron archivos `.env` ni claves entre los archivos actuales, pero no se revisó el historial. Como se copia ahora, ponlo en privado **antes**.
+El repositorio de NexoSkill debe ser **privado**. Ya no se copia ningún otro.
 
 ---
 
@@ -262,7 +275,7 @@ El nivel dominado se decide ahora solo: dos aciertos seguidos sin abrir el ejemp
 
 | Lo que decidiste o enviaste | Qué cambió |
 |---|---|
-| Copiar Capacita360 ahora | `docs/11` §3: cómo evitar construir los cobros dos veces |
+| ~~Copiar Capacita360 ahora~~ | Anulado el 21/12/2026: ver §00 |
 | Una cuenta por institución | Confirmado |
 | Exámenes en casa y en la universidad | `docs/09` §1.1, campo `venue`, foto del desarrollo y avisos cuando algo no corresponde |
 | Exámenes y clases reales en PDF | `docs/16` nuevo: motor de circuitos, incisos con puntaje, f(t), gráfica, ecuaciones diferenciales e intervalos |

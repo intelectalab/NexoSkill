@@ -20,7 +20,7 @@ Una sola escala sirve para Tareas y para evaluaciones.
 - **Nota para aprobar:** se elige en la misma escala. Al cambiar de base vuelve a su valor inicial: 10.5 en base 20, 5.5 en base 10.
 
 ### Cómo se guarda
-- **La tabla es `grade_scales`, que ya existe** en el módulo `Tenancy` con puntos enteros. Se amplía con letras, decimales, nota para aprobar y archivo. No crees otra.
+- **La tabla es `grade_scales`** (`01_base.sql`): puntos o letras, decimales, nota para aprobar y archivo. No crees otra.
 - La nota se guarda en **porcentaje** (`task_submissions.grade_percent`) o en fracción (evaluaciones). La escala solo la muestra.
 - Con letras se guarda también la letra elegida (`grade_label`) y, como porcentaje, el **centro de su tramo**: en `AD A B C`, la A vale 80%.
 - `referencia/GradingScale.php` hace la conversión y trae sus pruebas. El calificador de exámenes sigue calculando sobre 20 por dentro (`grade_20`) y se convierte al mostrar.
@@ -54,7 +54,7 @@ Se envía el porcentaje por LTI (`scoreGiven` sobre `scoreMaximum` 100). Moodle 
 
 ## 4. Calificar
 - Lista de entregas a la izquierda, archivo al centro, nota a la derecha. Al guardar, pasa a la siguiente sin revisar.
-- **Devolver para corregir** exige un comentario. El alumno puede volver a entregar aunque el plazo haya pasado, y conserva su marca de tardía. Ya funciona así en el módulo reutilizado.
+- **Devolver para corregir** exige un comentario. El alumno puede volver a entregar aunque el plazo haya pasado, y conserva su marca de tardía.
 - Los criterios marcados son una guía: **no suman solos**. La nota la pone el docente.
 
 ## 5. Tarea que nace de un examen
@@ -71,16 +71,16 @@ Al activar **«Pedir el desarrollo en una Tarea»**, las fotos que el alumno sub
 - **Activado** (por defecto): un inciso a medias suma lo que está bien. Ver `docs/16` §2.
 - **Apagado:** cada inciso vale todo o nada. Los demás incisos no se afectan.
 
-## 7. Qué se reutiliza y qué se agrega
-El módulo `Academic` de Capacita360 ya trae Tareas: instrucciones, entrega, plazo en días, tardías, devolución, nota en porcentaje, auditoría y aviso al libro de notas. **No lo reescribas.** Agrega:
+## 7. Qué se construye
+Lo hace P49, en el módulo `Academic`. Las tablas ya están: `tasks` y `task_submissions` en `01_base.sql`, y lo de §2 en `06_evaluacion.sql`.
 
-1. Las columnas de §2 y la tabla `task_submission_files`. `task_submissions.file_id` queda solo para entregas antiguas.
-2. `TaskSubmissionService::submit` recibe varios archivos. `dueAt` usa `due_at` si existe y, si no, los días.
-3. `TaskSubmissionService::grade` recibe el texto que escribió el docente y lo convierte con `GradingScale`.
-4. **Los campos nuevos deben entrar en la versión publicada del curso** (`course_versions.snapshot`): el alumno lee de ahí, no del borrador.
-5. `GradebookService::export` ya recibe una base; agrégale letras.
-6. `GradeScaleService`: `availableMaxScores()` y `all()` deben filtrar `kind = 'POINTS'` y las no archivadas, porque en letras `max_score` está vacío. La regla «ya existe una escala con esa nota máxima» se quita: ahora pueden convivir dos bases 20 con distinta nota para aprobar.
-7. Escala por defecto: la marcada `is_default`; si ninguna lo está, el ajuste `grade_scale` de la institución, como hoy.
+1. `TaskSubmissionService::submit` recibe varios archivos y calcula los días de atraso con `due_at`.
+2. `TaskSubmissionService::grade` recibe el texto que escribió el docente y lo convierte con `GradingScale`.
+3. Lo que configura el docente entra en la versión publicada del curso (`course_versions.snapshot`): el alumno lee de ahí, no del borrador.
+4. La exportación del libro de notas admite puntos y letras.
+5. Pueden convivir dos escalas de base 20 con distinta nota para aprobar. Las archivadas no se ofrecen.
+6. Escala por defecto: la marcada `is_default`. Al crear una institución se carga una.
+7. Al devolver una entrega, el servidor vacía la nota anterior: con nota puesta, la base no acepta la nueva entrega.
 
 ## 8. Pruebas de aceptación
 1. La misma nota de 80% se ve como 16 de 20, 8 de 10 y A.

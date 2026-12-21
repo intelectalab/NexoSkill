@@ -1,6 +1,6 @@
 -- ============================================================================
 -- 11 · MOODLE (LTI Y COMPLEMENTO), SCORM, WHATSAPP, NOTIFICACIONES
--- `certificates` viene de Capacita360.
+-- `certificates` la crea P52.
 -- ============================================================================
 SET ROLE nexo_owner;
 

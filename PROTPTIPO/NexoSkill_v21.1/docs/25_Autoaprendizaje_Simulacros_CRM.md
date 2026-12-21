@@ -122,7 +122,7 @@ El embudo de ventas de `docs/19` §5 no cambia. Al ganar, el prospecto **se conv
 
 **Quién lo ve.** Solo el equipo de NexoSkill (`platform_admins`, conexión `nexo_platform`). La conexión del aula no tiene permiso sobre estas tablas. `client_usage_daily` guarda cantidades, **nunca nombres de alumnos**. Escribe en las notas solo lo que podrías mostrarle al cliente: puede pedir sus datos.
 
-> No confundir: este CRM es de NexoSkill. Cada institución tiene el suyo para sus interesados, con el módulo `Crm` reutilizado.
+> No confundir: este CRM es de NexoSkill. Cada institución tiene el suyo para sus interesados, con el módulo `Crm` (P53).
 
 ## 5. Cinco formas de entrar para los niños
 Cada jardín activa las que quiera en *Plantilla*; la primera activa aparece al abrir. Todas se escuchan.

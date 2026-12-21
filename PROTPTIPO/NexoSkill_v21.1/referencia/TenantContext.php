@@ -7,23 +7,18 @@ use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Contexto de tenant de la ejecución actual. Tiene tres estados:
- *  - tenant: las consultas quedan acotadas a ese tenant;
- *  - sistema: sin acotar (consola, migraciones, aprovisionamiento);
- *  - ninguno: no se ve ningún dato de tenant (deny-by-default).
+ * Contexto de la ejecución actual: institución, persona y rol. Sin institución
+ * no se ve ningún dato (deny-by-default). No hay un modo sin restricción: lo que
+ * recorre instituciones usa la conexión pgsql_platform.
  *
  * El estado se replica en la sesión de PostgreSQL para que las políticas RLS
  * apliquen el mismo criterio que el scope de Eloquent.
  *
- * Ampliado para este proyecto: además de la institución replica la persona y su rol
- * (app.user_id, app.user_role), que usan las políticas app.rls_*. Sin persona ni rol,
- * las tablas nuevas no muestran nada propio de un alumno ni permiten escribir.
+ * Sin persona ni rol, las tablas no muestran nada propio de un alumno ni permiten escribir.
  */
 class TenantContext
 {
     private ?string $tenantId = null;
-
-    private bool $system = false;
 
     private const ROLES = ['STUDENT', 'TEACHER', 'COORDINATOR', 'PARENT', 'SYSTEM'];
 
@@ -41,24 +36,14 @@ class TenantContext
         return $this->tenantId !== null;
     }
 
-    public function isSystem(): bool
-    {
-        return $this->system;
-    }
-
     public function setTenant(string $tenantId): void
     {
-        $this->apply($tenantId, false);
-    }
-
-    public function setSystem(): void
-    {
-        $this->apply(null, true);
+        $this->apply($tenantId);
     }
 
     public function clear(): void
     {
-        $this->apply(null, false);
+        $this->apply(null);
     }
 
     /**
@@ -95,31 +80,33 @@ class TenantContext
         }
     }
 
-    public function runAsSystem(callable $callback): mixed
-    {
-        return $this->runWith(null, true, $callback);
-    }
-
     public function runForTenant(string $tenantId, callable $callback): mixed
     {
-        return $this->runWith($tenantId, false, $callback);
+        $previous = $this->snapshot();
+        $this->apply($tenantId);
+
+        try {
+            return $callback();
+        } finally {
+            $this->restore($previous);
+        }
     }
 
     /**
-     * @return array{0: ?string, 1: bool, 2: ?string, 3: ?string}
+     * @return array{0: ?string, 1: ?string, 2: ?string}
      */
     public function snapshot(): array
     {
-        return [$this->tenantId, $this->system, $this->userId, $this->role];
+        return [$this->tenantId, $this->userId, $this->role];
     }
 
     /**
-     * @param  array{0: ?string, 1: bool, 2?: ?string, 3?: ?string}  $snapshot
+     * @param  array{0: ?string, 1: ?string, 2: ?string}  $snapshot
      */
     public function restore(array $snapshot): void
     {
-        $this->apply($snapshot[0], $snapshot[1]);
-        $this->applyActor($snapshot[2] ?? null, $snapshot[3] ?? null);
+        $this->apply($snapshot[0]);
+        $this->applyActor($snapshot[1], $snapshot[2]);
     }
 
     /**
@@ -132,28 +119,14 @@ class TenantContext
         }
 
         $connection->statement(
-            "select set_config('app.tenant_id', ?, false), set_config('app.bypass_rls', ?, false),
-                    set_config('app.user_id', ?, false), set_config('app.user_role', ?, false)",
-            [$this->tenantId ?? '', $this->system ? 'on' : 'off', $this->userId ?? '', $this->role ?? '']
+            "select set_config('app.tenant_id', ?, false), set_config('app.user_id', ?, false), set_config('app.user_role', ?, false)",
+            [$this->tenantId ?? '', $this->userId ?? '', $this->role ?? '']
         );
     }
 
-    private function runWith(?string $tenantId, bool $system, callable $callback): mixed
-    {
-        $previous = $this->snapshot();
-        $this->apply($tenantId, $system);
-
-        try {
-            return $callback();
-        } finally {
-            $this->restore($previous);
-        }
-    }
-
-    private function apply(?string $tenantId, bool $system): void
+    private function apply(?string $tenantId): void
     {
         $this->tenantId = $tenantId;
-        $this->system = $system;
         // Cambiar de institución siempre olvida a la persona anterior.
         $this->userId = null;
         $this->role = null;

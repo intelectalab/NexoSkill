@@ -17,7 +17,7 @@ No es uno solo. Wiris también combina varios (MathType para escribir, CalcMe pa
 **Costo de licencias: cero.** Todas permiten uso comercial. Conserva sus avisos de autoría.
 
 ### Por qué estos
-- **TipTap** ya está en el código de Capacita360 (`PageEditor.tsx`, versión 3.31): el equipo lo conoce y se reutiliza.
+- **TipTap**: un solo editor en `shared/ui`, que también usan las páginas y las tareas.
 - **MathLive** escribe la fórmula como se ve en el papel, funciona con teclado, celular y lector de pantalla, y entrega LaTeX. Es el componente más cercano a MathType con licencia libre.
 
 ### Descartados

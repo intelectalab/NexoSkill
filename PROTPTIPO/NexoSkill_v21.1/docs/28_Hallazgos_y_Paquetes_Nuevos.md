@@ -312,9 +312,9 @@ Enterprise cuesta desde S/ 2,400 al mes e incluye créditos que, al precio al qu
 
 ## 10. Dos avisos para el área de desarrollo
 
-**Repositorio público.** `docs/08` §3 dice que `intelectalab/cursos.intelectalab` estaba público en GitHub al revisarlo. Ponerlo privado **antes** de copiarlo.
+**Repositorio público.** `docs/08` §3 dice que `intelectalab/cursos.intelectalab` estaba público en GitHub al revisarlo. **Ya no aplica:** desde el 21/12/2026 NexoSkill se construye desde cero y no copia ningún repositorio (`docs/11`).
 
-**Requisitos del stack, antes de repartir paquetes.** El kit exige PHP 8.4, Laravel 12, PostgreSQL 17 con RLS, Redis con Horizon y Reverb, React 19 con TypeScript estricto, y un servicio aparte en Python con FastAPI y SymPy. Si los desarrollos a medida de la casa están en MySQL o en un Laravel anterior, la reutilización se limita a lógica de negocio, no a código. Confirmarlo antes de asignar.
+**Requisitos del stack, antes de repartir paquetes.** El kit exige PHP 8.4, Laravel 12, PostgreSQL 17 con RLS, Redis con Horizon y Reverb, React 19 con TypeScript estricto, y un servicio aparte en Python con FastAPI y SymPy. Confirmar que el equipo los domina antes de asignar.
 
 ---
 

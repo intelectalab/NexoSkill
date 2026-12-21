@@ -7,13 +7,13 @@ Prototipo: se abre en la web. Para el panel: *Administrador de NexoSkill*. Códi
 > **Quién entra por aquí:** solo el equipo de NexoSkill y los clientes. Los alumnos entran por el aula de su institución: `docs/24`.
 
 ## 1. Dónde vive
-**El sitio de NexoSkill es una institución más:** la de la empresa que lo vende. Así reutiliza `Cms`, `Crm`, `Claims`, `Files` y `Platform` sin excepciones de seguridad. Una academia cliente obtiene lo mismo para vender sus cursos, con su marca, si su plan lo incluye.
+**El sitio de NexoSkill es una institución más:** la de la empresa que lo vende. Así usa `Cms`, `Crm`, `Claims`, `Files` y `Platform` como cualquier otra, sin excepciones de seguridad. Una academia cliente obtiene lo mismo para vender sus cursos, con su marca, si su plan lo incluye.
 
 | Pieza | Origen |
 |---|---|
-| Páginas, medios, SEO (`PublicSeo`) | `Cms`, reutilizado |
-| Prospectos, empresas, contactos, oportunidades | `Crm`, reutilizado |
-| Libro de Reclamaciones | `Claims`, reutilizado. Ya pide documento, domicilio, bien contratado y pedido; el formulario corto del prototipo no lo reemplaza |
+| Páginas, medios, SEO (`PublicSeo`) | `Cms`, P53 |
+| Prospectos, empresas, contactos, oportunidades | `Crm`, P53 |
+| Libro de Reclamaciones | `Claims`, P53. Pide documento, domicilio, bien contratado y pedido; el formulario corto del prototipo no lo reemplaza |
 | Blog | **Nuevo:** `blog_posts`, `blog_redirects` |
 | Portada y secciones | **Nuevo:** `site_settings` |
 | Testimonios | **Nuevo:** `testimonials` |

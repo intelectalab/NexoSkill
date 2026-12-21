@@ -1,12 +1,8 @@
 -- ============================================================================
 -- 15 · CAMPUS: condiciones, finalización, foros, inscripción y libro de notas (docs/18)
--- Cursos, secciones, recursos, SCORM, encuestas, matrículas, avance, avisos y certificados YA EXISTEN.
+-- Cursos, secciones, recursos, matrículas y grupos están en 01_base.sql.
 -- ============================================================================
 SET ROLE nexo_owner;
-
-ALTER TABLE course_resources  ADD UNIQUE (tenant_id, id);
-ALTER TABLE course_activities ADD UNIQUE (tenant_id, id, course_id);
-ALTER TABLE groups            ADD UNIQUE (tenant_id, id);
 
 -- Tipos de actividad. QUIZ lo atiende el motor nuevo (assessments.course_activity_id).
 ALTER TABLE course_activities ADD CHECK (type IN ('QUIZ','TASK','SURVEY','SCORM','FORUM','INTERACTIVE','PRACTICE','LIVE','VIDEO'));

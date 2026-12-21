@@ -1,10 +1,10 @@
 -- ============================================================================
 -- 03 · PERFIL DE APRENDIZAJE, APODERADOS Y CONSENTIMIENTOS
--- `users`, `roles`, `permissions` y `audit_events` vienen de Capacita360 (Identity, Audit).
+-- `users`, `roles`, `permissions` y `audit_events` están en 01_base.sql.
 -- ============================================================================
 SET ROLE nexo_owner;
 
--- 1 a 1 con `users`. Se crea solo, con un disparador: ningún módulo reutilizado necesita cambios.
+-- 1 a 1 con `users`. Se crea solo, con un disparador.
 CREATE TABLE learner_profiles (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id UUID NOT NULL REFERENCES tenants(id),
@@ -118,5 +118,26 @@ CREATE POLICY c_ins ON consents FOR INSERT WITH CHECK (
 CREATE POLICY c_upd ON consents FOR UPDATE USING (tenant_id = app.tenant_id() AND (granted_by_user_id = app.user_id() OR subject_user_id = app.user_id() OR app.is_system()));
 REVOKE UPDATE, DELETE ON consents FROM nexo_app;
 GRANT UPDATE (revoked_at) ON consents TO nexo_app;
+
+-- ---------------------------------------------------------------------------
+-- POLÍTICAS DE LAS TABLAS BASE que dependen del apoderado (tablas creadas en 01)
+-- ---------------------------------------------------------------------------
+-- Cada uno se ve a sí mismo, el apoderado a su hijo y el personal a todos. Altas y cambios: solo coordinación.
+CREATE POLICY u_sel ON users FOR SELECT USING (tenant_id = app.tenant_id() AND app.can_see_user(id));
+CREATE POLICY u_ins ON users FOR INSERT WITH CHECK (tenant_id = app.tenant_id() AND app.role() IN ('COORDINATOR','SYSTEM'));
+CREATE POLICY u_upd ON users FOR UPDATE USING (tenant_id = app.tenant_id() AND app.role() IN ('COORDINATOR','SYSTEM')) WITH CHECK (tenant_id = app.tenant_id() AND app.role() IN ('COORDINATOR','SYSTEM'));
+REVOKE DELETE ON users FROM nexo_app;            -- la baja anonimiza, no borra
+
+CREATE POLICY m_sel ON group_members FOR SELECT USING (tenant_id = app.tenant_id() AND app.can_see_user(user_id));
+CREATE POLICY m_all ON group_members USING (tenant_id = app.tenant_id() AND app.is_staff()) WITH CHECK (tenant_id = app.tenant_id() AND app.is_staff());
+
+-- El alumno no se matricula solo: la inscripción libre o pagada la registra el servidor.
+CREATE POLICY e_sel ON enrollments FOR SELECT USING (tenant_id = app.tenant_id() AND app.can_see_user(student_id));
+CREATE POLICY e_all ON enrollments USING (tenant_id = app.tenant_id() AND app.is_staff()) WITH CHECK (tenant_id = app.tenant_id() AND app.is_staff());
+
+-- El docente no ve pedidos ajenos. Montos y estado: solo el servidor.
+CREATE POLICY o_sel ON orders FOR SELECT USING (tenant_id = app.tenant_id()
+    AND (customer_id = app.user_id() OR (app.role() <> 'TEACHER' AND app.can_see_user(customer_id))));
+CREATE POLICY o_sys ON orders USING (tenant_id = app.tenant_id() AND app.is_system()) WITH CHECK (tenant_id = app.tenant_id() AND app.is_system());
 
 RESET ROLE;

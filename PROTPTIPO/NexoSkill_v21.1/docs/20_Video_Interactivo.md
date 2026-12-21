@@ -69,7 +69,7 @@ La duración la informa el reproductor; nunca se le pide al docente. Si el docen
 - En pantallas angostas, la pregunta va debajo del video en todos los orígenes.
 
 ## 7. Datos
-`video_lessons` (origen y reglas), `video_checkpoints` (pausas), `video_progress` (hasta dónde llegó) y `video_checkpoint_answers` (primer intento). La actividad es `course_activities.type = 'VIDEO'`. El recurso `VIDEO` que ya existe queda para videos sin preguntas.
+`video_lessons` (origen y reglas), `video_checkpoints` (pausas), `video_progress` (hasta dónde llegó) y `video_checkpoint_answers` (primer intento). La actividad es `course_activities.type = 'VIDEO'`. El recurso `VIDEO` queda para videos sin preguntas.
 
 Al publicar el curso, las pausas entran en `course_versions.snapshot`. Las claves, nunca.
 

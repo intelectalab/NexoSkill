@@ -10,7 +10,6 @@ SET ROLE nexo_owner;
 ALTER TABLE courses
     ADD COLUMN learning_mode VARCHAR(10) NOT NULL DEFAULT 'TAUGHT' CHECK (learning_mode IN ('TAUGHT','SELF_PACED')),
     ADD COLUMN level_band VARCHAR(12) NOT NULL DEFAULT 'BASIC' CHECK (level_band IN ('BASIC','INTERMEDIATE','ADVANCED'));
-ALTER TABLE course_sections ADD UNIQUE (tenant_id, id, course_id);
 -- FULL: lo inscribieron o compró el curso completo. PARTIAL: empezó gratis o compró temas sueltos.
 ALTER TABLE enrollments ADD COLUMN access_scope VARCHAR(7) NOT NULL DEFAULT 'FULL' CHECK (access_scope IN ('FULL','PARTIAL'));
 
@@ -52,7 +51,6 @@ ALTER TABLE order_items
     ADD FOREIGN KEY (tenant_id, assessment_id) REFERENCES assessments (tenant_id, id),
     DROP CONSTRAINT order_items_one_product,
     ADD CONSTRAINT order_items_one_product CHECK (num_nonnulls(course_id, learner_plan_id, bank_id, section_id, assessment_id) = 1);
-ALTER TABLE course_sections ADD UNIQUE (tenant_id, id);
 ALTER TABLE order_items ADD FOREIGN KEY (tenant_id, section_id) REFERENCES course_sections (tenant_id, id);
 
 -- Lo que abre un pago confirmado. Anular la venta lo revoca; no se borra.

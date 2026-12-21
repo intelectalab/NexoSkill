@@ -27,11 +27,10 @@ BEGIN
      AND con.conrelid::regclass::text IN (SELECT name FROM app.managed_tables);
   IF bad IS NOT NULL THEN RAISE EXCEPTION 'FK sin tenant_id: %', bad; END IF;
 
-  -- Una tabla nueva con tenant_id que no usó las plantillas app.rls_* y no es de Capacita360
+  -- Una tabla nueva con tenant_id que no usó las plantillas app.rls_*
   SELECT string_agg(c.relname, ', ') INTO bad FROM pg_class c
     JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
    WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace
-     AND c.relname NOT IN (SELECT name FROM app.managed_tables)
-     AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = 'tenant_isolation');
+     AND c.relname NOT IN (SELECT name FROM app.managed_tables);
   IF bad IS NOT NULL THEN RAISE EXCEPTION 'Tablas sin plantilla de seguridad: %', bad; END IF;
 END $$;

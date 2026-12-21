@@ -5,7 +5,6 @@
 -- ============================================================================
 SET ROLE nexo_owner;
 
-ALTER TABLE leads ADD UNIQUE (tenant_id, id);
 ALTER TABLE leads
     ADD COLUMN institution_type VARCHAR(10) NULL CHECK (institution_type IN ('SCHOOL','ACADEMY','UNIVERSITY','COMPANY','KIDS','OTHER')),
     ADD COLUMN learners_count INTEGER NULL CHECK (learners_count > 0),

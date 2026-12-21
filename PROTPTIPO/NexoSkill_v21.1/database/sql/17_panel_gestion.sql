@@ -1,7 +1,7 @@
 -- ============================================================================
 -- 17 · PANEL Y GESTIÓN (docs/21)
 -- Ventas, cuotas, comprobantes, cupones, paquetes, soporte, reclamos, horarios, asistencia, auditoría,
--- correos y tableros YA EXISTEN en los módulos reutilizados. Aquí va solo lo que faltaba.
+-- correos y tableros los construyen P03 y P50 a P54. Aquí va lo propio del panel.
 -- ============================================================================
 SET ROLE nexo_owner;
 

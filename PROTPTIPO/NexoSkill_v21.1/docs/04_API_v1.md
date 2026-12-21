@@ -1,6 +1,6 @@
 # NexoSkill · API v1
 
-> Las rutas de identidad, cursos, matrículas, ventas, comprobantes y certificados **ya existen** en los módulos reutilizados. Conserva las suyas y su formato de respuesta. Las §2, §3 y §9 describen lo que debe ser posible, no rutas que haya que reescribir.
+> Las rutas de identidad, cursos, matrículas, ventas, comprobantes y certificados las define cada paquete (P03, P48 a P54) en OpenAPI **antes** de programarlas, con el mismo formato de respuesta de este documento. Las §2, §3 y §9 dicen lo que deben permitir.
 
 Base: `https://{institucion}.nexoskill.com/api/v1`. El tenant sale del **dominio**, no de una cabecera. El documento OpenAPI se genera desde el código y se valida en CI contra esta tabla.
 
@@ -207,7 +207,7 @@ Repetir la llamada devuelve el mismo cuerpo. `finish` no requiere clave: la prop
 | `POST /assignments/{id}/enter` | Alumno | Valida clave, red y SEB. Devuelve sesión o posición en la cola |
 | `PUT /sessions/{id}/items/{itemId}/draft` | Alumno | Guardado automático: `{response, seq}`. `204` |
 | `POST /sessions/{id}/items/{itemId}/work` · `DELETE …/work/{page}` | Alumno | Foto del desarrollo, una por hoja. Solo con el intento abierto o en los 10 minutos siguientes. JPG o PNG, máximo 8 MB; se quitan los datos de ubicación |
-| `GET·POST /grade-scales` · `POST /grade-scales/{id}/archive` | Docente | Ya existe con puntos: se amplía con letras, decimales y archivo. Una escala usada no se edita (`docs/17`) |
+| `GET·POST /grade-scales` · `POST /grade-scales/{id}/archive` | Docente | Puntos o letras, con decimales y archivo. Una escala usada no se edita (`docs/17`) |
 | `POST /tasks/{activityId}/submission` | Alumno | `multipart`: `files[]`, `body`. Reemplaza la entrega mientras no tenga nota. `409 SUBMISSION_LATE` o `SUBMISSION_GRADED` |
 | `POST /task-submissions/{id}/grade` · `…/return` | Docente | `{grade:"17.5"}` o `{grade:"A"}`, en la escala de la Tarea; `return` exige comentario |
 | `PATCH /sessions/{id}/items/{itemId}` | Alumno | `{flagged, certainty}` |
@@ -247,9 +247,9 @@ Cursos, secciones, recursos, SCORM, matrículas, certificados y roles ya tienen 
 | `GET /public/site` · `/public/plans` · `/public/posts` · `/public/posts/{slug}` | Público | Solo lo publicado. Dirección antigua: `301` |
 | `POST /public/leads` | Público | `{…, consent: true, consent_version}`. `422 CONSENT_REQUIRED` |
 | `POST /public/trials` 🔑 · `POST /public/trials/confirm` | Público | Crea la institución al confirmar el correo |
-| `GET /public/certificates/{code}` | Público | Ya existe |
+| `GET /public/certificates/{code}` | Público | Verifica un certificado. Uno anulado se encuentra y dice que está anulado. P52 |
 | `GET·PUT /site-settings` · CRUD `/testimonials` · CRUD `/posts` · `POST /posts/{id}/publish` | Coordinador | |
-| `GET·POST /leads/{id}/activities` · `POST /lead-activities/{id}/done` | Ventas | Las demás rutas de `/leads` y `/opportunities` ya existen |
+| `GET·POST /leads/{id}/activities` · `POST /lead-activities/{id}/done` | Ventas | Las demás rutas de `/leads` y `/opportunities` son de P53 |
 
 ### Clases y módulos · P24
 | Ruta | Quién |
@@ -281,7 +281,7 @@ Cursos, secciones, recursos, SCORM, matrículas, certificados y roles ya tienen 
 | `GET·POST /qtype/sites` · `DELETE /qtype/sites/{id}` | Coordinador. Crea la clave del plugin; se muestra una vez |
 
 ### Panel y administración · P32
-Las rutas de ventas, comprobantes, cupones, soporte, reclamos, horarios, asistencia, alumnos, docentes, correos y auditoría **ya existen** en los módulos reutilizados. Nuevas:
+Las rutas de ventas, comprobantes, cupones, soporte, reclamos, horarios, asistencia, alumnos, docentes, correos y auditoría las crean P03 y P48 a P54. Las propias del panel son:
 
 | Ruta | Quién |
 |---|---|

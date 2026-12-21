@@ -1,7 +1,7 @@
 -- ============================================================================
 -- 04 · SEDES Y EDICIONES (grupos con fecha y cupo)
--- `courses`, `course_sections`, `course_teachers` y `enrollments` vienen de Capacita360.
--- Ojo: allí `course_sections` son las unidades de contenido; una edición es un grupo de alumnos.
+-- `courses`, `course_sections`, `course_teachers` y `enrollments` están en 01_base.sql.
+-- Ojo: `course_sections` son las unidades de contenido; una edición es un grupo de alumnos.
 -- ============================================================================
 SET ROLE nexo_owner;
 

@@ -10,31 +10,31 @@ Prototipo: *Ver como alumno*, *docente* y *administrador*. Código: `prototipo/f
 
 | En Moodle | En NexoSkill | De dónde sale |
 |---|---|---|
-| Cursos, secciones, recursos | Igual | `Courses`, reutilizado |
-| Archivo, página, URL | `DOCUMENT`, `TEXT`, `LINK` | Reutilizado |
+| Cursos, secciones, recursos | Igual | P48 |
+| Archivo, página, URL | `DOCUMENT`, `TEXT`, `LINK` | P48 |
 | Video (URL) y H5P Interactive Video | Video interactivo desde YouTube, Vimeo, Bunny o archivo | Nuevo editor, `docs/20` |
 | Etiqueta, carpeta, libro | Texto, Carpeta, Libro; y Audio | **Nuevo**, `docs/27` §2 |
 | Elección, glosario | Igual, con cupos y revisión | **Nuevo**, `docs/27` §2 |
 | Tablero (*Board*) | Muro para compartir | **Nuevo**, `docs/27` §3 |
-| SCORM 1.2 y 2004 | Igual | `Academic`, reutilizado |
+| SCORM 1.2 y 2004 | Igual | P49, `Academic` |
 | Cuestionario | Evaluación, con los parámetros de Moodle | Motor nuevo, `docs/09` |
-| Tarea | Tarea en base 10, base 20 o letras | Reutilizado y ampliado, `docs/17` |
-| Encuesta | Igual | Reutilizado |
+| Tarea | Tarea en base 10, base 20 o letras | P49, `docs/17` |
+| Encuesta | Igual | P49 |
 | Banco de preguntas del curso y del sitio | Banco del curso y banco general; 62 tipos, con variables e IA | Motor nuevo, `docs/10`, `docs/13`, `docs/15` |
 | H5P | Actividad interactiva propia | Motor nuevo. Sin H5P |
 | — | Práctica por niveles N1 a N5 | Motor nuevo |
 | Foro | Foro del curso | **Nuevo** |
-| Restricciones de acceso | Condiciones | **Nuevo**. El modo secuencial (`courses.sequential`) ya existe |
-| Finalización de actividad | Regla de finalización | **Nuevo** sobre `enrollment_progress` |
-| Libro y categorías de calificación | Pesos por evaluación o por grupos, sustitutorio, escala, cambio con motivo | Reutilizado; **nuevos** los grupos y el cambio a mano |
-| Usuarios, cohortes, carga CSV | Usuarios, secciones, importador | Reutilizado |
+| Restricciones de acceso | Condiciones | **Nuevo**. Modo secuencial: `courses.sequential` |
+| Finalización de actividad | Regla de finalización | **Nuevo** sobre `enrollment_progress` (P48) |
+| Libro y categorías de calificación | Pesos por evaluación o por grupos, sustitutorio, escala, cambio con motivo | P29 |
+| Usuarios, cohortes, carga CSV | Usuarios, secciones, importador | P03, P04 y P48 |
 | Grupos del curso | Grupos del curso | **Nuevo**, `course_teams` (`docs/23`) |
-| Roles y capacidades | Roles y permisos | `PermissionCatalog`, reutilizado |
-| Métodos de matriculación | Manual, lista, grupo, libre con clave, por pago, desde Moodle | Reutilizado; **nuevos** grupo y clave |
+| Roles y capacidades | Roles y permisos | P03, `PermissionCatalog` |
+| Métodos de matriculación | Manual, lista, grupo, libre con clave, por pago, desde Moodle | P48; grupo y clave, P29 |
 | Insignias del sitio y del curso | Insignias automáticas, generales o de un curso | Tablas propias; **nuevo** el diseñador |
-| Certificado personalizado | Plantilla, código, verificación y elemento dentro del curso | `Certificates`, reutilizado |
-| Informes | Avance, riesgo y dónde se detiene el grupo | `Reports`, reutilizado y ampliado |
-| Anuncios | Igual | `course_announcements`, reutilizado |
+| Certificado personalizado | Plantilla, código, verificación y elemento dentro del curso | P52, `Certificates` |
+| Informes | Avance, riesgo y dónde se detiene el grupo | P54, `Reports` |
+| Anuncios | Igual | P48, `course_announcements` |
 
 **No se incluye por ahora:** wiki, taller con evaluación entre pares, base de datos y mensajería privada. Si un cliente los exige, se cotizan aparte. No los prometas en la web.
 
@@ -65,7 +65,7 @@ Cada actividad dice su tipo, si está terminada y, si está cerrada, **por qué 
 - **Se abre después de:** `course_item_prerequisites`. Admite varias; deben cumplirse todas. La base rechaza un círculo.
 - **Se abre desde / hasta:** fechas. El servidor las aplica también al pedir el contenido por la API, no solo en la pantalla.
 - **Avance** = obligatorias terminadas ÷ obligatorias visibles.
-- **Curso terminado** = todas las obligatorias y, si el curso lo pide, el promedio mínimo (`courses.passing_percent`). Emite el certificado **una sola vez**: usa `certificates`, que ya existe.
+- **Curso terminado** = todas las obligatorias y, si el curso lo pide, el promedio mínimo (`courses.passing_percent`). Emite el certificado **una sola vez**: usa `certificates` (P52).
 - Cambiar una regla no quita lo que un alumno ya terminó.
 
 ## 4. Foro
@@ -83,7 +83,7 @@ Cada curso tiene una pestaña **Calificaciones**. El docente elige cómo se repa
 | Un peso por evaluación | `SINGLE` | 20% Práctica 1 + 20% Práctica 2 + 60% Examen final |
 | Por grupos | `GROUPED` | 40% Prácticas + 60% Exámenes; y dentro de Prácticas, 30% y 70% |
 
-- Tienen peso: cuestionarios, tareas, SCORM y videos con nota. Es `course_activities.weight`, que ya existe. Los grupos son `grade_groups`.
+- Tienen peso: cuestionarios, tareas, SCORM y videos con nota. Es `course_activities.weight`. Los grupos son `grade_groups`.
 - **El examen y su Tarea son dos notas separadas**, cada una con su peso. La Tarea empieza en 0: no cuenta hasta que el docente lo decida.
 - **Si los pesos no suman 100**, se reparten en proporción y la pantalla lo avisa, con un botón para ajustar. No se bloquea.
 - Peso 0: la nota se muestra y no cuenta.
@@ -118,17 +118,17 @@ Cada curso tiene una pestaña **Calificaciones**. El docente elige cómo se repa
 
 | Inscripción | Cómo |
 |---|---|
-| Manual, varias o lista | Ya existe |
+| Manual, varias o lista | P48 |
 | Por grupo | `course_groups`: entrar al grupo inscribe; salir no retira, avisa |
 | Libre | `courses.self_enroll` |
 | Libre con clave | `course_enroll_keys`: se guarda cifrada y en tabla aparte. 5 intentos por minuto |
-| Al comprar | Ya existe; solo con pago confirmado |
+| Al comprar | P50; solo con pago confirmado |
 | Desde Moodle | `docs/12` |
 
 ## 7. Insignias y certificados
 - `badges.rule_json` admite: `forum_posts`, `confident_answers`, `assessment_percent`, `tasks_submitted`, `courses_completed`. Cada uno con `min`. Con `badges.course_id`, cuentan solo lo hecho en ese curso.
 - Se otorgan en el servidor al cerrar cada evento y se insertan con `ON CONFLICT DO NOTHING`. Pausar una insignia no la quita a quien ya la tiene.
-- El certificado usa las plantillas reutilizadas. **El QR lleva a la página de verificación**; en el prototipo es un recuadro. Un certificado anulado se sigue encontrando y dice que está anulado.
+- El certificado usa las plantillas de P52. **El QR lleva a la página de verificación**; en el prototipo es un recuadro. Un certificado anulado se sigue encontrando y dice que está anulado.
 
 ## 8. Reportes
 1. **Hasta dónde llega el grupo:** porcentaje que terminó cada actividad, en orden, y dónde se produce la mayor caída.
@@ -138,9 +138,9 @@ Cada curso tiene una pestaña **Calificaciones**. El docente elige cómo se repa
 Un docente ve solo sus cursos.
 
 ## 9. SCORM
-Ya funciona en el módulo reutilizado: valida el manifiesto, guarda el avance y retoma donde se quedó.
+Lo construye P49: valida el manifiesto, guarda el avance y retoma donde se quedó.
 
-**Mejora de seguridad al reutilizarlo:** hoy el paquete se abre desde el mismo sitio que la plataforma. Un paquete trae código propio, así que uno malicioso podría actuar con la sesión de quien lo abre. Sírvelo desde **otro dominio**, en un marco aislado, con `postMessage` y origen comprobado. Si cambias esto, llévalo también a Capacita360. Se siguen rechazando las rutas con `..`.
+**Aislamiento:** un paquete trae código propio, así que uno malicioso podría actuar con la sesión de quien lo abre. Sírvelo desde **otro dominio**, en un marco aislado, con `postMessage` y origen comprobado. Se rechazan las rutas con `..`.
 
 El puntaje de un SCORM lo informa el navegador: **un alumno con conocimientos puede alterarlo**. No lo uses como nota de un examen importante.
 

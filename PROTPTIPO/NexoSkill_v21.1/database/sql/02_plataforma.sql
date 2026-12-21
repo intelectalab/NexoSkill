@@ -1,6 +1,6 @@
 -- ============================================================================
 -- 02 · PLATAFORMA: DERECHOS DEL PLAN, PERFIL DE INSTITUCIÓN, DOMINIOS, EVENTOS
--- `plans`, `tenants` y `tenant_subscriptions` vienen de Capacita360 (Billing, Tenancy).
+-- `plans`, `tenants` y `tenant_subscriptions` están en 01_base.sql.
 -- ============================================================================
 SET ROLE nexo_owner;
 

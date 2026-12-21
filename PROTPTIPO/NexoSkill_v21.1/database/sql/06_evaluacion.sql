@@ -18,25 +18,7 @@ CREATE TABLE badges (
 );
 CALL app.rls_tenant('badges');
 
--- Escala con la que el docente pone la nota: base 10, base 20, otra base o letras. La misma para Tareas, evaluaciones
--- y cursos. `grade_scales` YA EXISTE en el módulo Tenancy (solo puntos enteros): aquí se amplía, no se duplica.
--- Las notas se GUARDAN en porcentaje o fracción; la escala solo las muestra (docs/17).
-ALTER TABLE grade_scales ADD UNIQUE (tenant_id, id);
-ALTER TABLE grade_scales DROP CONSTRAINT grade_scales_tenant_id_max_score_unique, DROP CONSTRAINT grade_scales_tenant_id_name_unique;
-ALTER TABLE grade_scales
-    ALTER COLUMN max_score DROP NOT NULL,        -- en letras no hay nota máxima
-    ADD COLUMN kind VARCHAR(7) NOT NULL DEFAULT 'POINTS' CHECK (kind IN ('POINTS','LETTERS')),
-    ADD COLUMN decimals SMALLINT NOT NULL DEFAULT 1 CHECK (decimals BETWEEN 0 AND 2),
-    ADD COLUMN bands_json JSONB NULL,            -- [{"label":"AD","from":90},…,{"label":"C","from":0}], de mayor a menor
-    ADD COLUMN pass_percent NUMERIC(5,2) NOT NULL DEFAULT 52.5 CHECK (pass_percent BETWEEN 0 AND 100),
-    ADD COLUMN is_default BOOLEAN NOT NULL DEFAULT FALSE,   -- si ninguna lo es, manda el ajuste grade_scale de la institución
-    ADD COLUMN archived_at TIMESTAMPTZ NULL,     -- una escala usada no se borra ni se edita: se archiva y se crea otra
-    ADD CHECK (max_score BETWEEN 1 AND 1000),
-    ADD CHECK ((kind = 'POINTS') = (max_score IS NOT NULL)),
-    ADD CHECK ((kind = 'LETTERS') = (bands_json IS NOT NULL)),
-    ADD CHECK (bands_json IS NULL OR (jsonb_typeof(bands_json) = 'array' AND jsonb_array_length(bands_json) BETWEEN 2 AND 8));
-CREATE UNIQUE INDEX ON grade_scales (tenant_id, name) WHERE archived_at IS NULL;
-CREATE UNIQUE INDEX ON grade_scales (tenant_id) WHERE is_default AND archived_at IS NULL;
+-- `grade_scales`, la escala con la que el docente pone la nota, está en 01_base.sql (docs/17).
 
 CREATE TABLE assessments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -346,15 +328,13 @@ CREATE INDEX ON grade_overrides (tenant_id, submission_id);
 CALL app.rls_staff('grade_overrides');
 
 -- ---------------------------------------------------------------------------
--- TAREA (módulo Academic reutilizado): escala, varios archivos, plazo con hora y descuento por atraso
+-- TAREA (tabla creada en 01): escala, varios archivos, plazo con hora y descuento por atraso
 -- ---------------------------------------------------------------------------
-ALTER TABLE tasks            ADD UNIQUE (tenant_id, id);
-ALTER TABLE task_submissions ADD UNIQUE (tenant_id, id);
 ALTER TABLE tasks
     ADD COLUMN grade_scale_id UUID NULL,
     ADD COLUMN assessment_id UUID NULL,          -- Tarea creada por un examen para recibir el desarrollo en papel
     ADD COLUMN opens_at TIMESTAMPTZ NULL,
-    ADD COLUMN due_at TIMESTAMPTZ NULL,          -- si existe, manda sobre due_days
+    ADD COLUMN due_at TIMESTAMPTZ NULL,          -- NULL = sin plazo
     ADD COLUMN late_penalty_pct_per_day NUMERIC(5,2) NOT NULL DEFAULT 0 CHECK (late_penalty_pct_per_day BETWEEN 0 AND 100),
     ADD COLUMN max_files SMALLINT NOT NULL DEFAULT 5 CHECK (max_files BETWEEN 1 AND 20),
     ADD COLUMN max_file_mb SMALLINT NOT NULL DEFAULT 10 CHECK (max_file_mb BETWEEN 1 AND 50),
@@ -364,13 +344,22 @@ ALTER TABLE tasks
     ADD CHECK (due_at IS NULL OR opens_at IS NULL OR due_at > opens_at),
     ADD FOREIGN KEY (tenant_id, grade_scale_id) REFERENCES grade_scales (tenant_id, id),
     ADD FOREIGN KEY (tenant_id, assessment_id) REFERENCES assessments (tenant_id, id);
-ALTER TABLE task_submissions                     -- grade_percent ya existe: es la nota SIN descuento
+ALTER TABLE task_submissions                     -- grade_percent es la nota SIN descuento
     ADD COLUMN grade_label VARCHAR(8) NULL,      -- la letra que eligió el docente
     ADD COLUMN late_days SMALLINT NOT NULL DEFAULT 0 CHECK (late_days >= 0),
     ADD COLUMN final_percent NUMERIC(5,2) NULL CHECK (final_percent BETWEEN 0 AND 100),  -- con el descuento por atraso
     ADD COLUMN criteria_met_json JSONB NULL;
 
--- Varios archivos por entrega. `task_submissions.file_id` queda para las entregas antiguas.
+-- El alumno entrega; la nota la pone el personal. Una entrega calificada ya no la cambia el alumno.
+CREATE POLICY ts_sel ON task_submissions FOR SELECT USING (tenant_id = app.tenant_id() AND app.can_see_user(student_id));
+CREATE POLICY ts_staff ON task_submissions USING (tenant_id = app.tenant_id() AND app.is_staff()) WITH CHECK (tenant_id = app.tenant_id() AND app.is_staff());
+CREATE POLICY ts_ins ON task_submissions FOR INSERT WITH CHECK (tenant_id = app.tenant_id() AND student_id = app.user_id()
+    AND status IN ('DRAFT','SUBMITTED') AND num_nonnulls(grade_percent, final_percent, grade_label, graded_by, graded_at) = 0);
+CREATE POLICY ts_upd ON task_submissions FOR UPDATE USING (tenant_id = app.tenant_id() AND student_id = app.user_id() AND status <> 'GRADED')
+    WITH CHECK (tenant_id = app.tenant_id() AND student_id = app.user_id()
+    AND status IN ('DRAFT','SUBMITTED') AND num_nonnulls(grade_percent, final_percent, grade_label, graded_by, graded_at) = 0);
+
+-- Varios archivos por entrega.
 CREATE TABLE task_submission_files (
     tenant_id UUID NOT NULL,
     task_submission_id UUID NOT NULL,

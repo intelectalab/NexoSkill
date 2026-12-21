@@ -1,13 +1,13 @@
 # NexoSkill · Panel y Administración v21
 
-Cada rol entra a un panel con lo que debe atender hoy y un menú lateral con todos sus módulos, agrupados como en Capacita360.
+Cada rol entra a un panel con lo que debe atender hoy y un menú lateral con todos sus módulos, por grupos.
 
 Prototipo: elige la vista arriba a la derecha (*administrador, docente, alumno* o *dueño de NexoSkill*). Código: `prototipo/fuente/panel.js` (menú, panel, buscador) y `prototipo/fuente/gest.js` (módulos).
 
-## 1. Qué se reutiliza y qué es nuevo
-Se revisó Capacita360 en la confirmación `85dabd4`. **La mayor parte del servidor ya existe**: no la vuelvas a escribir.
+## 1. Qué pantalla hace cada módulo
+Todo se construye desde cero. P32 reúne en el panel lo que hacen los demás paquetes: no lo dupliques.
 
-| Pantalla de NexoSkill | Ya existe en | Qué falta |
+| Pantalla de NexoSkill | Módulo | Qué agrega P32 |
 |---|---|---|
 | Panel del administrador | `AcademyDashboard`: secciones académico, ventas, personas y atención, con periodo y comparación | Reunirlas en una pantalla de tarjetas que cada persona ordena |
 | Panel del dueño | `PlatformDashboard`: instituciones, ingresos, uso y alertas | Embudo de ventas, desde `docs/19` |
@@ -33,7 +33,7 @@ Se revisó Capacita360 en la confirmación `85dabd4`. **La mayor parte del servi
 | Novedades y cupones de planes | — | **Nuevo:** `platform_news`, `plan_coupons` |
 
 ## 2. Menú por rol
-El menú sale de una sola lista, como `frontend/src/config/modules.tsx`. Cada entrada dice su permiso y su módulo; **sin uno de los dos, no aparece**.
+El menú sale de una sola lista, `frontend/src/config/modules.tsx`. Cada entrada dice su permiso y su módulo; **sin uno de los dos, no aparece**.
 
 **Las opciones de cada rol están en `docs/23` §6.** Alumno, docente y familia ven una lista corta, sin grupos. El administrador ve tres opciones fijas y grupos que se abren al tocarlos. Matrículas, evaluaciones, calificaciones, clases en vivo y asistencia ya no están en el menú: viven dentro de cada curso.
 
@@ -45,7 +45,7 @@ El menú sale de una sola lista, como `frontend/src/config/modules.tsx`. Cada en
 - El número junto a una entrada es lo que espera respuesta, con la misma cifra que *Pendientes*.
 - Se encoge a íconos y lo recuerda (`panel_preferences.menu_collapsed`). En el celular se abre con un botón y se cierra al elegir.
 - El modo infantil **no** tiene este menú (`docs/14`).
-- Según el tipo de institución, un módulo apagado quita su entrada, sus tarjetas, sus pendientes y su opción en «+ Crear» (`docs/11` §8). Una empresa ve *Áreas y cumplimiento* y no ve *Ventas*.
+- Según el tipo de institución, un módulo apagado quita su entrada, sus tarjetas, sus pendientes y su opción en «+ Crear» (`docs/11` §6). Una empresa ve *Áreas y cumplimiento* y no ve *Ventas*.
 
 ## 3. Tarjetas del panel
 
@@ -73,7 +73,7 @@ El menú sale de una sola lista, como `frontend/src/config/modules.tsx`. Cada en
 - Los gráficos usan un color y una línea punteada para el periodo anterior, se leen con teclado y tienen «Ver tabla».
 
 ## 4. Pendientes
-Una sola clase arma la campana, la tarjeta y los números del menú. A los 10 contadores que ya trae `PendingSummary` se suman:
+Una sola clase arma la campana, la tarjeta y los números del menú. Además de los contadores de cada módulo (P54), `PendingSummary` incluye:
 
 | Clave | Cuenta | Permiso |
 |---|---|---|
@@ -106,7 +106,7 @@ Lo vencido y lo que es dinero va primero. Sin pendientes, lo dice: «Estás al d
 | Seguimiento de venta | `lead_activities` |
 | Evento escrito a mano | `calendar_events` |
 
-Se puede crear un evento para todos, para el personal, para un curso o solo para uno mismo. Un evento personal **no lo ve ni la coordinación**: lo garantiza la base de datos. Máximo 62 días por consulta. El enlace iCal que ya existe incluye lo mismo.
+Se puede crear un evento para todos, para el personal, para un curso o solo para uno mismo. Un evento personal **no lo ve ni la coordinación**: lo garantiza la base de datos. Máximo 62 días por consulta. El enlace iCal incluye lo mismo.
 
 ## 7. Módulos con regla propia
 
@@ -134,7 +134,7 @@ Se puede crear un evento para todos, para el personal, para un curso o solo para
 
 **Equipo (dueño).** Debe quedar siempre al menos un dueño. Doble verificación obligatoria.
 
-**Entrar a una institución (dueño).** Ya existe: dura 30 minutos y queda en la auditoría **de la institución**. Agrega el motivo obligatorio y una franja visible mientras dura.
+**Entrar a una institución (dueño).** La construye P54: dura 30 minutos, exige un motivo, queda en la auditoría **de la institución** y muestra una franja visible mientras dura.
 
 ## 8. Listas
 Todas iguales: buscar, filtros con cantidad, ordenar, 10 por página y **Excel**.

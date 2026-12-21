@@ -17,11 +17,11 @@ Workers de Horizon → IA · Moodle AGS · Culqi y SUNAT · ConexionPro360 · Ap
 ```
 
 ### Módulos (`app/Modules/<Modulo>`)
-**Reutilizados de Capacita360:** `Tenancy` · `Identity` · `Audit` · `Files` · `Courses` · `Enrollments` · `Academic` (tareas, encuestas, SCORM) · `Schedules` · `Certificates` · `Sales` · `Promotions` · `Invoicing` · `Billing` · `Platform` · `B2b` · `Crm` · `Reports` · `Support` · `Claims` · `Cms`
+**Base:** `Tenancy` · `Identity` · `Audit` · `Files` · `Courses` · `Enrollments` · `Academic` (tareas, encuestas, SCORM) · `Schedules` · `Certificates` · `Sales` · `Promotions` · `Invoicing` · `Billing` · `Platform` · `B2b` · `Crm` · `Reports` · `Support` · `Claims` · `Cms`
 
-**Nuevos:** `QuestionEngine` · `Assessment` · `Practice` · `Rewards` · `LiveArena` · `AI` · `Moodle` · `LiveClasses` · `Kids` · `Notifications` · `Campus` (condiciones, foros, libro de notas) · `Website` (blog, portada, prueba gratis)
+**Propios del producto:** `QuestionEngine` · `Assessment` · `Practice` · `Rewards` · `LiveArena` · `AI` · `Moodle` · `LiveClasses` · `Kids` · `Notifications` · `Campus` (condiciones, foros, libro de notas) · `Website` (blog, portada, prueba gratis)
 
-Qué cambia en cada uno y cómo montarlos: `docs/11`.
+Todos se construyen desde cero. Qué paquete hace cada uno: `docs/11`.
 
 Cada módulo contiene `Domain/`, `Application/`, `Infrastructure/`, `Http/` y `Tests/`. Un módulo usa a otro solo por sus interfaces de `Application/Contracts` o por eventos, nunca por sus modelos. Una prueba de arquitectura (Pest Arch) lo comprueba.
 
@@ -40,13 +40,13 @@ Cada módulo contiene `Domain/`, `Application/`, `Infrastructure/`, `Http/` y `T
 **PostgreSQL ignora RLS para superusuarios y para roles con `BYPASSRLS`.** El usuario por defecto de la imagen Docker es superusuario: si la app o las pruebas lo usan, todo parece funcionar y nada está protegido. La aplicación verifica su rol al arrancar y se detiene si es privilegiado.
 
 ### 2.2 Contexto de cada petición
-`referencia/TenantContext.php` reemplaza al de Capacita360 y conserva todos sus métodos. Guarda cuatro valores en la sesión de PostgreSQL: institución, persona, rol y modo sin restricción.
+`referencia/TenantContext.php` guarda tres valores en la sesión de PostgreSQL: institución, persona y rol.
 
-1. `ResolveTenant` (reutilizado) obtiene la institución del subdominio: `setTenant()`.
+1. `ResolveTenant` obtiene la institución del dominio: `setTenant()`.
 2. Un middleware nuevo, después de autenticar: `setActor($userId, $role)`. **Nunca con datos que envíe el navegador.** Sin este paso, las tablas nuevas no muestran nada.
 3. El calificador usa `elevate(fn)`, en el tramo mínimo, para leer la clave.
 4. Los jobs usan `runForTenant($id, fn)` y dentro `elevate()`.
-5. `setSystem()` quita la restricción **solo en las tablas reutilizadas**. Úsalo en consola y aprovisionamiento, nunca en una petición.
+5. No hay modo sin restricción para `nexo_app`. La consola, el alta de instituciones y los webhooks usan la conexión `pgsql_platform`. La variable `app.bypass_rls` solo sirve a `nexo_owner`, para cargar datos en una migración: la base la ignora en los demás roles.
 6. **No se llama a servicios externos con una transacción abierta.** Incluye IA, Moodle y pagos.
 
 El contexto dura lo que dura la conexión. Se limpia al terminar cada petición y cada job. **No uses PgBouncer en modo transacción.** Con Octane, comprueba que el contexto no pase de una petición a otra.
@@ -67,7 +67,7 @@ Dos casos llevan política propia: **foros** (`app.in_course`: solo matriculados
 RLS separa instituciones y personas. El recorte fino (un docente solo ve **sus** secciones) va en las Policies de Laravel, porque depende de la matrícula. Ambas capas son obligatorias.
 
 ### 2.4 Claves foráneas
-Toda relación entre tablas **nuevas** de institución es compuesta: `(tenant_id, x_id) → (tenant_id, id)`. PostgreSQL no aplica RLS al verificar claves foráneas, así que una clave simple permitiría enlazar datos ajenos. `99_guard.sql` lo exige. Las tablas reutilizadas usan claves simples: es una deuda conocida (`docs/11` §5).
+Toda relación entre tablas de institución es compuesta: `(tenant_id, x_id) → (tenant_id, id)`. PostgreSQL no aplica RLS al verificar claves foráneas, así que una clave simple permitiría enlazar datos ajenos. `99_guard.sql` lo exige en todas las tablas.
 
 ### 2.5 Estudiantes de una academia
 Los estudiantes que le compran a una academia comparten su institución. La separación entre ellos depende de `user_id`, que ya está en las políticas. Las rutas públicas de la portada (`/portal/*`) corren con la institución fijada y **sin** persona ni rol: la base solo les deja ver marca, skills visibles y planes.
@@ -78,7 +78,7 @@ Los estudiantes que le compran a una academia comparten su institución. La sepa
 
 > **v16:** las cuentas de cliente viven fuera de las aulas, en `nexoskill.com`, y pasan al aula con un pase de un solo uso. Cookies por dominio exacto. `docs/24` §1 a §4.
 
-> El módulo `Identity` reutilizado ya resuelve ingreso, segundo factor, recuperación, invitaciones, roles y permisos. Usa **tokens de Sanctum** con cierre por inactividad, no cookies: consérvalo así. Lo siguiente son las reglas que debe cumplir; agrega solo lo que falte.
+> El módulo `Identity` (P03) construye ingreso, segundo factor, recuperación, invitaciones, roles y permisos. Usa **tokens de Sanctum** con cierre por inactividad, no cookies. Contraseñas y códigos van en `user_credentials` y `auth_tokens`, que solo lee el servidor con `elevate()`. Estas son las reglas que debe cumplir.
 
 - Ingreso por correo y contraseña, por institución + código de alumno, o desde Moodle.
 - Contraseñas con Argon2id, mínimo 10 caracteres (códigos escolares: 8) y 5 intentos por minuto por cuenta e IP.
@@ -165,7 +165,7 @@ Las llaves de firma rotan cada 6 meses; la anterior sigue publicada 30 días.
 
 ## 8. Cobros
 
-> Se reutilizan `Sales`, `Promotions` e `Invoicing`. Culqi se agrega como una pasarela más (interfaz `OnlineGateway`), igual que Mercado Pago y PayPal. `order_items` acepta un curso, un plan (`learner_plan_id`) o un banco (`bank_id`).
+> Lo construyen P50 (`Sales`, `Promotions`) y P51 (`Invoicing`). Cada pasarela va detrás de la interfaz `OnlineGateway`; Culqi es la primera. `order_items` acepta un curso, un plan (`learner_plan_id`), un banco (`bank_id`), un tema (`section_id`) o un simulacro (`assessment_id`).
 
 ```text
 1. POST /checkout/orders   → el servidor calcula precio, cupón y total

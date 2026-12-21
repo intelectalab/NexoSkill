@@ -1,13 +1,13 @@
 # NexoSkill · Inventario de plataforma v21.1
 
-**Para qué sirve.** El kit documenta lo nuevo y da por heredado lo estándar. Eso deja una pregunta sin respuesta: *¿esta plataforma hace lo que hace cualquier plataforma e-learning?* Hasta ahora había que buscar rasgo por rasgo y no encontrarlo. Esta es la lista completa, con de dónde sale cada cosa.
+**Para qué sirve.** Responde una pregunta: *¿esta plataforma hace lo que hace cualquier plataforma e-learning?* Es la lista completa, con el paquete que construye cada cosa. Desde el 21/12/2026 nada se hereda de otro producto (`docs/11`).
 
 Cuatro estados:
 
 | Estado | Qué significa |
 |---|---|
 | **Especificado** | Está escrito en este kit, con su paquete y sus criterios |
-| **Heredado** | Viene de Capacita360. Funciona, pero **el kit no lo especifica ni lo verifica** |
+| **Por construir** | Es estándar y lo hace el paquete indicado. Tiene alcance y criterios en `docs/05` |
 | **No está** | Nadie lo escribió. Si hace falta, es trabajo nuevo |
 | **Fuera** | Se decidió no hacerlo. No es un olvido |
 
@@ -19,17 +19,17 @@ Cuatro estados:
 |---|---|---|
 | Ingreso por correo, por código de alumno y desde Moodle | Especificado | `docs/02` §3 |
 | Contraseñas Argon2id, mínimo 10, 5 intentos por minuto | Especificado | `docs/02` §3 |
-| Segundo factor, obligatorio para superadmin y coordinador | Heredado · `Identity` | `docs/02` §3 |
-| **Recuperación de contraseña** | **Heredado, en una línea** | `docs/02` §3 |
+| Segundo factor, obligatorio para superadmin y coordinador | Por construir · P03 | `docs/02` §3 |
+| **Recuperación de contraseña** | Por construir · P03 | `docs/02` §3 |
 | Verificación de correo | **No está** | — |
-| Invitaciones | Heredado · `Identity` | `docs/02` §3 |
-| Roles y permisos | Heredado · `Identity` | `PermissionCatalog` |
+| Invitaciones | Por construir · P03 | `docs/02` §3 |
+| Roles y permisos | Por construir · P03 | `PermissionCatalog` |
 | Cierre por inactividad | Especificado | `docs/02` §3 |
 | Ver y cerrar mis sesiones abiertas | **No está** | — |
 | Apoderados, consentimientos, menores de 14 | Especificado | `docs/01` §4.15, P03 |
 | Exportar mis datos y darme de baja | Especificado | P03 |
 
-> **Lo que falta de la recuperación de contraseña.** El kit dice que `Identity` la resuelve y nada más. Antes de P03, confirma con el código heredado que cumple: enlace de un solo uso con vencimiento corto; límite de intentos en esa ruta; **la misma respuesta exista o no el correo**, para que nadie averigüe qué correos están registrados; y cierre de las demás sesiones al cambiar la contraseña. Si falta alguna, es trabajo de P03, no de `Identity`.
+> **Recuperación de contraseña, en P03.** Enlace de un solo uso con vencimiento corto (`auth_tokens`); límite de intentos en esa ruta; **la misma respuesta exista o no el correo**, para que nadie averigüe qué correos están registrados; y cierre de las demás sesiones al cambiar la contraseña.
 
 ## 2. Avisos y mensajes
 
@@ -54,19 +54,19 @@ Cuatro estados:
 
 | Rasgo | Estado |
 |---|---|
-| Cursos, secciones, recursos y archivos | Heredado · `Courses`, `Files` |
-| Tareas con entrega y plazo | Heredado · `Academic` |
-| Encuestas | Heredado · `Academic` |
-| Consumir paquetes SCORM | Heredado · `Academic` |
+| Cursos, secciones, recursos y archivos | Por construir · P48 |
+| Tareas con entrega y plazo | Por construir · P49 |
+| Encuestas | Por construir · P49 |
+| Consumir paquetes SCORM | Por construir · P49 |
 | 62 tipos de actividad propios | Especificado · P06, P08, P43 |
 | Banco de preguntas por materia | Especificado · P05 |
 | Importar desde Moodle XML, docx, xlsx, csv | Especificado · P09 |
 | Evaluaciones con reloj, intentos y vigilancia | Especificado · `docs/09` |
 | Libro de calificaciones y escalas | Especificado · `docs/17`, `docs/18` |
 | Calificación por competencia y actas oficiales | Especificado · P45 |
-| Certificados | Heredado · `Certificates` |
+| Certificados | Por construir · P52 |
 | Insignias y logros | Especificado · `docs/01` §4.13 |
-| Asistencia | Heredado · `Schedules` |
+| Asistencia | Por construir · P52 |
 | Clases en vivo | Especificado · P19, `LiveClasses` |
 | Antiplagio | **No está** |
 | Wiki, taller entre pares, base de datos | **Fuera** · `docs/18` §2 |
@@ -75,12 +75,12 @@ Cuatro estados:
 
 | Rasgo | Estado |
 |---|---|
-| Catálogo, carrito y cupones | Heredado · `Sales`, `Promotions` |
+| Catálogo, carrito y cupones | Por construir · P50 |
 | Pasarela, tarjeta, Yape, Plin, transferencia, efectivo | Especificado · `docs/02` §8 |
 | Venta en cuotas y bloqueo por cuota vencida | Especificado · P25 |
-| Facturación electrónica SUNAT | Heredado · `Invoicing` |
-| Planes, derechos y consumos | Heredado · `Billing`, `Platform` |
-| CRM de ventas de NexoSkill | Heredado · `Crm` + `docs/19` §5 |
+| Facturación electrónica SUNAT | Por construir · P51 |
+| Planes, derechos y consumos | Por construir · P12 y P54 |
+| CRM de ventas de NexoSkill | Por construir · P53, `docs/19` §5 |
 | CRM de clientes de la institución | Especificado · `docs/25` |
 | **Automatizaciones configurables** | **No está** |
 
@@ -92,12 +92,12 @@ Cuatro estados:
 
 | Rasgo | Estado |
 |---|---|
-| Panel con tableros y listas | Heredado · `Reports` + `docs/21` |
+| Panel con tableros y listas | Por construir · P54 y P32, `docs/21` |
 | Generador de reportes | Especificado · P46 |
 | Auditoría de acciones | Especificado · `audit_events` |
 | Respaldo: pérdida máxima 15 min, recuperación en 4 h | Especificado · `docs/01` §5 |
-| Soporte y reclamos | Heredado · `Support`, `Claims` |
-| Textos y marca del sitio | Heredado · `Cms` |
+| Soporte y reclamos | Por construir · P53 |
+| Textos y marca del sitio | Por construir · P53 |
 | **Página de estado del servicio** | **No está** |
 | Ayuda, manuales y guías | Especificado · P44 |
 
@@ -132,14 +132,10 @@ Reúne lo que esta revisión encontró sin dueño. No es un módulo: son cinco p
 
 **e) Decidir sobre el idioma.** Hoy es español de Perú con textos en archivos de traducción, que es la mitad del trabajo. **Decisión de dirección:** si se vende fuera del Perú —y ya hay un cliente en España— hace falta resolver variantes del español, formatos de fecha y moneda. Si no, se deja escrito que es un producto para el Perú y se deja de pagar el costo de mantener los archivos.
 
-**Depende de** P01 para lo heredado y de P17 para los canales.
+**Depende de** P03 para las cuentas y de P17 para los canales.
 
 ---
 
 ## 8. Lo primero que hay que hacer con este documento
 
-Las filas marcadas **Heredado** son las peligrosas: nadie las ha mirado. La única verificación que el kit pide de lo heredado es el criterio de P01, *«sus 91 archivos de prueba pasan antes de cambiar nada»*, y eso comprueba que el código corre, no que tenga las funciones.
-
-Antes de repartir paquetes, alguien abre Capacita360 y marca una por una las filas heredadas: **está y funciona**, **está a medias** o **no está**. Lo que quede a medias o falte se suma a P47.
-
-Es medio día de trabajo y evita la conversación de marzo que empieza con «pensé que eso ya venía».
+Antes de repartir paquetes, recorre las filas «Por construir» y confirma que su paquete tenga responsable. Son lo que cualquier cliente da por hecho, así que nadie las pide y se notan solo cuando faltan.

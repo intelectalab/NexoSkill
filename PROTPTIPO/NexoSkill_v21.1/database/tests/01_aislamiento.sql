@@ -17,7 +17,7 @@ DECLARE n bigint; BEGIN
   RAISE EXCEPTION 'FALLA: % se permitió', name; END $$;
 
 -- Escenario: academias A y B con el MISMO código de curso y una alumna compartida (u1).
-SET ROLE nexo_owner; SELECT set_config('app.bypass_rls','on',true);   -- como las migraciones de Capacita360
+SET ROLE nexo_owner; SELECT set_config('app.bypass_rls','on',true);   -- como una migración
 INSERT INTO tenants (id,name,slug,status) VALUES ('a0000000-0000-0000-0000-000000000000','Academia A','a','ACTIVE'),('b0000000-0000-0000-0000-000000000000','Academia B','b','ACTIVE');
 INSERT INTO users (id,tenant_id,email,first_name,last_name)
  SELECT ('10000000-0000-0000-0000-00000000000'||v.i)::uuid, (CASE v.k WHEN '0' THEN '00000000-0000-0000-0000-000000000001' ELSE v.k||'0000000-0000-0000-0000-000000000000' END)::uuid, 'u'||least(v.i,v.i%6)||'@t.pe','Usuario','U'||v.i
@@ -232,7 +232,7 @@ SELECT t.eq('la alumna ve la escala y sus archivos', (SELECT count(*) FROM grade
 SELECT t.denied('una escala de B no se toca desde A', $$UPDATE grade_scales SET pass_percent=1 WHERE tenant_id='b0000000-0000-0000-0000-000000000000'$$);
 SELECT t.ctx('a0000000-0000-0000-0000-000000000000','10000000-0000-0000-0000-000000000002','STUDENT');
 SELECT t.eq('otro alumno no ve esos archivos', (SELECT count(*) FROM task_submission_files), 0);
--- 11. Escalas reutilizadas: dos bases 20 distintas, y una sola por defecto
+-- 11. Escalas: dos bases 20 distintas, y una sola por defecto
 SET ROLE nexo_owner; SELECT set_config('app.bypass_rls','on',true);
 INSERT INTO grade_scales (id,tenant_id,name,max_score,pass_percent,is_default) VALUES (gen_random_uuid(),'a0000000-0000-0000-0000-000000000000','Vigesimal 11',20,55,true),(gen_random_uuid(),'a0000000-0000-0000-0000-000000000000','Vigesimal 13',20,65,false);
 SELECT t.eq('dos escalas con la misma nota máxima conviven', (SELECT count(*) FROM grade_scales WHERE max_score=20 AND tenant_id='a0000000-0000-0000-0000-000000000000'), 2);
@@ -805,7 +805,9 @@ INSERT INTO activity_sharing (tenant_id,activity_id,course_id,needs_review) VALU
 INSERT INTO activity_sharing (tenant_id,activity_id,course_id,learners_can_attach) VALUES (app.tenant_id(),'ca000000-0000-0000-0000-000000002404','c5000000-0000-0000-0000-000000000024',false);
 INSERT INTO choice_options (id,tenant_id,activity_id,course_id,position,label,capacity) VALUES ('c6000000-0000-0000-0000-000000000001',app.tenant_id(),'ca000000-0000-0000-0000-000000002401','c5000000-0000-0000-0000-000000000024',1,'Lunes',1),('c6000000-0000-0000-0000-000000000002',app.tenant_id(),'ca000000-0000-0000-0000-000000002401','c5000000-0000-0000-0000-000000000024',2,'Martes',NULL);
 INSERT INTO glossary_entries (tenant_id,course_id,activity_id,author_id,term,meaning) VALUES (app.tenant_id(),'c5000000-0000-0000-0000-000000000024','ca000000-0000-0000-0000-000000002402',app.user_id(),'Voltaje','Empuja a los electrones');
+SELECT t.ctx('a0000000-0000-0000-0000-000000000000','10000000-0000-0000-0000-000000000003','SYSTEM');
 INSERT INTO files (id,tenant_id,purpose,visibility,disk,path,original_name,mime_type,size_bytes,checksum,uploaded_by) SELECT ('f1000000-0000-0000-0000-00000000240'||n)::uuid,app.tenant_id(),'course_post','private','s3','p'||n,'a.jpg','image/jpeg',9,repeat('0',64),('10000000-0000-0000-0000-00000000000'||u)::uuid FROM (VALUES (1,1),(2,1),(3,2)) v(n,u);
+SELECT t.ctx('a0000000-0000-0000-0000-000000000000','10000000-0000-0000-0000-000000000003','TEACHER');
 INSERT INTO badges (id,tenant_id,code,title,description,icon_key,rule_json) VALUES ('bd000000-0000-0000-0000-000000000024',app.tenant_id(),'RETO24','Reto','x','meta','{"type":"challenge"}');
 INSERT INTO challenges (id,tenant_id,title,complexity_level,question_count,goal_percent,points,badge_id,status) VALUES ('cb000000-0000-0000-0000-000000000001',app.tenant_id(),'Reto',1,5,80,50,'bd000000-0000-0000-0000-000000000024','PUBLISHED'),('cb000000-0000-0000-0000-000000000002',app.tenant_id(),'Rápido',1,5,80,30,'bd000000-0000-0000-0000-000000000024','PUBLISHED');
 UPDATE challenges SET minutes=4 WHERE id='cb000000-0000-0000-0000-000000000002';
@@ -872,4 +874,52 @@ SELECT t.ctx('b0000000-0000-0000-0000-000000000000','10000000-0000-0000-0000-000
 SELECT t.eq('B no ve nada de esto', (SELECT count(*) FROM wall_posts)+(SELECT count(*) FROM glossary_entries)+(SELECT count(*) FROM choice_votes)+(SELECT count(*) FROM book_pages)+(SELECT count(*) FROM challenges)+(SELECT count(*) FROM challenge_attempts)+(SELECT count(*) FROM post_files)+(SELECT count(*) FROM app.choice_results('ca000000-0000-0000-0000-000000002401')), 0);
 SELECT t.denied('ni vota en A', $$SELECT app.choice_vote('c6000000-0000-0000-0000-000000000002')$$);
 RESET ROLE;
+-- 25. Tablas base: personas, credenciales, roles, matrículas, tareas, pedidos y archivos (01_base.sql)
+RESET ROLE; SET ROLE nexo_app;
+SELECT t.ctx('a0000000-0000-0000-0000-000000000000','10000000-0000-0000-0000-000000000003','SYSTEM');
+INSERT INTO user_credentials (tenant_id,user_id,password_hash) VALUES (app.tenant_id(),'10000000-0000-0000-0000-000000000001','hash');
+INSERT INTO roles (id,tenant_id,name,base_role) VALUES ('ba000000-0000-0000-0000-000000000001',app.tenant_id(),'Docente','TEACHER');
+INSERT INTO audit_events (tenant_id,action) VALUES (app.tenant_id(),'prueba');
+INSERT INTO courses (id,tenant_id,title) VALUES ('ba000000-0000-0000-0000-0000000000c1',app.tenant_id(),'Base');
+INSERT INTO course_sections (id,tenant_id,course_id,title) VALUES ('ba000000-0000-0000-0000-0000000000c2',app.tenant_id(),'ba000000-0000-0000-0000-0000000000c1','U1');
+INSERT INTO course_activities (id,tenant_id,course_id,section_id,type,title) VALUES ('ba000000-0000-0000-0000-0000000000c3',app.tenant_id(),'ba000000-0000-0000-0000-0000000000c1','ba000000-0000-0000-0000-0000000000c2','TASK','T');
+INSERT INTO enrollments (id,tenant_id,course_id,student_id) VALUES ('ba000000-0000-0000-0000-0000000000e1',app.tenant_id(),'ba000000-0000-0000-0000-0000000000c1','10000000-0000-0000-0000-000000000001');
+SELECT t.ctx('a0000000-0000-0000-0000-000000000000','10000000-0000-0000-0000-000000000001','STUDENT');
+SELECT t.eq('una alumna solo se ve a sí misma', (SELECT count(*) FROM users), 1);
+SELECT t.eq('no ve su propio hash', (SELECT count(*) FROM user_credentials), 0);
+SELECT t.denied('no se matricula sola', $$INSERT INTO enrollments (tenant_id,course_id,student_id) VALUES (app.tenant_id(),'c5000000-0000-0000-0000-0000000000a2',app.user_id())$$);
+SELECT t.denied('no nace una entrega con nota', $$INSERT INTO task_submissions (tenant_id,enrollment_id,student_id,course_id,activity_id,status,submitted_at,grade_percent) VALUES (app.tenant_id(),'ba000000-0000-0000-0000-0000000000e1',app.user_id(),'ba000000-0000-0000-0000-0000000000c1','ba000000-0000-0000-0000-0000000000c3','SUBMITTED',now(),100)$$);
+INSERT INTO task_submissions (id,tenant_id,enrollment_id,student_id,course_id,activity_id,status,submitted_at) VALUES ('ba000000-0000-0000-0000-0000000000d1',app.tenant_id(),'ba000000-0000-0000-0000-0000000000e1',app.user_id(),'ba000000-0000-0000-0000-0000000000c1','ba000000-0000-0000-0000-0000000000c3','SUBMITTED',now());
+SELECT t.eq('entrega su tarea', (SELECT count(*) FROM task_submissions WHERE id='ba000000-0000-0000-0000-0000000000d1'), 1);
+SELECT t.denied('no se pone nota', $$UPDATE task_submissions SET grade_percent=100 WHERE id='ba000000-0000-0000-0000-0000000000d1'$$);
+SELECT t.denied('ni la nota final', $$UPDATE task_submissions SET final_percent=100 WHERE id='ba000000-0000-0000-0000-0000000000d1'$$);
+SELECT t.denied('ni se marca calificada', $$UPDATE task_submissions SET status='GRADED', graded_at=now(), grade_percent=100 WHERE id='ba000000-0000-0000-0000-0000000000d1'$$);
+SELECT t.denied('no cambia un pedido suyo', $$UPDATE orders SET status='PAID' WHERE customer_id=app.user_id()$$);
+SELECT t.denied('no crea un pedido con su precio', $$INSERT INTO orders (tenant_id,number,customer_id,currency_id,subtotal_amount,total_amount) SELECT app.tenant_id(),77777,app.user_id(),id,0,0 FROM currencies$$);
+SELECT t.eq('ve sus pedidos', (SELECT (count(*) > 0 AND bool_and(customer_id=app.user_id()))::int FROM orders), 1);
+SELECT t.denied('no sube archivos a nombre de otro', $$INSERT INTO files (tenant_id,purpose,disk,path,original_name,mime_type,size_bytes,checksum,uploaded_by) VALUES (app.tenant_id(),'x','s3','x','x','x',1,repeat('0',64),'10000000-0000-0000-0000-000000000002')$$);
+SELECT t.denied('ni declara limpio un archivo', $$INSERT INTO files (tenant_id,purpose,disk,path,original_name,mime_type,size_bytes,checksum,uploaded_by,scan_status) VALUES (app.tenant_id(),'x','s3','x','x','x',1,repeat('0',64),app.user_id(),'CLEAN')$$);
+SELECT t.ctx('a0000000-0000-0000-0000-000000000000','10000000-0000-0000-0000-000000000002','STUDENT');
+SELECT t.eq('otro alumno no ve esa entrega ni esa matrícula', (SELECT count(*) FROM task_submissions WHERE student_id<>app.user_id())+(SELECT count(*) FROM enrollments WHERE student_id<>app.user_id()), 0);
+SELECT t.ctx('a0000000-0000-0000-0000-000000000000','10000000-0000-0000-0000-000000000004','PARENT');
+SELECT t.eq('el apoderado ve la entrega de su hija', (SELECT count(*) FROM task_submissions WHERE id='ba000000-0000-0000-0000-0000000000d1'), 1);
+SELECT t.denied('pero no la cambia', $$UPDATE task_submissions SET comment='x' WHERE id='ba000000-0000-0000-0000-0000000000d1'$$);
+SELECT t.ctx('a0000000-0000-0000-0000-000000000000','10000000-0000-0000-0000-000000000003','TEACHER');
+SELECT t.eq('el docente no ve pedidos ni prospectos', (SELECT count(*) FROM orders)+(SELECT count(*) FROM leads), 0);
+SELECT t.eq('ni sus líneas, ni credenciales, ni auditoría', (SELECT count(*) FROM order_items)+(SELECT count(*) FROM user_credentials)+(SELECT count(*) FROM audit_events), 0);
+SELECT t.denied('no se da un rol', $$INSERT INTO user_roles (tenant_id,user_id,role_id) VALUES (app.tenant_id(),app.user_id(),'ba000000-0000-0000-0000-000000000001')$$);
+SELECT t.denied('no cambia los datos de una persona', $$UPDATE users SET email='x@t.pe' WHERE id='10000000-0000-0000-0000-000000000001'$$);
+UPDATE task_submissions SET status='GRADED', grade_percent=80, final_percent=80, graded_by=app.user_id(), graded_at=now() WHERE id='ba000000-0000-0000-0000-0000000000d1';
+SELECT t.eq('el docente califica', (SELECT count(*) FROM task_submissions WHERE id='ba000000-0000-0000-0000-0000000000d1' AND status='GRADED'), 1);
+SELECT t.ctx('a0000000-0000-0000-0000-000000000000','10000000-0000-0000-0000-000000000001','STUDENT');
+SELECT t.denied('una entrega calificada ya no la cambia la alumna', $$UPDATE task_submissions SET status='DRAFT', grade_percent=NULL, final_percent=NULL, graded_by=NULL, graded_at=NULL WHERE id='ba000000-0000-0000-0000-0000000000d1'$$);
+SELECT t.ctx('a0000000-0000-0000-0000-000000000000','10000000-0000-0000-0000-000000000004','COORDINATOR');
+SELECT t.eq('coordinación tampoco ve un hash', (SELECT count(*) FROM user_credentials), 0);
+SELECT t.eq('y solo ve su institución', (SELECT count(*) FROM tenants), 1);
+SELECT t.denied('la auditoría no se borra', $$DELETE FROM audit_events$$);
+SELECT t.denied('una institución no se activa su plan', $$UPDATE tenant_subscriptions SET status='ACTIVE'$$);
+SELECT t.denied('el aula no lee al equipo de NexoSkill', $$SELECT 1 FROM platform_admins$$);
+SELECT set_config('app.tenant_id','',true), set_config('app.user_id','',true), set_config('app.user_role','',true), set_config('app.bypass_rls','on',true);
+SELECT t.eq('la aplicación no se salta el aislamiento con bypass_rls', (SELECT count(*) FROM users)+(SELECT count(*) FROM courses)+(SELECT count(*) FROM tenants)+(SELECT count(*) FROM orders), 0);
+SELECT set_config('app.bypass_rls','off',true);
 ROLLBACK;

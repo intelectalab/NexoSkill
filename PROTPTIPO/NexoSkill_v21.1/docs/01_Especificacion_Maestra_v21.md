@@ -11,7 +11,7 @@ Ante una contradicción mandan, en este orden: `database/sql/` → este document
 
 **Un campus virtual completo, como Moodle, con actividades más interactivas**, para Perú (precios en soles) y LATAM. Tiene cursos, materiales, SCORM, tareas, cuestionarios, foros, libro de notas, roles, matrículas, insignias, certificados y reportes (`docs/18`). Encima suma 62 tipos de actividad, práctica por niveles, exámenes con valores distintos por alumno y creación con IA. Incluye su propia web de ventas con blog y CRM (`docs/19`). Su dominio es **nexoskill.com**; cada institución entra por `{institucion}.nexoskill.com` o por su propio dominio.
 
-**NexoSkill le vende a la institución, no al alumno.** Al contratar, cada institución recibe una **plantilla** según su tipo: jardín, colegio, academia, centro de capacitación, universidad o empresa. La plantilla define cómo entran sus alumnos (los matricula, les vende o les asigna), qué ven al entrar y con qué palabras (`docs/22`). También puede funcionar **junto a un Moodle** que la institución ya tiene. Es un producto independiente que reutiliza módulos ya construidos en Capacita360. Ver `docs/11`.
+**NexoSkill le vende a la institución, no al alumno.** Al contratar, cada institución recibe una **plantilla** según su tipo: jardín, colegio, academia, centro de capacitación, universidad o empresa. La plantilla define cómo entran sus alumnos (los matricula, les vende o les asigna), qué ven al entrar y con qué palabras (`docs/22`). También puede funcionar **junto a un Moodle** que la institución ya tiene. Es un producto independiente, construido desde cero. Ver `docs/11`.
 
 ### 1.1 Usuarios
 
@@ -266,7 +266,7 @@ Con 30 respuestas el dato es orientativo; con 100 es razonable. La pantalla mues
 LTI 1.3 Advantage: ingreso único, elección de actividad (Deep Linking), envío de notas (AGS) y lista de alumnos (NRPS). Desde Moodle **5.2**. Sin Web Services REST ni tokens de administrador de Moodle. Además, el plugin `qtype_nexo` para usar las preguntas dentro del cuestionario de Moodle. Detalle en `docs/02` §7 y `docs/12`.
 
 ### 4.20 Cobros y comprobantes · P12
-Módulos `Sales`, `Promotions` e `Invoicing` reutilizados, con Culqi. Detalle en `docs/02` §8.
+Módulos `Sales`, `Promotions` e `Invoicing` (P50 y P51), con Culqi. Detalle en `docs/02` §8.
 
 ### 4.21 Referidos y becas · P13
 - Por cada 3 invitados **nuevos** que verifican su correo y completan el diagnóstico: 7 días de N5. Máximo 4 premios al año.
@@ -282,7 +282,7 @@ Enlace iCal privado y revocable con misiones, repasos y evaluaciones. Sin datos 
 
 ### 4.24 Superadmin, CRM y catálogo · P20
 - Instituciones, planes, contratos, consumo y suspensión.
-- **Prospectos y ventas:** los módulos `Crm` y `B2b` reutilizados.
+- **Prospectos y ventas:** los módulos `Crm` y `B2b` (P53).
 - **Catálogo compartido:** copia aprobada de un banco hacia otra institución, con registro de quién autorizó la licencia. Las instituciones nunca comparten filas entre sí.
 - **Marca blanca:** logo, colores y dominio propio verificado.
 
@@ -293,7 +293,7 @@ Las flashcards y fichas descargadas funcionan sin internet y sincronizan despué
 Editor en cinco pasos, cuatro plantillas, excepciones por alumno, vigilancia en vivo, reserva de capacidad y revisión de respuestas abiertas. `docs/09`.
 
 ### 4.27 Academias, empresas y clases en vivo · P24, P25
-Módulos según el tipo de institución, clases externas con asistencia, y cursos, ventas y certificados reutilizados. `docs/11`.
+Módulos según el tipo de institución, clases externas con asistencia, y cursos, ventas y certificados. `docs/11`.
 
 ### 4.28 Creación con IA · P27
 `docs/13`.
@@ -397,7 +397,7 @@ La red agrega su propia latencia: conviene alojar la aplicación en la región c
 18. **IA.** Un borrador sin clave, con fórmula inválida o división entre cero se descarta solo; si la segunda opinión no coincide, se marca «dudosa». Ninguno se publica sin revisor.
 19. **Categorías.** Un docente del plan Inicial no crea un problema con unidades, ni por la interfaz ni por la API.
 20. **Infantil.** Un niño de 4 años completa un mundo sin leer. No hay enlaces externos, compras ni chat. Al llegar al límite de tiempo, se detiene.
-21. **Independencia.** Con Capacita360 apagado, todo funciona. Ninguna línea del código lo llama.
+21. **Independencia.** El repositorio no contiene código de otro producto ni llama a ninguno. Se instala desde una base vacía.
 22. **Construir como en Wiris.** Un docente arma un problema con 3 variables, unidades y 2 errores típicos en menos de 10 minutos, sin escribir LaTeX (`docs/15`).
 23. **Plugin.** En Moodle 5.2 y 5.3, una pregunta de NexoSkill funciona dentro del cuestionario: guarda sola, califica, se revisa, se recalifica, se respalda y se restaura. Con NexoSkill caído no se pone ningún cero.
 24. **Problema de examen.** Un docente dibuja un circuito con fuentes dependientes, pide Thévenin y f(t), y cada alumno recibe otros valores con su respuesta calculada (`docs/16`).

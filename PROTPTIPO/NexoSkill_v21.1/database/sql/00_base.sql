@@ -1,6 +1,6 @@
 -- ============================================================================
 -- 00 · CONTEXTO DE SEGURIDAD Y FUNCIONES DE RLS
--- Se ejecuta DESPUÉS de las migraciones reutilizadas de Capacita360 (ver docs/11).
+-- Es lo primero que se ejecuta, sobre una base vacía (ver docs/11).
 -- Ejecutar conectado como superusuario o administrador del servidor UNA vez.
 --
 -- Roles:
@@ -9,7 +9,7 @@
 --   nexo_platform  superadmin, webhooks y jobs de plataforma. Acceso entre tenants, auditado.
 --
 -- Contexto por transacción (lo fija TenantContext con set_config(..., true)):
---   app.tenant_id (la misma de Capacita360) · app.user_id · app.user_role
+--   app.tenant_id · app.user_id · app.user_role
 --   Roles válidos: STUDENT, TEACHER, COORDINATOR, PARENT, SYSTEM
 --   SYSTEM solo lo fija código del servidor (calificador, jobs); nunca una petición.
 -- ============================================================================
@@ -30,8 +30,7 @@ CREATE SCHEMA IF NOT EXISTS app AUTHORIZATION nexo_owner;
 GRANT USAGE ON SCHEMA app TO nexo_app, nexo_platform;
 GRANT CREATE ON SCHEMA app TO nexo_platform;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO nexo_app;   -- tablas reutilizadas; las nuevas otorgan lo suyo
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO nexo_platform;
+-- Cada tabla otorga lo suyo al crearse: no hay permisos generales.
 
 SET ROLE nexo_owner;
 
@@ -94,6 +93,6 @@ BEGIN
   CALL app._base(t);
   EXECUTE format('CREATE POLICY t_self ON %1$s USING (tenant_id = app.tenant_id() AND (%2$I = app.user_id() OR app.is_system())) WITH CHECK (tenant_id = app.tenant_id() AND (%2$I = app.user_id() OR app.is_system()))', t, col);
 END $$;
--- E) app.rls_student(): se crea en 02_identidad.sql porque necesita guardian_links.
+-- E) app.rls_student(): se crea en 03_perfiles.sql porque necesita guardian_links.
 
 RESET ROLE;

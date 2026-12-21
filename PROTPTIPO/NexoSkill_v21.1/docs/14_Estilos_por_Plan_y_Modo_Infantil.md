@@ -5,7 +5,7 @@
 > Aquí «edición» es la apariencia del producto. No la confundas con `course_editions`, que son los grupos de alumnos.
 
 1. **Edición** (`tenant_profiles.edition`): la apariencia base que trae el plan.
-2. **Marca** (`tenant_settings`, con la pantalla de apariencia que ya existe en `Tenancy`): logo y colores del cliente, encima.
+2. **Marca** (`tenant_settings`, con la pantalla de apariencia de `Tenancy`): logo y colores del cliente, encima.
 
 | Edición | Para | Letra | Bordes | Carácter |
 |---|---|---|---|---|

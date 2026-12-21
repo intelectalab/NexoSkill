@@ -1,88 +1,57 @@
-# NexoSkill · Independencia y Reutilización de Módulos v21
+# NexoSkill · Construcción desde Cero
+
+> Decisión del 21/12/2026. Reemplaza a «Independencia y Reutilización de Módulos». El nombre del archivo se conserva para no romper las referencias de los demás documentos.
 
 ## 1. Decisión
-**NexoSkill es un producto independiente.** Tiene su propio repositorio, base de datos, dominio, marca, clientes y cobros. No llama a Capacita360 ni lo necesita encendido.
-
-**Se reutiliza el código, no el servicio.** El repositorio nuevo nace como copia de `cursos.intelectalab` y se le cambia el motor de preguntas.
+**NexoSkill es un producto aparte y se construye desde cero.** Tiene su propio repositorio, base de datos, dominio, marca, clientes y cobros. No copia código de otro producto, no lo consulta y no lo llama.
 
 | | Cómo queda |
 |---|---|
-| Si Capacita360 se cae o cambia | NexoSkill sigue igual |
-| Si se corrige un error en un módulo común | Se aplica en los dos repositorios a mano (ver §6) |
-| Un cliente que usa ambos | Tiene dos cuentas. Si algún día hace falta un ingreso único, se agrega entonces |
+| Un cliente que usa otro producto de la casa | Tiene dos cuentas. Si algún día hace falta un ingreso único, se agrega entonces |
+| Lo que ya está resuelto en este kit | `database/sql/`, `referencia/` y el comportamiento del prototipo |
+| Lo que hay que programar | Todo lo demás, incluido lo estándar |
 
-## 2. Qué se revisó
-Rama principal de `intelectalab/cursos.intelectalab`, confirmación `85dabd4` del 5 de noviembre de 2026: 21 módulos, 91 archivos de prueba.
+## 2. Módulos y quién los construye
 
-**Se ejecutaron sus migraciones reales** en PostgreSQL 16: crean 101 tablas sin errores. Encima se aplicó el SQL de este kit y pasaron sus 175 comprobaciones de aislamiento. No se corrieron sus pruebas automáticas.
+| Módulo | Qué hace | Paquete | Tablas |
+|---|---|:-:|---|
+| `Tenancy` | Institución, marca, contexto | P02 | En `01` y `02` |
+| `Identity`, `Audit` | Ingreso, segundo factor, roles, auditoría | P03 | En `01` y `03` |
+| `Files`, `Courses`, `Enrollments` | Archivos, cursos y matrículas | P48 | Base en `01`; faltan versiones, avance y anuncios |
+| `Academic` | Tareas, encuestas y SCORM | P49 | Tareas en `01` y `06`; faltan encuestas y SCORM |
+| `Sales`, `Promotions` | Pedidos, pagos, cupones y cuotas | P50 | Pedidos en `01`; falta lo demás |
+| `Invoicing` | Comprobantes ante SUNAT | P51 | **Por diseñar** |
+| `Certificates`, `Schedules` | Certificados, horarios y asistencia | P52 | **Por diseñar** |
+| `Crm`, `B2b`, `Support`, `Claims`, `Cms` | Prospectos, soporte, reclamos y páginas | P53 | Prospectos en `01` y `16`; falta lo demás |
+| `Reports`, `Billing`, `Platform` | Tableros, planes y administración | P54 | Planes en `01` y `02` |
 
-## 3. Módulo por módulo
+**Propios del producto:** `QuestionEngine`, `Assessment`, `Practice`, `AI`, `Moodle`, `LiveClasses`, `Kids`, `Notifications`, `Campus`, `Website`, `Panel`, `Portal`, `Classrooms`. Sus tablas ya están en `database/sql/`.
 
-| Módulo | Tamaño | Decisión | Qué cambia |
-|---|:-:|---|---|
-| `Tenancy` | 64 archivos | Reutilizar | `TenantContext` se reemplaza por `referencia/TenantContext.php`: además de la institución, guarda la persona y su rol |
-| `Identity` | 40 | Reutilizar | El correo deja de ser obligatorio (niños y escolares entran con código). Permisos nuevos |
-| `Audit`, `Files` | 5 y 5 | Reutilizar | Nada |
-| `Courses` | 26 | Reutilizar | Pestañas del curso (`docs/23`), escala del curso y reglas por elemento (`docs/18`) |
-| `Enrollments` | 20 | Reutilizar | `edition_id`: a qué grupo pertenece |
-| `Academic` | 44 | **Partir** | Se quedan tareas, encuestas y SCORM. **Salen** bancos, preguntas y cuestionarios: los reemplaza el motor nuevo |
-| `Schedules` | 15 | Reutilizar | La asistencia oficial sigue aquí; las clases externas la alimentan |
-| `Certificates` | 18 | Reutilizar | También se emiten al aprobar una evaluación |
-| `Sales`, `Promotions` | 55 y 10 | Reutilizar | Un pedido puede llevar un curso, un **plan de autoformación** o un **banco** |
-| `Invoicing` | 18 | Reutilizar | Nada |
-| `Billing`, `Platform` | 24 y 17 | Reutilizar | Los planes ganan derechos: categorías de preguntas, capacidad e IA |
-| `B2b`, `Crm` | 19 y 14 | Reutilizar | Apagados en colegios y nidos. `Crm` también vende NexoSkill (`docs/19`) |
-| `Reports` | 12 | Reutilizar | Sus tableros y pendientes son la base del panel (`docs/21`). Se agregan exámenes, avance y riesgo |
-| `Support`, `Claims`, `Cms` | 10, 9 y 14 | Reutilizar | Textos y marca. `Cms` gana blog y portada (`docs/19`) |
-| `Assistant` | 9 | Opcional | Es el buscador de cursos. Copiarlo solo si se vende con catálogo |
+**Regla para «por diseñar»:** el paquete escribe primero su archivo de SQL con sus pruebas de aislamiento, lo muestra y, con el visto bueno, programa.
 
-**Módulos nuevos:** `QuestionEngine`, `Assessment`, `Practice`, `AI`, `Moodle`, `LiveClasses`, `Kids`, `Notifications`, `Campus`, `Website`, `Panel`, `Portal`, `Classrooms`.
+## 3. Orden de montaje
+1. Repositorio vacío y **privado**, con este kit dentro.
+2. P01: proyecto, servicios y CI.
+3. P02: `database/ejecutar.sh` en verde sobre una base vacía, y las mismas tablas como migraciones.
+4. P03 y P48. Desde ahí, según `docs/05`.
 
-**Interfaz:** se reutilizan la base de React, el menú por módulos, `shared/ui` y el editor de texto, que ya es TipTap. Ver `docs/15`.
+La aplicación se conecta como `nexo_app`, nunca como dueña. **No uses PgBouncer en modo transacción:** el contexto se guarda por conexión.
 
-### Lo que Capacita360 todavía no tiene
-Según su propia documentación, faltan Culqi con Yape y PagoEfectivo, el carrito, el bloqueo por cuota vencida y el resumen de boletas ante SUNAT. 
+## 4. Un solo nivel de seguridad
+Todas las tablas siguen las mismas reglas, sin excepciones heredadas:
 
-**Decisión del 16/12/2026: se copia ahora**, desde la confirmación `85dabd4`. Para no construir lo mismo dos veces:
-- Lo que falta se construye **una vez, en el producto que lo necesite primero**, detrás de las interfaces que ya existen (`OnlineGateway` para Culqi), sin nada propio de NexoSkill. Así se lleva al otro copiando la carpeta.
-- Antes de empezar cada pieza, pregunta al otro equipo si ya la tiene.
-- Anota en `ORIGEN.md` de cada módulo qué se llevó, de dónde y cuándo.
-- Vuelve a comparar los dos repositorios al terminar la Entrega 1 de Capacita360.
+- La base separa instituciones **y también personas**. Un error de programación no muestra a un alumno los datos de otro.
+- Toda clave foránea entre tablas de institución incluye `tenant_id`. Lo exige `99_guard.sql`.
+- `nexo_app` no tiene un modo sin restricción. Lo que cruza instituciones va por `nexo_platform`.
+- Contraseñas y códigos de un solo uso están en tablas que solo lee el servidor.
+- El alumno no puede matricularse, ponerse nota ni crear un pedido escribiendo en la base.
 
-## 4. Orden de montaje
-1. Copiar el repositorio completo, sin su historial, y cambiar nombre y marca (unos 33 archivos mencionan IntelectaLab).
-2. Crear los roles de base de datos y conectar las migraciones como `nexo_owner`.
-3. Ejecutar sus migraciones: `php artisan migrate`.
-4. Ejecutar `database/ejecutar.sh`: agrega lo nuevo, retira los cuestionarios viejos y corre las pruebas.
-5. Quitar del código de `Academic` lo que usaba esas tablas. Son 22 archivos de ese módulo, más `PermissionCatalog`, `RoleCatalog` y `CleanE2eDataCommand`.
-6. La aplicación se conecta como `nexo_app`, nunca como dueña.
+Las Policies de Laravel siguen siendo obligatorias: la base no sabe qué docente dicta qué curso.
 
-**Versión de PHP:** `composer.json` dice `^8.2`, pero el `composer.lock` trae paquetes que exigen **8.4.1**. Usa PHP 8.4. Laravel se queda en **12** para reutilizar sin reescribir; subir a 13 es una tarea aparte, en los dos repositorios.
+## 5. Ediciones
+«Edición» es un grupo con fecha y cupo: Sección A, Ciclo verano. Es la tabla `course_editions`. **No la confundas con `course_sections`**, que son las unidades de contenido.
 
-## 5. Dos niveles de seguridad que conviven
-
-| | Tablas reutilizadas | Tablas nuevas |
-|---|---|---|
-| Separa instituciones | Sí, en la base | Sí, en la base |
-| Separa personas dentro de una institución | Solo en el código | **También en la base** |
-| Claves foráneas entre instituciones | Simples | Compuestas con `tenant_id` |
-| Modo sin restricción | `app.bypass_rls` | No existe para la aplicación |
-
-- Las claves de respuesta, notas, chats con la IA y datos infantiles están **todos** en tablas nuevas.
-- **Deuda conocida:** en las tablas reutilizadas, un error de programación podría mostrar a un alumno datos de otro de su misma institución. Cada ruta que las lea debe tener una prueba de permiso.
-- El contexto se guarda por conexión, no por transacción. **No uses PgBouncer en modo transacción.**
-- En NexoSkill, `setSystem()` solo se usa en consola y aprovisionamiento. Para tareas por institución: `runForTenant()` y `elevate()`.
-
-## 6. Cómo mantener dos copias sin perderse
-- Un archivo `ORIGEN.md` en cada módulo copiado: repositorio, confirmación y fecha.
-- No modifiques un módulo reutilizado si puedes extenderlo con un evento o una interfaz.
-- Errores de seguridad o de cobros: se corrigen en ambos el mismo día.
-- Cada trimestre, comparar. Si un módulo cambia mucho en los dos lados, recién ahí conviene un paquete compartido.
-
-## 7. Ediciones
-«Edición» es un grupo con fecha y cupo: Sección A, Ciclo verano. NexoSkill agrega la tabla `course_editions`. Capacita360 también la necesita y no la tiene: este diseño le sirve de vuelta. **No la confundas con `course_sections`**, que allí son las unidades de contenido.
-
-## 8. Módulos según la institución
+## 6. Módulos según la institución
 
 > `docs/22` manda sobre esta sección: define las seis plantillas.
 
@@ -94,7 +63,7 @@ Según su propia documentación, faltan Culqi con Yape y PagoEfectivo, el carrit
 
 `tenant_profiles.segment` define los interruptores iniciales y `module_overrides` los cambia. Un módulo apagado no aparece en el menú, responde `403 MODULE_DISABLED` y no borra datos.
 
-## 9. Clases en vivo
+## 7. Clases en vivo
 La videollamada ocurre en **Zoom, Meet o Teams**. NexoSkill no transmite video.
 
 - El docente programa título, grupo, fecha, duración y enlace. Solo `https://`.

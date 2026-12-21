@@ -4,13 +4,13 @@ Documentación para programar NexoSkill **completo, en una sola entrega y sin fa
 
 **Novedad de la v21.1 (17/12/2026):** revisión completa del kit y cinco paquetes nuevos, P39 a P43. Empieza por `docs/28`.
 
-NexoSkill es un **campus virtual completo, como Moodle, con actividades más interactivas**, y trae su propia web de ventas con blog y CRM. Es un producto independiente que reutiliza el código de los módulos ya construidos en Capacita360.
+NexoSkill es un **campus virtual completo, como Moodle, con actividades más interactivas**, y trae su propia web de ventas con blog y CRM. Es un producto independiente y **se construye desde cero** (decisión del 21/12/2026).
 
 ## Lee primero
 0. **`docs/28`: hallazgos de la revisión y las decisiones del 17/12/2026. Manda sobre lo que contiene.**
-0b. **`docs/30`: el inventario. Antes de repartir paquetes, verifica las filas marcadas «Heredado»: nadie las ha mirado.**
+0b. **`docs/30`: el inventario. Lo marcado «Por construir» dice qué paquete lo hace.**
 1. `docs/08` §0 a §3: qué cambió, qué debes confirmar y un aviso sobre tu repositorio.
-2. `docs/11`: qué se reutiliza, qué cambia y en qué orden se monta.
+2. `docs/11`: qué significa construir desde cero, los módulos y el orden de montaje.
 3. `docs/24`: los tres lugares, quién entra por dónde y la dirección de cada aula. **Manda sobre accesos y dominios.**
 4. `docs/25`: autoaprendizaje, simulacros, clientes e ingreso de niños. **Manda en esos temas.**
 5. `docs/26`: créditos de IA y cursos creados con IA. **Manda en esos temas.**
@@ -26,13 +26,13 @@ NexoSkill es un **campus virtual completo, como Moodle, con actividades más int
 | `docs/02` | Arquitectura y seguridad |
 | `docs/03` | Reglas del motor y los 15 contratos originales |
 | `docs/04` | API |
-| `docs/05` | 38 paquetes de trabajo con dependencias y aceptación |
+| `docs/05` | 54 paquetes de trabajo con dependencias y aceptación |
 | `docs/06` | Un prompt por paquete, más el de revisión |
 | `docs/07` | Datos personales, menores, WhatsApp, cobros |
 | `docs/08` | Cambios, decisiones y lo que falta recibir |
 | `docs/09` | Exámenes con los parámetros de Moodle, avisos y vigilancia |
 | `docs/10` | Los 62 tipos, su categoría de consumo y los contratos nuevos |
-| `docs/11` | Independencia y reutilización, módulo por módulo |
+| `docs/11` | Construcción desde cero: módulos, paquetes y orden |
 | `docs/12` | Moodle 5.2 en adelante y plugin `qtype_nexo` |
 | `docs/13` | Creación con IA: cuál usar, costo y cómo comprobarla |
 | `docs/14` | Estilos por plan y modo infantil |
@@ -49,7 +49,7 @@ NexoSkill es un **campus virtual completo, como Moodle, con actividades más int
 | **`docs/25`** | **Autoaprendizaje por temas y rutas, simulacros, CRM de clientes, ingreso de niños y video de portada** |
 | **`docs/26`** | **Créditos de IA: precios, saldo, compra, cobro de lo entregado, cursos y preguntas con IA** |
 | **`docs/27`** | **Compartir textos, archivos y videos en toda aula; recursos y actividades nuevas; preguntas básicas a la vista; *Mi ruta*, retos y práctica en dos paneles** |
-| `database/` | SQL que se aplica sobre las migraciones reutilizadas, guardia, pruebas y `ejecutar.sh` |
+| `database/` | SQL completo desde una base vacía, guardia, pruebas y `ejecutar.sh` |
 | `referencia/` | Código probado: contexto, evaluador matemático, circuitos, ecuaciones diferenciales, puntaje, escalas y nota final del curso |
 | **`docs/28`** | **Hallazgos de la revisión, decisiones del 17/12/2026 y los paquetes P39 a P43** |
 | **`docs/29`** | **Sistema de diseño: tokens, paleta, tipografía, componentes y las cuatro ediciones** |
@@ -60,26 +60,26 @@ NexoSkill es un **campus virtual completo, como Moodle, con actividades más int
 | `fixtures/` | Archivos de ejemplo para el importador |
 
 ## Cómo empezar
-1. Copia el repositorio `cursos.intelectalab` a uno nuevo y **privado**. Copia dentro este kit.
+1. Crea un repositorio nuevo, **privado** y vacío. Copia dentro este kit.
 2. Ábrelo en tu editor.
 3. De `docs/06`, pega el **bloque común** y debajo el prompt **P01**. Sigue con **P02**.
 4. No avances hasta que las pruebas de P02 estén en verde. Después, reparte según `docs/05`.
 
 ## Montar la base de datos
 ```bash
-createdb nexo -O nexo_owner                     # antes: crea el rol nexo_owner con contraseña
-php artisan migrate                             # migraciones reutilizadas, conectado como nexo_owner
-ADMIN=postgres DB=nexo ./database/ejecutar.sh   # lo nuevo, la guardia y las pruebas
+createdb nexo                                   # una base vacía
+ADMIN=postgres DB=nexo ./database/ejecutar.sh   # roles, tablas, guardia y pruebas
 ```
 
 ## Qué está probado y qué no
+**Verificado el 21/12/2026, al quitar la dependencia de otro producto**
+- Todo el SQL del kit, desde una base vacía en PostgreSQL 17: 222 tablas, la guardia en verde y 391 comprobaciones de aislamiento como `nexo_app`. Son las 363 anteriores y 28 nuevas sobre las tablas base.
+
 **Verificado el 17/12/2026, en esta revisión**
 - Las seis suites de `referencia/` se ejecutaron y pasan: `exam_scoring.py`, `math_evaluator.py` (p95 26 ms), `equation_checker.py`, `circuit_solver.py`, `CourseGrade.php` y `GradingScale.php`.
 
 **Probado antes del 17/12/2026**
-- Las migraciones reales de Capacita360 (confirmación `85dabd4`) más todo el SQL de este kit, en PostgreSQL 16: 286 tablas y 363 comprobaciones de aislamiento como `nexo_app`.
 - La guardia rechaza una tabla sin protección y una clave foránea sin institución.
-- `TenantContext.php` nuevo, **dentro de la aplicación Laravel real**: 11 comprobaciones.
 - `exam_scoring.py`, `math_evaluator.py` y `equation_checker.py`, con sus propios casos. `GradingScale.php`: 12 conversiones y 7 rechazos.
 - `circuit_solver.py`: coincide con los **5 problemas resueltos por el profesor**, y con el motor del prototipo en los otros 4 problemas.
 - Campus, en Chromium: un alumno completa un curso (video con pausas, actividad, foro, SCORM de ejemplo) y recibe su certificado; un docente arma otro, con cinco paquetes SCORM buenos y malos, condiciones, arrastre y copia; el administrador agrega personas por lista, cambia roles y anula un certificado.
@@ -99,7 +99,8 @@ ADMIN=postgres DB=nexo ./database/ejecutar.sh   # lo nuevo, la guardia y las pru
 - **Todo lo de la v21.1 (P39 a P43) está diseñado, no programado.** El prototipo `prototipo-v211/` lo muestra funcionando, pero no hay servidor detrás: los datos son de ejemplo y nada se guarda al cerrar.
 - **Los tipos 58 a 62** (serie numérica, analogía, serie de figuras, matriz lógica, atención) no están en el prototipo v21: la línea de «los 57 tipos» de arriba se refiere a los anteriores.
 - **La biblioteca de medios no existe:** el prototipo usa un diagrama dibujado a mano para la demostración.
-- Las pruebas automáticas de Capacita360: no se ejecutaron aquí. Es lo primero de P01.
+- **Los paquetes P48 a P54** (cursos, tareas, ventas, comprobantes, certificados, CRM y reportes) tienen alcance y criterios, pero sus tablas propias todavía no están diseñadas.
+- `TenantContext.php` cambió el 21/12/2026 y solo se probó con una conexión simulada, no dentro de Laravel.
 - **Videos reales de YouTube, Vimeo y Bunny**: desde aquí no hay acceso a esos sitios. Es lo primero de P31.
 - Un Moodle real. La entrada y las notas del prototipo son simuladas.
 - **El plugin `qtype_nexo` está diseñado, no programado.**
