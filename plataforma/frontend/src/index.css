@@ -1,0 +1,25 @@
+@import 'tailwindcss';
+
+/* Colores del prototipo simple. S04 los convierte en el sistema completo, con la marca de cada institución. */
+:root {
+  color-scheme: light dark;
+}
+
+@theme {
+  --font-sans: 'Gabarito Variable', system-ui, sans-serif;
+  --color-surface: light-dark(#fff, #2a142b);
+  --color-page: light-dark(#f4eef3, #1c0b1d);
+  --color-ink: light-dark(#2b0f2b, #fbeffa);
+  --color-muted: light-dark(#6d566c, #ccb3ca);
+  --color-line: light-dark(#dccfda, #573a57);
+  --color-brand: #b0124a;
+  --color-ok: light-dark(#0b6f5a, #54dcc0);
+  --color-ok-soft: light-dark(#d5f4ec, #123f38);
+  --color-bad: light-dark(#a5300f, #ffa588);
+  --color-bad-soft: light-dark(#ffe4d8, #54241a);
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+}

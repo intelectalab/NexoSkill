@@ -1,0 +1,101 @@
+# Desarrollo: docker compose up -d --build --wait
+# Las contraseñas de aquí solo sirven en tu máquina: los puertos se abren únicamente en 127.0.0.1.
+name: nexoskill
+
+x-php: &php
+  build: { context: ., dockerfile: docker/php/Dockerfile }
+  image: nexoskill-php
+  volumes: ['.:/app', 'vendor:/app/vendor']
+  restart: unless-stopped
+  depends_on: &ready
+    preparar: { condition: service_completed_successfully }
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  preparar:
+    <<: *php
+    restart: 'no'
+    depends_on: {}
+    command: sh docker/php/preparar.sh
+
+  app:
+    <<: *php
+    command: php artisan serve --host=0.0.0.0 --port=8000 --no-reload
+    environment: { PHP_CLI_SERVER_WORKERS: 4 }
+    ports: ['127.0.0.1:8180:8000']
+    healthcheck:
+      test: ['CMD', 'php', '-r', "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  horizon:
+    <<: *php
+    command: php artisan horizon
+    stop_grace_period: 30s
+
+  programador:
+    <<: *php
+    command: php artisan schedule:work
+
+  reverb:
+    <<: *php
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    ports: ['127.0.0.1:8181:8080']
+
+  math:
+    build: services/math-evaluator
+    image: nexoskill-math
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nexo
+      POSTGRES_PASSWORD: solo_local_admin
+      NEXO_APP_PASSWORD: solo_local_app
+      NEXO_OWNER_PASSWORD: solo_local_owner
+      NEXO_PLATFORM_PASSWORD: solo_local_platform
+    volumes: ['db:/var/lib/postgresql/data', './docker/db:/docker-entrypoint-initdb.d:ro']
+    ports: ['127.0.0.1:5440:5432']
+    healthcheck:
+      # Por TCP: durante la creación inicial la base solo escucha por el socket interno.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'nexo']
+      interval: 3s
+      retries: 30
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    volumes: ['redis:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      retries: 20
+
+  web:
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    working_dir: /web
+    command: sh -c "npm ci --no-audit --no-fund && npm run dev"
+    environment: { API_URL: 'http://app:8000', VITE_POLLING: '1' }
+    volumes: ['./frontend:/web', 'node_modules:/web/node_modules']
+    ports: ['127.0.0.1:5180:5173']
+    depends_on: { app: { condition: service_healthy } }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:5173').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      retries: 40
+
+volumes:
+  db:
+  redis:
+  vendor:
+  node_modules:

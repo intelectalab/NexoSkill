@@ -1,0 +1,53 @@
+name: Plataforma
+on:
+  push:
+    branches: [main]
+    paths: ['plataforma/**', '.github/workflows/plataforma.yml']
+  pull_request:
+    paths: ['plataforma/**', '.github/workflows/plataforma.yml']
+permissions: { contents: read }
+concurrency: { group: '${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: true }
+defaults: { run: { working-directory: plataforma } }
+
+jobs:
+  # Levanta todo en una máquina limpia, con el mismo comando que usa el equipo.
+  completo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build --wait --wait-timeout 600
+      - name: Todos los servicios responden
+        run: |
+          for i in $(seq 30); do curl -fsS http://127.0.0.1:5180/api/v1/status && exit 0; sleep 3; done
+          curl -sS http://127.0.0.1:5180/api/v1/status; exit 1
+      - run: docker compose exec -T app composer lint
+      - run: docker compose exec -T app composer test
+      - run: docker compose exec -T app composer audit
+      - if: failure()
+        run: docker compose logs --tail 80
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: plataforma/frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: plataforma/frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  matematica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: plataforma/services/math-evaluator } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r requirements-dev.txt
+      - run: pytest
