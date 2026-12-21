@@ -7,7 +7,7 @@ Documentación para programar NexoSkill **completo, en una sola entrega y sin fa
 NexoSkill es un **campus virtual completo, como Moodle, con actividades más interactivas**, y trae su propia web de ventas con blog y CRM. Es un producto independiente y **se construye desde cero** (decisión del 21/12/2026).
 
 ## Lee primero
-**Antes que nada: `prototipo-simple/ALCANCE.md`.** El 21/12/2026 se propuso una versión más simple y visual que la que describe este kit. Falta aprobarla.
+**Antes que nada: `prototipo-simple/ALCANCE.md`.** El 21/12/2026 se aprobó una versión más simple y visual que la que describe este kit.
 
 0. **`docs/28`: hallazgos de la revisión y las decisiones del 17/12/2026. Manda sobre lo que contiene.**
 0b. **`docs/30`: el inventario. Lo marcado «Por construir» dice qué paquete lo hace.**

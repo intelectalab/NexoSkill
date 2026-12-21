@@ -2,7 +2,7 @@
 
 **La idea:** una plataforma para aprender de forma visual. Cursos detallados, muchas maneras de practicar y un camino que muestra el avance. Más simple que un sistema de gestión: no vende, no factura y no administra una institución.
 
-Propuesta del 21/12/2026, por aprobar. Mientras esté vigente, **manda sobre el resto del kit** en qué se construye. El kit queda como referencia de cómo hacerlo.
+Aprobado el 21/12/2026. **Manda sobre el resto del kit** en qué se construye. El kit queda como referencia de cómo hacerlo.
 
 ## Quién entra
 
