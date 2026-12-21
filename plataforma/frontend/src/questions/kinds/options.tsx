@@ -1,0 +1,226 @@
+import { CheckSquare, CircleDot } from 'lucide-react';
+import { useId } from 'react';
+
+import { Field } from '../../ui/Field';
+import { texts } from '../texts';
+import { type Chip, define, removeAt, textOf } from './define';
+import { Rows } from './rows';
+
+const t = texts.options;
+
+interface Option {
+  text: string;
+  correct: boolean;
+  feedback: string;
+}
+interface Content {
+  options: Option[];
+}
+interface Prompt {
+  options: Chip[];
+}
+
+const blank: Option = { text: '', correct: false, feedback: '' };
+const option = (text: string, correct = false, feedback = ''): Option => ({
+  text,
+  correct,
+  feedback,
+});
+
+function OptionsForm({
+  value,
+  onChange,
+  errors,
+  many,
+  max,
+}: {
+  value: Content;
+  onChange: (next: Content) => void;
+  errors: Record<string, string>;
+  many: boolean;
+  max: number;
+}) {
+  const name = useId();
+  const set = (at: number, change: Partial<Option>) =>
+    onChange({ options: value.options.map((o, i) => (i === at ? { ...o, ...change } : o)) });
+  return (
+    <Rows
+      label={t.label}
+      hint={many ? t.hintMany : t.hintOne}
+      error={errors.options}
+      count={value.options.length}
+      min={2}
+      max={max}
+      add={t.add}
+      onAdd={() => onChange({ options: [...value.options, blank] })}
+      onRemove={(i) => onChange({ options: removeAt(value.options, i) })}
+    >
+      {(i) => {
+        const row = value.options[i] ?? blank;
+        return (
+          <>
+            <Field
+              label={t.option(i + 1)}
+              value={row.text}
+              maxLength={500}
+              onChange={(e) => set(i, { text: e.target.value })}
+              error={errors[`options.${String(i)}.text`]}
+            />
+            <label className="flex min-h-11 items-center gap-3">
+              <input
+                type={many ? 'checkbox' : 'radio'}
+                name={name}
+                checked={row.correct}
+                onChange={(e) =>
+                  many
+                    ? set(i, { correct: e.target.checked })
+                    : onChange({
+                        options: value.options.map((o, j) => ({ ...o, correct: i === j })),
+                      })
+                }
+                className="accent-ok size-6 shrink-0"
+              />
+              {t.correct}
+            </label>
+            {!row.correct && (
+              <Field
+                label={t.feedback}
+                value={row.feedback}
+                maxLength={500}
+                onChange={(e) => set(i, { feedback: e.target.value })}
+                error={errors[`options.${String(i)}.feedback`]}
+              />
+            )}
+          </>
+        );
+      }}
+    </Rows>
+  );
+}
+
+function OptionsAnswer({
+  prompt,
+  chosen,
+  onPick,
+  many,
+  disabled,
+  discarded,
+}: {
+  prompt: Prompt;
+  chosen: string[];
+  onPick: (id: string) => void;
+  many: boolean;
+  disabled: boolean;
+  discarded: string[];
+}) {
+  const name = useId();
+  return (
+    <fieldset disabled={disabled} className="grid gap-3">
+      <legend className="text-muted mb-1">{many ? t.pickMany : t.pickOne}</legend>
+      {prompt.options.map((o, i) => {
+        const out = discarded.includes(o.id);
+        return (
+          <label
+            key={o.id}
+            className={`border-line has-checked:border-brand-ink has-checked:bg-soft has-focus-visible:outline-brand-ink flex min-h-14 items-center gap-3 rounded-xl border-2 px-4 py-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${out ? 'text-muted line-through' : disabled ? '' : 'hover:border-brand-ink cursor-pointer'}`}
+          >
+            <input
+              type={many ? 'checkbox' : 'radio'}
+              name={name}
+              checked={chosen.includes(o.id)}
+              disabled={out}
+              onChange={() => onPick(o.id)}
+              className="peer sr-only"
+            />
+            <span
+              aria-hidden="true"
+              className={`border-muted peer-checked:bg-brand peer-checked:text-on-brand peer-checked:border-transparent grid size-9 shrink-0 place-items-center border-2 font-bold ${many ? 'rounded-lg' : 'rounded-full'}`}
+            >
+              {String.fromCharCode(65 + i)}
+            </span>
+            <span className="min-w-0 break-words">{o.text}</span>
+            {out && <span className="sr-only">{t.discarded}</span>}
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+export const single = define<Content, Prompt, { selected: string }, { selected: string }>({
+  name: 'Opción múltiple',
+  detail: 'Varias opciones y una sola correcta',
+  icon: CircleDot,
+  empty: { options: [{ ...blank, correct: true }, blank, blank] },
+  sample: {
+    stem: '¿Qué órgano bombea la sangre a todo el cuerpo?',
+    hint: 'Late más rápido cuando corres.',
+    explanation: 'El corazón es un músculo que impulsa la sangre por las arterias.',
+    content: {
+      options: [
+        option('El pulmón', false, 'El pulmón toma el oxígeno del aire; no impulsa la sangre.'),
+        option('El corazón', true),
+        option('El hígado', false, 'El hígado filtra la sangre, pero no la mueve.'),
+        option('El riñón'),
+      ],
+    },
+  },
+  Form: (props) => <OptionsForm {...props} many={false} max={6} />,
+  Answer: ({ value, onChange, ...props }) => (
+    <OptionsAnswer
+      {...props}
+      many={false}
+      chosen={value ? [value.selected] : []}
+      onPick={(selected) => onChange({ selected })}
+    />
+  ),
+  ready: (_, value) => value.selected !== '',
+  Solution: ({ prompt, solution }) => <p>{textOf(prompt.options, solution.selected)}</p>,
+});
+
+export const multi = define<Content, Prompt, { selected: string[] }, { selected: string[] }>({
+  name: 'Varias respuestas',
+  detail: 'Se marcan todas las correctas',
+  icon: CheckSquare,
+  empty: { options: [{ ...blank, correct: true }, { ...blank, correct: true }, blank] },
+  sample: {
+    stem: '¿Cuáles de estos números son primos?',
+    hint: 'Un número primo solo se divide entre 1 y él mismo.',
+    explanation: '2, 7 y 11 son primos. 9 es 3 × 3 y 15 es 3 × 5.',
+    content: {
+      options: [
+        option('2', true),
+        option('9', false, '9 se divide entre 3.'),
+        option('7', true),
+        option('15', false, '15 se divide entre 3 y entre 5.'),
+        option('11', true),
+      ],
+    },
+  },
+  Form: (props) => <OptionsForm {...props} many max={8} />,
+  Answer: ({ value, onChange, ...props }) => {
+    const chosen = value?.selected ?? [];
+    return (
+      <OptionsAnswer
+        {...props}
+        many
+        chosen={chosen}
+        onPick={(id) =>
+          onChange({
+            selected: chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id],
+          })
+        }
+      />
+    );
+  },
+  ready: (_, value) => value.selected.length > 0,
+  Solution: ({ prompt, solution }) => (
+    <ul className="list-disc pl-6">
+      {prompt.options
+        .filter((o) => solution.selected.includes(o.id))
+        .map((o) => (
+          <li key={o.id}>{o.text}</li>
+        ))}
+    </ul>
+  ),
+});

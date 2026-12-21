@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Questions\Domain\Kinds;
+
+use App\Modules\Questions\Domain\Ids;
+use Random\Randomizer;
+
+/** Las opciones de «opción múltiple» y «varias respuestas», que se escriben y se muestran igual. */
+trait Options
+{
+    use Common;
+
+    /**
+     * @param  array<string, mixed>  $content
+     * @return array{list<array{id: string, text: string}>, list<string>, array<string, string>} opciones, correctas y mensajes
+     */
+    private static function readOptions(array $content, int $max, Ids $ids): array
+    {
+        $clean = self::check($content, [
+            'options' => ['required', 'array', 'list', 'min:2', "max:$max"],
+            'options.*.text' => ['required', 'string', 'max:500'],
+            'options.*.correct' => ['boolean'],
+            'options.*.feedback' => ['nullable', 'string', 'max:500'],
+        ], [
+            'options.*' => "Escribe de 2 a $max opciones.",
+            'options.*.text.*' => 'Escribe esta opción, de hasta 500 letras.',
+            'options.*.feedback.*' => 'La explicación admite hasta 500 letras.',
+        ]);
+
+        $options = $correct = $feedback = [];
+        foreach ($clean['options'] as $row) {
+            $id = $ids->next();
+            $options[] = ['id' => $id, 'text' => self::text($row['text'])];
+            if ($row['correct'] ?? false) {
+                $correct[] = $id;
+            } elseif (self::text($row['feedback'] ?? null) !== '') {
+                $feedback[$id] = self::text($row['feedback']);
+            }
+        }
+        self::distinct(array_column($options, 'text'), 'options.%d.text', 'Esta opción está repetida.');
+
+        return [$options, $correct, $feedback];
+    }
+
+    /**
+     * @param  array<string, mixed>  $prompt
+     * @param  list<string>  $correct
+     * @param  array<string, string>  $feedback
+     * @return array<string, mixed>
+     */
+    private static function optionsForm(array $prompt, array $correct, array $feedback): array
+    {
+        return ['options' => array_map(fn (array $o): array => [
+            'text' => $o['text'], 'correct' => in_array($o['id'], $correct, true), 'feedback' => $feedback[$o['id']] ?? '',
+        ], $prompt['options'])];
+    }
+
+    public function present(array $prompt, array $secret, Randomizer $random): array
+    {
+        return ['options' => array_map(fn (array $o): array => ['id' => $o['id'], 'text' => $o['text']], $random->shuffleArray($prompt['options']))];
+    }
+}

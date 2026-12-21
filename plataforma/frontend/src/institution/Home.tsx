@@ -4,6 +4,8 @@ import { CourseEditor } from '../courses/CourseEditor';
 import { CourseList } from '../courses/CourseList';
 import { Groups } from '../courses/Groups';
 import { CourseView, ItemView, MyCourses } from '../courses/Learn';
+import { BankView } from '../questions/BankView';
+import { TypesPage } from '../questions/TypesPage';
 import { navigate, usePath } from '../router';
 import { Account } from './Account';
 import { AdminHome } from './AdminHome';
@@ -36,7 +38,9 @@ export function Home({
   const signOut = () => void api.signOut().then(onLeave, onLeave);
 
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
-  const inside = path.startsWith(`${item.path}/`) && item.path === '/cursos';
+  const inside =
+    path.startsWith('/banco/nueva/') ||
+    (path.startsWith(`${item.path}/`) && item.path === '/cursos');
   useEffect(() => {
     if (item.path !== path && !inside) navigate(item.path, { replace: true });
   }, [item.path, path, inside]);
@@ -56,6 +60,11 @@ export function Home({
         <CourseList admin={me.role === 'COORDINATOR'} />
       );
     }
+    if (item.path === '/banco') {
+      const kind = path.startsWith('/banco/nueva/') ? (path.split('/')[3] ?? null) : null;
+      return <BankView startWith={kind} onStarted={() => navigate('/banco', { replace: true })} />;
+    }
+    if (item.path === '/tipos') return <TypesPage />;
     if (me.role === 'COORDINATOR' && item.path === '/secciones') return <Groups />;
     if (me.role === 'COORDINATOR') {
       if (item.path === '/') return <AdminHome />;

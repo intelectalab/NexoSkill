@@ -11,6 +11,7 @@ import {
   Lock,
   Pencil,
   Plus,
+  Puzzle,
   Trash2,
   Type,
   type LucideIcon,
@@ -25,6 +26,7 @@ import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
+import { BankView } from '../questions/BankView';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
 import { ItemForm } from './ItemForm';
 import { Participants } from './Participants';
@@ -41,6 +43,7 @@ export const icons: Record<ItemType, LucideIcon> = {
   AUDIO: Headphones,
   FOLDER: Folder,
   BOOK: BookOpen,
+  ACTIVITY: Puzzle,
 };
 
 type Open =
@@ -77,7 +80,7 @@ function IconButton({
 export function CourseEditor({ id }: { id: string }) {
   const [course, setCourse] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'content' | 'people' | 'settings'>('content');
+  const [tab, setTab] = useState<keyof typeof t.tabs>('content');
   const [open, setOpen] = useState<Open | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -309,6 +312,7 @@ export function CourseEditor({ id }: { id: string }) {
         </div>
       )}
 
+      {tab === 'bank' && <BankView courseId={course.id} />}
       {tab === 'people' && <Participants courseId={course.id} />}
       {tab === 'settings' && <Settings course={course} onSaved={setCourse} />}
 

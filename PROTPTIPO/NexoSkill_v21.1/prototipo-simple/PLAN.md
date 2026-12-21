@@ -68,6 +68,7 @@ Separación por institución desde el primer día. Cada una tiene su dirección,
 - **Por diseñar:** versión publicada del curso y avance de la matrícula
 
 ### S06 · Motor, banco y 9 tipos básicos
+**Hecho el 21/12/2026.** Las preguntas se responden dentro del curso, en un elemento nuevo llamado *Actividad*, que todavía no cuenta para la nota (S10). Las respuestas abiertas se envían y quedan por calificar hasta S10. Las imágenes en preguntas llegan con S08, que trae su licencia.
 Lo que comparten todas las actividades: guardar la pregunta, esconder la respuesta, corregir en el servidor, mostrar pista y explicación. Banco general y banco del curso, con versiones. Formularios y vista del alumno de los 9 tipos de *Para cualquier curso*.
 - **Acepta:** cada tipo tiene casos correcto, parcial, incorrecto, vacío y manipulado; la respuesta correcta nunca llega al navegador antes de tiempo; editar una pregunta publicada no cambia notas anteriores; un docente crea y publica cada tipo sin ayuda.
 - **Tablas:** `question_banks` `question_kinds` `questions` `question_versions` `question_version_secrets` `skills` `skill_prerequisites` `course_bank_questions`

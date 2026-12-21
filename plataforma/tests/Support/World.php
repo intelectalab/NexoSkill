@@ -76,12 +76,15 @@ final class World
 
         // Banco con una pregunta publicada y un intento de cada alumno
         $this->add('question_banks', 'banco', ['title' => 'Banco', 'status' => 'PUBLISHED']);
-        $this->add('skills', 'tema', ['bank_id' => $this->id['banco'], 'unit_title' => 'U', 'title' => 'Fracciones', 'concept_html' => 'x', 'complexity_level' => 1]);
+        $this->add('skills', 'tema', ['bank_id' => $this->id['banco'], 'unit_title' => 'U', 'title' => 'Fracciones', 'concept_text' => 'x', 'complexity_level' => 1]);
         $this->add('questions', 'pregunta', ['skill_id' => $this->id['tema'], 'complexity_level' => 1]);
         $this->add('question_versions', 'version', ['question_id' => $this->id['pregunta'], 'version_number' => 1, 'kind' => 'single', 'prompt_json' => '{}']);
-        $this->add('question_version_secrets', null, ['question_version_id' => $this->id['version'], 'answer_key_json' => '{"correct":"c"}', 'explanation_html' => 'x']);
+        $this->add('question_version_secrets', null, ['question_version_id' => $this->id['version'], 'answer_key_json' => '{"correct":"c"}', 'explanation_text' => 'x']);
         $this->platform()->table('question_versions')->where('id', $this->id['version'])->update(['is_frozen' => true]);
         $this->platform()->table('questions')->where('id', $this->id['pregunta'])->update(['current_version_id' => $this->id['version'], 'status' => 'PUBLISHED']);
+        $this->add('course_bank_questions', null, ['course_id' => $this->id['curso'], 'question_id' => $this->id['pregunta']]);
+        $this->add('course_resources', 'actividad', ['course_id' => $this->id['curso'], 'section_id' => $this->id['unidad'], 'type' => 'ACTIVITY', 'title' => 'Actividad']);
+        $this->add('resource_questions', null, ['resource_id' => $this->id['actividad'], 'question_id' => $this->id['pregunta'], 'position' => 1]);
         $this->add('assessments', 'examen', ['bank_id' => $this->id['banco'], 'title' => 'Examen', 'mode' => 'EXAM', 'complexity_level' => 1, 'status' => 'PUBLISHED']);
         $this->add('assessment_items', null, ['assessment_id' => $this->id['examen'], 'position' => 1, 'question_id' => $this->id['pregunta']]);
 

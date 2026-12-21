@@ -14,11 +14,18 @@ enum ItemType: string
     case Audio = 'AUDIO';
     case Folder = 'FOLDER';
     case Book = 'BOOK';
+    case Activity = 'ACTIVITY';   // Preguntas del banco que se corrigen solas
 
     /** Un texto a la vista no se «completa»: no cuenta para el avance. */
     public function counts(): bool
     {
         return $this !== self::Text;
+    }
+
+    /** Se completa resolviéndola: ni abrirla ni marcarla alcanza. */
+    public function isSolved(): bool
+    {
+        return $this === self::Activity;
     }
 
     public function fileKind(): ?string

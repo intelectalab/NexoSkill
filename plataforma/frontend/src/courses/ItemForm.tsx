@@ -2,6 +2,7 @@ import { Paperclip, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
+import { QuestionPicker } from '../questions/QuestionPicker';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Dialog } from '../ui/Dialog';
@@ -144,6 +145,7 @@ export function ItemForm({
   const [pages, setPages] = useState<Page[]>(
     item?.pages.length ? item.pages : [{ title: '', body: '' }],
   );
+  const [chosen, setChosen] = useState(item?.questions ?? []);
   const [rule, setRule] = useState<Rule>(item?.rule ?? defaultRule);
   const counts = type !== 'LABEL';
   const others = course.sections
@@ -157,6 +159,7 @@ export function ItemForm({
     if ((type === 'DOCUMENT' || type === 'AUDIO') && file) input.file_id = file.id;
     if (type === 'FOLDER') input.file_ids = folder.map((f) => f.id);
     if (type === 'BOOK') input.pages = pages;
+    if (type === 'ACTIVITY') input.question_ids = chosen.map((q) => q.id);
     onSaved(await (item ? courses.updateItem(item.id, input) : courses.addItem(course.id, input)));
   });
 
@@ -166,7 +169,11 @@ export function ItemForm({
   }, [form.fields]);
 
   return (
-    <Dialog title={item ? item.title : t.newTitle(texts.types[type][0])} onClose={onClose}>
+    <Dialog
+      title={item ? item.title : t.newTitle(texts.types[type][0])}
+      onClose={onClose}
+      wide={type === 'ACTIVITY'}
+    >
       <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
         {form.message && <Notice>{form.message}</Notice>}
         <Field
@@ -288,6 +295,15 @@ export function ItemForm({
           </fieldset>
         )}
 
+        {type === 'ACTIVITY' && (
+          <QuestionPicker
+            courseId={course.id}
+            picked={chosen}
+            onChange={setChosen}
+            error={form.fields.question_ids}
+          />
+        )}
+
         <details
           className="border-line rounded-xl border p-4"
           open={item !== null && (!rule.visible || rule.opens_at !== null || rule.after !== null)}
@@ -308,14 +324,16 @@ export function ItemForm({
                 >
                   {t.required}
                 </Check>
-                <Select
-                  label={t.completion}
-                  options={t.completions}
-                  value={rule.completion}
-                  onChange={(e) =>
-                    setRule({ ...rule, completion: e.target.value as Rule['completion'] })
-                  }
-                />
+                {type !== 'ACTIVITY' && (
+                  <Select
+                    label={t.completion}
+                    options={t.completions}
+                    value={rule.completion}
+                    onChange={(e) =>
+                      setRule({ ...rule, completion: e.target.value as Rule['completion'] })
+                    }
+                  />
+                )}
               </>
             )}
             <Field

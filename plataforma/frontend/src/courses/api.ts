@@ -1,6 +1,9 @@
 import { request } from '../http';
+import type { ActivityState } from '../questions/api';
+import type { Picked } from '../questions/QuestionPicker';
 
-export type ItemType = 'LABEL' | 'TEXT' | 'LINK' | 'DOCUMENT' | 'AUDIO' | 'FOLDER' | 'BOOK';
+export type ItemType =
+  'LABEL' | 'TEXT' | 'LINK' | 'DOCUMENT' | 'AUDIO' | 'FOLDER' | 'BOOK' | 'ACTIVITY';
 
 export interface FileInfo {
   id: string;
@@ -19,7 +22,7 @@ export interface Page {
 export interface Rule {
   visible: boolean;
   required: boolean;
-  completion: 'VIEW' | 'MANUAL';
+  completion: 'VIEW' | 'MANUAL' | 'SUBMIT';
   opens_at: string | null;
   closes_at: string | null;
   after: string | null;
@@ -35,6 +38,7 @@ export interface DraftItem {
   file: FileInfo | null;
   files: FileInfo[];
   pages: Page[];
+  questions: Picked[];
   rule: Rule;
 }
 
@@ -77,6 +81,7 @@ export interface ItemInput {
   file_id?: string;
   file_ids?: string[];
   pages?: Page[];
+  question_ids?: string[];
   rule: Rule;
 }
 
@@ -94,7 +99,7 @@ export interface LearnItem {
   type: ItemType;
   title: string;
   required: boolean;
-  completion: 'VIEW' | 'MANUAL';
+  completion: Rule['completion'];
   done: boolean;
   lock: Lock | null;
   text: string | null;
@@ -112,9 +117,16 @@ export interface OpenItem {
   id: string;
   type: ItemType;
   title: string;
-  completion: 'VIEW' | 'MANUAL';
+  completion: Rule['completion'];
   done: boolean;
-  content: { text?: string; url?: string; file?: FileInfo; files?: FileInfo[]; pages?: Page[] };
+  content: {
+    text?: string;
+    url?: string;
+    file?: FileInfo;
+    files?: FileInfo[];
+    pages?: Page[];
+    activity?: ActivityState;
+  };
 }
 
 export interface AddResult {

@@ -21,6 +21,7 @@ export const texts = {
     AUDIO: ['Audio', 'MP3, M4A, OGG o WAV'],
     FOLDER: ['Carpeta', 'Varios archivos juntos'],
     BOOK: ['Libro', 'Varias páginas, una tras otra'],
+    ACTIVITY: ['Actividad', 'Preguntas que se corrigen solas, con pista y explicación'],
   } satisfies Record<ItemType, [string, string]>,
   list: {
     title: 'Cursos',
@@ -40,7 +41,7 @@ export const texts = {
   },
   editor: {
     back: 'Todos los cursos',
-    tabs: { content: 'Contenido', people: 'Participantes', settings: 'Ajustes' },
+    tabs: { content: 'Contenido', bank: 'Banco', people: 'Participantes', settings: 'Ajustes' },
     publish: 'Publicar',
     publishDetail:
       'Los alumnos ven la última versión publicada. Lo que cambies después no lo verán hasta que publiques de nuevo.',

@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**, **S03, personas e ingreso**; **S04, aspecto y navegación**, y **S05, cursos, contenido y matrículas**.
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**, **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**, y **S06, preguntas y los 9 tipos básicos**.
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -84,6 +84,17 @@ Se guardan en `storage/app/files`, fuera de la carpeta pública y con un nombre 
 ## Cursos
 El docente arma un borrador; los alumnos ven la última versión publicada, que es una foto del curso (`course_versions`). Las condiciones (fechas, orden, «después de») se comprueban cada vez que el alumno abre algo.
 
+## Preguntas y actividades
+- Hay un banco general por institución y uno por curso; se crean solos. Una pregunta del general se usa en un curso sin copiarla.
+- Lo que ve el alumno (`prompt_json`) y la respuesta (`question_version_secrets`) se guardan aparte. El navegador recibe la respuesta recién cuando la pregunta se cierra.
+- Una versión publicada no cambia. Editarla crea otra, y los intentos conservan la suya.
+- Una *Actividad* es un elemento del curso con hasta 20 preguntas. Da dos oportunidades por pregunta, con una pista en medio, y se puede repetir. Todavía no cuenta para la nota: eso llega con S10, igual que calificar las respuestas abiertas.
+
+Agregar un tipo de pregunta:
+1. En el servidor, una clase en `app/Modules/Questions/Domain/Kinds` y su línea en `KindCatalog`. Una migración marca `has_builder` en `question_kinds`.
+2. En la interfaz, un archivo en `frontend/src/questions/kinds` y su línea en `index.ts`.
+3. Sus casos en `tests/Unit/KindsTest.php` y en `questions.test.tsx`.
+
 ## Correos y tareas en segundo plano
 Un correo se anota en `outbox_events` dentro de la misma transacción que lo causa (`Outbox::add`) y sale después. Si falla, se reintenta hasta 8 veces.
 
@@ -103,4 +114,5 @@ docker compose restart horizon programador
 - `app/Modules/Identity`: ingreso, contraseñas, personas y carga por lista.
 - `app/Modules/Files`: subida, antivirus y descarga de archivos.
 - `app/Modules/Courses`: cursos, publicación, avance, matrículas y secciones de alumnos.
+- `app/Modules/Questions`: bancos, tipos de pregunta, corrección e intentos.
 - `docker/` y `compose.yaml`: el entorno de desarrollo. El de producción se hace en S14.

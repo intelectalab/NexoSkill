@@ -1,0 +1,272 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Questions\Application;
+
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Modules\Questions\Domain\Built;
+use App\Modules\Questions\Domain\Ids;
+use App\Modules\Questions\Domain\KindCatalog;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use stdClass;
+
+/**
+ * Escribe preguntas. Una versión publicada no se toca más: cambiarla crea otra, que se usa desde que se
+ * publica. Los intentos ya rendidos conservan la suya, y con ella su nota.
+ *
+ * @phpstan-import-type Version from Judge
+ */
+final readonly class QuestionStore
+{
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks) {}
+
+    /**
+     * Valida y separa lo visible de lo secreto, sin guardar nada. También arma la vista previa.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{version: Version, max_points: float}
+     */
+    public function compose(array $data, int $seed): array
+    {
+        $common = validator($data, [
+            'kind' => ['required', Rule::in(KindCatalog::codes())],
+            'stem' => ['required', 'string', 'max:4000'],
+            'hint' => ['nullable', 'string', 'max:1000'],
+            'explanation' => ['required', 'string', 'max:4000'],
+            'content' => ['required', 'array'],
+        ], [
+            'kind.*' => 'Elige un tipo de actividad.',
+            'stem.*' => 'Escribe la pregunta, de hasta 4000 letras.',
+            'hint.*' => 'La pista admite hasta 1000 letras.',
+            'explanation.*' => 'Escribe la explicación: el alumno la lee al terminar la pregunta.',
+        ]);
+
+        // Los errores de las dos partes juntos: el docente los corrige de una vez
+        $errors = $common->errors()->toArray();
+        $built = null;
+        if (! isset($errors['kind']) && ! isset($errors['content'])) {
+            try {
+                $built = KindCatalog::get($data['kind'])->build($data['content'], new Ids($seed));
+            } catch (ValidationException $e) {
+                $errors = [...$errors, ...$e->errors()];
+            }
+        }
+        if ($errors !== [] || ! $built instanceof Built) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return ['max_points' => $built->maxPoints, 'version' => [
+            'kind' => $data['kind'],
+            'prompt' => ['stem' => trim($data['stem']), ...$built->prompt],
+            'secret' => $built->secret,
+            'feedback' => $built->feedback,
+            'hint' => trim((string) ($data['hint'] ?? '')),
+            'explanation' => trim($data['explanation']),
+        ]];
+    }
+
+    /**
+     * Crea o cambia una pregunta y, si se pide, la publica en el mismo paso.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function save(string $bankId, ?string $questionId, array $data): string
+    {
+        return DB::transaction(function () use ($bankId, $questionId, $data): string {
+            $latest = null;
+            if ($questionId !== null) {
+                DB::table('questions')->where('id', $questionId)->lockForUpdate()->value('id');
+                $latest = $this->latest($questionId);
+                // El tipo no cambia: sería otra pregunta
+                $data['kind'] = $latest->kind;
+            }
+
+            $place = validator($data, [
+                'topic_id' => ['required', 'uuid', Rule::exists('skills', 'id')->where('bank_id', $bankId)->where('status', 'ACTIVE')],
+                'level' => ['required', 'integer', 'between:1,5'],
+                'publish' => ['boolean'],
+            ], ['topic_id.*' => 'Elige un tema.', 'level.*' => 'Elige un nivel del 1 al 5.']);
+            try {
+                $composed = $this->compose($data, random_int(1, PHP_INT_MAX));
+            } catch (ValidationException $e) {
+                throw ValidationException::withMessages([...$place->errors()->toArray(), ...$e->errors()]);
+            }
+            $clean = $place->validate();
+
+            $row = ['skill_id' => $clean['topic_id'], 'complexity_level' => (int) $clean['level']];
+            if ($questionId === null) {
+                $questionId = (string) Str::uuid7();
+                DB::table('questions')->insert([...$row, 'id' => $questionId, 'tenant_id' => $this->context->tenantId(), 'created_by' => $this->person->id()]);
+            } else {
+                DB::table('questions')->where('id', $questionId)->update($row);
+            }
+
+            $this->writeVersion($questionId, $latest, $composed['version'], $composed['max_points']);
+            if ($clean['publish'] ?? false) {
+                $this->publish($questionId);
+            }
+
+            return $questionId;
+        });
+    }
+
+    /** @return array<string, mixed> para el formulario */
+    public function show(string $questionId): array
+    {
+        $place = $this->place($questionId);
+        $latest = $this->latest($questionId);
+        $version = self::decode($latest);
+
+        return [
+            'id' => $questionId,
+            'bank_id' => $place->bank_id,
+            'topic_id' => $place->skill_id,
+            'level' => $place->complexity_level,
+            'status' => $place->status,
+            'version' => $latest->version_number,
+            'has_changes' => ! $latest->is_frozen,
+            'can_change' => $this->banks->canChange($place->course_id, $place->created_by),
+            'used_in' => $this->courses->activitiesWith($questionId),
+            'kind' => $version['kind'],
+            'stem' => $version['prompt']['stem'],
+            'hint' => $version['hint'],
+            'explanation' => $version['explanation'],
+            'content' => KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback']),
+        ];
+    }
+
+    /** Se detiene si la pregunta no existe o si no puede cambiarla. */
+    public function authorizeChange(string $questionId): stdClass
+    {
+        $place = $this->place($questionId);
+        abort_unless($this->banks->canChange($place->course_id, $place->created_by), 403, 'Esta pregunta la cambia quien la creó o el administrador.');
+
+        return $place;
+    }
+
+    /** Desde ahora los alumnos reciben la última versión, que ya no cambia. */
+    private function publish(string $questionId): void
+    {
+        $latest = $this->latest($questionId);
+        if (! $latest->is_frozen) {
+            DB::table('question_versions')->where('id', $latest->id)->update(['is_frozen' => true]);
+        }
+        DB::table('questions')->where('id', $questionId)->update(['current_version_id' => $latest->id, 'status' => 'PUBLISHED']);
+        $this->audit('question.published', $questionId, ['version' => $latest->version_number]);
+    }
+
+    /** Una que nunca se publicó se borra; las demás se archivan, porque puede haber respuestas. */
+    public function remove(string $questionId): void
+    {
+        DB::transaction(function () use ($questionId): void {
+            $question = DB::table('questions')->where('id', $questionId)->lockForUpdate()->sole(['current_version_id']);
+            $used = $this->courses->activitiesWith($questionId);
+            if ($used !== []) {
+                throw ValidationException::withMessages(['question' => 'Está en uso. Quítala antes de: '.implode(', ', $used).'.']);
+            }
+            DB::table('course_bank_questions')->where('question_id', $questionId)->delete();
+            if ($question->current_version_id === null) {
+                DB::table('question_versions')->where('question_id', $questionId)->delete();
+                DB::table('questions')->where('id', $questionId)->delete();
+
+                return;
+            }
+            DB::table('questions')->where('id', $questionId)->update(['status' => 'ARCHIVED']);
+            $this->audit('question.archived', $questionId, []);
+        });
+    }
+
+    public function restore(string $questionId): void
+    {
+        DB::table('questions')->where('id', $questionId)->where('status', 'ARCHIVED')->update(['status' => 'PUBLISHED']);
+    }
+
+    /** Pasa una pregunta del curso al banco general. El curso la sigue teniendo, ahora como referencia. */
+    public function makeGeneral(string $questionId, string $courseId, string $topicId): void
+    {
+        $general = $this->banks->idFor(null);
+        if (DB::table('skills')->where('id', $topicId)->where('bank_id', $general)->where('status', 'ACTIVE')->doesntExist()) {
+            throw ValidationException::withMessages(['topic_id' => 'Elige un tema del banco general.']);
+        }
+
+        DB::transaction(function () use ($questionId, $courseId, $topicId): void {
+            DB::table('questions')->where('id', $questionId)->update(['skill_id' => $topicId]);
+            DB::table('course_bank_questions')->insertOrIgnore(['tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'question_id' => $questionId, 'added_by' => $this->person->id()]);
+        });
+    }
+
+    /**
+     * @return Version
+     */
+    public static function decode(stdClass $row): array
+    {
+        $json = fn (?string $text): array => $text === null ? [] : (array) json_decode($text, true, flags: JSON_THROW_ON_ERROR);
+
+        return [
+            'kind' => $row->kind,
+            'prompt' => $json($row->prompt_json),
+            'secret' => $json($row->answer_key_json),
+            'feedback' => $json($row->distractor_feedback_json),
+            'hint' => (string) ($json($row->hints_json)[0] ?? ''),
+            'explanation' => $row->explanation_text,
+        ];
+    }
+
+    /** @param Version $version */
+    private function writeVersion(string $questionId, ?stdClass $latest, array $version, float $maxPoints): void
+    {
+        $json = fn (array $data): string => json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+        $visible = ['prompt_json' => $json($version['prompt']), 'max_points' => $maxPoints];
+        $secret = [
+            'answer_key_json' => $json($version['secret']),
+            'distractor_feedback_json' => $version['feedback'] === [] ? null : $json($version['feedback']),
+            'hints_json' => $json($version['hint'] === '' ? [] : [$version['hint']]),
+            'explanation_text' => $version['explanation'],
+        ];
+
+        if ($latest !== null && ! $latest->is_frozen) {
+            DB::table('question_versions')->where('id', $latest->id)->update($visible);
+            DB::table('question_version_secrets')->where('question_version_id', $latest->id)->update($secret);
+
+            return;
+        }
+
+        $id = (string) Str::uuid7();
+        $tenant = $this->context->tenantId();
+        DB::table('question_versions')->insert([...$visible, 'id' => $id, 'tenant_id' => $tenant, 'question_id' => $questionId,
+            'version_number' => ($latest->version_number ?? 0) + 1, 'kind' => $version['kind']]);
+        DB::table('question_version_secrets')->insert([...$secret, 'tenant_id' => $tenant, 'question_version_id' => $id]);
+    }
+
+    private function latest(string $questionId): stdClass
+    {
+        return DB::table('question_versions as v')->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')
+            ->where('v.question_id', $questionId)->orderByDesc('v.version_number')
+            ->firstOrFail(['v.id', 'v.version_number', 'v.kind', 'v.prompt_json', 'v.is_frozen', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
+    }
+
+    private function place(string $questionId): stdClass
+    {
+        $place = DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
+            ->where('q.id', $questionId)->first(['q.skill_id', 'q.complexity_level', 'q.status', 'q.created_by', 't.bank_id', 'b.course_id']);
+        abort_if($place === null, 404);
+        $this->banks->authorize($place->bank_id);
+
+        return $place;
+    }
+
+    /** @param array<string, mixed> $changes */
+    private function audit(string $action, string $questionId, array $changes): void
+    {
+        DB::table('audit_events')->insert([
+            'tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->person->id(), 'action' => $action,
+            'subject_type' => 'question', 'subject_id' => $questionId, 'changes_json' => json_encode($changes, JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT),
+        ]);
+    }
+}

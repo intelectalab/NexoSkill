@@ -7,7 +7,10 @@ namespace App\Modules\Courses\Application;
 use App\Modules\Courses\Domain\Completion;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Files\Application\Contracts\FileCatalog;
+use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class LearnerCourse
 {
-    public function __construct(private TenantContext $context, private FileCatalog $files) {}
+    public function __construct(private TenantContext $context, private FileCatalog $files, private ActivityRunner $runner) {}
 
     /** @return array<int, array<string, mixed>> */
     public function list(string $studentId): array
@@ -79,6 +82,9 @@ final readonly class LearnerCourse
         }
 
         $content = $item['content'];
+        if ($item['type'] === ItemType::Activity->value) {
+            $content = ['activity' => $this->runner->open($studentId, $courseId, $itemId, $content['question_ids'])];
+        }
         $link = fn (array $file): array => [...$file, 'url' => $this->files->temporaryLink($file['id'], $studentId)];
         if (isset($content['file'])) {
             $content['file'] = $link($content['file']);
@@ -91,16 +97,59 @@ final readonly class LearnerCourse
             'done' => isset($this->completed($enrollmentId)[$itemId]), 'content' => $content];
     }
 
+    /** @return array<string, mixed> un intento nuevo de la actividad */
+    public function again(string $studentId, string $courseId, string $itemId): array
+    {
+        [, , $item] = $this->solvable($studentId, $courseId, $itemId);
+
+        return $this->runner->again($studentId, $courseId, $itemId, $item['content']['question_ids']);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $response
+     * @return array{result: array<string, mixed>, finished: bool, percent: float|null}
+     */
+    public function answer(string $studentId, string $courseId, string $itemId, string $questionItemId, string $key, array $response): array
+    {
+        [$enrollmentId] = $this->solvable($studentId, $courseId, $itemId);
+        $outcome = $this->runner->answer($studentId, $itemId, $questionItemId, $key, $response);
+
+        if ($outcome['finished']) {
+            $this->complete($enrollmentId, $courseId, $studentId, $itemId);
+        }
+
+        return $outcome;
+    }
+
     /** Para lo que se completa cuando el alumno lo marca. */
     public function markDone(string $studentId, string $courseId, string $itemId): void
     {
         [$enrollmentId, , $item] = $this->available($studentId, $courseId, $itemId);
 
-        if (! ItemType::from($item['type'])->counts()) {
+        $type = ItemType::from($item['type']);
+        if (! $type->counts() || $type->isSolved()) {
             throw ValidationException::withMessages(['item' => 'Este elemento no se marca.']);
         }
 
         $this->complete($enrollmentId, $courseId, $studentId, $itemId);
+    }
+
+    /**
+     * Una actividad que todavía recibe respuestas. Terminada se puede repasar siempre; responder, solo hasta el cierre.
+     *
+     * @return array{string, array<string, mixed>, array<string, mixed>}
+     */
+    private function solvable(string $studentId, string $courseId, string $itemId): array
+    {
+        $found = $this->available($studentId, $courseId, $itemId);
+        [, , $item] = $found;
+        abort_if($item['type'] !== ItemType::Activity->value, 404);
+
+        if ($item['closes_at'] !== null && Carbon::now()->gte(Carbon::parse($item['closes_at']))) {
+            throw new HttpResponseException(new JsonResponse(['code' => 'ITEM_CLOSED', 'message' => 'Esta actividad ya cerró.'], 423));
+        }
+
+        return $found;
     }
 
     /**

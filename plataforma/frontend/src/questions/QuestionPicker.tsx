@@ -1,0 +1,183 @@
+import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+import { asApiError } from '../http';
+import { Field } from '../ui/Field';
+import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
+import { type QuestionRow, questions } from './api';
+import { kinds } from './kinds';
+import { moved } from './kinds/rows';
+import { texts } from './texts';
+
+const t = texts.picker;
+
+export interface Picked {
+  id: string;
+  kind: string;
+  stem: string;
+}
+
+/** Elige y ordena las preguntas de una actividad, del banco del curso o del general. */
+export function QuestionPicker({
+  courseId,
+  picked,
+  onChange,
+  error,
+  max = 20,
+}: {
+  /** Null: solo del banco general. */
+  courseId: string | null;
+  picked: Picked[];
+  onChange: (next: Picked[]) => void;
+  error?: string | undefined;
+  max?: number;
+}) {
+  const [source, setSource] = useState<keyof typeof t.sources>(
+    courseId === null ? 'general' : 'course',
+  );
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<QuestionRow[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => {
+        questions
+          .bank(source === 'course' ? courseId : null, controller.signal)
+          .then((bank) =>
+            questions.list(bank.id, { q: query, status: 'PUBLISHED' }, controller.signal),
+          )
+          .then(
+            (page) => {
+              setFound(page.data);
+              setProblem(null);
+            },
+            (e: unknown) => {
+              if (!controller.signal.aborted) setProblem(asApiError(e).message);
+            },
+          );
+      },
+      query === '' ? 0 : 250,
+    );
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [courseId, source, query]);
+
+  const icon =
+    'hover:bg-surface grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-30';
+  const free = found?.filter((q) => !picked.some((p) => p.id === q.id)) ?? [];
+
+  return (
+    <fieldset className="grid gap-4">
+      <legend className="mb-2 font-semibold">{t.label}</legend>
+      {error && (
+        <p className="text-bad font-semibold" aria-invalid="true">
+          {error}
+        </p>
+      )}
+      {picked.length === 0 ? (
+        <p className="text-muted">{t.none}</p>
+      ) : (
+        <ol className="grid gap-2">
+          {picked.map((q, i) => (
+            <li
+              key={q.id}
+              className="bg-soft flex flex-wrap items-center gap-x-2 rounded-xl py-1 pr-1 pl-4"
+            >
+              <span className="text-muted tabular-nums">{i + 1}.</span>
+              <span className="min-w-0 flex-1 basis-48">
+                <span className="line-clamp-2 break-words">{q.stem}</span>
+                <span className="text-muted text-[15px]">{kinds[q.kind]?.name}</span>
+              </span>
+              <span className="ml-auto flex shrink-0">
+                <button
+                  type="button"
+                  className={icon}
+                  aria-label={t.up(q.stem)}
+                  disabled={i === 0}
+                  onClick={() => onChange(moved(picked, i, i - 1))}
+                >
+                  <ArrowUp aria-hidden="true" className="size-5" />
+                </button>
+                <button
+                  type="button"
+                  className={icon}
+                  aria-label={t.down(q.stem)}
+                  disabled={i === picked.length - 1}
+                  onClick={() => onChange(moved(picked, i, i + 1))}
+                >
+                  <ArrowDown aria-hidden="true" className="size-5" />
+                </button>
+                <button
+                  type="button"
+                  className={icon}
+                  aria-label={t.remove(q.stem)}
+                  onClick={() => onChange(picked.filter((p) => p.id !== q.id))}
+                >
+                  <X aria-hidden="true" className="size-5" />
+                </button>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {picked.length < max && (
+        <div className="border-line grid gap-3 rounded-xl border p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {courseId !== null && (
+              <Select
+                label={t.source}
+                options={t.sources}
+                value={source}
+                onChange={(e) => {
+                  setFound(null);
+                  setSource(e.target.value as keyof typeof t.sources);
+                }}
+              />
+            )}
+            <Field
+              label={t.search}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              // Enter busca; no envía la actividad
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault();
+              }}
+            />
+          </div>
+          {problem && <Notice>{problem}</Notice>}
+          {found === null && !problem && <p role="status">{texts.loading}</p>}
+          {found?.length === 0 && (
+            <p className="text-muted">{query ? texts.bank.noResults : t.empty}</p>
+          )}
+          <ul className="divide-line max-h-72 divide-y overflow-y-auto">
+            {free.map((q) => (
+              <li key={q.id}>
+                <button
+                  type="button"
+                  aria-label={`${t.add}: ${q.stem}`}
+                  onClick={() => onChange([...picked, { id: q.id, kind: q.kind, stem: q.stem }])}
+                  className="hover:bg-soft flex min-h-14 w-full items-center gap-3 px-2 py-2 text-left"
+                >
+                  <Plus aria-hidden="true" className="text-brand-ink size-5 shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 break-words">{q.stem}</span>
+                    <span className="text-muted text-[15px]">
+                      {kinds[q.kind]?.name} · {q.topic} · {texts.bank.level(q.level)}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </fieldset>
+  );
+}

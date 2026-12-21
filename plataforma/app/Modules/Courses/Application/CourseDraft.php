@@ -7,6 +7,7 @@ namespace App\Modules\Courses\Application;
 use App\Modules\Courses\Domain\Completion;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Files\Application\Contracts\FileCatalog;
+use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -19,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class CourseDraft
 {
-    public function __construct(private FileCatalog $files) {}
+    public function __construct(private FileCatalog $files, private QuestionCatalog $questions) {}
 
     /** @return array<string, mixed> */
     public function show(string $courseId): array
@@ -58,12 +59,15 @@ final readonly class CourseDraft
 
         $folders = DB::table('resource_files')->whereIn('resource_id', $ids)->orderBy('position')->get(['resource_id', 'file_id'])->groupBy('resource_id');
         $pages = DB::table('book_pages')->whereIn('resource_id', $ids)->orderBy('position')->get(['resource_id', 'title', 'body_text'])->groupBy('resource_id');
+        $links = DB::table('resource_questions')->whereIn('resource_id', $ids)->orderBy('position')->get(['resource_id', 'question_id']);
+        $questions = $this->questions->usable($courseId, array_values($links->pluck('question_id')->unique()->all()));
+        $chosen = $links->groupBy('resource_id');
         $after = DB::table('course_item_prerequisites as p')->join('course_item_rules as req', 'req.id', '=', 'p.required_rule_id')
             ->where('req.course_id', $courseId)->pluck('req.resource_id', 'p.rule_id');
         $fileIds = array_values(array_filter([...$rows->map(fn (object $r): ?string => $r->file_id)->all(), ...DB::table('resource_files')->whereIn('resource_id', $ids)->pluck('file_id')->all()]));
         $described = $this->files->describe($fileIds);
 
-        return $rows->map(function (object $r) use ($folders, $pages, $after, $described): array {
+        return $rows->map(function (object $r) use ($folders, $pages, $after, $described, $chosen, $questions): array {
             /** @var array{text?: string} $content */
             $content = json_decode((string) ($r->content_json ?? '{}'), true) ?: [];
 
@@ -77,6 +81,7 @@ final readonly class CourseDraft
                 'file' => $r->file_id === null ? null : ($described[$r->file_id] ?? null),
                 'files' => $folders->get($r->id)?->map(fn (object $f): ?array => $described[$f->file_id] ?? null)->filter()->values()->all() ?? [],
                 'pages' => $pages->get($r->id)?->map(fn (object $p): array => ['title' => $p->title, 'body' => $p->body_text])->values()->all() ?? [],
+                'questions' => $chosen->get($r->id)?->map(fn (object $q): ?array => $questions[$q->question_id] ?? null)->filter()->values()->all() ?? [],
                 'rule' => [
                     'visible' => ! ($r->is_hidden ?? false),
                     'required' => (bool) ($r->is_required ?? true) && ItemType::from($r->type)->counts(),
@@ -175,6 +180,14 @@ final readonly class CourseDraft
             DB::table('book_pages')->insert(['tenant_id' => $tenant, 'resource_id' => $itemId, 'position' => $position + 1, 'title' => $page['title'], 'body_text' => $page['body']]);
         }
 
+        DB::table('resource_questions')->where('resource_id', $itemId)->delete();
+        if ($type === ItemType::Activity) {
+            DB::table('resource_questions')->insert(array_map(fn (string $id, int $i): array => [
+                'tenant_id' => $tenant, 'resource_id' => $itemId, 'question_id' => $id, 'position' => $i + 1,
+            ], $clean['question_ids'], array_keys($clean['question_ids'])));
+            $this->questions->bring($courseId, $clean['question_ids']);
+        }
+
         $this->saveRule($courseId, $itemId, $type, $clean['rule']);
         $this->touch($courseId);
 
@@ -225,7 +238,7 @@ final readonly class CourseDraft
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{section_id: string, type: string, title: string, text: string|null, url: string|null, file_id: string|null, file_ids: list<string>, pages: list<array{title: string, body: string}>, rule: array{visible: bool, required: bool, completion: string, opens_at: string|null, closes_at: string|null, after: string|null}}
+     * @return array{section_id: string, type: string, title: string, text: string|null, url: string|null, file_id: string|null, file_ids: list<string>, question_ids: list<string>, pages: list<array{title: string, body: string}>, rule: array{visible: bool, required: bool, completion: string, opens_at: string|null, closes_at: string|null, after: string|null}}
      */
     private function validateItem(string $courseId, ?string $itemId, array $data): array
     {
@@ -247,10 +260,12 @@ final readonly class CourseDraft
             'pages' => [$type === ItemType::Book ? 'required' : 'nullable', 'array', 'max:40'],
             'pages.*.title' => ['required', 'string', 'max:160'],
             'pages.*.body' => ['present', 'nullable', 'string', 'max:20000'],
+            'question_ids' => [$type === ItemType::Activity ? 'required' : 'nullable', 'array', 'max:20'],
+            'question_ids.*' => ['uuid', 'distinct'],
             'rule' => ['array'],
             'rule.visible' => ['boolean'],
             'rule.required' => ['boolean'],
-            'rule.completion' => [Rule::enum(Completion::class)],
+            'rule.completion' => $type === ItemType::Activity ? [] : [Rule::enum(Completion::class)->except([Completion::Submit])],
             'rule.opens_at' => ['nullable', 'date'],
             'rule.closes_at' => ['nullable', 'date', 'after:rule.opens_at'],
             'rule.after' => ['nullable', 'uuid', Rule::exists('course_resources', 'id')->where('course_id', $courseId), ...($itemId === null ? [] : [Rule::notIn([$itemId])])],
@@ -261,6 +276,8 @@ final readonly class CourseDraft
             'file_id.*' => 'Sube el archivo.',
             'file_ids.required' => 'Sube al menos un archivo.',
             'file_ids.max' => 'Una carpeta lleva hasta 30 archivos.',
+            'question_ids.required' => 'Elige al menos una pregunta.',
+            'question_ids.max' => 'Una actividad lleva hasta 20 preguntas.',
             'pages.required' => 'Agrega al menos una página.',
             'pages.max' => 'Un libro lleva hasta 40 páginas.',
             'pages.*.title.*' => 'Cada página necesita un título.',
@@ -282,6 +299,11 @@ final readonly class CourseDraft
             }
         }
 
+        $questionIds = array_values($clean['question_ids'] ?? []);
+        if (count($this->questions->usable($courseId, $questionIds)) !== count($questionIds)) {
+            throw ValidationException::withMessages(['question_ids' => 'Una de las preguntas ya no está disponible. Quítala y elige otra.']);
+        }
+
         /** @var array<string, mixed> $rule */
         $rule = $clean['rule'] ?? [];
 
@@ -293,11 +315,12 @@ final readonly class CourseDraft
             'url' => $clean['url'] ?? null,
             'file_id' => $clean['file_id'] ?? null,
             'file_ids' => array_values($clean['file_ids'] ?? []),
+            'question_ids' => $questionIds,
             'pages' => array_map(fn (array $p): array => ['title' => trim($p['title']), 'body' => (string) ($p['body'] ?? '')], array_values($clean['pages'] ?? [])),
             'rule' => [
                 'visible' => (bool) ($rule['visible'] ?? true),
                 'required' => (bool) ($rule['required'] ?? true),
-                'completion' => (string) ($rule['completion'] ?? Completion::View->value),
+                'completion' => $type === ItemType::Activity ? Completion::Submit->value : (string) ($rule['completion'] ?? Completion::View->value),
                 'opens_at' => isset($rule['opens_at']) ? (string) $rule['opens_at'] : null,
                 'closes_at' => isset($rule['closes_at']) ? (string) $rule['closes_at'] : null,
                 'after' => isset($rule['after']) ? (string) $rule['after'] : null,

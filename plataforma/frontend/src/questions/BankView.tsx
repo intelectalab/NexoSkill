@@ -1,0 +1,603 @@
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+import { asApiError } from '../http';
+import { Button } from '../ui/Button';
+import { Confirm } from '../ui/Confirm';
+import { Dialog } from '../ui/Dialog';
+import { Field } from '../ui/Field';
+import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
+import { useLoad } from '../ui/useLoad';
+import { useSubmit } from '../ui/useSubmit';
+import {
+  type Bank,
+  type Filter,
+  type QuestionPage,
+  type QuestionRow,
+  questions,
+  type Topic,
+} from './api';
+import { KindGallery } from './KindGallery';
+import { kinds } from './kinds';
+import { QuestionEditor } from './QuestionEditor';
+import { type Picked, QuestionPicker } from './QuestionPicker';
+import { texts } from './texts';
+import { TopicForm } from './TopicForm';
+
+const t = texts.bank;
+
+type Editing = { id: string; kind: null } | { id: null; kind: string };
+
+/** El banco general o el de un curso: preguntas, temas y el formulario para escribirlas. */
+export function BankView({
+  courseId = null,
+  startWith = null,
+  onStarted,
+}: {
+  courseId?: string | null;
+  /** Abre directo el formulario de este tipo. */
+  startWith?: string | null;
+  onStarted?: () => void;
+}) {
+  const [bank, error, setBank] = useLoad((signal) => questions.bank(courseId, signal), 'banco');
+  const [tab, setTab] = useState<keyof typeof t.tabs>('questions');
+  const [editing, setEditing] = useState<Editing | null>(
+    startWith !== null && kinds[startWith] ? { id: null, kind: startWith } : null,
+  );
+  const [version, setVersion] = useState(0);
+
+  if (bank === null) return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
+
+  if (editing) {
+    return (
+      <QuestionEditor
+        key={editing.id ?? editing.kind}
+        bank={bank}
+        id={editing.id}
+        kind={editing.kind}
+        onBank={setBank}
+        onDone={() => {
+          setEditing(null);
+          setVersion(version + 1);
+          onStarted?.();
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
+  }
+
+  return (
+    <section className="grid gap-6">
+      <header className="grid gap-2">
+        {courseId === null && <h1 className="text-4xl font-bold">{t.title}</h1>}
+        <p className="text-muted">{courseId === null ? t.general : t.course}</p>
+      </header>
+      <div role="tablist" aria-label={t.title} className="flex flex-wrap gap-2">
+        {(Object.keys(t.tabs) as (keyof typeof t.tabs)[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={`min-h-12 border-b-4 px-4 font-semibold ${tab === key ? 'border-brand-ink text-brand-ink' : 'text-muted border-transparent'}`}
+          >
+            {t.tabs[key]}
+          </button>
+        ))}
+      </div>
+      {tab === 'questions' ? (
+        <Questions key={version} bank={bank} courseId={courseId} onOpen={setEditing} />
+      ) : (
+        <Topics bank={bank} onBank={setBank} />
+      )}
+    </section>
+  );
+}
+
+type Asking =
+  | { kind: 'remove' | 'take-out' | 'general'; question: QuestionRow }
+  | { kind: 'gallery' | 'bring' };
+
+function Questions({
+  bank,
+  courseId,
+  onOpen,
+}: {
+  bank: Bank;
+  courseId: string | null;
+  onOpen: (editing: Editing) => void;
+}) {
+  const [filter, setFilter] = useState<Filter>({});
+  const [page, setPage] = useState<QuestionPage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const reload = () => setAttempt((n) => n + 1);
+  const change = (next: Filter) => setFilter({ ...filter, page: 1, ...next });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => {
+        questions.list(bank.id, filter, controller.signal).then(
+          (next) => {
+            setPage(next);
+            setError(null);
+          },
+          (e: unknown) => {
+            if (!controller.signal.aborted) setError(asApiError(e).message);
+          },
+        );
+      },
+      filter.q ? 250 : 0,
+    );
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [bank.id, filter, attempt]);
+
+  const filtering = Object.entries(filter).some(([key, value]) => key !== 'page' && value);
+
+  return (
+    <div className="grid gap-5">
+      <div className="flex flex-wrap gap-3">
+        <Button onClick={() => setAsking({ kind: 'gallery' })}>
+          <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
+        </Button>
+        {courseId !== null && (
+          <Button look="plain" onClick={() => setAsking({ kind: 'bring' })}>
+            {t.bring}
+          </Button>
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Field
+          label={t.search}
+          type="search"
+          value={filter.q ?? ''}
+          onChange={(e) => change({ q: e.target.value })}
+        />
+        <Select
+          label={t.topic}
+          options={{
+            '': t.all,
+            ...Object.fromEntries(bank.topics.map((x) => [x.id, `${x.unit} · ${x.title}`])),
+          }}
+          value={filter.topic ?? ''}
+          onChange={(e) => change({ topic: e.target.value })}
+        />
+        <Select
+          label={t.kind}
+          options={{
+            '': t.all,
+            ...Object.fromEntries(Object.entries(kinds).map(([code, k]) => [code, k.name])),
+          }}
+          value={filter.kind ?? ''}
+          onChange={(e) => change({ kind: e.target.value })}
+        />
+        <Select
+          label={t.status}
+          options={{ '': t.active, ...texts.status }}
+          value={filter.status ?? ''}
+          onChange={(e) => change({ status: e.target.value })}
+        />
+      </div>
+      {error && (
+        <div className="grid justify-items-start gap-3">
+          <Notice>{error}</Notice>
+          <Button look="plain" onClick={reload}>
+            {texts.retry}
+          </Button>
+        </div>
+      )}
+      <p role="status" className="text-muted">
+        {page === null
+          ? !error && texts.loading
+          : page.meta.total === 0
+            ? filtering
+              ? t.noResults
+              : t.empty
+            : t.count(page.meta.total)}
+      </p>
+      {page !== null && page.data.length > 0 && (
+        <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+          {page.data.map((q) => (
+            <Row
+              key={q.id}
+              question={q}
+              ofCourse={courseId !== null}
+              onOpen={onOpen}
+              onAsk={setAsking}
+              onChanged={reload}
+            />
+          ))}
+        </ul>
+      )}
+      {page !== null && page.meta.pages > 1 && (
+        <nav className="flex flex-wrap items-center gap-3" aria-label={t.title}>
+          <Button
+            look="plain"
+            disabled={page.meta.page <= 1}
+            onClick={() => change({ page: page.meta.page - 1 })}
+          >
+            {t.previous}
+          </Button>
+          <span className="tabular-nums">{t.page(page.meta.page, page.meta.pages)}</span>
+          <Button
+            look="plain"
+            disabled={page.meta.page >= page.meta.pages}
+            onClick={() => change({ page: page.meta.page + 1 })}
+          >
+            {t.next}
+          </Button>
+        </nav>
+      )}
+
+      {asking?.kind === 'gallery' && (
+        <Dialog title={texts.gallery.title} onClose={() => setAsking(null)} wide>
+          <KindGallery onPick={(kind) => onOpen({ id: null, kind })} />
+          <Button look="plain" className="mt-5" onClick={() => setAsking(null)}>
+            {texts.cancel}
+          </Button>
+        </Dialog>
+      )}
+      {asking?.kind === 'bring' && courseId !== null && (
+        <Bring
+          courseId={courseId}
+          onDone={() => {
+            setAsking(null);
+            reload();
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {asking?.kind === 'remove' && (
+        <Remove
+          question={asking.question}
+          onDone={() => {
+            setAsking(null);
+            reload();
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {asking?.kind === 'take-out' && courseId !== null && (
+        <Confirm
+          title={t.takeOut}
+          detail={t.takeOutDetail}
+          action={t.takeOut}
+          onConfirm={async () => {
+            await questions.takeOut(courseId, asking.question.id);
+            reload();
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {asking?.kind === 'general' && (
+        <ToGeneral
+          question={asking.question}
+          onDone={() => {
+            setAsking(null);
+            reload();
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function Row({
+  question: q,
+  ofCourse,
+  onOpen,
+  onAsk,
+  onChanged,
+}: {
+  question: QuestionRow;
+  ofCourse: boolean;
+  onOpen: (editing: Editing) => void;
+  onAsk: (asking: Asking) => void;
+  onChanged: () => void;
+}) {
+  const kind = kinds[q.kind];
+  const restore = useSubmit(async () => {
+    await questions.restore(q.id);
+    onChanged();
+  });
+  const small = 'text-brand-ink hover:bg-soft min-h-11 rounded-full px-4 font-semibold';
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 sm:px-5">
+      <button
+        type="button"
+        aria-label={t.open(q.stem)}
+        onClick={() => onOpen({ id: q.id, kind: null })}
+        className="hover:bg-soft flex min-h-14 min-w-0 flex-1 basis-64 items-start gap-3 rounded-xl p-2 text-left"
+      >
+        {kind && <kind.icon aria-hidden="true" className="text-brand-ink mt-0.5 size-6 shrink-0" />}
+        <span className="min-w-0">
+          <span className="line-clamp-2 font-semibold break-words">{q.stem}</span>
+          <span className="text-muted block text-[15px]">
+            {kind?.name} · {q.topic} · {t.level(q.level)}
+            {q.brought && ` · ${t.brought}`}
+          </span>
+          <span
+            className={`block text-[15px] font-semibold ${q.has_changes ? 'text-warn' : q.status === 'PUBLISHED' ? 'text-ok' : 'text-muted'}`}
+          >
+            {q.has_changes ? t.changes : texts.status[q.status]}
+          </span>
+        </span>
+      </button>
+      <span className="flex flex-wrap">
+        {q.brought ? (
+          <button
+            type="button"
+            className={small}
+            onClick={() => onAsk({ kind: 'take-out', question: q })}
+          >
+            {t.takeOut}
+          </button>
+        ) : (
+          q.can_change &&
+          (q.status === 'ARCHIVED' ? (
+            <button type="button" className={small} onClick={restore.run} disabled={restore.busy}>
+              {t.restore}
+            </button>
+          ) : (
+            <>
+              {ofCourse && (
+                <button
+                  type="button"
+                  className={small}
+                  onClick={() => onAsk({ kind: 'general', question: q })}
+                >
+                  {t.toGeneral}
+                </button>
+              )}
+              <button
+                type="button"
+                className={small}
+                aria-label={`${t.archive}: ${q.stem}`}
+                onClick={() => onAsk({ kind: 'remove', question: q })}
+              >
+                {t.archive}
+              </button>
+            </>
+          ))
+        )}
+      </span>
+      {restore.message && <Notice>{restore.message}</Notice>}
+    </li>
+  );
+}
+
+function Remove({
+  question,
+  onDone,
+  onClose,
+}: {
+  question: QuestionRow;
+  onDone: () => void;
+  onClose: () => void;
+}) {
+  const form = useSubmit(async () => {
+    await questions.remove(question.id);
+    onDone();
+  });
+  const problem = form.fields.question ?? form.message;
+  return (
+    <Dialog title={t.archiveTitle} onClose={onClose}>
+      <div className="grid gap-5">
+        <p className="line-clamp-3 font-semibold break-words">{question.stem}</p>
+        <p>{t.archiveDetail}</p>
+        {problem && <Notice>{problem}</Notice>}
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={form.run} disabled={form.busy}>
+            {t.archiveAction}
+          </Button>
+          <Button look="plain" onClick={onClose}>
+            {texts.cancel}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function Bring({
+  courseId,
+  onDone,
+  onClose,
+}: {
+  courseId: string;
+  onDone: () => void;
+  onClose: () => void;
+}) {
+  const [picked, setPicked] = useState<Picked[]>([]);
+  const form = useSubmit(async () => {
+    await questions.bring(
+      courseId,
+      picked.map((q) => q.id),
+    );
+    onDone();
+  });
+  return (
+    <Dialog title={t.bringTitle} onClose={onClose} wide>
+      <div className="grid gap-5">
+        <p className="text-muted">{t.bringDetail}</p>
+        <QuestionPicker courseId={null} picked={picked} onChange={setPicked} max={50} />
+        {form.message && <Notice>{form.message}</Notice>}
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={form.run} disabled={form.busy || picked.length === 0}>
+            {texts.picker.add}
+          </Button>
+          <Button look="plain" onClick={onClose}>
+            {texts.cancel}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function ToGeneral({
+  question,
+  onDone,
+  onClose,
+}: {
+  question: QuestionRow;
+  onDone: () => void;
+  onClose: () => void;
+}) {
+  const [general, error] = useLoad((signal) => questions.bank(null, signal), 'general');
+  const [topic, setTopic] = useState('');
+  const form = useSubmit(async () => {
+    await questions.makeGeneral(question.id, topic);
+    onDone();
+  });
+  const problem = error ?? form.message;
+  return (
+    <Dialog title={t.toGeneral} onClose={onClose}>
+      <div className="grid gap-5">
+        <p>{t.toGeneralDetail}</p>
+        {general?.topics.length === 0 ? (
+          <p className="text-warn font-semibold">{t.noGeneralTopics}</p>
+        ) : (
+          <Select
+            label={t.topic}
+            options={{
+              '': texts.editor.chooseTopic,
+              ...Object.fromEntries(
+                (general?.topics ?? []).map((x) => [x.id, `${x.unit} · ${x.title}`]),
+              ),
+            }}
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            error={form.fields.topic_id}
+          />
+        )}
+        {problem && <Notice>{problem}</Notice>}
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={form.run} disabled={form.busy || topic === ''}>
+            {t.toGeneralAction}
+          </Button>
+          <Button look="plain" onClick={onClose}>
+            {texts.cancel}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function Topics({ bank, onBank }: { bank: Bank; onBank: (bank: Bank) => void }) {
+  const [open, setOpen] = useState<{ topic: Topic | null } | null>(null);
+  const [removing, setRemoving] = useState<Topic | null>(null);
+  const units = [...new Set(bank.topics.map((x) => x.unit))];
+  const names = Object.fromEntries(bank.topics.map((x) => [x.id, x.title]));
+  const icon = 'hover:bg-soft grid size-11 place-items-center rounded-full disabled:opacity-30';
+  return (
+    <div className="grid gap-5">
+      <p className="text-muted">{texts.topics.detail}</p>
+      <Button className="justify-self-start" onClick={() => setOpen({ topic: null })}>
+        <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {texts.topics.create}
+      </Button>
+      {units.length === 0 && <p className="text-muted">{texts.topics.empty}</p>}
+      {units.map((unit) => (
+        <section key={unit} className="grid gap-2">
+          <h2 className="text-xl font-bold break-words">{unit}</h2>
+          <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+            {bank.topics
+              .filter((x) => x.unit === unit)
+              .map((topic) => (
+                <li key={topic.id} className="flex items-center gap-2 px-5 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold break-words">{topic.title}</p>
+                    <p className="text-muted text-[15px]">
+                      {t.count(topic.questions)}
+                      {topic.before.length > 0 &&
+                        ` · ${texts.topics.beforeList(topic.before.map((id) => names[id]).join(', '))}`}
+                    </p>
+                  </div>
+                  {topic.can_change && (
+                    <div className="flex shrink-0">
+                      <button
+                        type="button"
+                        className={icon}
+                        aria-label={`${texts.topics.edit}: ${topic.title}`}
+                        onClick={() => setOpen({ topic })}
+                      >
+                        <Pencil aria-hidden="true" className="size-5" />
+                      </button>
+                      <button
+                        type="button"
+                        className={icon}
+                        aria-label={`${texts.topics.remove}: ${topic.title}`}
+                        disabled={topic.questions > 0}
+                        onClick={() => setRemoving(topic)}
+                      >
+                        <Trash2 aria-hidden="true" className="size-5" />
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))}
+      {open && (
+        <TopicForm
+          bank={bank}
+          topic={open.topic}
+          onSaved={(next) => {
+            onBank(next);
+            setOpen(null);
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {removing && (
+        <RemoveTopic
+          topic={removing}
+          onDone={(next) => {
+            onBank(next);
+            setRemoving(null);
+          }}
+          onClose={() => setRemoving(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function RemoveTopic({
+  topic,
+  onDone,
+  onClose,
+}: {
+  topic: Topic;
+  onDone: (bank: Bank) => void;
+  onClose: () => void;
+}) {
+  const form = useSubmit(async () => onDone(await questions.deleteTopic(topic.id)));
+  const problem = form.fields.topic ?? form.message;
+  return (
+    <Dialog title={`${texts.topics.remove}: ${topic.title}`} onClose={onClose}>
+      <div className="grid gap-5">
+        <p>{texts.topics.removeDetail}</p>
+        {problem && <Notice>{problem}</Notice>}
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={form.run} disabled={form.busy}>
+            {texts.topics.confirm}
+          </Button>
+          <Button look="plain" onClick={onClose}>
+            {texts.cancel}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

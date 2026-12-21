@@ -4,9 +4,11 @@ import { type ReactNode, useEffect, useId, useRef } from 'react';
 export function Dialog({
   title,
   onClose,
+  wide = false,
   children,
 }: {
   title: string;
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -27,7 +29,7 @@ export function Dialog({
         event.preventDefault();
         onClose();
       }}
-      className="bg-surface text-ink m-auto max-h-[92dvh] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl p-6 backdrop:bg-black/60"
+      className={`bg-surface text-ink m-auto max-h-[92dvh] overflow-y-auto rounded-2xl p-6 backdrop:bg-black/60 ${wide ? 'w-[min(46rem,calc(100vw-2rem))]' : 'w-[min(34rem,calc(100vw-2rem))]'}`}
     >
       <h2 id={titleId} className="mb-4 text-2xl font-bold break-words">
         {title}

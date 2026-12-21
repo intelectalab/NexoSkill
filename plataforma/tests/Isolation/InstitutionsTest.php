@@ -101,7 +101,7 @@ it('un alumno ve lo suyo y no lo de su compañero', function (): void {
 it('un alumno no lee claves, contraseñas, preguntas del examen ni revisiones sin publicar', function (): void {
     enter($this->a, 'ana');
 
-    foreach (['question_version_secrets', 'user_credentials', 'auth_tokens', 'assessment_items', 'manual_reviews', 'audit_events', 'outbox_events', 'gradebook_overrides', 'roles'] as $table) {
+    foreach (['questions', 'question_versions', 'resource_questions', 'course_bank_questions', 'question_version_secrets', 'user_credentials', 'auth_tokens', 'assessment_items', 'manual_reviews', 'audit_events', 'outbox_events', 'gradebook_overrides', 'roles'] as $table) {
         expect(DB::table($table)->count())->toBe(0, $table);
     }
 });
@@ -238,7 +238,7 @@ it('el alumno no lee el borrador de un curso: solo su versión publicada, y solo
     expect(DB::table('course_versions')->count())->toBe(0)->and(DB::table('course_version_files')->count())->toBe(0);
 
     enter($this->a, 'docente');
-    expect(DB::table('course_resources')->count())->toBe(1);
+    expect(DB::table('course_resources')->count())->toBe(2);
     expectDenied(fn () => DB::table('course_versions')->update(['snapshot' => '{"x":1}']));
     expectDenied(fn () => DB::table('course_versions')->delete());
 });

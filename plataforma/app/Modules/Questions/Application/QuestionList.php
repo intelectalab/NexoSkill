@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Questions\Application;
+
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Modules\Questions\Application\Contracts\QuestionCatalog;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Facades\DB;
+
+final readonly class QuestionList implements QuestionCatalog
+{
+    private const int PAGE = 30;
+
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks) {}
+
+    /**
+     * Las preguntas de un banco. En el de un curso entran también las que trajo del general.
+     *
+     * @param  array{q: string, topic: string|null, kind: string|null, level: int|null, status: string|null, page: int}  $filter
+     * @return array{data: list<array<string, mixed>>, meta: array{total: int, page: int, pages: int}}
+     */
+    public function page(string $bankId, array $filter): array
+    {
+        $course = $this->banks->authorize($bankId);
+        $brought = fn (Builder $q): Builder => $q->from('course_bank_questions as cb')->whereColumn('cb.question_id', 'q.id')->where('cb.course_id', $course);
+        $like = '%'.addcslashes($filter['q'], '%_\\').'%';
+
+        $query = DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')
+            // La última versión, publicada o no: es la que el docente está escribiendo
+            ->join('question_versions as v', fn (JoinClause $j) => $j->on('v.question_id', '=', 'q.id')
+                ->whereRaw('v.version_number = (select max(x.version_number) from question_versions x where x.tenant_id = v.tenant_id and x.question_id = v.question_id)'))
+            ->where(fn (Builder $w) => $course === null ? $w->where('t.bank_id', $bankId) : $w->where('t.bank_id', $bankId)->orWhereExists($brought))
+            ->when($filter['q'] !== '', fn (Builder $w) => $w->where(fn (Builder $o) => $o->whereLike(DB::raw("v.prompt_json->>'stem'"), $like)->orWhereLike('t.title', $like)))
+            ->when($filter['topic'], fn (Builder $w, string $v) => $w->where('q.skill_id', $v))
+            ->when($filter['kind'], fn (Builder $w, string $v) => $w->where('v.kind', $v))
+            ->when($filter['level'], fn (Builder $w, int $v) => $w->where('q.complexity_level', $v))
+            ->when($filter['status'], fn (Builder $w, string $v) => $w->where('q.status', $v), fn (Builder $w) => $w->where('q.status', '<>', 'ARCHIVED'));
+
+        $total = (clone $query)->count();
+        $pages = max(1, (int) ceil($total / self::PAGE));
+        $page = min($filter['page'], $pages);
+        $rows = $query->orderByDesc('q.created_at')->orderBy('q.id')->forPage($page, self::PAGE)
+            ->get(['q.id', 'q.complexity_level', 'q.status', 'q.created_by', 't.title as topic', 't.bank_id', 'v.kind', 'v.is_frozen', DB::raw("v.prompt_json->>'stem' as stem")]);
+
+        return ['data' => array_values($rows->map(fn (object $q): array => [
+            'id' => $q->id, 'kind' => $q->kind, 'stem' => $q->stem, 'topic' => $q->topic, 'level' => $q->complexity_level, 'status' => $q->status,
+            'has_changes' => $q->status === 'PUBLISHED' && ! $q->is_frozen,
+            'brought' => $q->bank_id !== $bankId,
+            'can_change' => $q->bank_id === $bankId
+                ? $this->banks->canChange($course, $q->created_by)
+                : $this->banks->canChange(null, $q->created_by),
+        ])->all()), 'meta' => ['total' => $total, 'page' => $page, 'pages' => $pages]];
+    }
+
+    public function usable(string $courseId, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
+            ->join('question_versions as v', 'v.id', '=', 'q.current_version_id')
+            ->whereIn('q.id', $ids)->where('q.status', 'PUBLISHED')->where(fn (Builder $w) => $w->whereNull('b.course_id')->orWhere('b.course_id', $courseId))
+            ->get(['q.id', 'v.kind', DB::raw("v.prompt_json->>'stem' as stem")])
+            ->mapWithKeys(fn (object $q): array => [$q->id => ['id' => $q->id, 'kind' => $q->kind, 'stem' => $q->stem]])->all();
+    }
+
+    public function bring(string $courseId, array $ids): void
+    {
+        $this->courses->authorize($courseId);
+        $general = DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
+            ->whereIn('q.id', $ids)->whereNull('b.course_id')->where('q.status', 'PUBLISHED')->pluck('q.id')->all();
+
+        DB::table('course_bank_questions')->insertOrIgnore(array_map(fn (string $id): array => [
+            'tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'question_id' => $id, 'added_by' => $this->person->id(),
+        ], $general));
+    }
+}

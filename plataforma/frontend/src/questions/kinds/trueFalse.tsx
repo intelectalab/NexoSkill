@@ -1,0 +1,160 @@
+import { Check, Scale, X } from 'lucide-react';
+import { useId } from 'react';
+
+import { Field } from '../../ui/Field';
+import { texts } from '../texts';
+import { type Chip, define, removeAt, replaceAt } from './define';
+import { Rows } from './rows';
+
+const t = texts.tf;
+
+interface Statement {
+  text: string;
+  value: boolean | null;
+  feedback: string;
+}
+interface Values {
+  values: Record<string, boolean>;
+}
+
+const blank: Statement = { text: '', value: null, feedback: '' };
+
+/** Dos fichas grandes: verdadero y falso. */
+function Pair({
+  label,
+  value,
+  onChange,
+  disabled = false,
+}: {
+  label: string;
+  value: boolean | null;
+  onChange: (value: boolean) => void;
+  disabled?: boolean;
+}) {
+  const name = useId();
+  return (
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-3">
+      {[true, false].map((side) => {
+        const Icon = side ? Check : X;
+        return (
+          <label
+            key={String(side)}
+            className={`border-line has-checked:border-brand-ink has-checked:bg-soft has-focus-visible:outline-brand-ink flex min-h-14 items-center justify-center gap-2 rounded-xl border-2 px-2 font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${disabled ? '' : 'hover:border-brand-ink cursor-pointer'}`}
+          >
+            <input
+              type="radio"
+              name={name}
+              checked={value === side}
+              disabled={disabled}
+              onChange={() => onChange(side)}
+              className="sr-only"
+            />
+            <Icon aria-hidden="true" className="size-5 shrink-0" />
+            {side ? t.true : t.false}
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
+export const trueFalse = define<
+  { statements: Statement[] },
+  { statements: Chip[] },
+  Values,
+  Values
+>({
+  name: 'Verdadero o falso',
+  detail: 'De una a seis afirmaciones',
+  icon: Scale,
+  empty: { statements: [blank] },
+  stemHint: 'Por ejemplo: «Marca si cada afirmación es verdadera o falsa».',
+  sample: {
+    stem: 'Marca si cada afirmación es verdadera o falsa.',
+    hint: 'Piensa de dónde viene la luz que vemos de noche.',
+    explanation: 'La Tierra gira alrededor del Sol, y la Luna refleja la luz que recibe de él.',
+    content: {
+      statements: [
+        { text: 'La Tierra gira alrededor del Sol.', value: true, feedback: '' },
+        {
+          text: 'La Luna tiene luz propia.',
+          value: false,
+          feedback: 'La Luna refleja la luz del Sol.',
+        },
+        { text: 'Un día dura lo que la Tierra tarda en girar.', value: true, feedback: '' },
+      ],
+    },
+  },
+  Form: ({ value: { statements }, onChange, errors }) => {
+    const set = (i: number, change: Partial<Statement>) =>
+      onChange({
+        statements: replaceAt(statements, i, { ...(statements[i] ?? blank), ...change }),
+      });
+    return (
+      <Rows
+        label={t.label}
+        error={errors.statements}
+        count={statements.length}
+        min={1}
+        max={6}
+        add={t.add}
+        onAdd={() => onChange({ statements: [...statements, blank] })}
+        onRemove={(i) => onChange({ statements: removeAt(statements, i) })}
+      >
+        {(i) => {
+          const row = statements[i] ?? blank;
+          const valueError = errors[`statements.${String(i)}.value`];
+          return (
+            <>
+              <Field
+                label={t.statement(i + 1)}
+                value={row.text}
+                maxLength={500}
+                onChange={(e) => set(i, { text: e.target.value })}
+                error={errors[`statements.${String(i)}.text`]}
+              />
+              <Pair
+                label={t.statement(i + 1)}
+                value={row.value}
+                onChange={(value) => set(i, { value })}
+              />
+              {valueError && <p className="text-bad font-semibold">{valueError}</p>}
+              <Field
+                label={t.feedback}
+                value={row.feedback}
+                maxLength={500}
+                onChange={(e) => set(i, { feedback: e.target.value })}
+                error={errors[`statements.${String(i)}.feedback`]}
+              />
+            </>
+          );
+        }}
+      </Rows>
+    );
+  },
+  Answer: ({ prompt, value, onChange, disabled }) => (
+    <ol className="grid gap-5">
+      {prompt.statements.map((s) => (
+        <li key={s.id} className="grid gap-2">
+          <p className="break-words">{s.text}</p>
+          <Pair
+            label={s.text}
+            value={value?.values[s.id] ?? null}
+            disabled={disabled}
+            onChange={(side) => onChange({ values: { ...value?.values, [s.id]: side } })}
+          />
+        </li>
+      ))}
+    </ol>
+  ),
+  ready: (prompt, value) => prompt.statements.every((s) => s.id in value.values),
+  Solution: ({ prompt, solution }) => (
+    <ul className="grid gap-1">
+      {prompt.statements.map((s) => (
+        <li key={s.id}>
+          {s.text} <strong>{solution.values[s.id] ? t.true : t.false}</strong>
+        </li>
+      ))}
+    </ul>
+  ),
+});

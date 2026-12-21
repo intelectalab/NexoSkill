@@ -1,11 +1,12 @@
 import { ArrowLeft, Check, ChevronRight, Download, ExternalLink, Lock } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
-import { asApiError } from '../http';
+import { Activity } from '../questions/Activity';
 import { navigate } from '../router';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { RichText } from '../ui/RichText';
+import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { learn, type OpenItem } from './api';
 import { icons } from './CourseEditor';
@@ -36,24 +37,6 @@ function Progress({ value }: { value: number }) {
       </span>
     </div>
   );
-}
-
-function useLoad<T>(
-  load: (signal: AbortSignal) => Promise<T>,
-  key: string,
-): [T | null, string | null] {
-  const [value, setValue] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal).then(setValue, (e: unknown) => {
-      if (!controller.signal.aborted) setError(asApiError(e).message);
-    });
-    return () => controller.abort();
-    // `load` cambia en cada render; lo que importa es la clave
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return [value, error];
 }
 
 export function MyCourses() {
@@ -203,7 +186,11 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
     <section className="grid gap-6">
       {back}
       <h1 className="text-4xl font-bold break-words">{item.title}</h1>
-      <Content item={item} page={page} setPage={setPage} />
+      {item.content.activity ? (
+        <Activity courseId={courseId} itemId={itemId} initial={item.content.activity} />
+      ) : (
+        <Content item={item} page={page} setPage={setPage} />
+      )}
       {item.completion === 'MANUAL' &&
         (finished ? (
           <p className="text-ok flex items-center gap-2 font-semibold" role="status">
@@ -235,6 +222,8 @@ function Content({
   const card = 'border-line bg-surface rounded-2xl border p-5 sm:p-8';
 
   switch (item.type) {
+    case 'ACTIVITY':
+      return null;
     case 'TEXT':
     case 'LABEL':
       return (

@@ -6,6 +6,7 @@ use App\Modules\Courses\CoursesServiceProvider;
 use App\Modules\Files\FilesServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Platform\PlatformServiceProvider;
+use App\Modules\Questions\QuestionsServiceProvider;
 use App\Modules\Tenancy\TenancyModuleServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Shared\Tenancy\TenancyServiceProvider;
@@ -17,5 +18,6 @@ return [
     IdentityServiceProvider::class,
     FilesServiceProvider::class,
     CoursesServiceProvider::class,
+    QuestionsServiceProvider::class,
     TenancyModuleServiceProvider::class,
 ];

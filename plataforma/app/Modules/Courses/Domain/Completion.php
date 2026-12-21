@@ -10,4 +10,6 @@ enum Completion: string
     case View = 'VIEW';
     /** Cuando el alumno lo marca */
     case Manual = 'MANUAL';
+    /** Al terminar la actividad */
+    case Submit = 'SUBMIT';
 }

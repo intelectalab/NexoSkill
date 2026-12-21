@@ -1,0 +1,147 @@
+import { ArrowDown, ArrowUp, GripVertical, ListOrdered } from 'lucide-react';
+import { type PointerEvent, useRef, useState } from 'react';
+
+import { Field } from '../../ui/Field';
+import { texts } from '../texts';
+import { type Chip, define, removeAt, replaceAt, textOf } from './define';
+import { moved, Rows } from './rows';
+
+const t = texts.order;
+
+interface Sequence {
+  sequence: string[];
+}
+
+export const ordering = define<{ items: string[] }, { items: Chip[] }, Sequence, Sequence>({
+  name: 'Ordenar',
+  detail: 'Poner los pasos o hechos en su orden',
+  icon: ListOrdered,
+  empty: { items: ['', '', ''] },
+  stemHint: 'Di en qué orden: de menor a mayor, del primero al último…',
+  sample: {
+    stem: 'Ordena las etapas de la vida de una mariposa, de la primera a la última.',
+    hint: 'La oruga sale del huevo.',
+    explanation: 'Huevo, oruga, crisálida y mariposa: se llama metamorfosis completa.',
+    content: { items: ['Huevo', 'Oruga', 'Crisálida', 'Mariposa'] },
+  },
+  Form: ({ value: { items }, onChange, errors }) => (
+    <Rows
+      label={t.label}
+      hint={t.hint}
+      error={errors.items}
+      count={items.length}
+      min={3}
+      max={8}
+      add={t.add}
+      onAdd={() => onChange({ items: [...items, ''] })}
+      onRemove={(i) => onChange({ items: removeAt(items, i) })}
+      onMove={(from, to) => onChange({ items: moved(items, from, to) })}
+    >
+      {(i) => (
+        <Field
+          label={t.item(i + 1)}
+          value={items[i] ?? ''}
+          maxLength={300}
+          onChange={(e) => onChange({ items: replaceAt(items, i, e.target.value) })}
+          error={errors[`items.${String(i)}`]}
+        />
+      )}
+    </Rows>
+  ),
+  Answer: function Answer({ prompt, value, onChange, disabled }) {
+    const sequence = value?.sequence ?? prompt.items.map((c) => c.id);
+    const [dragging, setDragging] = useState<string | null>(null);
+    // El arrastre dura varios renders: necesita siempre el último orden
+    const latest = useRef(sequence);
+
+    const place = (id: string, to: number) => {
+      const from = latest.current.indexOf(id);
+      if (from === to || to < 0 || to >= latest.current.length) return;
+      latest.current = moved(latest.current, from, to);
+      onChange({ sequence: latest.current });
+    };
+    const grab = (id: string) => (down: PointerEvent) => {
+      if (disabled || down.button !== 0) return;
+      latest.current = sequence;
+      setDragging(id);
+      const move = (e: globalThis.PointerEvent) => {
+        const row = document
+          .elementsFromPoint(e.clientX, e.clientY)
+          .find((el) => el.hasAttribute('data-row'));
+        const over = row?.getAttribute('data-row');
+        if (over && over !== id) place(id, latest.current.indexOf(over));
+      };
+      const end = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+        setDragging(null);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
+    };
+    const step = (id: string, to: number) => {
+      latest.current = sequence;
+      place(id, to);
+    };
+    const icon = 'hover:bg-soft grid size-11 place-items-center rounded-full disabled:opacity-30';
+
+    return (
+      <ol className="grid gap-2">
+        {sequence.map((id, i) => {
+          const text = textOf(prompt.items, id);
+          return (
+            <li
+              key={id}
+              data-row={id}
+              className={`bg-surface flex items-center gap-2 rounded-xl border-2 py-1 pr-1 ${dragging === id ? 'border-brand-ink bg-soft' : 'border-line'}`}
+            >
+              <span
+                onPointerDown={grab(id)}
+                className={`flex min-h-12 min-w-0 flex-1 items-center gap-2 pl-2 select-none ${disabled ? '' : 'cursor-grab touch-none'}`}
+              >
+                {!disabled && (
+                  <GripVertical aria-hidden="true" className="text-muted size-5 shrink-0" />
+                )}
+                <span className="text-muted tabular-nums">{i + 1}.</span>
+                <span className="min-w-0 font-semibold break-words">{text}</span>
+              </span>
+              {!disabled && (
+                <span className="flex shrink-0">
+                  <button
+                    type="button"
+                    className={icon}
+                    aria-label={t.up(text)}
+                    disabled={i === 0}
+                    onClick={() => step(id, i - 1)}
+                  >
+                    <ArrowUp aria-hidden="true" className="size-5" />
+                  </button>
+                  <button
+                    type="button"
+                    className={icon}
+                    aria-label={t.down(text)}
+                    disabled={i === sequence.length - 1}
+                    onClick={() => step(id, i + 1)}
+                  >
+                    <ArrowDown aria-hidden="true" className="size-5" />
+                  </button>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    );
+  },
+  start: (prompt) => ({ sequence: prompt.items.map((c) => c.id) }),
+  ready: () => true,
+  Solution: ({ prompt, solution }) => (
+    <ol className="list-decimal pl-6">
+      {solution.sequence.map((id) => (
+        <li key={id}>{textOf(prompt.items, id)}</li>
+      ))}
+    </ol>
+  ),
+});

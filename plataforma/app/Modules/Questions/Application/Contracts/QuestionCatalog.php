@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Questions\Application\Contracts;
+
+/** Para que un curso arme actividades con preguntas del banco. */
+interface QuestionCatalog
+{
+    /**
+     * Preguntas publicadas que ese curso puede usar: las suyas y las del banco general.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, array{id: string, kind: string, stem: string}>
+     */
+    public function usable(string $courseId, array $ids): array;
+
+    /**
+     * Las del banco general quedan también en el banco del curso, como referencia: no se copian.
+     *
+     * @param  list<string>  $ids
+     */
+    public function bring(string $courseId, array $ids): void;
+}

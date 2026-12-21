@@ -41,7 +41,8 @@ abstract class TestCase extends BaseTestCase
     {
         $owner = DB::connection('pgsql_owner');
 
-        if ($owner->getDatabaseName() !== 'nexo_test') {
+        // nexo_test_2, nexo_test_3… permiten correr dos grupos de pruebas a la vez
+        if (preg_match('/^nexo_test(_\d)?$/', $owner->getDatabaseName()) !== 1) {
             throw new RuntimeException('Las pruebas borran la base: solo corren en nexo_test.');
         }
 

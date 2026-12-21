@@ -106,6 +106,8 @@ final readonly class PublishCourse
                 ItemType::File, ItemType::Audio => ['file' => $file($item['file'])],
                 ItemType::Folder => ['files' => array_map($file, $item['files'])],
                 ItemType::Book => ['pages' => $item['pages']],
+                // Solo cuáles: su contenido lo entrega el motor, sin la respuesta
+                ItemType::Activity => ['question_ids' => array_column($item['questions'], 'id')],
             },
         ];
     }

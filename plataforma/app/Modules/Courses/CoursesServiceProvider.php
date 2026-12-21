@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses;
 
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Courses\Application\CourseLookup;
 use App\Modules\Courses\Http\ContentController;
 use App\Modules\Courses\Http\CourseController;
 use App\Modules\Courses\Http\GroupController;
@@ -14,6 +16,11 @@ use Illuminate\Support\ServiceProvider;
 
 final class CoursesServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(CourseDirectory::class, CourseLookup::class);
+    }
+
     public function boot(): void
     {
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
@@ -22,6 +29,8 @@ final class CoursesServiceProvider extends ServiceProvider
                 Route::get('{course}', [LearnController::class, 'show'])->whereUuid('course');
                 Route::get('{course}/items/{item}', [LearnController::class, 'item'])->whereUuid(['course', 'item']);
                 Route::post('{course}/items/{item}/done', [LearnController::class, 'complete'])->whereUuid(['course', 'item']);
+                Route::post('{course}/items/{item}/again', [LearnController::class, 'again'])->whereUuid(['course', 'item']);
+                Route::post('{course}/items/{item}/questions/{question}', [LearnController::class, 'answer'])->whereUuid(['course', 'item', 'question']);
             });
 
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
