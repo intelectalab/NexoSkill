@@ -24,7 +24,7 @@ use stdClass;
  */
 final readonly class QuestionStore
 {
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks, private QuestionAudio $audio) {}
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks, private QuestionAudio $audio, private QuestionImages $images) {}
 
     /**
      * Valida y separa lo visible de lo secreto, sin guardar nada. También arma la vista previa.
@@ -99,6 +99,7 @@ final readonly class QuestionStore
             }
             $clean = $place->validate();
             $this->audio->check($composed['version']['prompt'], (bool) ($clean['publish'] ?? false));
+            $this->images->check($data['content'], sample: false);
 
             $row = ['skill_id' => $clean['topic_id'], 'complexity_level' => (int) $clean['level']];
             if ($questionId === null) {
@@ -138,7 +139,7 @@ final readonly class QuestionStore
             'stem' => $version['prompt']['stem'],
             'hint' => $version['hint'],
             'explanation' => $version['explanation'],
-            'content' => KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback']),
+            'content' => $this->images->linked(KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback']), $this->person->id()),
         ];
     }
 

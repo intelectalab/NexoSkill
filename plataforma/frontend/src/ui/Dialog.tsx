@@ -18,6 +18,8 @@ export function Dialog({
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    // Enfoca el primer control: si está más abajo, el texto se lee igual desde el comienzo
+    if (dialog) dialog.scrollTop = 0;
     return () => dialog?.close();
   }, []);
 

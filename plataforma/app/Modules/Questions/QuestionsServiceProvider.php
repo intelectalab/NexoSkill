@@ -10,6 +10,7 @@ use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\RunActivity;
 use App\Modules\Questions\Http\AudioController;
 use App\Modules\Questions\Http\BankController;
+use App\Modules\Questions\Http\ImageController;
 use App\Modules\Questions\Http\QuestionController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -43,6 +44,10 @@ final class QuestionsServiceProvider extends ServiceProvider
             Route::delete('topics/{topic}', [BankController::class, 'deleteTopic'])->whereUuid('topic');
 
             Route::get('question-audio/{file}', [AudioController::class, 'question'])->whereUuid('file');
+            Route::get('images', [ImageController::class, 'index']);
+            Route::post('images', [ImageController::class, 'store'])->middleware('throttle:uploads');
+            Route::put('images/{image}', [ImageController::class, 'update'])->whereUuid('image');
+            Route::delete('images/{image}', [ImageController::class, 'destroy'])->whereUuid('image');
             Route::post('questions/preview', [QuestionController::class, 'preview']);
             Route::prefix('questions/{question}')->whereUuid('question')->group(function (): void {
                 Route::get('/', [QuestionController::class, 'show']);

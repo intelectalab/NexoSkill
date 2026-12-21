@@ -8,6 +8,7 @@ use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Application\Banks;
 use App\Modules\Questions\Application\Judge;
 use App\Modules\Questions\Application\QuestionAudio;
+use App\Modules\Questions\Application\QuestionImages;
 use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\QuestionStore;
 use Illuminate\Http\JsonResponse;
@@ -84,7 +85,7 @@ final readonly class QuestionController
      * La semilla hace que las dos peticiones hablen de las mismas opciones. En un juego llegan todas las
      * jugadas hechas, cada una con su hora, y se vuelven a jugar desde el principio.
      */
-    public function preview(Request $request, Judge $judge, QuestionAudio $audio, CurrentPerson $person): JsonResponse
+    public function preview(Request $request, Judge $judge, QuestionAudio $audio, QuestionImages $images, CurrentPerson $person): JsonResponse
     {
         $request->validate(['seed' => ['required', 'integer', 'between:1,2000000000'], 'response' => ['nullable', 'array'], 'try' => ['nullable', 'integer', 'between:1,2'],
             'moves' => ['array', 'list', 'max:600'], 'moves.*.move' => ['present', 'array'], 'moves.*.at' => ['required', 'integer', 'min:0']]);
@@ -93,7 +94,8 @@ final readonly class QuestionController
         if (($version['prompt']['audio']['id'] ?? null) !== QuestionAudio::SAMPLE) {
             $audio->check($version['prompt'], false);
         }
-        $shown = ['kind' => $version['kind'], 'prompt' => $audio->linked($judge->present($version, $seed), $person->id())];
+        $images->check($request->input('content'), sample: true);
+        $shown = ['kind' => $version['kind'], 'prompt' => $images->linked($audio->linked($judge->present($version, $seed), $person->id()), $person->id())];
 
         if (Judge::isGame($version)) {
             /** @var list<array{move: array<array-key, mixed>, at: int}> $moves */
@@ -103,7 +105,7 @@ final readonly class QuestionController
                 $played = $judge->play($version, $played['state'], $move['move'], $seed, (int) $move['at']);
             }
 
-            return new JsonResponse(['data' => [...$shown, 'board' => ['turn' => count($moves), ...$played['view']],
+            return new JsonResponse(['data' => [...$shown, 'board' => ['turn' => count($moves), ...$images->linked($played['view'], $person->id())],
                 'result' => $played['over'] ? $judge->verdict($version, $played['state'], 1)['result'] : null]]);
         }
 

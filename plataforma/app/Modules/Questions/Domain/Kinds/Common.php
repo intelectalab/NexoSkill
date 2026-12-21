@@ -32,7 +32,20 @@ trait Common
         $prefix = fn (array $list): array => array_combine(array_map(fn (string $k): string => "content.$k", array_keys($list)), $list);
         $clean = validator(['content' => $content], ['content' => ['required', 'array'], ...$prefix($rules)], $prefix($messages))->validate();
 
-        return $clean['content'];
+        return array_map(self::ordered(...), $clean['content']);
+    }
+
+    /** Laravel arma lo validado regla por regla: si a una fila le falta un campo opcional, puede quedar después de otra. */
+    private static function ordered(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+        if (is_int(array_key_first($value))) {
+            ksort($value);
+        }
+
+        return array_map(self::ordered(...), $value);
     }
 
     private static function fail(string $field, string $message): never

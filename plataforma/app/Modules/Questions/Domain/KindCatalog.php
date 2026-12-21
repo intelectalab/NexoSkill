@@ -6,23 +6,32 @@ namespace App\Modules\Questions\Domain;
 
 use App\Modules\Questions\Domain\Kinds\AudioDialog;
 use App\Modules\Questions\Domain\Kinds\AudioSingle;
+use App\Modules\Questions\Domain\Kinds\BeforeAfter;
+use App\Modules\Questions\Domain\Kinds\BranchedStory;
+use App\Modules\Questions\Domain\Kinds\BuildChart;
 use App\Modules\Questions\Domain\Kinds\Classify;
+use App\Modules\Questions\Domain\Kinds\ClinicalCase;
 use App\Modules\Questions\Domain\Kinds\Crossword;
 use App\Modules\Questions\Domain\Kinds\Dictation;
 use App\Modules\Questions\Domain\Kinds\DragWords;
 use App\Modules\Questions\Domain\Kinds\Essay;
+use App\Modules\Questions\Domain\Kinds\FindInImage;
 use App\Modules\Questions\Domain\Kinds\MarkWords;
 use App\Modules\Questions\Domain\Kinds\Matching;
 use App\Modules\Questions\Domain\Kinds\MemoryPairs;
 use App\Modules\Questions\Domain\Kinds\Multi;
 use App\Modules\Questions\Domain\Kinds\Numeric;
 use App\Modules\Questions\Domain\Kinds\Ordering;
+use App\Modules\Questions\Domain\Kinds\PausedScene;
 use App\Modules\Questions\Domain\Kinds\Reading;
 use App\Modules\Questions\Domain\Kinds\RecallCards;
+use App\Modules\Questions\Domain\Kinds\SafeLadder;
 use App\Modules\Questions\Domain\Kinds\ShortText;
 use App\Modules\Questions\Domain\Kinds\Single;
 use App\Modules\Questions\Domain\Kinds\Speak;
 use App\Modules\Questions\Domain\Kinds\TimeAttack;
+use App\Modules\Questions\Domain\Kinds\Timeline;
+use App\Modules\Questions\Domain\Kinds\TouchImage;
 use App\Modules\Questions\Domain\Kinds\TrueFalse;
 use App\Modules\Questions\Domain\Kinds\WordSearch;
 use InvalidArgumentException;
@@ -52,6 +61,15 @@ final class KindCatalog
         'memory_pairs' => MemoryPairs::class,
         'recall_cards' => RecallCards::class,
         'time_attack' => TimeAttack::class,
+        'branched_story' => BranchedStory::class,
+        'paused_scene' => PausedScene::class,
+        'find_image' => FindInImage::class,
+        'compare_slider' => BeforeAfter::class,
+        'timeline' => Timeline::class,
+        'build_chart' => BuildChart::class,
+        'hotspot' => TouchImage::class,
+        'branched_clinical' => ClinicalCase::class,
+        'slider_lab' => SafeLadder::class,
     ];
 
     /** @return list<string> */

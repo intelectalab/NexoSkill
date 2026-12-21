@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**, **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**, y **S07, 12 tipos de lectura, idiomas y juegos**.
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**, y **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**.
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -98,6 +98,12 @@ Audio:
 - El de una pregunta lo sube o graba el docente. Sus ejemplos no traen archivo: los lee la voz del navegador, y para publicar hay que poner un audio propio.
 - La grabación de un alumno la oyen él y los docentes de su curso, nadie más. Cada una sirve para una sola respuesta. La pantalla para oírla y calificarla llega con S10; mientras tanto existe `GET /recordings/{file}`.
 - Un navegador solo da el micrófono con HTTPS o en `localhost`.
+
+Imágenes de las preguntas:
+- Viven en la biblioteca de la institución, que ve todo su personal. Cada una guarda qué se ve, autor, licencia y fuente: sin eso, la base no la acepta. Al alumno le llega con su autor a la vista.
+- La cambia o la borra quien la subió o un administrador. Si ya está en una pregunta, no se borra.
+- En el contenido de una pregunta, una imagen va siempre en la clave `image` como `{id, ratio}`. `QuestionImages` revisa que exista y le agrega el enlace al mostrarla.
+- Los dibujos de los ejemplos están en `frontend/src/questions/samples`. Sirven para probar un tipo, no para publicar.
 
 Agregar un tipo de pregunta:
 1. En el servidor, una clase en `app/Modules/Questions/Domain/Kinds` y su línea en `KindCatalog`. Si es un juego, implementa `Game`. Una migración marca `has_builder` en `question_kinds`.

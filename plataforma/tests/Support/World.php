@@ -42,6 +42,7 @@ final class World
         $this->add('audit_events', null, ['actor_user_id' => $this->id['admin'], 'action' => 'x']);
         $this->add('outbox_events', null, ['topic' => 'mail.x', 'dedupe_key' => 'igual-en-todas', 'payload' => '{}']);
         $this->add('files', 'archivo', ['purpose' => 'exam_work', 'disk' => 's3', 'path' => 'x', 'original_name' => 'x.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 9, 'checksum' => str_repeat('0', 64), 'uploaded_by' => $this->id['ana']]);
+        $this->add('file_annotations', null, ['file_id' => $this->id['archivo'], 'alt_text' => 'x', 'author' => 'x', 'license' => 'OWN', 'source' => 'x', 'ratio' => 1]);
         $this->add('announcements', null, ['title' => 'Aviso', 'body' => 'x', 'author_id' => $this->id['admin']]);
 
         // Curso con Ana matriculada; Beto está en la institución, pero no en el curso

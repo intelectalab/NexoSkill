@@ -21,11 +21,13 @@ export function Confirm({
     await onConfirm();
     onClose();
   });
+  // Un motivo para no quitarlo puede venir con el nombre de un campo que aquí no se ve
+  const problem = form.message ?? Object.values(form.fields)[0];
   return (
     <Dialog title={title} onClose={onClose}>
       <div className="grid gap-5">
         <p>{detail}</p>
-        {form.message && <Notice>{form.message}</Notice>}
+        {problem && <Notice>{problem}</Notice>}
         <div className="flex flex-wrap gap-3">
           <Button onClick={form.run} disabled={form.busy}>
             {action}

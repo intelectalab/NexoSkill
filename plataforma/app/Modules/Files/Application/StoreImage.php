@@ -16,11 +16,56 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class StoreImage implements ImageStore
 {
-    private const int MAX_SIDE = 512;
+    private const string PICTURE = 'picture';
 
     public function __construct(private TenantContext $context) {}
 
     public function storeLogo(UploadedFile $upload): string
+    {
+        return $this->store(self::shrink($upload, 512, 'logo'), 'logo', 'public');
+    }
+
+    public function storePicture(UploadedFile $upload): array
+    {
+        $image = self::shrink($upload, 1600, 'file');
+
+        return ['id' => $this->store($image, self::PICTURE, 'private'), 'ratio' => max(0.001, round(imagesx($image) / imagesy($image), 3))];
+    }
+
+    public function deletePicture(string $fileId): void
+    {
+        $this->context->elevate(function () use ($fileId): void {
+            $file = DB::table('files')->where('id', $fileId)->where('purpose', self::PICTURE)->first(['disk', 'path']);
+            if ($file !== null) {
+                DB::table('files')->where('id', $fileId)->delete();
+                DB::afterCommit(fn () => Storage::disk($file->disk)->delete($file->path));
+            }
+        });
+    }
+
+    private function store(GdImage $image, string $purpose, string $visibility): string
+    {
+        ob_start();
+        imagewebp($image, null, 85);
+        $webp = (string) ob_get_clean();
+
+        $id = (string) Str::uuid7();
+        $tenant = (string) $this->context->tenantId();
+        $path = "$tenant/$purpose/$id.webp";
+        $disk = config()->string('filesystems.files_disk');
+        Storage::disk($disk)->put($path, $webp);
+
+        // Lo escribió el propio servidor al rehacer la imagen: no hay nada que revisar.
+        $this->context->elevate(fn () => DB::table('files')->insert([
+            'id' => $id, 'tenant_id' => $tenant, 'purpose' => $purpose, 'visibility' => $visibility, 'disk' => $disk, 'path' => $path,
+            'original_name' => "$purpose.webp", 'mime_type' => 'image/webp', 'size_bytes' => strlen($webp), 'checksum' => hash('sha256', $webp),
+            'scan_status' => 'CLEAN', 'uploaded_by' => $this->context->userId(),
+        ]));
+
+        return $id;
+    }
+
+    private static function shrink(UploadedFile $upload, int $maxSide, string $field): GdImage
     {
         $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($upload->getPathname());
         $size = isset(FileKind::Image->types()[$mime]) ? @getimagesize($upload->getPathname()) : false;
@@ -28,38 +73,16 @@ final readonly class StoreImage implements ImageStore
         $image = $size !== false && $size[0] * $size[1] <= 25_000_000 ? @imagecreatefromstring((string) file_get_contents($upload->getPathname())) : false;
 
         if (! $image instanceof GdImage) {
-            throw ValidationException::withMessages(['logo' => 'Sube una imagen PNG, JPG o WebP.']);
+            throw ValidationException::withMessages([$field => 'Sube una imagen PNG, JPG o WebP.']);
         }
 
-        $webp = self::encode($image);
-        $id = (string) Str::uuid7();
-        $tenant = (string) $this->context->tenantId();
-        $path = "$tenant/logo/$id.webp";
-        $disk = config()->string('filesystems.files_disk');
-        Storage::disk($disk)->put($path, $webp);
-
-        // Lo escribió el propio servidor al rehacer la imagen: no hay nada que revisar.
-        $this->context->elevate(fn () => DB::table('files')->insert([
-            'id' => $id, 'tenant_id' => $tenant, 'purpose' => 'logo', 'visibility' => 'public', 'disk' => $disk, 'path' => $path,
-            'original_name' => 'logo.webp', 'mime_type' => 'image/webp', 'size_bytes' => strlen($webp), 'checksum' => hash('sha256', $webp),
-            'scan_status' => 'CLEAN', 'uploaded_by' => $this->context->userId(),
-        ]));
-
-        return $id;
-    }
-
-    private static function encode(GdImage $image): string
-    {
         [$width, $height] = [imagesx($image), imagesy($image)];
-        $scale = min(1, self::MAX_SIDE / max($width, $height));
+        $scale = min(1, $maxSide / max($width, $height));
         $out = imagecreatetruecolor(max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale)));
         imagealphablending($out, false);
         imagesavealpha($out, true);
         imagecopyresampled($out, $image, 0, 0, 0, 0, imagesx($out), imagesy($out), $width, $height);
 
-        ob_start();
-        imagewebp($out, null, 85);
-
-        return (string) ob_get_clean();
+        return $out;
     }
 }

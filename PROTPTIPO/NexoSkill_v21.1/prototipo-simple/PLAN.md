@@ -79,6 +79,7 @@ Los 5 de *Lectura e idiomas* y los 7 de *Juegos*, cada uno con su formulario. *H
 - **Acepta:** lo mismo que S06 por cada tipo; los juegos se resuelven también con teclado y toque; una grabación solo la oyen su autor y sus docentes.
 
 ### S08 · 9 tipos: explorar y decidir
+**Hecho el 21/12/2026.** La biblioteca de imágenes es de cada institución y empieza vacía: se sube el archivo con lo que se ve, su autor, su licencia y su fuente. Los dibujos de los ejemplos son propios y no se pueden publicar.
 Los de *Explorar y decidir*, con su formulario. Los que usan imagen guardan fuente y licencia.
 - **Acepta:** lo mismo que S06 por cada tipo; un docente arma «partes del corazón» con 6 puntos en menos de 10 minutos; no se publica una imagen sin fuente y licencia.
 - **Tablas:** `file_annotations`

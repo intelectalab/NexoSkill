@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Activity } from './Activity';
 import type { ActivityState, Board, Played, Prompt, Result } from './api';
 import { BankView } from './BankView';
+import type { Image } from './images';
 import { groups, kinds } from './kinds';
 import { Player } from './Player';
 import { type Picked, QuestionPicker } from './QuestionPicker';
@@ -87,6 +88,15 @@ it.skipIf(scope === null)(
   },
 );
 
+const picture = (id: string): Image => ({
+  id,
+  ratio: 1.5,
+  url: `/${id}.webp`,
+  alt: `Imagen ${id}`,
+  author: 'Rosa Quispe',
+  license: 'CC_BY',
+  source: 'https://ejemplo.test/foto',
+});
 const chip = (id: string) => ({ id, text: id.toUpperCase() });
 const items = (id: string) => ({ ...chip(id), options: [chip(`${id}a`), chip(`${id}b`)] });
 type User = ReturnType<typeof userEvent.setup>;
@@ -288,6 +298,85 @@ const cases: Record<
     },
     sends: { found: [[0, 0, 0, 2]] },
   },
+  hotspot: {
+    prompt: { image: picture('i'), parts: [chip('sol'), chip('mar')] },
+    solution: { zones: { sol: { x: 80, y: 10, r: 5 }, mar: { x: 50, y: 90, r: 9 } } },
+    act: async (user) => {
+      // Sin atajos: se ve de quién es la imagen
+      expect(screen.getByText(/Imagen: Rosa Quispe · CC BY/)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'fuente' })).toHaveAttribute(
+        'href',
+        'https://ejemplo.test/foto',
+      );
+      screen.getByRole('button', { name: /Toca dónde está: SOL/ }).focus();
+      await user.keyboard('{ArrowRight}{ArrowUp}{ArrowUp}{Enter}');
+      expect(screen.getByRole('button', { name: 'Comprobar' })).toBeDisabled();
+      // Pasa sola a la que falta, y la cruz se queda donde estaba
+      screen.getByRole('button', { name: /Toca dónde está: MAR/ }).focus();
+      await user.keyboard('{Shift>}{ArrowDown}{/Shift}{ArrowLeft}{Enter}');
+    },
+    sends: { points: { sol: [54, 42], mar: [50, 42.5] } },
+  },
+  find_image: {
+    prompt: { image: picture('i'), total: 2 },
+    solution: { zones: { a: { x: 80, y: 10, r: 5 } }, names: [chip('a')] },
+    act: async (user) => {
+      screen.getByRole('button', { name: /^Imagen\. Con el teclado/ }).focus();
+      await user.keyboard('{Enter}{ArrowRight}{Enter}{ArrowRight}{Enter}');
+      expect(screen.getByText('Marcaste 2 de 2')).toBeInTheDocument();
+      await press('Quitar marca 1')(user);
+    },
+    sends: { points: [[54, 50]] },
+  },
+  compare_slider: {
+    prompt: {
+      before: { image: picture('i'), label: '1990' },
+      after: { image: picture('j'), label: '2020' },
+      options: [chip('a'), chip('b')],
+    },
+    solution: { selected: 'a' },
+    act: async (user) => {
+      const slider = screen.getByLabelText('Comparar 1990 y 2020');
+      fireEvent.change(slider, { target: { value: '20' } });
+      expect(screen.getByAltText('Imagen j')).toHaveStyle({ clipPath: 'inset(0 0 0 20%)' });
+      await user.click(screen.getByRole('radio', { name: /B$/ }));
+    },
+    sends: { selected: 'b' },
+  },
+  timeline: {
+    prompt: { events: [chip('a'), chip('b')], from: 1800, to: 1850, margin: 1 },
+    solution: { years: { a: 1821, b: 1824 } },
+    act: async (user) => {
+      await user.type(screen.getByLabelText('Escribe el año: A'), '182');
+      expect(screen.getByText('Escribe un año entre 1800 y 1850.')).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Mueve hasta el año: B'), {
+        target: { value: '1830' },
+      });
+      expect(screen.getByRole('button', { name: 'Comprobar' })).toBeDisabled();
+      await user.type(screen.getByLabelText('Escribe el año: A'), '1');
+    },
+    sends: { years: { a: 1821, b: 1830 } },
+  },
+  build_chart: {
+    prompt: { bars: [chip('a'), chip('b')], max: 1, step: 0.1, unit: 'kg' },
+    solution: { values: { a: 0.3, b: 0.6 } },
+    act: (user) => {
+      fireEvent.change(screen.getByRole('slider', { name: /^A/ }), { target: { value: '0.3' } });
+      return user.tab();
+    },
+    sends: { values: { a: 0.3, b: 0 } },
+  },
+  slider_lab: {
+    prompt: { height: 4, max: 3 },
+    solution: { distance: 1 },
+    act: (user) => {
+      fireEvent.change(screen.getByLabelText(/Separación de la pared/), {
+        target: { value: '0.9' },
+      });
+      return user.tab();
+    },
+    sends: { distance: 0.9 },
+  },
 };
 const byTeacher = ['essay', 'speak'];
 
@@ -341,6 +430,63 @@ const games: Record<
     },
     moves: [{ value: 7 }, { stop: true }],
   },
+  branched_story: {
+    prompt: {},
+    board: {
+      image: picture('i'),
+      text: 'Ves humo.',
+      ending: '',
+      options: [chip('a'), chip('b')],
+      path: [{ text: 'Entrar', result: 'Se cierra la puerta.' }],
+    },
+    act: async (user) => {
+      expect(screen.getByText('Se cierra la puerta.')).toBeInTheDocument();
+      expect(screen.getByAltText('Imagen i')).toBeInTheDocument();
+      await press('B')(user);
+    },
+    moves: [{ option: 'b' }],
+  },
+  paused_scene: {
+    prompt: { total: 1, length: 2 },
+    board: {
+      number: 1,
+      image: null,
+      text: 'El agua hierve.',
+      hits: 0,
+      pause: {
+        text: '¿Qué sale?',
+        options: [chip('a'), chip('b')],
+        picked: null,
+        right: null,
+        note: '',
+      },
+    },
+    act: async (user) => {
+      // No deja seguir sin responder
+      expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Responder' })).toBeDisabled();
+      await user.click(screen.getByRole('radio', { name: /B$/ }));
+      await press('Responder')(user);
+    },
+    moves: [{ pick: 'b' }],
+  },
+  branched_clinical: {
+    prompt: { image: null, text: 'Rosa está cansada.', options: [chip('a'), chip('b')] },
+    board: {
+      decided: null,
+      exams: [
+        { id: 'e1', name: 'Hemograma', result: 'Bajo' },
+        { id: 'e2', name: 'Radiografía', result: null },
+      ],
+    },
+    act: async (user) => {
+      expect(screen.getByText('Bajo', { exact: false })).toBeInTheDocument();
+      await press(/^Radiografía/)(user);
+      await user.click(screen.getByRole('radio', { name: /A$/ }));
+      await press('Decidir')(user);
+    },
+    moves: [{ exam: 'e2' }, { decide: 'a' }],
+  },
 };
 
 const wrong = (solution: unknown): Result => ({
@@ -376,6 +522,173 @@ it.each(Object.entries(games))(
     expect(sent).toEqual(moves.map((move, turn) => ({ turn, move })));
   },
 );
+
+it('al responder una pausa dice cuál era, y recién entonces deja continuar', async () => {
+  const user = userEvent.setup();
+  const pause = {
+    text: '¿Qué sale?',
+    options: [chip('a'), chip('b')],
+    picked: null as string | null,
+    right: null as string | null,
+    note: '',
+  };
+  const scene = { number: 1, image: null, text: 'Hierve.', hits: 0 };
+  const onMove = vi
+    .fn<(turn: number, move: object) => Promise<Played>>()
+    .mockResolvedValueOnce({
+      board: { turn: 1, ...scene, pause: { ...pause, picked: 'b', right: 'a', note: 'Es vapor.' } },
+      result: null,
+    })
+    .mockResolvedValueOnce({
+      board: { turn: 2, ...scene, number: 2, text: 'Sube.', pause: null },
+      result: null,
+    });
+  render(
+    <Player
+      kind="paused_scene"
+      prompt={{ stem: 'Mira', total: 1, length: 3 }}
+      board={{ turn: 0, ...scene, pause }}
+      response={null}
+      result={null}
+      onCheck={() => Promise.reject(new Error('No se envía'))}
+      onMove={onMove}
+    />,
+  );
+  await user.click(screen.getByRole('radio', { name: /B$/ }));
+  await press('Responder')(user);
+  expect(await screen.findByText('No era esa. La correcta: A')).toBeInTheDocument();
+  expect(screen.getByText('Es vapor.')).toBeInTheDocument();
+  await press('Continuar')(user);
+  expect(await screen.findByText('Sube.')).toBeInTheDocument();
+  // Quien usa lector de pantalla empieza por la escena nueva
+  expect(document.activeElement).toHaveTextContent('Sube.');
+});
+
+it('al quitar una escena, las decisiones siguen apuntando a las mismas', async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  const story = kinds.branched_story;
+  if (story) render(<story.Form value={story.sample.content} onChange={onChange} errors={{}} />);
+  // Los botones de una lista de adentro se llaman igual: el de la escena 3 es el único «Quitar 3»
+  await press('Quitar 3')(user);
+  const { scenes } = onChange.mock.calls[0]?.[0] as {
+    scenes: { options: { to: number | null }[] }[];
+  };
+  expect(scenes).toHaveLength(4);
+  expect(scenes.map((s) => s.options.map((o) => o.to))).toEqual([[1, null], [2, 3], [], []]);
+});
+
+const inLibrary = { ...picture('i'), can_change: true };
+const libraryPage = (...data: unknown[]) =>
+  json({ data, meta: { total: data.length, page: 1, pages: 1 } });
+
+it('el docente elige una imagen de la biblioteca, marca puntos y les pone nombre', async () => {
+  const user = userEvent.setup();
+  routes = { 'GET /images': () => libraryPage(inLibrary) };
+  const touch = kinds.hotspot;
+  const onChange = vi.fn();
+  const view = render(<div />);
+  const show = (value: unknown) =>
+    touch && view.rerender(<touch.Form value={value} onChange={onChange} errors={{}} />);
+  show(touch?.empty);
+  await press('Elegir imagen')(user);
+  await user.click(await screen.findByRole('button', { name: 'Usar: Imagen i' }));
+  expect(onChange).toHaveBeenLastCalledWith({ image: inLibrary, spots: [] });
+  expect(screen.queryByRole('dialog')).toBeNull();
+
+  show({ image: inLibrary, spots: [] });
+  screen.getByRole('button', { name: /marcar un punto/ }).focus();
+  await user.keyboard('{ArrowRight}{Enter}');
+  const spots = [{ name: '', x: 54, y: 50, r: 7 }];
+  expect(onChange).toHaveBeenLastCalledWith({ image: inLibrary, spots });
+
+  show({ image: inLibrary, spots });
+  await user.type(screen.getByLabelText('Nombre del punto 1'), 'A');
+  expect(onChange).toHaveBeenLastCalledWith({
+    image: inLibrary,
+    spots: [{ ...spots[0], name: 'A' }],
+  });
+  await press('Mover el punto 1')(user);
+  screen.getByRole('button', { name: /marcar un punto/ }).focus();
+  await user.keyboard('{ArrowUp}{Enter}');
+  expect(onChange).toHaveBeenLastCalledWith({ image: inLibrary, spots: [{ ...spots[0], y: 46 }] });
+});
+
+it('subir una imagen pide su licencia y su fuente, y muestra lo que falta', async () => {
+  const user = userEvent.setup();
+  let sent: FormData | null = null;
+  routes = {
+    'GET /images': () => libraryPage(),
+    'POST /images': () => json({ errors: { source: ['Escribe de dónde salió.'] } }, 422),
+  };
+  const plain = globalThis.fetch;
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+    if (init.body instanceof FormData) sent = init.body;
+    return plain(url, init);
+  });
+  const touch = kinds.hotspot;
+  const onChange = vi.fn();
+  if (touch) render(<touch.Form value={touch.empty} onChange={onChange} errors={{}} />);
+  await press('Elegir imagen')(user);
+  expect(await screen.findByText(/Todavía no hay imágenes/)).toBeInTheDocument();
+  await press('Subir imagen')(user);
+  expect(screen.getByRole('button', { name: 'Guardar y usar' })).toBeDisabled();
+  await user.upload(
+    screen.getByLabelText('Archivo'),
+    new File(['x'], 'a.png', { type: 'image/png' }),
+  );
+  await user.type(screen.getByLabelText('Qué se ve'), 'Un corazón');
+  await user.type(screen.getByLabelText('Autor'), 'Rosa');
+  await user.selectOptions(screen.getByLabelText('Licencia'), 'CC_BY');
+  await press('Guardar y usar')(user);
+  expect(await screen.findByText('Escribe de dónde salió.')).toBeInTheDocument();
+  expect(Object.fromEntries((sent as unknown as FormData).entries())).toMatchObject({
+    alt: 'Un corazón',
+    author: 'Rosa',
+    license: 'CC_BY',
+    source: '',
+  });
+  expect(onChange).not.toHaveBeenCalled();
+
+  // Lo que hizo uno mismo no lleva fuente
+  await user.selectOptions(screen.getByLabelText('Licencia'), 'OWN');
+  expect(screen.queryByLabelText('Fuente')).toBeNull();
+  routes['POST /images'] = () => json({ data: inLibrary }, 201);
+  await press('Guardar y usar')(user);
+  await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith({ image: inLibrary, spots: [] }));
+});
+
+it('una imagen en uso no se borra, y dice por qué', async () => {
+  const user = userEvent.setup();
+  routes = {
+    'GET /images': () =>
+      libraryPage(inLibrary, { ...inLibrary, id: 'j', alt: 'Ajena', can_change: false }),
+    'DELETE /images/i': () =>
+      json({ errors: { image: ['Esta imagen ya está en una pregunta.'] } }, 422),
+  };
+  const touch = kinds.hotspot;
+  if (touch) render(<touch.Form value={touch.empty} onChange={vi.fn()} errors={{}} />);
+  await press('Elegir imagen')(user);
+  await user.click(await screen.findByRole('button', { name: 'Borrar: Imagen i' }));
+  expect(screen.queryByRole('button', { name: 'Borrar: Ajena' })).toBeNull();
+  await press('Sí, borrar')(user);
+  expect(await screen.findByText('Esta imagen ya está en una pregunta.')).toBeInTheDocument();
+});
+
+it('si la imagen no carga, se lee qué mostraba', async () => {
+  const { prompt = {} } = cases.find_image ?? {};
+  render(
+    <Player
+      kind="find_image"
+      prompt={{ stem: 'Busca', ...prompt } as Prompt}
+      response={null}
+      result={null}
+      onCheck={() => Promise.reject(new Error('No se envía'))}
+    />,
+  );
+  fireEvent.error(screen.getByAltText('Imagen i'));
+  expect(await screen.findByText(/Imagen i\. No se pudo abrir/)).toBeInTheDocument();
+});
 
 it('al acabarse el tiempo, el contrarreloj termina solo', async () => {
   const board: Board = { turn: 4, hits: 2, misses: 0, operation: '1 + 1', left: 0, last: null };

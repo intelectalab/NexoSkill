@@ -72,4 +72,11 @@ export const replaceAt = <T>(list: T[], at: number, next: T) =>
 export const removeAt = <T>(list: T[], at: number) => list.filter((_, i) => i !== at);
 export const textOf = (chips: Chip[], id: string | undefined) =>
   chips.find((c) => c.id === id)?.text ?? '';
+/** Los errores de una parte del formulario, con los nombres que ella conoce. */
+export const under = (errors: Record<string, string>, prefix: string) =>
+  Object.fromEntries(
+    Object.entries(errors)
+      .filter(([name]) => name.startsWith(prefix))
+      .map(([name, message]) => [name.slice(prefix.length), message]),
+  );
 export const numberOrEmpty = (text: string) => (text === '' ? '' : Number(text));

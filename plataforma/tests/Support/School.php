@@ -21,6 +21,9 @@ final class School
     /** El audio que usan las preguntas de ejemplo. */
     public static string $audio = '01900000-0000-7000-8000-000000000001';
 
+    /** La imagen que usan las preguntas de ejemplo. */
+    public static string $image = '01900000-0000-7000-8000-000000000002';
+
     public string $tenant;
 
     public string $slug;
@@ -57,6 +60,15 @@ final class School
         $id = (string) Str::uuid();
         self::db()->table('files')->insert(['id' => $id, 'tenant_id' => $this->tenant, 'purpose' => $purpose, 'disk' => 'files', 'path' => $id, 'original_name' => 'voz.webm',
             'mime_type' => 'audio/webm', 'size_bytes' => 9, 'checksum' => str_repeat('0', 64), 'uploaded_by' => $uploadedBy, 'scan_status' => $status]);
+
+        return $id;
+    }
+
+    /** Una imagen de la biblioteca, con su licencia. */
+    public function picture(string $uploadedBy): string
+    {
+        $id = $this->file($uploadedBy, 'picture');
+        self::db()->table('file_annotations')->insert(['tenant_id' => $this->tenant, 'file_id' => $id, 'alt_text' => 'Un corazón', 'author' => 'Rosa Quispe', 'license' => 'CC_BY', 'source' => 'https://ejemplo.test/corazon', 'ratio' => 1.5]);
 
         return $id;
     }

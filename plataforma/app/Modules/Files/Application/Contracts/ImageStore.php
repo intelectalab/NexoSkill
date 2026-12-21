@@ -7,15 +7,30 @@ namespace App\Modules\Files\Application\Contracts;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Rehace cada imagen como WebP. Lo que no sea una imagen PNG, JPG o WebP se rechaza.
+ * Al rehacerla no queda nada del archivo original, ni siquiera sus datos ocultos.
+ */
 interface ImageStore
 {
     /**
-     * Rehace la imagen como WebP de hasta 512 px. Lo que no sea una imagen PNG, JPG o WebP se rechaza.
-     * Al rehacerla no queda nada del archivo original, ni siquiera sus datos ocultos.
+     * De hasta 512 px, público dentro de la institución.
      *
-     * @return string identificador del archivo, público dentro de la institución
+     * @return string identificador del archivo
      *
-     * @throws ValidationException
+     * @throws ValidationException en el campo «logo»
      */
     public function storeLogo(UploadedFile $upload): string;
+
+    /**
+     * De hasta 1600 px, para una pregunta. Solo se entrega con un enlace temporal.
+     *
+     * @return array{id: string, ratio: float} archivo, y su ancho entre su alto
+     *
+     * @throws ValidationException en el campo «file»
+     */
+    public function storePicture(UploadedFile $upload): array;
+
+    /** Borra una imagen de pregunta. Quien llama ya comprobó que nadie la usa. */
+    public function deletePicture(string $fileId): void;
 }

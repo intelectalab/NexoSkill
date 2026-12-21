@@ -21,7 +21,7 @@ use stdClass;
  */
 final readonly class RunActivity implements ActivityRunner
 {
-    public function __construct(private TenantContext $context, private Judge $judge, private QuestionAudio $audio, private AudioStore $audios, private FileCatalog $files) {}
+    public function __construct(private TenantContext $context, private Judge $judge, private QuestionAudio $audio, private QuestionImages $images, private AudioStore $audios, private FileCatalog $files) {}
 
     public function open(string $studentId, string $courseId, string $itemId, array $questionIds): array
     {
@@ -93,7 +93,7 @@ final readonly class RunActivity implements ActivityRunner
             }
             $outcome = $this->outcome($attempt->id, $result ?? []);
 
-            return ['board' => ['turn' => $played, ...$after['view']], 'result' => $result, 'finished' => $outcome['finished'], 'percent' => $outcome['percent']];
+            return ['board' => ['turn' => $played, ...$this->images->linked($after['view'], $studentId)], 'result' => $result, 'finished' => $outcome['finished'], 'percent' => $outcome['percent']];
         });
     }
 
@@ -223,7 +223,7 @@ final readonly class RunActivity implements ActivityRunner
                 $shown = [
                     'id' => $item->id,
                     'kind' => $item->kind,
-                    'prompt' => $this->audio->linked($this->judge->present($version, (int) $item->seed), $studentId),
+                    'prompt' => $this->images->linked($this->audio->linked($this->judge->present($version, (int) $item->seed), $studentId), $studentId),
                     'response' => $response,
                     'result' => $last === null ? null : json_decode($last->response_body, true, flags: JSON_THROW_ON_ERROR),
                 ];
@@ -234,7 +234,7 @@ final readonly class RunActivity implements ActivityRunner
                     [$turn, $state] = $this->state($item->id);
                     // El tablero guardado como respuesta lleva lo que no se ve: al alumno le llega el suyo
                     $shown['response'] = null;
-                    $shown['board'] = ['turn' => $turn, ...$this->judge->play($version, $state, null, (int) $item->seed, self::milliseconds())['view']];
+                    $shown['board'] = ['turn' => $turn, ...$this->images->linked($this->judge->play($version, $state, null, (int) $item->seed, self::milliseconds())['view'], $studentId)];
                 }
 
                 return $shown;

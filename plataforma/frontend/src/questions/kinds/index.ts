@@ -1,19 +1,26 @@
+import { buildChart } from './chart';
 import { classify } from './classify';
+import { clinicalCase } from './clinical';
+import { compareImages } from './compare';
 import { crossword } from './crossword';
 import type { AnyKind } from './define';
 import { dragWords } from './dragWords';
 import { memoryPairs, recallCards, timeAttack } from './games';
+import { safeLadder } from './ladder';
 import { markWords } from './markWords';
 import { matching } from './matching';
 import { multi, single } from './options';
 import { ordering } from './ordering';
 import { audioDialog, audioSingle, reading } from './questionnaire';
+import { findImage, touchImage } from './spots';
+import { branchedStory, pausedScene } from './story';
+import { timeline } from './timeline';
 import { trueFalse } from './trueFalse';
 import { dictation, speak } from './voice';
 import { wordSearch } from './wordSearch';
 import { essay, numeric, shortText } from './written';
 
-/** Los grupos de ALCANCE.md, con los tipos que ya funcionan. S08 y S09 agregan los suyos aquí. */
+/** Los grupos de ALCANCE.md, con los tipos que ya funcionan. S09 agrega los suyos aquí. */
 export const groups: { name: string; kinds: Record<string, AnyKind>; pending: string[] }[] = [
   {
     name: 'Para cualquier curso',
@@ -50,18 +57,18 @@ export const groups: { name: string; kinds: Record<string, AnyKind>; pending: st
   },
   {
     name: 'Explorar y decidir',
-    kinds: {},
-    pending: [
-      'Decisiones con consecuencias',
-      'Escena con pausas',
-      'Encuentra en la imagen',
-      'Antes y después',
-      'Línea del tiempo',
-      'Armar el gráfico',
-      'Tocar el dibujo',
-      'Caso clínico',
-      'Escalera segura',
-    ],
+    kinds: {
+      branched_story: branchedStory,
+      paused_scene: pausedScene,
+      find_image: findImage,
+      compare_slider: compareImages,
+      timeline,
+      build_chart: buildChart,
+      hotspot: touchImage,
+      branched_clinical: clinicalCase,
+      slider_lab: safeLadder,
+    },
+    pending: [],
   },
   {
     name: 'Matemática y ciencias',

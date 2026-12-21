@@ -7,7 +7,7 @@ import { TextArea } from '../../ui/TextArea';
 import { type AudioFile, AudioField, QuestionSound, Transcript } from '../audio';
 import { SAMPLE_FILE } from '../stage';
 import { texts } from '../texts';
-import { type Chip, define, removeAt, replaceAt, textOf } from './define';
+import { type Chip, define, removeAt, replaceAt, textOf, under } from './define';
 import { type Option, option, type OptionList, OptionsAnswer, OptionsForm } from './options';
 import { Rows } from './rows';
 
@@ -66,11 +66,7 @@ function QuestionsForm({
             <OptionsForm
               value={{ options: row.options }}
               onChange={set}
-              errors={Object.fromEntries(
-                Object.entries(errors)
-                  .filter(([name]) => name.startsWith(prefix))
-                  .map(([name, message]) => [name.slice(prefix.length), message]),
-              )}
+              errors={under(errors, prefix)}
               many={false}
               max={5}
               explain={false}

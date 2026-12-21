@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Files\Infrastructure\VirusScanner;
 use App\Modules\Questions\Domain\KindCatalog;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -20,6 +21,7 @@ beforeEach(function (): void {
     $this->beto = $this->school->person(email: 'beto@ejemplo.test');
     $this->as = fn (string $email) => $this->school->call('DELETE', '/session') && $this->school->signIn($email)->assertOk();
     School::$audio = $this->school->file($this->teacher);
+    School::$image = $this->school->picture($this->teacher);
     ($this->as)('docente@ejemplo.test');
     $this->bank = $this->school->call('GET', '/bank')->assertOk()->json('data.id');
     $this->topic = $this->school->call('POST', "/banks/{$this->bank}/topics", ['unit' => 'Geografía', 'title' => 'Capitales'])->assertCreated()->json('topic_id');
@@ -66,7 +68,7 @@ it('la respuesta correcta nunca llega al alumno antes de tiempo', function (stri
     ($this->as)('ana@ejemplo.test');
     foreach (["/learn/courses/$course", "/learn/courses/$course/items/$item"] as $path) {
         $response = $this->school->call('GET', $path)->assertOk();
-        foreach ([EXPLANATION, HINT, 'Modelo secreto', 'capital inca', 'Refleja la', 'RESERVADO', '"answers', '"written', '"marked', '"pairs', '"cards":[{"front', '"correct', '"secret', '"accepted', '"tolerance', '"feedback', '"solution', 'question_ids', 'question_version'] as $secret) {
+        foreach ([EXPLANATION, HINT, 'Modelo secreto', 'capital inca', 'Refleja la', 'RESERVADO', '"answers', '"written', '"marked', '"pairs', '"cards":[{"front', '"correct', '"secret', '"accepted', '"tolerance', '"zones', '"names', '"years', '"values', '"distance', '"scenes', '"useful', '"feedback', '"solution', 'question_ids', 'question_version'] as $secret) {
             $response->assertDontSee($secret, false);
         }
     }
@@ -472,4 +474,82 @@ it('una grabación solo la oyen su autor y los docentes del curso', function ():
     ($this->as)('otro@ejemplo.test');
     $mine = $this->school->call('POST', '/courses', ['title' => 'Mío'])->json('data');
     $this->school->call('POST', "/courses/{$mine['id']}/items", ['section_id' => $mine['sections'][0]['id'], 'type' => 'AUDIO', 'title' => 'x', 'file_id' => $file])->assertJsonValidationErrorFor('file_id');
+});
+
+it('una imagen entra a la biblioteca solo con autor, licencia y fuente', function (): void {
+    Storage::fake(config('filesystems.files_disk'));
+    $about = ['alt' => 'Un corazón', 'author' => 'Rosa Quispe', 'license' => 'CC_BY', 'source' => 'https://ejemplo.test/corazon'];
+    $send = fn (array $over = [], ?UploadedFile $file = null) => $this->school->call('POST', '/images', [...$about, 'file' => $file ?? UploadedFile::fake()->image('corazon.png', 2400, 1200), ...$over]);
+    foreach (['alt' => '', 'author' => ' ', 'license' => 'CC_BY_NC', 'source' => ''] as $field => $bad) {
+        $send([$field => $bad])->assertJsonValidationErrorFor($field);
+    }
+    $send(file: UploadedFile::fake()->createWithContent('x.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>'))->assertJsonValidationErrorFor('file');
+    expect(School::db()->table('files')->where('tenant_id', $this->school->tenant)->where('purpose', 'picture')->count())->toBe(1);
+
+    $image = $send()->assertCreated()->assertJsonPath('data.license', 'CC_BY')->json('data');
+    expect((float) $image['ratio'])->toBe(2.0);
+    $file = School::db()->table('files')->where('id', $image['id'])->sole();
+    $stored = getimagesizefromstring((string) Storage::disk($file->disk)->get($file->path));
+    expect([$stored[0], $stored[1], $stored['mime']])->toBe([1600, 800, 'image/webp']);
+    $this->school->call('GET', Str::after($image['url'], '/api/v1'))->assertOk()->assertHeader('content-type', 'image/webp');
+    $send(['license' => 'OWN', 'source' => ''])->assertCreated()->assertJsonPath('data.source', 'Obra propia');
+
+    // La base tampoco la acepta sin esos datos
+    expect(fn () => School::db()->table('file_annotations')->where('file_id', $image['id'])->update(['source' => ' ']))->toThrow(QueryException::class);
+});
+
+it('la biblioteca es de todo el personal; cada imagen la cambia quien la subió o el administrador', function (): void {
+    $id = School::$image;
+    $about = ['alt' => 'Corazón abierto', 'author' => 'Rosa', 'license' => 'PUBLIC', 'source' => 'Atlas de 1918'];
+    $this->school->person('TEACHER', 'otro@ejemplo.test');
+    ($this->as)('otro@ejemplo.test');
+    $this->school->call('GET', '/images?q=corazon')->assertJsonPath('meta.total', 0);
+    $this->school->call('GET', '/images?q=CORAZÓN')->assertJsonPath('data.0.id', $id)->assertJsonPath('data.0.can_change', false);
+    $this->school->call('PUT', "/images/$id", $about)->assertForbidden();
+    $this->school->call('DELETE', "/images/$id")->assertForbidden();
+
+    ($this->as)('docente@ejemplo.test');
+    $this->school->call('PUT', "/images/$id", $about)->assertOk()->assertJsonPath('data.source', 'Atlas de 1918');
+    ($this->as)('ana@ejemplo.test');
+    $this->school->call('GET', '/images')->assertForbidden();
+
+    $other = (new School($this))->asAdmin();
+    $other->call('GET', '/images')->assertJsonPath('meta.total', 0);
+    $other->call('PUT', "/images/$id", $about)->assertNotFound();
+    $other->call('DELETE', "/images/$id")->assertNotFound();
+});
+
+it('una pregunta solo usa imágenes de la biblioteca, y las que usa no se borran', function (string $kind, string $field): void {
+    $this->school->call('POST', "/banks/{$this->bank}/questions", question($this->topic, $kind, ['publish' => false]))->assertCreated();
+    $this->school->call('DELETE', '/images/'.School::$image)->assertJsonValidationErrorFor('image');
+
+    foreach ([(string) Str::uuid(), $this->school->file($this->teacher), '00000000-0000-0000-0000-000000000000'] as $bad) {
+        School::$image = $bad;
+        $this->school->call('POST', "/banks/{$this->bank}/questions", question($this->topic, $kind, ['publish' => false]))->assertJsonValidationErrorFor("content.$field");
+    }
+    // El dibujo de ejemplo solo se prueba
+    $this->school->call('POST', '/questions/preview', [...question($this->topic, $kind), 'seed' => 5])->assertOk();
+
+    $free = $this->school->picture($this->teacher);
+    $this->school->call('DELETE', "/images/$free")->assertNoContent();
+    expect(School::db()->table('files')->where('id', $free)->exists())->toBeFalse();
+})->with([['hotspot', 'image'], ['compare_slider', 'before.image'], ['paused_scene', 'scenes.0.image'], ['branched_story', 'scenes.0.image'], ['branched_clinical', 'image']]);
+
+it('al alumno le llega la imagen con su enlace y a quién se debe', function (): void {
+    $ids = array_map(fn (string $kind): string => $this->school->call('POST', "/banks/{$this->bank}/questions", question($this->topic, $kind))->json('data.id'), ['hotspot', 'compare_slider', 'branched_story']);
+    [$course, $item] = activity($this->school, $ids, $this->ana);
+    ($this->as)('ana@ejemplo.test');
+    $path = "/learn/courses/$course/items/$item";
+    [$touch, $compare, $story] = $this->school->call('GET', $path)->json('data.content.activity.questions');
+    foreach ([$touch['prompt']['image'], $compare['prompt']['before']['image'], $compare['prompt']['after']['image'], $story['board']['image']] as $image) {
+        expect($image)->toMatchArray(['alt' => 'Un corazón', 'author' => 'Rosa Quispe', 'license' => 'CC_BY', 'source' => 'https://ejemplo.test/corazon'])->and($image['url'])->toContain('signature=');
+    }
+    $option = idOf($story['board']['options'], 'Avisar');
+    $next = $this->school->call('POST', "$path/questions/{$story['id']}/moves", ['turn' => 0, 'move' => ['option' => $option]])->assertOk()->json('data.board');
+    $next = $this->school->call('POST', "$path/questions/{$story['id']}/moves", ['turn' => 1, 'move' => ['option' => idOf($next['options'], 'Salir')]])->assertJsonPath('data.result.state', 'CORRECT')->json('data.board');
+    expect($next['image']['url'])->toBe($story['board']['image']['url']);
+
+    // El enlace no le sirve a otro
+    ($this->as)('beto@ejemplo.test');
+    $this->school->call('GET', Str::after($touch['prompt']['image']['url'], '/api/v1'))->assertForbidden();
 });

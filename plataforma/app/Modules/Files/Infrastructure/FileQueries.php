@@ -7,6 +7,7 @@ namespace App\Modules\Files\Infrastructure;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Files\Application\StoreAudio;
 use App\Shared\Tenancy\TenantContext;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 
@@ -32,7 +33,17 @@ final readonly class FileQueries implements FileCatalog
 
     public function temporaryLink(string $fileId, string $personId): string
     {
+        return self::link($fileId, $personId, now()->addMinutes(10));
+    }
+
+    public function pictureLink(string $fileId, string $personId): string
+    {
+        return self::link($fileId, $personId, now()->startOfHour()->addHours(5));
+    }
+
+    private static function link(string $fileId, string $personId, CarbonInterface $until): string
+    {
         // Relativo: la dirección de la institución la pone el navegador. La firma cubre el archivo, la persona y el plazo.
-        return URL::temporarySignedRoute('files.download', now()->addMinutes(10), ['file' => $fileId, 'person' => $personId], absolute: false);
+        return URL::temporarySignedRoute('files.download', $until, ['file' => $fileId, 'person' => $personId], absolute: false);
     }
 }

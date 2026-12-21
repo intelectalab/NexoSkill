@@ -46,6 +46,12 @@ function respond(string $kind, array $prompt, mixed $answer): array
             return array_combine(CrosswordLayout::cells($entry, $entry['length']), mb_str_split($word));
         }, $answer, array_keys($answer)))],
         'wordsearch' => ['found' => $answer],
+        'hotspot' => ['points' => collect($answer)->mapWithKeys(fn (array $p, string $t): array => [idOf($prompt['parts'], $t) => $p])->all()],
+        'find_image' => ['points' => $answer],
+        'compare_slider' => ['selected' => idOf($prompt['options'], $answer)],
+        'timeline' => ['years' => collect($answer)->mapWithKeys(fn (int $y, string $t): array => [idOf($prompt['events'], $t) => $y])->all()],
+        'build_chart' => ['values' => collect($answer)->mapWithKeys(fn (int $v, string $t): array => [idOf($prompt['bars'], $t) => $v])->all()],
+        'slider_lab' => ['distance' => $answer],
     };
 }
 
@@ -105,12 +111,31 @@ it('corrige cada tipo: correcto, parcial e incorrecto', function (string $kind, 
     'marcar todo no da puntos' => ['mark_words', ['El', 'gato', 'negro', 'duerme', 'en', 'la', 'silla'], 0.0],
     'crucigrama, sin tilde y en minúsculas' => ['crossword', ['Bombea la sangre' => 'corazon', 'Filtra la sangre' => 'riñon', 'Cubre el cuerpo' => 'piel'], 1.0],
     'crucigrama, una palabra' => ['crossword', ['Bombea la sangre' => 'CORAZON'], 0.3333],
+    'tocar, correcta' => ['hotspot', ['Aurícula' => [30, 20], 'Ventrículo' => [61.5, 71]], 1.0],
+    // La imagen es 1.5 veces más ancha que alta: 9 partes del alto son 6 del ancho
+    'tocar, en el borde del círculo' => ['hotspot', ['Aurícula' => [30, 29], 'Ventrículo' => [60, 55]], 1.0],
+    'tocar, parcial' => ['hotspot', ['Aurícula' => [30, 29.5], 'Ventrículo' => [60, 70]], 0.5],
+    'tocar, nombres cambiados' => ['hotspot', ['Aurícula' => [60, 70], 'Ventrículo' => [30, 20]], 0.0],
+    'encontrar, en cualquier orden' => ['find_image', [[60, 70], [30, 20]], 1.0],
+    'encontrar, dos marcas en la misma cosa' => ['find_image', [[60, 70], [61, 70]], 0.5],
+    'encontrar, incorrecta' => ['find_image', [[1, 99]], 0.0],
+    'antes y después, correcta' => ['compare_slider', 'Hay menos hielo', 1.0],
+    'antes y después, incorrecta' => ['compare_slider', 'Nada', 0.0],
+    'línea, dentro del margen' => ['timeline', ['Independencia' => 1822, 'Batalla de Ayacucho' => 1824], 1.0],
+    'línea, parcial' => ['timeline', ['Independencia' => 1823, 'Batalla de Ayacucho' => 1824], 0.5],
+    'línea, incorrecta' => ['timeline', ['Independencia' => 1840], 0.0],
+    'gráfico, correcta' => ['build_chart', ['Enero' => 20, 'Febrero' => 35], 1.0],
+    'gráfico, parcial' => ['build_chart', ['Enero' => 25, 'Febrero' => 35], 0.5],
+    'gráfico, incorrecta' => ['build_chart', ['Enero' => 0, 'Febrero' => 0], 0.0],
+    'escalera, en el borde del margen' => ['slider_lab', 1.7, 1.0],
+    'escalera, un poco lejos' => ['slider_lab', 1.9, 0.5],
+    'escalera, de pie contra la pared' => ['slider_lab', 0.2, 0.0],
     'crucigrama, la ene no es eñe' => ['crossword', ['Filtra la sangre' => 'RINON'], 0.0],
 ]);
 
 it('una respuesta vacía no es una respuesta', function (string $kind): void {
     foreach ([[], ['selected' => null, 'values' => [], 'pairs' => [], 'sequence' => [], 'slots' => [], 'value' => ' ', 'text' => '  ',
-        'answers' => [], 'recording' => null, 'groups' => [], 'marked' => [], 'cells' => [], 'found' => []]] as $empty) {
+        'answers' => [], 'recording' => null, 'groups' => [], 'marked' => [], 'cells' => [], 'found' => [], 'points' => [], 'years' => [], 'distance' => null]] as $empty) {
         $type = KindCatalog::get($kind);
         expect($type->read(built($kind)->prompt, $empty))->toBeNull();
     }
@@ -149,6 +174,19 @@ it('rechaza una respuesta manipulada', function (string $kind, Closure $response
     'dos letras en una casilla' => ['crossword', fn (array $p) => ['cells' => [$p['entries'][0]['row'].','.$p['entries'][0]['col'] => 'AB']]],
     'marcar más de lo que hay' => ['wordsearch', fn () => ['found' => array_fill(0, 4, [0, 0, 0, 3])]],
     'línea torcida' => ['wordsearch', fn () => ['found' => [[0, 0, 1, 3]]]],
+    'punto fuera de la imagen' => ['hotspot', fn (array $p) => ['points' => [$p['parts'][0]['id'] => [101, 5]]]],
+    'punto que no es un número' => ['hotspot', fn (array $p) => ['points' => [$p['parts'][0]['id'] => ['5', 5]]]],
+    'parte inventada' => ['hotspot', fn () => ['points' => ['x' => [5, 5]]]],
+    'más marcas que cosas' => ['find_image', fn () => ['points' => [[1, 1], [2, 2], [3, 3]]]],
+    'marca con tres números' => ['find_image', fn () => ['points' => [[1, 1, 1]]]],
+    'opción inventada al comparar' => ['compare_slider', fn () => ['selected' => 'x']],
+    'año fuera de la línea' => ['timeline', fn (array $p) => ['years' => [$p['events'][0]['id'] => 1900]]],
+    'año como texto' => ['timeline', fn (array $p) => ['years' => [$p['events'][0]['id'] => '1821']]],
+    'hecho inventado' => ['timeline', fn () => ['years' => ['x' => 1821]]],
+    'barra más alta que la escala' => ['build_chart', fn (array $p) => ['values' => [$p['bars'][0]['id'] => 51]]],
+    'barra inventada' => ['build_chart', fn () => ['values' => ['x' => 5]]],
+    'distancia negativa' => ['slider_lab', fn () => ['distance' => -1]],
+    'distancia como lista' => ['slider_lab', fn () => ['distance' => [1.5]]],
     'línea fuera de la sopa' => ['wordsearch', fn () => ['found' => [[0, 0, 0, 50]]]],
 ]);
 
@@ -163,16 +201,22 @@ it('lo que ve el alumno no trae la respuesta ni la deja adivinar', function (str
     });
 
     expect(array_diff(array_filter($keys, is_string(...)), ['id', 'text', 'slot', 'points', 'max_length', 'min_words', 'max_words',
-        'passage', 'audio', 'max_seconds', 'total', 'rows', 'cols', 'number', 'row', 'col', 'down', 'length', 'shown', 'seconds', 'goal']))->toBe([])
+        'passage', 'audio', 'max_seconds', 'total', 'rows', 'cols', 'number', 'row', 'col', 'down', 'length', 'shown', 'seconds', 'goal',
+        'ratio', 'label', 'from', 'to', 'margin', 'max', 'step', 'unit', 'height']))->toBe([])
         ->and(json_encode($shown))->not->toContain('secreto')->not->toContain('capital inca')->not->toContain('RESERVADO');
     // La misma semilla da lo mismo: recargar no vuelve a barajar
     expect($type->present($q->prompt, $q->secret, new Randomizer(new Mt19937(3))))->toBe($shown);
     // Y el formulario recupera lo que escribió el docente
     expect($type->form($q->prompt, $q->secret, $q->feedback))->toMatchArray(match ($kind) {
-        'match', 'order', 'drag_words', 'reading', 'audio_single', 'dictation', 'audio_dialog', 'speak', 'drag_classify', 'mark_words', 'crossword', 'wordsearch', 'memory_pairs', 'recall_cards', 'time_attack' => $content,
+        'match', 'order', 'drag_words', 'reading', 'audio_single', 'dictation', 'audio_dialog', 'speak', 'drag_classify', 'mark_words', 'crossword', 'wordsearch', 'memory_pairs', 'recall_cards', 'time_attack',
+        'hotspot', 'find_image', 'compare_slider', 'paused_scene', 'branched_story', 'branched_clinical' => $content,
         'short_text' => [...$content, 'case_sensitive' => false],
         default => [],
     });
+    // Las cifras vuelven como números, enteros o con decimales
+    if (in_array($kind, ['timeline', 'build_chart', 'slider_lab'], true)) {
+        expect($type->form($q->prompt, $q->secret, $q->feedback))->toEqual($content);
+    }
 })->with(KindCatalog::codes());
 
 it('los identificadores no siguen el orden en que se escribió', function (): void {
@@ -259,6 +303,25 @@ it('rechaza lo que el docente dejó a medias, y dice dónde', function (string $
     'carta repetida' => ['memory_pairs', ['pairs' => [['a' => 'a', 'b' => 'b'], ['a' => 'c', 'b' => 'b'], ['a' => 'e', 'b' => 'f']]], 'pairs.1.b'],
     'tarjeta sin reverso' => ['recall_cards', ['cards' => [['front' => 'a', 'back' => 'b'], ['front' => 'c', 'back' => ''], ['front' => 'd', 'back' => 'e']]], 'cards.1.back'],
     'sin operaciones' => ['time_attack', ['operations' => [], 'level' => 1, 'seconds' => 60, 'goal' => 5], 'operations'],
+    'sin imagen' => ['hotspot', ['spots' => [['name' => 'a', 'x' => 1, 'y' => 1, 'r' => 5]]], 'image'],
+    'sin puntos' => ['find_image', ['image' => ['id' => '01900000-0000-7000-8000-000000000002', 'ratio' => 1], 'spots' => []], 'spots'],
+    'punto sin nombre' => ['hotspot', ['image' => ['id' => '01900000-0000-7000-8000-000000000002', 'ratio' => 1], 'spots' => [['name' => '', 'x' => 1, 'y' => 1, 'r' => 5]]], 'spots.0.name'],
+    'una sola imagen para comparar' => ['compare_slider', ['before' => ['image' => ['id' => '01900000-0000-7000-8000-000000000002'], 'label' => 'a'], 'after' => ['label' => 'b'], 'options' => []], 'after.image'],
+    'hecho fuera de la línea' => ['timeline', ['events' => [['text' => 'a', 'year' => 1821], ['text' => 'b', 'year' => 1900]], 'from' => 1800, 'to' => 1850, 'margin' => 1], 'events.1.year'],
+    'margen que regala la respuesta' => ['timeline', ['events' => [['text' => 'a', 'year' => 1821], ['text' => 'b', 'year' => 1830]], 'from' => 1800, 'to' => 1850, 'margin' => 20], 'margin'],
+    'línea al revés' => ['timeline', ['events' => [['text' => 'a', 'year' => 1821], ['text' => 'b', 'year' => 1830]], 'from' => 1850, 'to' => 1800, 'margin' => 1], 'to'],
+    'barra que no cae en la escala' => ['build_chart', ['bars' => [['label' => 'a', 'value' => 5], ['label' => 'b', 'value' => 7]], 'max' => 50, 'step' => 5], 'bars.1.value'],
+    'escala que no se divide' => ['build_chart', ['bars' => [['label' => 'a', 'value' => 5], ['label' => 'b', 'value' => 7]], 'max' => 50, 'step' => 7], 'step'],
+    'escalera de un metro' => ['slider_lab', ['height' => 1, 'margin' => 0.2], 'height'],
+    'escena sin pausas' => ['paused_scene', ['scenes' => [['text' => 'a', 'question' => null]]], 'scenes'],
+    'pausa sin correcta' => ['paused_scene', ['scenes' => [['text' => 'a', 'question' => ['text' => 'b', 'options' => [['text' => 'c'], ['text' => 'd']]]]]], 'scenes.0.question.options'],
+    'pausa sin pregunta' => ['paused_scene', ['scenes' => [['text' => 'a', 'question' => ['text' => '', 'options' => [['text' => 'c', 'correct' => true], ['text' => 'd']]]]]], 'scenes.0.question.text'],
+    'historia que vuelve atrás' => ['branched_story', ['scenes' => [['text' => 'a', 'options' => [['text' => 'b', 'to' => 0], ['text' => 'c', 'to' => 1]]], ['text' => 'd', 'ending' => 'bad'], ['text' => 'e', 'ending' => 'good']]], 'scenes.0.options.0.to'],
+    'escena a la que nadie llega' => ['branched_story', ['scenes' => [['text' => 'a', 'options' => [['text' => 'b', 'to' => 1], ['text' => 'c', 'to' => 1]]], ['text' => 'd', 'ending' => 'good'], ['text' => 'e', 'ending' => 'bad']]], 'scenes.2.text'],
+    'historia sin final' => ['branched_story', ['scenes' => [['text' => 'a', 'options' => [['text' => 'b', 'to' => 1], ['text' => 'c', 'to' => 2]]], ['text' => 'd', 'ending' => 'good'], ['text' => 'e', 'ending' => '']]], 'scenes.2.ending'],
+    'historia sin buen final' => ['branched_story', ['scenes' => [['text' => 'a', 'options' => [['text' => 'b', 'to' => 1], ['text' => 'c', 'to' => 2]]], ['text' => 'd', 'ending' => 'bad'], ['text' => 'e', 'ending' => 'fair']]], 'scenes'],
+    'caso sin exámenes que hagan falta' => ['branched_clinical', ['text' => 'a', 'exams' => [['name' => 'b', 'result' => 'c'], ['name' => 'd', 'result' => 'e']], 'options' => [['text' => 'a', 'correct' => true], ['text' => 'b']]], 'exams'],
+    'caso sin decisión correcta' => ['branched_clinical', ['text' => 'a', 'exams' => [['name' => 'b', 'result' => 'c', 'useful' => true], ['name' => 'd', 'result' => 'e']], 'options' => [['text' => 'a'], ['text' => 'b']]], 'options'],
     'máximo menor que mínimo' => ['essay', ['min_words' => 50, 'max_words' => 10, 'criteria' => [['text' => 'a', 'points' => 1]]], 'max_words'],
 ]);
 
@@ -421,3 +484,60 @@ it('las operaciones salen exactas y sin negativos', function (): void {
         expect($sign === '÷' ? $a % $b : $a < $b)->toBe($sign === '÷' ? 0 : false);
     }
 });
+
+it('decisiones: cada escena llega al elegir, y el final da la nota', function (array $choices, float $grade): void {
+    $q = built('branched_story');
+    $game = KindCatalog::get('branched_story');
+    $state = $game->start($q->secret, 7);
+    $view = fn (array $s): array => $game->view($q->prompt, $q->secret, $s, 7, 0);
+    expect(json_encode($view($state)))->not->toContain('RESERVADO');
+
+    foreach ($choices as $text) {
+        foreach ([['option' => 'x'], ['option' => 0], []] as $bad) {
+            expect(fn () => play('branched_story', $q, $state, $bad))->toThrow(InvalidResponse::class);
+        }
+        $state = play('branched_story', $q, $state, ['option' => idOf($view($state)['options'], $text)]);
+    }
+    expect($game->over($state))->toBeTrue()->and((float) $game->grade($q->prompt, $q->secret, $state))->toBe($grade)->and(array_column($view($state)['path'], 'text'))->toBe($choices)
+        ->and(array_column($game->solution($q->secret)['path'], 'text'))->toBe(['Avisar', 'Salir']);
+})->with(['buen final' => [['Avisar', 'Salir'], 1.0], 'final regular' => [['Avisar', 'Volver por la mochila'], 0.5], 'mal final' => [['Seguir'], 0.0]]);
+
+it('escena con pausas: no avanza sin responder, y cada pausa se responde una vez', function (array $picks, float $grade): void {
+    $q = built('paused_scene');
+    $game = KindCatalog::get('paused_scene');
+    $state = $game->start($q->secret, 7);
+    $view = fn (array $s): array => $game->view($q->prompt, $q->secret, $s, 7, 0);
+    $first = $view($state);
+    expect(json_encode($first))->not->toContain('RESERVADO')->and($first['pause']['right'])->toBeNull()
+        ->and(fn () => play('paused_scene', $q, $state, ['next' => true]))->toThrow(InvalidResponse::class);
+
+    $state = play('paused_scene', $q, $state, ['pick' => idOf($first['pause']['options'], $picks[0])]);
+    expect($view($state)['pause'])->toMatchArray(['right' => idOf($first['pause']['options'], 'Vapor'), 'note' => 'RESERVADO: es vapor.'])
+        ->and(fn () => play('paused_scene', $q, $state, ['pick' => idOf($first['pause']['options'], 'Vapor')]))->toThrow(InvalidResponse::class);
+    $state = play('paused_scene', $q, play('paused_scene', $q, $state, ['next' => true]), ['next' => true]);
+    $state = play('paused_scene', $q, $state, ['pick' => idOf($view($state)['pause']['options'], $picks[1])]);
+    expect($game->over($state))->toBeFalse();
+    $state = play('paused_scene', $q, $state, ['next' => true]);
+    expect($game->over($state))->toBeTrue()->and((float) $game->grade($q->prompt, $q->secret, $state))->toBe($grade);
+})->with(['correcta' => [['Vapor', 'Llueve'], 1.0], 'parcial' => [['Humo', 'Llueve'], 0.5], 'incorrecta' => [['Humo', 'Nada'], 0.0]]);
+
+it('caso clínico: el resultado llega al pedir el examen, y pedir de más descuenta', function (array $exams, string $decision, float $grade): void {
+    $q = built('branched_clinical');
+    $game = KindCatalog::get('branched_clinical');
+    $state = $game->start($q->secret, 7);
+    $view = fn (array $s): array => $game->view($q->prompt, $q->secret, $s, 7, 0);
+    expect(json_encode($view($state)))->not->toContain('RESERVADO')->not->toContain('useful');
+    $id = fn (string $name): string => array_column($view($state)['exams'], 'id', 'name')[$name];
+
+    foreach ($exams as $name) {
+        $state = play('branched_clinical', $q, $state, ['exam' => $id($name)]);
+        expect(fn () => play('branched_clinical', $q, $state, ['exam' => $id($name)]))->toThrow(InvalidResponse::class);
+    }
+    expect(array_filter(array_column($view($state)['exams'], 'result')))->toHaveCount(count($exams))
+        ->and(fn () => play('branched_clinical', $q, $state, ['decide' => 'x']))->toThrow(InvalidResponse::class);
+    $state = play('branched_clinical', $q, $state, ['decide' => idOf($q->prompt['options'], $decision)]);
+    expect($game->over($state))->toBeTrue()->and((float) $game->grade($q->prompt, $q->secret, $state))->toBe($grade);
+})->with([
+    'correcta' => [['Hemograma', 'Ferritina'], 'Anemia', 1.0], 'pide todo' => [['Hemograma', 'Ferritina', 'Radiografía'], 'Anemia', 0.75],
+    'adivina' => [[], 'Anemia', 0.5], 'estudia bien y falla' => [['Hemograma', 'Ferritina'], 'Fractura', 0.5], 'incorrecta' => [['Radiografía'], 'Fractura', 0.0],
+]);
