@@ -1,0 +1,18 @@
+/* ---- Mi ruta: camino visual ---- */
+.cmn{display:grid;gap:0;max-width:760px}
+.cnd{display:grid;grid-template-columns:76px minmax(0,1fr);gap:20px;position:relative;padding-bottom:26px}
+.cnd:not(:last-child)::before{content:"";position:absolute;left:35px;top:76px;bottom:0;width:6px;border-radius:3px;background:var(--line)}
+.cnd.listo:not(:last-child)::before{background:var(--ok)}
+.cnb{width:76px;height:76px;border-radius:50%;border:5px solid var(--line);background:var(--sf);color:var(--mut);display:grid;place-items:center;font:inherit;font-size:28px;font-weight:700;padding:0;z-index:1;box-shadow:0 5px 0 rgba(0,0,0,.2);transition:transform .12s,box-shadow .12s}
+.cnb:active{transform:translateY(5px);box-shadow:none}
+.cnd.listo .cnb{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.cnd.ahora .cnb{background:var(--prib);border-color:var(--oro);color:#fff}
+.cnd.pas .cnb{border-color:var(--oro);color:var(--ink)}
+.cnt{padding-top:6px;display:grid;gap:7px;justify-items:start}
+.cnt h3{font-size:21px;margin:0}
+.cnl{display:flex;gap:5px}.cnl i{width:26px;height:8px;border-radius:4px;background:var(--line)}.cnl i.f{background:var(--ok)}.cnl i.s{background:var(--oro)}
+@media(max-width:520px){.cnd{grid-template-columns:60px minmax(0,1fr);gap:14px}.cnb{width:60px;height:60px;font-size:22px}.cnd:not(:last-child)::before{left:27px;top:60px}}
+@media(prefers-reduced-motion:reduce){.cnb{transition:none}}
+/* ---- fuera de esta versión: IA, créditos y simulacros ---- */
+[data-a^="ic_o"],[data-a="tab|ia"],[data-a^="mt_e"],[data-a$="creditos"],[data-a="si_n"],
+[data-a="mnew"],[data-a="mdel"],#mcl{display:none!important}
