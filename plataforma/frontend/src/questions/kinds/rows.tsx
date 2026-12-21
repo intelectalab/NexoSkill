@@ -32,7 +32,8 @@ export function Rows({
   onMove?: (from: number, to: number) => void;
   children: (at: number) => ReactNode;
 }) {
-  const icon = 'hover:bg-soft grid size-11 place-items-center rounded-full disabled:opacity-30';
+  const icon =
+    'hover:bg-soft grid size-10 sm:size-11 place-items-center rounded-full disabled:opacity-30';
   return (
     <fieldset className="grid gap-3">
       <legend className="mb-1 font-semibold">{label}</legend>
@@ -44,9 +45,13 @@ export function Rows({
       )}
       <ol className="grid gap-3">
         {Array.from({ length: count }, (_, i) => (
-          <li key={i} className="border-line flex items-start gap-2 rounded-xl border p-3">
+          <li
+            key={i}
+            className="border-line relative items-start gap-2 rounded-xl border p-3 sm:flex"
+          >
             <div className="grid min-w-0 flex-1 gap-3">{children(i)}</div>
-            <div className="flex shrink-0 flex-col">
+            {/* En un teléfono van sobre el renglón de la etiqueta, para no angostar los campos */}
+            <div className="absolute top-0 right-0 flex sm:static sm:shrink-0 sm:flex-col">
               {count > min && (
                 <button
                   type="button"

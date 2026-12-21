@@ -7,7 +7,7 @@ import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type Bank, type Level, type Prompt, type Question, questions } from './api';
+import { type Bank, type Board, type Level, type Prompt, type Question, questions } from './api';
 import { kinds } from './kinds';
 import type { AnyKind } from './kinds/define';
 import { newSeed, Preview } from './Preview';
@@ -64,7 +64,11 @@ function EditorForm({
   const [explanation, setExplanation] = useState(question?.explanation ?? '');
   const [content, setContent] = useState<unknown>(question?.content ?? kind.empty);
   const [addingTopic, setAddingTopic] = useState(false);
-  const [preview, setPreview] = useState<{ prompt: Prompt; seed: number } | null>(null);
+  const [preview, setPreview] = useState<{
+    prompt: Prompt;
+    board: Board | undefined;
+    seed: number;
+  } | null>(null);
   // Qué botón envió el formulario. No se pinta: no hace falta que sea estado
   const action = useRef<'publish' | 'draft' | 'preview'>('publish');
 
@@ -72,8 +76,8 @@ function EditorForm({
   const saving = useSubmit(async () => {
     if (action.current === 'preview') {
       const seed = newSeed();
-      const { prompt } = await questions.preview(input, seed);
-      setPreview({ prompt, seed });
+      const { prompt, board } = await questions.preview(input, seed);
+      setPreview({ prompt, board, seed });
       return;
     }
     const body = { ...input, topic_id: topic, level, publish: action.current === 'publish' };
@@ -141,7 +145,7 @@ function EditorForm({
           disabled={readOnly}
           className="border-line bg-surface grid gap-6 rounded-2xl border p-4 sm:p-6"
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid items-start gap-4 sm:grid-cols-2">
             <div className="grid content-start gap-2">
               <Select
                 label={t.topic}
@@ -179,7 +183,7 @@ function EditorForm({
             error={fields.stem}
           />
           <kind.Form value={content} onChange={setContent} errors={errors} />
-          {code !== 'essay' && (
+          {!kind.byTeacher && !kind.Play && (
             <TextArea
               label={t.hint}
               hint={t.hintHint}

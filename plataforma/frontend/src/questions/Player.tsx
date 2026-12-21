@@ -1,13 +1,14 @@
 import { CircleCheck, CircleDashed, CircleX, Lightbulb, Send } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 
 import { asApiError } from '../http';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { RichText } from '../ui/RichText';
-import type { Prompt, Result } from './api';
+import type { Board, Played, Prompt, Result } from './api';
 import { kinds } from './kinds';
 import type { AnyKind } from './kinds/define';
+import { StageContext } from './stage';
 import { texts } from './texts';
 
 const t = texts.player;
@@ -30,14 +31,19 @@ export function Player({
   prompt,
   response,
   result: initial,
+  board: firstBoard,
   onCheck,
+  onMove,
   children,
 }: {
   kind: string;
   prompt: Prompt;
   response: unknown;
   result: Result | null;
+  /** Solo en los juegos. */
+  board?: Board | undefined;
   onCheck: (response: unknown) => Promise<Result>;
+  onMove?: (turn: number, move: object) => Promise<Played>;
   /** Qué sigue, cuando la pregunta ya se cerró. */
   children?: ReactNode;
 }) {
@@ -55,11 +61,32 @@ export function Player({
   const closed = result !== null && result.state !== 'RETRY';
   const discarded = result?.state === 'RETRY' ? result.discarded : [];
 
+  const stage = useContext(StageContext);
+  const [board, setBoard] = useState(firstBoard);
+  const moving = useRef(false);
+  const move = async (next: object) => {
+    if (moving.current || closed || board === undefined || onMove === undefined) return;
+    moving.current = true;
+    try {
+      const played = await onMove(board.turn, next);
+      setBoard(played.board);
+      setError(null);
+      if (played.result !== null) {
+        setResult(played.result);
+        setChecks((n) => n + 1);
+      }
+    } catch (e) {
+      const problem = asApiError(e);
+      setError(problem.fields.response ?? problem.message);
+    }
+    moving.current = false;
+  };
+
   const check = async () => {
     setBusy(true);
     setError(null);
     try {
-      const next = await onCheck(value);
+      const next = await onCheck(view.prepare ? await view.prepare(value, stage) : value);
       setResult(next);
       setChecks((n) => n + 1);
       // La opción descartada ya no se puede volver a enviar
@@ -83,6 +110,14 @@ export function Player({
       <div className="text-lg">
         <RichText text={prompt.stem} />
       </div>
+      {view.Play && board !== undefined && (
+        <view.Play
+          prompt={prompt}
+          board={board}
+          onMove={(next) => void move(next)}
+          closed={closed}
+        />
+      )}
       <view.Answer
         prompt={prompt}
         value={discarded.length > 0 && value === null ? null : value}
@@ -104,7 +139,7 @@ export function Player({
 
       {closed ? (
         children
-      ) : (
+      ) : view.Play ? null : (
         <Button
           type="submit"
           className="justify-self-start"
@@ -112,7 +147,7 @@ export function Player({
         >
           {busy
             ? t.checking
-            : kind === 'essay'
+            : view.byTeacher
               ? t.send
               : result?.state === 'RETRY'
                 ? t.again
@@ -158,7 +193,8 @@ function Closed({
 }) {
   const { icon: Icon, box, ink } = looks[result.state];
   const sent = result.state === 'SENT';
-  const hasModel = !sent || Boolean((result.solution as { text?: string }).text);
+  const hasModel =
+    view.Solution !== undefined && (!sent || Boolean((result.solution as { text?: string }).text));
   return (
     <div className={`grid gap-3 rounded-2xl p-5 ${box}`}>
       <p className={`flex items-center gap-2 text-xl font-bold ${ink}`}>
@@ -168,12 +204,13 @@ function Closed({
       </p>
       {sent && <p>{t.sent}</p>}
       <Feedback items={result.feedback} />
-      {result.state !== 'CORRECT' && hasModel && (
+      {result.state !== 'CORRECT' && hasModel && view.Solution && (
         <div>
           <p className="font-semibold">{sent ? t.model : t.solution}</p>
           <view.Solution prompt={prompt} solution={result.solution} />
         </div>
       )}
+      {view.Extra && <view.Extra solution={result.solution} />}
       <div>
         <p className="font-semibold">{t.explanation}</p>
         <RichText text={result.explanation} />

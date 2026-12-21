@@ -1,15 +1,34 @@
 import { existsSync, readFileSync } from 'node:fs';
 
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { Activity } from './Activity';
-import type { ActivityState, Prompt, Result } from './api';
+import type { ActivityState, Board, Played, Prompt, Result } from './api';
 import { BankView } from './BankView';
 import { groups, kinds } from './kinds';
 import { Player } from './Player';
 import { type Picked, QuestionPicker } from './QuestionPicker';
+import { SAMPLE_FILE } from './stage';
+import { TypesPage } from './TypesPage';
+
+/** Un micrófono que siempre oye lo mismo. */
+class FakeRecorder {
+  state = 'inactive';
+  mimeType = 'audio/webm';
+  ondataavailable: ((e: { data: Blob }) => void) | null = null;
+  onstop: (() => void) | null = null;
+  constructor(readonly stream: unknown) {}
+  start() {
+    this.state = 'recording';
+  }
+  stop() {
+    this.state = 'inactive';
+    this.ondataavailable?.({ data: new Blob(['voz']) });
+    this.onstop?.();
+  }
+}
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 let routes: Record<string, () => Response>;
@@ -25,6 +44,17 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function () {
     this.open = false;
   };
+  // Tampoco están en el navegador simulado de las pruebas
+  document.elementFromPoint = () => null;
+  URL.createObjectURL = () => 'blob:voz';
+  URL.revokeObjectURL = () => undefined;
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: {
+      getUserMedia: () => Promise.resolve({ getTracks: () => [{ stop: () => undefined }] }),
+    },
+  });
+  vi.stubGlobal('MediaRecorder', FakeRecorder);
   vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
     const key = `${init.method ?? 'GET'} ${url.replace('/api/v1', '').split('?')[0] ?? ''}`;
     calls.push({
@@ -58,6 +88,7 @@ it.skipIf(scope === null)(
 );
 
 const chip = (id: string) => ({ id, text: id.toUpperCase() });
+const items = (id: string) => ({ ...chip(id), options: [chip(`${id}a`), chip(`${id}b`)] });
 type User = ReturnType<typeof userEvent.setup>;
 const press = (name: string | RegExp) => async (user: User) =>
   user.click(screen.getByRole('button', { name }));
@@ -142,10 +173,350 @@ const cases: Record<
     act: (user) => user.type(screen.getByLabelText('Tu respuesta'), 'Hola a todos'),
     sends: { text: 'Hola a todos' },
   },
+  reading: {
+    prompt: { passage: 'Un texto', questions: [items('q1'), items('q2')] },
+    solution: { answers: { q1: 'q1a', q2: 'q2b' } },
+    act: async (user) => {
+      await user.click(screen.getByRole('radio', { name: /Q1B$/ }));
+      expect(screen.getByRole('button', { name: 'Comprobar' })).toBeDisabled();
+      await user.click(screen.getByRole('radio', { name: /Q2A$/ }));
+    },
+    sends: { answers: { q1: 'q1b', q2: 'q2a' } },
+  },
+  audio_single: {
+    prompt: { audio: '/a.mp3', options: [chip('a'), chip('b')] },
+    solution: { selected: 'a', transcript: 'Voy por pan' },
+    act: async (user) => {
+      expect(screen.getByLabelText('Audio')).toHaveAttribute('src', '/a.mp3');
+      await user.click(screen.getByRole('radio', { name: /B$/ }));
+    },
+    sends: { selected: 'b' },
+  },
+  audio_dialog: {
+    prompt: { audio: '/a.mp3', questions: [items('q1')] },
+    solution: { answers: { q1: 'q1a' }, transcript: '' },
+    act: (user) => user.click(screen.getByRole('radio', { name: /Q1B$/ })),
+    sends: { answers: { q1: 'q1b' } },
+  },
+  dictation: {
+    prompt: { audio: '/a.mp3' },
+    solution: { text: 'Mi mamá' },
+    act: (user) => user.type(screen.getByLabelText('Escribe lo que oyes'), 'mi mama'),
+    sends: { text: 'mi mama' },
+  },
+  speak: {
+    prompt: {
+      text: 'Lee esto',
+      max_seconds: 60,
+      criteria: [{ id: 'c', text: 'Claro', points: 1 }],
+    },
+    solution: [],
+    act: async (user) => {
+      await press('Grabar')(user);
+      await press('Terminar grabación')(user);
+      expect(await screen.findByLabelText('Tu grabación')).toBeInTheDocument();
+      // La puede cambiar antes de enviarla
+      await press('Grabar otra vez')(user);
+      expect(screen.getByRole('button', { name: 'Enviar respuesta' })).toBeDisabled();
+      await press('Terminar grabación')(user);
+    },
+    sends: { recording: SAMPLE_FILE },
+  },
+  drag_classify: {
+    prompt: { groups: [chip('g1'), chip('g2')], items: [chip('a'), chip('b')] },
+    solution: { groups: { a: 'g1', b: 'g2' } },
+    act: async (user) => {
+      await press('A')(user);
+      await press('Poner aquí: G2')(user);
+      await press('B')(user);
+      await press('Poner aquí: G2')(user);
+      // La devuelve y la cambia de grupo
+      await press('A, G2')(user);
+      await press('A')(user);
+      await press('Poner aquí: G1')(user);
+    },
+    sends: { groups: { a: 'g1', b: 'g2' } },
+  },
+  mark_words: {
+    prompt: { tokens: [chip('el'), ' ', chip('gato'), ' ', chip('duerme'), '.'], total: 1 },
+    solution: { marked: ['gato'] },
+    act: async (user) => {
+      // Todas las palabras son una sola parada del tabulador
+      await user.tab();
+      await user.keyboard('{ArrowRight}{ArrowRight} {ArrowLeft} {ArrowLeft}{ArrowLeft}');
+      expect(screen.getByText('Marcaste 2 de 1')).toBeInTheDocument();
+      await press('DUERME')(user);
+    },
+    sends: { marked: ['gato'] },
+  },
+  crossword: {
+    prompt: {
+      rows: 3,
+      cols: 3,
+      entries: [
+        { id: 'sol', number: 1, row: 0, col: 0, down: false, length: 3, text: 'Da luz' },
+        { id: 'sal', number: 1, row: 0, col: 0, down: true, length: 3, text: 'Está en el mar' },
+      ],
+    },
+    solution: { answers: { sol: 'SOL', sal: 'SAL' } },
+    act: async (user) => {
+      await press(/Da luz/)(user);
+      // Escribe seguido, se equivoca y corrige
+      await user.keyboard('sox{Backspace}ñ1');
+      await press(/Está en el mar/)(user);
+      await user.keyboard('sal');
+      // Un teclado que escribe la palabra de una vez también sirve
+      await press(/Da luz/)(user);
+      await user.paste('soñ');
+    },
+    sends: { cells: { '0,0': 'S', '0,1': 'O', '0,2': 'Ñ', '1,0': 'A', '2,0': 'L' } },
+  },
+  wordsearch: {
+    prompt: {
+      grid: ['SOL', 'XAX', 'MAR'],
+      clues: [{ id: 'w', text: 'Da luz', length: 3, shown: false }],
+    },
+    solution: { words: { w: { word: 'sol', line: [0, 0, 0, 2] } } },
+    act: async (user) => {
+      await press(/^S, fila 1/)(user);
+      await press(/^R, fila 3/)(user);
+      await press('Quitar SAR')(user);
+      // Con el teclado: Enter en la primera letra, flechas y Enter en la última
+      screen.getByRole('button', { name: /^S, fila 1/ }).focus();
+      await user.keyboard('{Enter}{ArrowRight}{ArrowRight}{Enter}');
+      expect(screen.getByText('Marcaste 1 de 1')).toBeInTheDocument();
+    },
+    sends: { found: [[0, 0, 0, 2]] },
+  },
+};
+const byTeacher = ['essay', 'speak'];
+
+/** Los juegos: su tablero, y las jugadas que salen al usarlo. */
+const games: Record<
+  string,
+  { prompt: object; board: object; act: (user: User) => Promise<void>; moves: object[] }
+> = {
+  memory_pairs: {
+    prompt: { total: 2 },
+    board: {
+      tries: 1,
+      found: 1,
+      cards: [
+        { found: true, text: 'Vaca' },
+        { found: false, text: null },
+        { found: true, text: 'Ternero' },
+        { found: false, text: null },
+      ],
+    },
+    act: async (user) => {
+      await press('Carta 1: Vaca, encontrada')(user);
+      await press('Carta 2: tapada')(user);
+      screen.getByRole('button', { name: 'Carta 4: tapada' }).focus();
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('button', { name: 'Carta 4: tapada' })).toHaveFocus();
+      await press('Rendirme')(user);
+    },
+    moves: [{ card: 1 }, { card: 3 }, { stop: true }],
+  },
+  recall_cards: {
+    prompt: { total: 3 },
+    board: { known: 1, front: 'Na', back: 'Sodio' },
+    act: async (user) => {
+      await press('Todavía no')(user);
+      await press('La sabía')(user);
+    },
+    moves: [{ known: false }, { known: true }],
+  },
+  time_attack: {
+    prompt: { seconds: 60, goal: 5 },
+    board: { hits: 0, misses: 0, operation: '3 + 4', left: 30000, last: null },
+    act: async (user) => {
+      const answer = screen.getByLabelText('¿Cuánto es 3 + 4?');
+      expect(answer).toHaveFocus();
+      await user.type(answer, 'x{Enter}');
+      await user.clear(answer);
+      await user.type(answer, '7{Enter}');
+      expect(answer).toHaveValue('');
+      await press('Terminar')(user);
+    },
+    moves: [{ value: 7 }, { stop: true }],
+  },
 };
 
+const wrong = (solution: unknown): Result => ({
+  state: 'WRONG',
+  fraction: 0,
+  feedback: [],
+  solution,
+  explanation: 'Porque sí.',
+});
+
+it.each(Object.entries(games))(
+  '%s: se juega con el teclado, y cada jugada lleva su turno',
+  async (kind, { prompt, board, act, moves }) => {
+    const user = userEvent.setup();
+    const sent: { turn: number; move: object }[] = [];
+    const onMove = (turn: number, move: object): Promise<Played> => {
+      sent.push({ turn, move });
+      return Promise.resolve({ board: { turn: turn + 1, ...board }, result: null });
+    };
+    render(
+      <Player
+        kind={kind}
+        prompt={{ stem: 'Juego', ...prompt } as Prompt}
+        board={{ turn: 0, ...board } as Board}
+        response={null}
+        result={null}
+        onCheck={() => Promise.reject(new Error('No se envía'))}
+        onMove={onMove}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /^(Comprobar|Enviar)/ })).toBeNull();
+    await act(user);
+    expect(sent).toEqual(moves.map((move, turn) => ({ turn, move })));
+  },
+);
+
+it('al acabarse el tiempo, el contrarreloj termina solo', async () => {
+  const board: Board = { turn: 4, hits: 2, misses: 0, operation: '1 + 1', left: 0, last: null };
+  const onMove = vi.fn(() =>
+    Promise.resolve({
+      board: { ...board, turn: 5, operation: null, left: null },
+      result: wrong([]),
+    }),
+  );
+  render(
+    <Player
+      kind="time_attack"
+      prompt={{ stem: 'Juego', seconds: 60, goal: 5 }}
+      board={board}
+      response={null}
+      result={null}
+      onCheck={() => Promise.reject(new Error('No se envía'))}
+      onMove={onMove}
+    >
+      <p>Sigue</p>
+    </Player>,
+  );
+  expect(await screen.findByText('Porque sí.')).toBeInTheDocument();
+  expect(onMove).toHaveBeenCalledExactlyOnceWith(4, { stop: true });
+  expect(screen.getByText('2 de 5 aciertos')).toBeInTheDocument();
+  expect(screen.queryByText('Respuesta correcta')).toBeNull();
+  expect(screen.getByText('Sigue')).toBeInTheDocument();
+});
+
+it('en la sopa de letras se marca una palabra arrastrando', () => {
+  const onChange = vi.fn();
+  const Answer = kinds.wordsearch?.Answer;
+  const prompt = { stem: 'Busca', ...cases.wordsearch?.prompt } as Prompt;
+  if (Answer)
+    render(
+      <Answer prompt={prompt} value={null} onChange={onChange} disabled={false} discarded={[]} />,
+    );
+  const first = screen.getByRole('button', { name: /^S, fila 1/ });
+  const drag = (to: RegExp) => {
+    document.elementFromPoint = () => screen.getByRole('button', { name: to });
+    fireEvent.pointerDown(first, { button: 0 });
+    fireEvent.pointerUp(window);
+    fireEvent.click(first);
+  };
+  drag(/^X, fila 2, columna 3/);
+  expect(onChange).not.toHaveBeenCalled();
+  drag(/^L, fila 1/);
+  expect(onChange).toHaveBeenCalledExactlyOnceWith({ found: [[0, 0, 0, 2]] });
+});
+
+it('la grabación se sube una sola vez, aunque el envío falle', async () => {
+  const user = userEvent.setup();
+  const path = '/learn/courses/c/items/i/questions/q1';
+  let sent = 0;
+  routes = {
+    [`POST ${path}/recording`]: () => json({ data: { id: 'f1' } }, 201),
+    'GET /files/f1': () => json({ data: { status: 'CLEAN' } }),
+    [`POST ${path}`]: () => {
+      if (sent++ === 0) throw new Error('Sin red');
+      const result = { state: 'SENT', fraction: null, feedback: [], solution: [], explanation: '' };
+      return json({ data: { result, finished: true, percent: null } });
+    },
+  };
+  const question = {
+    id: 'q1',
+    kind: 'speak',
+    prompt: { stem: 'Habla', text: '', max_seconds: 60, criteria: [] },
+    response: null,
+    result: null,
+  };
+  render(<Activity courseId="c" itemId="i" initial={activity([question])} />);
+  await press('Grabar')(user);
+  await press('Terminar grabación')(user);
+  await press('Enviar respuesta')(user);
+  await screen.findByRole('alert');
+  await press('Enviar respuesta')(user);
+  expect(await screen.findByText('Respuesta enviada')).toBeInTheDocument();
+  expect(calls.filter((c) => c.key.endsWith('/recording'))).toHaveLength(1);
+  const bodies = calls.filter((c) => c.key === `POST ${path}`).map((c) => c.body);
+  expect(bodies[0]).toMatchObject({ response: { recording: 'f1' } });
+  expect(bodies[1]).toEqual(bodies[0]);
+});
+
+it('sin permiso para el micrófono, lo dice', async () => {
+  const user = userEvent.setup();
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia: () => Promise.reject(new Error('NotAllowedError')) },
+  });
+  const Form = kinds.dictation?.Form;
+  if (Form) render(<Form value={kinds.dictation?.empty} onChange={vi.fn()} errors={{}} />);
+  await press('Grabar')(user);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Dale permiso');
+});
+
+it('el docente sube el audio de la pregunta y espera al antivirus', async () => {
+  const user = userEvent.setup();
+  routes = {
+    'POST /files': () => json({ data: { id: 'f1', name: 'dialogo.mp3', status: 'PENDING' } }, 201),
+    'GET /files/f1': () => json({ data: { status: 'CLEAN' } }),
+  };
+  const onChange = vi.fn();
+  const Form = kinds.dictation?.Form;
+  if (Form) render(<Form value={kinds.dictation?.empty} onChange={onChange} errors={{}} />);
+  await user.upload(
+    screen.getByLabelText('Subir un audio'),
+    new File(['x'], 'dialogo.mp3', { type: 'audio/mpeg' }),
+  );
+  await vi.waitFor(() =>
+    expect(onChange).toHaveBeenCalledWith({ audio: { id: 'f1', name: 'dialogo.mp3' }, text: '' }),
+  );
+});
+
+it('un juego se prueba en la vista previa enviando todas las jugadas', async () => {
+  const user = userEvent.setup();
+  let turn = 0;
+  routes = {
+    'POST /questions/preview': () =>
+      json({
+        data: {
+          kind: 'recall_cards',
+          prompt: { stem: 'Repasa', total: 4 },
+          board: { turn: turn++, known: 0, front: 'Na', back: turn > 1 ? 'Sodio' : null },
+          result: null,
+        },
+      }),
+  };
+  render(<TypesPage />);
+  await press('Probar: Tarjetas')(user);
+  await user.click(await screen.findByRole('button', { name: 'Ver respuesta' }));
+  await user.click(await screen.findByRole('button', { name: 'La sabía' }));
+  await vi.waitFor(() => expect(calls).toHaveLength(3));
+  expect(calls[0]?.body).not.toHaveProperty('moves');
+  expect(calls[2]?.body).toMatchObject({
+    kind: 'recall_cards',
+    moves: [{ move: { flip: true } }, { move: { known: true } }],
+  });
+});
+
 it('cada tipo disponible tiene su caso aquí', () => {
-  expect(Object.keys(cases).sort()).toEqual(Object.keys(kinds).sort());
+  expect([...Object.keys(cases), ...Object.keys(games)].sort()).toEqual(Object.keys(kinds).sort());
 });
 
 it.each(Object.entries(cases))(
@@ -153,7 +524,7 @@ it.each(Object.entries(cases))(
   async (kind, { prompt, solution, act, sends }) => {
     const user = userEvent.setup();
     const result = {
-      state: kind === 'essay' ? 'SENT' : 'WRONG',
+      state: byTeacher.includes(kind) ? 'SENT' : 'WRONG',
       fraction: 0,
       feedback: [],
       solution,
@@ -178,9 +549,9 @@ it.each(Object.entries(cases))(
     await user.click(button);
     expect(onCheck).toHaveBeenCalledWith(sends);
     expect(await screen.findByText('Porque sí.')).toBeInTheDocument();
-    expect(
-      screen.getByText(kind === 'essay' ? 'Un ejemplo de respuesta' : 'Respuesta correcta'),
-    ).toBeInTheDocument();
+    const answer = kind === 'essay' ? 'Un ejemplo de respuesta' : 'Respuesta correcta';
+    if (kind === 'speak') expect(screen.queryByText(/Un ejemplo|correcta/)).toBeNull();
+    else expect(screen.getByText(answer)).toBeInTheDocument();
     expect(screen.getByText('Sigue')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^(Comprobar|Enviar)/ })).toBeNull();
   },

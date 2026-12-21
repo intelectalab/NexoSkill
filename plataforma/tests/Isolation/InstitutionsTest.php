@@ -101,7 +101,7 @@ it('un alumno ve lo suyo y no lo de su compañero', function (): void {
 it('un alumno no lee claves, contraseñas, preguntas del examen ni revisiones sin publicar', function (): void {
     enter($this->a, 'ana');
 
-    foreach (['questions', 'question_versions', 'resource_questions', 'course_bank_questions', 'question_version_secrets', 'user_credentials', 'auth_tokens', 'assessment_items', 'manual_reviews', 'audit_events', 'outbox_events', 'gradebook_overrides', 'roles'] as $table) {
+    foreach (['questions', 'question_versions', 'resource_questions', 'course_bank_questions', 'question_version_secrets', 'game_states', 'user_credentials', 'auth_tokens', 'assessment_items', 'manual_reviews', 'audit_events', 'outbox_events', 'gradebook_overrides', 'roles'] as $table) {
         expect(DB::table($table)->count())->toBe(0, $table);
     }
 });

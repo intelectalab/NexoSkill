@@ -24,7 +24,7 @@ use stdClass;
  */
 final readonly class QuestionStore
 {
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks) {}
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks, private QuestionAudio $audio) {}
 
     /**
      * Valida y separa lo visible de lo secreto, sin guardar nada. También arma la vista previa.
@@ -98,6 +98,7 @@ final readonly class QuestionStore
                 throw ValidationException::withMessages([...$place->errors()->toArray(), ...$e->errors()]);
             }
             $clean = $place->validate();
+            $this->audio->check($composed['version']['prompt'], (bool) ($clean['publish'] ?? false));
 
             $row = ['skill_id' => $clean['topic_id'], 'complexity_level' => (int) $clean['level']];
             if ($questionId === null) {

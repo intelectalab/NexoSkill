@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application\Contracts;
 
+use Illuminate\Http\UploadedFile;
+
 /**
  * El alumno resuelve las preguntas de un elemento de su curso. Quien llama ya comprobó que está
  * matriculado y que el elemento se abre. La respuesta correcta sale de aquí solo al cerrar cada pregunta.
@@ -33,4 +35,15 @@ interface ActivityRunner
      * @return array{result: array<string, mixed>, finished: bool, percent: float|null}
      */
     public function answer(string $studentId, string $itemId, string $questionItemId, string $key, array $response): array;
+
+    /**
+     * Una jugada en un juego. Cada una lleva su turno: si no es el que toca, no cuenta y solo devuelve el tablero.
+     *
+     * @param  array<array-key, mixed>  $move
+     * @return array{board: array<string, mixed>, result: array<string, mixed>|null, finished: bool, percent: float|null}
+     */
+    public function move(string $studentId, string $itemId, string $questionItemId, int $turn, array $move): array;
+
+    /** Guarda la voz del alumno para responder una pregunta abierta de «Hablar». Devuelve el identificador del archivo. */
+    public function record(string $studentId, string $itemId, string $questionItemId, UploadedFile $recording): string;
 }

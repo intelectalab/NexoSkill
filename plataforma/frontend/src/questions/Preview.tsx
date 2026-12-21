@@ -2,8 +2,9 @@ import { useRef, useState } from 'react';
 
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
-import { type Prompt, type QuestionInput, questions } from './api';
+import { type Board, type Prompt, type QuestionInput, questions } from './api';
 import { Player } from './Player';
+import { SAMPLE_FILE, StageContext } from './stage';
 import { texts } from './texts';
 
 export const newSeed = () => 1 + Math.floor(Math.random() * 1_999_999_999);
@@ -12,49 +13,71 @@ export const newSeed = () => 1 + Math.floor(Math.random() * 1_999_999_999);
 export function Preview({
   input,
   prompt,
+  board,
   seed,
   title = texts.player.preview,
   onClose,
 }: {
   input: QuestionInput;
   prompt: Prompt;
+  board?: Board | undefined;
   seed: number;
   title?: string;
   onClose: () => void;
 }) {
   const [round, setRound] = useState(0);
   const tries = useRef(0);
+  // Un juego se vuelve a jugar entero en cada petición: aquí tampoco se guarda nada
+  const moves = useRef<{ move: object; at: number }[]>([]);
+  const { transcript, text } = input.content as { transcript?: string; text?: string };
   return (
     <Dialog title={title} onClose={onClose} wide>
       <div className="grid gap-6">
-        <Player
-          key={round}
-          kind={input.kind}
-          prompt={prompt}
-          response={null}
-          result={null}
-          onCheck={async (response) => {
-            const { result } = await questions.preview(input, seed, {
-              response,
-              try: Math.min(2, tries.current + 1),
-            });
-            // Solo cuenta lo que se corrigió: un número mal escrito no gasta el intento
-            tries.current += 1;
-            if (result === null) throw new Error('Sin resultado');
-            return result;
+        <StageContext
+          value={{
+            record: () => Promise.resolve(SAMPLE_FILE),
+            renewAudio: null,
+            voice: transcript ?? text ?? '',
           }}
         >
-          <Button
-            look="plain"
-            className="justify-self-start"
-            onClick={() => {
-              tries.current = 0;
-              setRound(round + 1);
+          <Player
+            key={round}
+            kind={input.kind}
+            prompt={prompt}
+            response={null}
+            result={null}
+            board={board}
+            onMove={async (_, move) => {
+              const next = [...moves.current, { move, at: Date.now() }];
+              const played = await questions.preview(input, seed, { moves: next });
+              moves.current = next;
+              if (played.board === undefined) throw new Error('Sin tablero');
+              return { board: played.board, result: played.result };
+            }}
+            onCheck={async (response) => {
+              const { result } = await questions.preview(input, seed, {
+                response,
+                try: Math.min(2, tries.current + 1),
+              });
+              // Solo cuenta lo que se corrigió: un número mal escrito no gasta el intento
+              tries.current += 1;
+              if (result === null) throw new Error('Sin resultado');
+              return result;
             }}
           >
-            {texts.player.previewAgain}
-          </Button>
-        </Player>
+            <Button
+              look="plain"
+              className="justify-self-start"
+              onClick={() => {
+                tries.current = 0;
+                moves.current = [];
+                setRound(round + 1);
+              }}
+            >
+              {texts.player.previewAgain}
+            </Button>
+          </Player>
+        </StageContext>
         <Button look="plain" className="justify-self-start" onClick={onClose}>
           {texts.close}
         </Button>

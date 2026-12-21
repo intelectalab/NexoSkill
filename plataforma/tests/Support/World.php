@@ -93,6 +93,7 @@ final class World
             $this->add('submissions', "intento_$student", [...$user, 'mode' => 'EXAM', 'assessment_id' => $this->id['examen'], 'status' => 'FINISHED', 'finished_at' => now(), 'grade_percent' => 70]);
             $this->add('submission_items', "item_$student", [...$user, 'submission_id' => $this->id["intento_$student"], 'position' => 1, 'question_version_id' => $this->id['version'], 'max_points' => 1]);
             $this->add('submission_answers', null, [...$user, 'submission_item_id' => $this->id["item_$student"], 'attempt_number' => 1, 'response_json' => '{}', 'is_correct' => true, 'points_obtained' => 1, 'idempotency_key' => (string) Str::uuid(), 'request_hash' => 'x', 'response_body' => '{}']);
+            $this->add('game_states', null, ['submission_item_id' => $this->id["item_$student"], 'state_json' => '{}']);
             $this->add('manual_reviews', null, [...$user, 'submission_item_id' => $this->id["item_$student"], 'criteria_json' => '[]']);
             $this->add('skill_mastery', null, [...$user, 'skill_id' => $this->id['tema']]);
             $this->add('student_learning_paths', "ruta_$student", [...$user, 'title' => 'Mi ruta']);

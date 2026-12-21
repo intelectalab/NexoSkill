@@ -28,6 +28,7 @@ final readonly class StoreUpload
             throw ValidationException::withMessages(['file' => self::allowed($kind)]);
         }
 
+        $mime = $kind->servedAs($mime);
         $id = (string) Str::uuid7();
         $tenant = (string) $this->context->tenantId();
         $path = "$tenant/".now()->format('Y/m')."/$id.$extension";

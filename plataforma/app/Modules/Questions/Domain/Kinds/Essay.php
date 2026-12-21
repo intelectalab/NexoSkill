@@ -14,7 +14,7 @@ use Random\Randomizer;
 /** Respuesta abierta. La califica el docente con los criterios, que el alumno ve antes de escribir. */
 final class Essay implements Kind
 {
-    use Common;
+    use Criteria;
 
     private const int MAX_LETTERS = 20000;
 
@@ -23,16 +23,12 @@ final class Essay implements Kind
         $clean = self::check($content, [
             'min_words' => ['nullable', 'integer', 'between:1,2000'],
             'max_words' => ['nullable', 'integer', 'between:1,2000'],
-            'criteria' => ['required', 'array', 'list', 'min:1', 'max:8'],
-            'criteria.*.text' => ['required', 'string', 'max:300'],
-            'criteria.*.points' => ['required', 'integer', 'between:1,20'],
+            ...self::CRITERIA_RULES,
             'model_answer' => ['nullable', 'string', 'max:5000'],
         ], [
             'min_words.*' => 'Escribe un número de 1 a 2000, o déjalo vacío.',
             'max_words.*' => 'Escribe un número de 1 a 2000, o déjalo vacío.',
-            'criteria.*' => 'Escribe de 1 a 8 criterios.',
-            'criteria.*.text.*' => 'Escribe qué vas a revisar.',
-            'criteria.*.points.*' => 'De 1 a 20 puntos.',
+            ...self::CRITERIA_MESSAGES,
             'model_answer.*' => 'La respuesta modelo admite hasta 5000 letras.',
         ]);
 
@@ -40,7 +36,7 @@ final class Essay implements Kind
             self::fail('max_words', 'El máximo no puede ser menor que el mínimo.');
         }
 
-        $criteria = array_map(fn (array $c): array => ['id' => $ids->next(), 'text' => self::text($c['text']), 'points' => (int) $c['points']], array_values($clean['criteria']));
+        $criteria = self::criteria($clean, $ids);
 
         return new Built([
             'min_words' => isset($clean['min_words']) ? (int) $clean['min_words'] : null,
@@ -53,7 +49,7 @@ final class Essay implements Kind
     {
         return [
             'min_words' => $prompt['min_words'], 'max_words' => $prompt['max_words'],
-            'criteria' => array_map(fn (array $c): array => ['text' => $c['text'], 'points' => $c['points']], $prompt['criteria']),
+            'criteria' => self::criteriaForm($prompt),
             'model_answer' => $secret['model_answer'],
         ];
     }
@@ -61,7 +57,7 @@ final class Essay implements Kind
     public function present(array $prompt, array $secret, Randomizer $random): array
     {
         return ['min_words' => $prompt['min_words'], 'max_words' => $prompt['max_words'],
-            'criteria' => array_map(fn (array $c): array => ['id' => $c['id'], 'text' => $c['text'], 'points' => $c['points']], $prompt['criteria'])];
+            'criteria' => self::criteriaShown($prompt)];
     }
 
     public function read(array $prompt, array $response): ?array
@@ -85,18 +81,8 @@ final class Essay implements Kind
         return ['text' => trim($text)];
     }
 
-    public function grade(array $prompt, array $secret, array $response): ?float
-    {
-        return null;
-    }
-
     public function solution(array $secret): array
     {
         return ['text' => $secret['model_answer']];
-    }
-
-    public function tries(array $prompt): int
-    {
-        return 1;
     }
 }

@@ -23,9 +23,17 @@ enum FileKind: string
                 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp',
                 'text/plain' => 'txt',
             ],
-            self::Audio => ['audio/mpeg' => 'mp3', 'audio/mp4' => 'm4a', 'audio/x-m4a' => 'm4a', 'audio/ogg' => 'ogg', 'audio/wav' => 'wav', 'audio/x-wav' => 'wav', 'audio/webm' => 'webm'],
+            self::Audio => ['audio/mpeg' => 'mp3', 'audio/mp4' => 'm4a', 'audio/x-m4a' => 'm4a', 'audio/ogg' => 'ogg', 'audio/wav' => 'wav', 'audio/x-wav' => 'wav', 'audio/webm' => 'webm',
+                // Lo que graba un navegador se reconoce como video aunque solo tenga voz. Se entrega siempre como audio
+                'video/webm' => 'webm', 'video/mp4' => 'm4a'],
             self::Image => ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'],
         };
+    }
+
+    /** Con qué tipo se guarda y se entrega. */
+    public function servedAs(string $mime): string
+    {
+        return $this === self::Audio ? str_replace('video/', 'audio/', $mime) : $mime;
     }
 
     public function maxMegabytes(): int

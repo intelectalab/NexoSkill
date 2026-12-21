@@ -4,7 +4,7 @@ import { asApiError } from '../http';
 import { navigate } from '../router';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
-import { type Prompt, type QuestionInput, questions } from './api';
+import { type Board, type Prompt, type QuestionInput, questions } from './api';
 import { groups } from './kinds';
 import type { AnyKind } from './kinds/define';
 import { newSeed, Preview } from './Preview';
@@ -14,9 +14,12 @@ const t = texts.types;
 
 /** Todos los tipos de actividad: se prueban con un ejemplo y se crean desde aquí. */
 export function TypesPage() {
-  const [open, setOpen] = useState<{ input: QuestionInput; prompt: Prompt; seed: number } | null>(
-    null,
-  );
+  const [open, setOpen] = useState<{
+    input: QuestionInput;
+    prompt: Prompt;
+    board: Board | undefined;
+    seed: number;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const tryOut = async (code: string, kind: AnyKind) => {
@@ -24,8 +27,8 @@ export function TypesPage() {
     const input = { kind: code, ...kind.sample };
     const seed = newSeed();
     try {
-      const { prompt } = await questions.preview(input, seed);
-      setOpen({ input, prompt, seed });
+      const { prompt, board } = await questions.preview(input, seed);
+      setOpen({ input, prompt, board, seed });
     } catch (e) {
       setError(asApiError(e).message);
     }

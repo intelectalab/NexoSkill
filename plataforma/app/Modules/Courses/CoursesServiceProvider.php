@@ -31,6 +31,8 @@ final class CoursesServiceProvider extends ServiceProvider
                 Route::post('{course}/items/{item}/done', [LearnController::class, 'complete'])->whereUuid(['course', 'item']);
                 Route::post('{course}/items/{item}/again', [LearnController::class, 'again'])->whereUuid(['course', 'item']);
                 Route::post('{course}/items/{item}/questions/{question}', [LearnController::class, 'answer'])->whereUuid(['course', 'item', 'question']);
+                Route::post('{course}/items/{item}/questions/{question}/moves', [LearnController::class, 'move'])->whereUuid(['course', 'item', 'question']);
+                Route::post('{course}/items/{item}/questions/{question}/recording', [LearnController::class, 'record'])->whereUuid(['course', 'item', 'question'])->middleware('throttle:uploads');
             });
 
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {

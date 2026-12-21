@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Questions\Domain\CrosswordLayout;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
 use App\Modules\Questions\Domain\KindCatalog;
@@ -10,6 +11,7 @@ use App\Modules\Questions\Domain\PlainText;
 use Illuminate\Validation\ValidationException;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
+use Tests\Support\School;
 
 function built(string $kind, ?array $content = null): object
 {
@@ -32,7 +34,18 @@ function respond(string $kind, array $prompt, mixed $answer): array
         'order' => ['sequence' => array_map(fn (string $t): string => idOf($prompt['items'], $t), $answer)],
         'drag_words' => ['slots' => collect($answer)->mapWithKeys(fn (string $t, int $i): array => [$slots[$i] => idOf($prompt['bank'], $t)])->all()],
         'numeric' => ['value' => $answer],
-        'short_text', 'essay' => ['text' => $answer],
+        'short_text', 'essay', 'dictation' => ['text' => $answer],
+        'audio_single' => ['selected' => idOf($prompt['options'], $answer)],
+        'reading', 'audio_dialog' => ['answers' => collect($answer)->mapWithKeys(fn (string $t, int $i): array => [$prompt['questions'][$i]['id'] => idOf($prompt['questions'][$i]['options'], $t)])->all()],
+        'speak' => ['recording' => School::$audio],
+        'drag_classify' => ['groups' => collect($answer)->mapWithKeys(fn (string $g, string $t): array => [idOf($prompt['items'], $t) => idOf($prompt['groups'], $g)])->all()],
+        'mark_words' => ['marked' => array_map(fn (string $t): string => idOf(array_filter($prompt['tokens'], is_array(...)), $t), $answer)],
+        'crossword' => ['cells' => array_merge(...array_map(function (string $word, string $clue) use ($prompt): array {
+            $entry = collect($prompt['entries'])->firstWhere('text', $clue);
+
+            return array_combine(CrosswordLayout::cells($entry, $entry['length']), mb_str_split($word));
+        }, $answer, array_keys($answer)))],
+        'wordsearch' => ['found' => $answer],
     };
 }
 
@@ -70,10 +83,34 @@ it('corrige cada tipo: correcto, parcial e incorrecto', function (string $kind, 
     'corta, sin tilde ni mayúsculas' => ['short_text', '  LA   Fotosintesis ', 1.0],
     'corta, incorrecta' => ['short_text', 'respiración', 0.0],
     'abierta, la califica el docente' => ['essay', 'Tres palabras bastan', null],
+    'lectura, correcta' => ['reading', ['Ica', 'No'], 1.0],
+    'lectura, parcial' => ['reading', ['Ica', 'Sí'], 0.5],
+    'lectura, falta una' => ['reading', ['Ica'], 0.5],
+    'lectura, incorrecta' => ['reading', ['Tacna', 'Sí'], 0.0],
+    'conversación, parcial' => ['audio_dialog', ['Piura', 'No'], 0.5],
+    'escuchar, correcta' => ['audio_single', 'Ica', 1.0],
+    'escuchar, incorrecta' => ['audio_single', 'Piura', 0.0],
+    'dictado, sin signos ni mayúsculas' => ['dictation', 'mamá el reservado año llegó', 1.0],
+    'dictado, una tilde menos' => ['dictation', 'Mama, el reservado año llegó.', 0.8],
+    'dictado, se salta una y sigue bien' => ['dictation', 'mamá reservado año llegó', 0.8],
+    'dictado, palabras de más' => ['dictation', 'mamá el reservado año llegó uno dos tres cuatro cinco', 0.5],
+    'dictado, incorrecto' => ['dictation', 'otra cosa', 0.0],
+    'hablar, lo califica el docente' => ['speak', null, null],
+    'clasificar, correcta' => ['drag_classify', ['Mango' => 'Frutas', 'Uva' => 'Frutas', 'Apio' => 'Verduras', 'Nabo' => 'Verduras'], 1.0],
+    'clasificar, parcial' => ['drag_classify', ['Mango' => 'Frutas', 'Uva' => 'Verduras', 'Apio' => 'Verduras'], 0.5],
+    'clasificar, incorrecta' => ['drag_classify', ['Mango' => 'Verduras'], 0.0],
+    'marcar, correcta' => ['mark_words', ['duerme', 'gato'], 1.0],
+    'marcar, falta una' => ['mark_words', ['gato'], 0.5],
+    'marcar, un acierto y un error' => ['mark_words', ['gato', 'negro'], 0.0],
+    'marcar todo no da puntos' => ['mark_words', ['El', 'gato', 'negro', 'duerme', 'en', 'la', 'silla'], 0.0],
+    'crucigrama, sin tilde y en minúsculas' => ['crossword', ['Bombea la sangre' => 'corazon', 'Filtra la sangre' => 'riñon', 'Cubre el cuerpo' => 'piel'], 1.0],
+    'crucigrama, una palabra' => ['crossword', ['Bombea la sangre' => 'CORAZON'], 0.3333],
+    'crucigrama, la ene no es eñe' => ['crossword', ['Filtra la sangre' => 'RINON'], 0.0],
 ]);
 
 it('una respuesta vacía no es una respuesta', function (string $kind): void {
-    foreach ([[], ['selected' => null, 'values' => [], 'pairs' => [], 'sequence' => [], 'slots' => [], 'value' => ' ', 'text' => '  ']] as $empty) {
+    foreach ([[], ['selected' => null, 'values' => [], 'pairs' => [], 'sequence' => [], 'slots' => [], 'value' => ' ', 'text' => '  ',
+        'answers' => [], 'recording' => null, 'groups' => [], 'marked' => [], 'cells' => [], 'found' => []]] as $empty) {
         $type = KindCatalog::get($kind);
         expect($type->read(built($kind)->prompt, $empty))->toBeNull();
     }
@@ -100,6 +137,19 @@ it('rechaza una respuesta manipulada', function (string $kind, Closure $response
     'texto larguísimo' => ['short_text', fn () => ['text' => str_repeat('a', 101)]],
     'abierta muy corta' => ['essay', fn () => ['text' => 'Dos palabras']],
     'abierta muy larga' => ['essay', fn () => ['text' => 'uno dos tres cuatro cinco seis siete']],
+    'opción de otra pregunta' => ['reading', fn (array $p) => ['answers' => [$p['questions'][0]['id'] => $p['questions'][1]['options'][0]['id']]]],
+    'pregunta inventada' => ['audio_dialog', fn (array $p) => ['answers' => ['x' => $p['questions'][0]['options'][0]['id']]]],
+    'opción inventada al escuchar' => ['audio_single', fn () => ['selected' => 'x']],
+    'dictado larguísimo' => ['dictation', fn () => ['text' => str_repeat('a ', 2500)]],
+    'grabación que no es un archivo' => ['speak', fn () => ['recording' => '../../etc/passwd']],
+    'grupo inventado' => ['drag_classify', fn (array $p) => ['groups' => [$p['items'][0]['id'] => 'x']]],
+    'elemento inventado' => ['drag_classify', fn (array $p) => ['groups' => ['x' => $p['groups'][0]['id']]]],
+    'palabra inventada' => ['mark_words', fn () => ['marked' => ['x']]],
+    'casilla fuera del crucigrama' => ['crossword', fn () => ['cells' => ['99,99' => 'A']]],
+    'dos letras en una casilla' => ['crossword', fn (array $p) => ['cells' => [$p['entries'][0]['row'].','.$p['entries'][0]['col'] => 'AB']]],
+    'marcar más de lo que hay' => ['wordsearch', fn () => ['found' => array_fill(0, 4, [0, 0, 0, 3])]],
+    'línea torcida' => ['wordsearch', fn () => ['found' => [[0, 0, 1, 3]]]],
+    'línea fuera de la sopa' => ['wordsearch', fn () => ['found' => [[0, 0, 0, 50]]]],
 ]);
 
 it('lo que ve el alumno no trae la respuesta ni la deja adivinar', function (string $kind): void {
@@ -112,13 +162,14 @@ it('lo que ve el alumno no trae la respuesta ni la deja adivinar', function (str
         $keys[] = $k;
     });
 
-    expect(array_diff(array_filter($keys, is_string(...)), ['id', 'text', 'slot', 'points', 'max_length', 'min_words', 'max_words']))->toBe([])
-        ->and(json_encode($shown))->not->toContain('secreto')->not->toContain('capital inca');
+    expect(array_diff(array_filter($keys, is_string(...)), ['id', 'text', 'slot', 'points', 'max_length', 'min_words', 'max_words',
+        'passage', 'audio', 'max_seconds', 'total', 'rows', 'cols', 'number', 'row', 'col', 'down', 'length', 'shown', 'seconds', 'goal']))->toBe([])
+        ->and(json_encode($shown))->not->toContain('secreto')->not->toContain('capital inca')->not->toContain('RESERVADO');
     // La misma semilla da lo mismo: recargar no vuelve a barajar
     expect($type->present($q->prompt, $q->secret, new Randomizer(new Mt19937(3))))->toBe($shown);
     // Y el formulario recupera lo que escribió el docente
     expect($type->form($q->prompt, $q->secret, $q->feedback))->toMatchArray(match ($kind) {
-        'match', 'order', 'drag_words' => $content,
+        'match', 'order', 'drag_words', 'reading', 'audio_single', 'dictation', 'audio_dialog', 'speak', 'drag_classify', 'mark_words', 'crossword', 'wordsearch', 'memory_pairs', 'recall_cards', 'time_attack' => $content,
         'short_text' => [...$content, 'case_sensitive' => false],
         default => [],
     });
@@ -190,6 +241,24 @@ it('rechaza lo que el docente dejó a medias, y dice dónde', function (string $
     'margen negativo' => ['numeric', ['value' => '5', 'tolerance' => '-1'], 'tolerance'],
     'sin respuesta válida' => ['short_text', ['accepted' => []], 'accepted'],
     'sin criterios' => ['essay', ['criteria' => []], 'criteria'],
+    'pregunta sin correcta' => ['reading', ['passage' => 'x', 'questions' => [['text' => 'a', 'options' => [['text' => 'b'], ['text' => 'c']]]]], 'questions.0.options'],
+    'pregunta con opción repetida' => ['reading', ['passage' => 'x', 'questions' => [['text' => 'a', 'options' => [['text' => 'b', 'correct' => true], ['text' => 'b']]]]], 'questions.0.options.1.text'],
+    'sin lectura' => ['reading', ['questions' => []], 'passage'],
+    'sin audio' => ['audio_single', ['options' => [['text' => 'a', 'correct' => true], ['text' => 'b']]], 'audio'],
+    'dictado sin palabras' => ['dictation', ['audio' => ['id' => '01900000-0000-7000-8000-000000000001'], 'text' => '...'], 'text'],
+    'grabación de una hora' => ['speak', ['max_seconds' => 3600, 'criteria' => [['text' => 'a', 'points' => 1]]], 'max_seconds'],
+    'un solo grupo' => ['drag_classify', ['groups' => [['name' => 'a', 'items' => ['b', 'c', 'd']]]], 'groups'],
+    'elemento en dos grupos' => ['drag_classify', ['groups' => [['name' => 'a', 'items' => ['x', 'y']], ['name' => 'b', 'items' => ['x']]]], 'groups.1.items.0'],
+    'nada que marcar' => ['mark_words', ['text' => 'Hola a todos'], 'text'],
+    'todo marcado' => ['mark_words', ['text' => '[Hola]'], 'text'],
+    'palabra que no cruza' => ['crossword', ['words' => [['answer' => 'sol', 'clue' => 'a'], ['answer' => 'luz', 'clue' => 'b'], ['answer' => 'mmm', 'clue' => 'c']]], 'words.2.answer'],
+    'palabra con espacio' => ['crossword', ['words' => [['answer' => 'buen día', 'clue' => 'a'], ['answer' => 'luz', 'clue' => 'b'], ['answer' => 'sol', 'clue' => 'c']]], 'words.0.answer'],
+    'pista que dice la respuesta' => ['crossword', ['words' => [['answer' => 'día', 'clue' => 'El dia tiene 24 horas'], ['answer' => 'luz', 'clue' => 'b'], ['answer' => 'sol', 'clue' => 'c']]], 'words.0.clue'],
+    'palabra dentro de otra' => ['wordsearch', ['words' => [['word' => 'camino'], ['word' => 'mina'], ['word' => 'cam']]], 'words.2.word'],
+    'dos parejas de memoria' => ['memory_pairs', ['pairs' => [['a' => 'a', 'b' => 'b'], ['a' => 'c', 'b' => 'd']]], 'pairs'],
+    'carta repetida' => ['memory_pairs', ['pairs' => [['a' => 'a', 'b' => 'b'], ['a' => 'c', 'b' => 'b'], ['a' => 'e', 'b' => 'f']]], 'pairs.1.b'],
+    'tarjeta sin reverso' => ['recall_cards', ['cards' => [['front' => 'a', 'back' => 'b'], ['front' => 'c', 'back' => ''], ['front' => 'd', 'back' => 'e']]], 'cards.1.back'],
+    'sin operaciones' => ['time_attack', ['operations' => [], 'level' => 1, 'seconds' => 60, 'goal' => 5], 'operations'],
     'máximo menor que mínimo' => ['essay', ['min_words' => 50, 'max_words' => 10, 'criteria' => [['text' => 'a', 'points' => 1]]], 'max_words'],
 ]);
 
@@ -206,4 +275,149 @@ it('quita tildes, pero no confunde la eñe', function (): void {
         ->and(PlainText::same('Pingüino', 'pinguino', false, false))->toBeTrue()
         ->and(PlainText::same('mamá', 'mama', false, true))->toBeFalse()
         ->and(PlainText::words('Hola, ¿qué tal? 3.5 m²'))->toBe(5);
+});
+
+it('la sopa de letras corrige lo que se lee, en cualquier sentido', function (): void {
+    $q = built('wordsearch');
+    $type = KindCatalog::get('wordsearch');
+    $lines = array_column($q->secret['written'], 'line');
+    $grade = fn (array $found): float => round($type->grade($q->prompt, $q->secret, $type->read($q->prompt, ['found' => $found])), 4);
+    $back = fn (array $l): array => [$l[2], $l[3], $l[0], $l[1]];
+
+    expect($grade($lines))->toBe(1.0)->and($grade(array_map($back, $lines)))->toBe(1.0)->and($grade([$lines[1]]))->toBe(0.3333)
+        // La misma palabra dos veces cuenta una
+        ->and($grade([$lines[1], $back($lines[1])]))->toBe(0.3333)->and($grade([[0, 0, 0, 0]]))->toBe(0.0);
+});
+
+it('arma crucigramas y sopas correctos con cualquier semilla', function (): void {
+    $words = ['corazon', 'pulmon', 'riñon', 'estomago', 'higado', 'cerebro', 'piel', 'hueso', 'sangre', 'musculo'];
+    foreach (range(1, 25) as $seed) {
+        $crossword = KindCatalog::get('crossword')->build(['words' => array_map(fn (string $w): array => ['answer' => $w, 'clue' => 'Pista'], $words)], new Ids($seed));
+        $cells = [];
+        foreach ($crossword->prompt['entries'] as $entry) {
+            foreach (CrosswordLayout::cells($entry, $entry['length']) as $i => $cell) {
+                $letter = mb_substr($crossword->secret['answers'][$entry['id']], $i, 1);
+                expect($cells[$cell] ?? $letter)->toBe($letter);
+                $cells[$cell] = $letter;
+            }
+        }
+        expect($crossword->prompt['cols'])->toBeLessThanOrEqual(12);
+        // Ninguna fila ni columna forma una palabra que no esté en la lista
+        foreach ([[0, 1], [1, 0]] as [$dr, $dc]) {
+            foreach (array_keys($cells) as $cell) {
+                [$r, $c] = array_map(intval(...), explode(',', $cell));
+                if (isset($cells[($r - $dr).','.($c - $dc)])) {
+                    continue;
+                }
+                for ($run = ''; isset($cells["$r,$c"]); $r += $dr, $c += $dc) {
+                    $run .= $cells["$r,$c"];
+                }
+                expect(mb_strlen($run) === 1 || in_array($run, $crossword->secret['answers'], true))->toBeTrue($run);
+            }
+        }
+
+        $soup = KindCatalog::get('wordsearch')->build(['words' => array_map(fn (string $w): array => ['word' => $w], array_slice($words, 0, 8))], new Ids($seed));
+        expect(count($soup->prompt['grid']))->toBeLessThanOrEqual(12)->and(array_unique(array_map(mb_strlen(...), $soup->prompt['grid'])))->toBe([count($soup->prompt['grid'])]);
+        $type = KindCatalog::get('wordsearch');
+        expect($type->grade($soup->prompt, $soup->secret, ['found' => array_column($soup->secret['written'], 'line')]))->toEqual(1);
+    }
+});
+
+it('marcar palabras no deja ver cuáles son por cómo está cortado el texto', function (): void {
+    $marked = built('mark_words', ['text' => 'Hoy [buenos días] a todos, 3.5 veces']);
+    $plain = built('mark_words', ['text' => '[Hoy] buenos días a todos, 3.5 veces']);
+    $shape = fn (array $tokens): array => array_map(fn (string|array $t): string => is_string($t) ? $t : $t['text'], $tokens);
+    expect($shape($marked->prompt['tokens']))->toBe($shape($plain->prompt['tokens']))->and($marked->prompt['total'])->toBe(2);
+});
+
+/** Juega y devuelve el tablero. */
+function play(string $kind, object $q, array $state, array $move, int $now = 0): array
+{
+    return KindCatalog::get($kind)->move($q->prompt, $q->secret, $state, $move, 7, $now);
+}
+
+it('memoria: solo se ven las cartas que se voltean, y termina al juntarlas todas', function (): void {
+    $q = built('memory_pairs');
+    $game = KindCatalog::get('memory_pairs');
+    $state = $game->start($q->secret, 7);
+    $view = fn (array $s): array => $game->view($q->prompt, $q->secret, $s, 7, 0);
+    expect(array_filter(array_column($view($state)['cards'], 'text')))->toBe([])->and($game->start($q->secret, 7))->toBe($state);
+
+    $place = array_flip($state['order']);
+    // Dos que no son pareja se ven, y se tapan al tocar la siguiente
+    $state = play('memory_pairs', $q, play('memory_pairs', $q, $state, ['card' => $place[0]]), ['card' => $place[2]]);
+    expect(array_filter(array_column($view($state)['cards'], 'text')))->toHaveCount(2)->and($view($state))->toMatchArray(['tries' => 1, 'found' => 0]);
+    $state = play('memory_pairs', $q, $state, ['card' => $place[0]]);
+    expect(array_filter(array_column($view($state)['cards'], 'text')))->toHaveCount(1);
+    foreach ([['card' => $place[0]], ['card' => 99], ['card' => '1'], []] as $bad) {
+        expect(fn () => play('memory_pairs', $q, $state, $bad))->toThrow(InvalidResponse::class);
+    }
+
+    $state = play('memory_pairs', $q, $state, ['card' => $place[1]]);
+    expect($game->grade($q->prompt, $q->secret, $state))->toEqualWithDelta(1 / 3, 0.001)->and($game->over(play('memory_pairs', $q, $state, ['stop' => true])))->toBeTrue()
+        ->and(fn () => play('memory_pairs', $q, $state, ['card' => $place[1]]))->toThrow(InvalidResponse::class);
+    foreach ([2, 3, 4, 5] as $card) {
+        $state = play('memory_pairs', $q, $state, ['card' => $place[$card]]);
+    }
+    expect($game->over($state))->toBeTrue()->and($game->grade($q->prompt, $q->secret, $state))->toEqual(1);
+});
+
+it('tarjetas: el reverso llega al voltear y la que no sabía vuelve', function (): void {
+    $q = built('recall_cards');
+    $game = KindCatalog::get('recall_cards');
+    $state = $game->start($q->secret, 7);
+    $view = fn (array $s): array => $game->view($q->prompt, $q->secret, $s, 7, 0);
+    $first = $view($state)['front'];
+    expect($view($state)['back'])->toBeNull()->and(fn () => play('recall_cards', $q, $state, ['known' => true]))->toThrow(InvalidResponse::class);
+
+    $state = play('recall_cards', $q, $state, ['flip' => true]);
+    expect($view($state)['back'])->toStartWith('RESERVADO')->and(fn () => play('recall_cards', $q, $state, ['known' => 'sí']))->toThrow(InvalidResponse::class);
+    $state = play('recall_cards', $q, $state, ['known' => false]);
+    $seen = [];
+    while (! $game->over($state)) {
+        $seen[] = $view($state)['front'];
+        $state = play('recall_cards', $q, play('recall_cards', $q, $state, ['flip' => true]), ['known' => true]);
+    }
+    expect($seen)->toHaveCount(3)->and(end($seen))->toBe($first)->and($game->grade($q->prompt, $q->secret, $state))->toEqual(1);
+});
+
+it('contrarreloj: el servidor lleva el tiempo, corrige y ajusta la dificultad', function (): void {
+    $q = built('time_attack');
+    $game = KindCatalog::get('time_attack');
+    $solve = function (string $text): int {
+        [$a, $sign, $b] = explode(' ', $text);
+
+        return match ($sign) {
+            '+' => $a + $b, '×' => $a * $b
+        };
+    };
+    $view = fn (array $s, int $now): array => $game->view($q->prompt, $q->secret, $s, 7, $now);
+    $state = $game->start($q->secret, 7);
+    expect($view($state, 0))->toMatchArray(['operation' => null, 'left' => null])->and(fn () => play('time_attack', $q, $state, ['value' => 1]))->toThrow(InvalidResponse::class);
+
+    $state = play('time_attack', $q, $state, ['start' => true], 1000);
+    expect($view($state, 11000)['left'])->toBe(50000);
+    foreach ([1, 2, 3] as $i) {
+        $state = play('time_attack', $q, $state, ['value' => $solve($view($state, 0)['operation'])], 1000 * $i);
+    }
+    expect($state)->toMatchArray(['hits' => 3, 'level' => 2, 'over' => false])->and($game->grade($q->prompt, $q->secret, $state))->toBe(0.75);
+    $state = play('time_attack', $q, $state, ['value' => -1], 5000);
+    expect($state)->toMatchArray(['misses' => 1, 'level' => 1])->and($state['last']['right'])->toBeFalse()
+        ->and(fn () => play('time_attack', $q, $state, ['value' => '5']))->toThrow(InvalidResponse::class);
+
+    // La última, enviada justo al final, cuenta; una tardía, no
+    $right = ['value' => $solve($view($state, 0)['operation'])];
+    expect(play('time_attack', $q, $state, $right, 61500))->toMatchArray(['hits' => 4, 'over' => true])
+        ->and(play('time_attack', $q, $state, $right, 70000))->toMatchArray(['hits' => 3, 'over' => true]);
+});
+
+it('las operaciones salen exactas y sin negativos', function (): void {
+    $q = built('time_attack', ['operations' => ['subtract', 'divide'], 'level' => 3, 'seconds' => 60, 'goal' => 4]);
+    $game = KindCatalog::get('time_attack');
+    $state = [...$game->start($q->secret, 7), 'started' => 0, 'level' => 6];
+    foreach (range(0, 200) as $asked) {
+        $text = $game->view($q->prompt, $q->secret, [...$state, 'asked' => $asked], 7, 0)['operation'];
+        [$a, $sign, $b] = explode(' ', $text);
+        expect($sign === '÷' ? $a % $b : $a < $b)->toBe($sign === '÷' ? 0 : false);
+    }
 });

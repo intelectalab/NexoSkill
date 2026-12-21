@@ -8,6 +8,7 @@ use App\Modules\Courses\Application\LearnerCourse;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 
 /** Lo que ve el alumno: siempre la versión publicada. */
 final readonly class LearnController
@@ -42,6 +43,26 @@ final readonly class LearnController
         $response = $request->input('response') ?? [];
 
         return new JsonResponse(['data' => $this->courses->answer($this->person->id(), $course, $item, $question, $request->string('key')->value(), $response)]);
+    }
+
+    /** Una jugada en un juego. */
+    public function move(Request $request, string $course, string $item, string $question): JsonResponse
+    {
+        $request->validate(['turn' => ['required', 'integer', 'min:0'], 'move' => ['present', 'array']]);
+        /** @var array<array-key, mixed> $move */
+        $move = $request->input('move');
+
+        return new JsonResponse(['data' => $this->courses->move($this->person->id(), $course, $item, $question, $request->integer('turn'), $move)]);
+    }
+
+    /** Sube la voz del alumno. Después la envía como respuesta. */
+    public function record(Request $request, string $course, string $item, string $question): JsonResponse
+    {
+        $request->validate(['file' => ['required', 'file', 'max:15360']], ['file.*' => 'No se pudo guardar la grabación. Graba de nuevo.']);
+        $file = $request->file('file');
+        assert($file instanceof UploadedFile);
+
+        return new JsonResponse(['data' => ['id' => $this->courses->record($this->person->id(), $course, $item, $question, $file)]], 201);
     }
 
     public function complete(string $course, string $item): JsonResponse

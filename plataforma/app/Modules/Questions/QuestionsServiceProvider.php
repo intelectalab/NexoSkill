@@ -8,6 +8,7 @@ use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\RunActivity;
+use App\Modules\Questions\Http\AudioController;
 use App\Modules\Questions\Http\BankController;
 use App\Modules\Questions\Http\QuestionController;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +25,8 @@ final class QuestionsServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT,TEACHER'])->get('recordings/{file}', [AudioController::class, 'recording'])->whereUuid('file');
+
         Route::prefix('api/v1')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
             Route::get('bank', [BankController::class, 'general']);
             Route::prefix('courses/{course}/bank')->whereUuid('course')->group(function (): void {
@@ -39,6 +42,7 @@ final class QuestionsServiceProvider extends ServiceProvider
             Route::put('topics/{topic}', [BankController::class, 'updateTopic'])->whereUuid('topic');
             Route::delete('topics/{topic}', [BankController::class, 'deleteTopic'])->whereUuid('topic');
 
+            Route::get('question-audio/{file}', [AudioController::class, 'question'])->whereUuid('file');
             Route::post('questions/preview', [QuestionController::class, 'preview']);
             Route::prefix('questions/{question}')->whereUuid('question')->group(function (): void {
                 Route::get('/', [QuestionController::class, 'show']);

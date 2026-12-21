@@ -5,7 +5,14 @@ import { Field } from '../../ui/Field';
 import { RichText } from '../../ui/RichText';
 import { TextArea } from '../../ui/TextArea';
 import { texts } from '../texts';
-import { define, removeAt, replaceAt } from './define';
+import {
+  blankCriterion,
+  CriteriaForm,
+  CriteriaList,
+  type Criterion,
+  type ShownCriterion,
+} from './criteria';
+import { define, numberOrEmpty, removeAt, replaceAt } from './define';
 import { Rows } from './rows';
 
 const n = texts.numeric;
@@ -139,15 +146,8 @@ export const shortText = define<
   ),
 });
 
-interface Criterion {
-  text: string;
-  points: number | '';
-}
-const blank: Criterion = { text: '', points: 1 };
-
 const wordsIn = (text: string) =>
   text.match(/[\p{L}\p{N}]+(?:['’.,-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
-const numberOrEmpty = (text: string) => (text === '' ? '' : Number(text));
 
 export const essay = define<
   {
@@ -159,15 +159,16 @@ export const essay = define<
   {
     min_words: number | null;
     max_words: number | null;
-    criteria: { id: string; text: string; points: number }[];
+    criteria: ShownCriterion[];
   },
   { text: string },
   { text: string }
 >({
   name: 'Respuesta abierta',
   detail: 'Un texto que calificas tú',
+  byTeacher: true,
   icon: PenLine,
-  empty: { min_words: null, max_words: null, criteria: [blank], model_answer: '' },
+  empty: { min_words: null, max_words: null, criteria: [blankCriterion], model_answer: '' },
   sample: {
     stem: '¿Por qué es importante cuidar el agua? Escribe tu opinión y da un ejemplo de tu casa o tu barrio.',
     hint: '',
@@ -186,43 +187,11 @@ export const essay = define<
   },
   Form: ({ value, onChange, errors }) => (
     <>
-      <Rows
-        label={e.criteria}
-        hint={e.criteriaHint}
-        error={errors.criteria}
-        count={value.criteria.length}
-        min={1}
-        max={8}
-        add={e.addCriterion}
-        onAdd={() => onChange({ ...value, criteria: [...value.criteria, blank] })}
-        onRemove={(i) => onChange({ ...value, criteria: removeAt(value.criteria, i) })}
-      >
-        {(i) => {
-          const row = value.criteria[i] ?? blank;
-          const set = (change: Partial<Criterion>) =>
-            onChange({ ...value, criteria: replaceAt(value.criteria, i, { ...row, ...change }) });
-          return (
-            <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
-              <Field
-                label={e.criterion(i + 1)}
-                value={row.text}
-                maxLength={300}
-                onChange={(ev) => set({ text: ev.target.value })}
-                error={errors[`criteria.${String(i)}.text`]}
-              />
-              <Field
-                label={e.points}
-                type="number"
-                min={1}
-                max={20}
-                value={row.points}
-                onChange={(ev) => set({ points: numberOrEmpty(ev.target.value) })}
-                error={errors[`criteria.${String(i)}.points`]}
-              />
-            </div>
-          );
-        }}
-      </Rows>
+      <CriteriaForm
+        value={value.criteria}
+        onChange={(criteria) => onChange({ ...value, criteria })}
+        errors={errors}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label={e.min}
@@ -254,16 +223,7 @@ export const essay = define<
   ),
   Answer: ({ prompt, value, onChange, disabled }) => (
     <div className="grid gap-4">
-      <div>
-        <p className="font-semibold">{e.graded}</p>
-        <ul className="list-disc pl-6">
-          {prompt.criteria.map((c) => (
-            <li key={c.id}>
-              {c.text} <span className="text-muted">({e.pointCount(c.points)})</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <CriteriaList criteria={prompt.criteria} />
       <TextArea
         label={e.answer}
         hint={e.count(wordsIn(value?.text ?? ''), prompt.min_words, prompt.max_words)}

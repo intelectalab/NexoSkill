@@ -9,6 +9,8 @@ use Normalizer;
 /** Compara lo que escribió un alumno con lo que esperaba el docente. */
 final class PlainText
 {
+    public const string WORD = '/[\p{L}\p{N}]+(?:[\'’.,-][\p{L}\p{N}]+)*/u';
+
     public static function same(string $a, string $b, bool $caseSensitive = true, bool $accentSensitive = true): bool
     {
         return self::fold($a, $caseSensitive, $accentSensitive) === self::fold($b, $caseSensitive, $accentSensitive);
@@ -30,6 +32,6 @@ final class PlainText
 
     public static function words(string $text): int
     {
-        return (int) preg_match_all('/[\p{L}\p{N}]+(?:[\'’.,-][\p{L}\p{N}]+)*/u', $text);
+        return (int) preg_match_all(self::WORD, $text);
     }
 }

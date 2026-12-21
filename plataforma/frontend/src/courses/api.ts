@@ -1,18 +1,10 @@
+import type { FileInfo } from '../files';
 import { request } from '../http';
 import type { ActivityState } from '../questions/api';
 import type { Picked } from '../questions/QuestionPicker';
 
 export type ItemType =
   'LABEL' | 'TEXT' | 'LINK' | 'DOCUMENT' | 'AUDIO' | 'FOLDER' | 'BOOK' | 'ACTIVITY';
-
-export interface FileInfo {
-  id: string;
-  name: string;
-  size: number;
-  mime: string;
-  status?: 'PENDING' | 'CLEAN' | 'INFECTED';
-  url?: string;
-}
 
 export interface Page {
   title: string;
@@ -193,19 +185,6 @@ export const courses = {
         signal,
       },
     ).then(data),
-};
-
-export const files = {
-  upload: (file: File, kind: 'document' | 'audio') => {
-    const body = new FormData();
-    body.set('file', file);
-    body.set('kind', kind);
-    return request<Data<FileInfo>>('POST', '/files', { body }).then(data);
-  },
-  status: (id: string) =>
-    request<Data<{ status: FileInfo['status'] }>>('GET', `/files/${id}`).then(
-      ({ data: d }) => d.status,
-    ),
 };
 
 export const groups = {

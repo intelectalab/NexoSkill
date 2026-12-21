@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Files\Http;
 
+use App\Modules\Files\Application\StoreAudio;
 use App\Modules\Files\Application\StoreUpload;
 use App\Modules\Files\Domain\FileKind;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
@@ -19,20 +20,21 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class FileController
 {
-    /** Sube un material de curso. Solo el personal: los archivos de alumnos llegan con las tareas (S10). */
+    /** Sube un material de curso o el audio de una pregunta. Solo el personal. */
     public function store(Request $request, StoreUpload $store): JsonResponse
     {
-        $request->validate(['kind' => ['required', Rule::enum(FileKind::class)->only([FileKind::Document, FileKind::Audio])]]);
+        $request->validate(['kind' => ['required', Rule::enum(FileKind::class)->only([FileKind::Document, FileKind::Audio])], 'for_question' => ['boolean']]);
         $kind = FileKind::from($request->string('kind')->value());
         $request->validate(['file' => ['required', 'file', 'max:'.($kind->maxMegabytes() * 1024)]],
             ['file.*' => "Sube un archivo de hasta {$kind->maxMegabytes()} MB."]);
         $file = $request->file('file');
         assert($file instanceof UploadedFile);
+        $purpose = $kind === FileKind::Audio && $request->boolean('for_question') ? StoreAudio::QUESTION : 'course_resource';
 
-        return new JsonResponse(['data' => DB::transaction(fn (): array => $store($file, $kind, 'course_resource'))], 201);
+        return new JsonResponse(['data' => DB::transaction(fn (): array => $store($file, $kind, $purpose))], 201);
     }
 
-    /** ¿Ya lo revisó el antivirus? */
+    /** ¿Ya lo revisó el antivirus? Solo le contesta a quien lo subió. */
     public function show(string $file, TenantContext $context, CurrentPerson $person): JsonResponse
     {
         $row = $context->elevate(fn () => DB::table('files')->where('id', $file)->where('uploaded_by', $person->id())->first(['scan_status']));

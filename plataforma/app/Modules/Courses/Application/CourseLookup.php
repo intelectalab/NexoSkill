@@ -16,6 +16,16 @@ final readonly class CourseLookup implements CourseDirectory
         $this->access->authorize($courseId);
     }
 
+    public function canEdit(string $courseId): bool
+    {
+        return $this->access->canEdit($courseId);
+    }
+
+    public function teaches(string $courseId): bool
+    {
+        return $this->access->teaches($courseId);
+    }
+
     public function activitiesWith(string $questionId): array
     {
         return array_values(DB::table('resource_questions as q')->join('course_resources as r', 'r.id', '=', 'q.resource_id')->join('courses as c', 'c.id', '=', 'r.course_id')

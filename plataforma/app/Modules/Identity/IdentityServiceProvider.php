@@ -18,8 +18,11 @@ use App\Modules\Identity\Infrastructure\StudentQueries;
 use App\Shared\Outbox\DeliverOutbox;
 use App\Shared\Outbox\OutboxHandler;
 use App\Shared\Tenancy\ResolveInstitution;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -43,7 +46,10 @@ final class IdentityServiceProvider extends ServiceProvider
 
         // Para que otros módulos protejan sus rutas sin conocer las clases de este:
         // ->middleware(['institution', 'person:COORDINATOR'])
-        Route::middlewareGroup('institution', ['throttle:600,1', ResolveInstitution::class, InstitutionSession::class, 'web']);
+        // Por sesión, no por dirección: un salón entero sale a Internet por la misma
+        RateLimiter::for('uploads', fn (Request $request): Limit => Limit::perMinute(60)->by('uploads|'.$request->session()->getId()));
+        // Este sí es por dirección, así que alcanza para que un salón entero juegue a la vez
+        Route::middlewareGroup('institution', ['throttle:3000,1', ResolveInstitution::class, InstitutionSession::class, 'web']);
         Route::aliasMiddleware('person', Authenticate::class);
 
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {

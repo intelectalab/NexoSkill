@@ -1,5 +1,5 @@
 import { CheckSquare, CircleDot } from 'lucide-react';
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 
 import { Field } from '../../ui/Field';
 import { texts } from '../texts';
@@ -8,12 +8,12 @@ import { Rows } from './rows';
 
 const t = texts.options;
 
-interface Option {
+export interface Option {
   text: string;
   correct: boolean;
-  feedback: string;
+  feedback?: string;
 }
-interface Content {
+export interface OptionList {
   options: Option[];
 }
 interface Prompt {
@@ -21,24 +21,27 @@ interface Prompt {
 }
 
 const blank: Option = { text: '', correct: false, feedback: '' };
-const option = (text: string, correct = false, feedback = ''): Option => ({
+export const option = (text: string, correct = false, feedback = ''): Option => ({
   text,
   correct,
   feedback,
 });
 
-function OptionsForm({
+export function OptionsForm({
   value,
   onChange,
   errors,
   many,
   max,
+  explain = true,
 }: {
-  value: Content;
-  onChange: (next: Content) => void;
+  value: OptionList;
+  onChange: (next: OptionList) => void;
   errors: Record<string, string>;
   many: boolean;
   max: number;
+  /** ¿Cada opción incorrecta lleva su mensaje? */
+  explain?: boolean;
 }) {
   const name = useId();
   const set = (at: number, change: Partial<Option>) =>
@@ -82,10 +85,10 @@ function OptionsForm({
               />
               {t.correct}
             </label>
-            {!row.correct && (
+            {explain && !row.correct && (
               <Field
                 label={t.feedback}
-                value={row.feedback}
+                value={row.feedback ?? ''}
                 maxLength={500}
                 onChange={(e) => set(i, { feedback: e.target.value })}
                 error={errors[`options.${String(i)}.feedback`]}
@@ -98,25 +101,27 @@ function OptionsForm({
   );
 }
 
-function OptionsAnswer({
+export function OptionsAnswer({
   prompt,
   chosen,
   onPick,
   many,
   disabled,
-  discarded,
+  discarded = [],
+  legend = many ? t.pickMany : t.pickOne,
 }: {
   prompt: Prompt;
   chosen: string[];
   onPick: (id: string) => void;
   many: boolean;
   disabled: boolean;
-  discarded: string[];
+  discarded?: string[];
+  legend?: ReactNode;
 }) {
   const name = useId();
   return (
     <fieldset disabled={disabled} className="grid gap-3">
-      <legend className="text-muted mb-1">{many ? t.pickMany : t.pickOne}</legend>
+      <legend className="text-muted mb-1">{legend}</legend>
       {prompt.options.map((o, i) => {
         const out = discarded.includes(o.id);
         return (
@@ -147,7 +152,7 @@ function OptionsAnswer({
   );
 }
 
-export const single = define<Content, Prompt, { selected: string }, { selected: string }>({
+export const single = define<OptionList, Prompt, { selected: string }, { selected: string }>({
   name: 'Opción múltiple',
   detail: 'Varias opciones y una sola correcta',
   icon: CircleDot,
@@ -178,7 +183,7 @@ export const single = define<Content, Prompt, { selected: string }, { selected: 
   Solution: ({ prompt, solution }) => <p>{textOf(prompt.options, solution.selected)}</p>,
 });
 
-export const multi = define<Content, Prompt, { selected: string[] }, { selected: string[] }>({
+export const multi = define<OptionList, Prompt, { selected: string[] }, { selected: string[] }>({
   name: 'Varias respuestas',
   detail: 'Se marcan todas las correctas',
   icon: CheckSquare,

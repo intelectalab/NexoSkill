@@ -11,6 +11,7 @@ use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -119,6 +120,32 @@ final readonly class LearnerCourse
         }
 
         return $outcome;
+    }
+
+    /**
+     * Una jugada en un juego.
+     *
+     * @param  array<array-key, mixed>  $move
+     * @return array{board: array<string, mixed>, result: array<string, mixed>|null, finished: bool, percent: float|null}
+     */
+    public function move(string $studentId, string $courseId, string $itemId, string $questionItemId, int $turn, array $move): array
+    {
+        [$enrollmentId] = $this->solvable($studentId, $courseId, $itemId);
+        $outcome = $this->runner->move($studentId, $itemId, $questionItemId, $turn, $move);
+
+        if ($outcome['finished']) {
+            $this->complete($enrollmentId, $courseId, $studentId, $itemId);
+        }
+
+        return $outcome;
+    }
+
+    /** Guarda la grabación con la que el alumno va a responder. */
+    public function record(string $studentId, string $courseId, string $itemId, string $questionItemId, UploadedFile $recording): string
+    {
+        $this->solvable($studentId, $courseId, $itemId);
+
+        return $this->runner->record($studentId, $itemId, $questionItemId, $recording);
     }
 
     /** Para lo que se completa cuando el alumno lo marca. */

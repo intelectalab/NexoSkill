@@ -25,23 +25,17 @@ final class DragWords implements Kind
             'distractors.*' => 'Escribe esta palabra o quítala. Puedes poner hasta 6, de 80 letras cada una.',
         ]);
 
-        $parts = preg_split('/\[([^\[\]]*)\]/u', trim($clean['text']), flags: PREG_SPLIT_DELIM_CAPTURE) ?: [];
         $segments = $bank = $slots = [];
-        foreach ($parts as $i => $part) {
+        foreach (self::brackets($clean['text'], 'text') as $i => $part) {
             if ($i % 2 === 0) {
-                if (preg_match('/[\[\]]/', $part) === 1) {
-                    self::fail('text', 'Hay un corchete sin su pareja. Cada espacio va así: [palabra].');
-                }
                 if ($part !== '') {
                     $segments[] = $part;
                 }
 
                 continue;
             }
+
             $word = self::text($part);
-            if ($word === '' || mb_strlen($word) > 80) {
-                self::fail('text', 'Cada par de corchetes lleva una palabra dentro, de hasta 80 letras: [palabra].');
-            }
             [$slot, $chip] = [$ids->next(), $ids->next()];
             $segments[] = ['slot' => $slot];
             $bank[] = ['id' => $chip, 'text' => $word];

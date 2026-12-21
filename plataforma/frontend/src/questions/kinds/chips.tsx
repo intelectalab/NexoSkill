@@ -24,7 +24,11 @@ export function Pool({
   if (disabled || free.length === 0) return null;
   return (
     <div className="bg-soft grid gap-2 rounded-2xl p-4">
-      <p className="text-muted">{chips.held ? t.placeIt : t.pickOne}</p>
+      {/* Los dos textos ocupan el mismo sitio: al tomar una ficha, los espacios no se mueven */}
+      <p className="text-muted grid">
+        <span className={`[grid-area:1/1] ${chips.held ? 'invisible' : ''}`}>{t.pickOne}</span>
+        <span className={`[grid-area:1/1] ${chips.held ? '' : 'invisible'}`}>{t.placeIt}</span>
+      </p>
       <ul className="flex flex-wrap gap-2">
         {free.map((c) => (
           <li key={c.id} className="max-w-full">

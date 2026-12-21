@@ -18,6 +18,9 @@ final class School
 {
     public const string PASSWORD = 'clave-de-prueba';
 
+    /** El audio que usan las preguntas de ejemplo. */
+    public static string $audio = '01900000-0000-7000-8000-000000000001';
+
     public string $tenant;
 
     public string $slug;
@@ -44,6 +47,16 @@ final class School
             $db->table('learner_profiles')->where('user_id', $id)->update(['birth_date' => $birthDate, 'student_code' => $code]);
             $db->table('user_credentials')->insert([...$tenant, 'user_id' => $id, 'password_hash' => self::$hash ??= Hash::make(self::PASSWORD), 'password_changed_at' => now()]);
         });
+
+        return $id;
+    }
+
+    /** Un archivo ya revisado, sin su contenido. */
+    public function file(string $uploadedBy, string $purpose = 'question_audio', string $status = 'CLEAN'): string
+    {
+        $id = (string) Str::uuid();
+        self::db()->table('files')->insert(['id' => $id, 'tenant_id' => $this->tenant, 'purpose' => $purpose, 'disk' => 'files', 'path' => $id, 'original_name' => 'voz.webm',
+            'mime_type' => 'audio/webm', 'size_bytes' => 9, 'checksum' => str_repeat('0', 64), 'uploaded_by' => $uploadedBy, 'scan_status' => $status]);
 
         return $id;
     }

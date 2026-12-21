@@ -1,6 +1,7 @@
 import { Paperclip, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { type FileInfo, files, scanned } from '../files';
 import { asApiError } from '../http';
 import { QuestionPicker } from '../questions/QuestionPicker';
 import { Button } from '../ui/Button';
@@ -14,8 +15,6 @@ import {
   courses,
   type Draft,
   type DraftItem,
-  type FileInfo,
-  files,
   type ItemInput,
   type ItemType,
   type Page,
@@ -60,12 +59,7 @@ function Upload({
     try {
       const stored = await files.upload(file, kind);
       setState('scanning');
-      let status = stored.status;
-      for (let wait = 0; status === 'PENDING' && wait < 60; wait++) {
-        // Suele tardar menos de un segundo; si el antivirus está ocupado, se espera un poco más cada vez
-        await new Promise((resolve) => setTimeout(resolve, Math.min(1000 + wait * 500, 5000)));
-        status = await files.status(stored.id);
-      }
+      const status = stored.status === 'PENDING' ? await scanned(stored.id) : stored.status;
       if (status === 'INFECTED') setError(t.infected);
       else onUploaded({ ...stored, status });
     } catch (e) {

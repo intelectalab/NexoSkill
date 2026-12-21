@@ -18,8 +18,12 @@ final readonly class CourseAccess
     public function canEdit(string $courseId): bool
     {
         return $this->person->isAdministrator()
-            || ($this->person->role() === 'TEACHER'
-                && DB::table('course_teachers')->where('course_id', $courseId)->where('user_id', $this->person->id())->exists());
+            || ($this->person->role() === 'TEACHER' && $this->teaches($courseId));
+    }
+
+    public function teaches(string $courseId): bool
+    {
+        return DB::table('course_teachers')->where('course_id', $courseId)->where('user_id', $this->person->id())->exists();
     }
 
     /** Detiene la petición: 404 si el curso no existe aquí, 403 si existe pero no es suyo. */

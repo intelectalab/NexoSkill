@@ -25,6 +25,12 @@ final class Ids
         $this->random = new Randomizer(new Mt19937($seed));
     }
 
+    /** Para lo que el servidor arma al azar, como una sopa de letras. */
+    public function random(): Randomizer
+    {
+        return $this->random;
+    }
+
     public function next(): string
     {
         do {

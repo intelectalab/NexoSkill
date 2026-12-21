@@ -74,6 +74,7 @@ Lo que comparten todas las actividades: guardar la pregunta, esconder la respues
 - **Tablas:** `question_banks` `question_kinds` `questions` `question_versions` `question_version_secrets` `skills` `skill_prerequisites` `course_bank_questions`
 
 ### S07 · 12 tipos: lectura, idiomas y juegos
+**Hecho el 21/12/2026.** Las grabaciones se guardan y quedan por calificar: la pantalla para que el docente las oiga y las califique llega con S10. Se probó con un micrófono simulado; falta una prueba con uno real.
 Los 5 de *Lectura e idiomas* y los 7 de *Juegos*, cada uno con su formulario. *Hablar* no usa IA: el alumno se graba y lo califica el docente.
 - **Acepta:** lo mismo que S06 por cada tipo; los juegos se resuelven también con teclado y toque; una grabación solo la oyen su autor y sus docentes.
 

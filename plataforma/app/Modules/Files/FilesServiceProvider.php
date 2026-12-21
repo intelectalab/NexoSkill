@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Files;
 
+use App\Modules\Files\Application\Contracts\AudioStore;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Files\Application\Contracts\ImageStore;
+use App\Modules\Files\Application\StoreAudio;
 use App\Modules\Files\Application\StoreImage;
 use App\Modules\Files\Http\FileController;
 use App\Modules\Files\Infrastructure\ClamAv;
@@ -19,6 +21,7 @@ final class FilesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(FileCatalog::class, FileQueries::class);
+        $this->app->bind(AudioStore::class, StoreAudio::class);
         $this->app->bind(ImageStore::class, StoreImage::class);
         $this->app->bind(VirusScanner::class, fn (): ClamAv => new ClamAv(config()->string('services.clamav.host'), config()->integer('services.clamav.port')));
     }
@@ -29,9 +32,9 @@ final class FilesServiceProvider extends ServiceProvider
             Route::get('institution/logo', [FileController::class, 'logo']);
 
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
-                Route::post('files', [FileController::class, 'store'])->middleware('throttle:60,1');
-                Route::get('files/{file}', [FileController::class, 'show'])->whereUuid('file');
+                Route::post('files', [FileController::class, 'store'])->middleware('throttle:uploads');
             });
+            Route::get('files/{file}', [FileController::class, 'show'])->whereUuid('file')->middleware('person');
 
             Route::get('files/{file}/download', [FileController::class, 'download'])->whereUuid('file')
                 ->middleware(['signed:relative', 'person'])->name('files.download');

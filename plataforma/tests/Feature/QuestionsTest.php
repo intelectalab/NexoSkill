@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Modules\Files\Infrastructure\VirusScanner;
 use App\Modules\Questions\Domain\KindCatalog;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\School;
 
@@ -16,6 +19,7 @@ beforeEach(function (): void {
     $this->ana = $this->school->person(email: 'ana@ejemplo.test');
     $this->beto = $this->school->person(email: 'beto@ejemplo.test');
     $this->as = fn (string $email) => $this->school->call('DELETE', '/session') && $this->school->signIn($email)->assertOk();
+    School::$audio = $this->school->file($this->teacher);
     ($this->as)('docente@ejemplo.test');
     $this->bank = $this->school->call('GET', '/bank')->assertOk()->json('data.id');
     $this->topic = $this->school->call('POST', "/banks/{$this->bank}/topics", ['unit' => 'Geografía', 'title' => 'Capitales'])->assertCreated()->json('topic_id');
@@ -48,7 +52,7 @@ it('un docente crea y publica cada tipo, y lo recupera igual para editarlo', fun
     expect($saved)->toMatchArray(['kind' => $kind, 'status' => 'PUBLISHED', 'version' => 1, 'has_changes' => false, 'hint' => HINT, 'explanation' => EXPLANATION, 'can_change' => true]);
     // Lo que muestra el formulario se puede volver a guardar tal cual
     $this->school->call('PUT', "/questions/{$saved['id']}", [...question($this->topic, $kind), 'content' => $saved['content']])->assertOk()->assertJsonPath('data.content', $saved['content']);
-})->with(['single', 'tf', 'multi', 'match', 'order', 'drag_words', 'essay', 'numeric', 'short_text']);
+})->with(KindCatalog::codes());
 
 it('el catálogo marca con formulario los mismos tipos que sabe corregir', function (): void {
     expect(DB::table('question_kinds')->where('has_builder', true)->orderBy('code')->pluck('code')->all())
@@ -62,7 +66,7 @@ it('la respuesta correcta nunca llega al alumno antes de tiempo', function (stri
     ($this->as)('ana@ejemplo.test');
     foreach (["/learn/courses/$course", "/learn/courses/$course/items/$item"] as $path) {
         $response = $this->school->call('GET', $path)->assertOk();
-        foreach ([EXPLANATION, HINT, 'Modelo secreto', 'capital inca', 'Refleja la', '"correct', '"secret', '"accepted', '"tolerance', '"feedback', '"solution', 'question_ids', 'question_version'] as $secret) {
+        foreach ([EXPLANATION, HINT, 'Modelo secreto', 'capital inca', 'Refleja la', 'RESERVADO', '"answers', '"written', '"marked', '"pairs', '"cards":[{"front', '"correct', '"secret', '"accepted', '"tolerance', '"feedback', '"solution', 'question_ids', 'question_version'] as $secret) {
             $response->assertDontSee($secret, false);
         }
     }
@@ -71,7 +75,7 @@ it('la respuesta correcta nunca llega al alumno antes de tiempo', function (stri
         $this->school->call('GET', $path)->assertForbidden();
     }
     $this->school->call('POST', '/questions/preview', [...question($this->topic, $kind), 'seed' => 1])->assertForbidden();
-})->with(['single', 'tf', 'multi', 'match', 'order', 'drag_words', 'essay', 'numeric', 'short_text']);
+})->with(KindCatalog::codes());
 
 it('al primer fallo llega la pista y su error; al segundo, la explicación', function (): void {
     $id = $this->school->call('POST', "/banks/{$this->bank}/questions", question($this->topic))->json('data.id');
@@ -301,4 +305,171 @@ it('la lista del banco se filtra y se busca', function (): void {
     $total = fn (string $query): int => $this->school->call('GET', "/banks/{$this->bank}/questions?$query")->assertOk()->json('meta.total');
 
     expect([$total(''), $total('kind=numeric'), $total('level=3'), $total('status=DRAFT'), $total('q=TIPO+SINGLE'), $total('q=100%25'), $total("topic={$this->topic}")])->toBe([3, 1, 1, 1, 1, 0, 3]);
+});
+
+it('un juego se juega en el servidor, jugada por jugada', function (): void {
+    $id = $this->school->call('POST', "/banks/{$this->bank}/questions", question($this->topic, 'memory_pairs'))->json('data.id');
+    [$course, $item] = activity($this->school, [$id], $this->ana);
+    ($this->as)('ana@ejemplo.test');
+    $path = "/learn/courses/$course/items/$item";
+    $q = $this->school->call('GET', $path)->assertDontSee('RESERVADO')->json('data.content.activity.questions.0');
+    expect($q['board'])->toMatchArray(['turn' => 0, 'found' => 0])->and($q['board']['cards'])->toHaveCount(6);
+    $move = fn (int $turn, array $move) => $this->school->call('POST', "$path/questions/{$q['id']}/moves", ['turn' => $turn, 'move' => $move]);
+
+    $first = $move(0, ['card' => 0])->assertOk()->assertJsonPath('data.board.turn', 1)->json('data.board');
+    expect($first['cards'][0]['text'])->toStartWith('RESERVADO')->and($first['cards'][1]['text'])->toBeNull();
+    // La red repite la jugada, o la hace otra pestaña: no cuenta
+    expect($move(0, ['card' => 1])->assertOk()->json('data.board'))->toBe($first);
+    $move(1, ['card' => 0])->assertJsonValidationErrorFor('response');
+    $move(1, ['found' => [0, 1, 2]])->assertJsonValidationErrorFor('response');
+    // Tampoco se responde de una vez
+    $this->school->call('POST', "$path/questions/{$q['id']}", ['key' => (string) Str::uuid(), 'response' => ['found' => [0, 1, 2]]])->assertJsonValidationErrorFor('response');
+    $this->school->call('GET', $path)->assertJsonPath('data.content.activity.questions.0.board.turn', 1);
+
+    // Con la memoria perfecta: recuerda lo que vio
+    $turn = 1;
+    $seen = [0 => $first['cards'][0]['text']];
+    $result = null;
+    $flip = function (int $card) use (&$turn, &$seen, &$result, $move): void {
+        $data = $move($turn++, ['card' => $card])->assertOk()->json('data');
+        $seen[$card] = $data['board']['cards'][$card]['text'];
+        $result = $data;
+    };
+    $flip(1);
+    foreach ([2, 4] as $card) {
+        $flip($card);
+        $flip($card + 1);
+    }
+    foreach (['1', '2', '3'] as $pair) {
+        $cards = array_keys(array_filter($seen, fn (string $t): bool => str_ends_with($t, $pair)));
+        if (! $result['board']['cards'][$cards[0]]['found']) {
+            $flip($cards[0]);
+            $flip($cards[1]);
+        }
+    }
+    expect($result)->toMatchArray(['finished' => true])->and((float) $result['percent'])->toBe(100.0)->and($result['result']['state'])->toBe('CORRECT')->and($result['result']['explanation'])->toBe(EXPLANATION);
+    $move($turn, ['card' => 0])->assertOk()->assertJsonPath('data.result.state', 'CORRECT')->assertJsonPath('data.board.turn', $turn);
+    $this->school->call('GET', "/learn/courses/$course")->assertJsonPath('data.progress', 100);
+
+    ($this->as)('beto@ejemplo.test');
+    $move(0, ['card' => 0])->assertNotFound();
+});
+
+it('el reloj del contrarreloj es el del servidor', function (): void {
+    $id = $this->school->call('POST', "/banks/{$this->bank}/questions", question($this->topic, 'time_attack'))->json('data.id');
+    [$course, $item] = activity($this->school, [$id], $this->ana);
+    ($this->as)('ana@ejemplo.test');
+    $path = "/learn/courses/$course/items/$item";
+    $q = $this->school->call('GET', $path)->json('data.content.activity.questions.0.id');
+    $move = fn (int $turn, array $move) => $this->school->call('POST', "$path/questions/$q/moves", ['turn' => $turn, 'move' => $move]);
+
+    $this->freezeTime();
+    $move(0, ['start' => true])->assertJsonPath('data.board.left', 60000);
+    $this->travel(20)->seconds();
+    $this->school->call('GET', $path)->assertJsonPath('data.content.activity.questions.0.board.left', 40000);
+    $this->travel(50)->seconds();
+    $move(1, ['value' => 5, 'at' => 0])->assertJsonPath('data.board.hits', 0)->assertJsonPath('data.result.state', 'WRONG')->assertJsonPath('data.finished', true);
+});
+
+it('la vista previa juega sin guardar', function (): void {
+    $draft = [...question($this->topic, 'recall_cards'), 'seed' => 99];
+    $this->school->call('POST', '/questions/preview', $draft)->assertJsonPath('data.board.back', null)->assertJsonPath('data.result', null);
+    $moves = [];
+    foreach (range(1, 3) as $i) {
+        array_push($moves, ['move' => ['flip' => true], 'at' => $i], ['move' => ['known' => true], 'at' => $i]);
+    }
+    $this->school->call('POST', '/questions/preview', [...$draft, 'moves' => $moves])->assertJsonPath('data.board.turn', 6)->assertJsonPath('data.result.state', 'CORRECT');
+    expect(School::db()->table('game_states')->where('tenant_id', $this->school->tenant)->count())->toBe(0);
+});
+
+it('un audio solo lo usa quien lo subió o quien puede abrir una pregunta que ya lo tiene', function (): void {
+    $save = fn (string $audio, bool $publish = true) => $this->school->call('POST', "/banks/{$this->bank}/questions", question($this->topic, 'dictation', ['publish' => $publish, 'content' => ['audio' => ['id' => $audio], 'text' => 'Hola']]));
+    $other = $this->school->person('TEACHER', 'otro@ejemplo.test');
+
+    foreach ([$this->school->file($other), $this->school->file($this->teacher, 'course_resource'), $this->school->file($this->ana, 'answer_recording'), $this->school->file($this->teacher, status: 'INFECTED'),
+        (string) Str::uuid(), '00000000-0000-0000-0000-000000000000'] as $bad) {
+        $save($bad)->assertJsonValidationErrorFor('content.audio');
+    }
+    // Sin revisar se guarda como borrador, pero no se publica
+    $pending = $this->school->file($this->teacher, status: 'PENDING');
+    $save($pending)->assertJsonValidationErrorFor('content.audio');
+    $save($pending, false)->assertCreated();
+
+    $save(School::$audio)->assertCreated();
+    ($this->as)('otro@ejemplo.test');
+    $this->school->call('GET', '/question-audio/'.School::$audio)->assertOk();
+    $save(School::$audio)->assertCreated();
+
+    // El de un curso ajeno, no
+    ($this->as)('docente@ejemplo.test');
+    $course = $this->school->call('POST', '/courses', ['title' => 'Uno'])->json('data.id');
+    $bank = $this->school->call('GET', "/courses/$course/bank")->json('data.id');
+    $topic = $this->school->call('POST', "/banks/$bank/topics", ['unit' => 'U', 'title' => 'T'])->json('topic_id');
+    $own = $this->school->file($this->teacher);
+    $this->school->call('POST', "/banks/$bank/questions", question($topic, 'dictation', ['content' => ['audio' => ['id' => $own], 'text' => 'Hola']]))->assertCreated();
+    ($this->as)('otro@ejemplo.test');
+    $this->school->call('GET', "/question-audio/$own")->assertNotFound();
+    $save($own)->assertJsonValidationErrorFor('content.audio');
+});
+
+it('el alumno recibe un enlace al audio que solo le sirve a él', function (): void {
+    Storage::fake('files');
+    Storage::disk('files')->put(School::$audio, 'sonido');
+    $id = $this->school->call('POST', "/banks/{$this->bank}/questions", question($this->topic, 'audio_single'))->json('data.id');
+    [$course, $item] = activity($this->school, [$id], $this->ana);
+    ($this->as)('ana@ejemplo.test');
+    $url = Str::after($this->school->call('GET', "/learn/courses/$course/items/$item")->json('data.content.activity.questions.0.prompt.audio'), '/api/v1');
+    $this->school->call('GET', $url)->assertOk()->assertHeader('Content-Type', 'audio/webm');
+    ($this->as)('beto@ejemplo.test');
+    $this->school->call('GET', $url)->assertForbidden();
+    $this->school->call('GET', '/question-audio/'.School::$audio)->assertForbidden();
+});
+
+it('una grabación solo la oyen su autor y los docentes del curso', function (): void {
+    Storage::fake('files');
+    $this->app->instance(VirusScanner::class, new class implements VirusScanner
+    {
+        public function isClean(string $path): bool
+        {
+            return true;
+        }
+    });
+    $id = $this->school->call('POST', "/banks/{$this->bank}/questions", question($this->topic, 'speak'))->json('data.id');
+    [$course, $item] = activity($this->school, [$id], $this->ana);
+    ($this->as)('ana@ejemplo.test');
+    $path = "/learn/courses/$course/items/$item";
+    $q = $this->school->call('GET', $path)->json('data.content.activity.questions.0.id');
+    // Como lo graba un navegador: un WebM que, por fuera, parece un video
+    $voice = "\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01\x42\xF7\x81\x01\x42\xF2\x81\x04\x42\xF3\x81\x08\x42\x82\x84webm\x42\x87\x81\x04\x42\x85\x81\x02".str_repeat("\0", 64);
+    $upload = fn (string $content) => $this->school->call('POST', "$path/questions/$q/recording", ['file' => UploadedFile::fake()->createWithContent('voz.webm', $content)]);
+    $upload('<html>no es voz</html>')->assertJsonValidationErrorFor('file');
+    $file = $upload($voice)->assertCreated()->json('data.id');
+    $this->school->call('GET', "/files/$file")->assertJsonPath('data.status', 'CLEAN');
+
+    $send = fn (string $recording) => $this->school->call('POST', "$path/questions/$q", ['key' => (string) Str::uuid(), 'response' => ['recording' => $recording]]);
+    foreach ([$this->school->file($this->beto, 'answer_recording'), School::$audio, (string) Str::uuid(), $this->school->file($this->ana, 'answer_recording', 'PENDING')] as $bad) {
+        $send($bad)->assertJsonValidationErrorFor('response');
+    }
+    $send($file)->assertOk()->assertJsonPath('data.result.state', 'SENT')->assertJsonPath('data.percent', null);
+    expect(School::db()->table('manual_reviews')->where('user_id', $this->ana)->count())->toBe(1);
+    $upload($voice)->assertStatus(409);
+
+    $listen = fn (string $who) => ($this->as)($who) ? $this->school->call('GET', "/recordings/$file") : null;
+    $url = Str::after($this->school->call('GET', $path)->json('data.content.activity.questions.0.response.url'), '/api/v1');
+    $this->school->call('GET', $url)->assertOk()->assertHeader('Content-Type', 'audio/webm');
+    $listen('ana@ejemplo.test')->assertOk();
+    $this->school->call('GET', Str::after($listen('docente@ejemplo.test')->assertOk()->json('data.url'), '/api/v1'))->assertOk();
+
+    $listen('beto@ejemplo.test')->assertForbidden();
+    $this->school->call('GET', $url)->assertForbidden();
+    $this->school->call('GET', "/files/$file")->assertNotFound();
+    $this->school->person('TEACHER', 'otro@ejemplo.test');
+    $listen('otro@ejemplo.test')->assertForbidden();
+    $this->school->person('COORDINATOR', 'admin@ejemplo.test');
+    $listen('admin@ejemplo.test')->assertForbidden();
+
+    // Tampoco entra como material de un curso
+    ($this->as)('otro@ejemplo.test');
+    $mine = $this->school->call('POST', '/courses', ['title' => 'Mío'])->json('data');
+    $this->school->call('POST', "/courses/{$mine['id']}/items", ['section_id' => $mine['sections'][0]['id'], 'type' => 'AUDIO', 'title' => 'x', 'file_id' => $file])->assertJsonValidationErrorFor('file_id');
 });

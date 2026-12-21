@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application;
 
+use App\Modules\Questions\Domain\Game;
 use App\Modules\Questions\Domain\InvalidResponse;
 use App\Modules\Questions\Domain\KindCatalog;
 use Illuminate\Validation\ValidationException;
@@ -40,12 +41,21 @@ final class Judge
     {
         $kind = KindCatalog::get($version['kind']);
 
-        try {
-            $response = $kind->read($version['prompt'], $raw) ?? throw new InvalidResponse('Responde antes de comprobar.');
-        } catch (InvalidResponse $e) {
-            throw ValidationException::withMessages(['response' => $e->getMessage()]);
-        }
+        $response = self::orReject(fn (): array => $kind->read($version['prompt'], $raw) ?? throw new InvalidResponse('Responde antes de comprobar.'));
 
+        return $this->verdict($version, $response, $try);
+    }
+
+    /**
+     * El tablero de un juego terminado se corrige igual que una respuesta.
+     *
+     * @param  Version  $version
+     * @param  array<string, mixed>  $response  ya comprobada
+     * @return array{response: array<string, mixed>, fraction: float|null, closed: bool, result: array<string, mixed>}
+     */
+    public function verdict(array $version, array $response, int $try): array
+    {
+        $kind = KindCatalog::get($version['kind']);
         $fraction = $kind->grade($version['prompt'], $version['secret'], $response);
         $feedback = array_values(array_intersect_key($version['feedback'], array_flip($kind->mistakes($version['secret'], $response))));
 
@@ -53,7 +63,7 @@ final class Judge
         if ($fraction !== null && $fraction < 1 && $try < $kind->tries($version['prompt'])) {
             return ['response' => $response, 'fraction' => $fraction, 'closed' => false, 'result' => [
                 'state' => 'RETRY', 'fraction' => round($fraction, 5), 'feedback' => $feedback, 'hint' => $version['hint'],
-                'discarded' => $version['kind'] === 'single' ? [$response['selected']] : [],
+                'discarded' => in_array($version['kind'], ['single', 'audio_single'], true) ? [$response['selected']] : [],
             ]];
         }
 
@@ -69,5 +79,56 @@ final class Judge
             'solution' => $kind->solution($version['secret']),
             'explanation' => $version['explanation'],
         ]];
+    }
+
+    /**
+     * Hace una jugada en un juego.
+     *
+     * @param  Version  $version
+     * @param  array<string, mixed>|null  $state  null: todavía no hay tablero
+     * @param  array<array-key, mixed>|null  $move  null: solo mirar
+     * @return array{state: array<string, mixed>, view: array<string, mixed>, over: bool}
+     *
+     * @throws ValidationException si la jugada no se puede hacer
+     */
+    public function play(array $version, ?array $state, ?array $move, int $seed, int $now): array
+    {
+        $game = self::game($version);
+        [$prompt, $secret] = [$version['prompt'], $version['secret']];
+        $state ??= $game->start($secret, $seed);
+        if ($move !== null && ! $game->over($state)) {
+            $state = self::orReject(fn (): array => $game->move($prompt, $secret, $state, $move, $seed, $now));
+        }
+
+        return ['state' => $state, 'view' => $game->view($prompt, $secret, $state, $seed, $now), 'over' => $game->over($state)];
+    }
+
+    /** @param Version $version */
+    public static function isGame(array $version): bool
+    {
+        return KindCatalog::get($version['kind']) instanceof Game;
+    }
+
+    /** @param Version $version */
+    private static function game(array $version): Game
+    {
+        $kind = KindCatalog::get($version['kind']);
+
+        return $kind instanceof Game ? $kind : abort(404);
+    }
+
+    /**
+     * @template T
+     *
+     * @param  \Closure(): T  $work
+     * @return T
+     */
+    private static function orReject(\Closure $work): mixed
+    {
+        try {
+            return $work();
+        } catch (InvalidResponse $e) {
+            throw ValidationException::withMessages(['response' => $e->getMessage()]);
+        }
     }
 }

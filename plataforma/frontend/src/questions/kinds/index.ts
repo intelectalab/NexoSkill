@@ -1,12 +1,19 @@
+import { classify } from './classify';
+import { crossword } from './crossword';
 import type { AnyKind } from './define';
 import { dragWords } from './dragWords';
+import { memoryPairs, recallCards, timeAttack } from './games';
+import { markWords } from './markWords';
 import { matching } from './matching';
 import { multi, single } from './options';
 import { ordering } from './ordering';
+import { audioDialog, audioSingle, reading } from './questionnaire';
 import { trueFalse } from './trueFalse';
+import { dictation, speak } from './voice';
+import { wordSearch } from './wordSearch';
 import { essay, numeric, shortText } from './written';
 
-/** Los grupos de ALCANCE.md, con los tipos que ya funcionan. S07 a S09 agregan los suyos aquí. */
+/** Los grupos de ALCANCE.md, con los tipos que ya funcionan. S08 y S09 agregan los suyos aquí. */
 export const groups: { name: string; kinds: Record<string, AnyKind>; pending: string[] }[] = [
   {
     name: 'Para cualquier curso',
@@ -25,21 +32,21 @@ export const groups: { name: string; kinds: Record<string, AnyKind>; pending: st
   },
   {
     name: 'Lectura e idiomas',
-    kinds: {},
-    pending: ['Lectura con preguntas', 'Escuchar y elegir', 'Dictado', 'Conversación', 'Hablar'],
+    kinds: { reading, audio_single: audioSingle, dictation, audio_dialog: audioDialog, speak },
+    pending: [],
   },
   {
     name: 'Juegos',
-    kinds: {},
-    pending: [
-      'Clasificar',
-      'Marcar palabras',
-      'Crucigrama',
-      'Sopa de letras',
-      'Memoria',
-      'Tarjetas',
-      'Contrarreloj',
-    ],
+    kinds: {
+      drag_classify: classify,
+      mark_words: markWords,
+      crossword,
+      wordsearch: wordSearch,
+      memory_pairs: memoryPairs,
+      recall_cards: recallCards,
+      time_attack: timeAttack,
+    },
+    pending: [],
   },
   {
     name: 'Explorar y decidir',

@@ -84,6 +84,15 @@ export interface ActivityQuestion {
   prompt: Prompt;
   response: unknown;
   result: Result | null;
+  /** Solo en los juegos. */
+  board?: Board;
+}
+
+/** El tablero de un juego: lo guarda el servidor. Cada jugada lleva su turno, para que una repetida no cuente dos veces. */
+export type Board = { turn: number } & Record<string, unknown>;
+export interface Played {
+  board: Board;
+  result: Result | null;
 }
 
 export interface ActivityState {
@@ -157,17 +166,43 @@ export const questions = {
     request<undefined>('DELETE', `/courses/${course}/bank/questions/${id}`),
 
   /** La misma semilla en las dos llamadas: así hablan de las mismas opciones. */
-  preview: (input: QuestionInput, seed: number, answer?: { response: unknown; try: number }) =>
-    request<Data<{ kind: string; prompt: Prompt; result: Result | null }>>(
+  preview: (
+    input: QuestionInput,
+    seed: number,
+    answer?: { response: unknown; try: number } | { moves: { move: object; at: number }[] },
+  ) =>
+    request<Data<{ kind: string; prompt: Prompt; result: Result | null; board?: Board }>>(
       'POST',
       '/questions/preview',
       {
         body: { ...input, seed, ...answer },
       },
     ).then(data),
+  audio: (id: string) =>
+    request<Data<{ url: string }>>('GET', `/question-audio/${id}`).then((d) => d.data.url),
 };
 
 export const activity = {
+  open: (course: string, item: string) =>
+    request<Data<{ content: { activity: ActivityState } }>>(
+      'GET',
+      `/learn/courses/${course}/items/${item}`,
+    ).then((d) => d.data.content.activity),
+  move: (course: string, item: string, question: string, turn: number, move: object) =>
+    request<Data<Played & { finished: boolean; percent: number | null }>>(
+      'POST',
+      `/learn/courses/${course}/items/${item}/questions/${question}/moves`,
+      { body: { turn, move } },
+    ).then(data),
+  record: (course: string, item: string, question: string, audio: Blob) => {
+    const body = new FormData();
+    body.set('file', audio, 'grabacion');
+    return request<Data<{ id: string }>>(
+      'POST',
+      `/learn/courses/${course}/items/${item}/questions/${question}/recording`,
+      { body },
+    ).then((d) => d.data.id);
+  },
   again: (course: string, item: string) =>
     request<Data<ActivityState>>('POST', `/learn/courses/${course}/items/${item}/again`).then(data),
   answer: (course: string, item: string, question: string, key: string, response: unknown) =>

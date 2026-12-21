@@ -4,15 +4,27 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Domain;
 
+use App\Modules\Questions\Domain\Kinds\AudioDialog;
+use App\Modules\Questions\Domain\Kinds\AudioSingle;
+use App\Modules\Questions\Domain\Kinds\Classify;
+use App\Modules\Questions\Domain\Kinds\Crossword;
+use App\Modules\Questions\Domain\Kinds\Dictation;
 use App\Modules\Questions\Domain\Kinds\DragWords;
 use App\Modules\Questions\Domain\Kinds\Essay;
+use App\Modules\Questions\Domain\Kinds\MarkWords;
 use App\Modules\Questions\Domain\Kinds\Matching;
+use App\Modules\Questions\Domain\Kinds\MemoryPairs;
 use App\Modules\Questions\Domain\Kinds\Multi;
 use App\Modules\Questions\Domain\Kinds\Numeric;
 use App\Modules\Questions\Domain\Kinds\Ordering;
+use App\Modules\Questions\Domain\Kinds\Reading;
+use App\Modules\Questions\Domain\Kinds\RecallCards;
 use App\Modules\Questions\Domain\Kinds\ShortText;
 use App\Modules\Questions\Domain\Kinds\Single;
+use App\Modules\Questions\Domain\Kinds\Speak;
+use App\Modules\Questions\Domain\Kinds\TimeAttack;
 use App\Modules\Questions\Domain\Kinds\TrueFalse;
+use App\Modules\Questions\Domain\Kinds\WordSearch;
 use InvalidArgumentException;
 
 /** Los tipos que ya funcionan. Los códigos son los de la tabla question_kinds. */
@@ -28,6 +40,18 @@ final class KindCatalog
         'essay' => Essay::class,
         'numeric' => Numeric::class,
         'short_text' => ShortText::class,
+        'reading' => Reading::class,
+        'audio_single' => AudioSingle::class,
+        'dictation' => Dictation::class,
+        'audio_dialog' => AudioDialog::class,
+        'speak' => Speak::class,
+        'drag_classify' => Classify::class,
+        'mark_words' => MarkWords::class,
+        'crossword' => Crossword::class,
+        'wordsearch' => WordSearch::class,
+        'memory_pairs' => MemoryPairs::class,
+        'recall_cards' => RecallCards::class,
+        'time_attack' => TimeAttack::class,
     ];
 
     /** @return list<string> */

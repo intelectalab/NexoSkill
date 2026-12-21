@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Files\Application\Contracts;
+
+use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
+
+/** Audios que no son material de un curso: los de una pregunta y las grabaciones de los alumnos. */
+interface AudioStore
+{
+    public const string RECORDING = 'answer_recording';
+
+    public const string QUESTION = 'question_audio';
+
+    /**
+     * Guarda una grabación de quien hace la petición y la manda al antivirus.
+     *
+     * @return string identificador del archivo
+     *
+     * @throws ValidationException en el campo «file»
+     */
+    public function storeRecording(UploadedFile $upload): string;
+
+    /** @return array{purpose: string, uploaded_by: string|null, status: string}|null */
+    public function find(string $fileId): ?array;
+}

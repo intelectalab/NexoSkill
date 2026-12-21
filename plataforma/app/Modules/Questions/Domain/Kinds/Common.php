@@ -54,6 +54,27 @@ trait Common
         }
     }
 
+    /**
+     * Parte un texto en sus corchetes: lo que está fuera queda en los lugares pares y lo de dentro, en los impares.
+     *
+     * @return list<string>
+     */
+    private static function brackets(string $text, string $field): array
+    {
+        $parts = preg_split('/\[([^\[\]]*)\]/u', trim($text), flags: PREG_SPLIT_DELIM_CAPTURE) ?: [];
+
+        foreach ($parts as $i => $part) {
+            if ($i % 2 === 0 && preg_match('/[\[\]]/', $part) === 1) {
+                self::fail($field, 'Hay un corchete sin su pareja. Cada uno va así: [palabra].');
+            }
+            if ($i % 2 === 1 && (trim($part) === '' || mb_strlen(trim($part)) > 80)) {
+                self::fail($field, 'Cada par de corchetes lleva una palabra dentro, de hasta 80 letras: [palabra].');
+            }
+        }
+
+        return $parts;
+    }
+
     private static function text(mixed $value): string
     {
         return is_string($value) ? trim($value) : '';

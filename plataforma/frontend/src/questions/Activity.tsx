@@ -1,11 +1,13 @@
 import { PartyPopper } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { scanned } from '../files';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
 import { activity, type ActivityState, type Result } from './api';
 import { Player } from './Player';
+import { type Stage, StageContext } from './stage';
 import { texts } from './texts';
 
 const t = texts.activity;
@@ -59,6 +61,32 @@ export function Activity({
     return outcome.result;
   };
 
+  const move = async (id: string, turn: number, next: object) => {
+    const played = await activity.move(courseId, itemId, id, turn, next);
+    setState((s) => ({
+      ...s,
+      finished: played.finished,
+      percent: played.percent,
+      questions: s.questions.map((q) =>
+        q.id === id ? { ...q, board: played.board, result: played.result } : q,
+      ),
+    }));
+    return played;
+  };
+  const stage = (id: string): Stage => ({
+    record: async (audio) => {
+      const file = await activity.record(courseId, itemId, id, audio);
+      // Si sigue en revisión, el servidor lo dice al enviar
+      await scanned(file);
+      return file;
+    },
+    renewAudio: async () => {
+      const fresh = await activity.open(courseId, itemId);
+      return String(fresh.questions.find((q) => q.id === id)?.prompt.audio);
+    },
+    voice: '',
+  });
+
   // Al pasar de pregunta, quien usa teclado o lector de pantalla empieza por ella
   const view = useRef<HTMLElement>(null);
   const shown = useRef(at);
@@ -100,21 +128,25 @@ export function Activity({
           className="outline-none border-line bg-surface grid gap-4 rounded-2xl border p-5 sm:p-8"
         >
           <p className="text-muted">{t.question(at + 1, total)}</p>
-          <Player
-            key={question.id}
-            kind={question.kind}
-            prompt={question.prompt}
-            response={question.response}
-            result={question.result}
-            onCheck={(response) => check(question.id, response)}
-          >
-            <Button
-              className="justify-self-start"
-              onClick={() => setAt(state.finished && at === total - 1 ? -1 : nextOf(state, at))}
+          <StageContext value={stage(question.id)}>
+            <Player
+              key={question.id}
+              kind={question.kind}
+              prompt={question.prompt}
+              response={question.response}
+              result={question.result}
+              board={question.board}
+              onMove={(turn, next) => move(question.id, turn, next)}
+              onCheck={(response) => check(question.id, response)}
             >
-              {state.finished && at === total - 1 ? t.finish : t.next}
-            </Button>
-          </Player>
+              <Button
+                className="justify-self-start"
+                onClick={() => setAt(state.finished && at === total - 1 ? -1 : nextOf(state, at))}
+              >
+                {state.finished && at === total - 1 ? t.finish : t.next}
+              </Button>
+            </Player>
+          </StageContext>
         </section>
       ) : (
         <section
