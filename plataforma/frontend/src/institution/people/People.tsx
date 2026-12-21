@@ -1,0 +1,202 @@
+import { useEffect, useState } from 'react';
+
+import { asApiError } from '../../http';
+import { Button } from '../../ui/Button';
+import { Field } from '../../ui/Field';
+import { Notice } from '../../ui/Notice';
+import { type AccessKey, api, type Me, type Person, type PersonPage, type Role } from '../api';
+import { texts } from '../texts';
+import { AccessKeyDialog } from './AccessKeyDialog';
+import { CreatePerson } from './CreatePerson';
+import { ImportStudents } from './ImportStudents';
+import { PersonDialog } from './PersonDialog';
+
+const t = texts.people;
+const roles: Role[] = ['STUDENT', 'TEACHER', 'COORDINATOR'];
+
+type Open =
+  | { kind: 'create' | 'import' }
+  | { kind: 'person'; person: Person }
+  | { kind: 'key'; access: AccessKey };
+
+export function People({ me, onLeave }: { me: Me; onLeave: () => void }) {
+  const [role, setRole] = useState<Role>('STUDENT');
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [version, setVersion] = useState(0);
+  const [result, setResult] = useState<{ role: Role; page: PersonPage } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [open, setOpen] = useState<Open | null>(null);
+  const [, create, one, many] = texts.roles[role];
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const load = () => {
+      api.people(role, query, page, controller.signal).then(
+        (next) => {
+          setResult({ role, page: next });
+          setError(null);
+        },
+        (e: unknown) => {
+          if (controller.signal.aborted) return;
+          const failure = asApiError(e);
+          if (failure.status === 401) onLeave();
+          else setError(failure.message);
+        },
+      );
+    };
+    // Espera a que la persona deje de escribir antes de buscar.
+    const timer = setTimeout(load, query === '' ? 0 : 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [role, query, page, version, onLeave]);
+
+  const refresh = () => setVersion((n) => n + 1);
+  const close = () => setOpen(null);
+  // Al cambiar de pestaña no se muestra la lista anterior como si fuera la nueva.
+  const list = result?.role === role ? result.page : null;
+
+  return (
+    <main className="grid gap-6">
+      <h1 className="text-3xl font-bold">{t.title}</h1>
+      <div role="group" aria-label={t.tabs} className="flex flex-wrap gap-2">
+        {roles.map((value) => (
+          <Button
+            key={value}
+            look={value === role ? 'main' : 'plain'}
+            aria-pressed={value === role}
+            onClick={() => {
+              setRole(value);
+              setPage(1);
+              setNotice(null);
+            }}
+          >
+            {texts.roles[value][0]}
+          </Button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-0 flex-1 basis-64">
+          <Field
+            label={t.search}
+            type="search"
+            value={query}
+            maxLength={100}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+        {role === 'STUDENT' && (
+          <Button look="plain" onClick={() => setOpen({ kind: 'import' })}>
+            {t.import}
+          </Button>
+        )}
+        <Button onClick={() => setOpen({ kind: 'create' })}>{create}</Button>
+      </div>
+
+      <p role="status" className={notice ? 'text-ok font-semibold' : 'sr-only'}>
+        {notice}
+      </p>
+      {error !== null && (
+        <div className="grid justify-items-start gap-3">
+          <Notice>{error}</Notice>
+          <Button look="plain" onClick={refresh}>
+            {texts.retry}
+          </Button>
+        </div>
+      )}
+      <p role="status" className="text-muted">
+        {list === null
+          ? error === null && texts.loading
+          : list.meta.total > 0
+            ? `${String(list.meta.total)} ${list.meta.total === 1 ? one : many}`
+            : query === ''
+              ? t.empty
+              : t.noResults}
+      </p>
+
+      {list !== null && list.data.length > 0 && (
+        <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+          {list.data.map((person) => (
+            <li
+              key={person.id}
+              className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3"
+            >
+              <div className="min-w-0 flex-1 basis-56">
+                <h2 className="text-lg font-semibold break-words">
+                  {person.last_name}, {person.first_name}
+                </h2>
+                <p className="text-muted break-all">
+                  {[person.code, person.email].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge person={person} />
+                <Button
+                  look="plain"
+                  aria-label={`${t.open} a ${person.first_name} ${person.last_name}`}
+                  onClick={() => setOpen({ kind: 'person', person })}
+                >
+                  {t.open}
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {list !== null && list.meta.pages > 1 && (
+        <nav aria-label={t.pages} className="flex flex-wrap items-center gap-3">
+          <Button look="plain" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            {t.previous}
+          </Button>
+          <span>{t.page(page, list.meta.pages)}</span>
+          <Button look="plain" disabled={page >= list.meta.pages} onClick={() => setPage(page + 1)}>
+            {t.next}
+          </Button>
+        </nav>
+      )}
+
+      {open?.kind === 'create' && (
+        <CreatePerson
+          role={role}
+          onSaved={(message, access) => {
+            setNotice(message);
+            setOpen(access ? { kind: 'key', access } : null);
+            refresh();
+          }}
+          onClose={close}
+        />
+      )}
+      {open?.kind === 'person' && (
+        <PersonDialog
+          person={open.person}
+          isMe={open.person.id === me.id}
+          onChanged={refresh}
+          onKey={(access) => setOpen({ kind: 'key', access })}
+          onClose={close}
+        />
+      )}
+      {open?.kind === 'key' && <AccessKeyDialog access={open.access} onClose={close} />}
+      {open?.kind === 'import' && <ImportStudents onLoaded={refresh} onClose={close} />}
+    </main>
+  );
+}
+
+function StatusBadge({ person }: { person: Person }) {
+  const [text, look] =
+    person.status === 'SUSPENDED'
+      ? [t.status.SUSPENDED, 'bg-bad-soft text-bad']
+      : person.needs_authorization
+        ? [t.needsAuthorization, 'bg-bad-soft text-bad']
+        : person.status === 'ACTIVE'
+          ? [t.status.ACTIVE, 'bg-ok-soft text-ok']
+          : [t.status.INVITED, 'bg-page text-ink'];
+  return <span className={`rounded-full px-3 py-1 font-semibold ${look}`}>{text}</span>;
+}

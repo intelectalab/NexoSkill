@@ -19,6 +19,13 @@
   --color-bad-soft: light-dark(#ffe4d8, #54241a);
 }
 
+/* Que un nombre largo o un selector de archivo no ensanche la página en un teléfono. */
+@layer base {
+  * {
+    min-width: 0;
+  }
+}
+
 body {
   background: var(--color-page);
   color: var(--color-ink);

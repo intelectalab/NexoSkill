@@ -87,6 +87,11 @@ final class InstitutionStore
         });
     }
 
+    public function recordInvitation(string $tenantId, string $personId, string $adminId): void
+    {
+        $this->audit($tenantId, $adminId, 'institution.administrator_invited', ['person' => $personId]);
+    }
+
     /**
      * @param  array{brand_color: string, contact_email: string|null, contact_phone: string|null, ...}  $data
      * @return array<string, string|null>

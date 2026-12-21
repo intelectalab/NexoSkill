@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity\Infrastructure;
+
+use App\Modules\Identity\Domain\Person;
+use App\Modules\Identity\Domain\Role;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
+
+/** Busca con permiso de servidor, siempre dentro de la institución de la petición. */
+final readonly class PersonFinder
+{
+    public function __construct(private TenantContext $context) {}
+
+    public function byId(string $id): ?Person
+    {
+        return $this->find('u.id = ?', $id);
+    }
+
+    /** Con arroba es un correo; sin ella, el código del alumno. */
+    public function byIdentifier(string $identifier): ?Person
+    {
+        return str_contains($identifier, '@')
+            ? $this->find('u.email = ?', mb_strtolower($identifier))
+            : $this->find('p.student_code = ?', mb_strtoupper($identifier));
+    }
+
+    private function find(string $condition, string $value): ?Person
+    {
+        /** @var object{id: string, first_name: string, last_name: string, email: string|null, base_role: string, status: string, password_hash: string|null, password_changed_at: string|null, needs_authorization: bool}|null $row */
+        $row = $this->context->elevate(fn () => DB::selectOne(
+            "select u.id, u.first_name, u.last_name, u.email, r.base_role, u.status, c.password_hash, c.password_changed_at,
+                    app.needs_authorization(u.id) as needs_authorization
+               from users u
+               join learner_profiles p on p.tenant_id = u.tenant_id and p.user_id = u.id
+               join user_roles x on x.tenant_id = u.tenant_id and x.user_id = u.id
+               join roles r on r.tenant_id = x.tenant_id and r.id = x.role_id and r.base_role <> 'PARENT'
+               left join user_credentials c on c.tenant_id = u.tenant_id and c.user_id = u.id
+              where $condition",
+            [$value],
+        ));
+
+        return $row === null ? null : new Person(
+            $row->id, $row->first_name, $row->last_name, $row->email, Role::from($row->base_role), $row->status,
+            $row->password_hash, hash('sha256', $row->id.'|'.$row->password_changed_at), $row->needs_authorization,
+        );
+    }
+}

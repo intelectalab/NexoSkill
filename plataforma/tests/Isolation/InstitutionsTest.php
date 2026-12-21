@@ -199,3 +199,29 @@ it('una tarea en segundo plano no hereda la institución de la anterior', functi
 
     expect(app(TenantContext::class)->tenantId())->toBe($keeps ? $this->a->id['tenant'] : null);
 })->with(['cola' => ['redis', false], 'dentro de la petición' => ['sync', true]]);
+
+it('un alumno no se autoriza, no cambia su edad ni su código, y no revive una autorización retirada', function (): void {
+    $consent = fn (string $person): array => ['tenant_id' => $this->a->id['tenant'], 'subject_user_id' => $this->a->id['beto'], 'granted_by_user_id' => $this->a->id[$person],
+        'purpose' => 'MINOR_PROCESSING', 'document_version' => '1', 'verification_method' => 'INSTITUTION_SIGNED', 'guardian_name' => 'x', 'guardian_relationship' => 'PADRE', 'guardian_document' => '1'];
+
+    enter($this->a, 'beto');
+    expectDenied(fn () => DB::table('consents')->insert($consent('beto')) ? 1 : 0);
+    expectDenied(fn () => DB::table('learner_profiles')->update(['birth_date' => '1990-01-01']));
+    expectDenied(fn () => DB::table('learner_profiles')->update(['student_code' => 'OTRO']));
+
+    enter($this->a, 'docente');
+    expectDenied(fn () => DB::table('consents')->insert($consent('docente')) ? 1 : 0);
+    expectDenied(fn () => DB::table('learner_profiles')->where('user_id', $this->a->id['beto'])->update(['birth_date' => '1990-01-01']));
+
+    enter($this->a, 'admin');
+    DB::table('consents')->insert($consent('admin'));
+    $own = DB::table('consents')->where('subject_user_id', $this->a->id['beto']);
+    expect((clone $own)->update(['revoked_at' => now()]))->toBe(1);
+    expectDenied(fn () => (clone $own)->update(['revoked_at' => null]));
+});
+
+it('toda institución nace con sus tres roles, y nadie tiene dos', function (): void {
+    enter($this->a, 'admin');
+    expect(DB::table('roles')->where('is_system', true)->orderBy('name')->pluck('base_role')->all())->toBe(['COORDINATOR', 'STUDENT', 'TEACHER']);
+    expectDenied(fn () => DB::table('user_roles')->insert(['tenant_id' => $this->a->id['tenant'], 'user_id' => $this->a->id['ana'], 'role_id' => $this->a->id['rol_admin']]) ? 1 : 0);
+});

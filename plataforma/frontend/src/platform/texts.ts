@@ -35,6 +35,7 @@ export const texts = {
     edit: 'Editar',
     suspend: 'Suspender',
     reactivate: 'Reactivar',
+    invite: 'Invitar administrador',
     pages: 'Páginas',
     previous: 'Anterior',
     next: 'Siguiente',
@@ -52,6 +53,15 @@ export const texts = {
     phone: 'Teléfono de contacto (opcional)',
     submitCreate: 'Crear institución',
     submitEdit: 'Guardar cambios',
+  },
+  invite: {
+    title: (name: string) => `Administrador de ${name}`,
+    detail: 'Le llegará un correo para elegir su contraseña. Desde su cuenta agrega a los demás.',
+    firstName: 'Nombres',
+    lastName: 'Apellidos',
+    email: 'Correo',
+    submit: 'Enviar invitación',
+    sent: (email: string) => `Invitación enviada a ${email}.`,
   },
   status: {
     suspendTitle: (name: string) => `¿Suspender ${name}?`,

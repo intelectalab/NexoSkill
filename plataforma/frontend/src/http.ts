@@ -32,31 +32,50 @@ function toError(status: number, body: unknown): ApiError {
   return new ApiError(status, code, message, fields);
 }
 
-export async function request<T>(
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
-  path: string,
-  options: { body?: unknown; signal?: AbortSignal } = {},
-): Promise<T> {
+function toBody(body: unknown): BodyInit | null {
+  if (body === undefined) return null;
+  return body instanceof FormData ? body : JSON.stringify(body);
+}
+
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+interface Options {
+  body?: unknown;
+  signal?: AbortSignal;
+}
+
+const CSRF_EXPIRED = 419;
+
+async function send(method: Method, path: string, options: Options): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (method !== 'GET') {
-    headers['Content-Type'] = 'application/json';
+    // Con un archivo, el navegador pone el tipo y su separador.
+    if (!(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
     headers['X-XSRF-TOKEN'] = csrfToken();
   }
 
-  let response: Response;
   try {
-    response = await fetch(`/api/v1${path}`, {
+    return await fetch(`/api/v1${path}`, {
       method,
       headers,
       signal: options.signal ?? null,
-      body: options.body === undefined ? null : JSON.stringify(options.body),
+      body: toBody(options.body),
     });
   } catch (error) {
     if (options.signal?.aborted) throw error;
     throw new ApiError(0, null, NO_SERVER);
   }
+}
 
-  if (response.status === 204) return undefined as T;
+export async function request<T>(method: Method, path: string, options: Options = {}): Promise<T> {
+  let response = await send(method, path, options);
+
+  // La marca contra envíos falsos todavía no existe o venció: consultar la sesión la renueva.
+  if (response.status === CSRF_EXPIRED) {
+    await send('GET', path.startsWith('/platform/') ? '/platform/session' : '/session', {});
+    response = await send(method, path, options);
+  }
+
+  if (response.status === 204 || response.status === 202) return undefined as T;
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) throw toError(response.status, body);
   return body as T;

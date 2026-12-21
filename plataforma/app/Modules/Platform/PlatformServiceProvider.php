@@ -65,6 +65,7 @@ final class PlatformServiceProvider extends ServiceProvider
                     Route::put('institutions/{institution}', [InstitutionController::class, 'update'])->whereUuid('institution');
                     Route::post('institutions/{institution}/suspend', [InstitutionController::class, 'suspend'])->whereUuid('institution');
                     Route::post('institutions/{institution}/reactivate', [InstitutionController::class, 'reactivate'])->whereUuid('institution');
+                    Route::post('institutions/{institution}/administrators', [InstitutionController::class, 'inviteAdministrator'])->whereUuid('institution');
                 });
             });
     }

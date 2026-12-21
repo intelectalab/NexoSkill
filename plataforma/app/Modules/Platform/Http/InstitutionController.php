@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform\Http;
 
+use App\Modules\Identity\Application\Contracts\AdministratorInviter;
 use App\Modules\Platform\Infrastructure\InstitutionStore;
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -55,6 +56,16 @@ final readonly class InstitutionController
     public function reactivate(Request $request, string $institution): JsonResponse
     {
         return $this->changeStatus($request, $institution, 'ACTIVE');
+    }
+
+    public function inviteAdministrator(Request $request, AdministratorInviter $inviter, string $institution): JsonResponse
+    {
+        abort_if($this->store->find($institution) === null, 404);
+
+        $person = $inviter->invite($institution, $request->only(['first_name', 'last_name', 'email']));
+        $this->store->recordInvitation($institution, $person, self::adminId($request));
+
+        return new JsonResponse(null, 204);
     }
 
     private function changeStatus(Request $request, string $id, string $status): JsonResponse

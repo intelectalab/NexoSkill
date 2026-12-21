@@ -1,0 +1,228 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity\Http;
+
+use App\Modules\Identity\Application\PersonAccess;
+use App\Modules\Identity\Application\SendForgottenPassword;
+use App\Modules\Identity\Domain\Person;
+use App\Modules\Identity\Infrastructure\AccessTokens;
+use App\Modules\Identity\Infrastructure\PersonFinder;
+use App\Shared\Security\Passwords;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
+
+final readonly class SessionController
+{
+    /** Quien demostró tener una clave temporal y todavía no elige su contraseña. */
+    private const string PENDING = 'choose_password';
+
+    public function __construct(
+        private SignedInPerson $signedIn,
+        private PersonFinder $people,
+        private AccessTokens $tokens,
+        private PersonAccess $access,
+        private TenantContext $context,
+    ) {}
+
+    public function show(Request $request): JsonResponse
+    {
+        $person = $this->signedIn->get($request->session());
+
+        return new JsonResponse(['data' => $person === null ? null : self::present($person)]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $request->validate(['identifier' => ['required', 'string', 'max:254'], 'password' => ['required', 'string', 'max:255']],
+            ['identifier.*' => 'Escribe tu correo o tu código.', 'password.*' => 'Escribe tu contraseña.']);
+        $identifier = trim($request->string('identifier')->value());
+        $password = $request->string('password')->value();
+
+        // Por cuenta y equipo, y además por cuenta: así un salón entero puede ingresar desde la misma red.
+        $account = 'login:'.hash('sha256', $this->context->tenantId().'|'.mb_strtolower($identifier));
+        $limits = ["$account|{$request->ip()}" => [6, 300], $account => [30, 900]];
+        self::stopIfLimited($limits, 'identifier');
+
+        $person = $this->people->byIdentifier($identifier);
+        $valid = Passwords::matches($password, $person?->passwordHash);
+        $token = $valid || $person === null || $person->passwordHash !== null ? null : $this->tokens->findKey($person->id, $password);
+
+        if ($person === null || (! $valid && $token === null)) {
+            foreach ($limits as $key => [, $seconds]) {
+                RateLimiter::hit($key, $seconds);
+            }
+
+            throw ValidationException::withMessages(['identifier' => 'Los datos de ingreso no son correctos.']);
+        }
+
+        array_map(RateLimiter::clear(...), array_keys($limits));
+
+        if (($refusal = self::refusal($person)) !== null) {
+            return $refusal;
+        }
+
+        if ($token !== null) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            $request->session()->put(self::PENDING, ['tenant' => $this->context->tenantId(), 'token' => $token->id]);
+
+            return new JsonResponse(['data' => ['choose_password' => true, ...self::welcome($person)]]);
+        }
+
+        return $this->enter($request, $person);
+    }
+
+    public function destroy(Request $request): JsonResponse
+    {
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return new JsonResponse(null, 204);
+    }
+
+    /** Responde siempre igual, exista o no el correo. */
+    public function forgot(Request $request): JsonResponse
+    {
+        $request->validate(['email' => ['required', 'string', 'email', 'max:254']], ['email.*' => 'Escribe un correo válido.']);
+        $email = mb_strtolower($request->string('email')->value());
+
+        $tenant = (string) $this->context->tenantId();
+        $limits = ['forgot:'.hash('sha256', "$tenant|$email") => [3, 3600]];
+        self::stopIfLimited($limits, 'email');
+        RateLimiter::hit(array_key_first($limits), 3600);
+
+        SendForgottenPassword::dispatch($tenant, $email);
+
+        return new JsonResponse(null, 202);
+    }
+
+    /** Antes de mostrar el formulario: ¿el enlace todavía sirve?, ¿de quién es? */
+    public function checkLink(Request $request): JsonResponse
+    {
+        [$person] = $this->fromLink($request);
+
+        return $person === null ? self::expired() : self::refusal($person) ?? new JsonResponse(['data' => self::welcome($person)]);
+    }
+
+    /** Elige la contraseña con un enlace o, sin él, con la clave temporal que se escribió al ingresar. */
+    public function choosePassword(Request $request): JsonResponse
+    {
+        [$person, $tokenId] = $request->has('link') ? $this->fromLink($request) : $this->fromKey($request);
+
+        if ($person === null || $tokenId === null) {
+            return self::expired();
+        }
+
+        if (($refusal = self::refusal($person)) !== null) {
+            return $refusal;
+        }
+
+        self::validatePassword($request, $person);
+
+        if (! $this->access->choosePassword($person, $tokenId, $request->string('password')->value())) {
+            return self::expired();
+        }
+
+        return $this->enter($request, $this->people->byId($person->id) ?? $person);
+    }
+
+    public function changePassword(Request $request): JsonResponse
+    {
+        $person = Authenticate::person($request);
+        $limits = ["change-password:{$person->id}" => [6, 300]];
+        self::stopIfLimited($limits, 'current');
+
+        if (! Passwords::matches($request->string('current')->value(), $person->passwordHash)) {
+            RateLimiter::hit(array_key_first($limits), 300);
+
+            throw ValidationException::withMessages(['current' => 'La contraseña actual no es correcta.']);
+        }
+
+        self::validatePassword($request, $person);
+        $this->access->changePassword($person, $request->string('password')->value());
+
+        // Cierra las demás sesiones y conserva esta
+        return $this->enter($request, $this->people->byId($person->id) ?? $person);
+    }
+
+    private function enter(Request $request, Person $person): JsonResponse
+    {
+        $this->signedIn->open($request->session(), $person);
+        $this->context->elevate(fn () => DB::table('users')->where('id', $person->id)->update(['last_login_at' => now()]));
+
+        return new JsonResponse(['data' => self::present($person)]);
+    }
+
+    /** @return array{Person|null, string|null} */
+    private function fromLink(Request $request): array
+    {
+        $link = $request->input('link');
+        $token = is_string($link) && strlen($link) <= 100 ? $this->tokens->findLink($link) : null;
+
+        return $token === null ? [null, null] : [$this->people->byId($token->user_id), $token->id];
+    }
+
+    /** @return array{Person|null, string|null} */
+    private function fromKey(Request $request): array
+    {
+        /** @var array{tenant: string, token: string}|null $pending */
+        $pending = $request->session()->get(self::PENDING);
+        $token = $pending !== null && $pending['tenant'] === $this->context->tenantId() ? $this->tokens->findById($pending['token']) : null;
+
+        return $token === null ? [null, null] : [$this->people->byId($token->user_id), $token->id];
+    }
+
+    private static function validatePassword(Request $request, Person $person): void
+    {
+        $min = $person->role->minPasswordLength();
+        $request->validate(['password' => ['required', 'string', "min:$min", 'max:255']], ['password.*' => "Usa $min letras o números como mínimo."]);
+    }
+
+    /** Solo se dice a quien ya demostró que la cuenta es suya. */
+    private static function refusal(Person $person): ?JsonResponse
+    {
+        return match (true) {
+            $person->isSuspended() => new JsonResponse(['code' => 'ACCOUNT_SUSPENDED', 'message' => 'Tu cuenta está suspendida. Consulta con tu institución.'], 403),
+            $person->needsAuthorization => new JsonResponse(['code' => 'NEEDS_AUTHORIZATION', 'message' => 'Falta la autorización de tu madre, padre o tutor. Tu institución tiene que registrarla.'], 403),
+            default => null,
+        };
+    }
+
+    private static function expired(): JsonResponse
+    {
+        return new JsonResponse(['code' => 'ACCESS_EXPIRED', 'message' => 'Este enlace ya se usó o venció. Pide uno nuevo.'], 410);
+    }
+
+    /** @param array<string, array{int, int}> $limits */
+    private static function stopIfLimited(array $limits, string $field): void
+    {
+        foreach ($limits as $key => [$attempts]) {
+            if (RateLimiter::tooManyAttempts($key, $attempts)) {
+                $minutes = max(1, (int) ceil(RateLimiter::availableIn($key) / 60));
+
+                throw ValidationException::withMessages([$field => "Demasiados intentos. Prueba de nuevo en $minutes min."])->status(429);
+            }
+        }
+    }
+
+    /** @return array{first_name: string, min_password: int} */
+    private static function welcome(Person $person): array
+    {
+        return ['first_name' => $person->firstName, 'min_password' => $person->role->minPasswordLength()];
+    }
+
+    /** @return array<string, mixed> */
+    private static function present(Person $person): array
+    {
+        return [
+            'id' => $person->id, 'first_name' => $person->firstName, 'last_name' => $person->lastName,
+            'email' => $person->email, 'role' => $person->role->value, 'min_password' => $person->role->minPasswordLength(),
+        ];
+    }
+}

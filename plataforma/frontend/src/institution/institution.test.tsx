@@ -1,0 +1,202 @@
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { InstitutionPage } from './InstitutionPage';
+import { keysCsv } from './people/keysFile';
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const school = () => json({ data: { name: 'Colegio Uno', brand_color: '#0b6f5a' } });
+const me = (role: string) => ({
+  data: {
+    id: 'yo',
+    first_name: 'Rosa',
+    last_name: 'Díaz',
+    email: 'rosa@uno.test',
+    role,
+    min_password: 10,
+  },
+});
+const luis = {
+  id: '1',
+  first_name: 'Luis',
+  last_name: 'Rojas',
+  email: null,
+  code: 'A-10',
+  birth_date: '2016-01-01',
+  role: 'STUDENT',
+  status: 'INVITED',
+  needs_authorization: true,
+  guardian: null,
+};
+const page = (...data: unknown[]) =>
+  json({ data, meta: { total: data.length, page: 1, pages: 1 } });
+
+let routes: Record<string, () => Response>;
+const calls: { key: string; body: unknown }[] = [];
+const sent = (key: string) => calls.find((c) => c.key === key)?.body;
+
+beforeEach(() => {
+  calls.length = 0;
+  history.replaceState(null, '', '/');
+  // jsdom no implementa <dialog>
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+    const key = `${init.method ?? 'GET'} ${url.replace('/api/v1', '').split('?')[0] ?? ''}`;
+    calls.push({ key, body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body });
+    const route = routes[key];
+    return route ? Promise.resolve(route()) : Promise.reject(new Error(`Sin respuesta: ${key}`));
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it('un alumno ingresa con su código', async () => {
+  routes = {
+    'GET /institution': school,
+    'GET /session': () => json({ data: null }),
+    'POST /session': () => json(me('STUDENT')),
+  };
+  render(<InstitutionPage />);
+  await userEvent.type(await screen.findByLabelText('Correo o código'), 'A-10');
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'secreta{Enter}');
+
+  expect(await screen.findByText('Aquí aparecerán tus cursos.')).toBeInTheDocument();
+  expect(screen.queryByText('Personas')).not.toBeInTheDocument();
+  expect(sent('POST /session')).toEqual({ identifier: 'A-10', password: 'secreta' });
+});
+
+it('con una clave temporal elige su contraseña antes de entrar', async () => {
+  routes = {
+    'GET /institution': school,
+    'GET /session': () => json({ data: null }),
+    'POST /session': () =>
+      json({ data: { choose_password: true, first_name: 'Luis', min_password: 8 } }),
+    'POST /password': () => json(me('STUDENT')),
+  };
+  render(<InstitutionPage />);
+  await userEvent.type(await screen.findByLabelText('Correo o código'), 'A-10');
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'ABCD-EFGH{Enter}');
+  await userEvent.type(await screen.findByLabelText('Contraseña nueva'), 'mi-clave{Enter}');
+
+  expect(await screen.findByText('Aquí aparecerán tus cursos.')).toBeInTheDocument();
+  expect(sent('POST /password')).toEqual({ password: 'mi-clave' });
+});
+
+it('el enlace del correo abre su formulario y desaparece de la dirección', async () => {
+  history.replaceState(null, '', '/activar#abc123');
+  routes = {
+    'GET /institution': school,
+    'POST /password/link': () => json({ data: { first_name: 'Luis', min_password: 8 } }),
+    'POST /password': () => json(me('TEACHER')),
+  };
+  render(<InstitutionPage />);
+  expect(await screen.findByRole('heading', { name: 'Hola, Luis' })).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'mi-clave-nueva{Enter}');
+
+  await screen.findByText('Aquí aparecerán tus cursos.');
+  expect(sent('POST /password')).toEqual({ password: 'mi-clave-nueva', link: 'abc123' });
+  expect(location.pathname + location.hash).toBe('/');
+});
+
+it('un enlace vencido lo dice y permite volver', async () => {
+  history.replaceState(null, '', '/restablecer#viejo');
+  routes = {
+    'GET /institution': school,
+    'POST /password/link': () =>
+      json({ code: 'ACCESS_EXPIRED', message: 'Este enlace ya se usó o venció.' }, 410),
+  };
+  render(<InstitutionPage />);
+  expect(await screen.findByText('Este enlace ya se usó o venció.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Volver al ingreso' }));
+  expect(screen.getByLabelText('Correo o código')).toBeInTheDocument();
+});
+
+it('el administrador agrega a un alumno sin correo y ve su clave', async () => {
+  routes = {
+    'GET /institution': school,
+    'GET /session': () => json(me('COORDINATOR')),
+    'GET /people': () => page(),
+    'POST /people': () =>
+      json({ data: { ...luis, needs_authorization: false }, key: 'ABCD-EFGH' }, 201),
+  };
+  render(<InstitutionPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Nuevo alumno' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.type(dialog.getByLabelText('Nombres'), 'Luis');
+  await userEvent.click(dialog.getByRole('button', { name: 'Agregar' }));
+
+  expect(await screen.findByText('ABCD-EFGH')).toBeInTheDocument();
+  expect(sent('POST /people')).toMatchObject({ role: 'STUDENT', first_name: 'Luis' });
+});
+
+it('registra la autorización de un menor y entonces permite darle acceso', async () => {
+  routes = {
+    'GET /institution': school,
+    'GET /session': () => json(me('COORDINATOR')),
+    'GET /people': () => page(luis),
+    'PUT /people/1/authorization': () =>
+      json({
+        data: {
+          ...luis,
+          needs_authorization: false,
+          guardian: { name: 'Rosa Rojas', relationship: 'MADRE', document: '40123456' },
+        },
+      }),
+  };
+  render(<InstitutionPage />);
+  expect(await screen.findByText('Falta autorización')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Ver a Luis Rojas' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.queryByRole('button', { name: 'Dar una clave nueva' })).not.toBeInTheDocument();
+
+  await userEvent.type(dialog.getByLabelText('Nombre del apoderado'), 'Rosa Rojas');
+  await userEvent.selectOptions(dialog.getByLabelText('Parentesco'), 'MADRE');
+  await userEvent.type(dialog.getByLabelText('Documento'), '40123456');
+  await userEvent.click(dialog.getByRole('checkbox'));
+  await userEvent.click(dialog.getByRole('button', { name: 'Registrar autorización' }));
+
+  expect(await dialog.findByText(/Firmada por Rosa Rojas/)).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Dar una clave nueva' })).toBeInTheDocument();
+  expect(sent('PUT /people/1/authorization')).toMatchObject({ signed: true });
+});
+
+it('la carga de una lista muestra cuántos entraron y qué corregir', async () => {
+  routes = {
+    'GET /institution': school,
+    'GET /session': () => json(me('COORDINATOR')),
+    'GET /people': () => page(),
+    'POST /people/import': () =>
+      json({
+        data: {
+          created: 2,
+          errors: [{ row: 4, name: 'Eva Luna', message: 'El correo no es válido.' }],
+          keys: [{ name: 'Rojas, Luis', code: 'A-10', key: 'ABCD-EFGH' }],
+        },
+      }),
+  };
+  render(<InstitutionPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Cargar lista' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.upload(dialog.getByLabelText('Archivo de Excel o CSV'), new File(['x'], 'l.csv'));
+  await userEvent.click(dialog.getByRole('checkbox'));
+  await userEvent.click(dialog.getByRole('button', { name: 'Cargar' }));
+
+  expect(await dialog.findByText('Se agregaron 2 alumnos.')).toBeInTheDocument();
+  expect(dialog.getByText(/Fila 4 · Eva Luna/)).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Descargar claves' })).toBeInTheDocument();
+  expect((sent('POST /people/import') as FormData).get('signed')).toBe('1');
+});
+
+it('el archivo de claves no ejecuta fórmulas al abrirse en Excel', () => {
+  const csv = keysCsv([{ name: '=HYPERLINK("x")', code: 'A-10', key: 'ABCD-EFGH' }]);
+  expect(csv).toContain(`"'=HYPERLINK(""x"")";"A-10";"ABCD-EFGH"`);
+});

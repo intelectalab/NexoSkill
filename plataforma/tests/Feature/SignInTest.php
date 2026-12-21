@@ -1,0 +1,183 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Identity\Infrastructure\AccessTokens;
+use App\Modules\Identity\Mail\AccessLink;
+use App\Shared\Outbox\DeliverOutbox;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\Mail;
+use Tests\Support\School;
+
+beforeEach(function (): void {
+    Mail::fake();
+    $this->school = new School($this);
+});
+
+it('ingresa con correo o con código, sin importar mayúsculas', function (string $identifier): void {
+    $this->school->person(email: 'ana@ejemplo.test', code: 'A-1024');
+
+    $this->school->signIn($identifier)->assertOk()->assertJsonPath('data.role', 'STUDENT');
+    $this->school->call('GET', '/session')->assertJsonPath('data.first_name', 'Ana');
+    $this->school->call('DELETE', '/session')->assertNoContent();
+    $this->school->call('GET', '/session')->assertExactJson(['data' => null]);
+})->with(['ana@ejemplo.test', ' ANA@Ejemplo.test ', 'a-1024']);
+
+it('responde igual con una contraseña incorrecta que con alguien que no existe', function (): void {
+    $this->school->person(email: 'ana@ejemplo.test');
+    $wrong = $this->school->signIn('ana@ejemplo.test', 'otra')->assertUnprocessable()->json();
+
+    expect($this->school->signIn('nadie@ejemplo.test', 'otra')->assertUnprocessable()->json())->toBe($wrong);
+});
+
+it('una cuenta no sirve en otra institución, ni con la cookie de la primera', function (): void {
+    $this->school->person(email: 'ana@ejemplo.test');
+    $other = new School($this);
+
+    $other->signIn('ana@ejemplo.test')->assertUnprocessable();
+    $this->school->signIn('ana@ejemplo.test')->assertOk();
+    // Las pruebas comparten la sesión entre direcciones: es justo el caso de una cookie copiada
+    $other->call('GET', '/session')->assertExactJson(['data' => null]);
+    $other->call('GET', '/people?role=STUDENT')->assertUnauthorized();
+});
+
+it('bloquea la cuenta por un tiempo tras 6 fallos, y no a los demás', function (): void {
+    $this->school->person(email: 'ana@ejemplo.test');
+    $this->school->person(email: 'beto@ejemplo.test');
+    foreach (range(1, 6) as $_) {
+        $this->school->signIn('ana@ejemplo.test', 'incorrecta')->assertUnprocessable();
+    }
+
+    $this->school->signIn('ana@ejemplo.test')->assertStatus(429);
+    $this->school->signIn('beto@ejemplo.test')->assertOk();
+    $this->travel(6)->minutes();
+    $this->school->signIn('ana@ejemplo.test')->assertOk();
+});
+
+it('un menor de 14 sin autorización no entra, y quien ya estaba dentro sale si se retira', function (): void {
+    $child = $this->school->person(email: 'nino@ejemplo.test', birthDate: now()->subYears(10)->toDateString());
+    $this->school->signIn('nino@ejemplo.test')->assertForbidden()->assertJsonPath('code', 'NEEDS_AUTHORIZATION');
+
+    School::asSystem(fn (Connection $db) => $db->table('consents')->insert([
+        'tenant_id' => $this->school->tenant, 'subject_user_id' => $child, 'granted_by_user_id' => $child, 'purpose' => 'MINOR_PROCESSING', 'document_version' => '1',
+        'verification_method' => 'INSTITUTION_SIGNED', 'guardian_name' => 'x', 'guardian_relationship' => 'MADRE', 'guardian_document' => '1',
+    ]));
+    $this->school->signIn('nino@ejemplo.test')->assertOk();
+
+    School::asSystem(fn (Connection $db) => $db->table('consents')->where('subject_user_id', $child)->update(['revoked_at' => now()]));
+    $this->school->call('GET', '/session')->assertExactJson(['data' => null]);
+});
+
+it('una cuenta suspendida no entra, y solo lo sabe quien conoce la contraseña', function (): void {
+    $id = $this->school->person(email: 'ana@ejemplo.test');
+    $this->school->signIn('ana@ejemplo.test')->assertOk();
+    School::db()->table('users')->where('id', $id)->update(['status' => 'SUSPENDED']);
+
+    $this->school->call('GET', '/session')->assertExactJson(['data' => null]);
+    $this->school->signIn('ana@ejemplo.test')->assertForbidden()->assertJsonPath('code', 'ACCOUNT_SUSPENDED');
+    $this->school->signIn('ana@ejemplo.test', 'incorrecta')->assertUnprocessable();
+});
+
+it('recupera la contraseña con un enlace que sirve una vez', function (): void {
+    $this->school->person(email: 'ana@ejemplo.test');
+    $this->school->call('POST', '/password/forgot', ['email' => 'Ana@ejemplo.test'])->assertStatus(202);
+    $link = School::linkSentTo('ana@ejemplo.test');
+
+    $this->school->call('POST', '/password/link', ['link' => $link])->assertOk()->assertJsonPath('data.first_name', 'Ana');
+    $this->school->call('POST', '/password', ['link' => $link, 'password' => 'corta'])->assertJsonValidationErrorFor('password');
+    $this->school->call('POST', '/password', ['link' => $link, 'password' => 'una-nueva-clave'])->assertOk()->assertJsonPath('data.role', 'STUDENT');
+
+    $this->school->call('POST', '/password', ['link' => $link, 'password' => 'otra-mas-larga'])->assertStatus(410);
+    $this->school->signIn('ana@ejemplo.test')->assertUnprocessable();
+    $this->school->signIn('ana@ejemplo.test', 'una-nueva-clave')->assertOk();
+});
+
+it('el enlace vence, no sirve en otra institución y uno nuevo anula al anterior', function (): void {
+    $this->school->person(email: 'ana@ejemplo.test');
+    $this->school->call('POST', '/password/forgot', ['email' => 'ana@ejemplo.test'])->assertStatus(202);
+    $first = School::linkSentTo('ana@ejemplo.test');
+    $this->school->call('POST', '/password/forgot', ['email' => 'ana@ejemplo.test'])->assertStatus(202);
+    $second = School::linkSentTo('ana@ejemplo.test');
+
+    $this->school->call('POST', '/password/link', ['link' => $first])->assertStatus(410);
+    (new School($this))->call('POST', '/password/link', ['link' => $second])->assertStatus(410);
+    School::db()->table('auth_tokens')->where('tenant_id', $this->school->tenant)->update(['created_at' => now()->subDay(), 'expires_at' => now()->subMinute()]);
+    $this->school->call('POST', '/password/link', ['link' => $second])->assertStatus(410);
+});
+
+it('pedir el enlace responde igual exista o no el correo, y no sirve para llenar un buzón', function (): void {
+    $this->school->person(email: 'ana@ejemplo.test');
+
+    foreach (['ana@ejemplo.test', 'nadie@ejemplo.test'] as $email) {
+        foreach (range(1, 3) as $_) {
+            $this->school->call('POST', '/password/forgot', ['email' => $email])->assertStatus(202)->assertContent('{}');
+        }
+        $this->school->call('POST', '/password/forgot', ['email' => $email])->assertStatus(429);
+    }
+
+    Mail::assertSentTimes(AccessLink::class, 3);
+});
+
+it('el enlace no queda legible en la base; si el correo falla se reintenta, y al enviarse se borra', function (): void {
+    $this->school->person(email: 'ana@ejemplo.test');
+    $this->app->instance('mail.manager', new class
+    {
+        public function to(): never
+        {
+            throw new RuntimeException('Sin servidor de correo');
+        }
+    });
+    Mail::clearResolvedInstances();
+    $this->school->call('POST', '/password/forgot', ['email' => 'ana@ejemplo.test'])->assertStatus(202);
+
+    $event = School::db()->table('outbox_events')->where('tenant_id', $this->school->tenant)->sole();
+    expect($event->payload)->not->toContain('ana@ejemplo.test')->and($event->dispatched_at)->toBeNull()
+        ->and($event->last_error)->toBe('Sin servidor de correo')->and($event->attempts)->toBe(1);
+
+    // El reintento llega después, no enseguida
+    $this->app->forgetInstance('mail.manager');
+    Mail::clearResolvedInstances();
+    Mail::fake();
+    dispatch_sync(new DeliverOutbox);
+    Mail::assertNothingSent();
+    School::db()->table('outbox_events')->where('id', $event->id)->update(['available_at' => now()->subMinute()]);
+    dispatch_sync(new DeliverOutbox);
+
+    expect(School::linkSentTo('ana@ejemplo.test'))->not->toBeNull()
+        ->and(School::db()->table('outbox_events')->where('id', $event->id)->value('payload'))->toBe('{}');
+});
+
+it('cambiar la contraseña exige la actual y cierra las otras sesiones', function (): void {
+    $id = $this->school->person('TEACHER', 'docente@ejemplo.test');
+    $this->school->signIn('docente@ejemplo.test')->assertOk();
+    $elsewhere = session()->get('person');
+
+    $this->school->call('PUT', '/me/password', ['current' => 'no', 'password' => 'una-nueva-clave'])->assertJsonValidationErrorFor('current');
+    $this->school->call('PUT', '/me/password', ['current' => School::PASSWORD, 'password' => 'nueve-let'])->assertJsonValidationErrorFor('password');
+    $this->travel(1)->seconds();
+    $this->school->call('PUT', '/me/password', ['current' => School::PASSWORD, 'password' => 'una-nueva-clave'])->assertOk();
+    $this->school->call('GET', '/session')->assertJsonPath('data.id', $id);
+
+    session()->put('person', $elsewhere);
+    $this->school->call('GET', '/session')->assertExactJson(['data' => null]);
+});
+
+it('una clave temporal lleva a elegir contraseña y solo sirve a su dueño', function (): void {
+    $ana = $this->school->person(code: 'A-10');
+    $this->school->person(code: 'B-20');
+    School::db()->table('user_credentials')->where('tenant_id', $this->school->tenant)->update(['password_hash' => null]);
+    School::db()->table('users')->where('id', $ana)->update(['status' => 'INVITED']);
+    $key = app(TenantContext::class)->runForTenant($this->school->tenant, fn () => app(AccessTokens::class)->keys([$ana], AccessTokens::INVITATION)[$ana]);
+
+    $this->school->signIn('B-20', $key)->assertUnprocessable();
+    $this->school->call('POST', '/password', ['password' => 'mi-clave-nueva'])->assertStatus(410);
+    // Escrita a mano: en minúsculas y con espacio
+    $this->school->signIn('a-10', mb_strtolower(str_replace('-', ' ', $key)))->assertOk()->assertJsonPath('data.choose_password', true)->assertJsonPath('data.min_password', 8);
+    $this->school->call('GET', '/session')->assertExactJson(['data' => null]);
+    $this->school->call('POST', '/password', ['password' => 'mi-clave-nueva'])->assertOk();
+
+    expect($this->school->status($ana))->toBe('ACTIVE')->and($this->school->audit($ana))->toBe(['person.activated']);
+    $this->school->signIn('A-10', $key)->assertUnprocessable();
+    $this->school->signIn('A-10', 'mi-clave-nueva')->assertOk();
+});

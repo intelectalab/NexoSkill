@@ -6,13 +6,15 @@ import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { type Admin, api, type Institution, type InstitutionList } from './api';
 import { InstitutionForm } from './InstitutionForm';
+import { InviteForm } from './InviteForm';
 import { StatusForm } from './StatusForm';
 import { texts } from './texts';
 
 const t = texts.list;
 
 type Open =
-  { kind: 'form'; institution: Institution | null } | { kind: 'status'; institution: Institution };
+  | { kind: 'form'; institution: Institution | null }
+  | { kind: 'status' | 'invite'; institution: Institution };
 
 export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => void }) {
   const [query, setQuery] = useState('');
@@ -21,6 +23,7 @@ export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => 
   const [result, setResult] = useState<InstitutionList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -92,6 +95,9 @@ export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => 
           </Button>
         </div>
       )}
+      <p role="status" className={notice ? 'text-ok font-semibold' : 'sr-only'}>
+        {notice}
+      </p>
       <p role="status" className="text-muted">
         {result === null
           ? error === null && texts.loading
@@ -144,6 +150,13 @@ export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => 
                   </Button>
                   <Button
                     look="plain"
+                    aria-label={`${t.invite} en ${institution.name}`}
+                    onClick={() => setOpen({ kind: 'invite', institution })}
+                  >
+                    {t.invite}
+                  </Button>
+                  <Button
+                    look="plain"
                     aria-label={`${active ? t.suspend : t.reactivate} ${institution.name}`}
                     onClick={() => setOpen({ kind: 'status', institution })}
                   >
@@ -177,6 +190,16 @@ export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => 
           institution={open.institution}
           domain={location.hostname.replace(/^admin\./, '')}
           onSaved={saved}
+          onClose={close}
+        />
+      )}
+      {open?.kind === 'invite' && (
+        <InviteForm
+          institution={open.institution}
+          onSaved={(email) => {
+            setNotice(texts.invite.sent(email));
+            close();
+          }}
           onClose={close}
         />
       )}

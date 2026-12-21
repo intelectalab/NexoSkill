@@ -80,6 +80,12 @@ services:
       interval: 3s
       retries: 20
 
+  # Bandeja de prueba: ningún correo sale de tu máquina.
+  mail:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports: ['127.0.0.1:8125:8025']
+
   web:
     image: node:22-bookworm-slim
     restart: unless-stopped

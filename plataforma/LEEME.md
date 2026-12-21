@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**, y **S02, base de datos e instituciones**.
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**, y **S03, personas e ingreso**.
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -17,6 +17,7 @@ La primera vez descarga y prepara todo; las siguientes tardan segundos.
 | http://admin.nexoskill.localhost:5180 | Equipo de NexoSkill: crear, editar y suspender instituciones |
 | http://DIRECCION.nexoskill.localhost:5180 | El aula de cada institución, por ejemplo `colegio-san-martin` |
 | http://localhost:8180/horizon | Tareas en segundo plano, solo en desarrollo |
+| http://localhost:8125 | Correos de prueba: aquí llegan todos, ninguno sale de tu máquina |
 | `localhost:5440` | PostgreSQL, base `nexo`. Las claves locales están en `compose.yaml` |
 
 Las tareas en segundo plano tardan hasta un minuto en aparecer como activas; es normal.
@@ -31,6 +32,13 @@ docker compose exec app php artisan equipo:guardar correo@ejemplo.com --nombre="
 ```
 
 Al ingresar por primera vez vinculas una aplicación de autenticación en tu teléfono. Si cambias de teléfono, repite el comando con `--otro-telefono`.
+
+## Entrar a una institución
+1. En la administración, crea la institución y usa *Invitar administrador*.
+2. Abre su correo en http://localhost:8125 y elige la contraseña con el enlace.
+3. Desde esa cuenta agrega docentes y alumnos, uno por uno o con una lista de Excel.
+
+Quien no tiene correo ingresa con su código y una clave temporal que muestra la pantalla una sola vez. Un menor de 14 años no entra hasta que se registra la autorización de su apoderado.
 
 Apagar sin perder datos: `docker compose down`.
 
@@ -70,9 +78,19 @@ Si tu base es anterior a S02, ejecuta una vez:
 docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh
 ```
 
+## Correos y tareas en segundo plano
+Un correo se anota en `outbox_events` dentro de la misma transacción que lo causa (`Outbox::add`) y sale después. Si falla, se reintenta hasta 8 veces.
+
+Las tareas no leen los cambios de código solas. Después de tocar algo que corre en segundo plano:
+
+```powershell
+docker compose restart horizon programador
+```
+
 ## Dónde está cada cosa
 - `app/Modules/<Modulo>`: el servidor, por módulos. Uno usa a otro solo por `Application/Contracts` o `Domain/Events`; una prueba lo vigila.
 - `frontend/`: la interfaz en React.
 - `services/math-evaluator/`: corrige fórmulas. Solo se alcanza desde dentro.
 - `app/Shared/Tenancy`: de qué institución es cada petición.
+- `app/Modules/Identity`: ingreso, contraseñas, personas y carga por lista.
 - `docker/` y `compose.yaml`: el entorno de desarrollo. El de producción se hace en S14.

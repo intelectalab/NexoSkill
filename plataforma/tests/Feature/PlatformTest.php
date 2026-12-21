@@ -6,9 +6,11 @@ use App\Modules\Platform\Infrastructure\PlatformAdmin;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PragmaRX\Google2FA\Google2FA;
+use Tests\Support\School;
 use Tests\Support\World;
 
 const PLATFORM = 'http://admin.nexoskill.test/api/v1/platform';
@@ -213,4 +215,24 @@ it('el comando crea a alguien del equipo y exige una contraseña larga', functio
 
     $this->artisan('equipo:guardar', ['correo' => $email, '--nombre' => 'Rosa'])->expectsQuestion($ask, 'una-clave-larga')->expectsQuestion('Escríbela otra vez', 'una-clave-larga')->assertSuccessful();
     $this->postJson(PLATFORM.'/session', ['email' => $email, 'password' => 'una-clave-larga'])->assertOk();
+});
+
+it('invita al primer administrador, que entra solo a su institución', function (): void {
+    Mail::fake();
+    $school = new School($this);
+    $url = PLATFORM."/institutions/{$school->tenant}/administrators";
+    $rosa = ['first_name' => 'Rosa', 'last_name' => 'Díaz', 'email' => 'rosa@ejemplo.test'];
+
+    $this->postJson($url, $rosa)->assertUnauthorized();
+    $this->actingAs($admin = platformAdmin(), 'platform');
+    $this->postJson($url, [...$rosa, 'email' => 'x'])->assertJsonValidationErrorFor('email');
+    $this->postJson($url, $rosa)->assertNoContent();
+    // Repetirlo manda otro enlace, sin crear otra cuenta
+    $this->postJson($url, $rosa)->assertNoContent();
+    expect(School::db()->table('users')->where('tenant_id', $school->tenant)->count())->toBe(1)
+        ->and(School::db()->table('audit_events')->where('tenant_id', $school->tenant)->where('platform_admin_id', $admin->id)->count())->toBe(2);
+    $this->postJson(PLATFORM.'/institutions/'.Str::uuid().'/administrators', $rosa)->assertNotFound();
+
+    $school->call('POST', '/password', ['link' => School::linkSentTo('rosa@ejemplo.test'), 'password' => 'mi-clave-nueva'])->assertOk()->assertJsonPath('data.role', 'COORDINATOR');
+    $this->actingAs($admin, 'platform')->postJson($url, $rosa)->assertJsonValidationErrorFor('email');
 });

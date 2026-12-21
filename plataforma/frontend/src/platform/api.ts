@@ -56,6 +56,10 @@ export const api = {
     ),
   create: (input: InstitutionInput) => request('POST', base, { body: input }),
   update: (id: string, input: InstitutionInput) => request('PUT', `${base}/${id}`, { body: input }),
+  inviteAdministrator: (
+    id: string,
+    person: { first_name: string; last_name: string; email: string },
+  ) => request<undefined>('POST', `${base}/${id}/administrators`, { body: person }),
   changeStatus: (id: string, action: 'suspend' | 'reactivate', reason: string) =>
     request('POST', `${base}/${id}/${action}`, { body: { reason } }),
 };

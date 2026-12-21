@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity\Http;
+
+use App\Modules\Identity\Application\ImportStudents;
+use App\Modules\Identity\Application\People;
+use App\Modules\Identity\Application\PersonRules;
+use App\Modules\Identity\Domain\Guardian;
+use App\Modules\Identity\Domain\Role;
+use App\Modules\Identity\Infrastructure\PersonList;
+use App\Modules\Identity\Infrastructure\StudentSheet;
+use App\Modules\Identity\Infrastructure\UnreadableSheet;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use stdClass;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+
+/** Solo para el administrador de la institución. */
+final readonly class PeopleController
+{
+    public function __construct(private PersonList $list, private People $people) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $request->validate(['role' => ['required', Rule::enum(Role::class)], 'q' => ['nullable', 'string', 'max:100']]);
+        $page = $this->list->search(Role::from($request->string('role')->value()), $request->string('q')->squish()->value());
+
+        return new JsonResponse([
+            'data' => array_map(self::present(...), $page->items()),
+            'meta' => ['total' => $page->total(), 'page' => $page->currentPage(), 'pages' => $page->lastPage()],
+        ]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $request->validate(['role' => ['required', Rule::enum(Role::class)]]);
+        $role = Role::from($request->string('role')->value());
+        $person = PersonRules::toPerson(self::clean($request, $role));
+
+        ['ids' => [$id], 'keys' => $keys] = self::unique(fn (): array => $this->people->create([$person], $role));
+
+        return new JsonResponse(['data' => self::present($this->get($id)), 'key' => $keys[$id] ?? null], 201);
+    }
+
+    public function update(Request $request, string $person): JsonResponse
+    {
+        $role = Role::from($this->get($person)->base_role);
+        $data = self::clean($request, $role);
+        self::unique(fn () => $this->people->update($person, $role, $data));
+
+        return new JsonResponse(['data' => self::present($this->get($person))]);
+    }
+
+    public function suspend(Request $request, string $person): JsonResponse
+    {
+        // Así siempre queda al menos un administrador: quien hace la petición
+        if ($person === Authenticate::person($request)->id) {
+            return new JsonResponse(['code' => 'OWN_ACCOUNT', 'message' => 'No puedes suspender tu propia cuenta.'], 422);
+        }
+
+        $this->get($person);
+        $this->people->suspend($person);
+
+        return new JsonResponse(['data' => self::present($this->get($person))]);
+    }
+
+    public function reactivate(string $person): JsonResponse
+    {
+        $this->get($person);
+        $this->people->reactivate($person);
+
+        return new JsonResponse(['data' => self::present($this->get($person))]);
+    }
+
+    public function renewAccess(string $person): JsonResponse
+    {
+        $row = $this->get($person);
+
+        if ($row->status === 'SUSPENDED') {
+            return new JsonResponse(['code' => 'ACCOUNT_SUSPENDED', 'message' => 'Reactiva la cuenta primero.'], 422);
+        }
+
+        if ($row->needs_authorization) {
+            return new JsonResponse(['code' => 'NEEDS_AUTHORIZATION', 'message' => 'Registra primero la autorización de su apoderado.'], 422);
+        }
+
+        return new JsonResponse(['key' => $this->people->renewAccess($person)]);
+    }
+
+    public function authorizeMinor(Request $request, string $person): JsonResponse
+    {
+        abort_unless($this->get($person)->base_role === Role::Student->value, 404);
+
+        $request->merge(['guardian_relationship' => mb_strtoupper($request->string('guardian_relationship')->value())]);
+        $request->validate([
+            'guardian_name' => ['required', 'string', 'max:120'],
+            'guardian_relationship' => ['required', Rule::in(Guardian::RELATIONSHIPS)],
+            'guardian_document' => ['required', 'string', 'regex:/^[A-Za-z0-9-]{6,20}$/D'],
+            'signed' => ['accepted'],
+        ], [
+            'guardian_name.*' => 'Escribe el nombre del apoderado.',
+            'guardian_relationship.*' => 'Elige el parentesco.',
+            'guardian_document.*' => 'Escribe el documento, de 6 a 20 letras o números.',
+            'signed.*' => 'Confirma que tienes la autorización firmada.',
+        ]);
+
+        $this->people->registerAuthorization($person, new Guardian(
+            $request->string('guardian_name')->squish()->value(),
+            $request->string('guardian_relationship')->value(),
+            $request->string('guardian_document')->value(),
+        ));
+
+        return new JsonResponse(['data' => self::present($this->get($person))]);
+    }
+
+    public function withdrawAuthorization(string $person): JsonResponse
+    {
+        $this->get($person);
+        $this->people->withdrawAuthorization($person);
+
+        return new JsonResponse(['data' => self::present($this->get($person))]);
+    }
+
+    public function import(Request $request, ImportStudents $import): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'max:2048', 'extensions:xlsx,csv'],
+            'signed' => ['accepted'],
+        ], ['file.*' => 'Sube un archivo de Excel (.xlsx) o CSV, de hasta 2 MB.', 'signed.*' => 'Confirma que tienes las autorizaciones firmadas.']);
+        $file = $request->file('file');
+        assert($file instanceof UploadedFile);
+
+        try {
+            return new JsonResponse(['data' => $import($file->getPathname(), mb_strtolower($file->getClientOriginalExtension()))]);
+        } catch (UnreadableSheet $e) {
+            throw ValidationException::withMessages(['file' => $e->getMessage()]);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['file' => 'Alguien agregó a uno de estos alumnos al mismo tiempo. Sube la lista otra vez.']);
+        }
+    }
+
+    public function template(StudentSheet $sheet): BinaryFileResponse
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'plantilla');
+        $sheet->template($path);
+
+        return response()->download($path, 'plantilla-alumnos.xlsx')->deleteFileAfterSend();
+    }
+
+    /** Una persona de otra institución no existe aquí: la base no la muestra. */
+    private function get(string $id): stdClass
+    {
+        return $this->list->find($id) ?? abort(404);
+    }
+
+    /** @return array<string, string|null> */
+    private static function clean(Request $request, Role $role): array
+    {
+        [$clean, $errors] = PersonRules::check($request->all(), $role);
+
+        return $errors === [] ? $clean : throw ValidationException::withMessages($errors);
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $save
+     * @return T
+     */
+    private static function unique(callable $save): mixed
+    {
+        try {
+            return $save();
+        } catch (UniqueConstraintViolationException $e) {
+            throw ValidationException::withMessages(str_contains($e->getMessage(), 'student_code')
+                ? ['code' => 'Ese código ya lo usa otra persona de la institución.']
+                : ['email' => 'Ese correo ya lo usa otra persona de la institución.']);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private static function present(stdClass $row): array
+    {
+        return [
+            'id' => $row->id, 'first_name' => $row->first_name, 'last_name' => $row->last_name, 'email' => $row->email,
+            'code' => $row->student_code, 'birth_date' => $row->birth_date, 'role' => $row->base_role, 'status' => $row->status,
+            'needs_authorization' => $row->needs_authorization, 'last_login_at' => $row->last_login_at,
+            'guardian' => $row->guardian_name === null ? null : ['name' => $row->guardian_name, 'relationship' => $row->guardian_relationship, 'document' => $row->guardian_document],
+        ];
+    }
+}

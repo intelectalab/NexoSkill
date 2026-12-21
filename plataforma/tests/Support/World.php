@@ -38,7 +38,7 @@ final class World
         }
 
         $this->add('guardian_links', null, ['guardian_user_id' => $this->id['madre'], 'student_user_id' => $this->id['ana'], 'relationship' => 'MADRE', 'verified_at' => now()]);
-        $this->add('consents', null, ['subject_user_id' => $this->id['ana'], 'granted_by_user_id' => $this->id['madre'], 'purpose' => 'MINOR_PROCESSING', 'document_version' => '1', 'verification_method' => 'INSTITUTION_SIGNED']);
+        $this->add('consents', null, ['subject_user_id' => $this->id['ana'], 'granted_by_user_id' => $this->id['admin'], 'guardian_name' => 'Madre', 'guardian_relationship' => 'MADRE', 'guardian_document' => '1', 'purpose' => 'MINOR_PROCESSING', 'document_version' => '1', 'verification_method' => 'INSTITUTION_SIGNED']);
         $this->add('audit_events', null, ['actor_user_id' => $this->id['admin'], 'action' => 'x']);
         $this->add('outbox_events', null, ['topic' => 'mail.x', 'dedupe_key' => 'igual-en-todas', 'payload' => '{}']);
         $this->add('files', 'archivo', ['purpose' => 'exam_work', 'disk' => 's3', 'path' => 'x', 'original_name' => 'x.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 9, 'checksum' => str_repeat('0', 64), 'uploaded_by' => $this->id['ana']]);

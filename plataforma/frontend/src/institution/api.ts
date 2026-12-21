@@ -1,0 +1,117 @@
+import { request } from '../http';
+
+export type Role = 'STUDENT' | 'TEACHER' | 'COORDINATOR';
+
+export interface Institution {
+  name: string;
+  brand_color: string;
+}
+
+/** Quien ingresó. */
+export interface Me {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  role: Role;
+  min_password: number;
+}
+
+/** Quien demostró que la cuenta es suya, pero todavía no tiene contraseña. */
+export interface Welcome {
+  first_name: string;
+  min_password: number;
+}
+
+export interface Person {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  code: string | null;
+  birth_date: string | null;
+  role: Role;
+  status: 'INVITED' | 'ACTIVE' | 'SUSPENDED';
+  needs_authorization: boolean;
+  guardian: { name: string; relationship: string; document: string } | null;
+}
+
+export interface PersonInput {
+  first_name: string;
+  last_name: string;
+  email: string;
+  code: string;
+  birth_date: string;
+}
+
+export interface GuardianInput {
+  guardian_name: string;
+  guardian_relationship: string;
+  guardian_document: string;
+  signed: boolean;
+}
+
+export interface PersonPage {
+  data: Person[];
+  meta: { total: number; page: number; pages: number };
+}
+
+export interface AccessKey {
+  name: string;
+  code: string | null;
+  key: string;
+}
+
+export interface ImportResult {
+  created: number;
+  errors: { row: number; name: string; message: string }[];
+  keys: AccessKey[];
+}
+
+type Data<T> = { data: T };
+const data = <T>({ data: value }: Data<T>) => value;
+
+export const api = {
+  institution: (signal: AbortSignal) =>
+    request<Data<Institution>>('GET', '/institution', { signal }).then(data),
+  me: () => request<Data<Me | null>>('GET', '/session').then(data),
+  signIn: (identifier: string, password: string) =>
+    request<Data<Me | (Welcome & { choose_password: true })>>('POST', '/session', {
+      body: { identifier, password },
+    }).then(data),
+  signOut: () => request<undefined>('DELETE', '/session'),
+  forgot: (email: string) => request<undefined>('POST', '/password/forgot', { body: { email } }),
+  checkLink: (link: string) =>
+    request<Data<Welcome>>('POST', '/password/link', { body: { link } }).then(data),
+  choosePassword: (password: string, link: string | null) =>
+    request<Data<Me>>('POST', '/password', {
+      body: link === null ? { password } : { password, link },
+    }).then(data),
+  changePassword: (current: string, password: string) =>
+    request<Data<Me>>('PUT', '/me/password', { body: { current, password } }).then(data),
+
+  people: (role: Role, q: string, page: number, signal: AbortSignal) =>
+    request<PersonPage>(
+      'GET',
+      `/people?${new URLSearchParams({ role, q, page: String(page) }).toString()}`,
+      { signal },
+    ),
+  create: (role: Role, input: PersonInput) =>
+    request<{ data: Person; key: string | null }>('POST', '/people', { body: { role, ...input } }),
+  update: (id: string, input: PersonInput) =>
+    request<Data<Person>>('PUT', `/people/${id}`, { body: input }).then(data),
+  changeStatus: (id: string, action: 'suspend' | 'reactivate') =>
+    request<Data<Person>>('POST', `/people/${id}/${action}`).then(data),
+  renewAccess: (id: string) =>
+    request<{ key: string | null }>('POST', `/people/${id}/access`).then(({ key }) => key),
+  authorize: (id: string, input: GuardianInput) =>
+    request<Data<Person>>('PUT', `/people/${id}/authorization`, { body: input }).then(data),
+  withdrawAuthorization: (id: string) =>
+    request<Data<Person>>('DELETE', `/people/${id}/authorization`).then(data),
+  importStudents: (file: File, signed: boolean) => {
+    const body = new FormData();
+    body.set('file', file);
+    if (signed) body.set('signed', '1');
+    return request<Data<ImportResult>>('POST', '/people/import', { body }).then(data);
+  },
+};

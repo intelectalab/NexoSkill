@@ -6,11 +6,11 @@ namespace App\Modules\Platform\Http;
 
 use App\Modules\Platform\Application\TwoFactor;
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
+use App\Shared\Security\Passwords;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
@@ -22,9 +22,6 @@ final readonly class SessionController
     private const int PENDING_SECONDS = 600;
 
     private const int ATTEMPTS = 5;
-
-    /** De una contraseña al azar que nadie conoce, con el mismo costo que las reales. */
-    private const string DECOY_HASH = '$argon2id$v=19$m=65536,t=4,p=1$V1VOYU9SVEdib0ZtNndBLw$irmdwDMPmJ5PMFld3UnRooN/gQEe4T3IbjSSlR+8MzA';
 
     public function __construct(private TwoFactor $twoFactor) {}
 
@@ -43,8 +40,7 @@ final readonly class SessionController
         $this->limit('platform-login:'.hash('sha256', $email.'|'.$request->ip()), 'email');
 
         $admin = PlatformAdmin::query()->where('email', $email)->first();
-        // Se compara siempre contra un hash: responder más rápido delataría qué correos existen.
-        $valid = Hash::check($request->string('password')->value(), $admin->password_hash ?? self::DECOY_HASH);
+        $valid = Passwords::matches($request->string('password')->value(), $admin?->password_hash);
 
         if ($admin === null || ! $valid || ! $admin->isActive()) {
             throw ValidationException::withMessages(['email' => 'El correo o la contraseña no son correctos.']);

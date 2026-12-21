@@ -38,6 +38,12 @@ final class TenantContext
         return $this->tenantId;
     }
 
+    /** Quien está haciendo la petición. */
+    public function userId(): ?string
+    {
+        return $this->userId;
+    }
+
     /** Cambiar de institución siempre olvida a la persona anterior. */
     public function setTenant(string $tenantId): void
     {

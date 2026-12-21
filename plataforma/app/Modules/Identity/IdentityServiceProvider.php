@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity;
+
+use App\Modules\Identity\Application\AccessMail;
+use App\Modules\Identity\Application\Contracts\AdministratorInviter;
+use App\Modules\Identity\Application\InviteAdministrator;
+use App\Modules\Identity\Http\Authenticate;
+use App\Modules\Identity\Http\InstitutionSession;
+use App\Modules\Identity\Http\PeopleController;
+use App\Modules\Identity\Http\SessionController;
+use App\Shared\Outbox\DeliverOutbox;
+use App\Shared\Outbox\OutboxHandler;
+use App\Shared\Tenancy\ResolveInstitution;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ServiceProvider;
+
+final class IdentityServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(AdministratorInviter::class, InviteAdministrator::class);
+        $this->app->tag(AccessMail::class, OutboxHandler::TAG);
+
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $schedule->job(new DeliverOutbox)->everyMinute();
+        });
+    }
+
+    public function boot(): void
+    {
+        $this->app->make(Kernel::class)->prependToMiddlewarePriority(InstitutionSession::class);
+
+        Route::prefix('api/v1')->middleware(['throttle:600,1', ResolveInstitution::class, InstitutionSession::class, 'web'])->group(function (): void {
+            Route::get('session', [SessionController::class, 'show']);
+            Route::post('session', [SessionController::class, 'store']);
+            Route::delete('session', [SessionController::class, 'destroy']);
+            Route::post('password/forgot', [SessionController::class, 'forgot']);
+            Route::post('password/link', [SessionController::class, 'checkLink']);
+            Route::post('password', [SessionController::class, 'choosePassword']);
+
+            Route::middleware(Authenticate::class)->put('me/password', [SessionController::class, 'changePassword']);
+
+            Route::middleware(Authenticate::class.':COORDINATOR')->prefix('people')->group(function (): void {
+                Route::get('/', [PeopleController::class, 'index']);
+                Route::post('/', [PeopleController::class, 'store']);
+                Route::post('import', [PeopleController::class, 'import']);
+                Route::get('import/template', [PeopleController::class, 'template']);
+
+                Route::prefix('{person}')->whereUuid('person')->group(function (): void {
+                    Route::put('/', [PeopleController::class, 'update']);
+                    Route::post('suspend', [PeopleController::class, 'suspend']);
+                    Route::post('reactivate', [PeopleController::class, 'reactivate']);
+                    Route::post('access', [PeopleController::class, 'renewAccess']);
+                    Route::put('authorization', [PeopleController::class, 'authorizeMinor']);
+                    Route::delete('authorization', [PeopleController::class, 'withdrawAuthorization']);
+                });
+            });
+        });
+    }
+}
