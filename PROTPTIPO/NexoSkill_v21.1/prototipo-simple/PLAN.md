@@ -1,0 +1,125 @@
+# NexoSkill · Plan de trabajo de la versión simple
+
+Son 14 paquetes, de `S01` a `S14`. Reemplazan a los 54 de `../docs/05_Plan_de_Trabajo_Unico.md`, que queda como referencia de detalle: la columna **Detalle** dice qué paquetes `P##` consultar, y de ellos solo vale lo que entra en `ALCANCE.md`.
+
+Los paquetes ordenan el trabajo; no son versiones recortadas.
+
+## Orden
+
+```text
+S01 → S02 → S03 ─┬→ S05 ─┬→ S10 ──→ S13 → S14
+      S01 → S04 ─┘       ├→ S11
+                         └→ S12
+      S03 → S06 ─┬→ S07  S08  S09
+                 └→ S10  S11  S12
+```
+
+S07, S08 y S09 pueden ir a la vez. S10, S11 y S12 necesitan S05 y S06. S14 cierra todo.
+
+| N.º | Paquete | Detalle |
+|---|---|---|
+| S01 | Proyecto nuevo | P01 |
+| S02 | Base de datos e instituciones | P02, P35 en parte |
+| S03 | Personas e ingreso | P03 |
+| S04 | Aspecto y navegación | P39, P21, P34 en parte |
+| S05 | Cursos, contenido y matrículas | P48, P29, P38 en parte |
+| S06 | Motor, banco y 9 tipos básicos | P05, P06, P08 en parte |
+| S07 | 12 tipos: lectura, idiomas y juegos | P06, P08 |
+| S08 | 9 tipos: explorar y decidir | P06, P08, P41 en parte |
+| S09 | 10 tipos: matemática y ciencias | P06, P07, P08 |
+| S10 | Cuestionarios, tareas y notas | P10, P23, P49 en parte |
+| S11 | Practicar y Mi ruta | P11, P38, P42 en parte |
+| S12 | Participar, video y clases en vivo | P31, P38, P24 en parte |
+| S13 | Certificados, calendario, asistencia y paneles | P52, P32 en parte |
+| S14 | Salida a producción | P22 |
+
+## Terminado significa
+1. Cada punto de **Acepta** tiene su prueba automática, y pasa.
+2. La guardia y las pruebas de aislamiento pasan: una institución nunca ve datos de otra, ni un alumno los de otro.
+3. Se usa a 360 px y con teclado.
+4. Tiene estados vacío, cargando, error y sin permiso.
+
+## Paquetes
+
+### S01 · Proyecto nuevo
+Laravel, React, PostgreSQL, Redis y el servicio de matemática, con Docker para desarrollo y pruebas automáticas al subir cambios.
+- **Acepta:** un comando levanta todo en una máquina limpia; una pantalla comprueba base, Redis, colas y servicio de matemática.
+
+### S02 · Base de datos e instituciones
+Separación por institución desde el primer día. Cada una tiene su dirección, su nombre, su logo y su color. NexoSkill las crea, suspende y reactiva desde una pantalla mínima, solo para el equipo de NexoSkill y separada de las aulas. El administrador de una institución solo ve la suya.
+
+Primera tarea: sacar de `../database/sql/` **solo las tablas que usa este alcance**. Hoy ese esquema tiene 222, muchas de ventas, IA, Moodle y modo infantil. Hay que comprobar que el recorte se sostiene solo, con su guardia y sus pruebas.
+- **Acepta:** el esquema recortado se crea sobre una base vacía; dos instituciones de prueba no se ven entre sí por ninguna ruta; suspender una no afecta a la otra; la aplicación no arranca con un rol privilegiado.
+- **Tablas:** `tenants` `tenant_settings` `tenant_domains` `platform_admins` `outbox_events` `audit_events`
+
+### S03 · Personas e ingreso
+Alumno, docente y administrador. Ingreso con correo o con código, recuperación de contraseña, invitaciones y carga de alumnos por lista. La autorización del apoderado de un menor de 14 la registra el administrador; no hay portal de familias.
+- **Acepta:** varios intentos fallidos bloquean por un tiempo; recuperar la contraseña responde igual exista o no el correo; un docente no se da otro rol; un menor de 14 sin autorización no activa su cuenta; una lista con filas dañadas carga las demás y dice cuáles fallaron.
+- **Tablas:** `users` `user_credentials` `auth_tokens` `roles` `permissions` `role_permissions` `user_roles` `learner_profiles` `guardian_links` `consents`
+
+### S04 · Aspecto y navegación
+Los componentes del prototipo simple, claro y oscuro, los menús cortos por rol y la pantalla *Apariencia*. Colores y espacios salen de variables, para que cada institución use su marca sin tocar código.
+- **Acepta:** los tres menús coinciden con `ALCANCE.md`; con 10 colores de marca distintos el texto se sigue leyendo (4.5 a 1); sin desborde a 360 px.
+
+### S05 · Cursos, contenido y matrículas
+Curso por secciones con texto, archivo, audio, enlace, página, carpeta y libro. Borrador y versión publicada, condiciones para abrir un elemento, avance, docentes del curso, secciones de alumnos y matrícula por persona, por lista o por sección.
+- **Acepta:** el alumno solo recibe lo publicado; matricular dos veces no duplica; el enlace de un archivo vence y no sirve a otra persona; un archivo infectado no se entrega; un docente solo edita sus cursos.
+- **Tablas:** `files` `courses` `course_teachers` `course_sections` `course_resources` `course_activities` `groups` `group_members` `enrollments` `course_item_rules` `course_item_prerequisites` `resource_files` `book_pages` `book_reading`
+- **Por diseñar:** versión publicada del curso y avance de la matrícula
+
+### S06 · Motor, banco y 9 tipos básicos
+Lo que comparten todas las actividades: guardar la pregunta, esconder la respuesta, corregir en el servidor, mostrar pista y explicación. Banco general y banco del curso, con versiones. Formularios y vista del alumno de los 9 tipos de *Para cualquier curso*.
+- **Acepta:** cada tipo tiene casos correcto, parcial, incorrecto, vacío y manipulado; la respuesta correcta nunca llega al navegador antes de tiempo; editar una pregunta publicada no cambia notas anteriores; un docente crea y publica cada tipo sin ayuda.
+- **Tablas:** `question_banks` `question_kinds` `questions` `question_versions` `question_version_secrets` `skills` `skill_prerequisites` `course_bank_questions`
+
+### S07 · 12 tipos: lectura, idiomas y juegos
+Los 5 de *Lectura e idiomas* y los 7 de *Juegos*, cada uno con su formulario. *Hablar* no usa IA: el alumno se graba y lo califica el docente.
+- **Acepta:** lo mismo que S06 por cada tipo; los juegos se resuelven también con teclado y toque; una grabación solo la oyen su autor y sus docentes.
+
+### S08 · 9 tipos: explorar y decidir
+Los de *Explorar y decidir*, con su formulario. Los que usan imagen guardan fuente y licencia.
+- **Acepta:** lo mismo que S06 por cada tipo; un docente arma «partes del corazón» con 6 puntos en menos de 10 minutos; no se publica una imagen sin fuente y licencia.
+- **Tablas:** `file_annotations`
+- **Por diseñar:** biblioteca de imágenes con su licencia
+
+### S09 · 10 tipos: matemática y ciencias
+Los de *Matemática y ciencias*, con su formulario, editor de fórmulas y variantes por alumno.
+- **Acepta:** pasan los casos de `math_evaluator.py` y `circuit_solver.py`; la misma semilla da la misma variante; si el servicio de matemática se cae, no se pierde el intento ni se marca incorrecto.
+
+### S10 · Cuestionarios, tareas y notas
+Cuestionario con tiempo, intentos y orden al azar; tarea con archivos y plazo; *Por calificar*; calificaciones con pesos y escala por institución.
+- **Acepta:** el tiempo lo controla el servidor; recargar retoma el intento; 20 cierres a la vez dan un solo resultado; la nota coincide con `CourseGrade.php`; cambiar una nota exige motivo y guarda la anterior.
+- **Tablas:** `assessments` `assessment_items` `assessment_assignments` `submissions` `submission_items` `submission_answers` `manual_reviews` `grade_overrides` `tasks` `task_submissions` `task_submission_files` `grade_scales` `grade_groups` `gradebook_overrides`
+
+### S11 · Practicar y Mi ruta
+Práctica por tema en 5 niveles, segunda oportunidad con pista, errores por repasar y *Mi ruta* como camino visual.
+- **Acepta:** *Mi ruta* y *Practicar* salen de la misma consulta y muestran lo mismo; al primer fallo llega la pista y no la respuesta; con 40 temas sigue siendo cómodo.
+- **Tablas:** `student_learning_paths` `student_path_items` `skill_mastery` `error_notebook_entries` `daily_activity`
+
+### S12 · Participar, video y clases en vivo
+Foro, muro, elección, encuesta y glosario; video con preguntas; clase en vivo por enlace externo.
+- **Acepta:** solo participan los matriculados; un voto por persona aunque se repita la petición; la respuesta de una pausa del video no llega al navegador; quien no está matriculado no recibe el enlace de la clase.
+- **Tablas:** `forum_topics` `forum_posts` `forum_likes` `wall_posts` `wall_likes` `post_files` `choice_options` `choice_votes` `glossary_entries` `video_lessons` `video_checkpoints` `video_progress` `video_checkpoint_answers` `class_sessions` `class_session_joins`
+- **Por diseñar:** encuestas
+
+### S13 · Certificados, calendario, asistencia y paneles
+Certificado con código y página de verificación; calendario; asistencia por curso; anuncios y avisos dentro de la plataforma y por correo; inicio de cada rol; *Avance y riesgo*.
+- **Acepta:** un curso terminado da un solo certificado; uno anulado dice que está anulado; una cifra y la lista que la explica coinciden; un docente solo ve a sus alumnos.
+- **Tablas:** `calendar_events` `announcements` `notifications` `notification_preferences`
+- **Por diseñar:** certificados y asistencia
+
+### S14 · Salida a producción
+Servidor, dominio, correo saliente, respaldos, monitoreo, prueba de carga, revisión de seguridad, contenido inicial y textos legales.
+- **Acepta:** se restaura un respaldo completo; 300 alumnos a la vez sin errores; sin fallos de seguridad graves abiertos; términos y privacidad publicados.
+
+## Lo que no hace programación
+- **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.
+- **Cuentas y dominio:** servidor, dominio con acceso a su DNS y correo saliente.
+- **Textos legales:** términos, privacidad y autorización de menores, revisados por un abogado.
+
+## Lo que asumí
+- **Cobro a las instituciones:** se arregla fuera de la plataforma. Suspender y reactivar es manual.
+- **Dirección:** cada institución usa un subdominio de NexoSkill. El dominio propio queda fuera por ahora.
+- **Una persona en dos instituciones** tiene una cuenta en cada una.
+
+Todavía no hay una estimación de tiempo ni de costo. Conviene hacerla al terminar S06, cuando se sepa cuánto toma cada tipo de actividad.

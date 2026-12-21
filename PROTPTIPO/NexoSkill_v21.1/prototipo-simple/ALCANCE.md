@@ -1,6 +1,6 @@
 # NexoSkill · Alcance de la versión simple
 
-**La idea:** una plataforma para aprender de forma visual. Cursos detallados, muchas maneras de practicar y un camino que muestra el avance. Más simple que un sistema de gestión: no vende, no factura y no administra una institución.
+**La idea:** una plataforma para aprender de forma visual. Cursos detallados, muchas maneras de practicar y un camino que muestra el avance. Más simple que un sistema de gestión: no vende, no factura y no lleva la administración de una institución.
 
 Aprobado el 21/12/2026. **Manda sobre el resto del kit** en qué se construye. El kit queda como referencia de cómo hacerlo.
 
@@ -40,7 +40,11 @@ El docente ya tiene formulario para una parte. En el producto, todo tipo que se 
 
 Nada de esto se borra: sigue en `../prototipo/` y en `../docs/`.
 
+## Decidido
+- **Varias instituciones** (21/12/2026). Cada una con sus alumnos, cursos, colores y dirección, separados de las demás. NexoSkill las crea y suspende desde una pantalla mínima propia.
+
+El orden de trabajo está en [PLAN.md](PLAN.md).
+
 ## Por decidir
-1. **¿Una sola institución o varias?** Es lo que más cambia el trabajo.
-2. **¿Se cobra dentro de la plataforma?** Aquí se asume que no.
-3. **¿Qué materias van primero?** Definen qué contenido de ejemplo y qué tipos se pulen antes.
+1. **¿Se cobra dentro de la plataforma?** Aquí se asume que no.
+2. **¿Qué materias van primero?** Definen qué contenido de ejemplo y qué tipos se pulen antes.

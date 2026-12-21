@@ -1,5 +1,7 @@
 # NexoSkill · Plan de Trabajo Único
 
+> **Plan en vigor: `prototipo-simple/PLAN.md`** (21/12/2026), con 14 paquetes `S01`–`S14`. Este documento queda como detalle de consulta.
+
 **Una sola entrega con todo el alcance. No hay fases, MVP ni versión reducida.**
 
 Los paquetes `P01`–`P54` no son etapas de lanzamiento. Indican qué depende de qué, para que varias personas avancen a la vez sin bloquearse. El producto sale cuando todos están terminados.
