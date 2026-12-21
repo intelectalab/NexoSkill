@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+  <question type="category"><category><text>$course$/Geometría plana</text></category></question>
+  <question type="multichoice">
+    <name><text>Área del triángulo</text></name>
+    <questiontext format="html"><text><![CDATA[<p>Base 10 cm y altura 6 cm. ¿Cuál es el área?</p>]]></text></questiontext>
+    <generalfeedback format="html"><text><![CDATA[<p>Área = (10 × 6) / 2 = 30 cm².</p>]]></text></generalfeedback>
+    <defaultgrade>1</defaultgrade><penalty>0.3333333</penalty><single>true</single><shuffleanswers>true</shuffleanswers>
+    <answer fraction="0" format="html"><text>60 cm²</text><feedback format="html"><text>Faltó dividir entre 2.</text></feedback></answer>
+    <answer fraction="100" format="html"><text>30 cm²</text><feedback format="html"><text></text></feedback></answer>
+    <answer fraction="0" format="html"><text>16 cm²</text><feedback format="html"><text>Sumaste base y altura.</text></feedback></answer>
+  </question>
+  <question type="truefalse">
+    <name><text>Aorta</text></name>
+    <questiontext format="html"><text>El ventrículo izquierdo impulsa la sangre hacia la aorta.</text></questiontext>
+    <answer fraction="100"><text>true</text></answer><answer fraction="0"><text>false</text></answer>
+  </question>
+  <question type="numerical">
+    <name><text>Distancia en MRU</text></name>
+    <questiontext format="html"><text>Un móvil va a 24 m/s durante 5 s. ¿Cuántos metros recorre?</text></questiontext>
+    <answer fraction="100"><text>120</text><tolerance>0.01</tolerance></answer>
+  </question>
+</quiz>

@@ -1,0 +1,8 @@
+tipo,tema,nivel,enunciado,opcion_a,opcion_b,opcion_c,opcion_d,correcta,feedback_a,feedback_b,feedback_c,feedback_d,pista,explicacion,imagen,variables,formula,tolerancia
+single,Geometría plana,2,"Un triángulo tiene base 10 cm y altura 6 cm. ¿Cuál es su área?",60 cm²,30 cm²,16 cm²,32 cm²,B,"Multiplicaste base por altura, pero faltó dividir entre 2.",,"Sumaste base y altura; el área necesita un producto.","Ese es el perímetro de un rectángulo de 10 × 6.","Recuerda la mitad del rectángulo.","Área = (10 × 6) / 2 = 30 cm².",,,,
+multi,Números primos,1,"Marca todos los números primos.",2,9,11,15,"A,C",,"9 = 3 × 3.",,"15 = 3 × 5.","Un primo solo se divide entre 1 y sí mismo.","2 y 11 son primos.",,,,
+tf,Anatomía cardíaca,1,"El ventrículo izquierdo impulsa la sangre hacia la aorta.",,,,,V,,,,,"Piensa en la circulación mayor.","El ventrículo izquierdo expulsa sangre oxigenada a la aorta.",,,,
+drag_words,Anatomía cardíaca,1,"El corazón tiene [cuatro] cavidades: dos aurículas y dos [ventrículos].",arterias,tres,,,,,,,,"Son las cavidades inferiores.","Dos aurículas y dos ventrículos.",,,,
+order,Ecuaciones lineales,2,"Ordena los pasos para resolver 3x + 4 = 19.","Restar 4 a ambos lados","Obtener 3x = 15","Dividir ambos lados entre 3","Obtener x = 5",,,,,,"Primero aísla el término con x.","3x = 15, luego x = 5.",,,,
+match,Unidades,1,"Relaciona la magnitud con su unidad del SI.",Fuerza => newton,Energía => joule,Potencia => watt,,,,,,,,"Fuerza: N. Energía: J. Potencia: W.",,,,
+parametric_num,Porcentajes,2,"Calcula el {a}% de {b}.",,,,,,,,,,"Halla primero el 10%.","({a} / 100) × {b} = {ans}",,a=10|20|25;b=100..400/50,a*b/100,0.01
