@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
+import { applyBrand } from '../theme/brand';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { api, type Institution, type Me, type Welcome } from './api';
@@ -46,6 +47,7 @@ export function InstitutionPage() {
       ]);
       if (controller.signal.aborted) return;
       document.title = institution.name;
+      applyBrand(institution.brand_color);
       if (link !== null) setView({ kind: 'link', link });
       else if (me) setView({ kind: 'home', me });
       setState({ kind: 'ready', institution });
@@ -59,7 +61,8 @@ export function InstitutionPage() {
 
   // El enlace ya se usó o no sirve: que no quede en la dirección ni en el historial.
   const go = useCallback((next: View) => {
-    if (location.pathname !== '/') history.replaceState(null, '', '/');
+    if (location.pathname === '/activar' || location.pathname === '/restablecer')
+      history.replaceState(null, '', '/');
     setView(next);
   }, []);
   const toSignIn = useCallback(() => go({ kind: 'sign-in' }), [go]);
@@ -96,7 +99,17 @@ export function InstitutionPage() {
 
   switch (view.kind) {
     case 'home':
-      return <Home institution={institution} me={view.me} onLeave={toSignIn} />;
+      return (
+        <Home
+          institution={institution}
+          me={view.me}
+          onLeave={toSignIn}
+          onBrand={(brand_color) => {
+            applyBrand(brand_color);
+            setState({ kind: 'ready', institution: { ...institution, brand_color } });
+          }}
+        />
+      );
     case 'link':
       return (
         <ChooseWithLink

@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**, y **S03, personas e ingreso**.
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**, **S03, personas e ingreso**, y **S04, aspecto y navegación**.
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -81,6 +81,8 @@ docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh
 ## Correos y tareas en segundo plano
 Un correo se anota en `outbox_events` dentro de la misma transacción que lo causa (`Outbox::add`) y sale después. Si falla, se reintenta hasta 8 veces.
 
+Si agregas una dependencia de la interfaz, `docker compose restart web` la instala.
+
 Las tareas no leen los cambios de código solas. Después de tocar algo que corre en segundo plano:
 
 ```powershell
@@ -89,7 +91,7 @@ docker compose restart horizon programador
 
 ## Dónde está cada cosa
 - `app/Modules/<Modulo>`: el servidor, por módulos. Uno usa a otro solo por `Application/Contracts` o `Domain/Events`; una prueba lo vigila.
-- `frontend/`: la interfaz en React.
+- `frontend/`: la interfaz en React. Los colores salen de `src/index.css` y `src/theme`; el de cada institución se ajusta solo para que se lea. Los menús de cada rol están en `src/institution/menus.ts`, y una prueba los compara con `ALCANCE.md`.
 - `services/math-evaluator/`: corrige fórmulas. Solo se alcanza desde dentro.
 - `app/Shared/Tenancy`: de qué institución es cada petición.
 - `app/Modules/Identity`: ingreso, contraseñas, personas y carga por lista.

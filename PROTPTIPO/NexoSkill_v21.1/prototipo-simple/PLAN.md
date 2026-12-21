@@ -58,7 +58,7 @@ Separación por institución desde el primer día. Cada una tiene su dirección,
 - **Tablas:** `users` `user_credentials` `auth_tokens` `roles` `permissions` `role_permissions` `user_roles` `learner_profiles` `guardian_links` `consents`
 
 ### S04 · Aspecto y navegación
-Los componentes del prototipo simple, claro y oscuro, los menús cortos por rol y la pantalla *Apariencia*. Colores y espacios salen de variables, para que cada institución use su marca sin tocar código.
+**Hecho el 21/12/2026.** Las opciones del menú que aún no existen muestran «estará lista pronto». El tema claro u oscuro se elige en cada equipo. Los componentes del prototipo simple, claro y oscuro, los menús cortos por rol y la pantalla *Apariencia*. Colores y espacios salen de variables, para que cada institución use su marca sin tocar código.
 - **Acepta:** los tres menús coinciden con `ALCANCE.md`; con 10 colores de marca distintos el texto se sigue leyendo (4.5 a 1); sin desborde a 360 px.
 
 ### S05 · Cursos, contenido y matrículas

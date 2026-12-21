@@ -1,64 +1,89 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { Button } from '../ui/Button';
-import { api, type Institution, type Me } from './api';
+import { navigate, usePath } from '../router';
+import { Account } from './Account';
+import { AdminHome } from './AdminHome';
+import { type Institution, type Me, api } from './api';
+import { Appearance } from './Appearance';
 import { ChangePassword } from './ChangePassword';
+import { itemFor } from './menus';
 import { People } from './people/People';
+import { Shell } from './Shell';
+import { Soon } from './Soon';
 import { texts } from './texts';
-
-const t = texts.home;
 
 export function Home({
   institution,
   me,
   onLeave,
+  onBrand,
 }: {
   institution: Institution;
   me: Me;
   onLeave: () => void;
+  onBrand: (color: string) => void;
 }) {
-  const [changing, setChanging] = useState(false);
+  const path = usePath();
+  const item = itemFor(me.role, path);
+  const [dialog, setDialog] = useState<'account' | 'password' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const signOut = () => void api.signOut().then(onLeave, onLeave);
+
+  // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
+  useEffect(() => {
+    if (item.path !== path) navigate(item.path, { replace: true });
+  }, [item.path, path]);
+
+  const page = (() => {
+    if (me.role === 'COORDINATOR') {
+      if (item.path === '/') return <AdminHome />;
+      if (item.path === '/alumnos')
+        return <People key="s" me={me} start="STUDENT" onLeave={onLeave} />;
+      if (item.path === '/docentes')
+        return <People key="t" me={me} start="TEACHER" onLeave={onLeave} />;
+      if (item.path === '/apariencia')
+        return <Appearance institution={institution} onSaved={onBrand} />;
+    }
+    if (item.path === '/') {
+      return (
+        <section className="grid gap-3">
+          <h1 className="text-4xl font-bold">{texts.home.hello(me.first_name)}</h1>
+          <p className="text-muted text-lg">{item.about}</p>
+        </section>
+      );
+    }
+    return <Soon item={item} />;
+  })();
 
   return (
-    <div className="border-t-8" style={{ borderTopColor: institution.brand_color }}>
-      <div className="mx-auto grid max-w-4xl gap-6 px-4 py-6">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="font-semibold break-words">{institution.name}</p>
-            <p className="text-muted">{t.hello(me.first_name)}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button look="plain" onClick={() => setChanging(true)}>
-              {t.changePassword}
-            </Button>
-            <Button look="plain" onClick={() => void api.signOut().then(onLeave, onLeave)}>
-              {t.signOut}
-            </Button>
-          </div>
-        </header>
-        <p role="status" className={notice ? 'text-ok font-semibold' : 'sr-only'}>
-          {notice}
-        </p>
-        {me.role === 'COORDINATOR' ? (
-          <People me={me} onLeave={onLeave} />
-        ) : (
-          <main className="border-line bg-surface rounded-2xl border p-8">
-            <h1 className="text-3xl font-bold">{t.hello(me.first_name)}</h1>
-            <p className="text-muted text-lg">{t.soon}</p>
-          </main>
-        )}
-      </div>
-      {changing && (
+    <Shell
+      institution={institution}
+      me={me}
+      current={item.path}
+      onAccount={() => setDialog('account')}
+    >
+      <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
+        {notice}
+      </p>
+      {page}
+      {dialog === 'account' && (
+        <Account
+          me={me}
+          onChangePassword={() => setDialog('password')}
+          onSignOut={signOut}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'password' && (
         <ChangePassword
           me={me}
           onSaved={() => {
-            setChanging(false);
+            setDialog(null);
             setNotice(texts.change.done);
           }}
-          onClose={() => setChanging(false)}
+          onClose={() => setDialog(null)}
         />
       )}
-    </div>
+    </Shell>
   );
 }

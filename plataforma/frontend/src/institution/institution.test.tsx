@@ -69,7 +69,7 @@ it('un alumno ingresa con su código', async () => {
   await userEvent.type(await screen.findByLabelText('Correo o código'), 'A-10');
   await userEvent.type(screen.getByLabelText('Contraseña'), 'secreta{Enter}');
 
-  expect(await screen.findByText('Aquí aparecerán tus cursos.')).toBeInTheDocument();
+  expect(await screen.findByText('Lo que te toca hoy y tu avance.')).toBeInTheDocument();
   expect(screen.queryByText('Personas')).not.toBeInTheDocument();
   expect(sent('POST /session')).toEqual({ identifier: 'A-10', password: 'secreta' });
 });
@@ -87,7 +87,7 @@ it('con una clave temporal elige su contraseña antes de entrar', async () => {
   await userEvent.type(screen.getByLabelText('Contraseña'), 'ABCD-EFGH{Enter}');
   await userEvent.type(await screen.findByLabelText('Contraseña nueva'), 'mi-clave{Enter}');
 
-  expect(await screen.findByText('Aquí aparecerán tus cursos.')).toBeInTheDocument();
+  expect(await screen.findByText('Lo que te toca hoy y tu avance.')).toBeInTheDocument();
   expect(sent('POST /password')).toEqual({ password: 'mi-clave' });
 });
 
@@ -102,7 +102,7 @@ it('el enlace del correo abre su formulario y desaparece de la dirección', asyn
   expect(await screen.findByRole('heading', { name: 'Hola, Luis' })).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'mi-clave-nueva{Enter}');
 
-  await screen.findByText('Aquí aparecerán tus cursos.');
+  await screen.findByText('Lo que tienes pendiente y la agenda del día.');
   expect(sent('POST /password')).toEqual({ password: 'mi-clave-nueva', link: 'abc123' });
   expect(location.pathname + location.hash).toBe('/');
 });
@@ -121,6 +121,7 @@ it('un enlace vencido lo dice y permite volver', async () => {
 });
 
 it('el administrador agrega a un alumno sin correo y ve su clave', async () => {
+  history.replaceState(null, '', '/alumnos');
   routes = {
     'GET /institution': school,
     'GET /session': () => json(me('COORDINATOR')),
@@ -139,6 +140,7 @@ it('el administrador agrega a un alumno sin correo y ve su clave', async () => {
 });
 
 it('registra la autorización de un menor y entonces permite darle acceso', async () => {
+  history.replaceState(null, '', '/alumnos');
   routes = {
     'GET /institution': school,
     'GET /session': () => json(me('COORDINATOR')),
@@ -170,6 +172,7 @@ it('registra la autorización de un menor y entonces permite darle acceso', asyn
 });
 
 it('la carga de una lista muestra cuántos entraron y qué corregir', async () => {
+  history.replaceState(null, '', '/alumnos');
   routes = {
     'GET /institution': school,
     'GET /session': () => json(me('COORDINATOR')),
@@ -194,6 +197,52 @@ it('la carga de una lista muestra cuántos entraron y qué corregir', async () =
   expect(dialog.getByText(/Fila 4 · Eva Luna/)).toBeInTheDocument();
   expect(dialog.getByRole('button', { name: 'Descargar claves' })).toBeInTheDocument();
   expect((sent('POST /people/import') as FormData).get('signed')).toBe('1');
+});
+
+it('cada rol ve su menú, en el orden del alcance, y una dirección ajena lleva al inicio', async () => {
+  history.replaceState(null, '', '/apariencia');
+  routes = { 'GET /institution': school, 'GET /session': () => json(me('STUDENT')) };
+  render(<InstitutionPage />);
+  const nav = await screen.findAllByRole('navigation', { name: 'Menú principal' });
+  const labels = within(nav[0] as HTMLElement)
+    .getAllByRole('link')
+    .map((a) => a.textContent);
+
+  expect(labels).toEqual([
+    'Inicio',
+    'Mis cursos',
+    'Mi ruta',
+    'Practicar',
+    'Mis notas',
+    'Calendario',
+    'Mis certificados',
+  ]);
+  expect(location.pathname).toBe('/');
+  await userEvent.click(within(nav[0] as HTMLElement).getByRole('link', { name: 'Mi ruta' }));
+  expect(location.pathname).toBe('/mi-ruta');
+  expect(screen.getByRole('heading', { level: 1, name: 'Mi ruta' })).toBeInTheDocument();
+  expect(within(nav[0] as HTMLElement).getByRole('link', { name: 'Mi ruta' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+});
+
+it('el administrador guarda el color y se aplica sin recargar', async () => {
+  history.replaceState(null, '', '/apariencia');
+  routes = {
+    'GET /institution': school,
+    'GET /session': () => json(me('COORDINATOR')),
+    'PUT /institution/appearance': () => json({ data: { brand_color: '#ffd400' } }),
+  };
+  render(<InstitutionPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Usar el color #b23c0a' }));
+  expect(screen.queryByText(/no se leerían bien/)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Usar el color #b0124a' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar color' }));
+
+  expect(await screen.findByText(/verán el nuevo color/)).toBeInTheDocument();
+  expect(sent('PUT /institution/appearance')).toEqual({ brand_color: '#b0124a' });
+  expect(document.documentElement.style.getPropertyValue('--color-brand')).toContain('#b0124a');
 });
 
 it('el archivo de claves no ejecuta fórmulas al abrirse en Excel', () => {

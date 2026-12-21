@@ -35,7 +35,12 @@ final class IdentityServiceProvider extends ServiceProvider
     {
         $this->app->make(Kernel::class)->prependToMiddlewarePriority(InstitutionSession::class);
 
-        Route::prefix('api/v1')->middleware(['throttle:600,1', ResolveInstitution::class, InstitutionSession::class, 'web'])->group(function (): void {
+        // Para que otros módulos protejan sus rutas sin conocer las clases de este:
+        // ->middleware(['institution', 'person:COORDINATOR'])
+        Route::middlewareGroup('institution', ['throttle:600,1', ResolveInstitution::class, InstitutionSession::class, 'web']);
+        Route::aliasMiddleware('person', Authenticate::class);
+
+        Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::get('session', [SessionController::class, 'show']);
             Route::post('session', [SessionController::class, 'store']);
             Route::delete('session', [SessionController::class, 'destroy']);

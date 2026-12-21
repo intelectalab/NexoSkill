@@ -1,8 +1,8 @@
 import type { ButtonHTMLAttributes } from 'react';
 
 const looks = {
-  main: 'bg-brand text-white hover:brightness-110',
-  plain: 'border-line border-2 hover:bg-page',
+  main: 'bg-brand text-on-brand hover:brightness-110',
+  plain: 'border-line border-2 hover:bg-soft',
 };
 
 export function Button({

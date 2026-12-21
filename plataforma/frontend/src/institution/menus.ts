@@ -1,0 +1,134 @@
+import {
+  Award,
+  BadgeCheck,
+  BookOpen,
+  CalendarDays,
+  ClipboardCheck,
+  GraduationCap,
+  Home,
+  Library,
+  type LucideIcon,
+  Map,
+  Palette,
+  Shapes,
+  Target,
+  TrendingUp,
+  Users,
+  UsersRound,
+} from 'lucide-react';
+
+import type { Role } from './api';
+
+export interface MenuItem {
+  path: string;
+  label: string;
+  icon: LucideIcon;
+  /** Qué mostrará cuando esté lista. */
+  about: string;
+}
+
+const home = (about: string): MenuItem => ({ path: '/', label: 'Inicio', icon: Home, about });
+const calendar: MenuItem = {
+  path: '/calendario',
+  label: 'Calendario',
+  icon: CalendarDays,
+  about: 'Clases, entregas y evaluaciones del mes.',
+};
+
+/** Los tres menús de ALCANCE.md, en su orden. Una opción nueva primero busca dentro de qué pantalla va. */
+export const menus: Record<Role, MenuItem[]> = {
+  STUDENT: [
+    home('Lo que te toca hoy y tu avance.'),
+    {
+      path: '/cursos',
+      label: 'Mis cursos',
+      icon: BookOpen,
+      about: 'Tus cursos, con su contenido y actividades.',
+    },
+    {
+      path: '/mi-ruta',
+      label: 'Mi ruta',
+      icon: Map,
+      about: 'Tu avance, tema por tema, como un camino.',
+    },
+    {
+      path: '/practicar',
+      label: 'Practicar',
+      icon: Target,
+      about: 'Ejercicios por tema, en cinco niveles.',
+    },
+    { path: '/notas', label: 'Mis notas', icon: BadgeCheck, about: 'Tus notas de cada curso.' },
+    calendar,
+    {
+      path: '/certificados',
+      label: 'Mis certificados',
+      icon: Award,
+      about: 'Los certificados de los cursos que terminaste.',
+    },
+  ],
+  TEACHER: [
+    home('Lo que tienes pendiente y la agenda del día.'),
+    { path: '/cursos', label: 'Mis cursos', icon: BookOpen, about: 'Los cursos que dictas.' },
+    {
+      path: '/por-calificar',
+      label: 'Por calificar',
+      icon: ClipboardCheck,
+      about: 'Tareas y respuestas abiertas de todos tus cursos.',
+    },
+    {
+      path: '/banco',
+      label: 'Banco de preguntas',
+      icon: Library,
+      about: 'Tus preguntas, para usarlas en cualquier curso.',
+    },
+    {
+      path: '/tipos',
+      label: 'Tipos de actividad',
+      icon: Shapes,
+      about: 'Los 40 tipos, para probarlos y crear los tuyos.',
+    },
+    {
+      path: '/alumnos',
+      label: 'Mis alumnos',
+      icon: Users,
+      about: 'El avance de los alumnos de tus cursos.',
+    },
+    calendar,
+  ],
+  COORDINATOR: [
+    home('Alumnos, docentes y cursos de la institución.'),
+    {
+      path: '/cursos',
+      label: 'Cursos',
+      icon: BookOpen,
+      about: 'Todos los cursos de la institución.',
+    },
+    {
+      path: '/banco',
+      label: 'Banco de preguntas',
+      icon: Library,
+      about: 'El banco general, que comparten los cursos.',
+    },
+    { path: '/alumnos', label: 'Alumnos', icon: GraduationCap, about: '' },
+    { path: '/docentes', label: 'Docentes', icon: UsersRound, about: '' },
+    {
+      path: '/secciones',
+      label: 'Secciones',
+      icon: Users,
+      about: 'Grupos de alumnos con fecha, como «4.º A 2027».',
+    },
+    {
+      path: '/avance',
+      label: 'Avance y riesgo',
+      icon: TrendingUp,
+      about: 'Quién avanza y quién necesita ayuda.',
+    },
+    { path: '/apariencia', label: 'Apariencia', icon: Palette, about: '' },
+  ],
+};
+
+/** Una dirección que no es del menú de ese rol lleva al inicio. */
+export function itemFor(role: Role, path: string): MenuItem {
+  const items = menus[role];
+  return items.find((item) => item.path === path) ?? (items[0] as MenuItem);
+}

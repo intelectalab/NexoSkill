@@ -12,15 +12,24 @@ import { ImportStudents } from './ImportStudents';
 import { PersonDialog } from './PersonDialog';
 
 const t = texts.people;
-const roles: Role[] = ['STUDENT', 'TEACHER', 'COORDINATOR'];
 
 type Open =
   | { kind: 'create' | 'import' }
   | { kind: 'person'; person: Person }
   | { kind: 'key'; access: AccessKey };
 
-export function People({ me, onLeave }: { me: Me; onLeave: () => void }) {
-  const [role, setRole] = useState<Role>('STUDENT');
+/** «Alumnos» muestra solo alumnos; «Docentes» también a los administradores, que suelen ser docentes. */
+export function People({
+  me,
+  start,
+  onLeave,
+}: {
+  me: Me;
+  start: 'STUDENT' | 'TEACHER';
+  onLeave: () => void;
+}) {
+  const roles: Role[] = start === 'STUDENT' ? ['STUDENT'] : ['TEACHER', 'COORDINATOR'];
+  const [role, setRole] = useState<Role>(start);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
@@ -60,25 +69,26 @@ export function People({ me, onLeave }: { me: Me; onLeave: () => void }) {
   const list = result?.role === role ? result.page : null;
 
   return (
-    <main className="grid gap-6">
-      <h1 className="text-3xl font-bold">{t.title}</h1>
-      <div role="group" aria-label={t.tabs} className="flex flex-wrap gap-2">
-        {roles.map((value) => (
-          <Button
-            key={value}
-            look={value === role ? 'main' : 'plain'}
-            aria-pressed={value === role}
-            onClick={() => {
-              setRole(value);
-              setPage(1);
-              setNotice(null);
-            }}
-          >
-            {texts.roles[value][0]}
-          </Button>
-        ))}
-      </div>
-
+    <section className="grid gap-6">
+      <h1 className="text-4xl font-bold">{texts.roles[start][0]}</h1>
+      {roles.length > 1 && (
+        <div role="group" aria-label={t.tabs} className="flex flex-wrap gap-2">
+          {roles.map((value) => (
+            <Button
+              key={value}
+              look={value === role ? 'main' : 'plain'}
+              aria-pressed={value === role}
+              onClick={() => {
+                setRole(value);
+                setPage(1);
+                setNotice(null);
+              }}
+            >
+              {texts.roles[value][0]}
+            </Button>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1 basis-64">
           <Field
@@ -185,7 +195,7 @@ export function People({ me, onLeave }: { me: Me; onLeave: () => void }) {
       )}
       {open?.kind === 'key' && <AccessKeyDialog access={open.access} onClose={close} />}
       {open?.kind === 'import' && <ImportStudents onLoaded={refresh} onClose={close} />}
-    </main>
+    </section>
   );
 }
 
@@ -197,6 +207,6 @@ function StatusBadge({ person }: { person: Person }) {
         ? [t.needsAuthorization, 'bg-bad-soft text-bad']
         : person.status === 'ACTIVE'
           ? [t.status.ACTIVE, 'bg-ok-soft text-ok']
-          : [t.status.INVITED, 'bg-page text-ink'];
+          : [t.status.INVITED, 'bg-soft text-ink'];
   return <span className={`rounded-full px-3 py-1 font-semibold ${look}`}>{text}</span>;
 }

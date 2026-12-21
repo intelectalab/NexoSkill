@@ -1,32 +1,77 @@
 @import 'tailwindcss';
 
-/* Colores del prototipo simple. S04 los convierte en el sistema completo, con la marca de cada institución. */
+/*
+ * Todos los colores salen de aquí. Los fijos están también en src/theme/palette.ts, donde se
+ * comprueba su contraste; una prueba avisa si los dos dejan de coincidir. Los de la institución
+ * (brand) los pone src/theme/brand.ts al abrir la página, ya ajustados para que se lean.
+ */
 :root {
   color-scheme: light dark;
 }
 
 @theme {
   --font-sans: 'Gabarito Variable', system-ui, sans-serif;
-  --color-surface: light-dark(#fff, #2a142b);
-  --color-page: light-dark(#f4eef3, #1c0b1d);
+
+  --color-page: light-dark(#f7f3f7, #1c0b1d);
+  --color-surface: light-dark(#ffffff, #2a142b);
+  --color-soft: light-dark(#efe7ee, #382039);
   --color-ink: light-dark(#2b0f2b, #fbeffa);
-  --color-muted: light-dark(#6d566c, #ccb3ca);
-  --color-line: light-dark(#dccfda, #573a57);
-  --color-brand: #b0124a;
-  --color-ok: light-dark(#0b6f5a, #54dcc0);
-  --color-ok-soft: light-dark(#d5f4ec, #123f38);
-  --color-bad: light-dark(#a5300f, #ffa588);
-  --color-bad-soft: light-dark(#ffe4d8, #54241a);
+  --color-muted: light-dark(#66506a, #cdb6cb);
+  --color-line: light-dark(#ddd0db, #573a57);
+  --color-ok: light-dark(#117c55, #54dcc0);
+  --color-ok-soft: light-dark(#e3f7ee, #123f38);
+  --color-bad: light-dark(#c8362f, #ffa588);
+  --color-bad-soft: light-dark(#fdeae8, #54241a);
+  --color-warn: light-dark(#a05d0c, #f5c26b);
+  --color-warn-soft: light-dark(#fdf2e2, #4a3214);
+  --color-lock: light-dark(#606e7f, #b4bfcc);
+
+  --color-side: #2b0f2b;
+  --color-side-ink: #efe2ee;
+  --color-side-muted: #cbb8c9;
+
+  /* Antes de conocer la institución: el color de NexoSkill */
+  --color-brand: light-dark(#b0124a, #ff7a9f);
+  --color-on-brand: light-dark(#ffffff, #2b0f2b);
+  --color-brand-ink: light-dark(#b0124a, #ff7a9f);
+  --color-brand-side: #ff7a9f;
 }
 
-/* Que un nombre largo o un selector de archivo no ensanche la página en un teléfono. */
 @layer base {
+  /* Que un nombre largo o un selector de archivo no ensanche la página en un teléfono. */
   * {
     min-width: 0;
   }
-}
 
-body {
-  background: var(--color-page);
-  color: var(--color-ink);
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-size: 17px;
+    line-height: 1.5;
+    caret-color: var(--color-brand-ink);
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-brand) 22%, transparent);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-ink);
+    outline-offset: 2px;
+  }
+
+  a {
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
 }

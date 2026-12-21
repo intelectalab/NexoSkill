@@ -52,6 +52,43 @@ export const texts = {
     submit: 'Cambiar',
     done: 'Tu contraseña cambió. Se cerraron tus sesiones en otros equipos.',
   },
+  shell: {
+    menu: 'Menú principal',
+    open: 'Abrir el menú',
+    close: 'Cerrar el menú',
+    account: 'Mi cuenta',
+    skip: 'Saltar al contenido',
+    soon: 'Esta sección estará lista pronto.',
+  },
+  account: {
+    scheme: 'Colores de la pantalla',
+    schemes: { auto: 'Como mi equipo', light: 'Claros', dark: 'Oscuros' },
+    roles: { STUDENT: 'Alumno', TEACHER: 'Docente', COORDINATOR: 'Administrador' },
+  },
+  adminHome: {
+    title: 'Inicio',
+    students: 'Alumnos',
+    studentCount: ['alumno', 'alumnos'],
+    teachers: 'Docentes',
+    teacherCount: ['docente', 'docentes'],
+    appearance: 'Apariencia',
+    appearanceDetail: 'El color de la institución en toda la plataforma.',
+  } as const,
+  appearance: {
+    title: 'Apariencia',
+    detail:
+      'El color de la institución aparece en botones, enlaces y el menú de todas las personas.',
+    color: 'Color principal',
+    suggested: 'O elige uno de estos',
+    use: 'Usar el color',
+    adjusted:
+      'Con este color algunos textos no se leerían bien. Usamos un tono parecido donde hace falta, como muestra la vista previa.',
+    schemes: { light: 'Colores claros', dark: 'Colores oscuros' },
+    sampleLink: 'Así se ve un enlace',
+    sampleButton: 'Así un botón',
+    save: 'Guardar color',
+    saved: 'Listo. Todas las personas verán el nuevo color al volver a abrir la página.',
+  },
   roles: {
     STUDENT: ['Alumnos', 'Nuevo alumno', 'alumno', 'alumnos'],
     TEACHER: ['Docentes', 'Nuevo docente', 'docente', 'docentes'],

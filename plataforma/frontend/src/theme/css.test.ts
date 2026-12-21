@@ -1,0 +1,36 @@
+import { readFileSync } from 'node:fs';
+
+import { expect, it } from 'vitest';
+
+import { palette } from './palette';
+
+const css = readFileSync('src/index.css', 'utf8');
+
+const names: Record<string, keyof typeof palette.light> = {
+  page: 'page',
+  surface: 'surface',
+  soft: 'soft',
+  ink: 'ink',
+  muted: 'muted',
+  line: 'line',
+  ok: 'ok',
+  'ok-soft': 'okSoft',
+  bad: 'bad',
+  'bad-soft': 'badSoft',
+  warn: 'warn',
+  'warn-soft': 'warnSoft',
+  lock: 'lock',
+};
+
+it.each(Object.entries(names))('--color-%s es el mismo que se comprueba', (css_name, key) => {
+  const found = new RegExp(
+    `--color-${css_name}: light-dark\\((#[0-9a-f]{6}), (#[0-9a-f]{6})\\)`,
+  ).exec(css);
+  expect(found?.slice(1)).toEqual([palette.light[key], palette.dark[key]]);
+});
+
+it('el menú lateral también', () => {
+  expect(css).toContain(`--color-side: ${palette.side.background};`);
+  expect(css).toContain(`--color-side-ink: ${palette.side.ink};`);
+  expect(css).toContain(`--color-side-muted: ${palette.side.muted};`);
+});

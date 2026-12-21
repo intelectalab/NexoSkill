@@ -60,7 +60,7 @@ export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => 
     <main className="mx-auto grid max-w-4xl gap-6 px-4 py-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-brand dark:text-ink font-bold">{texts.brand}</p>
+          <p className="text-brand-ink font-bold">{texts.brand}</p>
           <h1 className="text-3xl font-bold">{t.title}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">

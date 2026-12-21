@@ -8,6 +8,9 @@ import { InstitutionPage } from './institution/InstitutionPage';
 import { placeFor } from './place';
 import { PlatformApp } from './platform/PlatformApp';
 import { StatusPage } from './status/StatusPage';
+import { applyScheme } from './theme/scheme';
+
+applyScheme();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Falta #root en index.html');

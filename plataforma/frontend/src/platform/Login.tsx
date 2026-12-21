@@ -51,7 +51,7 @@ export function Login({ onEnter }: { onEnter: (admin: Admin) => void }) {
   return (
     <main className="mx-auto grid max-w-md gap-6 px-4 py-10">
       <header className="grid gap-2">
-        <p className="text-brand dark:text-ink text-lg font-bold">{texts.brand}</p>
+        <p className="text-brand-ink text-lg font-bold">{texts.brand}</p>
         <h1 className="text-3xl font-bold">{title}</h1>
       </header>
       {error && Object.keys(error.fields).length === 0 && <Notice>{error.message}</Notice>}
