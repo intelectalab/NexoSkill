@@ -5,6 +5,7 @@ export type Role = 'STUDENT' | 'TEACHER' | 'COORDINATOR';
 export interface Institution {
   name: string;
   brand_color: string;
+  logo: string | null;
 }
 
 /** Quien ingresó. */

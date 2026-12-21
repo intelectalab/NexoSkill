@@ -104,6 +104,7 @@ export function InstitutionPage() {
           institution={institution}
           me={view.me}
           onLeave={toSignIn}
+          onLogo={(logo) => setState({ kind: 'ready', institution: { ...institution, logo } })}
           onBrand={(brand_color) => {
             applyBrand(brand_color);
             setState({ kind: 'ready', institution: { ...institution, brand_color } });

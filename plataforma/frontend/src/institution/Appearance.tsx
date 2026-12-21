@@ -1,7 +1,7 @@
 import { Info } from 'lucide-react';
 import { useState } from 'react';
 
-import { request } from '../http';
+import { asApiError, request } from '../http';
 import { brandColors, wasAdjusted } from '../theme/brand';
 import { palette } from '../theme/palette';
 import { Button } from '../ui/Button';
@@ -43,9 +43,11 @@ function Preview({ color, scheme }: { color: string; scheme: 'light' | 'dark' })
 export function Appearance({
   institution,
   onSaved,
+  onLogo,
 }: {
   institution: Institution;
   onSaved: (color: string) => void;
+  onLogo: (logo: string | null) => void;
 }) {
   const [color, setColor] = useState(institution.brand_color);
   const [saved, setSaved] = useState(false);
@@ -63,6 +65,7 @@ export function Appearance({
     <section className="grid gap-6">
       <h1 className="text-4xl font-bold">{t.title}</h1>
       <p className="text-muted text-lg">{t.detail}</p>
+      <Logo institution={institution} onLogo={onLogo} />
       <form onSubmit={form.onSubmit} className="grid gap-6" noValidate>
         {form.message && <Notice>{form.message}</Notice>}
         <div className="flex flex-wrap items-end gap-6">
@@ -110,6 +113,81 @@ export function Appearance({
           </p>
         </div>
       </form>
+    </section>
+  );
+}
+
+function Logo({
+  institution,
+  onLogo,
+}: {
+  institution: Institution;
+  onLogo: (logo: string | null) => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const send = async (file: File | null) => {
+    setError(null);
+    setBusy(true);
+    try {
+      let logo: string | null = null;
+      if (file) {
+        const body = new FormData();
+        body.set('logo', file);
+        logo = (await request<{ data: { logo: string } }>('POST', '/institution/logo', { body }))
+          .data.logo;
+      } else {
+        await request('DELETE', '/institution/logo');
+      }
+      onLogo(logo);
+    } catch (e) {
+      const failure = asApiError(e);
+      setError(failure.fields.logo ?? failure.message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section className="border-line grid gap-4 border-b pb-6">
+      <h2 className="text-2xl font-bold">{t.logo}</h2>
+      <div className="flex flex-wrap items-center gap-6">
+        {institution.logo ? (
+          <img
+            src={institution.logo}
+            alt={t.logoAlt}
+            className="border-line max-h-24 max-w-48 rounded-xl border bg-white object-contain p-2"
+          />
+        ) : (
+          <p className="text-muted">{t.noLogo}</p>
+        )}
+        <div className="grid gap-2">
+          <Field
+            label={t.logoFile}
+            hint={t.logoHint}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              e.target.value = '';
+              if (file) void send(file);
+            }}
+            error={error ?? undefined}
+            className="py-2.5"
+          />
+          {institution.logo && (
+            <Button
+              look="plain"
+              disabled={busy}
+              className="justify-self-start"
+              onClick={() => void send(null)}
+            >
+              {t.removeLogo}
+            </Button>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

@@ -68,9 +68,18 @@ export function Shell({
   }, [open]);
 
   const brand = (
-    <p className="text-side-ink px-4 pb-4 text-lg leading-tight font-bold break-words">
-      {institution.name}
-    </p>
+    <div className="grid gap-3 px-4 pb-4">
+      {institution.logo && (
+        <img
+          src={institution.logo}
+          alt=""
+          className="max-h-16 max-w-40 justify-self-start rounded-lg bg-white object-contain p-1"
+        />
+      )}
+      <p className="text-side-ink text-lg leading-tight font-bold break-words">
+        {institution.name}
+      </p>
+    </div>
   );
 
   return (

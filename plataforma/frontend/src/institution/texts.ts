@@ -87,6 +87,12 @@ export const texts = {
     sampleLink: 'Así se ve un enlace',
     sampleButton: 'Así un botón',
     save: 'Guardar color',
+    logo: 'Logo',
+    logoAlt: 'Logo actual',
+    noLogo: 'Todavía no hay logo.',
+    logoFile: 'Subir logo',
+    logoHint: 'PNG, JPG o WebP, hasta 5 MB. Se ve mejor con fondo blanco o transparente.',
+    removeLogo: 'Quitar logo',
     saved: 'Listo. Todas las personas verán el nuevo color al volver a abrir la página.',
   },
   roles: {

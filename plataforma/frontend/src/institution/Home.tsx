@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
 
+import { CourseEditor } from '../courses/CourseEditor';
+import { CourseList } from '../courses/CourseList';
+import { Groups } from '../courses/Groups';
+import { CourseView, ItemView, MyCourses } from '../courses/Learn';
 import { navigate, usePath } from '../router';
 import { Account } from './Account';
 import { AdminHome } from './AdminHome';
@@ -17,11 +21,13 @@ export function Home({
   me,
   onLeave,
   onBrand,
+  onLogo,
 }: {
   institution: Institution;
   me: Me;
   onLeave: () => void;
   onBrand: (color: string) => void;
+  onLogo: (logo: string | null) => void;
 }) {
   const path = usePath();
   const item = itemFor(me.role, path);
@@ -30,11 +36,27 @@ export function Home({
   const signOut = () => void api.signOut().then(onLeave, onLeave);
 
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
+  const inside = path.startsWith(`${item.path}/`) && item.path === '/cursos';
   useEffect(() => {
-    if (item.path !== path) navigate(item.path, { replace: true });
-  }, [item.path, path]);
+    if (item.path !== path && !inside) navigate(item.path, { replace: true });
+  }, [item.path, path, inside]);
+  const [, , courseId, itemId] = path.split('/');
 
   const page = (() => {
+    if (item.path === '/cursos') {
+      if (me.role === 'STUDENT') {
+        if (courseId && itemId)
+          return <ItemView key={itemId} courseId={courseId} itemId={itemId} />;
+        if (courseId) return <CourseView key={courseId} id={courseId} />;
+        return <MyCourses />;
+      }
+      return courseId ? (
+        <CourseEditor key={courseId} id={courseId} />
+      ) : (
+        <CourseList admin={me.role === 'COORDINATOR'} />
+      );
+    }
+    if (me.role === 'COORDINATOR' && item.path === '/secciones') return <Groups />;
     if (me.role === 'COORDINATOR') {
       if (item.path === '/') return <AdminHome />;
       if (item.path === '/alumnos')
@@ -42,7 +64,7 @@ export function Home({
       if (item.path === '/docentes')
         return <People key="t" me={me} start="TEACHER" onLeave={onLeave} />;
       if (item.path === '/apariencia')
-        return <Appearance institution={institution} onSaved={onBrand} />;
+        return <Appearance institution={institution} onSaved={onBrand} onLogo={onLogo} />;
     }
     if (item.path === '/') {
       return (

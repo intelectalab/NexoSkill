@@ -1,0 +1,426 @@
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  BookOpen,
+  EyeOff,
+  FileText,
+  Folder,
+  Headphones,
+  Link2,
+  Lock,
+  Pencil,
+  Plus,
+  Trash2,
+  Type,
+  type LucideIcon,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+import { asApiError } from '../http';
+import { navigate } from '../router';
+import { Button } from '../ui/Button';
+import { Confirm } from '../ui/Confirm';
+import { Dialog } from '../ui/Dialog';
+import { Field } from '../ui/Field';
+import { Notice } from '../ui/Notice';
+import { useSubmit } from '../ui/useSubmit';
+import { courses, type Draft, type DraftItem, type ItemType } from './api';
+import { ItemForm } from './ItemForm';
+import { Participants } from './Participants';
+import { Settings } from './Settings';
+import { texts } from './texts';
+
+const t = texts.editor;
+
+export const icons: Record<ItemType, LucideIcon> = {
+  LABEL: Type,
+  TEXT: FileText,
+  LINK: Link2,
+  DOCUMENT: FileText,
+  AUDIO: Headphones,
+  FOLDER: Folder,
+  BOOK: BookOpen,
+};
+
+type Open =
+  | { kind: 'section'; id: string | null; title: string }
+  | { kind: 'pick'; section: string }
+  | { kind: 'item'; section: string; type: ItemType; item: DraftItem | null }
+  | { kind: 'delete-section' | 'delete-item'; id: string; title: string };
+
+function IconButton({
+  label,
+  icon: Icon,
+  onClick,
+  disabled,
+}: {
+  label: string;
+  icon: LucideIcon;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+      className="hover:bg-soft grid size-11 place-items-center rounded-full disabled:opacity-30"
+    >
+      <Icon aria-hidden="true" className="size-5" />
+    </button>
+  );
+}
+
+export function CourseEditor({ id }: { id: string }) {
+  const [course, setCourse] = useState<Draft | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<'content' | 'people' | 'settings'>('content');
+  const [open, setOpen] = useState<Open | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    courses.get(id, controller.signal).then(setCourse, (e: unknown) => {
+      if (!controller.signal.aborted) setError(asApiError(e).message);
+    });
+    return () => controller.abort();
+  }, [id, attempt]);
+
+  const publish = useSubmit(async () => {
+    const { version } = await courses.publish(id);
+    setCourse(await courses.get(id));
+    setNotice(t.publishedNow(version));
+  });
+  const change = (next: Promise<Draft>) => {
+    setNotice(null);
+    next.then(setCourse, (e: unknown) => setError(asApiError(e).message));
+  };
+
+  if (course === null) {
+    return error ? (
+      <div className="grid justify-items-start gap-3">
+        <Notice>{error}</Notice>
+        <Button look="plain" onClick={() => setAttempt((n) => n + 1)}>
+          {texts.retry}
+        </Button>
+      </div>
+    ) : (
+      <p role="status">{texts.loading}</p>
+    );
+  }
+
+  const titles = Object.fromEntries(
+    course.sections.flatMap((s) => s.items).map((i) => [i.id, i.title]),
+  );
+  const publishProblems = publish.fields.publish;
+
+  return (
+    <section className="grid gap-6">
+      <a
+        href="/cursos"
+        onClick={(e) => {
+          e.preventDefault();
+          navigate('/cursos');
+        }}
+        className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
+      >
+        <ArrowLeft aria-hidden="true" className="size-5" /> {t.back}
+      </a>
+      <header className="grid gap-3">
+        <h1 className="text-4xl font-bold break-words">{course.title}</h1>
+        <div className="border-line bg-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
+          <div>
+            <p className="font-semibold">
+              {course.version === null ? t.neverPublished : t.published(course.version)}
+            </p>
+            <p className={course.has_changes ? 'text-warn font-semibold' : 'text-muted'}>
+              {course.has_changes ? t.changes : t.upToDate}
+            </p>
+          </div>
+          <Button onClick={publish.run} disabled={publish.busy || !course.has_changes}>
+            {t.publish}
+          </Button>
+        </div>
+        <p role="status" className={notice ? 'text-ok font-semibold' : 'sr-only'}>
+          {notice}
+        </p>
+        {(publishProblems || publish.message) && (
+          <Notice>{publishProblems ?? publish.message}</Notice>
+        )}
+        {error && <Notice>{error}</Notice>}
+      </header>
+
+      <div
+        role="tablist"
+        aria-label={course.title}
+        className="border-line flex flex-wrap gap-2 border-b pb-3"
+      >
+        {(Object.keys(t.tabs) as (keyof typeof t.tabs)[]).map((key) => (
+          <Button
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            look={tab === key ? 'main' : 'plain'}
+            onClick={() => setTab(key)}
+          >
+            {t.tabs[key]}
+          </Button>
+        ))}
+      </div>
+
+      {tab === 'content' && (
+        <div className="grid gap-6">
+          <p className="text-muted">{t.publishDetail}</p>
+          {course.sections.map((section, s) => (
+            <section
+              key={section.id}
+              className="border-line bg-surface grid gap-3 rounded-2xl border p-4 sm:p-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-2xl font-bold break-words">{section.title}</h2>
+                <div className="flex flex-wrap">
+                  <IconButton
+                    label={`${t.renameSection}: ${section.title}`}
+                    icon={Pencil}
+                    onClick={() =>
+                      setOpen({ kind: 'section', id: section.id, title: section.title })
+                    }
+                  />
+                  <IconButton
+                    label={`${texts.up}: ${section.title}`}
+                    icon={ArrowUp}
+                    disabled={s === 0}
+                    onClick={() => change(courses.moveSection(section.id, 'up'))}
+                  />
+                  <IconButton
+                    label={`${texts.down}: ${section.title}`}
+                    icon={ArrowDown}
+                    disabled={s === course.sections.length - 1}
+                    onClick={() => change(courses.moveSection(section.id, 'down'))}
+                  />
+                  <IconButton
+                    label={`${t.deleteSection}: ${section.title}`}
+                    icon={Trash2}
+                    onClick={() =>
+                      setOpen({ kind: 'delete-section', id: section.id, title: section.title })
+                    }
+                  />
+                </div>
+              </div>
+              {section.items.length === 0 ? (
+                <p className="text-muted">{t.emptySection}</p>
+              ) : (
+                <ul className="divide-line divide-y">
+                  {section.items.map((item, i) => {
+                    const Icon = icons[item.type];
+                    const notes = [
+                      !item.rule.visible && t.hidden,
+                      item.type !== 'LABEL' && !item.rule.required && t.optional,
+                      item.rule.opens_at && t.opens(item.rule.opens_at),
+                      item.rule.closes_at && t.closes(item.rule.closes_at),
+                      item.rule.after &&
+                        titles[item.rule.after] &&
+                        t.after(titles[item.rule.after] ?? ''),
+                    ].filter(Boolean);
+                    return (
+                      <li
+                        key={item.id}
+                        className="flex flex-wrap items-center justify-between gap-2 py-3"
+                      >
+                        <div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
+                          <Icon
+                            aria-hidden="true"
+                            className="text-brand-ink mt-1 size-5 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-semibold break-words">{item.title}</p>
+                            <p className="text-muted text-[15px]">
+                              {texts.types[item.type][0]}
+                              {notes.map((note) => (
+                                <span
+                                  key={String(note)}
+                                  className="ml-2 inline-flex items-center gap-1"
+                                >
+                                  ·{' '}
+                                  {note === t.hidden ? (
+                                    <EyeOff aria-hidden="true" className="size-4" />
+                                  ) : note !== t.optional ? (
+                                    <Lock aria-hidden="true" className="size-4" />
+                                  ) : null}
+                                  {note}
+                                </span>
+                              ))}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex">
+                          <IconButton
+                            label={`${texts.edit}: ${item.title}`}
+                            icon={Pencil}
+                            onClick={() =>
+                              setOpen({ kind: 'item', section: section.id, type: item.type, item })
+                            }
+                          />
+                          <IconButton
+                            label={`${texts.up}: ${item.title}`}
+                            icon={ArrowUp}
+                            disabled={i === 0}
+                            onClick={() => change(courses.moveItem(item.id, 'up'))}
+                          />
+                          <IconButton
+                            label={`${texts.down}: ${item.title}`}
+                            icon={ArrowDown}
+                            disabled={i === section.items.length - 1}
+                            onClick={() => change(courses.moveItem(item.id, 'down'))}
+                          />
+                          <IconButton
+                            label={`${t.deleteItem}: ${item.title}`}
+                            icon={Trash2}
+                            onClick={() =>
+                              setOpen({ kind: 'delete-item', id: item.id, title: item.title })
+                            }
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <Button
+                look="plain"
+                className="justify-self-start"
+                onClick={() => setOpen({ kind: 'pick', section: section.id })}
+              >
+                <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.addItem}
+              </Button>
+            </section>
+          ))}
+          <Button
+            look="plain"
+            className="justify-self-start"
+            onClick={() => setOpen({ kind: 'section', id: null, title: '' })}
+          >
+            <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.addSection}
+          </Button>
+        </div>
+      )}
+
+      {tab === 'people' && <Participants courseId={course.id} />}
+      {tab === 'settings' && <Settings course={course} onSaved={setCourse} />}
+
+      {open?.kind === 'section' && (
+        <SectionName
+          title={open.title}
+          onSave={async (title) =>
+            setCourse(
+              await (open.id
+                ? courses.renameSection(open.id, title)
+                : courses.addSection(course.id, title)),
+            )
+          }
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open?.kind === 'pick' && (
+        <Dialog title={t.addItemTitle} onClose={() => setOpen(null)}>
+          <ul className="grid gap-2">
+            {(Object.keys(texts.types) as ItemType[]).map((type) => {
+              const Icon = icons[type];
+              return (
+                <li key={type}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpen({ kind: 'item', section: open.section, type, item: null })
+                    }
+                    className="border-line hover:border-brand-ink flex min-h-14 w-full items-center gap-3 rounded-xl border-2 px-4 py-2 text-left"
+                  >
+                    <Icon aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
+                    <span>
+                      <span className="block font-semibold">{texts.types[type][0]}</span>
+                      <span className="text-muted block">{texts.types[type][1]}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <Button look="plain" className="mt-4" onClick={() => setOpen(null)}>
+            {texts.cancel}
+          </Button>
+        </Dialog>
+      )}
+      {open?.kind === 'item' && (
+        <ItemForm
+          course={course}
+          sectionId={open.section}
+          type={open.type}
+          item={open.item}
+          onSaved={(next) => {
+            setCourse(next);
+            setOpen(null);
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {(open?.kind === 'delete-section' || open?.kind === 'delete-item') && (
+        <Confirm
+          title={`${open.kind === 'delete-section' ? t.deleteSection : t.deleteItem}: ${open.title}`}
+          detail={open.kind === 'delete-section' ? t.deleteSectionDetail : t.deleteItemDetail}
+          action={texts.confirm}
+          onConfirm={async () =>
+            setCourse(
+              await (open.kind === 'delete-section'
+                ? courses.deleteSection(open.id)
+                : courses.deleteItem(open.id)),
+            )
+          }
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </section>
+  );
+}
+
+function SectionName({
+  title: initial,
+  onSave,
+  onClose,
+}: {
+  title: string;
+  onSave: (title: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState(initial);
+  const form = useSubmit(async () => {
+    await onSave(title);
+    onClose();
+  });
+  return (
+    <Dialog title={initial ? t.renameSection : t.addSection} onClose={onClose}>
+      <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
+        {form.message && <Notice>{form.message}</Notice>}
+        <Field
+          label={t.sectionName}
+          value={title}
+          maxLength={160}
+          onChange={(e) => setTitle(e.target.value)}
+          error={form.fields.title}
+          autoFocus
+        />
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={form.busy}>
+            {texts.save}
+          </Button>
+          <Button look="plain" onClick={onClose}>
+            {texts.cancel}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

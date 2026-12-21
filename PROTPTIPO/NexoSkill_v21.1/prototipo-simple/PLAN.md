@@ -62,7 +62,7 @@ Separación por institución desde el primer día. Cada una tiene su dirección,
 - **Acepta:** los tres menús coinciden con `ALCANCE.md`; con 10 colores de marca distintos el texto se sigue leyendo (4.5 a 1); sin desborde a 360 px.
 
 ### S05 · Cursos, contenido y matrículas
-Curso por secciones con texto, archivo, audio, enlace, página, carpeta y libro. Borrador y versión publicada, condiciones para abrir un elemento, avance, docentes del curso, secciones de alumnos y matrícula por persona, por lista o por sección.
+**Hecho el 21/12/2026.** El logo de la institución se sube en *Apariencia*. Las secciones de alumnos son los grupos de la institución (`groups`). Curso por secciones con texto, archivo, audio, enlace, página, carpeta y libro. Borrador y versión publicada, condiciones para abrir un elemento, avance, docentes del curso, secciones de alumnos y matrícula por persona, por lista o por sección.
 - **Acepta:** el alumno solo recibe lo publicado; matricular dos veces no duplica; el enlace de un archivo vence y no sirve a otra persona; un archivo infectado no se entrega; un docente solo edita sus cursos.
 - **Tablas:** `files` `courses` `course_teachers` `course_sections` `course_resources` `course_activities` `groups` `group_members` `enrollments` `course_item_rules` `course_item_prerequisites` `resource_files` `book_pages` `book_reading`
 - **Por diseñar:** versión publicada del curso y avance de la matrícula

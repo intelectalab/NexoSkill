@@ -130,5 +130,9 @@ export const menus: Record<Role, MenuItem[]> = {
 /** Una dirección que no es del menú de ese rol lleva al inicio. */
 export function itemFor(role: Role, path: string): MenuItem {
   const items = menus[role];
-  return items.find((item) => item.path === path) ?? (items[0] as MenuItem);
+  return (
+    items.find((item) => item.path === path) ??
+    items.find((item) => item.path !== '/' && path.startsWith(`${item.path}/`)) ??
+    (items[0] as MenuItem)
+  );
 }

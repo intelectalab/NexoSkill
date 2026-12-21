@@ -1,0 +1,319 @@
+import { ArrowLeft, Check, ChevronRight, Download, ExternalLink, Lock } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+import { asApiError } from '../http';
+import { navigate } from '../router';
+import { Button } from '../ui/Button';
+import { Notice } from '../ui/Notice';
+import { RichText } from '../ui/RichText';
+import { useSubmit } from '../ui/useSubmit';
+import { learn, type OpenItem } from './api';
+import { icons } from './CourseEditor';
+import { size, texts } from './texts';
+
+const t = texts.learn;
+
+function go(path: string) {
+  return (event: { preventDefault: () => void }) => {
+    event.preventDefault();
+    navigate(path);
+  };
+}
+
+function Progress({ value }: { value: number }) {
+  return (
+    <div className="grid gap-1">
+      <span className="text-muted text-[15px] tabular-nums">{t.progress(value)}</span>
+      <span
+        className="bg-soft block h-2.5 overflow-hidden rounded-full"
+        role="progressbar"
+        aria-valuenow={value}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={t.progress(value)}
+      >
+        <span className="bg-ok block h-full" style={{ width: `${String(value)}%` }} />
+      </span>
+    </div>
+  );
+}
+
+function useLoad<T>(
+  load: (signal: AbortSignal) => Promise<T>,
+  key: string,
+): [T | null, string | null] {
+  const [value, setValue] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    load(controller.signal).then(setValue, (e: unknown) => {
+      if (!controller.signal.aborted) setError(asApiError(e).message);
+    });
+    return () => controller.abort();
+    // `load` cambia en cada render; lo que importa es la clave
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return [value, error];
+}
+
+export function MyCourses() {
+  const [list, error] = useLoad((signal) => learn.list(signal), 'list');
+  return (
+    <section className="grid gap-6">
+      <h1 className="text-4xl font-bold">{t.title}</h1>
+      {error && <Notice>{error}</Notice>}
+      {list === null ? (
+        !error && <p role="status">{texts.loading}</p>
+      ) : list.length === 0 ? (
+        <p className="text-muted text-lg">{t.empty}</p>
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {list.map((c) => (
+            <li key={c.id}>
+              <a
+                href={`/cursos/${c.id}`}
+                onClick={go(`/cursos/${c.id}`)}
+                className="border-line bg-surface hover:border-brand-ink grid h-full content-start gap-3 rounded-2xl border-2 p-5 no-underline"
+              >
+                <span className="text-xl font-bold break-words">{c.title}</span>
+                {c.summary && <span className="text-muted">{c.summary}</span>}
+                <Progress value={c.progress} />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function CourseView({ id }: { id: string }) {
+  const [shown, error] = useLoad((signal) => learn.course(id, signal), id);
+
+  if (shown === null)
+    return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
+
+  return (
+    <section className="grid gap-6">
+      <a
+        href="/cursos"
+        onClick={go('/cursos')}
+        className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
+      >
+        <ArrowLeft aria-hidden="true" className="size-5" /> {t.backAll}
+      </a>
+      <header className="grid gap-3">
+        <h1 className="text-4xl font-bold break-words">{shown.title}</h1>
+        {shown.summary && <p className="text-muted text-lg">{shown.summary}</p>}
+        <div className="max-w-md">
+          <Progress value={shown.progress} />
+        </div>
+      </header>
+      {shown.sections.map((section) => (
+        <section key={section.id} className="grid gap-3">
+          <h2 className="text-2xl font-bold">{section.title}</h2>
+          <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+            {section.items.map((item) => {
+              if (item.type === 'LABEL') {
+                return item.text === null ? null : (
+                  <li key={item.id} className="px-5 py-4">
+                    <RichText text={item.text} />
+                  </li>
+                );
+              }
+              const Icon = item.lock ? Lock : icons[item.type];
+              const body = (
+                <>
+                  <Icon
+                    aria-hidden="true"
+                    className={`size-6 shrink-0 ${item.lock ? 'text-lock' : 'text-brand-ink'}`}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold break-words">{item.title}</span>
+                    <span className={`block text-[15px] ${item.lock ? 'text-lock' : 'text-muted'}`}>
+                      {item.lock ? t.locked(item.lock) : texts.types[item.type][0]}
+                    </span>
+                  </span>
+                  {item.done ? (
+                    <span className="text-ok flex shrink-0 items-center gap-1 font-semibold">
+                      <Check aria-hidden="true" className="size-5" />
+                      {t.done}
+                    </span>
+                  ) : (
+                    !item.lock && (
+                      <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
+                    )
+                  )}
+                </>
+              );
+              return (
+                <li key={item.id}>
+                  {item.lock ? (
+                    <div className="flex items-center gap-4 px-5 py-4">{body}</div>
+                  ) : (
+                    <a
+                      href={`/cursos/${id}/${item.id}`}
+                      onClick={go(`/cursos/${id}/${item.id}`)}
+                      className="hover:bg-soft flex min-h-16 items-center gap-4 px-5 py-4 no-underline"
+                    >
+                      {body}
+                    </a>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </section>
+  );
+}
+
+export function ItemView({ courseId, itemId }: { courseId: string; itemId: string }) {
+  const [item, error] = useLoad(
+    (signal) => learn.item(courseId, itemId, signal),
+    `${courseId}/${itemId}`,
+  );
+  const [done, setDone] = useState(false);
+  const [page, setPage] = useState(0);
+  const mark = useSubmit(async () => {
+    await learn.done(courseId, itemId);
+    setDone(true);
+  });
+
+  const back = (
+    <a
+      href={`/cursos/${courseId}`}
+      onClick={go(`/cursos/${courseId}`)}
+      className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
+    >
+      <ArrowLeft aria-hidden="true" className="size-5" /> {t.back}
+    </a>
+  );
+  if (item === null)
+    return (
+      <section className="grid gap-6">
+        {back}
+        {error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>}
+      </section>
+    );
+
+  const finished = item.done || done;
+  return (
+    <section className="grid gap-6">
+      {back}
+      <h1 className="text-4xl font-bold break-words">{item.title}</h1>
+      <Content item={item} page={page} setPage={setPage} />
+      {item.completion === 'MANUAL' &&
+        (finished ? (
+          <p className="text-ok flex items-center gap-2 font-semibold" role="status">
+            <Check aria-hidden="true" />
+            {t.done}
+          </p>
+        ) : (
+          <div className="grid justify-items-start gap-2">
+            {mark.message && <Notice>{mark.message}</Notice>}
+            <Button onClick={mark.run} disabled={mark.busy}>
+              {t.markDone}
+            </Button>
+          </div>
+        ))}
+    </section>
+  );
+}
+
+function Content({
+  item,
+  page,
+  setPage,
+}: {
+  item: OpenItem;
+  page: number;
+  setPage: (n: number) => void;
+}) {
+  const { content } = item;
+  const card = 'border-line bg-surface rounded-2xl border p-5 sm:p-8';
+
+  switch (item.type) {
+    case 'TEXT':
+    case 'LABEL':
+      return (
+        <div className={card}>
+          <RichText text={content.text ?? ''} />
+        </div>
+      );
+    case 'LINK':
+      return (
+        <div className={`${card} grid justify-items-start gap-3`}>
+          <p className="text-muted break-all">{content.url && new URL(content.url).hostname}</p>
+          <a
+            href={content.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-brand text-on-brand flex min-h-12 items-center gap-2 rounded-full px-6 font-semibold no-underline"
+          >
+            {t.openLink} <ExternalLink aria-hidden="true" className="size-5" />
+          </a>
+          <p className="text-muted text-[15px]">{t.linkNote}</p>
+        </div>
+      );
+    case 'AUDIO':
+      return content.file?.url ? (
+        <div className={`${card} grid gap-3`}>
+          <audio controls preload="metadata" src={content.file.url} className="w-full" />
+          <p className="text-muted">{content.file.name}</p>
+        </div>
+      ) : null;
+    case 'DOCUMENT':
+    case 'FOLDER': {
+      const list = content.file ? [content.file] : (content.files ?? []);
+      return (
+        <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+          {list.map((file) => (
+            <li key={file.id}>
+              <a
+                href={file.url}
+                download={file.name}
+                className="hover:bg-soft flex min-h-16 items-center gap-4 px-5 py-3 no-underline"
+              >
+                <Download aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold break-all">{file.name}</span>
+                  <span className="text-muted block text-[15px]">{size(file.size)}</span>
+                </span>
+                <span className="sr-only">{t.download}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    case 'BOOK': {
+      const pages = content.pages ?? [];
+      const current = pages[page];
+      return (
+        <div className="grid gap-4">
+          {current && (
+            <article className={`${card} grid gap-4`}>
+              <h2 className="text-2xl font-bold">{current.title}</h2>
+              <RichText text={current.body} />
+            </article>
+          )}
+          <nav className="flex flex-wrap items-center gap-3" aria-label={item.title}>
+            <Button look="plain" disabled={page === 0} onClick={() => setPage(page - 1)}>
+              {t.previous}
+            </Button>
+            <span className="tabular-nums">{t.pageOf(page + 1, pages.length)}</span>
+            <Button
+              look="plain"
+              disabled={page >= pages.length - 1}
+              onClick={() => setPage(page + 1)}
+            >
+              {t.next}
+            </Button>
+          </nav>
+        </div>
+      );
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**, **S03, personas e ingreso**, y **S04, aspecto y navegación**.
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**, **S03, personas e ingreso**; **S04, aspecto y navegación**, y **S05, cursos, contenido y matrículas**.
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -78,6 +78,12 @@ Si tu base es anterior a S02, ejecuta una vez:
 docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh
 ```
 
+## Archivos
+Se guardan en `storage/app/files`, fuera de la carpeta pública y con un nombre que no es el original. Antes de entregarse pasan por el antivirus (ClamAV, el servicio `antivirus`), que tarda unos minutos en encender la primera vez. Se descargan con un enlace firmado que vence en 10 minutos y solo le sirve a quien lo pidió.
+
+## Cursos
+El docente arma un borrador; los alumnos ven la última versión publicada, que es una foto del curso (`course_versions`). Las condiciones (fechas, orden, «después de») se comprueban cada vez que el alumno abre algo.
+
 ## Correos y tareas en segundo plano
 Un correo se anota en `outbox_events` dentro de la misma transacción que lo causa (`Outbox::add`) y sale después. Si falla, se reintenta hasta 8 veces.
 
@@ -95,4 +101,6 @@ docker compose restart horizon programador
 - `services/math-evaluator/`: corrige fórmulas. Solo se alcanza desde dentro.
 - `app/Shared/Tenancy`: de qué institución es cada petición.
 - `app/Modules/Identity`: ingreso, contraseñas, personas y carga por lista.
+- `app/Modules/Files`: subida, antivirus y descarga de archivos.
+- `app/Modules/Courses`: cursos, publicación, avance, matrículas y secciones de alumnos.
 - `docker/` y `compose.yaml`: el entorno de desarrollo. El de producción se hace en S14.
