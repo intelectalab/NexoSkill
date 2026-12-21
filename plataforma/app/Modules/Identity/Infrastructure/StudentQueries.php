@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity\Infrastructure;
+
+use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Corre con permiso de servidor: un docente no puede leer los roles en la base, y los necesita
+ * para encontrar a los alumnos que matricula. Solo devuelve nombres, correos y códigos.
+ */
+final readonly class StudentQueries implements StudentDirectory
+{
+    public function __construct(private TenantContext $context) {}
+
+    public function findStudents(array $identifiers): array
+    {
+        return $this->context->elevate(function () use ($identifiers): array {
+            $result = array_fill_keys($identifiers, null);
+            $emails = $codes = [];
+
+            foreach ($identifiers as $identifier) {
+                $clean = trim($identifier);
+                str_contains($clean, '@') ? $emails[mb_strtolower($clean)][] = $identifier : $codes[mb_strtoupper($clean)][] = $identifier;
+            }
+
+            foreach (array_chunk(array_keys($emails), 1000) as $chunk) {
+                foreach ($this->people('STUDENT')->whereIn('u.email', $chunk)->get(['u.id', 'u.email']) as $row) {
+                    foreach ($emails[$row->email] as $identifier) {
+                        $result[$identifier] = $row->id;
+                    }
+                }
+            }
+            foreach (array_chunk(array_map(strval(...), array_keys($codes)), 1000) as $chunk) {
+                foreach ($this->people('STUDENT')->whereIn('p.student_code', $chunk)->get(['u.id', 'p.student_code']) as $row) {
+                    foreach ($codes[$row->student_code] as $identifier) {
+                        $result[$identifier] = $row->id;
+                    }
+                }
+            }
+
+            return $result;
+        });
+    }
+
+    public function only(array $ids, string $role = 'STUDENT'): array
+    {
+        return $this->context->elevate(function () use ($ids, $role): array {
+            $valid = array_values(array_filter($ids, fn (string $id): bool => Str::isUuid($id)));
+            $found = [];
+            foreach (array_chunk($valid, 1000) as $chunk) {
+                array_push($found, ...$this->people($role)->whereIn('u.id', $chunk)->pluck('u.id')->all());
+            }
+
+            return array_values(array_unique($found));
+        });
+    }
+
+    public function describe(array $ids): array
+    {
+        return $this->context->elevate(function () use ($ids): array {
+            $result = [];
+            foreach (array_chunk($ids, 1000) as $chunk) {
+                foreach (DB::table('users as u')->join('learner_profiles as p', 'p.user_id', '=', 'u.id')->whereIn('u.id', $chunk)
+                    ->get(['u.id', 'u.first_name', 'u.last_name', 'u.email', 'p.student_code']) as $row) {
+                    $result[$row->id] = ['first_name' => $row->first_name, 'last_name' => $row->last_name, 'email' => $row->email, 'code' => $row->student_code];
+                }
+            }
+
+            return $result;
+        });
+    }
+
+    public function search(string $text, string $role = 'STUDENT', int $limit = 20): array
+    {
+        return $this->context->elevate(function () use ($text, $role, $limit): array {
+            $query = $this->people($role)->where('u.status', '<>', 'SUSPENDED');
+
+            foreach (array_slice(array_filter(explode(' ', $text), fn (string $w): bool => $w !== ''), 0, 6) as $word) {
+                $like = '%'.addcslashes($word, '%_\\').'%';
+                $query->where(fn (Builder $w) => $w->whereLike('u.first_name', $like)->orWhereLike('u.last_name', $like)
+                    ->orWhereLike('u.email', $like)->orWhereLike('p.student_code', $like));
+            }
+
+            /** @var list<array{id: string, first_name: string, last_name: string, email: string|null, code: string|null}> */
+            return $query->orderBy('u.last_name')->orderBy('u.first_name')->limit($limit)
+                ->get(['u.id', 'u.first_name', 'u.last_name', 'u.email', 'p.student_code as code'])
+                ->map(fn (object $row): array => (array) $row)->values()->all();
+        });
+    }
+
+    private function people(string $role): Builder
+    {
+        return DB::table('users as u')
+            ->join('learner_profiles as p', 'p.user_id', '=', 'u.id')
+            ->join('user_roles as x', 'x.user_id', '=', 'u.id')
+            ->join('roles as r', fn ($j) => $j->on('r.id', '=', 'x.role_id')->where('r.base_role', $role));
+    }
+}

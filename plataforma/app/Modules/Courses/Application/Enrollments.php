@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Courses\Application;
+
+use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
+
+/** Quién está en cada curso: por persona, por lista o por sección. Matricular dos veces no duplica. */
+final readonly class Enrollments
+{
+    public function __construct(private TenantContext $context, private StudentDirectory $students) {}
+
+    /**
+     * @param  list<string>  $studentIds
+     * @return int cuántos entraron que no estaban
+     */
+    public function enroll(string $courseId, array $studentIds, string $how): int
+    {
+        if ($studentIds === []) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($courseId, $studentIds, $how): int {
+            $tenant = $this->context->tenantId();
+            $added = 0;
+
+            foreach (array_chunk(array_values(array_unique($studentIds)), 500) as $chunk) {
+                // Quien estaba y salió, vuelve; quien está, se queda como está
+                $added += DB::table('enrollments')->where('course_id', $courseId)->whereIn('student_id', $chunk)
+                    ->where('status', 'CANCELLED')->update(['status' => 'ACTIVE', 'enrolled_at' => now()]);
+                $added += DB::table('enrollments')->insertOrIgnore(array_map(fn (string $id): array => [
+                    'tenant_id' => $tenant, 'course_id' => $courseId, 'student_id' => $id,
+                ], $chunk));
+            }
+
+            if ($added > 0) {
+                $this->audit('course.enrolled', $courseId, ['how' => $how, 'students' => $added]);
+            }
+
+            return $added;
+        });
+    }
+
+    /**
+     * Pegar una lista de correos o códigos, uno por línea, copiada de Excel.
+     *
+     * @return array{added: int, unknown: list<string>}
+     */
+    public function enrollList(string $courseId, string $text): array
+    {
+        $lines = array_values(array_unique(array_filter(array_map(
+            fn (string $line): string => trim((string) preg_replace('/[\t;,].*$/u', '', $line)),
+            preg_split('/\R/u', $text) ?: [],
+        ), fn (string $line): bool => $line !== '')));
+        $found = $this->students->findStudents(array_slice($lines, 0, 2000));
+
+        return [
+            'added' => $this->enroll($courseId, array_values(array_filter($found)), 'list'),
+            'unknown' => array_keys(array_filter($found, fn (?string $id): bool => $id === null)),
+        ];
+    }
+
+    /** Sus alumnos de hoy entran ya; los que se agreguen a la sección después, también. */
+    public function linkGroup(string $courseId, string $groupId): int
+    {
+        return DB::transaction(function () use ($courseId, $groupId): int {
+            DB::table('course_groups')->insertOrIgnore(['tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'group_id' => $groupId]);
+
+            /** @var list<string> $members */
+            $members = DB::table('group_members')->where('group_id', $groupId)->pluck('user_id')->all();
+
+            return $this->enroll($courseId, $members, 'group');
+        });
+    }
+
+    /** Quitar la sección no saca a nadie: sus alumnos se quitan uno por uno, si hace falta. */
+    public function unlinkGroup(string $courseId, string $groupId): void
+    {
+        DB::table('course_groups')->where('course_id', $courseId)->where('group_id', $groupId)->delete();
+    }
+
+    /** Sale del curso; su avance se guarda por si vuelve. */
+    public function remove(string $courseId, string $studentId): void
+    {
+        DB::transaction(function () use ($courseId, $studentId): void {
+            if (DB::table('enrollments')->where('course_id', $courseId)->where('student_id', $studentId)->where('status', 'ACTIVE')->update(['status' => 'CANCELLED']) > 0) {
+                $this->audit('course.unenrolled', $courseId, ['student' => $studentId]);
+            }
+        });
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function participants(string $courseId): array
+    {
+        $rows = DB::table('enrollments')->where('course_id', $courseId)->where('status', 'ACTIVE')->get(['id', 'student_id']);
+        /** @var list<string> $ids */
+        $ids = $rows->pluck('student_id')->all();
+        $people = $this->students->describe($ids);
+        $snapshot = DB::table('courses')->join('course_versions as v', 'v.id', '=', 'courses.published_version_id')
+            ->where('courses.id', $courseId)->value('v.snapshot');
+        $decoded = $snapshot === null ? null : LearnerCourse::decode($snapshot);
+        $progress = DB::table('enrollment_progress')->where('course_id', $courseId)->get(['enrollment_id', 'item_id'])
+            ->groupBy('enrollment_id')->map(fn ($items): array => array_fill_keys($items->pluck('item_id')->all(), true));
+
+        return $rows->map(fn (object $row): array => [
+            'id' => $row->student_id, ...($people[$row->student_id] ?? ['first_name' => '', 'last_name' => '', 'email' => null, 'code' => null]),
+            'progress' => $decoded === null ? 0 : LearnerCourse::progress($decoded, $progress->get($row->id, [])),
+        ])->sortBy(fn (array $p): string => mb_strtolower("{$p['last_name']} {$p['first_name']}"))->values()->all();
+    }
+
+    /** @param array<string, mixed> $changes */
+    private function audit(string $action, string $courseId, array $changes): void
+    {
+        DB::table('audit_events')->insert([
+            'tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->context->userId(), 'action' => $action,
+            'subject_type' => 'course', 'subject_id' => $courseId, 'changes_json' => json_encode($changes, JSON_THROW_ON_ERROR),
+        ]);
+    }
+}

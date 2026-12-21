@@ -30,7 +30,17 @@ return [
     |
     */
 
+    // Archivos de las instituciones: privados, fuera de la carpeta pública. En producción, un almacenamiento S3 (S14).
+    'files_disk' => env('FILES_DISK', 'files'),
+
     'disks' => [
+
+        'files' => [
+            'driver' => 'local',
+            'root' => storage_path('app/files'),
+            'serve' => false,
+            'throw' => true,
+        ],
 
         'local' => [
             'driver' => 'local',

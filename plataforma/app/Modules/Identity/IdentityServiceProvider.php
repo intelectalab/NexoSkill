@@ -6,11 +6,15 @@ namespace App\Modules\Identity;
 
 use App\Modules\Identity\Application\AccessMail;
 use App\Modules\Identity\Application\Contracts\AdministratorInviter;
+use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Application\InviteAdministrator;
+use App\Modules\Identity\Application\RequestPerson;
 use App\Modules\Identity\Http\Authenticate;
 use App\Modules\Identity\Http\InstitutionSession;
 use App\Modules\Identity\Http\PeopleController;
 use App\Modules\Identity\Http\SessionController;
+use App\Modules\Identity\Infrastructure\StudentQueries;
 use App\Shared\Outbox\DeliverOutbox;
 use App\Shared\Outbox\OutboxHandler;
 use App\Shared\Tenancy\ResolveInstitution;
@@ -24,6 +28,8 @@ final class IdentityServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(AdministratorInviter::class, InviteAdministrator::class);
+        $this->app->bind(StudentDirectory::class, StudentQueries::class);
+        $this->app->bind(CurrentPerson::class, RequestPerson::class);
         $this->app->tag(AccessMail::class, OutboxHandler::TAG);
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {

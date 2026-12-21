@@ -225,3 +225,20 @@ it('toda institución nace con sus tres roles, y nadie tiene dos', function (): 
     expect(DB::table('roles')->where('is_system', true)->orderBy('name')->pluck('base_role')->all())->toBe(['COORDINATOR', 'STUDENT', 'TEACHER']);
     expectDenied(fn () => DB::table('user_roles')->insert(['tenant_id' => $this->a->id['tenant'], 'user_id' => $this->a->id['ana'], 'role_id' => $this->a->id['rol_admin']]) ? 1 : 0);
 });
+
+it('el alumno no lee el borrador de un curso: solo su versión publicada, y solo si está matriculado', function (): void {
+    enter($this->a, 'ana');
+    foreach (['course_sections', 'course_resources', 'course_activities', 'book_pages', 'resource_files', 'course_item_rules'] as $table) {
+        expect(DB::table($table)->count())->toBe(0, $table);
+    }
+    expect(DB::table('course_versions')->count())->toBe(1)->and(DB::table('enrollment_progress')->count())->toBe(1);
+    expectDenied(fn () => DB::table('enrollment_progress')->insert(['tenant_id' => $this->a->id['tenant'], 'enrollment_id' => $this->a->id['matricula'], 'course_id' => $this->a->id['curso'], 'user_id' => $this->a->id['ana'], 'item_id' => $this->a->id['tarea']]) ? 1 : 0);
+
+    enter($this->a, 'beto');
+    expect(DB::table('course_versions')->count())->toBe(0)->and(DB::table('course_version_files')->count())->toBe(0);
+
+    enter($this->a, 'docente');
+    expect(DB::table('course_resources')->count())->toBe(1);
+    expectDenied(fn () => DB::table('course_versions')->update(['snapshot' => '{"x":1}']));
+    expectDenied(fn () => DB::table('course_versions')->delete());
+});

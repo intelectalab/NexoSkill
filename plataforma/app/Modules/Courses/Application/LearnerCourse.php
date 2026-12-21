@@ -1,0 +1,248 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Courses\Application;
+
+use App\Modules\Courses\Domain\Completion;
+use App\Modules\Courses\Domain\ItemType;
+use App\Modules\Files\Application\Contracts\FileCatalog;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * El curso como lo ve el alumno: la versión publicada, sin lo oculto, con lo que aún no se abre
+ * cerrado y sin su contenido. Las condiciones se comprueban aquí, al entregar, no solo al listar.
+ */
+final readonly class LearnerCourse
+{
+    public function __construct(private TenantContext $context, private FileCatalog $files) {}
+
+    /** @return array<int, array<string, mixed>> */
+    public function list(string $studentId): array
+    {
+        $rows = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')
+            ->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
+            ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->orderBy('c.title')
+            ->get(['c.id', 'e.id as enrollment_id', 'v.snapshot']);
+
+        return $rows->map(function (object $row): array {
+            $snapshot = self::decode($row->snapshot);
+            $done = $this->completed($row->enrollment_id);
+
+            return ['id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'progress' => self::progress($snapshot, $done)];
+        })->values()->all();
+    }
+
+    /** @return array<string, mixed> */
+    public function show(string $studentId, string $courseId): array
+    {
+        [$enrollmentId, $snapshot] = $this->open($studentId, $courseId);
+        $done = $this->completed($enrollmentId);
+        $titles = self::titles($snapshot);
+
+        return [
+            'id' => $courseId,
+            'title' => $snapshot['course']['title'],
+            'summary' => $snapshot['course']['summary'],
+            'progress' => self::progress($snapshot, $done),
+            'sections' => array_values(array_filter(array_map(fn (array $section): array => [
+                'id' => $section['id'],
+                'title' => $section['title'],
+                'items' => array_values(array_map(function (array $item) use ($snapshot, $done, $titles): array {
+                    $lock = self::lock($snapshot, $item, $done, $titles);
+
+                    return [
+                        'id' => $item['id'], 'type' => $item['type'], 'title' => $item['title'], 'required' => $item['required'],
+                        'completion' => $item['completion'], 'done' => isset($done[$item['id']]), 'lock' => $lock,
+                        // El texto a la vista va dentro de la sección; lo demás se abre aparte
+                        'text' => $lock === null && $item['type'] === ItemType::Text->value ? $item['content']['text'] : null,
+                    ];
+                }, array_filter($section['items'], fn (array $item): bool => ! $item['hidden']))),
+            ], $snapshot['sections']), fn (array $section): bool => $section['items'] !== [])),
+        ];
+    }
+
+    /**
+     * Entrega un elemento abierto. Si se completa al abrirlo, queda completo.
+     *
+     * @return array<string, mixed>
+     */
+    public function item(string $studentId, string $courseId, string $itemId): array
+    {
+        [$enrollmentId, $snapshot, $item] = $this->available($studentId, $courseId, $itemId);
+
+        if ($item['completion'] === Completion::View->value && ItemType::from($item['type'])->counts()) {
+            $this->complete($enrollmentId, $courseId, $studentId, $itemId);
+        }
+
+        $content = $item['content'];
+        $link = fn (array $file): array => [...$file, 'url' => $this->files->temporaryLink($file['id'], $studentId)];
+        if (isset($content['file'])) {
+            $content['file'] = $link($content['file']);
+        }
+        if (isset($content['files'])) {
+            $content['files'] = array_map($link, $content['files']);
+        }
+
+        return ['id' => $item['id'], 'type' => $item['type'], 'title' => $item['title'], 'completion' => $item['completion'],
+            'done' => isset($this->completed($enrollmentId)[$itemId]), 'content' => $content];
+    }
+
+    /** Para lo que se completa cuando el alumno lo marca. */
+    public function markDone(string $studentId, string $courseId, string $itemId): void
+    {
+        [$enrollmentId, , $item] = $this->available($studentId, $courseId, $itemId);
+
+        if (! ItemType::from($item['type'])->counts()) {
+            throw ValidationException::withMessages(['item' => 'Este elemento no se marca.']);
+        }
+
+        $this->complete($enrollmentId, $courseId, $studentId, $itemId);
+    }
+
+    /**
+     * @return array{string, array<string, mixed>, array<string, mixed>} matrícula, foto y elemento
+     */
+    private function available(string $studentId, string $courseId, string $itemId): array
+    {
+        [$enrollmentId, $snapshot] = $this->open($studentId, $courseId);
+        $item = null;
+        foreach ($snapshot['sections'] as $section) {
+            foreach ($section['items'] as $candidate) {
+                if ($candidate['id'] === $itemId && ! $candidate['hidden']) {
+                    $item = $candidate;
+                }
+            }
+        }
+        abort_if($item === null, 404);
+
+        $lock = self::lock($snapshot, $item, $this->completed($enrollmentId), self::titles($snapshot));
+        abort_if($lock !== null, 423, 'Este elemento todavía no se abre.');
+
+        return [$enrollmentId, $snapshot, $item];
+    }
+
+    /** @return array{string, array<string, mixed>} */
+    private function open(string $studentId, string $courseId): array
+    {
+        $row = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')
+            ->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
+            ->where('e.student_id', $studentId)->where('e.course_id', $courseId)->where('e.status', 'ACTIVE')
+            ->first(['e.id', 'v.snapshot']);
+        abort_if($row === null, 404);
+
+        return [$row->id, self::decode($row->snapshot)];
+    }
+
+    private function complete(string $enrollmentId, string $courseId, string $studentId, string $itemId): void
+    {
+        // Lo escribe el servidor: el alumno no puede marcarse avance escribiendo en la base
+        $this->context->elevate(fn () => DB::table('enrollment_progress')->insertOrIgnore([
+            'tenant_id' => $this->context->tenantId(), 'enrollment_id' => $enrollmentId, 'course_id' => $courseId, 'user_id' => $studentId, 'item_id' => $itemId,
+        ]));
+    }
+
+    /** @return array<string, true> */
+    private function completed(string $enrollmentId): array
+    {
+        return array_fill_keys(DB::table('enrollment_progress')->where('enrollment_id', $enrollmentId)->pluck('item_id')->all(), true);
+    }
+
+    /**
+     * Por qué no se abre, o null si se abre.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @param  array<string, mixed>  $item
+     * @param  array<string, true>  $done
+     * @param  array<string, string>  $titles
+     * @return array{reason: string, at?: string, item?: string}|null
+     */
+    private static function lock(array $snapshot, array $item, array $done, array $titles): ?array
+    {
+        $now = Carbon::now();
+
+        if ($item['opens_at'] !== null && $now->lt(Carbon::parse($item['opens_at']))) {
+            return ['reason' => 'OPENS', 'at' => Carbon::parse($item['opens_at'])->toIso8601String()];
+        }
+        if ($item['closes_at'] !== null && $now->gte(Carbon::parse($item['closes_at'])) && ! isset($done[$item['id']])) {
+            return ['reason' => 'CLOSED', 'at' => Carbon::parse($item['closes_at'])->toIso8601String()];
+        }
+
+        $after = $item['after'];
+        // En un curso en orden, cada elemento espera al obligatorio anterior
+        if ($after === null && $snapshot['course']['sequential']) {
+            $after = self::previousRequired($snapshot, $item['id']);
+        }
+        if ($after !== null && isset($titles[$after]) && ! isset($done[$after])) {
+            return ['reason' => 'AFTER', 'item' => $titles[$after]];
+        }
+
+        return null;
+    }
+
+    /** @param array<string, mixed> $snapshot */
+    private static function previousRequired(array $snapshot, string $itemId): ?string
+    {
+        $previous = null;
+        foreach ($snapshot['sections'] as $section) {
+            foreach ($section['items'] as $item) {
+                if ($item['id'] === $itemId) {
+                    return $previous;
+                }
+                if ($item['required'] && ! $item['hidden']) {
+                    $previous = $item['id'];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Porcentaje de lo obligatorio que ya terminó. Un curso sin nada obligatorio no tiene avance que medir: 0.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @param  array<string, true>  $done
+     */
+    public static function progress(array $snapshot, array $done): int
+    {
+        $required = [];
+        foreach ($snapshot['sections'] as $section) {
+            foreach ($section['items'] as $item) {
+                if ($item['required'] && ! $item['hidden']) {
+                    $required[] = $item['id'];
+                }
+            }
+        }
+
+        return $required === [] ? 0 : intdiv(100 * count(array_intersect_key(array_flip($required), $done)), count($required));
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     * @return array<string, string>
+     */
+    private static function titles(array $snapshot): array
+    {
+        $titles = [];
+        foreach ($snapshot['sections'] as $section) {
+            foreach ($section['items'] as $item) {
+                if (! $item['hidden']) {
+                    $titles[$item['id']] = $item['title'];
+                }
+            }
+        }
+
+        return $titles;
+    }
+
+    /** @return array<string, mixed> */
+    public static function decode(string $snapshot): array
+    {
+        /** @var array<string, mixed> */
+        return json_decode($snapshot, true, flags: JSON_THROW_ON_ERROR);
+    }
+}

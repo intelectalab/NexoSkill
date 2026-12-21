@@ -1,0 +1,323 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Courses\Application;
+
+use App\Modules\Courses\Domain\Completion;
+use App\Modules\Courses\Domain\ItemType;
+use App\Modules\Files\Application\Contracts\FileCatalog;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * El borrador de un curso: lo que arma el docente. Los alumnos no lo ven hasta que se publica.
+ * Quien llama ya comprobó con CourseAccess que puede editar el curso.
+ */
+final readonly class CourseDraft
+{
+    public function __construct(private FileCatalog $files) {}
+
+    /** @return array<string, mixed> */
+    public function show(string $courseId): array
+    {
+        $course = DB::table('courses')->leftJoin('course_versions as v', 'v.id', '=', 'courses.published_version_id')
+            ->where('courses.id', $courseId)
+            ->sole(['courses.id', 'courses.title', 'courses.summary', 'courses.sequential', 'courses.status', 'courses.draft_changed_at', 'v.number', 'v.published_at']);
+        $sections = DB::table('course_sections')->where('course_id', $courseId)->orderBy('position')->orderBy('id')->get(['id', 'title']);
+        $items = $this->items($courseId);
+
+        return [
+            'id' => $course->id,
+            'title' => $course->title,
+            'summary' => $course->summary,
+            'sequential' => $course->sequential,
+            'version' => $course->number,
+            'published_at' => $course->published_at,
+            'has_changes' => $course->published_at === null || $course->draft_changed_at > $course->published_at,
+            'sections' => $sections->map(fn (object $s): array => [
+                'id' => $s->id, 'title' => $s->title, 'items' => array_values(array_filter($items, fn (array $i): bool => $i['section_id'] === $s->id)),
+            ])->all(),
+        ];
+    }
+
+    /**
+     * Cada elemento con su contenido y su regla, en el orden de la sección.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function items(string $courseId): array
+    {
+        $rows = DB::table('course_resources as r')->leftJoin('course_item_rules as x', 'x.resource_id', '=', 'r.id')
+            ->where('r.course_id', $courseId)->orderBy('r.position')->orderBy('r.id')
+            ->get(['r.id', 'r.section_id', 'r.type', 'r.title', 'r.content_json', 'r.url', 'r.file_id', 'x.id as rule_id', 'x.is_hidden', 'x.is_required', 'x.completion_rule', 'x.available_from', 'x.available_until']);
+        $ids = $rows->pluck('id')->all();
+
+        $folders = DB::table('resource_files')->whereIn('resource_id', $ids)->orderBy('position')->get(['resource_id', 'file_id'])->groupBy('resource_id');
+        $pages = DB::table('book_pages')->whereIn('resource_id', $ids)->orderBy('position')->get(['resource_id', 'title', 'body_text'])->groupBy('resource_id');
+        $after = DB::table('course_item_prerequisites as p')->join('course_item_rules as req', 'req.id', '=', 'p.required_rule_id')
+            ->where('req.course_id', $courseId)->pluck('req.resource_id', 'p.rule_id');
+        $fileIds = array_values(array_filter([...$rows->map(fn (object $r): ?string => $r->file_id)->all(), ...DB::table('resource_files')->whereIn('resource_id', $ids)->pluck('file_id')->all()]));
+        $described = $this->files->describe($fileIds);
+
+        return $rows->map(function (object $r) use ($folders, $pages, $after, $described): array {
+            /** @var array{text?: string} $content */
+            $content = json_decode((string) ($r->content_json ?? '{}'), true) ?: [];
+
+            return [
+                'id' => $r->id,
+                'section_id' => $r->section_id,
+                'type' => $r->type,
+                'title' => $r->title,
+                'text' => $content['text'] ?? null,
+                'url' => $r->url,
+                'file' => $r->file_id === null ? null : ($described[$r->file_id] ?? null),
+                'files' => $folders->get($r->id)?->map(fn (object $f): ?array => $described[$f->file_id] ?? null)->filter()->values()->all() ?? [],
+                'pages' => $pages->get($r->id)?->map(fn (object $p): array => ['title' => $p->title, 'body' => $p->body_text])->values()->all() ?? [],
+                'rule' => [
+                    'visible' => ! ($r->is_hidden ?? false),
+                    'required' => (bool) ($r->is_required ?? true) && ItemType::from($r->type)->counts(),
+                    'completion' => $r->completion_rule ?? Completion::View->value,
+                    'opens_at' => $r->available_from,
+                    'closes_at' => $r->available_until,
+                    'after' => $r->rule_id === null ? null : ($after[$r->rule_id] ?? null),
+                ],
+            ];
+        })->values()->all();
+    }
+
+    /** @param array{title: string, summary: string|null, sequential: bool} $data */
+    public function updateSettings(string $courseId, array $data): void
+    {
+        DB::table('courses')->where('id', $courseId)->update([...$data, 'draft_changed_at' => DB::raw('clock_timestamp()')]);
+    }
+
+    public function addSection(string $courseId, string $title): string
+    {
+        $id = (string) Str::uuid7();
+        DB::table('course_sections')->insert([
+            'id' => $id, 'tenant_id' => $this->tenant($courseId), 'course_id' => $courseId, 'title' => $title,
+            'position' => (int) DB::table('course_sections')->where('course_id', $courseId)->max('position') + 1,
+        ]);
+        $this->touch($courseId);
+
+        return $id;
+    }
+
+    public function renameSection(string $sectionId, string $title): void
+    {
+        DB::table('course_sections')->where('id', $sectionId)->update(['title' => $title]);
+        $this->touch($this->courseOfSection($sectionId));
+    }
+
+    public function deleteSection(string $sectionId): void
+    {
+        $courseId = $this->courseOfSection($sectionId);
+        DB::table('course_sections')->where('id', $sectionId)->delete();
+        $this->touch($courseId);
+    }
+
+    /** Sube o baja un lugar. Las posiciones se rehacen enteras: nunca quedan dos iguales. */
+    public function move(string $table, string $id, int $direction): void
+    {
+        $parent = $table === 'course_sections' ? 'course_id' : 'section_id';
+        $owner = DB::table($table)->where('id', $id)->value($parent);
+        $ids = DB::table($table)->where($parent, $owner)->orderBy('position')->orderBy('id')->lockForUpdate()->pluck('id')->all();
+        $at = (int) array_search($id, $ids, true);
+        $to = max(0, min(count($ids) - 1, $at + $direction));
+        [$ids[$at], $ids[$to]] = [$ids[$to], $ids[$at]];
+
+        foreach ($ids as $position => $rowId) {
+            DB::table($table)->where('id', $rowId)->update(['position' => $position]);
+        }
+
+        $this->touch($table === 'course_sections' ? (string) $owner : $this->courseOfSection((string) $owner));
+    }
+
+    /**
+     * Crea o reemplaza un elemento con su contenido y su regla.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function saveItem(string $courseId, ?string $itemId, array $data): string
+    {
+        $clean = $this->validateItem($courseId, $itemId, $data);
+        $type = ItemType::from($clean['type']);
+        $tenant = $this->tenant($courseId);
+        $isNew = $itemId === null;
+        $itemId ??= (string) Str::uuid7();
+
+        $row = [
+            'section_id' => $clean['section_id'],
+            'title' => $clean['title'],
+            'content_json' => in_array($type, [ItemType::Text, ItemType::Page], true) ? json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR) : null,
+            'url' => $type === ItemType::Link ? $clean['url'] : null,
+            'file_id' => in_array($type, [ItemType::File, ItemType::Audio], true) ? $clean['file_id'] : null,
+        ];
+
+        if ($isNew) {
+            DB::table('course_resources')->insert([...$row, 'id' => $itemId, 'tenant_id' => $tenant, 'course_id' => $courseId, 'type' => $type->value,
+                'position' => (int) DB::table('course_resources')->where('section_id', $clean['section_id'])->max('position') + 1]);
+        } else {
+            DB::table('course_resources')->where('id', $itemId)->update($row);
+        }
+
+        DB::table('resource_files')->where('resource_id', $itemId)->delete();
+        foreach ($type === ItemType::Folder ? $clean['file_ids'] : [] as $position => $fileId) {
+            DB::table('resource_files')->insert(['tenant_id' => $tenant, 'resource_id' => $itemId, 'file_id' => $fileId, 'position' => $position]);
+        }
+
+        DB::table('book_pages')->where('resource_id', $itemId)->delete();
+        foreach ($type === ItemType::Book ? $clean['pages'] : [] as $position => $page) {
+            DB::table('book_pages')->insert(['tenant_id' => $tenant, 'resource_id' => $itemId, 'position' => $position + 1, 'title' => $page['title'], 'body_text' => $page['body']]);
+        }
+
+        $this->saveRule($courseId, $itemId, $type, $clean['rule']);
+        $this->touch($courseId);
+
+        return $itemId;
+    }
+
+    public function deleteItem(string $itemId): void
+    {
+        $courseId = (string) DB::table('course_resources')->where('id', $itemId)->value('course_id');
+        DB::table('course_resources')->where('id', $itemId)->delete();
+        $this->touch($courseId);
+    }
+
+    /** @param array{visible: bool, required: bool, completion: string, opens_at: string|null, closes_at: string|null, after: string|null} $rule */
+    private function saveRule(string $courseId, string $itemId, ItemType $type, array $rule): void
+    {
+        $ruleId = DB::table('course_item_rules')->where('resource_id', $itemId)->value('id');
+        $values = [
+            'is_hidden' => ! $rule['visible'],
+            'is_required' => $type->counts() && $rule['required'],
+            'completion_rule' => $rule['completion'],
+            'available_from' => $rule['opens_at'],
+            'available_until' => $rule['closes_at'],
+        ];
+
+        if ($ruleId === null) {
+            $ruleId = (string) Str::uuid7();
+            DB::table('course_item_rules')->insert([...$values, 'id' => $ruleId, 'tenant_id' => $this->tenant($courseId), 'course_id' => $courseId, 'resource_id' => $itemId]);
+        } else {
+            DB::table('course_item_rules')->where('id', $ruleId)->update($values);
+        }
+
+        DB::table('course_item_prerequisites')->where('rule_id', $ruleId)->delete();
+
+        if ($rule['after'] !== null) {
+            $required = DB::table('course_item_rules')->where('resource_id', $rule['after'])->value('id')
+                ?? throw ValidationException::withMessages(['rule.after' => 'Elige un elemento de este curso.']);
+            try {
+                DB::table('course_item_prerequisites')->insert(['tenant_id' => $this->tenant($courseId), 'rule_id' => $ruleId, 'required_rule_id' => $required]);
+            } catch (QueryException $e) {
+                // El disparador de la base rechaza los círculos: A después de B, y B después de A
+                throw str_contains($e->getMessage(), 'círculo')
+                    ? ValidationException::withMessages(['rule.after' => 'Esa condición forma un círculo: ninguno de los dos se abriría nunca.'])
+                    : $e;
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{section_id: string, type: string, title: string, text: string|null, url: string|null, file_id: string|null, file_ids: list<string>, pages: list<array{title: string, body: string}>, rule: array{visible: bool, required: bool, completion: string, opens_at: string|null, closes_at: string|null, after: string|null}}
+     */
+    private function validateItem(string $courseId, ?string $itemId, array $data): array
+    {
+        $current = $itemId === null ? null : DB::table('course_resources')->where('id', $itemId)->where('course_id', $courseId)->value('type');
+        abort_if($itemId !== null && $current === null, 404);
+        // El tipo no cambia: un enlace no se convierte en libro
+        $data['type'] = $current ?? $data['type'] ?? null;
+        $type = ItemType::tryFrom(is_string($data['type']) ? $data['type'] : '');
+
+        $validator = validator($data, [
+            'type' => ['required', Rule::enum(ItemType::class)],
+            'section_id' => ['required', 'uuid', Rule::exists('course_sections', 'id')->where('course_id', $courseId)],
+            'title' => ['required', 'string', 'max:160'],
+            'text' => [in_array($type, [ItemType::Text, ItemType::Page], true) ? 'required' : 'nullable', 'string', 'max:20000'],
+            'url' => [$type === ItemType::Link ? 'required' : 'nullable', 'string', 'max:500', 'url:https'],
+            'file_id' => [in_array($type, [ItemType::File, ItemType::Audio], true) ? 'required' : 'nullable', 'uuid'],
+            'file_ids' => [$type === ItemType::Folder ? 'required' : 'nullable', 'array', 'max:30'],
+            'file_ids.*' => ['uuid', 'distinct'],
+            'pages' => [$type === ItemType::Book ? 'required' : 'nullable', 'array', 'max:40'],
+            'pages.*.title' => ['required', 'string', 'max:160'],
+            'pages.*.body' => ['present', 'nullable', 'string', 'max:20000'],
+            'rule' => ['array'],
+            'rule.visible' => ['boolean'],
+            'rule.required' => ['boolean'],
+            'rule.completion' => [Rule::enum(Completion::class)],
+            'rule.opens_at' => ['nullable', 'date'],
+            'rule.closes_at' => ['nullable', 'date', 'after:rule.opens_at'],
+            'rule.after' => ['nullable', 'uuid', Rule::exists('course_resources', 'id')->where('course_id', $courseId), ...($itemId === null ? [] : [Rule::notIn([$itemId])])],
+        ], [
+            'title.*' => 'Escribe un título, de hasta 160 letras.',
+            'text.*' => 'Escribe el texto.',
+            'url.*' => 'Escribe una dirección completa que empiece con https://',
+            'file_id.*' => 'Sube el archivo.',
+            'file_ids.required' => 'Sube al menos un archivo.',
+            'file_ids.max' => 'Una carpeta lleva hasta 30 archivos.',
+            'pages.required' => 'Agrega al menos una página.',
+            'pages.max' => 'Un libro lleva hasta 40 páginas.',
+            'pages.*.title.*' => 'Cada página necesita un título.',
+            'rule.closes_at.after' => 'El cierre tiene que ser después de la apertura.',
+            'rule.after.*' => 'Elige otro elemento de este curso.',
+            'section_id.*' => 'Elige una sección de este curso.',
+        ]);
+        $clean = $validator->validate();
+
+        // Los archivos tienen que ser de esta institución y del tipo que corresponde
+        $fileIds = array_values(array_filter([$clean['file_id'] ?? null, ...($clean['file_ids'] ?? [])]));
+        $described = $this->files->describe($fileIds);
+        $kind = ItemType::from($clean['type'])->fileKind();
+        foreach ($fileIds as $fileId) {
+            $file = $described[$fileId] ?? null;
+            $ok = $file !== null && $file['status'] !== 'INFECTED' && ($kind !== 'audio' || str_starts_with($file['mime'], 'audio/'));
+            if (! $ok) {
+                throw ValidationException::withMessages([isset($clean['file_ids']) ? 'file_ids' : 'file_id' => 'Uno de los archivos no sirve aquí. Súbelo de nuevo.']);
+            }
+        }
+
+        /** @var array<string, mixed> $rule */
+        $rule = $clean['rule'] ?? [];
+
+        return [
+            'section_id' => $clean['section_id'],
+            'type' => $clean['type'],
+            'title' => trim($clean['title']),
+            'text' => $clean['text'] ?? null,
+            'url' => $clean['url'] ?? null,
+            'file_id' => $clean['file_id'] ?? null,
+            'file_ids' => array_values($clean['file_ids'] ?? []),
+            'pages' => array_map(fn (array $p): array => ['title' => trim($p['title']), 'body' => (string) ($p['body'] ?? '')], array_values($clean['pages'] ?? [])),
+            'rule' => [
+                'visible' => (bool) ($rule['visible'] ?? true),
+                'required' => (bool) ($rule['required'] ?? true),
+                'completion' => (string) ($rule['completion'] ?? Completion::View->value),
+                'opens_at' => isset($rule['opens_at']) ? (string) $rule['opens_at'] : null,
+                'closes_at' => isset($rule['closes_at']) ? (string) $rule['closes_at'] : null,
+                'after' => isset($rule['after']) ? (string) $rule['after'] : null,
+            ],
+        ];
+    }
+
+    private function touch(string $courseId): void
+    {
+        // La hora de la base, con microsegundos: se compara con la de la publicación
+        DB::table('courses')->where('id', $courseId)->update(['draft_changed_at' => DB::raw('clock_timestamp()')]);
+    }
+
+    private function tenant(string $courseId): string
+    {
+        return (string) DB::table('courses')->where('id', $courseId)->value('tenant_id');
+    }
+
+    private function courseOfSection(string $sectionId): string
+    {
+        return (string) DB::table('course_sections')->where('id', $sectionId)->value('course_id');
+    }
+}

@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Files\Http;
+
+use App\Modules\Files\Application\StoreUpload;
+use App\Modules\Files\Domain\FileKind;
+use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+final readonly class FileController
+{
+    /** Sube un material de curso. Solo el personal: los archivos de alumnos llegan con las tareas (S10). */
+    public function store(Request $request, StoreUpload $store): JsonResponse
+    {
+        $request->validate(['kind' => ['required', Rule::enum(FileKind::class)->only([FileKind::Document, FileKind::Audio])]]);
+        $kind = FileKind::from($request->string('kind')->value());
+        $request->validate(['file' => ['required', 'file', 'max:'.($kind->maxMegabytes() * 1024)]],
+            ['file.*' => "Sube un archivo de hasta {$kind->maxMegabytes()} MB."]);
+        $file = $request->file('file');
+        assert($file instanceof UploadedFile);
+
+        return new JsonResponse(['data' => DB::transaction(fn (): array => $store($file, $kind, 'course_resource'))], 201);
+    }
+
+    /** ¿Ya lo revisó el antivirus? */
+    public function show(string $file, TenantContext $context, CurrentPerson $person): JsonResponse
+    {
+        $row = $context->elevate(fn () => DB::table('files')->where('id', $file)->where('uploaded_by', $person->id())->first(['scan_status']));
+
+        return $row === null ? abort(404) : new JsonResponse(['data' => ['status' => $row->scan_status]]);
+    }
+
+    /**
+     * Entrega el archivo. La firma prueba que el servidor autorizó a esta persona hace menos de 10 minutos;
+     * además tiene que ser la misma sesión, así que un enlace copiado no le sirve a otro.
+     */
+    public function download(Request $request, string $file, CurrentPerson $person, TenantContext $context): Response
+    {
+        abort_unless($request->query('person') === $person->id(), 403, 'Este enlace es de otra persona.');
+
+        $row = $context->elevate(fn () => DB::table('files')->where('id', $file)->first(['disk', 'path', 'original_name', 'mime_type', 'scan_status']));
+        abort_if($row === null, 404);
+
+        if ($row->scan_status !== 'CLEAN') {
+            return new JsonResponse(['code' => 'FILE_NOT_READY', 'message' => $row->scan_status === 'INFECTED'
+                ? 'Este archivo tenía un virus y se eliminó.' : 'El archivo todavía se está revisando. Prueba en un minuto.'], 409);
+        }
+
+        // Audio e imágenes se abren en la página; lo demás se descarga.
+        $inline = str_starts_with($row->mime_type, 'audio/') || str_starts_with($row->mime_type, 'image/');
+
+        return Storage::disk($row->disk)->response($row->path, $row->original_name, [
+            'Content-Type' => $row->mime_type,
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+            'Cache-Control' => 'private, max-age=600',
+        ], $inline ? 'inline' : 'attachment');
+    }
+
+    /** El logo, para cualquiera que abra la dirección de la institución. */
+    public function logo(TenantContext $context): StreamedResponse|JsonResponse
+    {
+        $row = $context->elevate(fn () => DB::table('tenant_settings')->join('files', 'files.id', '=', 'tenant_settings.logo_file_id')
+            ->where('files.scan_status', 'CLEAN')->first(['files.disk', 'files.path']));
+
+        return $row === null
+            ? new JsonResponse(['code' => 'NO_LOGO', 'message' => 'Sin logo.'], 404)
+            : Storage::disk($row->disk)->response($row->path, 'logo.webp', ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=300', 'X-Content-Type-Options' => 'nosniff']);
+    }
+}

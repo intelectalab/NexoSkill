@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Courses\CoursesServiceProvider;
+use App\Modules\Files\FilesServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Platform\PlatformServiceProvider;
 use App\Modules\Tenancy\TenancyModuleServiceProvider;
@@ -13,5 +15,7 @@ return [
     TenancyServiceProvider::class,
     PlatformServiceProvider::class,
     IdentityServiceProvider::class,
+    FilesServiceProvider::class,
+    CoursesServiceProvider::class,
     TenancyModuleServiceProvider::class,
 ];

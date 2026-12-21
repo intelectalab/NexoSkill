@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Courses\Application;
+
+use App\Modules\Courses\Domain\ItemType;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Saca una foto del borrador. Desde ese momento los alumnos ven la foto; el docente puede
+ * seguir cambiando el borrador sin que nadie lo note hasta la siguiente publicación.
+ */
+final readonly class PublishCourse
+{
+    public function __construct(private CourseDraft $draft, private TenantContext $context) {}
+
+    /** @return int el número de la versión */
+    public function __invoke(string $courseId): int
+    {
+        return DB::transaction(function () use ($courseId): int {
+            // Dos publicaciones a la vez darían el mismo número: la segunda espera a la primera
+            $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['tenant_id', 'title', 'summary', 'sequential']);
+            $draft = $this->draft->show($courseId);
+            $files = [];
+            $problems = [];
+
+            $sections = array_map(function (array $section) use (&$files, &$problems): array {
+                $items = [];
+                foreach ($section['items'] as $item) {
+                    foreach (array_filter([$item['file'], ...$item['files']]) as $file) {
+                        if ($file['status'] !== 'CLEAN') {
+                            $problems[] = $file['status'] === 'INFECTED'
+                                ? "«{$item['title']}» tiene un archivo con virus: cámbialo."
+                                : "El antivirus todavía revisa los archivos de «{$item['title']}». Prueba en un minuto.";
+                        }
+                        $files[] = ['item_id' => $item['id'], 'file_id' => $file['id']];
+                    }
+                    $items[] = self::itemForStudents($item);
+                }
+
+                return ['id' => $section['id'], 'title' => $section['title'], 'items' => $items];
+            }, $draft['sections']);
+
+            if ($problems !== []) {
+                throw ValidationException::withMessages(['publish' => array_values(array_unique($problems))]);
+            }
+
+            $number = (int) DB::table('course_versions')->where('course_id', $courseId)->max('number') + 1;
+            $versionId = (string) Str::uuid7();
+            DB::table('course_versions')->insert([
+                'id' => $versionId, 'tenant_id' => $course->tenant_id, 'course_id' => $courseId, 'number' => $number,
+                'published_by' => $this->context->userId(),
+                'snapshot' => json_encode([
+                    'course' => ['title' => $course->title, 'summary' => $course->summary, 'sequential' => $course->sequential],
+                    'sections' => $sections,
+                ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            ]);
+
+            foreach (array_chunk(array_unique($files, SORT_REGULAR), 500) as $chunk) {
+                DB::table('course_version_files')->insert(array_map(fn (array $f): array => [
+                    ...$f, 'tenant_id' => $course->tenant_id, 'version_id' => $versionId, 'course_id' => $courseId,
+                ], $chunk));
+            }
+
+            // draft_changed_at queda justo antes de la publicación: «sin cambios»
+            DB::table('courses')->where('id', $courseId)->update(['published_version_id' => $versionId, 'status' => 'PUBLISHED', 'draft_changed_at' => DB::raw("now() - interval '1 microsecond'")]);
+            DB::table('audit_events')->insert([
+                'tenant_id' => $course->tenant_id, 'actor_user_id' => $this->context->userId(), 'action' => 'course.published',
+                'subject_type' => 'course', 'subject_id' => $courseId, 'changes_json' => json_encode(['version' => $number], JSON_THROW_ON_ERROR),
+            ]);
+
+            return $number;
+        });
+    }
+
+    /**
+     * Lo que el alumno puede llegar a ver. Lo oculto no entra: así no aparece ni en la respuesta.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    private static function itemForStudents(array $item): array
+    {
+        /** @var array{visible: bool, required: bool, completion: string, opens_at: string|null, closes_at: string|null, after: string|null} $rule */
+        $rule = $item['rule'];
+        $type = ItemType::from($item['type']);
+        $file = fn (?array $f): ?array => $f === null ? null : ['id' => $f['id'], 'name' => $f['name'], 'size' => $f['size'], 'mime' => $f['mime']];
+
+        return [
+            'id' => $item['id'],
+            'type' => $type->value,
+            'title' => $item['title'],
+            'hidden' => ! $rule['visible'],
+            'required' => $rule['required'],
+            'completion' => $rule['completion'],
+            'opens_at' => $rule['opens_at'],
+            'closes_at' => $rule['closes_at'],
+            'after' => $rule['after'],
+            'content' => match ($type) {
+                ItemType::Text, ItemType::Page => ['text' => $item['text']],
+                ItemType::Link => ['url' => $item['url']],
+                ItemType::File, ItemType::Audio => ['file' => $file($item['file'])],
+                ItemType::Folder => ['files' => array_map($file, $item['files'])],
+                ItemType::Book => ['pages' => $item['pages']],
+            },
+        ];
+    }
+}

@@ -50,6 +50,15 @@ final class World
         $this->add('course_editions', 'seccion', ['course_id' => $this->id['curso'], 'name' => 'A', 'period' => '2027-I']);
         $this->add('enrollments', 'matricula', ['course_id' => $this->id['curso'], 'student_id' => $this->id['ana'], 'edition_id' => $this->id['seccion']]);
         $this->add('course_resources', 'libro', ['course_id' => $this->id['curso'], 'section_id' => $this->id['unidad'], 'type' => 'BOOK', 'title' => 'Libro']);
+        $this->add('book_pages', null, ['resource_id' => $this->id['libro'], 'position' => 1, 'title' => 'Página', 'body_text' => 'x']);
+        $this->add('resource_files', null, ['resource_id' => $this->id['libro'], 'file_id' => $this->id['archivo']]);
+        $this->add('course_item_rules', 'regla', ['course_id' => $this->id['curso'], 'resource_id' => $this->id['libro']]);
+        $this->add('course_versions', 'version_curso', ['course_id' => $this->id['curso'], 'number' => 1, 'snapshot' => '{}', 'published_by' => $this->id['docente']]);
+        $this->add('course_version_files', null, ['version_id' => $this->id['version_curso'], 'course_id' => $this->id['curso'], 'item_id' => $this->id['libro'], 'file_id' => $this->id['archivo']]);
+        $this->add('enrollment_progress', null, ['enrollment_id' => $this->id['matricula'], 'course_id' => $this->id['curso'], 'user_id' => $this->id['ana'], 'item_id' => $this->id['libro']]);
+        $this->add('groups', 'grupo', ['name' => '4.º A']);
+        $this->add('group_members', null, ['group_id' => $this->id['grupo'], 'user_id' => $this->id['ana']]);
+        $this->add('course_groups', null, ['course_id' => $this->id['curso'], 'group_id' => $this->id['grupo']]);
 
         foreach (['tarea' => 'TASK', 'cuestionario' => 'QUIZ', 'foro' => 'FORUM', 'muro' => 'WALL', 'eleccion' => 'CHOICE'] as $name => $type) {
             $this->add('course_activities', $name, ['course_id' => $this->id['curso'], 'section_id' => $this->id['unidad'], 'type' => $type, 'title' => $name]);
