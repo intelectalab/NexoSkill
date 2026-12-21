@@ -1,0 +1,128 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { PlatformApp } from './PlatformApp';
+import { suggestSlug } from './slug';
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const admin = { data: { name: 'Rosa', email: 'rosa@nexoskill.test' } };
+const school = {
+  id: '1',
+  name: 'Colegio Uno',
+  slug: 'uno',
+  address: 'uno.nexoskill.test',
+  status: 'ACTIVE',
+  brand_color: '#0b6f5a',
+  contact_email: null,
+  contact_phone: null,
+};
+const list = (...data: unknown[]) =>
+  json({ data, meta: { total: data.length, page: 1, pages: 1 } });
+
+let routes: Record<string, () => Response>;
+const calls: { key: string; body: unknown }[] = [];
+
+beforeEach(() => {
+  calls.length = 0;
+  // jsdom no implementa <dialog>
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+    const key = `${init.method ?? 'GET'} ${url.replace('/api/v1/platform', '').split('?')[0] ?? ''}`;
+    calls.push({ key, body: typeof init.body === 'string' ? JSON.parse(init.body) : null });
+    const route = routes[key];
+    return route ? Promise.resolve(route()) : Promise.reject(new Error(`Sin respuesta: ${key}`));
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it.each([
+  ['Colegio San Martín', 'colegio-san-martin'],
+  ['  I.E. N.º 2030 — Ñaña ', 'i-e-n-2030-nana'],
+  ['¡!', ''],
+])('propone una dirección para «%s»', (name, slug) => {
+  expect(suggestSlug(name)).toBe(slug);
+});
+
+it('ingresa en dos pasos y muestra las instituciones', async () => {
+  routes = {
+    'GET /session': () => json({ data: null }),
+    'POST /session': () => json({ data: { setup: null } }),
+    'POST /session/code': () => json(admin),
+    'GET /institutions': () => list(school),
+  };
+  render(<PlatformApp />);
+  await userEvent.type(await screen.findByLabelText('Correo'), 'rosa@nexoskill.test');
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'una-clave');
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+  const code = await screen.findByLabelText('Código');
+  expect(screen.getByRole('button', { name: 'Ingresar' })).toBeDisabled();
+  await userEvent.type(code, '12a3456');
+  await userEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
+
+  expect(await screen.findByText('Colegio Uno')).toBeInTheDocument();
+  expect(calls.find((c) => c.key === 'POST /session/code')?.body).toEqual({ code: '123456' });
+});
+
+it('muestra junto al campo lo que hay que corregir y conserva lo escrito', async () => {
+  routes = {
+    'GET /session': () => json(admin),
+    'GET /institutions': () => list(),
+    'POST /institutions': () =>
+      json({ message: 'x', errors: { slug: ['Esa dirección está reservada. Elige otra.'] } }, 422),
+  };
+  render(<PlatformApp />);
+  expect(await screen.findByText(/Todavía no hay instituciones/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Nueva institución' }));
+
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.type(dialog.getByLabelText('Nombre'), 'Admin');
+  expect(dialog.getByLabelText('Dirección')).toHaveValue('admin');
+  await userEvent.click(dialog.getByRole('button', { name: 'Crear institución' }));
+
+  expect(await dialog.findByText(/está reservada/)).toBeInTheDocument();
+  expect(dialog.getByLabelText('Dirección')).toHaveAttribute('aria-invalid', 'true');
+  expect(dialog.getByLabelText('Nombre')).toHaveValue('Admin');
+});
+
+it('suspende con un motivo y actualiza la lista', async () => {
+  let status = 'ACTIVE';
+  routes = {
+    'GET /session': () => json(admin),
+    'GET /institutions': () => list({ ...school, status }),
+    'POST /institutions/1/suspend': () => {
+      status = 'SUSPENDED';
+      return json({ data: school });
+    },
+  };
+  render(<PlatformApp />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Suspender Colegio Uno' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.type(dialog.getByLabelText('Motivo'), 'No renovó');
+  await userEvent.click(dialog.getByRole('button', { name: 'Suspender' }));
+
+  expect(await screen.findByText('Suspendida')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(calls.find((c) => c.key.endsWith('/suspend'))?.body).toEqual({ reason: 'No renovó' });
+});
+
+it('si la sesión venció, vuelve al ingreso', async () => {
+  routes = {
+    'GET /session': () => json(admin),
+    'GET /institutions': () => json({ code: 'UNAUTHENTICATED', message: 'x' }, 401),
+  };
+  render(<PlatformApp />);
+  await waitFor(() => {
+    expect(screen.getByRole('heading', { name: 'Ingresa' })).toBeInTheDocument();
+  });
+});

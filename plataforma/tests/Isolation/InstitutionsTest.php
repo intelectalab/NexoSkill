@@ -1,0 +1,201 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Shared\Tenancy\PrivilegedDatabaseRole;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\QueryException;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Jobs\SyncJob;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\World;
+
+/** Entra a una institución como una de sus personas. */
+function enter(World $world, string $person): void
+{
+    $role = ['ana' => 'STUDENT', 'beto' => 'STUDENT', 'docente' => 'TEACHER', 'admin' => 'COORDINATOR', 'madre' => 'PARENT'][$person];
+    app(TenantContext::class)->setTenant($world->id['tenant']);
+    app(TenantContext::class)->setActor($world->id[$person], $role);
+}
+
+/** La base lo impide: con un error o sin tocar ninguna fila. */
+function expectDenied(Closure $write): void
+{
+    try {
+        $rows = DB::transaction($write);
+    } catch (QueryException $e) {
+        // 42501 sin permiso · 23xxx restricción de la base. Otro código sería una prueba mal escrita.
+        expect($e->getCode())->toMatch('/^(42501|23\d\d\d)$/');
+
+        return;
+    }
+
+    expect($rows)->toBe(0);
+}
+
+beforeEach(function (): void {
+    [$this->a, $this->b] = [new World, new World];
+});
+
+it('entra a la base como nexo_app, sin privilegios', function (): void {
+    expect(DB::scalar('select current_user'))->toBe('nexo_app');
+});
+
+it('se niega a trabajar con un rol que ve todas las instituciones', function (string $connection): void {
+    config(['database.connections.pgsql' => config("database.connections.$connection")]);
+    DB::purge('pgsql');
+
+    expect(fn () => DB::scalar('select 1'))->toThrow(PrivilegedDatabaseRole::class);
+})->with(['pgsql_platform', 'pgsql_owner']);
+
+it('sin institución no se ve ninguna fila', function (): void {
+    foreach (tenantTables() as $table) {
+        expect(DB::table($table)->count())->toBe(0, $table);
+    }
+});
+
+it('ninguna tabla muestra filas de otra institución, ni con permiso de servidor', function (): void {
+    app(TenantContext::class)->setTenant($this->a->id['tenant']);
+    $withData = 0;
+
+    app(TenantContext::class)->elevate(function () use (&$withData): void {
+        foreach (tenantTables() as $table) {
+            expect(DB::table($table)->where('tenant_id', '<>', $this->a->id['tenant'])->count())->toBe(0, $table);
+            // Solo prueba algo si la otra institución de verdad tiene filas ahí.
+            $withData += (int) DB::connection('pgsql_platform')->table($table)->where('tenant_id', $this->b->id['tenant'])->exists();
+        }
+    });
+
+    expect(DB::table('tenants')->pluck('id')->all())->toBe([$this->a->id['tenant']])
+        ->and($withData)->toBeGreaterThanOrEqual(40);
+});
+
+it('ninguna tabla deja cambiar ni borrar filas de otra institución', function (): void {
+    app(TenantContext::class)->setTenant($this->a->id['tenant']);
+    app(TenantContext::class)->elevate(function (): void {
+        foreach (tenantTables() as $table) {
+            expectDenied(fn () => DB::table($table)->where('tenant_id', $this->b->id['tenant'])->update(['tenant_id' => $this->b->id['tenant']]));
+            expectDenied(fn () => DB::table($table)->where('tenant_id', $this->b->id['tenant'])->delete());
+        }
+    });
+});
+
+it('no se puede escribir en otra institución ni enlazar algo suyo', function (): void {
+    enter($this->a, 'docente');
+
+    expectDenied(fn () => DB::table('courses')->insert(['tenant_id' => $this->b->id['tenant'], 'title' => 'x']) ? 1 : 0);
+    expectDenied(fn () => DB::table('course_sections')->insert(['tenant_id' => $this->a->id['tenant'], 'course_id' => $this->b->id['curso'], 'title' => 'x']) ? 1 : 0);
+    expectDenied(fn () => DB::table('courses')->where('id', $this->a->id['curso'])->update(['tenant_id' => $this->b->id['tenant']]));
+});
+
+it('un alumno ve lo suyo y no lo de su compañero', function (): void {
+    enter($this->a, 'ana');
+
+    foreach (['submissions', 'submission_items', 'submission_answers', 'skill_mastery', 'student_learning_paths', 'notifications'] as $table) {
+        expect(DB::table($table)->pluck('user_id')->unique()->values()->all())->toBe([$this->a->id['ana']], $table);
+    }
+
+    expect(DB::table('users')->pluck('id')->all())->toBe([$this->a->id['ana']]);
+});
+
+it('un alumno no lee claves, contraseñas, preguntas del examen ni revisiones sin publicar', function (): void {
+    enter($this->a, 'ana');
+
+    foreach (['question_version_secrets', 'user_credentials', 'auth_tokens', 'assessment_items', 'manual_reviews', 'audit_events', 'outbox_events', 'gradebook_overrides', 'roles'] as $table) {
+        expect(DB::table($table)->count())->toBe(0, $table);
+    }
+});
+
+it('un alumno no se pone nota, no se matricula ni cambia de rol', function (): void {
+    enter($this->a, 'beto');
+    $tenant = ['tenant_id' => $this->a->id['tenant']];
+
+    expectDenied(fn () => DB::table('submissions')->update(['grade_percent' => 100]));
+    expectDenied(fn () => DB::table('enrollments')->insert([...$tenant, 'course_id' => $this->a->id['curso'], 'student_id' => $this->a->id['beto']]) ? 1 : 0);
+    expectDenied(fn () => DB::table('user_roles')->insert([...$tenant, 'user_id' => $this->a->id['beto'], 'role_id' => $this->a->id['rol_admin']]) ? 1 : 0);
+    expectDenied(fn () => DB::table('users')->update(['first_name' => 'x']));
+});
+
+it('quien no está en el curso no ve su foro, su muro ni el enlace de la clase', function (): void {
+    enter($this->a, 'beto');
+    $seen = fn (): array => array_map(fn (string $t): int => DB::table($t)->count(), ['forum_topics', 'wall_posts', 'class_sessions']);
+    expect($seen())->toBe([0, 0, 0]);
+
+    enter($this->a, 'ana');
+    expect($seen())->toBe([1, 1, 1]);
+});
+
+it('un docente no lee contraseñas, no cambia roles ni toca una pregunta publicada', function (): void {
+    enter($this->a, 'docente');
+
+    expect(DB::table('user_credentials')->count())->toBe(0)
+        ->and(DB::table('submissions')->count())->toBe(2)
+        ->and(DB::table('question_version_secrets')->count())->toBe(1);
+    expectDenied(fn () => DB::table('user_roles')->update(['role_id' => $this->a->id['rol_admin']]));
+    expectDenied(fn () => DB::table('question_versions')->update(['prompt_json' => '{"x":1}']));
+    expectDenied(fn () => DB::table('question_version_secrets')->update(['answer_key_json' => '{}']));
+});
+
+it('un apoderado ve las notas de su hija y no las de otro alumno', function (): void {
+    enter($this->a, 'madre');
+
+    expect(DB::table('submissions')->pluck('user_id')->all())->toBe([$this->a->id['ana']]);
+    expectDenied(fn () => DB::table('student_learning_paths')->delete());
+});
+
+it('nadie de la institución edita la auditoría ni firma como el equipo de NexoSkill', function (): void {
+    enter($this->a, 'admin');
+
+    expect(DB::table('audit_events')->count())->toBe(1);
+    expectDenied(fn () => DB::table('audit_events')->update(['action' => 'y']));
+    expectDenied(fn () => DB::table('audit_events')->delete());
+    expectDenied(fn () => DB::select('select * from platform_admins') === [] ? 0 : 1);
+});
+
+it('votar respeta la matrícula y el cupo', function (): void {
+    enter($this->a, 'beto');
+    expectDenied(fn () => count(DB::select('select app.choice_vote(?)', [$this->a->id['opcion']])));
+
+    enter($this->a, 'ana');
+    DB::select('select app.choice_vote(?)', [$this->a->id['opcion']]);
+    DB::select('select app.choice_vote(?)', [$this->a->id['opcion']]);
+    expect(DB::table('choice_votes')->count())->toBe(1);
+});
+
+it('el contexto vuelve a su lugar después de elevar, incluso con un error dentro de una transacción', function (): void {
+    enter($this->a, 'ana');
+    $context = app(TenantContext::class);
+
+    expect(fn () => DB::transaction(fn () => $context->elevate(fn () => DB::select('select 1/0'))))->toThrow(QueryException::class);
+    expect(DB::scalar('select app.role()'))->toBe('STUDENT')
+        ->and(DB::table('question_version_secrets')->count())->toBe(0);
+});
+
+it('un cambio de contexto dentro de una transacción revertida no deja a la base con el anterior', function (): void {
+    enter($this->a, 'docente');
+
+    try {
+        DB::transaction(function (): void {
+            enter($this->b, 'ana');
+            throw new RuntimeException;
+        });
+    } catch (RuntimeException) {
+    }
+
+    // La aplicación cree estar en B: la base tiene que estar de acuerdo.
+    expect(DB::scalar('select app.tenant_id()'))->toBe($this->b->id['tenant'])->and(DB::scalar('select app.role()'))->toBe('STUDENT');
+});
+
+it('una conexión que se corta conserva el contexto al volver', function (): void {
+    enter($this->a, 'ana');
+    DB::reconnect('pgsql');
+
+    expect(DB::table('submissions')->count())->toBe(1);
+});
+
+it('una tarea en segundo plano no hereda la institución de la anterior', function (string $connection, bool $keeps): void {
+    app(TenantContext::class)->setTenant($this->a->id['tenant']);
+    event(new JobProcessing($connection, new SyncJob(app(), '{}', $connection, 'default')));
+
+    expect(app(TenantContext::class)->tenantId())->toBe($keeps ? $this->a->id['tenant'] : null);
+})->with(['cola' => ['redis', false], 'dentro de la petición' => ['sync', true]]);

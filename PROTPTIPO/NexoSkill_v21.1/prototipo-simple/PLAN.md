@@ -42,15 +42,15 @@ S07, S08 y S09 pueden ir a la vez. S10, S11 y S12 necesitan S05 y S06. S14 cierr
 ## Paquetes
 
 ### S01 · Proyecto nuevo
-Laravel, React, PostgreSQL, Redis y el servicio de matemática, con Docker para desarrollo y pruebas automáticas al subir cambios.
+**Hecho el 21/12/2026.** Laravel, React, PostgreSQL, Redis y el servicio de matemática, con Docker para desarrollo y pruebas automáticas al subir cambios.
 - **Acepta:** un comando levanta todo en una máquina limpia; una pantalla comprueba base, Redis, colas y servicio de matemática.
 
 ### S02 · Base de datos e instituciones
-Separación por institución desde el primer día. Cada una tiene su dirección, su nombre, su logo y su color. NexoSkill las crea, suspende y reactiva desde una pantalla mínima, solo para el equipo de NexoSkill y separada de las aulas. El administrador de una institución solo ve la suya.
+Separación por institución desde el primer día. Cada una tiene su dirección, su nombre y su color. NexoSkill las crea, suspende y reactiva desde una pantalla mínima, solo para el equipo de NexoSkill y separada de las aulas. El administrador de una institución solo ve la suya.
 
-Primera tarea: sacar de `../database/sql/` **solo las tablas que usa este alcance**. Hoy ese esquema tiene 222, muchas de ventas, IA, Moodle y modo infantil. Hay que comprobar que el recorte se sostiene solo, con su guardia y sus pruebas.
+**Hecho el 21/12/2026.** El esquema recortado está en `../../../plataforma/database/sql/`: 80 tablas en lugar de 222. Desde ahora manda ese, no el del kit. El logo se sube en S05, con los archivos; la bandeja de salida de correos se despacha desde S03.
 - **Acepta:** el esquema recortado se crea sobre una base vacía; dos instituciones de prueba no se ven entre sí por ninguna ruta; suspender una no afecta a la otra; la aplicación no arranca con un rol privilegiado.
-- **Tablas:** `tenants` `tenant_settings` `tenant_domains` `platform_admins` `outbox_events` `audit_events`
+- **Tablas:** `tenants` `tenant_settings` `platform_admins` `outbox_events` `audit_events`
 
 ### S03 · Personas e ingreso
 Alumno, docente y administrador. Ingreso con correo o con código, recuperación de contraseña, invitaciones y carga de alumnos por lista. La autorización del apoderado de un menor de 14 la registra el administrador; no hay portal de familias.

@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Platform\Http;
+
+use App\Modules\Platform\Domain\InstitutionAddress;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+final class InstitutionRequest extends FormRequest
+{
+    protected function prepareForValidation(): void
+    {
+        foreach (['slug', 'brand_color', 'contact_email'] as $field) {
+            if (is_string($this->input($field))) {
+                $this->merge([$field => mb_strtolower($this->input($field))]);
+            }
+        }
+    }
+
+    /** @return array<string, list<mixed>> */
+    public function rules(): array
+    {
+        $rules = [
+            'name' => ['required', 'string', 'max:150'],
+            'brand_color' => ['required', 'string', 'regex:/^#[0-9a-f]{6}$/D'],
+            'contact_email' => ['nullable', 'string', 'email', 'max:254'],
+            'contact_phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9 +()-]+$/D'],
+        ];
+
+        // La dirección no cambia después: los enlaces que ya se repartieron dejarían de abrir.
+        return $this->isMethod('POST') ? [...$rules, 'slug' => [
+            'required', 'string', 'regex:'.InstitutionAddress::PATTERN, Rule::notIn(InstitutionAddress::RESERVED),
+            Rule::unique('pgsql_platform.tenants', 'slug'),
+        ]] : $rules;
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'name.required' => 'Escribe el nombre.',
+            'name.max' => 'El nombre admite hasta 150 letras.',
+            'slug.required' => 'Escribe la dirección.',
+            'slug.regex' => 'Usa de 3 a 63 letras sin tilde, números o guiones. No puede empezar ni terminar con guion.',
+            'slug.not_in' => 'Esa dirección está reservada. Elige otra.',
+            'slug.unique' => 'Esa dirección ya la usa otra institución.',
+            'brand_color.*' => 'Elige un color.',
+            'contact_email.*' => 'Escribe un correo válido.',
+            'contact_phone.*' => 'Escribe un teléfono válido, de hasta 20 números.',
+        ];
+    }
+
+    /** @return array{name: string, brand_color: string, contact_email: string|null, contact_phone: string|null} */
+    public function details(): array
+    {
+        return [
+            'name' => $this->string('name')->value(),
+            'brand_color' => $this->string('brand_color')->value(),
+            'contact_email' => $this->string('contact_email')->value() ?: null,
+            'contact_phone' => $this->string('contact_phone')->value() ?: null,
+        ];
+    }
+}

@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**.
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**, y **S02, base de datos e instituciones**.
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -13,11 +13,24 @@ La primera vez descarga y prepara todo; las siguientes tardan segundos.
 
 | Dirección | Qué es |
 |---|---|
-| http://localhost:5180 | La plataforma. Por ahora, la pantalla de estado |
+| http://localhost:5180 | Estado de los servicios |
+| http://admin.nexoskill.localhost:5180 | Equipo de NexoSkill: crear, editar y suspender instituciones |
+| http://DIRECCION.nexoskill.localhost:5180 | El aula de cada institución, por ejemplo `colegio-san-martin` |
 | http://localhost:8180/horizon | Tareas en segundo plano, solo en desarrollo |
 | `localhost:5440` | PostgreSQL, base `nexo`. Las claves locales están en `compose.yaml` |
 
 Las tareas en segundo plano tardan hasta un minuto en aparecer como activas; es normal.
+
+Abre las direcciones con Chrome, Edge o Firefox: resuelven solas las que terminan en `.localhost`.
+
+## Entrar como equipo de NexoSkill
+Nadie se registra solo. La cuenta se crea desde aquí, con tu correo y tu nombre; te pide una contraseña de 12 letras o más:
+
+```powershell
+docker compose exec app php artisan equipo:guardar correo@ejemplo.com --nombre="Nombre Apellido"
+```
+
+Al ingresar por primera vez vinculas una aplicación de autenticación en tu teléfono. Si cambias de teléfono, repite el comando con `--otro-telefono`.
 
 Apagar sin perder datos: `docker compose down`.
 
@@ -38,8 +51,28 @@ docker compose exec web npm test
 
 Las pruebas de matemática están en `services/math-evaluator` y corren en GitHub con cada cambio.
 
+Las pruebas del servidor usan una base aparte, `nexo_test`, que se borra y se crea en cada ejecución. No corras dos a la vez.
+
+## Base de datos
+- El esquema está en `database/sql`, en SQL. Una migración aplicada no se edita: el cambio va en un archivo nuevo, con su migración.
+- Migrar: `docker compose exec app php artisan migrate --database=pgsql_owner`. Al final corre `99_guardia.sql`, que falla si una tabla quedó sin proteger.
+- **La base separa las instituciones, no solo el código.** `TenantContext` le dice cuál es la de cada petición, y sin eso no muestra nada. Para una tarea en segundo plano, usa `runForTenant()`.
+
+| Conexión | Para qué |
+|---|---|
+| `pgsql` | Todo lo de una institución. La aplicación se detiene si entra con otro rol |
+| `pgsql_platform` | Solo el módulo `Platform`: ve todas las instituciones |
+| `pgsql_owner` | Solo migrar |
+
+Si tu base es anterior a S02, ejecuta una vez:
+
+```powershell
+docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh
+```
+
 ## Dónde está cada cosa
 - `app/Modules/<Modulo>`: el servidor, por módulos. Uno usa a otro solo por `Application/Contracts` o `Domain/Events`; una prueba lo vigila.
 - `frontend/`: la interfaz en React.
 - `services/math-evaluator/`: corrige fórmulas. Solo se alcanza desde dentro.
+- `app/Shared/Tenancy`: de qué institución es cada petición.
 - `docker/` y `compose.yaml`: el entorno de desarrollo. El de producción se hace en S14.

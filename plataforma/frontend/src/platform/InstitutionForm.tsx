@@ -1,0 +1,121 @@
+import { type FormEvent, useState } from 'react';
+
+import { type ApiError, asApiError } from '../http';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { Field } from '../ui/Field';
+import { Notice } from '../ui/Notice';
+import { api, type Institution, type InstitutionInput } from './api';
+import { suggestSlug } from './slug';
+import { texts } from './texts';
+
+const t = texts.form;
+
+export function InstitutionForm({
+  institution,
+  domain,
+  onSaved,
+  onClose,
+}: {
+  institution: Institution | null;
+  domain: string;
+  onSaved: () => void;
+  onClose: () => void;
+}) {
+  const [input, setInput] = useState<InstitutionInput>({
+    name: institution?.name ?? '',
+    slug: institution?.slug ?? '',
+    brand_color: institution?.brand_color ?? '#b0124a',
+    contact_email: institution?.contact_email ?? '',
+    contact_phone: institution?.contact_phone ?? '',
+  });
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  const set = (changes: Partial<InstitutionInput>) =>
+    setInput((current) => ({ ...current, ...changes }));
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await (institution ? api.update(institution.id, input) : api.create(input));
+      onSaved();
+    } catch (e) {
+      setError(asApiError(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog title={institution ? t.edit : t.create} onClose={onClose}>
+      <form onSubmit={(event) => void submit(event)} className="grid gap-5" noValidate>
+        {error && Object.keys(error.fields).length === 0 && <Notice>{error.message}</Notice>}
+        <Field
+          label={t.name}
+          value={input.name}
+          maxLength={150}
+          onChange={(e) => {
+            const name = e.target.value;
+            set(institution || slugTouched ? { name } : { name, slug: suggestSlug(name) });
+          }}
+          error={error?.fields.name}
+          autoFocus
+        />
+        {institution ? (
+          <div>
+            <p className="font-semibold">{t.slug}</p>
+            <p className="text-muted break-all">{institution.address}</p>
+          </div>
+        ) : (
+          <Field
+            label={t.slug}
+            hint={t.slugHint}
+            value={input.slug}
+            maxLength={63}
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={(e) => {
+              setSlugTouched(true);
+              set({ slug: e.target.value });
+            }}
+            error={error?.fields.slug}
+            suffix={<span className="text-muted break-all">.{domain}</span>}
+          />
+        )}
+        <Field
+          label={t.color}
+          type="color"
+          value={input.brand_color}
+          onChange={(e) => set({ brand_color: e.target.value })}
+          error={error?.fields.brand_color}
+          className="max-w-24 px-1!"
+        />
+        <Field
+          label={t.email}
+          type="email"
+          value={input.contact_email}
+          onChange={(e) => set({ contact_email: e.target.value })}
+          error={error?.fields.contact_email}
+        />
+        <Field
+          label={t.phone}
+          type="tel"
+          value={input.contact_phone}
+          onChange={(e) => set({ contact_phone: e.target.value })}
+          error={error?.fields.contact_phone}
+        />
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={busy}>
+            {institution ? t.submitEdit : t.submitCreate}
+          </Button>
+          <Button look="plain" onClick={onClose}>
+            {texts.cancel}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

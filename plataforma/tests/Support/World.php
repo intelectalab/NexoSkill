@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/** Una institución completa, con datos en las tablas delicadas. La carga la conexión de plataforma. */
+final class World
+{
+    /** @var array<string, string> */
+    public array $id = [];
+
+    public string $slug;
+
+    public function __construct()
+    {
+        $this->platform()->transaction($this->build(...));
+    }
+
+    private function build(): void
+    {
+        $this->slug = 'inst-'.Str::lower(Str::random(10));
+        $t = $this->id['tenant'] = (string) Str::uuid();
+        DB::connection('pgsql_platform')->table('tenants')->insert(['id' => $t, 'name' => "Institución {$this->slug}", 'slug' => $this->slug]);
+        $this->add('tenant_settings', null, []);
+
+        foreach (['ana' => 'STUDENT', 'beto' => 'STUDENT', 'docente' => 'TEACHER', 'admin' => 'COORDINATOR', 'madre' => 'PARENT'] as $name => $base) {
+            $this->add('users', $name, ['email' => "$name@ejemplo.test", 'first_name' => ucfirst($name), 'last_name' => 'Prueba']);
+            $this->add('roles', "rol_$name", ['name' => "Rol $name", 'base_role' => $base]);
+            $this->add('user_roles', null, ['user_id' => $this->id[$name], 'role_id' => $this->id["rol_$name"]]);
+            $this->add('user_credentials', null, ['user_id' => $this->id[$name], 'password_hash' => 'x']);
+            $this->add('auth_tokens', null, ['user_id' => $this->id[$name], 'purpose' => 'INVITATION', 'token_hash' => hash('sha256', Str::random()), 'expires_at' => now()->addDay()]);
+            $this->add('notifications', null, ['user_id' => $this->id[$name], 'channel' => 'IN_APP', 'template_code' => 'x', 'dedupe_key' => 'x']);
+        }
+
+        $this->add('guardian_links', null, ['guardian_user_id' => $this->id['madre'], 'student_user_id' => $this->id['ana'], 'relationship' => 'MADRE', 'verified_at' => now()]);
+        $this->add('consents', null, ['subject_user_id' => $this->id['ana'], 'granted_by_user_id' => $this->id['madre'], 'purpose' => 'MINOR_PROCESSING', 'document_version' => '1', 'verification_method' => 'INSTITUTION_SIGNED']);
+        $this->add('audit_events', null, ['actor_user_id' => $this->id['admin'], 'action' => 'x']);
+        $this->add('outbox_events', null, ['topic' => 'mail.x', 'dedupe_key' => 'igual-en-todas', 'payload' => '{}']);
+        $this->add('files', 'archivo', ['purpose' => 'exam_work', 'disk' => 's3', 'path' => 'x', 'original_name' => 'x.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 9, 'checksum' => str_repeat('0', 64), 'uploaded_by' => $this->id['ana']]);
+        $this->add('announcements', null, ['title' => 'Aviso', 'body' => 'x', 'author_id' => $this->id['admin']]);
+
+        // Curso con Ana matriculada; Beto está en la institución, pero no en el curso
+        $this->add('courses', 'curso', ['title' => 'Matemática', 'status' => 'PUBLISHED']);
+        $this->add('course_sections', 'unidad', ['course_id' => $this->id['curso'], 'title' => 'Unidad 1']);
+        $this->add('course_editions', 'seccion', ['course_id' => $this->id['curso'], 'name' => 'A', 'period' => '2027-I']);
+        $this->add('enrollments', 'matricula', ['course_id' => $this->id['curso'], 'student_id' => $this->id['ana'], 'edition_id' => $this->id['seccion']]);
+        $this->add('course_resources', 'libro', ['course_id' => $this->id['curso'], 'section_id' => $this->id['unidad'], 'type' => 'BOOK', 'title' => 'Libro']);
+
+        foreach (['tarea' => 'TASK', 'cuestionario' => 'QUIZ', 'foro' => 'FORUM', 'muro' => 'WALL', 'eleccion' => 'CHOICE'] as $name => $type) {
+            $this->add('course_activities', $name, ['course_id' => $this->id['curso'], 'section_id' => $this->id['unidad'], 'type' => $type, 'title' => $name]);
+        }
+
+        $inCourse = ['course_id' => $this->id['curso']];
+        $this->add('tasks', null, ['activity_id' => $this->id['tarea']]);
+        $this->add('task_submissions', 'entrega', [...$inCourse, 'enrollment_id' => $this->id['matricula'], 'student_id' => $this->id['ana'], 'activity_id' => $this->id['tarea']]);
+        $this->add('task_submission_files', null, ['task_submission_id' => $this->id['entrega'], 'file_id' => $this->id['archivo'], 'user_id' => $this->id['ana']]);
+        $this->add('forum_topics', 'tema_foro', [...$inCourse, 'activity_id' => $this->id['foro'], 'author_id' => $this->id['ana'], 'body' => 'Hola']);
+        $this->add('wall_posts', null, [...$inCourse, 'activity_id' => $this->id['muro'], 'author_id' => $this->id['ana'], 'body' => 'Hola']);
+        $this->add('choice_options', 'opcion', [...$inCourse, 'activity_id' => $this->id['eleccion'], 'position' => 1, 'label' => 'Sí', 'capacity' => 1]);
+        $this->add('class_sessions', null, ['edition_id' => $this->id['seccion'], 'host_user_id' => $this->id['docente'], 'title' => 'Repaso', 'starts_at' => now(), 'duration_minutes' => 60, 'provider' => 'MEET', 'join_url' => 'https://meet.google.com/x']);
+        $this->add('gradebook_overrides', null, [...$inCourse, 'activity_id' => $this->id['tarea'], 'student_id' => $this->id['ana'], 'percent' => 80, 'reason' => 'x', 'created_by' => $this->id['docente']]);
+
+        // Banco con una pregunta publicada y un intento de cada alumno
+        $this->add('question_banks', 'banco', ['title' => 'Banco', 'status' => 'PUBLISHED']);
+        $this->add('skills', 'tema', ['bank_id' => $this->id['banco'], 'unit_title' => 'U', 'title' => 'Fracciones', 'concept_html' => 'x', 'complexity_level' => 1]);
+        $this->add('questions', 'pregunta', ['skill_id' => $this->id['tema'], 'complexity_level' => 1]);
+        $this->add('question_versions', 'version', ['question_id' => $this->id['pregunta'], 'version_number' => 1, 'kind' => 'single', 'prompt_json' => '{}']);
+        $this->add('question_version_secrets', null, ['question_version_id' => $this->id['version'], 'answer_key_json' => '{"correct":"c"}', 'explanation_html' => 'x']);
+        $this->platform()->table('question_versions')->where('id', $this->id['version'])->update(['is_frozen' => true]);
+        $this->platform()->table('questions')->where('id', $this->id['pregunta'])->update(['current_version_id' => $this->id['version'], 'status' => 'PUBLISHED']);
+        $this->add('assessments', 'examen', ['bank_id' => $this->id['banco'], 'title' => 'Examen', 'mode' => 'EXAM', 'complexity_level' => 1, 'status' => 'PUBLISHED']);
+        $this->add('assessment_items', null, ['assessment_id' => $this->id['examen'], 'position' => 1, 'question_id' => $this->id['pregunta']]);
+
+        foreach (['ana', 'beto'] as $student) {
+            $user = ['user_id' => $this->id[$student]];
+            $this->add('submissions', "intento_$student", [...$user, 'mode' => 'EXAM', 'assessment_id' => $this->id['examen'], 'status' => 'FINISHED', 'finished_at' => now(), 'grade_percent' => 70]);
+            $this->add('submission_items', "item_$student", [...$user, 'submission_id' => $this->id["intento_$student"], 'position' => 1, 'question_version_id' => $this->id['version'], 'max_points' => 1]);
+            $this->add('submission_answers', null, [...$user, 'submission_item_id' => $this->id["item_$student"], 'attempt_number' => 1, 'response_json' => '{}', 'is_correct' => true, 'points_obtained' => 1, 'idempotency_key' => (string) Str::uuid(), 'request_hash' => 'x', 'response_body' => '{}']);
+            $this->add('manual_reviews', null, [...$user, 'submission_item_id' => $this->id["item_$student"], 'criteria_json' => '[]']);
+            $this->add('skill_mastery', null, [...$user, 'skill_id' => $this->id['tema']]);
+            $this->add('student_learning_paths', "ruta_$student", [...$user, 'title' => 'Mi ruta']);
+        }
+    }
+
+    /** @param array<string, mixed> $row */
+    private function add(string $table, ?string $name, array $row): void
+    {
+        if ($name !== null) {
+            $row['id'] = $this->id[$name] = (string) Str::uuid();
+        }
+
+        $this->platform()->table($table)->insert(['tenant_id' => $this->id['tenant'], ...$row]);
+    }
+
+    private function platform(): Connection
+    {
+        return DB::connection('pgsql_platform');
+    }
+}

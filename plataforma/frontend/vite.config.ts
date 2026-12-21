@@ -10,7 +10,10 @@ export default defineConfig({
     strictPort: true,
     // En Docker sobre Windows los cambios de archivos no avisan solos.
     watch: { usePolling: process.env.VITE_POLLING === '1' },
-    proxy: { '/api': process.env.API_URL ?? 'http://localhost:8180' },
+    // Conserva la dirección original: de ella sale la institución.
+    proxy: {
+      '/api': { target: process.env.API_URL ?? 'http://localhost:8180', changeOrigin: false },
+    },
   },
   test: { environment: 'jsdom', setupFiles: './src/test-setup.ts' },
 });

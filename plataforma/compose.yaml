@@ -16,7 +16,7 @@ services:
   preparar:
     <<: *php
     restart: 'no'
-    depends_on: {}
+    depends_on: { db: { condition: service_healthy } }
     command: sh docker/php/preparar.sh
 
   app:
@@ -85,7 +85,7 @@ services:
     restart: unless-stopped
     working_dir: /web
     command: sh -c "npm ci --no-audit --no-fund && npm run dev"
-    environment: { API_URL: 'http://app:8000', VITE_POLLING: '1' }
+    environment: { API_URL: 'http://app:8000', VITE_POLLING: '1', VITE_APP_DOMAIN: nexoskill.localhost }
     volumes: ['./frontend:/web', 'node_modules:/web/node_modules']
     ports: ['127.0.0.1:5180:5173']
     depends_on: { app: { condition: service_healthy } }

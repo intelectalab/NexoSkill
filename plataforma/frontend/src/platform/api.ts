@@ -1,0 +1,61 @@
+import { request } from '../http';
+
+export interface Admin {
+  name: string;
+  email: string;
+}
+
+export interface Setup {
+  secret: string;
+  qr: string;
+}
+
+export interface Institution {
+  id: string;
+  name: string;
+  slug: string;
+  address: string;
+  status: 'ACTIVE' | 'SUSPENDED';
+  brand_color: string;
+  contact_email: string | null;
+  contact_phone: string | null;
+}
+
+export interface InstitutionInput {
+  name: string;
+  slug: string;
+  brand_color: string;
+  contact_email: string;
+  contact_phone: string;
+}
+
+export interface InstitutionList {
+  data: Institution[];
+  meta: { total: number; page: number; pages: number };
+}
+
+const base = '/platform/institutions';
+
+export const api = {
+  session: () =>
+    request<{ data: Admin | null }>('GET', '/platform/session').then(({ data }) => data),
+  login: (email: string, password: string) =>
+    request<{ data: { setup: Setup | null } }>('POST', '/platform/session', {
+      body: { email, password },
+    }).then(({ data }) => data.setup),
+  confirm: (code: string) =>
+    request<{ data: Admin }>('POST', '/platform/session/code', { body: { code } }).then(
+      ({ data }) => data,
+    ),
+  logout: () => request<undefined>('DELETE', '/platform/session'),
+  institutions: (q: string, page: number, signal: AbortSignal) =>
+    request<InstitutionList>(
+      'GET',
+      `${base}?${new URLSearchParams({ q, page: String(page) }).toString()}`,
+      { signal },
+    ),
+  create: (input: InstitutionInput) => request('POST', base, { body: input }),
+  update: (id: string, input: InstitutionInput) => request('PUT', `${base}/${id}`, { body: input }),
+  changeStatus: (id: string, action: 'suspend' | 'reactivate', reason: string) =>
+    request('POST', `${base}/${id}/${action}`, { body: { reason } }),
+};

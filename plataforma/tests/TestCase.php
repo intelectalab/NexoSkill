@@ -5,8 +5,49 @@ declare(strict_types=1);
 namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
+/**
+ * Las pruebas usan PostgreSQL de verdad y entran como nexo_app, igual que la plataforma.
+ * La base nexo_test se crea de nuevo una vez por ejecución; cada prueba usa instituciones propias.
+ */
 abstract class TestCase extends BaseTestCase
 {
-    //
+    private static bool $migrated = false;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (! self::$migrated) {
+            self::rebuildDatabase();
+            self::$migrated = true;
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        // Cada prueba arranca otra aplicación: sin esto quedarían conexiones abiertas.
+        foreach (array_keys(DB::getConnections()) as $name) {
+            DB::disconnect($name);
+        }
+
+        parent::tearDown();
+    }
+
+    private static function rebuildDatabase(): void
+    {
+        $owner = DB::connection('pgsql_owner');
+
+        if ($owner->getDatabaseName() !== 'nexo_test') {
+            throw new RuntimeException('Las pruebas borran la base: solo corren en nexo_test.');
+        }
+
+        $owner->unprepared("DROP SCHEMA IF EXISTS app CASCADE; DO $$ DECLARE t text; BEGIN
+            FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP EXECUTE format('DROP TABLE public.%I CASCADE', t); END LOOP; END $$");
+
+        Artisan::call('migrate', ['--database' => 'pgsql_owner', '--force' => true]);
+    }
 }
