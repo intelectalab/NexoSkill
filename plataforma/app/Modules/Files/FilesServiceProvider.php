@@ -36,6 +36,7 @@ final class FilesServiceProvider extends ServiceProvider
     {
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::get('institution/logo', [FileController::class, 'logo']);
+            Route::get('institution/entrance/photo', [FileController::class, 'entrancePhoto']);
 
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
                 Route::post('files', [FileController::class, 'store'])->middleware('throttle:uploads');

@@ -72,11 +72,22 @@ final readonly class FileController
     /** El logo, para cualquiera que abra la dirección de la institución. */
     public function logo(TenantContext $context): StreamedResponse|JsonResponse
     {
-        $row = $context->elevate(fn () => DB::table('tenant_settings')->join('files', 'files.id', '=', 'tenant_settings.logo_file_id')
+        return self::publicImage($context, 'logo_file_id', 'logo.webp');
+    }
+
+    /** La foto de su entrada, también para cualquiera. */
+    public function entrancePhoto(TenantContext $context): StreamedResponse|JsonResponse
+    {
+        return self::publicImage($context, 'login_photo_id', 'entrada.webp');
+    }
+
+    private static function publicImage(TenantContext $context, string $column, string $name): StreamedResponse|JsonResponse
+    {
+        $row = $context->elevate(fn () => DB::table('tenant_settings')->join('files', 'files.id', '=', "tenant_settings.$column")
             ->where('files.scan_status', 'CLEAN')->first(['files.disk', 'files.path']));
 
         return $row === null
-            ? new JsonResponse(['code' => 'NO_LOGO', 'message' => 'Sin logo.'], 404)
-            : Storage::disk($row->disk)->response($row->path, 'logo.webp', ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=300', 'X-Content-Type-Options' => 'nosniff']);
+            ? new JsonResponse(['code' => 'NO_IMAGE', 'message' => 'Sin imagen.'], 404)
+            : Storage::disk($row->disk)->response($row->path, $name, ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=300', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

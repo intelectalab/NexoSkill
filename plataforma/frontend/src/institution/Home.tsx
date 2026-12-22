@@ -23,7 +23,7 @@ import { navigate, usePath } from '../router';
 import { Account } from './Account';
 import { AdminHome } from './AdminHome';
 import { type Institution, type Me, api } from './api';
-import { Appearance, type Look } from './Appearance';
+import { Appearance } from './Appearance';
 import { ChangePassword } from './ChangePassword';
 import { itemFor } from './menus';
 import { People } from './people/People';
@@ -42,7 +42,7 @@ export function Home({
   institution: Institution;
   me: Me;
   onLeave: () => void;
-  onLook: (look: Look) => void;
+  onLook: (changes: Partial<Institution>) => void;
   onLogo: (logo: string | null) => void;
 }) {
   const path = usePath();

@@ -84,6 +84,7 @@ docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh
 
 ## Niveles
 - La portada se edita en la administración, en *Portada*. Sin guardar nada, se ve la de `Platform/Domain/Landing.php`. Muestra las instituciones activas que tengan marcado *Mostrar en la portada*; las demás abren igual con su dirección.
+- *Iniciar sesión*, en la portada, busca la institución por su nombre o su dirección y abre la entrada de cada una. El mensaje y la foto de esa entrada los pone su administrador en *Apariencia*; sin escribir nada, se ve el texto de su nivel (`welcome` en `institution/texts.ts`).
 - Una institución abre por subdominio y por ruta. `InstitutionPath` traduce la segunda a la primera antes de las rutas; en la interfaz, todo enlace propio pasa por `hrefOf` (`frontend/src/router.ts`).
 - Una institución es `KINDER`, `SCHOOL` o `HIGHER` (`tenant_settings.level`), y un curso puede usar otro (`courses.level`; vacío es el de la institución).
 - La interfaz pone el nivel en `data-level` y `index.css` cambia los valores: letra, tamaños, colores y formas. Ningún componente pregunta en qué nivel está. Los colores están también en `theme/palette.ts`, y una prueba revisa su contraste.

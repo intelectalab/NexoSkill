@@ -170,7 +170,7 @@ export function InstitutionPage() {
           onLeave={toSignIn}
           onLogo={(logo) => setState({ kind: 'ready', institution: { ...institution, logo } })}
           onLook={(look) => {
-            applyBrand(look.brand_color);
+            if (look.brand_color) applyBrand(look.brand_color);
             setState({ kind: 'ready', institution: { ...institution, ...look } });
           }}
         />

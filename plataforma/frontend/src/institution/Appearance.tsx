@@ -10,6 +10,7 @@ import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
 import type { Institution } from './api';
+import { EntranceForm } from './EntranceForm';
 import { texts } from './texts';
 
 const t = texts.appearance;
@@ -93,7 +94,7 @@ export function Appearance({
   onLogo,
 }: {
   institution: Institution;
-  onSaved: (look: Look) => void;
+  onSaved: (changes: Partial<Institution>) => void;
   onLogo: (logo: string | null) => void;
 }) {
   const [color, setColor] = useState(institution.brand_color);
@@ -173,6 +174,7 @@ export function Appearance({
           </p>
         </div>
       </form>
+      <EntranceForm institution={institution} onSaved={onSaved} />
     </section>
   );
 }

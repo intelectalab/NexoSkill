@@ -280,6 +280,43 @@ it('el administrador guarda el nivel y el color y se aplica sin recargar', async
   expect(document.documentElement.style.getPropertyValue('--color-brand')).toContain('#b0124a');
 });
 
+it('la entrada muestra el mensaje de la institución o, sin él, el de su nivel', async () => {
+  const entrance = (login_title: string | null) => () =>
+    json({
+      data: {
+        name: 'Colegio Uno',
+        brand_color: '#0b6f5a',
+        level: 'SCHOOL',
+        logo: null,
+        login_title,
+      },
+    });
+  routes = { 'GET /institution': entrance(null), 'GET /session': () => json({ data: null }) };
+  render(<InstitutionPage />);
+  expect(await screen.findByText('Tus clases te esperan')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Mostrar contraseña' }));
+  expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'text');
+  cleanup();
+
+  routes['GET /institution'] = entrance('Bienvenidos al 2027');
+  render(<InstitutionPage />);
+  expect(await screen.findByText('Bienvenidos al 2027')).toBeInTheDocument();
+});
+
+it('el administrador escribe el mensaje de la entrada', async () => {
+  history.replaceState(null, '', '/apariencia');
+  routes = {
+    'GET /institution': school,
+    'GET /session': () => json(me('COORDINATOR')),
+    'PUT /institution/entrance': () => json({ data: { login_title: 'Hola', login_text: null } }),
+  };
+  render(<InstitutionPage />);
+  await userEvent.type(await screen.findByLabelText('Mensaje de bienvenida (opcional)'), 'Hola');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar entrada' }));
+  expect(await screen.findByText(/Ya se ve en la entrada/)).toBeInTheDocument();
+  expect(sent('PUT /institution/entrance')).toEqual({ login_title: 'Hola', login_text: '' });
+});
+
 it('el archivo de claves no ejecuta fórmulas al abrirse en Excel', () => {
   const csv = keysCsv([{ name: '=HYPERLINK("x")', code: 'A-10', key: 'ABCD-EFGH' }]);
   expect(csv).toContain(`"'=HYPERLINK(""x"")";"A-10";"ABCD-EFGH"`);

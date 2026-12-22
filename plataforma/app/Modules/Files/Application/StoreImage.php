@@ -25,6 +25,11 @@ final readonly class StoreImage implements ImageStore
         return $this->store(self::shrink($upload, 512, 'logo'), 'logo', 'public');
     }
 
+    public function storeEntrancePhoto(UploadedFile $upload): string
+    {
+        return $this->store(self::shrink($upload, 1600, 'photo'), 'entrance', 'public');
+    }
+
     public function storePicture(UploadedFile $upload): array
     {
         $image = self::shrink($upload, 1600, 'file');
@@ -72,7 +77,7 @@ final readonly class StoreImage implements ImageStore
     private function store(GdImage $image, string $purpose, string $visibility, ?string $name = null): string
     {
         $webp = self::encode($image);
-        $this->quota->check(strlen($webp), $purpose === 'logo' ? 'logo' : 'file');
+        $this->quota->check(strlen($webp), ['logo' => 'logo', 'entrance' => 'photo'][$purpose] ?? 'file');
 
         $id = (string) Str::uuid7();
         $tenant = (string) $this->context->tenantId();

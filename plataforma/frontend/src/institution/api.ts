@@ -9,6 +9,10 @@ export interface Institution {
   brand_color: string;
   level: Level;
   logo: string | null;
+  /** Su entrada: sin escribir nada, se ve lo de su nivel. */
+  login_title?: string | null;
+  login_text?: string | null;
+  photo?: string | null;
 }
 
 /** Quien ingresó. */

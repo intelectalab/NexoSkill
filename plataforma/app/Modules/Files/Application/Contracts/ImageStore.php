@@ -23,6 +23,15 @@ interface ImageStore
     public function storeLogo(UploadedFile $upload): string;
 
     /**
+     * De hasta 1600 px, para la entrada de la institución: la ve cualquiera.
+     *
+     * @return string identificador del archivo
+     *
+     * @throws ValidationException en el campo «photo»
+     */
+    public function storeEntrancePhoto(UploadedFile $upload): string;
+
+    /**
      * De hasta 1600 px, para una pregunta. Solo se entrega con un enlace temporal.
      *
      * @return array{id: string, ratio: float} archivo, y su ancho entre su alto
