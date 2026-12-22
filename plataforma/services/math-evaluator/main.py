@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from workers import Pool, Rejected, TooSlow
+from workers import Pool, Rejected, TooHard, TooSlow
 
 Text = Annotated[str, Field(max_length=400)]
 Letters = Annotated[list[Annotated[str, Field(pattern=r"^[A-Za-z]\d{0,2}$")]], Field(max_length=12)]
@@ -34,7 +34,7 @@ def _authorized(x_service_token: Annotated[str, Header()] = "") -> None:
 
 @app.exception_handler(Rejected)
 def _rejected(_: Request, e: Rejected) -> JSONResponse:
-    return JSONResponse({"message": f"{e}."}, status_code=422)
+    return JSONResponse({"message": f"{e}.", "too_hard": isinstance(e, TooHard)}, status_code=422)
 
 
 @app.exception_handler(TooSlow)
@@ -42,7 +42,7 @@ def _too_slow(_: Request, e: TooSlow) -> JSONResponse:
     return JSONResponse({"message": "Tardó demasiado"}, status_code=504)
 
 
-def _run(request: Request, name: str, args: dict[str, Any], seconds: float = 2) -> JSONResponse:
+def _run(request: Request, name: str, args: dict[str, Any], seconds: float = 1.5) -> JSONResponse:
     return JSONResponse({"result": request.app.state.pool.run(name, args, seconds)})
 
 

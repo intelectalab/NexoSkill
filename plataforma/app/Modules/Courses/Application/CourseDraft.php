@@ -348,9 +348,9 @@ final readonly class CourseDraft
         ]);
         $clean = $validator->validate();
 
-        // Los archivos tienen que ser de esta institución y del tipo que corresponde
+        // Materiales de curso de esta institución, del tipo que corresponde. Nunca la entrega de un alumno
         $fileIds = array_values(array_filter([$clean['file_id'] ?? null, ...($clean['file_ids'] ?? [])]));
-        $described = $this->files->describe($fileIds);
+        $described = $this->files->describe($fileIds, 'course_resource');
         $kind = ItemType::from($clean['type'])->fileKind();
         foreach ($fileIds as $fileId) {
             $file = $described[$fileId] ?? null;

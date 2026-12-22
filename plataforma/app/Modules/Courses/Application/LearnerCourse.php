@@ -249,10 +249,7 @@ final readonly class LearnerCourse implements CourseItems
         if ($item['opens_at'] !== null && $now->lt(Carbon::parse($item['opens_at']))) {
             return ['reason' => 'OPENS', 'at' => Carbon::parse($item['opens_at'])->toIso8601String()];
         }
-        if ($item['closes_at'] !== null && $now->gte(Carbon::parse($item['closes_at'])) && ! isset($done[$item['id']])) {
-            return ['reason' => 'CLOSED', 'at' => Carbon::parse($item['closes_at'])->toIso8601String()];
-        }
-
+        // Primero lo que falta: si no, un elemento ya cerrado se podría ver sin haber llegado a él
         $after = $item['after'];
         // En un curso en orden, cada elemento espera al obligatorio anterior
         if ($after === null && $snapshot['course']['sequential']) {
@@ -260,6 +257,10 @@ final readonly class LearnerCourse implements CourseItems
         }
         if ($after !== null && isset($titles[$after]) && ! isset($done[$after])) {
             return ['reason' => 'AFTER', 'item' => $titles[$after]];
+        }
+
+        if ($item['closes_at'] !== null && $now->gte(Carbon::parse($item['closes_at'])) && ! isset($done[$item['id']])) {
+            return ['reason' => 'CLOSED', 'at' => Carbon::parse($item['closes_at'])->toIso8601String()];
         }
 
         return null;

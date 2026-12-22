@@ -53,6 +53,23 @@ it('si el servicio de matemática se cae, no se pierde el intento ni se marca in
     'desarrollo' => ['worked_solution', ['lines' => ['a', 'b'], 'final' => 'x^2/2']],
 ]);
 
+it('una torre de potencias se rechaza sin gastar el intento, y quien insiste con cálculos eternos espera', function (): void {
+    [$course, $item] = activity($this->school, [($this->create)('symbolic')->assertCreated()->json('data.id')], $this->ana);
+    ($this->as)('ana@ejemplo.test');
+    $path = "/learn/courses/$course/items/$item";
+    $shown = $this->school->call('GET', $path)->json('data.content.activity.questions.0');
+    ($this->answer)($path, $shown['id'], ['text' => 'x+(((((9^20)^20)^20)^20)^20)^20'])->assertUnprocessable()->assertJsonPath('errors.response.0', 'Ese número es demasiado grande. No gastaste el intento.');
+    expect(School::db()->table('submission_answers')->where('user_id', $this->ana)->count())->toBe(0);
+
+    Http::fake(['*' => Http::response(['message' => 'Esa expresión es demasiado larga de calcular.', 'too_hard' => true], 422)]);
+    foreach (range(1, 5) as $_) {
+        ($this->answer)($path, $shown['id'], ['text' => 'x'])->assertUnprocessable();
+    }
+    Http::assertSentCount(5);
+    ($this->answer)($path, $shown['id'], ['text' => 'x'])->assertUnprocessable()->assertSee('Espera un minuto');
+    Http::assertSentCount(5);
+});
+
 it('un circuito ya preparado se rinde aunque el servicio esté caído', function (): void {
     [$course, $item] = activity($this->school, [($this->create)('multi_part')->assertCreated()->json('data.id')], $this->ana);
     ($this->as)('ana@ejemplo.test');

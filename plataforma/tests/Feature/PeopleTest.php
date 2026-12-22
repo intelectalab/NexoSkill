@@ -223,3 +223,16 @@ it('carga 1000 alumnos en pocos segundos', function (): void {
     // Que la siguiente prueba no tenga que entregarlos
     School::db()->table('outbox_events')->where('tenant_id', $this->school->tenant)->update(['dispatched_at' => now()]);
 });
+
+it('rechaza un Excel chico que al abrirse llenaría el disco', function (): void {
+    $this->school->asAdmin();
+    $path = tempnam(sys_get_temp_dir(), 'x');
+    $zip = new ZipArchive;
+    $zip->open($path, ZipArchive::OVERWRITE);
+    $zip->addFromString('xl/sharedStrings.xml', str_repeat('0', 40 * 1024 * 1024));
+    $zip->close();
+    $content = (string) file_get_contents($path);
+    expect(strlen($content))->toBeLessThan(100_000);
+    $this->school->call('POST', '/people/import', upload($content, 'lista.xlsx'))->assertUnprocessable()->assertJsonPath('message', 'No se pudo leer el archivo. Guárdalo de nuevo como Excel (.xlsx) o CSV.');
+    unlink($path);
+});

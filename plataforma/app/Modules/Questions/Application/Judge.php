@@ -99,7 +99,8 @@ final readonly class Judge
                 return $this->check([...$version, 'prompt' => $prompt], $raw, PHP_INT_MAX);
             }
 
-            return ['response' => $raw, 'fraction' => 0.0, 'closed' => true, 'result' => [
+            // No se comprobó: una grabación inventada chocaría con la de otra respuesta y dejaría el intento sin corregir
+            return ['response' => array_diff_key($raw, ['recording' => true, 'url' => true]), 'fraction' => 0.0, 'closed' => true, 'result' => [
                 'state' => 'WRONG', 'fraction' => 0.0, 'feedback' => [str_replace(' No gastaste el intento.', '', $e->getMessage())], 'solution' => $kind->solution($version['secret']), 'explanation' => $version['explanation'],
             ]];
         }

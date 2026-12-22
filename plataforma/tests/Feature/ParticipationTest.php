@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Files\Application\DeleteUnusedFiles;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -203,7 +204,7 @@ it('una encuesta anónima se responde una vez y no dice de quién es', function 
     expect(School::db()->table('survey_responses')->where('activity_id', $this->item)->pluck('user_id')->all())->toBe([null]);
 
     ($this->as)('docente');
-    ($this->at)('survey', 'GET')->assertJsonPath('data.answered', 1)->assertJsonPath('data.hidden', true)->assertJsonPath('data.results', []);
+    ($this->at)('survey', 'GET')->assertJsonPath('data.answered', 1)->assertJsonPath('data.waiting', 1)->assertJsonPath('data.results', []);
     foreach (['beto', 'carla'] as $who) {
         ($this->as)($who);
         ($this->at)('survey', 'POST', '', ['answers' => $answers])->assertOk();
@@ -217,6 +218,21 @@ it('una encuesta anónima se responde una vez y no dice de quién es', function 
     $questions[0]['text'] = '¿No te gustó?';
     ($this->edit)([...$settings, 'questions' => $questions])->assertOk();
     $this->school->call('POST', "/courses/{$this->course}/publish")->assertJsonValidationErrorFor('publish');
+});
+
+it('una encuesta anónima se muestra de 3 en 3, y completa cuando cierra', function (): void {
+    ($this->publish)('SURVEY', ['text' => '', 'anonymous' => true, 'questions' => [['kind' => 'TEXT', 'text' => '¿Qué tal?', 'required' => true]]], ['closes_at' => now()->addHour()->toIso8601String()]);
+    $this->school->call('POST', "/courses/{$this->course}/participants", ['student_ids' => [$this->fuera]]);
+    ($this->as)('ana');
+    $question = ($this->at)('survey', 'GET')->json('data.questions.0.id');
+    foreach (['ana', 'beto', 'carla', 'fuera'] as $who) {
+        ($this->as)($who);
+        ($this->at)('survey', 'POST', '', ['answers' => [$question => "De $who"]])->assertOk();
+    }
+    ($this->as)('docente');
+    ($this->at)('survey', 'GET')->assertJsonPath('data.answered', 4)->assertJsonPath('data.waiting', 1)->assertJsonCount(3, 'data.results.0.texts')->assertDontSee('De fuera');
+    $this->travel(61)->minutes();
+    ($this->at)('survey', 'GET')->assertJsonPath('data.waiting', 0)->assertJsonCount(4, 'data.results.0.texts');
 });
 
 it('lo que ya cerró se puede ver, pero no cambiar', function (): void {
@@ -341,4 +357,26 @@ describe('video', function (): void {
         // Archivarla la quitaría del video: el banco dice dónde se usa
         $this->school->call('DELETE', "/questions/$question")->assertUnprocessable()->assertSee('Participa');
     });
+});
+
+it('un alumno no llena el disco de todos, y lo que nadie publicó se borra solo', function (): void {
+    ($this->publish)('WALL', ['text' => '', 'review' => false]);
+    ($this->as)('ana');
+    $send = fn () => ($this->at)('wall', 'POST', '/files', ['file' => UploadedFile::fake()->createWithContent('a.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n")]);
+    $lost = $send()->assertCreated()->json('data.id');
+    $kept = $send()->json('data.id');
+    ($this->at)('wall', 'POST', '', ['key' => (string) Str::uuid(), 'body' => 'Hola', 'file_ids' => [$kept]])->assertSuccessful();
+
+    config(['filesystems.quota.student_day_mb' => 0]);
+    $send()->assertJsonValidationErrorFor('file');
+    config(['filesystems.quota.student_day_mb' => 300, 'filesystems.quota.institution_gb' => 0]);
+    $send()->assertJsonPath('errors.file.0', 'Tu institución ya no tiene espacio para más archivos. Avisa a quien la administra.');
+
+    $paths = School::db()->table('files')->whereIn('id', [$lost, $kept])->pluck('path', 'id');
+    dispatch_sync(new DeleteUnusedFiles);
+    Storage::disk('files')->assertExists($paths[$lost]);
+    School::db()->table('files')->whereIn('id', [$lost, $kept])->update(['created_at' => now()->subDays(3)]);
+    dispatch_sync(new DeleteUnusedFiles);
+    Storage::disk('files')->assertMissing($paths[$lost])->assertExists($paths[$kept]);
+    expect(School::db()->table('files')->whereIn('id', [$lost, $kept])->pluck('id')->all())->toBe([$kept]);
 });

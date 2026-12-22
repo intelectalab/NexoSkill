@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform\Infrastructure;
 
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Carbon;
@@ -24,6 +25,9 @@ final class PlatformAdmin extends User
     use HasUuids;
 
     public const null UPDATED_AT = null;
+
+    /** Dónde guarda la sesión con qué contraseña y qué teléfono se abrió. */
+    public const string STAMP = 'platform.stamp';
 
     protected $connection = 'pgsql_platform';
 
@@ -46,5 +50,17 @@ final class PlatformAdmin extends User
     public function isActive(): bool
     {
         return $this->status === 'ACTIVE';
+    }
+
+    public function stamp(): string
+    {
+        return hash('sha256', $this->id.'|'.$this->password_hash.'|'.$this->two_factor_secret_enc);
+    }
+
+    public function mayUse(Session $session): bool
+    {
+        $stamp = $session->get(self::STAMP);
+
+        return $this->isActive() && is_string($stamp) && hash_equals($this->stamp(), $stamp);
     }
 }

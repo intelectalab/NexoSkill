@@ -14,7 +14,8 @@ final class TenancyModuleServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        Route::middleware(['throttle:120,1', ResolveInstitution::class])->prefix('api/v1')->group(function (): void {
+        // Por dirección, y alcanza para que un colegio entero abra la página a la vez
+        Route::middleware(['throttle:3000,1', ResolveInstitution::class])->prefix('api/v1')->group(function (): void {
             Route::get('institution', InstitutionController::class);
         });
 

@@ -26,7 +26,14 @@ class Rejected(ValueError):
 
 
 class TooSlow(RuntimeError):
-    pass
+    """Todos los procesos estaban ocupados: vale la pena volver a pedirlo."""
+
+
+class TooHard(Rejected):
+    """Este cálculo no termina a tiempo. Pedirlo otra vez no sirve."""
+
+    def __init__(self) -> None:
+        super().__init__("Esa expresión es demasiado larga de calcular. Escríbela más corta")
 
 
 def _serve(pipe) -> None:
@@ -62,11 +69,11 @@ class _Worker:
         try:
             self.pipe.send((name, args))
             if not self.pipe.poll(seconds):
-                raise TooSlow
+                raise TimeoutError
             status, value = self.pipe.recv()
-        except (TooSlow, EOFError, OSError) as e:
+        except (EOFError, OSError) as e:    # TimeoutError también es un OSError
             self.replace()
-            raise TooSlow from e
+            raise TooHard from e
         if self.jobs >= MAX_JOBS:
             self.replace()
         if status == "rejected":
@@ -81,7 +88,7 @@ class Pool:
         for _ in range(size):
             self.free.put(_Worker())
 
-    def run(self, name: str, args: dict, seconds: float, wait: float = 2) -> Any:
+    def run(self, name: str, args: dict, seconds: float, wait: float = 1) -> Any:
         try:
             worker = self.free.get(timeout=wait)
         except queue.Empty as e:

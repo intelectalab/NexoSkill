@@ -14,6 +14,7 @@ use App\Modules\Identity\Http\Authenticate;
 use App\Modules\Identity\Http\InstitutionSession;
 use App\Modules\Identity\Http\PeopleController;
 use App\Modules\Identity\Http\SessionController;
+use App\Modules\Identity\Http\SignedInPerson;
 use App\Modules\Identity\Infrastructure\StudentQueries;
 use App\Shared\Outbox\DeliverOutbox;
 use App\Shared\Outbox\OutboxHandler;
@@ -46,10 +47,15 @@ final class IdentityServiceProvider extends ServiceProvider
 
         // Para que otros módulos protejan sus rutas sin conocer las clases de este:
         // ->middleware(['institution', 'person:COORDINATOR'])
-        // Por sesión, no por dirección: un salón entero sale a Internet por la misma
-        RateLimiter::for('uploads', fn (Request $request): Limit => Limit::perMinute(60)->by('uploads|'.$request->session()->getId()));
-        // Este sí es por dirección, así que alcanza para que un salón entero juegue a la vez
-        Route::middlewareGroup('institution', ['throttle:3000,1', ResolveInstitution::class, InstitutionSession::class, 'web']);
+        // Por persona, no por dirección: un salón entero sale a Internet por la misma
+        RateLimiter::for('uploads', fn (Request $request): Limit => Limit::perMinute(60)->by('uploads|'.(is_string($person = $request->session()->get(SignedInPerson::KEY.'.id')) ? $person : $request->session()->getId())));
+        // Quien ya entró tiene su propia cuenta. Por dirección solo se cuenta a quien todavía no entra.
+        RateLimiter::for('institution', function (Request $request): Limit {
+            $person = $request->session()->get(SignedInPerson::KEY.'.id');
+
+            return is_string($person) ? Limit::perMinute(300)->by("person|$person") : Limit::perMinute(3000)->by('visitor|'.$request->ip());
+        });
+        Route::middlewareGroup('institution', ['throttle:institution', ResolveInstitution::class, InstitutionSession::class, 'web']);
         Route::aliasMiddleware('person', Authenticate::class);
 
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
@@ -65,7 +71,7 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::middleware(Authenticate::class.':COORDINATOR')->prefix('people')->group(function (): void {
                 Route::get('/', [PeopleController::class, 'index']);
                 Route::post('/', [PeopleController::class, 'store']);
-                Route::post('import', [PeopleController::class, 'import']);
+                Route::post('import', [PeopleController::class, 'import'])->middleware('throttle:uploads');
                 Route::get('import/template', [PeopleController::class, 'template']);
 
                 Route::prefix('{person}')->whereUuid('person')->group(function (): void {

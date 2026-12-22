@@ -15,6 +15,7 @@ export const texts = {
       'Correos, avisos y archivos. Tarda hasta un minuto al encender',
     ],
     math: ['Matemática', 'Corrige fórmulas y ecuaciones'],
+    antivirus: ['Antivirus', 'Revisa cada archivo que se sube'],
     realtime: ['Tiempo real', 'Avisos al instante'],
   } as Record<string, [name: string, detail: string]>,
 };

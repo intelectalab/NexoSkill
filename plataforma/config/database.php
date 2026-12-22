@@ -45,6 +45,8 @@ return [
             'prefix' => '',
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // En producción cada proceso conserva su conexión. TenantContext fija la institución en cada petición.
+            'options' => [PDO::ATTR_PERSISTENT => (bool) env('DB_PERSISTENT', false)],
         ],
 
         // Equipo de NexoSkill: ve todas las instituciones. Solo la usa el módulo Platform.

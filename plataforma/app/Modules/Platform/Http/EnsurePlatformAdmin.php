@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Se comprueba en cada petición: suspender a alguien del equipo lo saca de inmediato. */
+/** Se comprueba en cada petición: suspender a alguien del equipo, o cambiarle la contraseña o el teléfono, lo saca de inmediato. */
 final class EnsurePlatformAdmin
 {
     /** @param Closure(Request): Response $next */
@@ -18,7 +18,7 @@ final class EnsurePlatformAdmin
     {
         $admin = $request->user('platform');
 
-        if (! $admin instanceof PlatformAdmin || ! $admin->isActive()) {
+        if (! $admin instanceof PlatformAdmin || ! $admin->mayUse($request->session())) {
             return new JsonResponse(['code' => 'UNAUTHENTICATED', 'message' => 'Ingresa de nuevo.'], 401);
         }
 

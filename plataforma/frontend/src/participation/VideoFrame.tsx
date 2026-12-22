@@ -73,7 +73,7 @@ export function VideoFrame({
   return (
     <div className="grid gap-3">
       <div className="bg-side relative aspect-video max-h-[70dvh] w-full overflow-hidden rounded-2xl">
-        <div ref={host} className="size-full [&_iframe]:size-full" />
+        <div ref={host} className="size-full [&_iframe]:size-full [&>div]:size-full" />
         {(state === 'cover' || state === 'failed') && (
           <div className="absolute inset-0 grid place-content-center gap-3 p-4 text-center">
             <Button className="mx-auto" onClick={() => void open()}>

@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias** (ya están los 40); **S10, cuestionarios, tareas y notas**; **S11, Practicar y Mi ruta**; **S12, participar, video y clases en vivo**, y **S13, certificados, calendario, asistencia y paneles**.
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias** (ya están los 40); **S10, cuestionarios, tareas y notas**; **S11, Practicar y Mi ruta**; **S12, participar, video y clases en vivo**, y **S13, certificados, calendario, asistencia y paneles**. En parte: **S14, salida a producción**; cómo instalarla, respaldarla y vigilarla está en [PRODUCCION.md](PRODUCCION.md).
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -80,6 +80,8 @@ docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh
 
 ## Archivos
 Se guardan en `storage/app/files`, fuera de la carpeta pública y con un nombre que no es el original. Antes de entregarse pasan por el antivirus (ClamAV, el servicio `antivirus`), que tarda unos minutos en encender la primera vez. Se descargan con un enlace firmado que vence en 10 minutos y solo le sirve a quien lo pidió.
+
+Hay un tope por día para cada persona (300 MB un alumno, 3 GB el personal) y otro por institución (20 GB, `INSTITUCION_GB` en producción). Lo que se subió y nadie llegó a usar se borra solo cada madrugada. Si agregas una tabla que guarda archivos, inclúyela en `app.files_unused`: si no, se borrarían.
 
 ## Cursos
 El docente arma un borrador; los alumnos ven la última versión publicada, que es una foto del curso (`course_versions`). Las condiciones (fechas, orden, «después de») se comprueban cada vez que el alumno abre algo.
@@ -195,4 +197,5 @@ docker compose restart horizon programador
 - `app/Modules/Agenda`: calendario y asistencia.
 - `app/Modules/Notices`: avisos, anuncios y sus correos.
 - `app/Modules/Reports`: *Avance y riesgo* y el informe de cada curso.
-- `docker/` y `compose.yaml`: el entorno de desarrollo. El de producción se hace en S14.
+- `app/Modules/Platform`: instituciones, equipo de NexoSkill, estado de los servicios y avisos de fallas (`plataforma:vigilar`).
+- `docker/` y `compose.yaml`: el entorno de desarrollo. `docker/prod` y `compose.prod.yaml`: el de producción.

@@ -12,7 +12,7 @@ use Illuminate\Contracts\Session\Session;
 /** Quién tiene la sesión abierta. */
 final readonly class SignedInPerson
 {
-    private const string KEY = 'person';
+    public const string KEY = 'person';
 
     public function __construct(private PersonFinder $people, private TenantContext $context) {}
 

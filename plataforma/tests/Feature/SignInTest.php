@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Modules\Identity\Infrastructure\AccessTokens;
 use App\Modules\Identity\Mail\AccessLink;
 use App\Shared\Outbox\DeliverOutbox;
+use App\Shared\Security\Passwords;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Tests\Support\School;
 
@@ -181,3 +183,40 @@ it('una clave temporal lleva a elegir contraseña y solo sirve a su dueño', fun
     $this->school->signIn('A-10', $key)->assertUnprocessable();
     $this->school->signIn('A-10', 'mi-clave-nueva')->assertOk();
 });
+
+it('quien pide demasiado se frena solo a sí mismo, no a su salón', function (): void {
+    $this->school->person(email: 'eva@ejemplo.test');
+    $this->school->person(email: 'beto@ejemplo.test');
+    $this->school->signIn('eva@ejemplo.test')->assertOk();
+    for ($i = 0; $i < 300; $i++) {
+        $this->school->call('GET', '/session')->assertOk();
+    }
+    $this->school->call('GET', '/session')->assertStatus(429);
+
+    // Desde la misma red, otra persona entra sin problema
+    $this->flushSession();
+    $this->school->signIn('beto@ejemplo.test')->assertOk();
+    $this->school->call('GET', '/session')->assertOk();
+});
+
+it('una cuenta que no existe cuesta lo mismo que una que sí', function (): void {
+    $decoy = (new ReflectionClassConstant(Passwords::class, 'DECOY'))->getValue();
+    expect(Hash::needsRehash($decoy))->toBeFalse()->and(Hash::info($decoy)['algoName'])->toBe('argon2id');
+});
+
+it('el límite por cuenta no se evita escribiendo la misma cuenta de otra forma', function (): void {
+    $this->school->person(email: 'ana@ejemplo.test');
+    $this->school->person(code: 'EST-001');
+    // PostgreSQL corta el texto en el carácter nulo: para la base sería la misma cuenta
+    $this->school->signIn("ana@ejemplo.test\0a", 'incorrecta')->assertJsonValidationErrorFor('identifier');
+    foreach (['est-001', 'EST-001', 'eſt-001', 'Eſt-001', 'esT-001', 'EsT-001'] as $code) {
+        $this->school->signIn($code, 'incorrecta')->assertUnprocessable();
+    }
+    $this->school->signIn('eSt-001')->assertStatus(429);
+});
+
+it('no acepta una contraseña que cualquiera probaría primero', function (string $password): void {
+    $this->school->person('STUDENT', 'ana.quispe@ejemplo.test', 'COD-2030');
+    $this->school->signIn('ana.quispe@ejemplo.test')->assertOk();
+    $this->school->call('PUT', '/me/password', ['current' => School::PASSWORD, 'password' => $password])->assertJsonValidationErrorFor('password');
+})->with(['12345678', '87654321', '11111111', 'abcabcabc', 'Password', 'contraseña', 'cod-2030', 'ana.quispe', 'ANA.QUISPE@ejemplo.test', '20202020']);

@@ -266,3 +266,25 @@ it('el logo se rehace como WebP, y lo que no es imagen se rechaza', function ():
     $svg = UploadedFile::fake()->createWithContent('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>');
     $this->school->call('POST', '/institution/logo', ['logo' => $svg])->assertJsonValidationErrorFor('logo');
 });
+
+it('la entrega de un alumno no sirve como material de un curso', function (): void {
+    $course = $this->school->call('POST', '/courses', ['title' => 'Curso'])->json('data');
+    $work = $this->school->file($this->school->person(), 'task_work');
+    $add = fn (string $file) => $this->school->call('POST', "/courses/{$course['id']}/items", ['section_id' => $course['sections'][0]['id'], 'type' => 'DOCUMENT', 'title' => 'Guía', 'file_id' => $file]);
+    $add($work)->assertJsonValidationErrorFor('file_id');
+    $add($this->school->file($this->school->person(), 'course_resource'))->assertCreated();
+});
+
+it('un elemento cerrado sigue pidiendo lo anterior', function (): void {
+    $course = $this->school->call('POST', '/courses', ['title' => 'Curso'])->json('data');
+    $add = fn (array $item) => $this->school->call('POST', "/courses/{$course['id']}/items", ['section_id' => $course['sections'][0]['id'], ...$item])->assertCreated()->json('data.sections.0.items');
+    $first = $add(['type' => 'TEXT', 'title' => 'Lectura', 'text' => 'Hola'])[0]['id'];
+    $wall = $add(['type' => 'WALL', 'title' => 'Muro', 'shared' => ['text' => '', 'review' => false], 'rule' => ['after' => $first, 'closes_at' => now()->addHour()->toIso8601String()]])[1]['id'];
+    $this->school->call('POST', "/courses/{$course['id']}/participants", ['student_ids' => [$this->ana]]);
+    $this->school->call('POST', "/courses/{$course['id']}/publish")->assertOk();
+    $this->travel(61)->minutes();
+    ($this->as)('ana@ejemplo.test');
+    $this->school->call('GET', "/courses/{$course['id']}/wall/$wall")->assertStatus(423);
+    $this->school->call('POST', "/learn/courses/{$course['id']}/items/$first/done")->assertSuccessful();
+    $this->school->call('GET', "/courses/{$course['id']}/wall/$wall")->assertOk();
+});

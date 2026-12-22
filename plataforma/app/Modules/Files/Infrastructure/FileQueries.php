@@ -15,7 +15,7 @@ final readonly class FileQueries implements FileCatalog
 {
     public function __construct(private TenantContext $context) {}
 
-    public function describe(array $ids): array
+    public function describe(array $ids, ?string $purpose = null): array
     {
         if ($ids === []) {
             return [];
@@ -25,6 +25,7 @@ final readonly class FileQueries implements FileCatalog
         return $this->context->elevate(fn (): array => DB::table('files')->whereIn('id', $ids)
             // La voz de un alumno no es material de curso
             ->where('purpose', '<>', StoreAudio::RECORDING)
+            ->when($purpose !== null, fn ($q) => $q->where('purpose', $purpose))
             ->get(['id', 'original_name', 'size_bytes', 'mime_type', 'scan_status'])
             ->mapWithKeys(fn (object $f): array => [$f->id => [
                 'id' => $f->id, 'name' => $f->original_name, 'size' => (int) $f->size_bytes, 'mime' => $f->mime_type, 'status' => $f->scan_status,

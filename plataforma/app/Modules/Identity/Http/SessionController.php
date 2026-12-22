@@ -10,6 +10,7 @@ use App\Modules\Identity\Domain\Person;
 use App\Modules\Identity\Infrastructure\AccessTokens;
 use App\Modules\Identity\Infrastructure\PersonFinder;
 use App\Shared\Security\Passwords;
+use App\Shared\Security\WeakPassword;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,9 @@ final readonly class SessionController
 {
     /** Quien demostró tener una clave temporal y todavía no elige su contraseña. */
     private const string PENDING = 'choose_password';
+
+    /** PostgreSQL corta el texto en un carácter nulo: «ana@x.pe\0a» y «ana@x.pe\0b» serían la misma cuenta con dos límites. */
+    private const string NO_CONTROL = 'not_regex:/[\x00-\x1F\x7F]/';
 
     public function __construct(
         private SignedInPerson $signedIn,
@@ -39,24 +43,26 @@ final readonly class SessionController
 
     public function store(Request $request): JsonResponse
     {
-        $request->validate(['identifier' => ['required', 'string', 'max:254'], 'password' => ['required', 'string', 'max:255']],
+        $request->validate(['identifier' => ['required', 'string', 'max:254', self::NO_CONTROL], 'password' => ['required', 'string', 'max:255']],
             ['identifier.*' => 'Escribe tu correo o tu código.', 'password.*' => 'Escribe tu contraseña.']);
         $identifier = trim($request->string('identifier')->value());
         $password = $request->string('password')->value();
 
         // Por cuenta y equipo, y además por cuenta: así un salón entero puede ingresar desde la misma red.
-        $account = 'login:'.hash('sha256', $this->context->tenantId().'|'.mb_strtolower($identifier));
+        $account = 'login:'.hash('sha256', $this->context->tenantId().'|'.PersonFinder::normalize($identifier));
         $limits = ["$account|{$request->ip()}" => [6, 300], $account => [30, 900]];
-        self::stopIfLimited($limits, 'identifier');
+        // Muchas cuentas distintas desde un mismo lugar. Alcanza para el primer día de un colegio grande
+        $network = 'login-net:'.$this->context->tenantId()."|{$request->ip()}";
+        self::stopIfLimited([$network => [1000, 600]], 'identifier');
+        // Se cuenta antes de comprobar: cien intentos a la vez no pasan antes del primero
+        self::count($limits, 'identifier');
 
         $person = $this->people->byIdentifier($identifier);
         $valid = Passwords::matches($password, $person?->passwordHash);
         $token = $valid || $person === null || $person->passwordHash !== null ? null : $this->tokens->findKey($person->id, $password);
 
         if ($person === null || (! $valid && $token === null)) {
-            foreach ($limits as $key => [, $seconds]) {
-                RateLimiter::hit($key, $seconds);
-            }
+            RateLimiter::hit($network, 600);
 
             throw ValidationException::withMessages(['identifier' => 'Los datos de ingreso no son correctos.']);
         }
@@ -123,7 +129,7 @@ final readonly class SessionController
             return $refusal;
         }
 
-        self::validatePassword($request, $person);
+        $this->validatePassword($request, $person);
 
         if (! $this->access->choosePassword($person, $tokenId, $request->string('password')->value())) {
             return self::expired();
@@ -144,7 +150,7 @@ final readonly class SessionController
             throw ValidationException::withMessages(['current' => 'La contraseña actual no es correcta.']);
         }
 
-        self::validatePassword($request, $person);
+        $this->validatePassword($request, $person);
         $this->access->changePassword($person, $request->string('password')->value());
 
         // Cierra las demás sesiones y conserva esta
@@ -178,10 +184,13 @@ final readonly class SessionController
         return $token === null ? [null, null] : [$this->people->byId($token->user_id), $token->id];
     }
 
-    private static function validatePassword(Request $request, Person $person): void
+    private function validatePassword(Request $request, Person $person): void
     {
         $min = $person->role->minPasswordLength();
         $request->validate(['password' => ['required', 'string', "min:$min", 'max:255']], ['password.*' => "Usa $min letras o números como mínimo."]);
+        if (WeakPassword::is($request->string('password')->value(), $this->people->known($person))) {
+            throw ValidationException::withMessages(['password' => 'Esa contraseña es muy fácil de adivinar. Elige otra.']);
+        }
     }
 
     /** Solo se dice a quien ya demostró que la cuenta es suya. */
@@ -197,6 +206,17 @@ final readonly class SessionController
     private static function expired(): JsonResponse
     {
         return new JsonResponse(['code' => 'ACCESS_EXPIRED', 'message' => 'Este enlace ya se usó o venció. Pide uno nuevo.'], 410);
+    }
+
+    /** @param array<string, array{int, int}> $limits */
+    private static function count(array $limits, string $field): void
+    {
+        self::stopIfLimited($limits, $field);
+        foreach ($limits as $key => [$attempts, $seconds]) {
+            if (RateLimiter::hit($key, $seconds) > $attempts) {
+                self::stopIfLimited([$key => [0, 0]], $field);
+            }
+        }
     }
 
     /** @param array<string, array{int, int}> $limits */

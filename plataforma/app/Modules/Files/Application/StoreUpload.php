@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 /** Guarda lo que sube alguien, con un nombre que no es el suyo, y lo manda al antivirus. */
 final readonly class StoreUpload
 {
-    public function __construct(private TenantContext $context) {}
+    public function __construct(private TenantContext $context, private UploadQuota $quota) {}
 
     /** @return array{id: string, name: string, size: int, mime: string, status: string} */
     public function __invoke(UploadedFile $upload, FileKind $kind, string $purpose, string $visibility = 'private'): array
@@ -28,6 +28,7 @@ final readonly class StoreUpload
             throw ValidationException::withMessages(['file' => self::allowed($kind)]);
         }
 
+        $this->quota->check((int) $upload->getSize());
         $mime = $kind->servedAs($mime);
         $id = (string) Str::uuid7();
         $tenant = (string) $this->context->tenantId();

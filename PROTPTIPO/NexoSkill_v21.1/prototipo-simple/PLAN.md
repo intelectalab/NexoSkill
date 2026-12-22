@@ -117,6 +117,7 @@ Certificado con código y página de verificación; calendario; asistencia por c
 - **Por diseñar:** certificados y asistencia
 
 ### S14 · Salida a producción
+**Hecho en parte el 21/12/2026.** Listo y ensayado en local: instalación de producción con HTTPS, respaldo cifrado y su restauración completa, avisos de fallas por correo, 300 alumnos a la vez sin errores, y revisión de seguridad con los fallos graves corregidos. **Falta:** servidor, dominio, correo saliente, un destino de respaldos fuera del servidor, contenido inicial, y publicar los términos y la privacidad revisados por un abogado.
 Servidor, dominio, correo saliente, respaldos, monitoreo, prueba de carga, revisión de seguridad, contenido inicial y textos legales.
 - **Acepta:** se restaura un respaldo completo; 300 alumnos a la vez sin errores; sin fallos de seguridad graves abiertos; términos y privacidad publicados.
 

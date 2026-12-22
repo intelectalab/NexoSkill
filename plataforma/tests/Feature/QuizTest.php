@@ -175,6 +175,31 @@ it('respeta los intentos, y vale el que eligió el docente', function (string $p
     expect($this->school->call('GET', "/learn/courses/{$quiz[0]}/grades")->json('data.items.0.percent'))->toEqual($expected);
 })->with([['BEST', 100.0], ['AVERAGE', 50.0], ['LAST', 0.0], ['FIRST', 50.0]]);
 
+it('con otro intento abierto no se ven las respuestas, ni en los segundos en que todavía se puede guardar', function (): void {
+    $quiz = ($this->quiz)([($this->make)('single')], ['attempts' => 2, 'answers' => 'CLOSE', 'minutes' => null], ['closes_at' => now()->addHour()->toIso8601String()]);
+    ($this->as)('ana');
+    $first = ($this->start)($quiz);
+    $this->school->call('POST', "/quiz-attempts/{$first['id']}/finish")->assertNoContent();
+    ($this->start)($quiz);
+    $this->travel(1)->hours();
+    $this->travel(2)->seconds();
+    expect(($this->see)($quiz, $first['id'])['answers_shown'])->toBeFalse();
+    $this->travel(5)->seconds();
+    expect(($this->see)($quiz, $first['id'])['answers_shown'])->toBeTrue();
+});
+
+it('una grabación inventada en otra pregunta no deja el cuestionario sin nota ni da enlaces', function (): void {
+    $quiz = ($this->quiz)([($this->make)('single'), ($this->make)('single', ['stem' => '¿Otra?'])]);
+    ($this->as)('ana');
+    $attempt = ($this->start)($quiz);
+    foreach ($attempt['questions'] as $q) {
+        ($this->save)($attempt['id'], $q['id'], ['selected' => 'x', 'recording' => School::$audio])->assertOk();
+    }
+    expect(json_encode(($this->see)($quiz, $attempt['id'])['questions'], JSON_THROW_ON_ERROR))->not->toContain(School::$audio);
+    $this->school->call('POST', "/quiz-attempts/{$attempt['id']}/finish")->assertNoContent();
+    expect(School::db()->table('submissions')->where('id', $attempt['id'])->value('status'))->toBe('FINISHED');
+});
+
 it('no muestra las respuestas antes de tiempo', function (string $answers, bool $before, bool $after): void {
     $quiz = ($this->quiz)([($this->make)('single')], ['answers' => $answers], ['closes_at' => now()->addHours(2)->toIso8601String()]);
     ($this->as)('ana');

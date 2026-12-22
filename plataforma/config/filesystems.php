@@ -30,7 +30,9 @@ return [
     |
     */
 
-    // Archivos de las instituciones: privados, fuera de la carpeta pública. En producción, un almacenamiento S3 (S14).
+    // Archivos de las instituciones: privados, fuera de la carpeta pública. En producción, un volumen que entra en cada respaldo.
+    // Todas las instituciones comparten el disco
+    'quota' => ['student_day_mb' => 300, 'staff_day_mb' => 3000, 'institution_gb' => (int) env('INSTITUTION_GB', 20)],
     'files_disk' => env('FILES_DISK', 'files'),
 
     'disks' => [

@@ -29,12 +29,12 @@ final readonly class SessionController
     {
         $admin = $request->user('platform');
 
-        return new JsonResponse(['data' => $admin instanceof PlatformAdmin && $admin->isActive() ? self::present($admin) : null]);
+        return new JsonResponse(['data' => $admin instanceof PlatformAdmin && $admin->mayUse($request->session()) ? self::present($admin) : null]);
     }
 
     public function store(Request $request): JsonResponse
     {
-        $request->validate(['email' => ['required', 'string', 'max:255'], 'password' => ['required', 'string', 'max:255']]);
+        $request->validate(['email' => ['required', 'string', 'max:255', 'not_regex:/[\x00-\x1F\x7F]/'], 'password' => ['required', 'string', 'max:255']]);
         $email = mb_strtolower(trim($request->string('email')->value()));
 
         $this->limit('platform-login:'.hash('sha256', $email.'|'.$request->ip()), 'email');
@@ -101,6 +101,7 @@ final readonly class SessionController
 
         $request->session()->invalidate();
         Auth::guard('platform')->login($admin);
+        $request->session()->put(PlatformAdmin::STAMP, $admin->refresh()->stamp());
 
         return new JsonResponse(['data' => self::present($admin)]);
     }

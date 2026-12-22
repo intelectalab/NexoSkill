@@ -13,6 +13,7 @@ import sympy as sp
 from sympy.printing.str import StrPrinter
 
 MAX_LEN, MAX_DEPTH, MAX_EXP, MAX_DIGITS = 200, 30, 20, 15
+MAX_BITS, MAX_TOTAL_EXP = 4096, 100    # de un número ya elevado, y de potencias encadenadas: (x^20)^20
 FUNCS = {
     "sin": sp.sin, "sen": sp.sin, "cos": sp.cos, "tan": sp.tan, "asin": sp.asin, "acos": sp.acos,
     "atan": sp.atan, "ln": sp.log, "log": lambda x: sp.log(x, 10), "exp": sp.exp, "sqrt": sp.sqrt, "abs": sp.Abs,
@@ -68,6 +69,17 @@ def _split_word(word: str, variables: set[str]) -> list[str]:
         parts.append(hit)
         i += len(hit)
     return parts
+
+
+def _check_size(base: sp.Expr, exp: sp.Expr) -> None:
+    """El límite de un exponente no alcanza: ((9^20)^20)^20 lo cumple en cada paso y no cabe en la memoria."""
+    size = float(abs(exp.evalf()))
+    for n in base.atoms(sp.Rational):
+        if max(abs(n.p).bit_length(), n.q.bit_length()) * size > MAX_BITS:
+            raise ExpressionError("Ese número es demasiado grande")
+    for power in base.atoms(sp.Pow):
+        if power.exp.is_number and abs(float(sp.Abs(power.exp).evalf())) * size > MAX_TOTAL_EXP:
+            raise ExpressionError("Exponente demasiado grande")
 
 
 class _Parser:
@@ -138,6 +150,8 @@ class _Parser:
             raise ExpressionError("Exponente demasiado grande")
         if base.is_zero and exp.is_number and exp.is_negative:
             raise ExpressionError("División entre cero")
+        if exp.is_number:
+            _check_size(base, exp)
         return base ** exp
 
     def atom(self) -> sp.Expr:

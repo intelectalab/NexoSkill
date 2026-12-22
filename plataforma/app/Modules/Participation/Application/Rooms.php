@@ -47,10 +47,10 @@ final readonly class Rooms
         RateLimiter::hit($key);
     }
 
-    /** Ya participó: el elemento queda terminado. */
+    /** Ya participó: el elemento queda terminado. Después del cierre se puede ver, pero ya no cuenta. */
     public function done(Room $room): void
     {
-        if (! $room->staff) {
+        if (! $room->staff && ! $room->closed) {
             $this->progress->complete($room->personId, $room->courseId, $room->itemId);
         }
     }

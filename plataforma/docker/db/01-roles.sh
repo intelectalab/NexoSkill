@@ -17,10 +17,18 @@ ALTER ROLE nexo_owner    PASSWORD :'owner';
 ALTER ROLE nexo_app      PASSWORD :'app';
 ALTER ROLE nexo_platform PASSWORD :'platform';
 GRANT nexo_platform TO nexo_owner;     -- para entregarle las funciones que leen entre instituciones
-SELECT 'CREATE DATABASE nexo_test' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'nexo_test') \gexec
 SQL
 
-for base in "$POSTGRES_DB" nexo_test; do
+# En producción no hay base de pruebas
+pruebas=nexo_test
+[ -z "${SIN_BASE_DE_PRUEBAS:-}" ] || pruebas=
+if [ -n "$pruebas" ]; then
+  run -d postgres <<'SQL'
+SELECT 'CREATE DATABASE nexo_test' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'nexo_test') \gexec
+SQL
+fi
+
+for base in "$POSTGRES_DB" $pruebas; do
   run -d "$base" -v base="$base" <<'SQL'
 CREATE EXTENSION IF NOT EXISTS citext;
 REVOKE ALL ON DATABASE :"base" FROM PUBLIC;

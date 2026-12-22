@@ -1,0 +1,207 @@
+# Producción, en un solo servidor. Las claves salen de .env.produccion:
+#   docker compose -f compose.prod.yaml --env-file .env.produccion up -d --build --wait
+name: nexoskill-prod
+
+x-comun: &comun
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging: { driver: json-file, options: { max-size: 20m, max-file: '10' } }
+
+x-app: &app
+  <<: *comun
+  image: nexoskill-prod-app
+  cap_drop: [ALL]
+  networks: [datos, salida]
+  volumes: ['archivos:/app/storage/app/files', 'estado:/estado:ro']
+  environment: &app-env
+    APP_NAME: NexoSkill
+    APP_ENV: production
+    APP_DEBUG: 'false'
+    APP_KEY: ${APP_KEY:?}
+    APP_URL: https://${APP_DOMAIN:?}
+    APP_DOMAIN: ${APP_DOMAIN}
+    INSTITUTION_URL: https://{slug}.${APP_DOMAIN}
+    APP_LOCALE: es
+    HASH_DRIVER: argon2id
+    LOG_CHANNEL: stderr
+    LOG_LEVEL: info
+    LOG_STDERR_FORMATTER: Monolog\Formatter\JsonFormatter
+    DB_HOST: db
+    DB_DATABASE: nexo
+    DB_USERNAME: nexo_app
+    DB_PASSWORD: ${DB_PASSWORD:?}
+    DB_PERSISTENT: 'true'
+    DB_PLATFORM_PASSWORD: ${DB_PLATFORM_PASSWORD:?}
+    REDIS_HOST: redis
+    CACHE_STORE: redis
+    SESSION_DRIVER: redis
+    SESSION_ENCRYPT: 'true'
+    SESSION_SECURE_COOKIE: 'true'
+    QUEUE_CONNECTION: redis
+    QUEUE_FAILED_DRIVER: file
+    BROADCAST_CONNECTION: 'null'
+    # Todavía ninguna pantalla usa tiempo real: ese servicio no se enciende
+    REVERB_INTERNAL_URL: ''
+    MATH_URL: http://math:8000
+    MATH_TOKEN: ${MATH_TOKEN:?}
+    FILES_DISK: files
+    CLAMAV_HOST: antivirus
+    MAIL_MAILER: smtp
+    MAIL_SCHEME: ${MAIL_SCHEME:-smtp}
+    MAIL_HOST: ${MAIL_HOST:?Falta el correo saliente}
+    MAIL_PORT: ${MAIL_PORT:-587}
+    MAIL_USERNAME: ${MAIL_USERNAME-}
+    MAIL_PASSWORD: ${MAIL_PASSWORD-}
+    MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?}
+    ALERTS_EMAIL: ${ALERTAS_CORREO:?Falta a quién avisar}
+    BACKUP_MARK: /estado/respaldo
+    FPM_HIJOS: ${FPM_HIJOS:-40}
+    INSTITUTION_GB: ${INSTITUCION_GB:-20}
+  depends_on:
+    migrar: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+
+services:
+  # La única que lleva la clave del dueño de las tablas
+  migrar:
+    <<: *app
+    build: { context: ., dockerfile: docker/prod/Dockerfile, target: app }
+    restart: 'no'
+    volumes: []
+    networks: [datos]
+    environment: { <<: *app-env, DB_OWNER_PASSWORD: '${DB_OWNER_PASSWORD:?}' }
+    command: php artisan migrate --database=pgsql_owner --force
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  app:
+    <<: *app
+    healthcheck:
+      test: ['CMD', 'php', '-r', "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  horizon:
+    <<: *app
+    command: php artisan horizon
+    stop_grace_period: 70s
+
+  programador:
+    <<: *app
+    command: php artisan schedule:work
+
+  # Aparte del programador, para notar también si ese se detiene
+  vigilante:
+    <<: *app
+    command: sh -c 'while true; do php artisan plataforma:vigilar; sleep 120; done'
+
+  web:
+    <<: *comun
+    build: { context: ., dockerfile: docker/prod/Dockerfile, target: web, args: { APP_DOMAIN: '${APP_DOMAIN}' } }
+    image: nexoskill-prod-web
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    networks: [datos, salida]
+    ports: ['${PUERTO_HTTP:-80}:80', '${PUERTO_HTTPS:-443}:443', '${PUERTO_HTTPS:-443}:443/udp']
+    environment: { APP_DOMAIN: '${APP_DOMAIN}', ACME_EMAIL: '${ALERTAS_CORREO}', TLS_ISSUER: '${TLS_ISSUER:-acme}' }
+    volumes: ['caddy:/data']
+    depends_on: { app: { condition: service_healthy } }
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:8081/up']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  math:
+    <<: *comun
+    build: services/math-evaluator
+    image: nexoskill-prod-math
+    cap_drop: [ALL]
+    networks: [datos]
+    environment: { MATH_TOKEN: '${MATH_TOKEN}' }
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  db:
+    <<: *comun
+    image: postgres:17-bookworm
+    networks: [datos]
+    shm_size: 512m
+    command: postgres -c shared_buffers=1GB -c effective_cache_size=3GB -c work_mem=8MB -c max_connections=150 -c log_min_duration_statement=1000
+    environment: &db-env
+      POSTGRES_DB: nexo
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?}
+      NEXO_APP_PASSWORD: ${DB_PASSWORD}
+      NEXO_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      NEXO_PLATFORM_PASSWORD: ${DB_PLATFORM_PASSWORD}
+      SIN_BASE_DE_PRUEBAS: '1'
+    volumes: ['db:/var/lib/postgresql/data', './docker/db:/docker-entrypoint-initdb.d:ro']
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'nexo']
+      interval: 3s
+      retries: 40
+
+  redis:
+    <<: *comun
+    image: redis:7
+    networks: [datos]
+    command: redis-server --appendonly yes
+    volumes: ['redis:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      retries: 20
+
+  # Actualiza sus firmas de virus solo: por eso sale a Internet
+  antivirus:
+    <<: *comun
+    image: clamav/clamav:1.4
+    networks: [datos, salida]
+    volumes: ['antivirus:/var/lib/clamav']
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 15s
+      timeout: 10s
+      start_period: 240s
+      retries: 20
+
+  respaldo:
+    <<: *comun
+    build: { context: ., dockerfile: docker/prod/Dockerfile, target: respaldo }
+    image: nexoskill-prod-respaldo
+    networks: [datos, salida]
+    environment:
+      <<: *db-env
+      PGPASSWORD: ${DB_ADMIN_PASSWORD}
+      RESTIC_REPOSITORY: ${RESPALDO_DESTINO:-/respaldos}
+      RESTIC_PASSWORD: ${RESPALDO_CLAVE:?}
+      RESPALDO_HORAS: ${RESPALDO_HORAS:-6}
+      AWS_ACCESS_KEY_ID: ${RESPALDO_S3_ID-}
+      AWS_SECRET_ACCESS_KEY: ${RESPALDO_S3_CLAVE-}
+    volumes:
+      - archivos:/archivos
+      - estado:/estado
+      - respaldos:/respaldos
+      - trabajo:/trabajo
+      - ./${ARCHIVO_CLAVES:-.env.produccion}:/claves/env.produccion:ro
+    depends_on: { migrar: { condition: service_completed_successfully } }
+
+networks:
+  # Sin salida a Internet: aquí viven la base, Redis y el corrector de matemática
+  datos: { internal: true }
+  salida:
+
+volumes:
+  db:
+  redis:
+  archivos:
+  estado:
+  respaldos:
+  trabajo:
+  antivirus:
+  caddy:

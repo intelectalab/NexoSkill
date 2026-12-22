@@ -132,7 +132,9 @@ function Results({ shown }: { shown: SurveyState }) {
       <p className="text-lg font-semibold">
         {t.answered(Number(shown.answered), shown.students ?? 0)}
       </p>
-      {shown.hidden && <p className="text-muted">{t.tooFew}</p>}
+      {Number(shown.waiting) > 0 && (
+        <p className="text-muted">{t.waiting(Number(shown.waiting))}</p>
+      )}
       {shown.results?.map((r) => {
         const q = shown.questions.find((x) => x.id === r.id);
         if (!q) return null;

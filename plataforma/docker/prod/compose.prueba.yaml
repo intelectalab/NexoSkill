@@ -1,0 +1,17 @@
+# Solo para probar producción en un equipo: los núcleos de un servidor mediano y una bandeja de correo que no envía nada.
+x-nucleos: &nucleos { cpuset: '0-3' }
+
+services:
+  correo:
+    image: axllent/mailpit:v1.27
+    networks: [datos]
+  app: *nucleos
+  horizon: *nucleos
+  programador: *nucleos
+  vigilante: *nucleos
+  web: *nucleos
+  math: *nucleos
+  db: *nucleos
+  redis: *nucleos
+  antivirus: *nucleos
+  respaldo: *nucleos

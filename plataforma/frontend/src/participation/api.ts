@@ -166,7 +166,7 @@ export interface SurveyState {
   answered: boolean | number;
   open?: boolean;
   students?: number;
-  hidden?: boolean;
+  waiting?: number;
   results?: {
     id: string;
     answers: number;

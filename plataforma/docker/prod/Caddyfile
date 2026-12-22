@@ -1,0 +1,77 @@
+# La puerta de entrada: HTTPS, la interfaz y el paso a la API. Nada más sale a Internet.
+{
+	admin off
+	email {$ACME_EMAIL}
+	# Pide un certificado por dirección, y solo si esa institución existe
+	on_demand_tls {
+		ask http://127.0.0.1:8081/internal/address
+	}
+}
+
+(php) {
+	rewrite * /index.php
+	reverse_proxy app:9000 {
+		transport fastcgi {
+			root /app/public
+			split .php
+			read_timeout 60s
+		}
+	}
+}
+
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	import php
+}
+
+https:// {
+	tls {
+		on_demand
+		issuer {$TLS_ISSUER}
+	}
+	encode zstd gzip
+	log {
+		output stdout
+		format json
+	}
+	request_body {
+		max_size 35MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)"
+		Cross-Origin-Opener-Policy same-origin
+		# Ni las aulas ni los certificados se buscan en Google
+		X-Robots-Tag noindex
+		-Server
+		-X-Powered-By
+	}
+
+	@www host www.{$APP_DOMAIN}
+	redir @www https://{$APP_DOMAIN}{uri} permanent
+
+	handle /api/* {
+		# Los archivos ya traen la suya, más estricta
+		header ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		import php
+	}
+
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		header Cache-Control "no-cache"
+		# Los sitios de fuera son los reproductores de video que admite una lección
+		header Content-Security-Policy "default-src 'none'; script-src 'self' https://www.youtube.com https://player.vimeo.com https://assets.mediadelivery.net; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: https:; connect-src 'self' https://vimeo.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://iframe.mediadelivery.net; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		file_server
+	}
+}

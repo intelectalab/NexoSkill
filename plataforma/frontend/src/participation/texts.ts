@@ -88,7 +88,8 @@ export const texts = {
     send: 'Enviar respuestas',
     thanks: 'Gracias, tus respuestas llegaron.',
     answered: (n: number, total: number) => `Respondieron ${String(n)} de ${String(total)}.`,
-    tooFew: 'Es anónima: los resultados aparecen cuando hayan respondido 3 personas.',
+    waiting: (n: number) =>
+      `Es anónima: las respuestas aparecen de 3 en 3, y todas al cerrar. ${n === 1 ? 'Falta 1 por mostrar.' : `Faltan ${String(n)} por mostrar.`}`,
     average: (n: number) => `Promedio: ${n.toLocaleString('es-PE')} de 5`,
     none: 'Nadie respondió esta pregunta.',
     closed: 'La encuesta ya cerró.',
@@ -144,7 +145,7 @@ export const texts = {
     },
     survey: {
       anonymous: 'Anónima: nadie ve quién respondió qué',
-      anonymousHint: 'Verás los resultados cuando hayan respondido 3 personas.',
+      anonymousHint: 'Verás las respuestas de 3 en 3, y todas cuando cierre.',
       questions: 'Preguntas',
       question: (n: number) => `Pregunta ${String(n)}`,
       kind: 'Cómo se responde',

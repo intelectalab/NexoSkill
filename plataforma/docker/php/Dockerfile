@@ -1,4 +1,4 @@
-# Imagen de desarrollo. La de producción se hace en S14.
+# Imagen de desarrollo. La de producción está en docker/prod.
 FROM php:8.4-cli-bookworm
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git unzip libpq-dev libzip-dev libicu-dev libpng-dev libjpeg62-turbo-dev libwebp-dev \

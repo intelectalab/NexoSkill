@@ -6,6 +6,8 @@ namespace App\Modules\Platform;
 
 use App\Modules\Platform\Application\CheckServices;
 use App\Modules\Platform\Console\SavePlatformAdmin;
+use App\Modules\Platform\Console\WatchPlatform;
+use App\Modules\Platform\Http\AddressController;
 use App\Modules\Platform\Http\EnsurePlatformAdmin;
 use App\Modules\Platform\Http\InstitutionController;
 use App\Modules\Platform\Http\PlatformSession;
@@ -13,11 +15,15 @@ use App\Modules\Platform\Http\SessionController;
 use App\Modules\Platform\Http\StatusController;
 use App\Modules\Platform\Infrastructure\DatabaseProbe;
 use App\Modules\Platform\Infrastructure\HttpProbe;
+use App\Modules\Platform\Infrastructure\Incidents;
 use App\Modules\Platform\Infrastructure\QueueHeartbeat;
 use App\Modules\Platform\Infrastructure\QueueProbe;
 use App\Modules\Platform\Infrastructure\RedisProbe;
+use App\Modules\Platform\Infrastructure\SocketProbe;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -30,7 +36,9 @@ final class PlatformServiceProvider extends ServiceProvider
             new RedisProbe,
             new QueueProbe,
             new HttpProbe('math', config()->string('services.math.url').'/health'),
-            new HttpProbe('realtime', config()->string('services.realtime.url').'/up'),
+            new SocketProbe('antivirus', config()->string('services.clamav.host'), config()->integer('services.clamav.port')),
+            // En producción no se enciende mientras ninguna pantalla lo use
+            ...(config()->string('services.realtime.url') === '' ? [] : [new HttpProbe('realtime', config()->string('services.realtime.url').'/up')]),
         ]));
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
@@ -41,8 +49,10 @@ final class PlatformServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
-            $this->commands([SavePlatformAdmin::class]);
+            $this->commands([SavePlatformAdmin::class, WatchPlatform::class]);
         }
+
+        Event::listen(JobFailed::class, fn () => Incidents::add(Incidents::JOBS));
 
         // Tiene que correr antes que la sesión de Laravel, que se crea con la configuración que encuentre.
         $this->app->make(Kernel::class)->prependToMiddlewarePriority(PlatformSession::class);
@@ -50,6 +60,8 @@ final class PlatformServiceProvider extends ServiceProvider
         Route::middleware('throttle:60,1')->prefix('api/v1')->group(function (): void {
             Route::get('status', StatusController::class);
         });
+
+        Route::get('internal/address', AddressController::class);
 
         Route::domain(config()->string('tenancy.admin_host'))->prefix('api/v1/platform')
             ->middleware(['throttle:120,1', PlatformSession::class, 'web'])

@@ -6,6 +6,7 @@ namespace App\Modules\Participation\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,8 +19,8 @@ use stdClass;
  */
 final readonly class Survey
 {
-    /** Con menos respuestas, los resultados de una anónima dirían de quién son. */
-    private const int ANONYMOUS_MIN = 3;
+    /** Los resultados de una anónima aparecen de 3 en 3: de a uno dirían de quién son. Al cerrar, aparecen todos. */
+    private const int ANONYMOUS_BATCH = 3;
 
     public function __construct(private TenantContext $context, private Rooms $rooms, private CourseDirectory $courses) {}
 
@@ -43,7 +44,10 @@ final readonly class Survey
             $place = ['tenant_id' => $this->context->tenantId(), 'activity_id' => $room->itemId, 'course_id' => $room->courseId];
             // Una petición repetida, o dos pestañas: la segunda no guarda nada
             if (DB::table('survey_participants')->insertOrIgnore([...$place, 'user_id' => $room->personId]) === 1) {
-                DB::table('survey_responses')->insert([...$place, 'user_id' => $room->content['anonymous'] ? null : $room->personId, 'answers_json' => json_encode((object) $clean, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+                // Una por una: el lugar de cada respuesta decide con cuáles se muestra
+                DB::select('select pg_advisory_xact_lock(hashtextextended(?, 0))', [$room->itemId]);
+                $before = DB::table('survey_responses')->where('activity_id', $room->itemId)->count();
+                DB::table('survey_responses')->insert([...$place, 'batch' => intdiv($before, self::ANONYMOUS_BATCH), 'user_id' => $room->content['anonymous'] ? null : $room->personId, 'answers_json' => json_encode((object) $clean, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
             }
         }));
         $this->rooms->done($room);
@@ -83,17 +87,36 @@ final readonly class Survey
         return $clean;
     }
 
-    /** @return array{answered: int, students: int, hidden: bool, results: list<array<string, mixed>>} */
+    /** Para el personal la sala nunca cierra: la fecha está en lo publicado. */
+    private function ended(Room $room): bool
+    {
+        foreach ($this->courses->published($room->courseId)['sections'] ?? [] as $section) {
+            foreach ($section['items'] as $item) {
+                if ($item['id'] === $room->itemId) {
+                    return $item['closes_at'] !== null && now()->gte(Carbon::parse($item['closes_at']));
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** @return array{answered: int, waiting: int, students: int, results: list<array<string, mixed>>} */
     private function results(Room $room): array
     {
-        $rows = DB::table('survey_responses')->where('activity_id', $room->itemId)->orderBy('id')->get(['user_id', 'answers_json'])
-            ->map(fn (stdClass $r): array => ['user' => $r->user_id, 'answers' => (array) json_decode($r->answers_json, true, flags: JSON_THROW_ON_ERROR)]);
-        $hidden = $room->content['anonymous'] && $rows->count() < self::ANONYMOUS_MIN;
+        $rows = DB::table('survey_responses')->where('activity_id', $room->itemId)->orderBy('id')->get(['user_id', 'answers_json', 'batch']);
+        $total = $rows->count();
+        if ($room->content['anonymous'] && ! ($this->ended($room) && $total >= self::ANONYMOUS_BATCH)) {
+            $rows = $rows->where('batch', '<', intdiv($total, self::ANONYMOUS_BATCH));
+        }
+        $waiting = $total - $rows->count();
+        $hidden = $total > 0 && $rows->isEmpty();
+        $rows = $rows->values()->map(fn (stdClass $r): array => ['user' => $r->user_id, 'answers' => (array) json_decode($r->answers_json, true, flags: JSON_THROW_ON_ERROR)]);
         $names = $this->rooms->authors($rows->pluck('user')->all());
         /** @var list<Question> $questions */
         $questions = $room->content['questions'];
 
-        return ['answered' => $rows->count(), 'students' => count($this->courses->students($room->courseId)), 'hidden' => $hidden, 'results' => $hidden ? [] : array_map(function (array $q) use ($rows, $names): array {
+        return ['answered' => $total, 'waiting' => $waiting, 'students' => count($this->courses->students($room->courseId)), 'results' => $hidden ? [] : array_map(function (array $q) use ($rows, $names): array {
             /** @var Collection<int, mixed> $given */
             $given = $rows->pluck("answers.{$q['id']}")->filter(fn (mixed $v): bool => $v !== null);
             $counts = $given->flatten()->countBy();

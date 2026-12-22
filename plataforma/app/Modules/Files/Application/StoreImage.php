@@ -18,7 +18,7 @@ final readonly class StoreImage implements ImageStore
 {
     private const string PICTURE = 'picture';
 
-    public function __construct(private TenantContext $context) {}
+    public function __construct(private TenantContext $context, private UploadQuota $quota) {}
 
     public function storeLogo(UploadedFile $upload): string
     {
@@ -61,6 +61,7 @@ final readonly class StoreImage implements ImageStore
         ob_start();
         imagewebp($image, null, 85);
         $webp = (string) ob_get_clean();
+        $this->quota->check(strlen($webp), $purpose === 'logo' ? 'logo' : 'file');
 
         $id = (string) Str::uuid7();
         $tenant = (string) $this->context->tenantId();

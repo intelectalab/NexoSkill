@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Questions\Application;
 
 use App\Modules\Questions\Domain\FormulaError;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * El servicio de matemática. Si no responde, la petición termina en 503 y lo que estaba a medias se deshace:
@@ -22,6 +24,11 @@ final class MathService
     private const array SLOW = ['circuit' => 30, 'prepare' => 10, 'prepare-steps' => 10];
 
     private const string DOWN = 'math:down';
+
+    /** Cálculos que no terminan, por persona y minuto: cada uno ocupa al servicio que usan todos. */
+    private const int HARD_PER_MINUTE = 5;
+
+    public function __construct(private readonly TenantContext $context) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -41,6 +48,10 @@ final class MathService
     /** @param array<string, mixed> $data */
     private function ask(string $job, array $data): mixed
     {
+        $hard = 'math:hard:'.($this->context->userId() ?? $this->context->tenantId());
+        if (RateLimiter::tooManyAttempts($hard, self::HARD_PER_MINUTE)) {
+            throw new FormulaError('Escribiste varias expresiones demasiado largas. Espera un minuto y escríbela más corta.');
+        }
         // Ya se vio caído: unos segundos sin insistir, para no dejar a todos esperando
         if (Cache::has(self::DOWN)) {
             self::unavailable();
@@ -52,6 +63,9 @@ final class MathService
             self::unavailable();
         }
         if ($answer->status() === 422 && is_string($answer->json('message'))) {
+            if ($answer->json('too_hard') === true) {
+                RateLimiter::hit($hard);
+            }
             throw new FormulaError($answer->json('message'));
         }
         if (! $answer->successful()) {

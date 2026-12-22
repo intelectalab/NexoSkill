@@ -13,11 +13,15 @@ use OpenSpout\Reader\CSV\Reader as CsvReader;
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use OpenSpout\Writer\XLSX\Writer;
 use Throwable;
+use ZipArchive;
 
 /** Lee la lista de alumnos de un Excel (.xlsx) o un CSV, y arma la plantilla. */
 final class StudentSheet
 {
     public const int MAX_ROWS = 2000;
+
+    /** Con 2000 alumnos no llega ni a 2 MB. */
+    private const int MAX_OPENED_BYTES = 30 * 1024 * 1024;
 
     /** Título de cada columna en la plantilla. Al leer se aceptan sin tildes ni mayúsculas, y en cualquier orden. */
     private const array COLUMNS = [
@@ -35,6 +39,9 @@ final class StudentSheet
     public function read(string $path, string $extension): array
     {
         try {
+            if ($extension === 'xlsx') {
+                self::rejectBomb($path);
+            }
             $reader = $extension === 'xlsx' ? new XlsxReader : $this->csvReader($path);
             $reader->open($path);
         } catch (Throwable) {
@@ -54,6 +61,27 @@ final class StudentSheet
         } finally {
             $reader->close();
         }
+    }
+
+    /** Un .xlsx es un ZIP: 2 MB pueden abrirse en 2 GB. Se descomprime contando, porque el tamaño que declara puede ser falso. */
+    private static function rejectBomb(string $path): void
+    {
+        $zip = new ZipArchive;
+        if ($zip->open($path) !== true || $zip->numFiles > 200) {
+            throw new UnreadableSheet('');
+        }
+        $left = self::MAX_OPENED_BYTES;
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $stream = $zip->getStreamIndex($i) ?: throw new UnreadableSheet('');
+            while (! feof($stream) && $left >= 0) {
+                $left -= strlen((string) fread($stream, 65536));
+            }
+            fclose($stream);
+            if ($left < 0) {
+                throw new UnreadableSheet('');
+            }
+        }
+        $zip->close();
     }
 
     public function template(string $path): void

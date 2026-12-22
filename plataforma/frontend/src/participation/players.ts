@@ -161,7 +161,6 @@ export async function mount(
       if (!window.Vimeo) throw new Error('Vimeo');
       const player = new window.Vimeo.Player(place, {
         url: `https://vimeo.com/${source.ref}${source.hash ? `/${source.hash}` : ''}`,
-        responsive: true,
         dnt: true,
         title: false,
       });

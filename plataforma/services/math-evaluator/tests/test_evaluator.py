@@ -1,4 +1,5 @@
 import random
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -125,14 +126,14 @@ def test_sin_la_clave_no_responde(client: TestClient) -> None:
 
 def test_explica_lo_que_no_entiende(client: TestClient) -> None:
     answer = client.post("/v1/check", json={**ASKED, "given": "2y"})
-    assert (answer.status_code, answer.json()) == (422, {"message": "No se admite «y»."})
+    assert (answer.status_code, answer.json()) == (422, {"message": "No se admite «y».", "too_hard": False})
 
 
 def test_si_un_calculo_no_termina_lo_corta_y_sigue(client: TestClient) -> None:
     pool = main.app.state.pool
     busy = "sin(" * 8 + "x^19" + ")" * 8
     slow = {"given": "+".join([busy] * 4), "expected": "x", "variables": ["x"], "plus_constant": True}
-    with pytest.raises(main.TooSlow):
+    with pytest.raises(main.TooHard):
         pool.run("check", slow, 0.0001)
     assert client.post("/v1/check", json=ASKED).json() == {"result": True}
 
@@ -142,3 +143,26 @@ def test_un_circuito_sin_solucion_no_descarta_a_los_demas(client: TestClient) ->
     bad = [["V", "V1", "a", "0", "10"], ["V", "V2", "a", "0", "5"]]
     result = client.post("/v1/circuit", json={"variants": [good, bad], "queries": [{"kind": "i", "element": "R1"}]}).json()["result"]
     assert result[0] == {"answers": [2.0]} and "error" in result[1]
+
+
+@pytest.mark.parametrize("text", ["x+(((((9^20)^20)^20)^20)^20)^20", "((x^20)^20)^20", "(((x+1)^20)^20)^20", "(0.123456789^20)^20", "(((2x)^20)^20)^20", "((1/9)^20)^(-20)^3"])
+def test_una_torre_de_potencias_se_rechaza_al_instante(text: str) -> None:
+    started = time.perf_counter()
+    with pytest.raises(ExpressionError):
+        parse(text, ["x"])
+    assert time.perf_counter() - started < 0.5
+
+
+@pytest.mark.parametrize("text", ["2^20", "(x^4)^5", "((x+1)^2)^3", "2^3^2", "(1/2)^10", "9^20*9^20", "(3x^2)^4", "e^(2x)"])
+def test_las_potencias_de_clase_siguen_sirviendo(text: str) -> None:
+    assert equivalent(text, text, ["x"])
+
+
+def test_con_todos_ocupados_pide_volver_a_intentar(client: TestClient) -> None:
+    pool = main.app.state.pool
+    taken = [pool.free.get() for _ in range(pool.size)]
+    try:
+        assert client.post("/v1/check", json=ASKED).status_code == 504
+    finally:
+        for worker in taken:
+            pool.free.put(worker)

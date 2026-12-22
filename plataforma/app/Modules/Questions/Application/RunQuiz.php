@@ -135,10 +135,13 @@ final readonly class RunQuiz
             $attempt = $attempts->firstWhere('id', $attemptId);
             abort_if($attempt === null, 404);
             $running = $attempt->status === 'IN_PROGRESS';
-            $noneLeft = $config !== null && $attempts->count() >= $config['attempts'] && ! $attempts->contains('status', 'IN_PROGRESS');
-            $shown = ! $running && match ($config['answers'] ?? 'NEVER') {
-                'END' => $noneLeft || self::isPast($closesAt),
-                'CLOSE' => self::isPast($closesAt),
+            // Con otro intento abierto podría copiarlas. Y después del cierre todavía se reciben respuestas unos segundos
+            $free = ! $attempts->contains('status', 'IN_PROGRESS');
+            $closed = $closesAt !== null && self::isPast(Carbon::parse($closesAt)->addSeconds(self::TOLERANCE + 1)->toIso8601String());
+            $noneLeft = $config !== null && $attempts->count() >= $config['attempts'];
+            $shown = $free && match ($config['answers'] ?? 'NEVER') {
+                'END' => $noneLeft || $closed,
+                'CLOSE' => $closed,
                 default => false,
             };
 
@@ -181,6 +184,10 @@ final readonly class RunQuiz
             abort_if($item === null, 404);
 
             unset($response['url']);
+            if ($item->kind !== 'speak') {
+                // Solo «Hablar» lleva una grabación: en otra pregunta sería el archivo de alguien más
+                unset($response['recording']);
+            }
             $json = $response === null || $response === [] ? null : json_encode($response, JSON_THROW_ON_ERROR);
             if ($json !== null && strlen($json) > self::MAX_DRAFT) {
                 throw ValidationException::withMessages(['response' => 'Tu respuesta es muy larga: acórtala.']);

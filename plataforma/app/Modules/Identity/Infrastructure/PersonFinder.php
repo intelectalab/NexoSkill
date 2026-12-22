@@ -22,9 +22,21 @@ final readonly class PersonFinder
     /** Con arroba es un correo; sin ella, el código del alumno. */
     public function byIdentifier(string $identifier): ?Person
     {
-        return str_contains($identifier, '@')
-            ? $this->find('u.email = ?', mb_strtolower($identifier))
-            : $this->find('p.student_code = ?', mb_strtoupper($identifier));
+        return $this->find(str_contains($identifier, '@') ? 'u.email = ?' : 'p.student_code = ?', self::normalize($identifier));
+    }
+
+    /** Tal como se busca. El límite de intentos cuenta con esto mismo: si no, «eſt-1» y «EST-1» tendrían cada uno su cuenta. */
+    public static function normalize(string $identifier): string
+    {
+        return str_contains($identifier, '@') ? mb_strtolower($identifier) : mb_strtoupper($identifier);
+    }
+
+    /** @return list<string|null> lo que otros pueden saber de alguien, y por eso no sirve de contraseña */
+    public function known(Person $person): array
+    {
+        $code = $this->context->elevate(fn (): mixed => DB::table('learner_profiles')->where('user_id', $person->id)->value('student_code'));
+
+        return [is_string($code) ? $code : null, $person->email, $person->firstName.$person->lastName];
     }
 
     private function find(string $condition, string $value): ?Person

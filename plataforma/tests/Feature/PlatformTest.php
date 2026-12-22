@@ -12,6 +12,7 @@ use Illuminate\Testing\TestResponse;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Support\School;
 use Tests\Support\World;
+use Tests\TestCase;
 
 const PLATFORM = 'http://admin.nexoskill.test/api/v1/platform';
 
@@ -23,6 +24,12 @@ function platformAdmin(?string $secret = null): PlatformAdmin
     $admin->save();
 
     return $admin->refresh();
+}
+
+/** Como si hubiera pasado los dos pasos del ingreso. */
+function asTeam(TestCase $test, PlatformAdmin $admin): TestCase
+{
+    return $test->actingAs($admin, 'platform')->withSession([PlatformAdmin::STAMP => $admin->refresh()->stamp()]);
 }
 
 /** @param array<string, mixed> $changes */
@@ -114,16 +121,27 @@ it('quien no completó el segundo paso a tiempo empieza de nuevo', function (): 
 
 it('suspender a alguien del equipo lo saca de inmediato', function (): void {
     $admin = platformAdmin();
-    $this->actingAs($admin, 'platform')->getJson(PLATFORM.'/institutions')->assertOk();
+    asTeam($this, $admin)->getJson(PLATFORM.'/institutions')->assertOk();
 
     DB::connection('pgsql_platform')->table('platform_admins')->where('id', $admin->id)->update(['status' => 'SUSPENDED']);
     Auth::forgetGuards();
-    $this->actingAs($admin->refresh(), 'platform')->getJson(PLATFORM.'/institutions')->assertUnauthorized();
+    asTeam($this, $admin->refresh())->getJson(PLATFORM.'/institutions')->assertUnauthorized();
 });
+
+it('cambiar la contraseña o el teléfono de alguien del equipo cierra las sesiones que tenía', function (string $column): void {
+    $admin = platformAdmin();
+    asTeam($this, $admin)->getJson(PLATFORM.'/institutions')->assertOk();
+
+    $admin->{$column} = 'algo-nuevo-y-largo';
+    $admin->save();
+    Auth::forgetGuards();
+    $this->actingAs($admin->refresh(), 'platform')->getJson(PLATFORM.'/institutions')->assertUnauthorized();
+    $this->getJson(PLATFORM.'/session')->assertExactJson(['data' => null]);
+})->with(['password_hash', 'two_factor_secret_enc']);
 
 it('la administración no existe en la dirección de una institución', function (): void {
     $world = new World;
-    $this->actingAs(platformAdmin(), 'platform');
+    asTeam($this, platformAdmin());
 
     $this->getJson("http://{$world->slug}.nexoskill.test/api/v1/platform/institutions")->assertNotFound();
 });
@@ -138,7 +156,7 @@ it('sin ingresar no se puede hacer nada', function (string $method, string $path
 it('crea una institución que abre al instante, y queda en la auditoría quién lo hizo', function (): void {
     $admin = platformAdmin();
     $data = institution(['slug' => 'Colegio-'.Str::random(6), 'contact_email' => 'Hola@Colegio.test']);
-    $created = $this->actingAs($admin, 'platform')->postJson(PLATFORM.'/institutions', $data)->assertCreated()->json('data');
+    $created = asTeam($this, $admin)->postJson(PLATFORM.'/institutions', $data)->assertCreated()->json('data');
 
     expect($created['slug'])->toBe(mb_strtolower($data['slug']))->and($created['contact_email'])->toBe('hola@colegio.test');
     $this->getJson("http://{$created['address']}/api/v1/institution")->assertOk()->assertJsonPath('data.brand_color', '#0b6f5a');
@@ -148,7 +166,7 @@ it('crea una institución que abre al instante, y queda en la auditoría quién 
 });
 
 it('rechaza datos que no sirven', function (array $changes, string $field): void {
-    $this->actingAs(platformAdmin(), 'platform')->postJson(PLATFORM.'/institutions', institution($changes))->assertJsonValidationErrorFor($field);
+    asTeam($this, platformAdmin())->postJson(PLATFORM.'/institutions', institution($changes))->assertJsonValidationErrorFor($field);
 })->with([
     'sin nombre' => [['name' => ' '], 'name'],
     'dirección reservada' => [['slug' => 'admin'], 'slug'],
@@ -160,12 +178,12 @@ it('rechaza datos que no sirven', function (array $changes, string $field): void
 
 it('no repite una dirección', function (): void {
     $data = institution();
-    $this->actingAs(platformAdmin(), 'platform')->postJson(PLATFORM.'/institutions', $data)->assertCreated();
+    asTeam($this, platformAdmin())->postJson(PLATFORM.'/institutions', $data)->assertCreated();
     $this->postJson(PLATFORM.'/institutions', [...$data, 'slug' => mb_strtoupper($data['slug'])])->assertJsonValidationErrorFor('slug');
 });
 
 it('edita los datos, pero no la dirección', function (): void {
-    $created = $this->actingAs(platformAdmin(), 'platform')->postJson(PLATFORM.'/institutions', $data = institution())->json('data');
+    $created = asTeam($this, platformAdmin())->postJson(PLATFORM.'/institutions', $data = institution())->json('data');
     $url = PLATFORM."/institutions/{$created['id']}";
 
     $this->putJson($url, [...$data, 'name' => 'Otro nombre', 'slug' => 'otra-direccion'])->assertOk()
@@ -177,7 +195,7 @@ it('edita los datos, pero no la dirección', function (): void {
 });
 
 it('suspende con motivo y reactiva; repetir la orden no hace nada', function (): void {
-    $created = $this->actingAs(platformAdmin(), 'platform')->postJson(PLATFORM.'/institutions', institution())->json('data');
+    $created = asTeam($this, platformAdmin())->postJson(PLATFORM.'/institutions', institution())->json('data');
     $url = PLATFORM."/institutions/{$created['id']}";
 
     $this->postJson("$url/suspend", ['reason' => ''])->assertJsonValidationErrorFor('reason');
@@ -192,14 +210,14 @@ it('suspende con motivo y reactiva; repetir la orden no hace nada', function ():
 });
 
 it('una institución que no existe responde 404', function (): void {
-    $this->actingAs(platformAdmin(), 'platform');
+    asTeam($this, platformAdmin());
     $this->putJson(PLATFORM.'/institutions/'.Str::uuid(), institution())->assertNotFound();
     $this->postJson(PLATFORM.'/institutions/'.Str::uuid().'/suspend', ['reason' => 'x'])->assertNotFound();
 });
 
 it('busca por nombre o dirección, y los comodines son texto', function (): void {
     $name = 'Único '.Str::random(8);
-    $this->actingAs(platformAdmin(), 'platform')->postJson(PLATFORM.'/institutions', institution(['name' => $name]));
+    asTeam($this, platformAdmin())->postJson(PLATFORM.'/institutions', institution(['name' => $name]));
 
     $this->getJson(PLATFORM.'/institutions?q='.urlencode(mb_strtoupper($name)))->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.name', $name);
     $this->getJson(PLATFORM.'/institutions?q=%25%25')->assertJsonPath('meta.total', 0);
@@ -224,7 +242,7 @@ it('invita al primer administrador, que entra solo a su institución', function 
     $rosa = ['first_name' => 'Rosa', 'last_name' => 'Díaz', 'email' => 'rosa@ejemplo.test'];
 
     $this->postJson($url, $rosa)->assertUnauthorized();
-    $this->actingAs($admin = platformAdmin(), 'platform');
+    asTeam($this, $admin = platformAdmin());
     $this->postJson($url, [...$rosa, 'email' => 'x'])->assertJsonValidationErrorFor('email');
     $this->postJson($url, $rosa)->assertNoContent();
     // Repetirlo manda otro enlace, sin crear otra cuenta
@@ -234,5 +252,5 @@ it('invita al primer administrador, que entra solo a su institución', function 
     $this->postJson(PLATFORM.'/institutions/'.Str::uuid().'/administrators', $rosa)->assertNotFound();
 
     $school->call('POST', '/password', ['link' => School::linkSentTo('rosa@ejemplo.test'), 'password' => 'mi-clave-nueva'])->assertOk()->assertJsonPath('data.role', 'COORDINATOR');
-    $this->actingAs($admin, 'platform')->postJson($url, $rosa)->assertJsonValidationErrorFor('email');
+    asTeam($this, $admin)->postJson($url, $rosa)->assertJsonValidationErrorFor('email');
 });

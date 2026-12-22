@@ -44,6 +44,11 @@ final class TenantContext
         return $this->userId;
     }
 
+    public function role(): ?string
+    {
+        return $this->role;
+    }
+
     /** Cambiar de institución siempre olvida a la persona anterior. */
     public function setTenant(string $tenantId): void
     {
