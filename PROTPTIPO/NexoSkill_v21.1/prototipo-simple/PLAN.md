@@ -110,6 +110,7 @@ Foro, muro, elección, encuesta y glosario; video con preguntas; clase en vivo p
 - **Por diseñar:** encuestas
 
 ### S13 · Certificados, calendario, asistencia y paneles
+**Hecho el 21/12/2026.** Se diseñaron los certificados y la asistencia. El certificado se descarga imprimiendo su página en PDF. Uno anulado sigue visible como anulado, sin el motivo. La asistencia la confirma el docente; la clase en vivo solo la sugiere. El administrador llega a *Calendario* y *Anuncios* desde su inicio, porque su menú es el de ALCANCE.
 Certificado con código y página de verificación; calendario; asistencia por curso; anuncios y avisos dentro de la plataforma y por correo; inicio de cada rol; *Avance y riesgo*.
 - **Acepta:** un curso terminado da un solo certificado; uno anulado dice que está anulado; una cifra y la lista que la explica coinciden; un docente solo ve a sus alumnos.
 - **Tablas:** `calendar_events` `announcements` `notifications` `notification_preferences`

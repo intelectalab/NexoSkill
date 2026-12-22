@@ -1,0 +1,109 @@
+import { Award, Bell as BellIcon, ClipboardCheck, type LucideIcon, Megaphone } from 'lucide-react';
+import { useState } from 'react';
+
+import { when } from '../dates';
+import { navigate, usePath } from '../router';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { useLoad } from '../ui/useLoad';
+import { notices, type NoticeItem } from './api';
+import { texts } from './texts';
+
+const t = texts.bell;
+const icons: Record<NoticeItem['kind'], LucideIcon> = {
+  ANNOUNCEMENT: Megaphone,
+  GRADE: ClipboardCheck,
+  CERTIFICATE: Award,
+};
+
+/** Se actualiza al cambiar de pantalla: no hace falta tener la página preguntando todo el tiempo. */
+export function Bell() {
+  const path = usePath();
+  const [inbox, , setInbox] = useLoad((signal) => notices.inbox(signal), path);
+  const [open, setOpen] = useState(false);
+  const unread = inbox?.unread ?? 0;
+  const read = (id?: string) => void notices.read(id).then(setInbox, () => undefined);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="hover:bg-soft relative grid size-12 shrink-0 place-items-center rounded-full"
+      >
+        <BellIcon aria-hidden="true" className="size-5" />
+        <span className="sr-only">{t.open(unread)}</span>
+        {unread > 0 && (
+          <span
+            aria-hidden="true"
+            className="bg-brand text-on-brand absolute top-1 right-0.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-bold tabular-nums"
+          >
+            {unread > 99 ? '99+' : unread}
+          </span>
+        )}
+      </button>
+      {open && (
+        <Dialog title={t.title} onClose={() => setOpen(false)}>
+          <div className="grid gap-4">
+            {(inbox?.items.length ?? 0) === 0 ? (
+              <p className="text-muted">{t.empty}</p>
+            ) : (
+              <ul className="divide-line -mx-2 divide-y">
+                {inbox?.items.map((n) => {
+                  const Icon = icons[n.kind];
+                  return (
+                    <li key={n.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!n.read) read(n.id);
+                          setOpen(false);
+                          navigate(n.path);
+                        }}
+                        className="hover:bg-soft flex min-h-14 w-full items-start gap-3 rounded-xl px-2 py-3 text-left"
+                      >
+                        <Icon
+                          aria-hidden="true"
+                          className={`mt-0.5 size-5 shrink-0 ${n.read ? 'text-muted' : 'text-brand-ink'}`}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className={`block break-words ${n.read ? '' : 'font-bold'}`}>
+                            {n.title}
+                          </span>
+                          <span className="text-muted line-clamp-2 block text-[15px] break-words">
+                            {n.body}
+                          </span>
+                          <span className="text-muted block text-[15px]">{when(n.at)}</span>
+                        </span>
+                        {!n.read && (
+                          <span className="bg-brand mt-2 size-2.5 shrink-0 rounded-full">
+                            <span className="sr-only">{t.unread}</span>
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <div className="flex flex-wrap gap-3">
+              {unread > 0 && <Button onClick={() => read()}>{t.readAll}</Button>}
+              <Button
+                look="plain"
+                onClick={() => {
+                  setOpen(false);
+                  navigate('/anuncios');
+                }}
+              >
+                {t.all}
+              </Button>
+              <Button look="plain" onClick={() => setOpen(false)}>
+                {t.close}
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}

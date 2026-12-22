@@ -28,6 +28,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { Attendance } from '../agenda/Attendance';
+import { CourseCertificate } from '../certificates/CourseCertificate';
 import { asApiError } from '../http';
 import { navigate } from '../router';
 import { Button } from '../ui/Button';
@@ -40,6 +42,7 @@ import { GradeBook } from '../grades/GradeBook';
 import { Weights } from '../grades/Weights';
 import { isShared } from '../participation/api';
 import { BankView } from '../questions/BankView';
+import { CourseReport } from '../reports/CourseReport';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
 import { ItemForm } from './ItemForm';
 import { Participants } from './Participants';
@@ -353,6 +356,9 @@ export function CourseEditor({ id }: { id: string }) {
       {tab === 'grades' && <GradeBook courseId={course.id} />}
       {tab === 'bank' && <BankView courseId={course.id} />}
       {tab === 'people' && <Participants courseId={course.id} />}
+      {tab === 'attendance' && <Attendance courseId={course.id} />}
+      {tab === 'certificate' && <CourseCertificate courseId={course.id} />}
+      {tab === 'report' && <CourseReport courseId={course.id} />}
       {tab === 'settings' && <Settings course={course} onSaved={setCourse} />}
 
       {open?.kind === 'section' && (

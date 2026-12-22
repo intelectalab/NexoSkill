@@ -9,12 +9,16 @@ use App\Shared\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 /** Exige sesión y, si se indica, un rol: «Authenticate::class.':COORDINATOR'». Desde aquí la base sabe quién es. */
 final readonly class Authenticate
 {
     public function __construct(private SignedInPerson $signedIn, private TenantContext $context) {}
+
+    /** Cada cuánto se anota que alguien sigue aquí: una escritura por petición sería demasiado. */
+    private const int SEEN_EVERY = 900;
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next, string ...$roles): Response
@@ -31,6 +35,11 @@ final readonly class Authenticate
 
         $this->context->setActor($person->id, $person->role->value);
         $request->attributes->set(Person::class, $person);
+
+        if ((int) $request->session()->get('seen', 0) < time() - self::SEEN_EVERY) {
+            $this->context->elevate(fn () => DB::table('users')->where('id', $person->id)->update(['last_seen_at' => now()]));
+            $request->session()->put('seen', time());
+        }
 
         return $next($request);
     }

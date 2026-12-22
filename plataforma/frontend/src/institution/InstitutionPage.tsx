@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { CertificatePage, codeIn } from '../certificates/CertificatePage';
 import { asApiError } from '../http';
+import { usePath } from '../router';
 import { applyBrand } from '../theme/brand';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -36,6 +38,7 @@ export function InstitutionPage() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [view, setView] = useState<View>({ kind: 'sign-in' });
   const [attempt, setAttempt] = useState(0);
+  const code = codeIn(usePath());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -96,6 +99,17 @@ export function InstitutionPage() {
 
   const { institution } = state;
   const enter = (me: Me) => go({ kind: 'home', me });
+
+  // La abre cualquiera, con cuenta o sin ella
+  if (code !== null)
+    return (
+      <CertificatePage
+        key={code}
+        code={code}
+        logo={institution.logo}
+        signedIn={view.kind === 'home' && view.me.role === 'STUDENT'}
+      />
+    );
 
   switch (view.kind) {
     case 'home':

@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Courses\Application\Contracts;
+
+/** Cómo va cada alumno en la versión publicada de un curso, y qué fechas tiene. Quien llama ya comprobó quién pregunta. */
+interface CourseStanding
+{
+    /**
+     * Los cursos publicados que acompaña quien hace la petición: el docente, los que dicta; el administrador, todos.
+     *
+     * @return array<string, string> título por curso
+     */
+    public function followed(): array;
+
+    /**
+     * Lo que ven los alumnos, en su orden. Las etiquetas no son un elemento que se abra.
+     *
+     * @param  list<string>  $courseIds
+     * @return list<array{course_id: string, id: string, title: string, type: string, section: string, required: bool, opens_at: string|null, closes_at: string|null, due_at: string|null}>
+     */
+    public function items(array $courseIds): array;
+
+    /**
+     * Los alumnos que hoy están en el curso.
+     *
+     * @return list<array{student_id: string, enrolled_at: string, done: list<string>, finished: int, required: int, percent: int}> «done»: los elementos terminados; «finished» de «required» obligatorios
+     */
+    public function of(string $courseId, ?string $studentId = null): array;
+}

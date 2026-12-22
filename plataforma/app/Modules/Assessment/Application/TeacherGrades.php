@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Assessment\Application;
 
+use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use Illuminate\Support\Facades\DB;
@@ -67,6 +68,7 @@ final readonly class TeacherGrades
                 throw ValidationException::withMessages(['grade' => 'Esta nota ya es la original.']);
             }
             $this->overrides->add($courseId, $itemId, $studentId, $percent, $cell['percent'], $reason);
+            event(new GradeChanged($courseId, $studentId, $itemId, 'CHANGED'));
         });
     }
 

@@ -2,14 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Modules\Agenda\AgendaServiceProvider;
 use App\Modules\Assessment\AssessmentServiceProvider;
+use App\Modules\Certificates\CertificatesServiceProvider;
 use App\Modules\Courses\CoursesServiceProvider;
 use App\Modules\Files\FilesServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
+use App\Modules\Notices\NoticesServiceProvider;
 use App\Modules\Participation\ParticipationServiceProvider;
 use App\Modules\Platform\PlatformServiceProvider;
 use App\Modules\Practice\PracticeServiceProvider;
 use App\Modules\Questions\QuestionsServiceProvider;
+use App\Modules\Reports\ReportsServiceProvider;
 use App\Modules\Tenancy\TenancyModuleServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Shared\Tenancy\TenancyServiceProvider;
@@ -25,5 +29,9 @@ return [
     ParticipationServiceProvider::class,
     QuestionsServiceProvider::class,
     PracticeServiceProvider::class,
+    CertificatesServiceProvider::class,
+    NoticesServiceProvider::class,
+    AgendaServiceProvider::class,
+    ReportsServiceProvider::class,
     TenancyModuleServiceProvider::class,
 ];

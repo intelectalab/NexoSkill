@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { Calendar } from '../agenda/Calendar';
+import { MyCertificates } from '../certificates/MyCertificates';
 import { CourseEditor } from '../courses/CourseEditor';
 import { CourseList } from '../courses/CourseList';
 import { Groups } from '../courses/Groups';
@@ -7,6 +9,7 @@ import { CourseView, ItemView, MyCourses } from '../courses/Learn';
 import { CourseGrades, MyGradesList } from '../grades/MyGrades';
 import { ScalesPage } from '../grades/ScalesPage';
 import { OpenAnswers, TaskWork, ToGrade } from '../grades/ToGrade';
+import { Announcements } from '../notices/Announcements';
 import { StaffItem } from '../participation/SharedView';
 import { ErrorReview, Errors } from '../practice/Errors';
 import { MyPath } from '../practice/MyPath';
@@ -14,6 +17,8 @@ import { Practice } from '../practice/Practice';
 import { Session } from '../practice/Session';
 import { BankView } from '../questions/BankView';
 import { TypesPage } from '../questions/TypesPage';
+import { FollowUp } from '../reports/FollowUp';
+import { texts as reportTexts } from '../reports/texts';
 import { navigate, usePath } from '../router';
 import { Account } from './Account';
 import { AdminHome } from './AdminHome';
@@ -23,7 +28,8 @@ import { ChangePassword } from './ChangePassword';
 import { itemFor } from './menus';
 import { People } from './people/People';
 import { Shell } from './Shell';
-import { Soon } from './Soon';
+import { StudentHome } from './StudentHome';
+import { TeacherHome } from './TeacherHome';
 import { texts } from './texts';
 
 export function Home({
@@ -46,7 +52,10 @@ export function Home({
   const signOut = () => void api.signOut().then(onLeave, onLeave);
 
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
+  // «Anuncios» no está en ningún menú, ni «Calendario» en el del administrador: se llega desde el inicio.
   const inside =
+    path === '/anuncios' ||
+    path === '/calendario' ||
     path.startsWith('/banco/nueva/') ||
     (path.startsWith(`${item.path}/`) &&
       ['/cursos', '/notas', '/por-calificar', '/practicar'].includes(item.path));
@@ -56,6 +65,12 @@ export function Home({
   const [, , courseId, itemId] = path.split('/');
 
   const page = (() => {
+    if (path === '/anuncios') return <Announcements role={me.role} />;
+    if (path === '/calendario') return <Calendar role={me.role} />;
+    if (item.path === '/certificados') return <MyCertificates />;
+    if (item.path === '/avance') return <FollowUp title={reportTexts.followUp.title} />;
+    if (item.path === '/alumnos' && me.role === 'TEACHER')
+      return <FollowUp title={reportTexts.followUp.mine} />;
     if (item.path === '/cursos') {
       if (me.role === 'STUDENT') {
         if (courseId && itemId)
@@ -99,15 +114,11 @@ export function Home({
       if (item.path === '/apariencia')
         return <Appearance institution={institution} onSaved={onBrand} onLogo={onLogo} />;
     }
-    if (item.path === '/') {
-      return (
-        <section className="grid gap-3">
-          <h1 className="text-4xl font-bold">{texts.home.hello(me.first_name)}</h1>
-          <p className="text-muted text-lg">{item.about}</p>
-        </section>
-      );
-    }
-    return <Soon item={item} />;
+    return me.role === 'TEACHER' ? (
+      <TeacherHome name={me.first_name} about={item.about} />
+    ) : (
+      <StudentHome name={me.first_name} about={item.about} />
+    );
   })();
 
   return (

@@ -1,6 +1,7 @@
 import { ArrowLeft, Check, ChevronRight, Download, ExternalLink, Lock } from 'lucide-react';
 import { useState } from 'react';
 
+import { MyAttendance } from '../agenda/Attendance';
 import { Quiz } from '../grades/Quiz';
 import { Task } from '../grades/Task';
 import { isShared } from '../participation/api';
@@ -96,6 +97,7 @@ export function CourseView({ id }: { id: string }) {
           <Progress value={shown.progress} />
         </div>
       </header>
+      <MyAttendance courseId={id} />
       {shown.sections.map((section) => (
         <section key={section.id} className="grid gap-3">
           <h2 className="text-2xl font-bold">{section.title}</h2>

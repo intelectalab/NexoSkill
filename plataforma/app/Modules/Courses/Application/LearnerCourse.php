@@ -37,7 +37,7 @@ final readonly class LearnerCourse implements CourseItems
             $snapshot = self::decode($row->snapshot);
             $done = $this->completed($row->enrollment_id);
 
-            return ['id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'progress' => self::progress($snapshot, $done)];
+            return ['id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'progress' => self::progress($snapshot, $done), 'next' => self::next($snapshot, $done)];
         })->values()->all();
     }
 
@@ -260,6 +260,27 @@ final readonly class LearnerCourse implements CourseItems
         }
         if ($after !== null && isset($titles[$after]) && ! isset($done[$after])) {
             return ['reason' => 'AFTER', 'item' => $titles[$after]];
+        }
+
+        return null;
+    }
+
+    /**
+     * Con qué sigue: lo primero obligatorio que ya se abre y no terminó.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @param  array<string, true>  $done
+     * @return array{id: string, title: string, type: string}|null
+     */
+    private static function next(array $snapshot, array $done): ?array
+    {
+        $titles = self::titles($snapshot);
+        foreach ($snapshot['sections'] as $section) {
+            foreach ($section['items'] as $item) {
+                if ($item['required'] && ! $item['hidden'] && ! isset($done[$item['id']]) && self::lock($snapshot, $item, $done, $titles) === null) {
+                    return ['id' => $item['id'], 'title' => $item['title'], 'type' => $item['type']];
+                }
+            }
         }
 
         return null;

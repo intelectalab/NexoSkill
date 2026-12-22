@@ -42,7 +42,6 @@ export const texts = {
   },
   home: {
     hello: (name: string) => `Hola, ${name}`,
-    soon: 'Aquí aparecerán tus cursos.',
     signOut: 'Salir',
     changePassword: 'Cambiar contraseña',
   },
@@ -58,14 +57,46 @@ export const texts = {
     close: 'Cerrar el menú',
     account: 'Mi cuenta',
     skip: 'Saltar al contenido',
-    soon: 'Esta sección estará lista pronto.',
   },
   account: {
     scheme: 'Colores de la pantalla',
     schemes: { auto: 'Como mi equipo', light: 'Claros', dark: 'Oscuros' },
     roles: { STUDENT: 'Alumno', TEACHER: 'Docente', COORDINATOR: 'Administrador' },
   },
+  studentHome: {
+    next: 'Sigue con esto',
+    noCourses: 'Todavía no estás en ningún curso. Cuando te matriculen, aparecerá aquí.',
+    finished: 'Curso terminado',
+    waiting: 'Por ahora no hay nada abierto',
+    progress: (n: number) => `${String(n)} % completado`,
+    streak: (n: number) => `${String(n)} días seguidos practicando`,
+    errors: (n: number) =>
+      n === 1 ? 'Tienes 1 pregunta por repasar' : `Tienes ${String(n)} preguntas por repasar`,
+  },
+  teacherHome: {
+    queue: 'Por calificar',
+    queueCount: (n: number) =>
+      n === 0
+        ? 'Estás al día'
+        : n === 1
+          ? '1 entrega te espera'
+          : `${String(n)} entregas te esperan`,
+    call: 'A quién llamar primero',
+    callCount: (n: number) =>
+      n === 0 ? 'Nadie por ahora' : n === 1 ? '1 alumno' : `${String(n)} alumnos`,
+  },
   adminHome: {
+    followUp: 'Avance y riesgo',
+    calling: (n: number) =>
+      n === 0
+        ? 'Nadie por llamar'
+        : n === 1
+          ? '1 alumno por llamar'
+          : `${String(n)} alumnos por llamar`,
+    calendar: 'Calendario',
+    calendarDetail: 'Feriados, reuniones y fechas de toda la institución.',
+    announcements: 'Anuncios',
+    announcementsDetail: 'Escribe a toda la institución o a un curso.',
     title: 'Inicio',
     students: 'Alumnos',
     studentCount: ['alumno', 'alumnos'],

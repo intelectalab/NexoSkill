@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Assessment;
 
+use App\Modules\Assessment\Application\Contracts\CourseResults;
 use App\Modules\Assessment\Application\Contracts\GradedItems;
+use App\Modules\Assessment\Application\FinalGrades;
 use App\Modules\Assessment\Application\ItemSettings;
 use App\Modules\Assessment\Http\GradingController;
 use App\Modules\Assessment\Http\LearnerController;
@@ -18,6 +20,7 @@ final class AssessmentServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(GradedItems::class, ItemSettings::class);
+        $this->app->bind(CourseResults::class, FinalGrades::class);
     }
 
     public function boot(): void

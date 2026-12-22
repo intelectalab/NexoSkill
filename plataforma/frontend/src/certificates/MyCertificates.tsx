@@ -1,0 +1,91 @@
+import { Award } from 'lucide-react';
+
+import { Tag } from '../participation/common';
+import { Link } from '../ui/Link';
+import { Loaded } from '../ui/Loaded';
+import { useLoad } from '../ui/useLoad';
+import { certificates, type Missing } from './api';
+import { texts } from './texts';
+
+const t = texts.mine;
+
+export function MissingList({ missing }: { missing: Missing[] }) {
+  return (
+    <ul className="text-muted grid gap-1">
+      {missing.map((m) => (
+        <li key={m.kind}>{texts.missing(m)}</li>
+      ))}
+    </ul>
+  );
+}
+
+export function MyCertificates() {
+  const [mine, error] = useLoad((signal) => certificates.mine(signal), 'mine');
+  return (
+    <section className="grid gap-6">
+      <h1 className="text-4xl font-bold">{t.title}</h1>
+      <Loaded value={mine} error={error}>
+        {({ issued, pending }) => (
+          <>
+            {issued.length === 0 && <p className="text-muted text-lg">{t.empty}</p>}
+            {issued.length > 0 && (
+              <ul className="grid gap-4 sm:grid-cols-2">
+                {issued.map((c) => (
+                  <li
+                    key={c.code}
+                    className="border-line bg-surface grid content-start gap-3 rounded-2xl border p-5"
+                  >
+                    <Award
+                      aria-hidden="true"
+                      className={`size-8 ${c.state === 'VALID' ? 'text-brand-ink' : 'text-muted'}`}
+                    />
+                    <h2 className="text-xl font-bold break-words">{c.title}</h2>
+                    {c.state !== 'VALID' && (
+                      <p>
+                        <Tag warn>{texts.states[c.state]}</Tag>
+                      </p>
+                    )}
+                    <p className="text-muted">
+                      {t.given(c.issued_at)}
+                      {c.grade !== null && ` · ${c.grade}`}
+                    </p>
+                    {c.reason && <p className="break-words">{t.reason(c.reason)}</p>}
+                    <Link
+                      to={`/certificado/${c.code}`}
+                      className="text-brand-ink inline-flex min-h-11 items-center justify-self-start font-semibold"
+                    >
+                      {t.see}
+                      <span className="sr-only">: {c.title}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {pending.length > 0 && (
+              <section className="grid gap-3">
+                <h2 className="text-2xl font-bold">{t.pending}</h2>
+                <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+                  {pending.map((p) => (
+                    <li key={p.course_id} className="grid gap-1 px-5 py-4">
+                      <Link
+                        to={`/cursos/${p.course_id}`}
+                        className="text-lg font-semibold break-words"
+                      >
+                        {p.title}
+                      </Link>
+                      {p.missing.length === 0 ? (
+                        <p className="text-ok font-semibold">{t.ready}</p>
+                      ) : (
+                        <MissingList missing={p.missing} />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </Loaded>
+    </section>
+  );
+}

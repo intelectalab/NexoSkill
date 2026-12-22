@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Shared\Outbox;
 
 use App\Shared\Tenancy\TenantContext;
+use DateTimeInterface;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
@@ -16,8 +17,11 @@ final readonly class Outbox
 {
     public function __construct(private TenantContext $context) {}
 
-    /** @param array<string, array<string, mixed>> $events contenido de cada encargo, por su clave única */
-    public function add(string $topic, array $events): void
+    /**
+     * @param  array<string, array<string, mixed>>  $events  contenido de cada encargo, por su clave única
+     * @param  DateTimeInterface|null  $at  desde cuándo puede salir; null: ya
+     */
+    public function add(string $topic, array $events, ?DateTimeInterface $at = null): void
     {
         if ($events === []) {
             return;
@@ -31,6 +35,7 @@ final readonly class Outbox
                 'dedupe_key' => $key,
                 // Cifrado: un enlace de ingreso no puede quedar legible en la base ni en un respaldo.
                 'payload' => json_encode(['sealed' => Crypt::encryptString(json_encode($payload, JSON_THROW_ON_ERROR))], JSON_THROW_ON_ERROR),
+                'available_at' => $at ?? now(),
             ];
         }
 

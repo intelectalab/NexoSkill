@@ -23,7 +23,7 @@ export interface MenuItem {
   path: string;
   label: string;
   icon: LucideIcon;
-  /** Qué mostrará cuando esté lista. */
+  /** Qué muestra, para el inicio. */
   about: string;
 }
 

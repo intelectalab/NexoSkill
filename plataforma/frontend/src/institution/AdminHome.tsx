@@ -1,40 +1,27 @@
-import { GraduationCap, type LucideIcon, Palette, Scale, UsersRound } from 'lucide-react';
+import {
+  CalendarDays,
+  GraduationCap,
+  Megaphone,
+  Palette,
+  Scale,
+  TrendingUp,
+  UsersRound,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { navigate } from '../router';
+import { reports } from '../reports/api';
+import { useLoad } from '../ui/useLoad';
 import { api, type Role } from './api';
 import { texts } from './texts';
+import { Tile } from './Tile';
 
 const t = texts.adminHome;
 
-function Tile({
-  icon: Icon,
-  title,
-  detail,
-  path,
-}: {
-  icon: LucideIcon;
-  title: string;
-  detail: string;
-  path: string;
-}) {
-  return (
-    <a
-      href={path}
-      onClick={(event) => {
-        event.preventDefault();
-        navigate(path);
-      }}
-      className="border-line bg-surface hover:border-brand-ink grid content-start gap-2 rounded-2xl border-2 p-5 no-underline"
-    >
-      <Icon aria-hidden="true" className="text-brand-ink size-7" />
-      <span className="text-xl font-bold">{title}</span>
-      <span className="text-muted">{detail}</span>
-    </a>
-  );
-}
-
 export function AdminHome() {
+  const [follow, followError] = useLoad(
+    (signal) => reports.followUp('', 'CALL', 1, signal),
+    'call',
+  );
   const [counts, setCounts] = useState<Partial<Record<Role, number>>>({});
 
   useEffect(() => {
@@ -69,6 +56,19 @@ export function AdminHome() {
           detail={count('TEACHER', t.teacherCount)}
           path="/docentes"
         />
+        <Tile
+          icon={TrendingUp}
+          title={t.followUp}
+          detail={follow === null ? (followError ?? texts.loading) : t.calling(follow.total)}
+          path="/avance"
+        />
+        <Tile
+          icon={Megaphone}
+          title={t.announcements}
+          detail={t.announcementsDetail}
+          path="/anuncios"
+        />
+        <Tile icon={CalendarDays} title={t.calendar} detail={t.calendarDetail} path="/calendario" />
         <Tile icon={Palette} title={t.appearance} detail={t.appearanceDetail} path="/apariencia" />
         <Tile icon={Scale} title={t.scale} detail={t.scaleDetail} path="/cursos/escala" />
       </div>

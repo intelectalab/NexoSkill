@@ -29,4 +29,23 @@ interface StudentDirectory
 
     /** @return list<array{id: string, first_name: string, last_name: string, email: string|null, code: string|null}> */
     public function search(string $text, string $role = 'STUDENT', int $limit = 20): array;
+
+    /** @return list<string> las personas con ese rol que no están suspendidas */
+    public function withRole(string $role): array;
+
+    /**
+     * Quienes pueden recibir un correo: con su cuenta en uso y, si son menores, con autorización.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, array{name: string, email: string}>
+     */
+    public function reachable(array $ids): array;
+
+    /**
+     * Cuándo se vio a cada quien por última vez.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, string|null> null: nunca entró
+     */
+    public function lastSeen(array $ids): array;
 }

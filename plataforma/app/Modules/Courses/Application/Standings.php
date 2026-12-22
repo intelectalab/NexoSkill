@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Courses\Application;
+
+use App\Modules\Courses\Application\Contracts\CourseStanding;
+use App\Modules\Courses\Domain\ItemType;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use stdClass;
+
+final readonly class Standings implements CourseStanding
+{
+    public function __construct(private CourseAccess $access) {}
+
+    public function followed(): array
+    {
+        /** @var array<string, string> */
+        return DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
+            ->when(! $this->access->person()->isAdministrator(), fn ($q) => $q->whereIn('c.id', fn ($t) => $t->select('course_id')->from('course_teachers')->where('user_id', $this->access->person()->id())))
+            ->selectRaw("c.id, v.snapshot->'course'->>'title' as title")->orderBy('title')->pluck('title', 'id')->all();
+    }
+
+    public function items(array $courseIds): array
+    {
+        $items = [];
+        foreach ($this->snapshots($courseIds) as $courseId => $snapshot) {
+            foreach (self::visible($snapshot) as $item) {
+                if ($item['type'] !== ItemType::Text->value) {
+                    $items[] = ['course_id' => $courseId, 'id' => $item['id'], 'title' => $item['title'], 'type' => $item['type'], 'section' => $item['section'], 'required' => $item['required'],
+                        'opens_at' => $item['opens_at'], 'closes_at' => $item['closes_at'], 'due_at' => $item['type'] === ItemType::Task->value ? $item['content']['due_at'] ?? null : null];
+                }
+            }
+        }
+
+        return $items;
+    }
+
+    public function of(string $courseId, ?string $studentId = null): array
+    {
+        $snapshot = $this->snapshots([$courseId])[$courseId] ?? null;
+        $required = array_column(array_filter($snapshot === null ? [] : self::visible($snapshot), fn (array $i): bool => $i['required']), 'id');
+        $people = DB::table('enrollments')->where('course_id', $courseId)->where('status', 'ACTIVE')->when($studentId !== null, fn ($q) => $q->where('student_id', $studentId))->get(['id', 'student_id', 'enrolled_at']);
+        $done = DB::table('enrollment_progress')->where('course_id', $courseId)->when($studentId !== null, fn ($q) => $q->where('user_id', $studentId))->get(['enrollment_id', 'item_id'])->groupBy('enrollment_id');
+
+        return array_values($people->map(function (stdClass $e) use ($done, $required): array {
+            /** @var list<string> $mine */
+            $mine = $done->get($e->id, new Collection)->pluck('item_id')->values()->all();
+            $finished = count(array_intersect($required, $mine));
+
+            return ['student_id' => $e->student_id, 'enrolled_at' => $e->enrolled_at, 'done' => $mine, 'finished' => $finished, 'required' => count($required),
+                'percent' => $required === [] ? 0 : intdiv(100 * $finished, count($required))];
+        })->all());
+    }
+
+    /**
+     * @param  list<string>  $courseIds
+     * @return array<string, array<string, mixed>>
+     */
+    private function snapshots(array $courseIds): array
+    {
+        return DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->whereIn('c.id', $courseIds)->pluck('v.snapshot', 'c.id')
+            ->map(fn (string $s): array => LearnerCourse::decode($s))->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     * @return list<array<string, mixed>>
+     */
+    private static function visible(array $snapshot): array
+    {
+        $items = [];
+        foreach ($snapshot['sections'] ?? [] as $section) {
+            foreach ($section['items'] as $item) {
+                if (! $item['hidden']) {
+                    $items[] = [...$item, 'section' => $section['title']];
+                }
+            }
+        }
+
+        return $items;
+    }
+}

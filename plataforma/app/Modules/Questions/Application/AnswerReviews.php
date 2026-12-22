@@ -7,6 +7,7 @@ namespace App\Modules\Questions\Application;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -56,9 +57,9 @@ final readonly class AnswerReviews
      */
     public function grade(string $attemptId, array $given, ?string $reason): void
     {
-        $this->authorized($attemptId);
+        $attempt = $this->authorized($attemptId);
 
-        $this->context->elevate(fn () => DB::transaction(function () use ($attemptId, $given, $reason): void {
+        $this->context->elevate(fn () => DB::transaction(function () use ($attempt, $attemptId, $given, $reason): void {
             // Primero el intento: dos docentes que califican a la vez lo hacen uno después del otro
             $before = DB::table('submissions')->where('id', $attemptId)->lockForUpdate()->value('grade_percent');
             $items = $this->attempts->items($attemptId)->keyBy('id');
@@ -96,6 +97,7 @@ final readonly class AnswerReviews
                 DB::table('grade_overrides')->insert(['tenant_id' => $this->context->tenantId(), 'submission_id' => $attemptId, 'previous_percent' => $before, 'new_percent' => $after,
                     'reason' => $reason, 'created_by' => $this->person->id()]);
             }
+            event(new AnswersGraded($attempt->course_id, $attempt->user_id, $attempt->course_item_id));
         }));
     }
 

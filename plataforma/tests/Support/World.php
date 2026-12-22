@@ -85,6 +85,14 @@ final class World
         $this->add('wall_likes', null, [...$inCourse, 'post_id' => $this->id['publicacion'], 'author_id' => $this->id['ana']]);
         $this->add('class_sessions', 'sala', [...$inCourse, 'activity_id' => $this->id['clase'], 'starts_at' => now(), 'duration_minutes' => 60, 'provider' => 'MEET', 'join_url' => 'https://meet.google.com/x']);
         $this->add('class_session_joins', null, ['class_session_id' => $this->id['sala'], 'user_id' => $this->id['ana']]);
+        $this->add('attendance_sheets', 'lista', [...$inCourse, 'held_on' => '2026-12-21', 'taken_by' => $this->id['docente']]);
+        $this->add('attendance_marks', null, [...$inCourse, 'sheet_id' => $this->id['lista'], 'student_id' => $this->id['ana'], 'status' => 'PRESENT']);
+        $this->add('certificate_settings', null, [...$inCourse, 'is_enabled' => true]);
+        $this->add('certificates', 'certificado', [...$inCourse, 'student_id' => $this->id['ana'], 'code' => 'AAAA-BBBB-CCCC', 'student_name' => 'Ana Prueba', 'course_title' => 'Matemática', 'institution_name' => 'x']);
+        $this->add('announcements', null, [...$inCourse, 'title' => 'Del curso', 'body' => 'x', 'author_id' => $this->id['docente']]);
+        $this->add('calendar_events', null, ['title' => 'Mío', 'audience' => 'PERSONAL', 'starts_at' => now(), 'created_by' => $this->id['ana']]);
+        $this->add('calendar_events', null, [...$inCourse, 'title' => 'Del curso', 'audience' => 'COURSE', 'starts_at' => now(), 'created_by' => $this->id['docente']]);
+        $this->add('notification_preferences', null, ['user_id' => $this->id['ana'], 'channel' => 'EMAIL', 'is_enabled' => false]);
         $this->add('grade_groups', null, [...$inCourse, 'name' => 'Prácticas', 'weight' => 40]);
         $this->add('gradebook_overrides', null, [...$inCourse, 'activity_id' => $this->id['tarea'], 'student_id' => $this->id['ana'], 'percent' => 80, 'reason' => 'x', 'created_by' => $this->id['docente']]);
 

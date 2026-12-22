@@ -247,3 +247,30 @@ it('el alumno no lee el borrador de un curso: solo su versión publicada, y solo
     expectDenied(fn () => DB::table('course_versions')->update(['snapshot' => '{"x":1}']));
     expectDenied(fn () => DB::table('course_versions')->delete());
 });
+
+it('los avisos son de cada quien, y nadie se da ni corrige un certificado', function (): void {
+    foreach (['docente', 'admin'] as $staff) {
+        enter($this->a, $staff);
+        expect(DB::table('notifications')->pluck('user_id')->all())->toBe([$this->a->id[$staff]])
+            ->and(DB::table('calendar_events')->where('audience', 'PERSONAL')->count())->toBe(0)
+            ->and(DB::table('notification_preferences')->count())->toBe(0);
+        expectDenied(fn () => DB::table('certificates')->update(['grade' => '20 de 20']));
+        expectDenied(fn () => DB::table('certificates')->update(['revoked_at' => now(), 'revoked_by' => $this->a->id[$staff], 'revoke_reason' => 'x']));
+        expectDenied(fn () => DB::table('certificates')->delete());
+    }
+    app(TenantContext::class)->elevate(fn () => expectDenied(fn () => DB::table('certificates')->update(['grade' => '20 de 20'])));
+
+    enter($this->a, 'docente');
+    expectDenied(fn () => DB::table('announcements')->insert(['tenant_id' => $this->a->id['tenant'], 'title' => 'x', 'body' => 'x', 'author_id' => $this->a->id['docente']]) ? 1 : 0);
+});
+
+it('quien no está en el curso no ve su asistencia, sus anuncios ni sus fechas', function (): void {
+    $seen = fn (): array => array_map(fn (string $t): int => DB::table($t)->count(), ['attendance_sheets', 'attendance_marks', 'certificates', 'announcements', 'calendar_events']);
+    enter($this->a, 'beto');
+    expect($seen())->toBe([0, 0, 0, 1, 0]);
+
+    enter($this->a, 'ana');
+    expect($seen())->toBe([1, 1, 1, 2, 2]);
+    expectDenied(fn () => DB::table('attendance_marks')->update(['status' => 'LATE']));
+    expectDenied(fn () => DB::table('calendar_events')->insert(['tenant_id' => $this->a->id['tenant'], 'title' => 'x', 'audience' => 'ALL', 'starts_at' => now(), 'created_by' => $this->a->id['ana']]) ? 1 : 0);
+});

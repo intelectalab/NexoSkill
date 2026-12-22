@@ -94,6 +94,39 @@ final readonly class StudentQueries implements StudentDirectory
         });
     }
 
+    public function withRole(string $role): array
+    {
+        /** @var list<string> */
+        return $this->context->elevate(fn (): array => $this->people($role)->where('u.status', '<>', 'SUSPENDED')->pluck('u.id')->all());
+    }
+
+    public function reachable(array $ids): array
+    {
+        return $this->context->elevate(function () use ($ids): array {
+            $found = [];
+            foreach (array_chunk($ids, 1000) as $chunk) {
+                foreach (DB::table('users')->whereIn('id', $chunk)->where('status', 'ACTIVE')->whereNotNull('email')->whereRaw('not app.needs_authorization(id)')->get(['id', 'first_name', 'email']) as $row) {
+                    $found[$row->id] = ['name' => $row->first_name, 'email' => $row->email];
+                }
+            }
+
+            return $found;
+        });
+    }
+
+    public function lastSeen(array $ids): array
+    {
+        return $this->context->elevate(function () use ($ids): array {
+            $seen = [];
+            foreach (array_chunk($ids, 1000) as $chunk) {
+                $seen += DB::table('users')->whereIn('id', $chunk)->selectRaw('id, greatest(last_seen_at, last_login_at) as seen')->pluck('seen', 'id')->all();
+            }
+
+            /** @var array<string, string|null> */
+            return $seen;
+        });
+    }
+
     private function people(string $role): Builder
     {
         return DB::table('users as u')

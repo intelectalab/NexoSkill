@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Courses\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseProgress;
+use App\Modules\Courses\Domain\Events\WorkFinished;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 
@@ -21,6 +22,7 @@ final readonly class Progress implements CourseProgress
                 DB::table('enrollment_progress')->insertOrIgnore([
                     'tenant_id' => $this->context->tenantId(), 'enrollment_id' => $enrollment, 'course_id' => $courseId, 'user_id' => $studentId, 'item_id' => $itemId,
                 ]);
+                event(new WorkFinished($courseId, $studentId));
             }
         });
     }

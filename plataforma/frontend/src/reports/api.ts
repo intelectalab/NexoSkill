@@ -1,0 +1,69 @@
+import type { ItemType } from '../courses/api';
+import { request } from '../http';
+
+export type Reason = 'AWAY' | 'BEHIND' | 'FAILING';
+export type Filter = 'ALL' | 'CALL' | Reason;
+
+export interface FollowedPerson {
+  id: string;
+  name: string;
+  email: string | null;
+  code: string | null;
+  /** Null: nunca entró. */
+  last_seen: string | null;
+  days: number;
+  reasons: Reason[];
+  courses: {
+    id: string;
+    title: string;
+    progress: number;
+    final: { shown: string; passes: boolean } | null;
+    reasons: Reason[];
+  }[];
+}
+export interface FollowUp {
+  counts: Record<Filter, number>;
+  limits: { days: number; progress: number };
+  /** Todos los cursos que acompaña, aunque se mire uno solo. */
+  titles: Record<string, string>;
+  courses: { id: string; title: string; students: number; progress: number; call: number }[];
+  people: FollowedPerson[];
+  total: number;
+  page: number;
+  pages: number;
+}
+export interface CourseReport {
+  published: boolean;
+  students: number;
+  items: {
+    id: string;
+    title: string;
+    type: ItemType;
+    section: string;
+    required: boolean;
+    done: number;
+    percent: number;
+  }[];
+  /** Dónde se queda más gente. */
+  drop: { id: string; lost: number } | null;
+}
+
+type Data<T> = { data: T };
+const data = <T>({ data: value }: Data<T>) => value;
+
+export const reports = {
+  followUp: (course: string, filter: Filter, page: number, signal: AbortSignal) =>
+    request<Data<FollowUp>>(
+      'GET',
+      `/follow-up?${new URLSearchParams({ ...(course && { course }), filter, page: String(page) }).toString()}`,
+      { signal },
+    ).then(data),
+  course: (id: string, signal: AbortSignal) =>
+    request<Data<CourseReport>>('GET', `/courses/${id}/report`, { signal }).then(data),
+  item: (course: string, item: string, signal: AbortSignal) =>
+    request<Data<{ done: string[]; missing: string[] }>>(
+      'GET',
+      `/courses/${course}/report/${item}`,
+      { signal },
+    ).then(data),
+};

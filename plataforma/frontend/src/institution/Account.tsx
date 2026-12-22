@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 
+import { EmailChoice } from '../notices/EmailChoice';
 import { type SchemeChoice, setScheme, useScheme } from '../theme/scheme';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -41,6 +42,7 @@ export function Account({
             ))}
           </div>
         </fieldset>
+        {me.email && <EmailChoice />}
         <div className="border-line grid justify-items-start gap-3 border-t pt-5">
           <Button look="plain" onClick={onChangePassword}>
             {texts.home.changePassword}

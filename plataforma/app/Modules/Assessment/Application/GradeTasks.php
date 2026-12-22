@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Assessment\Application;
 
+use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Assessment\Domain\GradingScale;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
@@ -67,7 +68,7 @@ final readonly class GradeTasks
         }
         $perDay = (float) DB::table('tasks')->where('activity_id', $row->activity_id)->value('late_penalty_pct_per_day');
 
-        $this->resolve($id, fn (stdClass $now): array => [
+        $this->resolve($row, 'GRADED', fn (stdClass $now): array => [
             'status' => 'GRADED', 'grade_percent' => $percent, 'final_percent' => GradingScale::late($percent, $now->late_days, $perDay), 'grade_label' => $scale->isLetters() ? trim($grade) : null,
             'feedback' => $feedback, 'criteria_met_json' => json_encode($met, JSON_THROW_ON_ERROR), 'graded_by' => $this->person->id(), 'graded_at' => now(),
         ]);
@@ -75,20 +76,24 @@ final readonly class GradeTasks
 
     public function giveBack(string $id, string $feedback): void
     {
-        $this->authorized($id);
-        $this->resolve($id, fn (): array => ['status' => 'RETURNED', 'feedback' => $feedback, 'graded_by' => $this->person->id(), 'graded_at' => now()]);
+        [$row] = $this->authorized($id);
+        $this->resolve($row, 'RETURNED', fn (): array => ['status' => 'RETURNED', 'feedback' => $feedback, 'graded_by' => $this->person->id(), 'graded_at' => now()]);
     }
 
-    /** @param \Closure(stdClass): array<string, mixed> $change */
-    private function resolve(string $id, \Closure $change): void
+    /**
+     * @param  'GRADED'|'RETURNED'  $how
+     * @param  \Closure(stdClass): array<string, mixed>  $change
+     */
+    private function resolve(stdClass $row, string $how, \Closure $change): void
     {
-        DB::transaction(function () use ($id, $change): void {
-            $now = DB::table('task_submissions')->where('id', $id)->lockForUpdate()->sole(['status', 'late_days']);
+        DB::transaction(function () use ($row, $how, $change): void {
+            $now = DB::table('task_submissions')->where('id', $row->id)->lockForUpdate()->sole(['status', 'late_days']);
             if ($now->status !== 'SUBMITTED') {
                 throw new HttpResponseException(new JsonResponse(['code' => 'NOT_PENDING', 'message' => $now->status === 'GRADED'
                     ? 'Esta entrega ya tiene nota. Para cambiarla, ve a «Calificaciones» en el curso.' : 'El alumno todavía la está corrigiendo.'], 409));
             }
-            DB::table('task_submissions')->where('id', $id)->update($change($now));
+            DB::table('task_submissions')->where('id', $row->id)->update($change($now));
+            event(new GradeChanged($row->course_id, $row->student_id, $row->activity_id, $how));
         });
     }
 

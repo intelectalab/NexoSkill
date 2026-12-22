@@ -1,6 +1,7 @@
 import { Menu, UserRound, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
+import { Bell } from '../notices/Bell';
 import { navigate } from '../router';
 import type { Institution, Me } from './api';
 import { type MenuItem, menus } from './menus';
@@ -133,15 +134,18 @@ export function Shell({
             </button>
             <p className="truncate font-semibold lg:hidden">{institution.name}</p>
           </div>
-          <button
-            type="button"
-            onClick={onAccount}
-            className="hover:bg-soft flex min-h-12 items-center gap-2 rounded-full px-3 font-semibold"
-          >
-            <UserRound aria-hidden="true" className="size-5 shrink-0" />
-            <span className="max-w-40 truncate">{me.first_name}</span>
-            <span className="sr-only">{t.account}</span>
-          </button>
+          <div className="flex min-w-0 items-center gap-1">
+            <Bell />
+            <button
+              type="button"
+              onClick={onAccount}
+              className="hover:bg-soft flex min-h-12 items-center gap-2 rounded-full px-3 font-semibold"
+            >
+              <UserRound aria-hidden="true" className="size-5 shrink-0" />
+              <span className="max-w-40 truncate">{me.first_name}</span>
+              <span className="sr-only">{t.account}</span>
+            </button>
+          </div>
         </header>
         <main id="contenido" className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8">
           {children}

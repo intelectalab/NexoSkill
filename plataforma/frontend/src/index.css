@@ -75,3 +75,22 @@
     }
   }
 }
+
+/* El certificado se imprime solo, en una hoja horizontal y con sus colores. */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+
+  body {
+    background: none;
+  }
+
+  .certificate {
+    min-height: 180mm;
+    align-content: space-between;
+    break-inside: avoid;
+    print-color-adjust: exact;
+  }
+}

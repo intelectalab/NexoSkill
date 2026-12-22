@@ -221,11 +221,18 @@ export const groups = {
 
 export const learn = {
   list: (signal: AbortSignal) =>
-    request<Data<{ id: string; title: string; summary: string | null; progress: number }[]>>(
-      'GET',
-      '/learn/courses',
-      { signal },
-    ).then(data),
+    request<
+      Data<
+        {
+          id: string;
+          title: string;
+          summary: string | null;
+          progress: number;
+          /** Lo primero que le falta y ya se abre. */
+          next: { id: string; title: string; type: ItemType } | null;
+        }[]
+      >
+    >('GET', '/learn/courses', { signal }).then(data),
   course: (id: string, signal?: AbortSignal) =>
     request<Data<LearnCourse>>('GET', `/learn/courses/${id}`, signal ? { signal } : {}).then(data),
   item: (course: string, item: string, signal?: AbortSignal) =>

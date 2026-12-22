@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Courses\Application;
 
 use App\Modules\Assessment\Application\Contracts\GradedItems;
+use App\Modules\Courses\Domain\Events\CoursePublished;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Shared\Tenancy\TenantContext;
@@ -76,6 +77,7 @@ final readonly class PublishCourse
                 'tenant_id' => $course->tenant_id, 'actor_user_id' => $this->context->userId(), 'action' => 'course.published',
                 'subject_type' => 'course', 'subject_id' => $courseId, 'changes_json' => json_encode(['version' => $number], JSON_THROW_ON_ERROR),
             ]);
+            event(new CoursePublished($courseId));
 
             return $number;
         });

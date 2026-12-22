@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Participation;
 
+use App\Modules\Participation\Application\ClassSchedule;
+use App\Modules\Participation\Application\Contracts\LiveClasses;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Modules\Participation\Application\ItemSetup;
 use App\Modules\Participation\Http\ForumController;
@@ -22,6 +24,7 @@ final class ParticipationServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(SharedItems::class, ItemSetup::class);
+        $this->app->bind(LiveClasses::class, ClassSchedule::class);
     }
 
     public function boot(): void

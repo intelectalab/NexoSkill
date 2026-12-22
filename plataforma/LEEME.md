@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias** (ya están los 40); **S10, cuestionarios, tareas y notas**; **S11, Practicar y Mi ruta**, y **S12, participar, video y clases en vivo**.
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias** (ya están los 40); **S10, cuestionarios, tareas y notas**; **S11, Practicar y Mi ruta**; **S12, participar, video y clases en vivo**, y **S13, certificados, calendario, asistencia y paneles**.
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -152,6 +152,22 @@ Notas:
 - El enlace de una clase nunca viaja en los datos del curso: el servidor redirige al entrar, desde 10 minutos antes hasta 60 después. Cambiar la hora o el enlace vale al instante, sin publicar. Queda anotado quién entró, no cuánto se quedó.
 - Un elemento donde ya participaron se oculta, pero no se quita.
 
+## Certificados
+- El docente lo activa en la pestaña *Certificado* del curso. Sale solo cuando el alumno termina lo obligatorio y, si se pide, aprueba. `Issuer` decide las dos cosas: qué le falta a alguien y cuándo se le da.
+- Para el certificado, lo que no entregó vale cero. Si algo espera al docente, el certificado también espera.
+- La base guarda uno solo vigente por alumno y curso, y no deja cambiar lo que dice. Uno equivocado se anula con un motivo y se da otro.
+- `/certificado/CODIGO` lo abre cualquiera, sin cuenta. Uno anulado lo dice, sin contar el motivo. Descargarlo es imprimir esa página: el navegador la guarda en PDF.
+
+## Calendario, asistencia y avisos
+- El calendario reúne lo que ya tiene fecha en cada módulo y los eventos que alguien escribe. No copia nada: si cambia un plazo, cambia ahí.
+- La asistencia la confirma el docente. En una clase en vivo se sugiere a quienes abrieron la sala. Tarde cuenta como asistir; una falta justificada no cuenta.
+- Un aviso se crea solo en `Notifier`, a partir de un evento. El correo respeta lo que eligió cada persona, no lleva la nota y de 8 de la noche a 8 de la mañana espera, en la hora de la institución.
+
+## Avance y riesgo
+- `FollowUp` arma una sola lista de personas; cada cifra cuenta esa misma lista. Si agregas una cifra, sácala de ahí.
+- Llama la atención quien pasa 10 días sin entrar, avanza menos de 35 % o tiene promedio desaprobado. Los primeros 10 días desde su matrícula no cuentan.
+- Un docente ve solo a los alumnos de sus cursos; el administrador, a todos.
+
 ## Correos y tareas en segundo plano
 Un correo se anota en `outbox_events` dentro de la misma transacción que lo causa (`Outbox::add`) y sale después. Si falla, se reintenta hasta 8 veces.
 
@@ -175,4 +191,8 @@ docker compose restart horizon programador
 - `app/Modules/Assessment`: tareas, notas, pesos y escalas.
 - `app/Modules/Practice`: práctica por niveles, errores por repasar y *Mi ruta*.
 - `app/Modules/Participation`: foro, muro, elección, encuesta, glosario, video y clases en vivo.
+- `app/Modules/Certificates`: cuándo se da un certificado, su anulación y su página pública.
+- `app/Modules/Agenda`: calendario y asistencia.
+- `app/Modules/Notices`: avisos, anuncios y sus correos.
+- `app/Modules/Reports`: *Avance y riesgo* y el informe de cada curso.
 - `docker/` y `compose.yaml`: el entorno de desarrollo. El de producción se hace en S14.
