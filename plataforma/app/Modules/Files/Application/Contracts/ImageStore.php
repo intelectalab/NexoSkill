@@ -31,6 +31,15 @@ interface ImageStore
      */
     public function storePicture(UploadedFile $upload): array;
 
+    /**
+     * Solo la rehace, sin guardarla: para lo que no es de ninguna institución.
+     *
+     * @return string el contenido del archivo WebP
+     *
+     * @throws ValidationException en el campo que se indique
+     */
+    public function toWebp(UploadedFile $upload, int $maxSide, string $field): string;
+
     /** Borra una imagen de pregunta. Quien llama ya comprobó que nadie la usa. */
     public function deletePicture(string $fileId): void;
 }

@@ -5,7 +5,7 @@ import { isByPath } from '../router';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
-import { type Admin, api, type Institution, type InstitutionList, shortUrl } from './api';
+import { api, type Institution, type InstitutionList, shortUrl } from './api';
 import { InstitutionForm } from './InstitutionForm';
 import { InviteForm } from './InviteForm';
 import { PhoneForm } from './PhoneForm';
@@ -18,7 +18,7 @@ type Open =
   | { kind: 'form'; institution: Institution | null }
   | { kind: 'status' | 'invite' | 'phone'; institution: Institution };
 
-export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => void }) {
+export function Institutions({ onLeave }: { onLeave: () => void }) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
@@ -59,18 +59,7 @@ export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => 
 
   return (
     <main className="mx-auto grid max-w-4xl gap-6 px-4 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-brand-ink font-bold">{texts.brand}</p>
-          <h1 className="text-3xl font-bold">{t.title}</h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-muted">{admin.name}</span>
-          <Button look="plain" onClick={() => void api.logout().then(onLeave, onLeave)}>
-            {t.logout}
-          </Button>
-        </div>
-      </header>
+      <h1 className="text-3xl font-bold">{t.title}</h1>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1 basis-64">

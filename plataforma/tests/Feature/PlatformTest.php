@@ -35,7 +35,7 @@ function asTeam(TestCase $test, PlatformAdmin $admin): TestCase
 /** @param array<string, mixed> $changes */
 function institution(array $changes = []): array
 {
-    return ['name' => 'Colegio San Martín', 'slug' => 'c-'.Str::lower(Str::random(8)), 'brand_color' => '#0b6f5a', 'level' => 'KINDER', 'contact_email' => null, 'contact_phone' => null, ...$changes];
+    return ['name' => 'Colegio San Martín', 'slug' => 'c-'.Str::lower(Str::random(8)), 'listed' => true, 'brand_color' => '#0b6f5a', 'level' => 'KINDER', 'contact_email' => null, 'contact_phone' => null, ...$changes];
 }
 
 beforeEach(function (): void {

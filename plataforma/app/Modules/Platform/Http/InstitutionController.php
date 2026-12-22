@@ -112,6 +112,7 @@ final readonly class InstitutionController
             'slug' => $row->slug,
             'url' => str_replace('{slug}', $row->slug, config()->string('tenancy.institution_url')),
             'status' => $row->status,
+            'listed' => $row->listed,
             'brand_color' => $row->brand_color,
             'level' => $row->level,
             'contact_email' => $row->contact_email,

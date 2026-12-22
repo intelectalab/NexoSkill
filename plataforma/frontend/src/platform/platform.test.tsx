@@ -13,6 +13,7 @@ const school = {
   slug: 'uno',
   url: 'https://uno.nexoskill.test',
   status: 'ACTIVE',
+  listed: true,
   brand_color: '#0b6f5a',
   contact_email: null,
   contact_phone: null,
@@ -33,7 +34,7 @@ beforeEach(() => {
     this.open = false;
   };
   vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
-    const key = `${init.method ?? 'GET'} ${url.replace('/api/v1/platform', '').split('?')[0] ?? ''}`;
+    const key = `${init.method ?? 'GET'} ${url.replace(/^\/api\/v1(\/platform)?/, '').split('?')[0] ?? ''}`;
     calls.push({ key, body: typeof init.body === 'string' ? JSON.parse(init.body) : null });
     const route = routes[key];
     return route ? Promise.resolve(route()) : Promise.reject(new Error(`Sin respuesta: ${key}`));
@@ -141,4 +142,42 @@ it('si la sesión venció, vuelve al ingreso', async () => {
   await waitFor(() => {
     expect(screen.getByRole('heading', { name: 'Ingresa' })).toBeInTheDocument();
   });
+});
+
+it('el administrador general cambia la portada y ve cómo queda', async () => {
+  const landing = {
+    title: 'Antes',
+    subtitle: null,
+    notice: null,
+    color: '#b0124a',
+    features_title: null,
+    features: [{ title: 'Uno', text: null }],
+    contact_email: null,
+    contact_phone: null,
+    image: null,
+    institutions: [],
+  };
+  routes = {
+    'GET /session': () => json(admin),
+    'GET /institutions': () => list(school),
+    'GET /landing': () => json({ data: landing }),
+    'PUT /landing': () => json({ data: { ...landing, title: 'Después' } }),
+  };
+  render(<PlatformApp />);
+  await userEvent.click(await screen.findByRole('link', { name: 'Portada' }));
+
+  const title = await screen.findByLabelText('Título');
+  await userEvent.clear(title);
+  await userEvent.type(title, 'Después');
+  expect(within(screen.getByTestId('preview')).getByText('Después')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Quitar el bloque 1' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar y publicar' }));
+
+  expect(await screen.findByText('Listo, ya se ve en la portada.')).toBeInTheDocument();
+  expect(calls.at(-1)).toMatchObject({
+    key: 'PUT /landing',
+    body: { title: 'Después', features: [] },
+  });
+  await userEvent.click(screen.getByRole('link', { name: 'Instituciones' }));
+  expect(await screen.findByText('Colegio Uno')).toBeInTheDocument();
 });

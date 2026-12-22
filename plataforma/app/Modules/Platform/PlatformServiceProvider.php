@@ -10,6 +10,7 @@ use App\Modules\Platform\Console\WatchPlatform;
 use App\Modules\Platform\Http\AddressController;
 use App\Modules\Platform\Http\EnsurePlatformAdmin;
 use App\Modules\Platform\Http\InstitutionController;
+use App\Modules\Platform\Http\LandingController;
 use App\Modules\Platform\Http\PlatformSession;
 use App\Modules\Platform\Http\SessionController;
 use App\Modules\Platform\Http\StatusController;
@@ -61,6 +62,12 @@ final class PlatformServiceProvider extends ServiceProvider
             Route::get('status', StatusController::class);
         });
 
+        // Un colegio entero sale a Internet con la misma dirección: el límite es más amplio
+        Route::middleware('throttle:900,1')->prefix('api/v1/landing')->group(function (): void {
+            Route::get('', [LandingController::class, 'show']);
+            Route::get('image', [LandingController::class, 'image']);
+        });
+
         Route::get('internal/address', AddressController::class);
 
         Route::domain(config()->string('tenancy.admin_host'))->prefix('api/v1/platform')
@@ -72,6 +79,9 @@ final class PlatformServiceProvider extends ServiceProvider
                 Route::delete('session', [SessionController::class, 'destroy']);
 
                 Route::middleware(EnsurePlatformAdmin::class)->group(function (): void {
+                    Route::put('landing', [LandingController::class, 'update']);
+                    Route::post('landing/image', [LandingController::class, 'storeImage']);
+                    Route::delete('landing/image', [LandingController::class, 'removeImage']);
                     Route::get('institutions', [InstitutionController::class, 'index']);
                     Route::post('institutions', [InstitutionController::class, 'store']);
                     Route::put('institutions/{institution}', [InstitutionController::class, 'update'])->whereUuid('institution');

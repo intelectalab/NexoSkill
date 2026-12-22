@@ -1,5 +1,5 @@
-/** Qué se abre según la dirección: el equipo de NexoSkill, una institución o la pantalla de estado. */
-export type Place = 'platform' | 'institution' | 'status';
+/** Qué se abre según la dirección: la portada, el equipo de NexoSkill, una institución o la pantalla de estado. */
+export type Place = 'landing' | 'platform' | 'institution' | 'status';
 
 /**
  * Una institución abre en colegio.dominio y también en dominio/colegio.
@@ -12,9 +12,17 @@ export function placeFor(
 ): { place: Place; base: string } {
   if (host === domain) {
     const slug = /^\/([a-z0-9-]{3,63})(?:\/|$)/.exec(path)?.[1];
-    if (slug === undefined) return { place: 'status', base: '' };
+    if (slug === undefined) return { place: 'landing', base: '' };
+    // Ninguna institución puede llamarse «estado»: está reservado
+    if (slug === 'estado') return { place: 'status', base: '' };
     return { place: slug === 'admin' ? 'platform' : 'institution', base: `/${slug}` };
   }
   if (host === `admin.${domain}`) return { place: 'platform', base: '' };
   return { place: host.endsWith(`.${domain}`) ? 'institution' : 'status', base: '' };
 }
+
+export const mainDomain = (): string => import.meta.env.VITE_APP_DOMAIN ?? 'nexoskill.localhost';
+
+/** La portada, desde cualquier institución y también desde un subdominio. */
+export const landingUrl = () =>
+  `${location.protocol}//${mainDomain()}${location.port === '' ? '' : `:${location.port}`}/`;

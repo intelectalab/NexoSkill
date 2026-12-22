@@ -25,6 +25,7 @@ final class InstitutionRequest extends FormRequest
     {
         $rules = [
             'name' => ['required', 'string', 'max:150'],
+            'listed' => ['required', 'boolean'],
             'brand_color' => ['required', 'string', 'regex:/^#[0-9a-f]{6}$/D'],
             'level' => ['required', Rule::enum(Level::class)],
             'contact_email' => ['nullable', 'string', 'email', 'max:254'],
@@ -48,6 +49,7 @@ final class InstitutionRequest extends FormRequest
             'slug.regex' => 'Usa de 3 a 63 letras sin tilde, números o guiones. No puede empezar ni terminar con guion.',
             'slug.not_in' => 'Esa dirección está reservada. Elige otra.',
             'slug.unique' => 'Esa dirección ya la usa otra institución.',
+            'listed.*' => 'Elige si aparece en la portada.',
             'brand_color.*' => 'Elige un color.',
             'level.*' => 'Elige un nivel.',
             'contact_email.*' => 'Escribe un correo válido.',
@@ -55,11 +57,12 @@ final class InstitutionRequest extends FormRequest
         ];
     }
 
-    /** @return array{name: string, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null} */
+    /** @return array{name: string, listed: bool, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null} */
     public function details(): array
     {
         return [
             'name' => $this->string('name')->value(),
+            'listed' => $this->boolean('listed'),
             'brand_color' => $this->string('brand_color')->value(),
             'level' => $this->string('level')->value(),
             'contact_email' => $this->string('contact_email')->value() ?: null,

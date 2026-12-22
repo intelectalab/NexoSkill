@@ -4,6 +4,7 @@ import { type ApiError, asApiError } from '../http';
 import { levelNames } from '../theme/levelNames';
 import type { Level } from '../theme/palette';
 import { Button } from '../ui/Button';
+import { Check } from '../ui/Check';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
@@ -31,6 +32,7 @@ export function InstitutionForm({
   const [input, setInput] = useState<InstitutionInput>({
     name: institution?.name ?? '',
     slug: institution?.slug ?? '',
+    listed: institution?.listed ?? true,
     brand_color: institution?.brand_color ?? '#b0124a',
     level: institution?.level ?? 'SCHOOL',
     contact_email: institution?.contact_email ?? '',
@@ -123,6 +125,13 @@ export function InstitutionForm({
           onChange={(e) => set({ contact_phone: e.target.value })}
           error={error?.fields.contact_phone}
         />
+        <Check
+          checked={input.listed}
+          onChange={(e) => set({ listed: e.target.checked })}
+          error={error?.fields.listed}
+        >
+          {t.listed}
+        </Check>
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={busy}>
             {institution ? t.submitEdit : t.submitCreate}

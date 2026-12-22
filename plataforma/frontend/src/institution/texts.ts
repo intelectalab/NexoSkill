@@ -19,6 +19,7 @@ export const texts = {
     identifier: 'Correo o código',
     password: 'Contraseña',
     submit: 'Ingresar',
+    other: 'Ir a otra institución',
     forgot: 'Olvidé mi contraseña',
   },
   phone: {

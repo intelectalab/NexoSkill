@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { usePath } from '../router';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { type Admin, api } from './api';
+import { Header } from './Header';
 import { Institutions } from './Institutions';
+import { LandingEditor } from './LandingEditor';
 import { Login } from './Login';
 import { texts } from './texts';
 
 type State = { kind: 'loading' | 'error' | 'out' } | { kind: 'in'; admin: Admin };
 
 export function PlatformApp() {
+  const path = usePath();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const leave = useCallback(() => setState({ kind: 'out' }), []);
@@ -28,7 +32,13 @@ export function PlatformApp() {
     };
   }, [attempt]);
 
-  if (state.kind === 'in') return <Institutions admin={state.admin} onLeave={leave} />;
+  if (state.kind === 'in')
+    return (
+      <>
+        <Header admin={state.admin} onLeave={leave} />
+        {path === '/portada' ? <LandingEditor onLeave={leave} /> : <Institutions onLeave={leave} />}
+      </>
+    );
   if (state.kind === 'out') return <Login onEnter={(admin) => setState({ kind: 'in', admin })} />;
 
   return (

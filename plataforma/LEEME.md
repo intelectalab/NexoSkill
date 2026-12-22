@@ -13,8 +13,9 @@ La primera vez descarga y prepara todo; las siguientes tardan segundos.
 
 | Dirección | Qué es |
 |---|---|
-| http://localhost:5180 | Estado de los servicios |
-| http://admin.nexoskill.localhost:5180 | Equipo de NexoSkill: crear, editar y suspender instituciones |
+| http://nexoskill.localhost:5180 | La portada: desde aquí se entra a cada institución |
+| http://nexoskill.localhost:5180/estado | Estado de los servicios |
+| http://admin.nexoskill.localhost:5180 | Equipo de NexoSkill: instituciones y portada |
 | http://DIRECCION.nexoskill.localhost:5180 | El aula de cada institución, por ejemplo `colegio-san-martin` |
 | http://nexoskill.localhost:5180/DIRECCION | La misma aula, por ruta. También `/admin` |
 | http://localhost:8180/horizon | Tareas en segundo plano, solo en desarrollo |
@@ -82,6 +83,7 @@ docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh
 ```
 
 ## Niveles
+- La portada se edita en la administración, en *Portada*. Sin guardar nada, se ve la de `Platform/Domain/Landing.php`. Muestra las instituciones activas que tengan marcado *Mostrar en la portada*; las demás abren igual con su dirección.
 - Una institución abre por subdominio y por ruta. `InstitutionPath` traduce la segunda a la primera antes de las rutas; en la interfaz, todo enlace propio pasa por `hrefOf` (`frontend/src/router.ts`).
 - Una institución es `KINDER`, `SCHOOL` o `HIGHER` (`tenant_settings.level`), y un curso puede usar otro (`courses.level`; vacío es el de la institución).
 - La interfaz pone el nivel en `data-level` y `index.css` cambia los valores: letra, tamaños, colores y formas. Ningún componente pregunta en qué nivel está. Los colores están también en `theme/palette.ts`, y una prueba revisa su contraste.

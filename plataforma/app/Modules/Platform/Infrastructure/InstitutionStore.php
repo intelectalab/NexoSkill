@@ -15,7 +15,7 @@ use stdClass;
 final class InstitutionStore
 {
     private const array COLUMNS = [
-        'tenants.id', 'tenants.name', 'tenants.slug', 'tenants.status', 'tenants.created_at',
+        'tenants.id', 'tenants.name', 'tenants.slug', 'tenants.status', 'tenants.listed', 'tenants.created_at',
         'tenant_settings.brand_color', 'tenant_settings.level', 'tenant_settings.contact_email', 'tenant_settings.contact_phone',
     ];
 
@@ -36,13 +36,13 @@ final class InstitutionStore
         return $this->query()->where('tenants.id', $id)->first(self::COLUMNS);
     }
 
-    /** @param array{name: string, slug: string, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null} $data */
+    /** @param array{name: string, slug: string, listed: bool, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null} $data */
     public function create(array $data, string $adminId): string
     {
         $id = (string) Str::uuid7();
 
         $this->db()->transaction(function () use ($id, $data, $adminId): void {
-            $this->db()->table('tenants')->insert(['id' => $id, 'name' => $data['name'], 'slug' => $data['slug']]);
+            $this->db()->table('tenants')->insert(['id' => $id, 'name' => $data['name'], 'slug' => $data['slug'], 'listed' => $data['listed']]);
             $this->db()->table('tenant_settings')->insert(['tenant_id' => $id, ...self::settings($data)]);
             $this->audit($id, $adminId, 'institution.created', $data);
         });
@@ -50,7 +50,7 @@ final class InstitutionStore
         return $id;
     }
 
-    /** @param array{name: string, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null} $data */
+    /** @param array{name: string, listed: bool, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null} $data */
     public function update(string $id, array $data, string $adminId): bool
     {
         return $this->db()->transaction(function () use ($id, $data, $adminId): bool {
@@ -60,10 +60,10 @@ final class InstitutionStore
                 return false;
             }
 
-            $changes = array_filter($data, fn (?string $value, string $key): bool => $value !== $current->{$key}, ARRAY_FILTER_USE_BOTH);
+            $changes = array_filter($data, fn (string|bool|null $value, string $key): bool => $value !== $current->{$key}, ARRAY_FILTER_USE_BOTH);
 
             if ($changes !== []) {
-                $this->db()->table('tenants')->where('id', $id)->update(['name' => $data['name']]);
+                $this->db()->table('tenants')->where('id', $id)->update(['name' => $data['name'], 'listed' => $data['listed']]);
                 $this->db()->table('tenant_settings')->where('tenant_id', $id)->update([...self::settings($data), 'updated_at' => now()]);
                 $this->audit($id, $adminId, 'institution.updated', $changes);
             }
@@ -106,7 +106,7 @@ final class InstitutionStore
         return ['brand_color' => $data['brand_color'], 'level' => $data['level'], 'contact_email' => $data['contact_email'], 'contact_phone' => $data['contact_phone']];
     }
 
-    /** @param array<string, string|null> $changes */
+    /** @param array<string, string|bool|null> $changes */
     private function audit(string $tenantId, string $adminId, string $action, array $changes): void
     {
         $this->db()->table('audit_events')->insert([

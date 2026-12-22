@@ -1,4 +1,5 @@
 import { request } from '../http';
+import { fetchLanding, type Landing, type LandingContent } from '../landing/api';
 import type { Level } from '../theme/palette';
 import type { PhoneSetup } from '../ui/SecondStep';
 
@@ -13,6 +14,8 @@ export interface Institution {
   slug: string;
   url: string;
   status: 'ACTIVE' | 'SUSPENDED';
+  /** Aparece en la portada. */
+  listed: boolean;
   brand_color: string;
   level: Level;
   contact_email: string | null;
@@ -22,6 +25,7 @@ export interface Institution {
 export interface InstitutionInput {
   name: string;
   slug: string;
+  listed: boolean;
   brand_color: string;
   level: Level;
   contact_email: string;
@@ -49,6 +53,18 @@ export const api = {
     request<{ data: Admin }>('POST', '/platform/session/code', { body: { code } }).then(
       ({ data }) => data,
     ),
+  landing: (signal: AbortSignal) => fetchLanding(signal),
+  saveLanding: (body: LandingContent) =>
+    request<{ data: Landing }>('PUT', '/platform/landing', { body }).then(({ data }) => data),
+  saveLandingImage: (file: File) => {
+    const body = new FormData();
+    body.set('image', file);
+    return request<{ data: Landing }>('POST', '/platform/landing/image', { body }).then(
+      ({ data }) => data,
+    );
+  },
+  removeLandingImage: () =>
+    request<{ data: Landing }>('DELETE', '/platform/landing/image').then(({ data }) => data),
   logout: () => request<undefined>('DELETE', '/platform/session'),
   institutions: (q: string, page: number, signal: AbortSignal) =>
     request<InstitutionList>(

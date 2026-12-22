@@ -56,11 +56,22 @@ final readonly class StoreImage implements ImageStore
         });
     }
 
-    private function store(GdImage $image, string $purpose, string $visibility, ?string $name = null): string
+    public function toWebp(UploadedFile $upload, int $maxSide, string $field): string
+    {
+        return self::encode(self::shrink($upload, $maxSide, $field));
+    }
+
+    private static function encode(GdImage $image): string
     {
         ob_start();
         imagewebp($image, null, 85);
-        $webp = (string) ob_get_clean();
+
+        return (string) ob_get_clean();
+    }
+
+    private function store(GdImage $image, string $purpose, string $visibility, ?string $name = null): string
+    {
+        $webp = self::encode($image);
         $this->quota->check(strlen($webp), $purpose === 'logo' ? 'logo' : 'file');
 
         $id = (string) Str::uuid7();

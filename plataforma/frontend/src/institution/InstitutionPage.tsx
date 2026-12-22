@@ -6,6 +6,7 @@ import { type Faces, kids } from '../kids/api';
 import { FacesPage } from '../kids/FacesPage';
 import { KidsHome } from '../kids/KidsHome';
 import { texts as kidsTexts } from '../kids/texts';
+import { landingUrl } from '../place';
 import { currentPath, hrefOf, usePath } from '../router';
 import { applyBrand } from '../theme/brand';
 import { applyLevel } from '../theme/level';
@@ -137,6 +138,9 @@ export function InstitutionPage() {
             {texts.retry}
           </Button>
         )}
+        <a href={landingUrl()} className="flex min-h-11 items-center underline">
+          {texts.signIn.other}
+        </a>
       </Card>
     );
   }

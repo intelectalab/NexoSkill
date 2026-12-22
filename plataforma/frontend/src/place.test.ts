@@ -5,7 +5,8 @@ import { placeFor } from './place';
 it.each([
   ['admin.nexoskill.test', '/', 'platform', ''],
   ['san-martin.nexoskill.test', '/cursos', 'institution', ''],
-  ['nexoskill.test', '/', 'status', ''],
+  ['nexoskill.test', '/', 'landing', ''],
+  ['nexoskill.test', '/estado', 'status', ''],
   ['nexoskill.test', '/admin', 'platform', '/admin'],
   ['nexoskill.test', '/san-martin', 'institution', '/san-martin'],
   ['nexoskill.test', '/san-martin/cursos/1', 'institution', '/san-martin'],

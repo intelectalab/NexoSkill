@@ -57,11 +57,19 @@ export function wasAdjusted(color: string): boolean {
   return light.fill !== color || light.text !== color;
 }
 
-export function applyBrand(color: string, root: HTMLElement = document.documentElement): void {
+/** Sus variables, para la página entera o para una parte de ella. */
+export function brandVariables(color: string): Record<string, string> {
   const { light, dark, side } = brandColors(color);
   const both = (a: string, b: string) => `light-dark(${a}, ${b})`;
-  root.style.setProperty('--color-brand', both(light.fill, dark.fill));
-  root.style.setProperty('--color-on-brand', both(light.onFill, dark.onFill));
-  root.style.setProperty('--color-brand-ink', both(light.text, dark.text));
-  root.style.setProperty('--color-brand-side', side);
+  return {
+    '--color-brand': both(light.fill, dark.fill),
+    '--color-on-brand': both(light.onFill, dark.onFill),
+    '--color-brand-ink': both(light.text, dark.text),
+    '--color-brand-side': side,
+  };
+}
+
+export function applyBrand(color: string, root: HTMLElement = document.documentElement): void {
+  for (const [name, value] of Object.entries(brandVariables(color)))
+    root.style.setProperty(name, value);
 }

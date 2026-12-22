@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { landingUrl } from '../place';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Field } from '../ui/Field';
@@ -57,6 +58,9 @@ export function SignIn({
       <button type="button" onClick={onForgot} className="min-h-11 justify-self-start underline">
         {t.forgot}
       </button>
+      <a href={landingUrl()} className="text-muted flex min-h-11 items-center underline">
+        {t.other}
+      </a>
     </Card>
   );
 }

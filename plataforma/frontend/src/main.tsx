@@ -7,7 +7,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { InstitutionPage } from './institution/InstitutionPage';
-import { placeFor } from './place';
+import { LandingPage } from './landing/LandingPage';
+import { mainDomain, placeFor } from './place';
 import { PlatformApp } from './platform/PlatformApp';
 import { setBase } from './router';
 import { StatusPage } from './status/StatusPage';
@@ -18,9 +19,13 @@ applyScheme();
 const root = document.getElementById('root');
 if (!root) throw new Error('Falta #root en index.html');
 
-const pages = { platform: PlatformApp, institution: InstitutionPage, status: StatusPage };
-const domain = import.meta.env.VITE_APP_DOMAIN ?? 'nexoskill.localhost';
-const { place, base } = placeFor(location.hostname, location.pathname, domain);
+const pages = {
+  landing: LandingPage,
+  platform: PlatformApp,
+  institution: InstitutionPage,
+  status: StatusPage,
+};
+const { place, base } = placeFor(location.hostname, location.pathname, mainDomain());
 setBase(base);
 const Page = pages[place];
 
