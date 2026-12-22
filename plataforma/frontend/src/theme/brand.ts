@@ -1,5 +1,5 @@
 import { adjust, contrast, mix } from './contrast';
-import { levels, palette } from './palette';
+import { levels, NEUTRAL, palette, type SiteStyle } from './palette';
 
 export interface BrandColors {
   /** Botón principal y marcas de lo elegido. */
@@ -34,7 +34,7 @@ export function brandColors(color: string): {
   dark: BrandColors;
   side: string;
 } {
-  // Contra los fondos de los tres niveles: un curso puede tener otro que su institución
+  // Contra los fondos de todos los niveles: un curso puede tener otro que su institución
   const backgrounds = (scheme: 'light' | 'dark') =>
     Object.values(levels).flatMap((level) => {
       const { page, surface, soft } = level[scheme];
@@ -57,20 +57,51 @@ export function wasAdjusted(color: string): boolean {
   return light.fill !== color || light.text !== color;
 }
 
+/** El menú y la entrada de cada diseño: el forro del color de la institución, una hoja clara o un tono sobrio. */
+function sideVariables(color: string, style: SiteStyle): Record<string, string> {
+  if (style === 'CLEAN')
+    return {
+      '--color-side': 'var(--color-surface)',
+      '--color-side-ink': 'var(--color-ink)',
+      '--color-side-muted': 'var(--color-muted)',
+      '--color-side-active': 'var(--color-soft)',
+      '--color-side-active-ink': 'var(--color-brand-ink)',
+    };
+  const side = style === 'FORMAL' ? formalSide(color) : brandColors(color).side;
+  return {
+    '--color-side': side,
+    '--color-side-ink': WHITE,
+    '--color-side-muted': mix(WHITE, side, 0.14),
+    '--color-side-active': 'var(--color-page)',
+    '--color-side-active-ink': 'var(--color-ink)',
+  };
+}
+
+/** Casi negro, con un toque del color de la institución. */
+export const formalSide = (color: string) =>
+  adjust(mix('#1b2430', color, 0.14), [WHITE], 10, BLACK);
+
 /** Sus variables, para la página entera o para una parte de ella. */
-export function brandVariables(color: string): Record<string, string> {
-  const { light, dark, side } = brandColors(color);
+export function brandVariables(color: string, style: SiteStyle = 'COVER'): Record<string, string> {
+  const { light, dark } = brandColors(color);
   const both = (a: string, b: string) => `light-dark(${a}, ${b})`;
   return {
     '--color-brand': both(light.fill, dark.fill),
     '--color-on-brand': both(light.onFill, dark.onFill),
     '--color-brand-ink': both(light.text, dark.text),
-    '--color-side': side,
-    '--color-side-muted': mix(WHITE, side, 0.14),
+    ...sideVariables(color, style),
   };
 }
 
-export function applyBrand(color: string, root: HTMLElement = document.documentElement): void {
-  for (const [name, value] of Object.entries(brandVariables(color)))
+export function applyBrand(color: string, style: SiteStyle = 'COVER'): void {
+  const root = document.documentElement;
+  root.dataset.style = style;
+  for (const [name, value] of Object.entries(brandVariables(color, style)))
     root.style.setProperty(name, value);
+}
+
+/** El sitio principal, su administración y lo que se ve antes de conocer la institución. */
+export function applyNeutral(): void {
+  applyBrand(NEUTRAL, 'FORMAL');
+  document.documentElement.dataset.level = 'COMPANY';
 }

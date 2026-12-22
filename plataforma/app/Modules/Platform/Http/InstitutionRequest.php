@@ -51,7 +51,7 @@ final class InstitutionRequest extends FormRequest
             'slug.unique' => 'Esa dirección ya la usa otra institución.',
             'listed.*' => 'Elige si aparece en la portada.',
             'brand_color.*' => 'Elige un color.',
-            'level.*' => 'Elige un nivel.',
+            'level.*' => 'Elige un tipo de institución.',
             'contact_email.*' => 'Escribe un correo válido.',
             'contact_phone.*' => 'Escribe un teléfono válido, de hasta 20 números.',
         ];

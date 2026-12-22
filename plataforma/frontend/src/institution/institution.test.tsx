@@ -275,6 +275,7 @@ it('el administrador guarda el nivel y el color y se aplica sin recargar', async
   expect(sent('PUT /institution/appearance')).toEqual({
     brand_color: '#b0124a',
     level: 'HIGHER',
+    style: 'COVER',
   });
   expect(document.documentElement.dataset.level).toBe('HIGHER');
   expect(document.documentElement.style.getPropertyValue('--color-brand')).toContain('#b0124a');

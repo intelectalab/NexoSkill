@@ -76,6 +76,13 @@ async function send(method: Method, path: string, options: Options): Promise<Res
   }
 }
 
+/** Quien quiera saber que algo se envió bien: así una pantalla se entera de lo que hace otra dentro de ella. */
+const sentListeners = new Set<() => void>();
+export function onSent(listener: () => void): () => void {
+  sentListeners.add(listener);
+  return () => void sentListeners.delete(listener);
+}
+
 export async function request<T>(method: Method, path: string, options: Options = {}): Promise<T> {
   let response = await send(method, path, options);
 
@@ -85,6 +92,7 @@ export async function request<T>(method: Method, path: string, options: Options 
     response = await send(method, path, options);
   }
 
+  if (response.ok && method !== 'GET') sentListeners.forEach((listener) => listener());
   if (response.status === 204 || response.status === 202) return undefined as T;
   const body: unknown = await response
     .text()

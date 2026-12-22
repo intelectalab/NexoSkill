@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
 import { brandVariables } from './brand';
-import { type Level, levels, palette } from './palette';
+import { type Level, levels, NEUTRAL, palette } from './palette';
 
 const css = readFileSync('src/index.css', 'utf8');
 
@@ -51,6 +51,6 @@ it('la etiqueta también', () => {
 });
 
 it('el color de NexoSkill es el que se calcula para cualquier institución', () => {
-  for (const [name, value] of Object.entries(brandVariables('#1b57ad')))
+  for (const [name, value] of Object.entries(brandVariables(NEUTRAL)))
     expect(css).toContain(`${name}: ${value};`);
 });

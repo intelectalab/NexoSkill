@@ -1,5 +1,5 @@
 import { ArrowLeft, Check, ChevronRight, Download, ExternalLink, Lock } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { MyAttendance } from '../agenda/Attendance';
 import { Quiz } from '../grades/Quiz';
@@ -8,6 +8,7 @@ import { isShared } from '../participation/api';
 import { SharedView } from '../participation/SharedView';
 import { Activity } from '../questions/Activity';
 import { SceneView } from '../questions/board/SceneView';
+import { onSent } from '../http';
 import { hrefOf, navigate } from '../router';
 import { useCourseLevel } from '../theme/level';
 import { Button } from '../ui/Button';
@@ -15,9 +16,11 @@ import { Notice } from '../ui/Notice';
 import { RichText } from '../ui/RichText';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { learn, type OpenItem } from './api';
+import { learn, type LearnCourse, type OpenItem } from './api';
 import { Cover } from './Cover';
 import { icons } from './icons';
+import { countOf, placeOf, resumeAt, started } from './steps';
+import { StepNav, StepsBar } from './StepNav';
 import { size, texts } from './texts';
 
 const t = texts.learn;
@@ -85,6 +88,8 @@ export function CourseView({ id }: { id: string }) {
   if (shown === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
 
+  const resume = resumeAt(shown);
+
   return (
     <section className="grid gap-6">
       <a
@@ -100,11 +105,22 @@ export function CourseView({ id }: { id: string }) {
         <div className="max-w-md">
           <Progress value={shown.progress} />
         </div>
+        {resume && (
+          <Button
+            className="max-w-full justify-self-start py-2 text-left break-words"
+            onClick={() => navigate(`/cursos/${id}/${resume.id}`)}
+          >
+            {started(shown) ? t.resume(resume.title) : t.start}
+          </Button>
+        )}
       </header>
       <MyAttendance courseId={id} />
       {shown.sections.map((section) => (
         <section key={section.id} className="grid gap-3">
-          <h2 className="text-2xl font-bold">{section.title}</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <h2 className="text-2xl font-bold break-words">{section.title}</h2>
+            <SectionCount section={section} />
+          </div>
           <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
             {section.items.map((item) => {
               if (item.type === 'LABEL') {
@@ -162,17 +178,73 @@ export function CourseView({ id }: { id: string }) {
   );
 }
 
+function SectionCount({ section }: { section: Parameters<typeof countOf>[0] }) {
+  const { done, total } = countOf(section);
+  if (total === 0) return null;
+  return done === total ? (
+    <span className="text-ok flex items-center gap-1 font-semibold">
+      <Check aria-hidden="true" className="size-5" />
+      {t.done}
+    </span>
+  ) : (
+    <span className="text-muted tabular-nums">{t.counted(done, total)}</span>
+  );
+}
+
+/** El curso alrededor de lo que se está viendo. Se vuelve a pedir cuando el alumno envía algo, hasta que quede terminado. */
+function useCourseAround(courseId: string, itemId: string, ready: boolean) {
+  const [course, setCourse] = useState<LearnCourse | null>(null);
+  const [failed, setFailed] = useState(false);
+  const done =
+    course?.sections.some((s) => s.items.some((i) => i.id === itemId && i.done)) ?? false;
+  useEffect(() => {
+    if (!ready) return;
+    const controller = new AbortController();
+    // Sin esto la lección se ve igual: solo no dice qué sigue
+    const load = () =>
+      learn.course(courseId, controller.signal).then(
+        (next) => {
+          if (!controller.signal.aborted) setCourse(next);
+        },
+        () => {
+          if (!controller.signal.aborted) setFailed(true);
+        },
+      );
+    if (!done) void load();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = done
+      ? undefined
+      : onSent(() => {
+          clearTimeout(timer);
+          timer = setTimeout(() => void load(), 400);
+        });
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      stop?.();
+    };
+  }, [courseId, itemId, ready, done]);
+  return { course, setCourse, failed };
+}
+
 export function ItemView({ courseId, itemId }: { courseId: string; itemId: string }) {
   const [item, error] = useLoad(
     (signal) => learn.item(courseId, itemId, signal),
     `${courseId}/${itemId}`,
   );
   useCourseLevel(courseId, item?.level);
+  const { course, setCourse, failed } = useCourseAround(courseId, itemId, item !== null);
   const [done, setDone] = useState(false);
   const [page, setPage] = useState(0);
+  const after = useRef<string | null>(null);
   const mark = useSubmit(async () => {
-    await learn.done(courseId, itemId);
+    const next = await learn.done(courseId, itemId);
+    setCourse(next);
     setDone(true);
+    // Si al terminarlo se cierra la sección, primero se le dice; si no, pasa directo a lo que sigue
+    const now = placeOf(next, itemId);
+    if (now?.next && now.next.id === after.current && !now.next.lock && !now.nextSection)
+      navigate(`/cursos/${courseId}/${now.next.id}`);
   });
 
   const back = (
@@ -192,10 +264,13 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
       </section>
     );
 
-  const finished = item.done || done;
+  const place = course && placeOf(course, itemId);
+  const finished =
+    item.done || done || (place?.steps.some((s) => s.id === itemId && s.done) ?? false);
   return (
     <section className="grid gap-6">
       {back}
+      {place && <StepsBar place={place} />}
       <h1 className="text-4xl font-bold break-words">{item.title}</h1>
       {item.type === 'QUIZ' ? (
         <Quiz courseId={courseId} itemId={itemId} />
@@ -208,20 +283,37 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
       ) : (
         <Content item={item} page={page} setPage={setPage} />
       )}
-      {item.completion === 'MANUAL' &&
-        (finished ? (
-          <p className="text-ok flex items-center gap-2 font-semibold" role="status">
-            <Check aria-hidden="true" />
-            {t.done}
-          </p>
-        ) : (
-          <div className="grid justify-items-start gap-2">
-            {mark.message && <Notice>{mark.message}</Notice>}
-            <Button onClick={mark.run} disabled={mark.busy}>
-              {t.markDone}
-            </Button>
-          </div>
-        ))}
+      {item.completion === 'MANUAL' && finished && (
+        <p className="text-ok flex items-center gap-2 font-semibold" role="status">
+          <Check aria-hidden="true" />
+          {t.done}
+        </p>
+      )}
+      {mark.message && <Notice>{mark.message}</Notice>}
+      {course && place ? (
+        <StepNav
+          course={course}
+          place={place}
+          done={finished}
+          busy={mark.busy}
+          onDone={
+            item.completion === 'MANUAL' && !finished
+              ? (then) => {
+                  after.current = then?.id ?? null;
+                  mark.run();
+                }
+              : null
+          }
+        />
+      ) : (
+        failed &&
+        item.completion === 'MANUAL' &&
+        !finished && (
+          <Button className="justify-self-start" onClick={mark.run} disabled={mark.busy}>
+            {t.markDone}
+          </Button>
+        )
+      )}
     </section>
   );
 }

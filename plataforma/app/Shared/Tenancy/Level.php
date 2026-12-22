@@ -8,6 +8,8 @@ namespace App\Shared\Tenancy;
 enum Level: string
 {
     case Kinder = 'KINDER';
+    case Primary = 'PRIMARY';
     case School = 'SCHOOL';
     case Higher = 'HIGHER';
+    case Company = 'COMPANY';
 }

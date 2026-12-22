@@ -22,7 +22,7 @@ beforeEach(function (): void {
         $admin->save();
         $this->actingAs($admin, 'platform')->withSession([PlatformAdmin::STAMP => $admin->refresh()->stamp()]);
     };
-    $this->content = ['title' => 'Bienvenidos', 'subtitle' => null, 'notice' => 'Matrícula abierta', 'color' => '#0B6F5A', 'features_title' => null,
+    $this->content = ['title' => 'Bienvenidos', 'subtitle' => null, 'notice' => 'Matrícula abierta', 'features_title' => null,
         'features' => [['title' => 'Cursos', 'text' => null]], 'contact_email' => 'hola@nexoskill.test', 'contact_phone' => null];
 });
 
@@ -50,7 +50,7 @@ it('solo el equipo de NexoSkill la cambia', function (): void {
 
     ($this->enter)();
     $this->putJson(LANDING_ADMIN, [...$this->content, 'otra' => 'cosa'])->assertOk();
-    $this->getJson(LANDING)->assertJsonPath('data.title', 'Bienvenidos')->assertJsonPath('data.color', '#0b6f5a')->assertJsonPath('data.subtitle', null)
+    $this->getJson(LANDING)->assertJsonPath('data.title', 'Bienvenidos')->assertJsonPath('data.subtitle', null)
         ->assertJsonPath('data.features.0.title', 'Cursos')->assertJsonMissingPath('data.otra');
     $this->putJson(LANDING_ADMIN, [...$this->content, 'features' => []])->assertOk()->assertJsonPath('data.features', []);
 });
@@ -60,7 +60,6 @@ it('explica qué falta', function (array $changes, string $field): void {
     $this->putJson(LANDING_ADMIN, [...$this->content, ...$changes])->assertJsonValidationErrorFor($field);
 })->with([
     'sin título' => [['title' => ''], 'title'],
-    'color' => [['color' => 'red'], 'color'],
     'correo' => [['contact_email' => 'x'], 'contact_email'],
     'teléfono' => [['contact_phone' => 'javascript:1'], 'contact_phone'],
     'bloque sin título' => [['features' => [['title' => '', 'text' => 'x']]], 'features.0.title'],

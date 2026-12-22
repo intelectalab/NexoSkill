@@ -1,5 +1,11 @@
 /** Para quién es una institución o un curso: decide el aspecto que ve el alumno. */
-export type Level = 'KINDER' | 'SCHOOL' | 'HIGHER';
+export type Level = 'KINDER' | 'PRIMARY' | 'SCHOOL' | 'HIGHER' | 'COMPANY';
+
+/** El diseño del sitio de una institución: cuaderno forrado, claro o formal. */
+export type SiteStyle = 'COVER' | 'CLEAN' | 'FORMAL';
+
+/** El color de NexoSkill: el sitio principal y su administración son neutros. */
+export const NEUTRAL = '#33415c';
 
 /**
  * Los colores fijos de la plataforma: de día es una hoja de cuaderno y de noche, una pizarra. Los de estado (correcto, incorrecto,
@@ -48,7 +54,7 @@ export const palette = {
 
 type Colors = Record<keyof (typeof palette)['light'], string>;
 
-/** Lo que cambia en cada nivel. Los colores de estado son los mismos en los tres. */
+/** Lo que cambia en cada nivel. Los colores de estado son los mismos en todos. */
 export const levels: Record<Level, { light: Colors; dark: Colors }> = {
   KINDER: {
     light: {
@@ -69,6 +75,25 @@ export const levels: Record<Level, { light: Colors; dark: Colors }> = {
       line: '#46548a',
     },
   },
+  PRIMARY: {
+    light: {
+      ...palette.light,
+      page: '#eefaf5',
+      soft: '#fff1cc',
+      ink: '#1c2b4a',
+      muted: '#4b5975',
+      line: '#b9dfd0',
+    },
+    dark: {
+      ...palette.dark,
+      page: '#0f2430',
+      surface: '#17303e',
+      soft: '#204052',
+      ink: '#f1f8fb',
+      muted: '#b7cbd5',
+      line: '#3f6376',
+    },
+  },
   SCHOOL: { light: palette.light, dark: palette.dark },
   HIGHER: {
     light: {
@@ -87,6 +112,26 @@ export const levels: Record<Level, { light: Colors; dark: Colors }> = {
       ink: '#eef2fa',
       muted: '#b5c0d8',
       line: '#44516e',
+    },
+  },
+  /** También es el del sitio principal. */
+  COMPANY: {
+    light: {
+      ...palette.light,
+      page: '#f7f7f8',
+      soft: '#ececef',
+      ink: '#1f2328',
+      muted: '#57606a',
+      line: '#d3d6db',
+    },
+    dark: {
+      ...palette.dark,
+      page: '#15181c',
+      surface: '#1e2227',
+      soft: '#2a2f36',
+      ink: '#f0f2f4',
+      muted: '#b6bdc6',
+      line: '#484f58',
     },
   },
 };

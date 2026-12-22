@@ -209,6 +209,23 @@ export const texts = {
     backAll: 'Mis cursos',
     done: 'Terminado',
     markDone: 'Marcar como terminado',
+    steps: 'Pasos del curso',
+    stepOf: (n: number, total: number) => `Paso ${String(n)} de ${String(total)}`,
+    counted: (done: number, total: number) => `${String(done)} de ${String(total)}`,
+    start: 'Empezar el curso',
+    resume: (title: string) => `Continuar con «${title}»`,
+    finish: (section: boolean) => (section ? 'Terminar la sección' : 'Marcar como terminado'),
+    doneAndGo: 'Terminar y seguir',
+    previousStep: 'Anterior',
+    nextStep: (title: string) => `Siguiente: ${title}`,
+    toSection: (title: string) => `Pasar a «${title}»`,
+    sectionDone: (title: string) => `Terminaste «${title}»`,
+    comesNext: (title: string) => `Lo que sigue es «${title}».`,
+    pending: (title: string) => `Te falta para terminar «${title}»`,
+    nextLocked: (title: string, why: string) => `«${title}»: ${why}`,
+    courseDone: (title: string) => `Terminaste el curso «${title}»`,
+    courseDoneDetail: 'Si da certificado, lo encuentras en «Mis certificados».',
+    certificates: 'Ver mis certificados',
     locked: (lock: Lock) => {
       if (lock.reason === 'AFTER') return `Primero termina «${lock.item}»`;
       return lock.reason === 'OPENS' ? `Se abre el ${when(lock.at)}` : `Cerró el ${when(lock.at)}`;

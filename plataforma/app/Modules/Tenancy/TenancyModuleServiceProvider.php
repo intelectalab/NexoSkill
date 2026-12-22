@@ -24,6 +24,7 @@ final class TenancyModuleServiceProvider extends ServiceProvider
             Route::put('institution/appearance', AppearanceController::class);
             Route::post('institution/logo', [AppearanceController::class, 'logo'])->middleware('throttle:uploads');
             Route::delete('institution/logo', [AppearanceController::class, 'removeLogo']);
+            Route::post('institution/setup', [AppearanceController::class, 'finishSetup']);
             Route::put('institution/entrance', [EntranceController::class, 'update']);
             Route::post('institution/entrance/photo', [EntranceController::class, 'photo'])->middleware('throttle:uploads');
             Route::delete('institution/entrance/photo', [EntranceController::class, 'removePhoto']);

@@ -37,13 +37,11 @@ export function Home({
   me,
   onLeave,
   onLook,
-  onLogo,
 }: {
   institution: Institution;
   me: Me;
   onLeave: () => void;
   onLook: (changes: Partial<Institution>) => void;
-  onLogo: (logo: string | null) => void;
 }) {
   const path = usePath();
   const item = itemFor(me.role, path);
@@ -112,7 +110,7 @@ export function Home({
       if (item.path === '/docentes')
         return <People key="t" me={me} start="TEACHER" onLeave={onLeave} />;
       if (item.path === '/apariencia')
-        return <Appearance institution={institution} onSaved={onLook} onLogo={onLogo} />;
+        return <Appearance institution={institution} onSaved={onLook} />;
     }
     return me.role === 'TEACHER' ? (
       <TeacherHome name={me.first_name} about={item.about} />

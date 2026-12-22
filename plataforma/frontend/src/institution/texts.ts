@@ -1,3 +1,4 @@
+import type { SiteStyle } from '../theme/palette';
 import type { Role } from './api';
 
 export const texts = {
@@ -112,11 +113,29 @@ export const texts = {
     teachers: 'Docentes',
     teacherCount: ['docente', 'docentes'],
     appearance: 'Apariencia',
-    appearanceDetail: 'El nivel, el color, el logo y la entrada de la institución.',
+    appearanceDetail: 'El tipo, el logo, los colores, el diseño y la entrada de la institución.',
     scale: 'Escala de notas',
     scaleDetail: 'Sobre 20, sobre 10 o con letras, y con cuánto se aprueba.',
   } as const,
   welcome: {
+    PRIMARY: {
+      title: 'Hoy toca aprender algo nuevo',
+      text: 'Entra a tus cursos, juega con las actividades y gana estrellas.',
+      inside: [
+        'Lecciones cortas, paso a paso',
+        'Actividades que te dicen si acertaste',
+        'Tu avance, curso por curso',
+      ],
+    },
+    COMPANY: {
+      title: 'Tu capacitación, a tu ritmo',
+      text: 'Tus cursos, evaluaciones y certificados en un solo lugar.',
+      inside: [
+        'Cursos por secciones, para avanzar cuando puedas',
+        'Evaluaciones con resultado al terminar',
+        'Certificados que cualquiera puede comprobar',
+      ],
+    },
     KINDER: {
       title: 'Aprender jugando',
       text: 'Juegos con dibujos y voz para los más pequeños, y todo lo que su docente necesita para acompañarlos.',
@@ -145,6 +164,44 @@ export const texts = {
       ],
     },
   },
+  sitePreview: {
+    menu: ['Inicio', 'Mis cursos', 'Mis notas'],
+    hello: 'Hola, Lucía',
+    course: 'Matemática',
+    button: 'Continuar',
+    second: 'Próximos 7 días',
+    detail: 'Entrega de Comunicación, el viernes.',
+  },
+  setup: {
+    title: 'Crea tu sitio',
+    later: 'Dejarlo para después',
+    stepOf: (n: number, total: number) => `Paso ${String(n)} de ${String(total)}`,
+    steps: {
+      level: ['¿Para quién es?', 'De esto depende cómo ven el sitio tus alumnos.', 'Tipo'],
+      logo: [
+        'Sube tu logo',
+        'Es opcional. Si lo subes, tomamos de él los colores del sitio.',
+        'Logo',
+      ],
+      color: ['Elige el color', 'Aparece en botones, enlaces y el menú.', 'Color'],
+      style: ['Elige el diseño', 'Los tres funcionan igual; cambia cómo se ven.', 'Diseño'],
+      welcome: ['Da la bienvenida', 'Es lo primero que leen al llegar a tu sitio.', 'Bienvenida'],
+    } satisfies Record<string, [question: string, detail: string, short: string]>,
+    noLogoColors: 'No encontramos colores en tu logo. Elige uno tú.',
+    withLogo: 'Con logo',
+    withoutLogo: 'Sin logo',
+    withoutLogoNext: 'Seguir sin logo',
+    next: 'Seguir',
+    back: 'Atrás',
+    finish: 'Crear mi sitio',
+    preview: 'Así se verá',
+    readyTitle: 'Tu sitio está listo',
+    readyDetail:
+      'Puedes cambiar todo cuando quieras, en Apariencia. Lo que sigue es sumar a tu gente.',
+    addTeachers: 'Agregar docentes',
+    addStudents: 'Agregar alumnos',
+    enter: 'Entrar a mi sitio',
+  },
   entrance: {
     heading: 'Entrada',
     detail: 'Lo que ve cualquiera que abre la dirección de tu institución, antes de ingresar.',
@@ -161,22 +218,31 @@ export const texts = {
   appearance: {
     title: 'Apariencia',
     detail:
-      'El nivel decide cómo ven la plataforma los alumnos. El color aparece en botones, enlaces y el menú de todas las personas.',
-    level: 'Nivel',
+      'El tipo de institución decide cómo ven la plataforma los alumnos. El color aparece en botones, enlaces y el menú de todas las personas.',
+    wizard: 'Armar el sitio paso a paso',
+    level: 'Tipo de institución',
     levelHint: 'Un curso puede usar otro: se elige en sus ajustes.',
     levels: {
-      KINDER: 'Letras y botones grandes, colores alegres.',
-      SCHOOL: 'Colorido y ordenado.',
-      HIGHER: 'Sobrio, con más contenido a la vista.',
+      KINDER: 'Para los más pequeños, de 3 a 5 años: dibujos, voz y botones grandes.',
+      PRIMARY: 'Para niños de 6 a 11 años: letra grande, formas redondas y colores alegres.',
+      COMPANY: 'Para equipos y adultos: neutro, directo y compacto.',
+      SCHOOL: 'Para adolescentes, o para un colegio con varios grados: colorido y ordenado.',
+      HIGHER:
+        'Para jóvenes y adultos que estudian una carrera: sobrio, con más contenido a la vista.',
     },
+    style: 'Diseño',
+    styles: {
+      COVER: ['Cuaderno', 'El menú es un cuaderno forrado con tu color.'],
+      CLEAN: ['Claro', 'Fondo blanco, y tu color solo donde importa.'],
+      FORMAL: ['Formal', 'Menú oscuro y esquinas rectas.'],
+    } satisfies Record<SiteStyle, [name: string, detail: string]>,
     color: 'Color principal',
+    fromLogo: 'Colores de tu logo',
     suggested: 'O elige uno de estos',
     use: 'Usar el color',
     adjusted:
       'Con este color algunos textos no se leerían bien. Usamos un tono parecido donde hace falta, como muestra la vista previa.',
     schemes: { light: 'Colores claros', dark: 'Colores oscuros' },
-    sampleLink: 'Así se ve un enlace',
-    sampleButton: 'Así un botón',
     save: 'Guardar apariencia',
     logo: 'Logo',
     logoAlt: 'Logo actual',

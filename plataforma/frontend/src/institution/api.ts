@@ -1,5 +1,5 @@
 import { request } from '../http';
-import type { Level } from '../theme/palette';
+import type { Level, SiteStyle } from '../theme/palette';
 import type { PhoneSetup } from '../ui/SecondStep';
 
 export type Role = 'STUDENT' | 'TEACHER' | 'COORDINATOR';
@@ -8,6 +8,9 @@ export interface Institution {
   name: string;
   brand_color: string;
   level: Level;
+  style?: SiteStyle;
+  /** Su administrador todavía no pasó por «Crea tu sitio». */
+  needs_setup?: boolean;
   logo: string | null;
   /** Su entrada: sin escribir nada, se ve lo de su nivel. */
   login_title?: string | null;

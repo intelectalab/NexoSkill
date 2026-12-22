@@ -15,13 +15,15 @@ final class InstitutionController
         // Sin filtro por institución: la base solo muestra la de esta petición.
         $institution = DB::table('tenants')
             ->join('tenant_settings', 'tenant_settings.tenant_id', '=', 'tenants.id')
-            ->sole(['tenants.name', 'tenant_settings.brand_color', 'tenant_settings.logo_file_id', 'tenant_settings.level',
+            ->sole(['tenants.name', 'tenant_settings.brand_color', 'tenant_settings.logo_file_id', 'tenant_settings.level', 'tenant_settings.style', 'tenant_settings.setup_at',
                 'tenant_settings.login_title', 'tenant_settings.login_text', 'tenant_settings.login_photo_id']);
 
         return new JsonResponse(['data' => [
             'name' => $institution->name,
             'brand_color' => $institution->brand_color,
             'level' => $institution->level,
+            'style' => $institution->style,
+            'needs_setup' => $institution->setup_at === null,
             'logo' => AppearanceController::logoUrl($institution->logo_file_id),
             'login_title' => $institution->login_title,
             'login_text' => $institution->login_text,

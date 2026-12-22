@@ -18,7 +18,6 @@ const landing = (more: Partial<Landing> = {}): Landing => ({
   title: 'Bienvenidos',
   subtitle: null,
   notice: null,
-  color: '#b0124a',
   features_title: null,
   features: [],
   contact_email: null,

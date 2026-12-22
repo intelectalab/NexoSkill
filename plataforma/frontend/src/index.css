@@ -9,7 +9,10 @@
   color-scheme: light dark;
 }
 
-@custom-variant higher (&:where([data-level='HIGHER'], [data-level='HIGHER'] *));
+@custom-variant higher (&:where([data-level='HIGHER'] *, [data-level='COMPANY'] *));
+/* Los diseños sin cuaderno: ni etiqueta ni lomo */
+@custom-variant flat (&:where([data-style='CLEAN'] *, [data-style='FORMAL'] *));
+@custom-variant clean (&:where([data-style='CLEAN'] *));
 
 @theme {
   --font-sans: 'Lexend Variable', system-ui, sans-serif;
@@ -51,17 +54,19 @@
   --color-label-ink: #17234f;
 
   /* Antes de conocer la institución: el color de NexoSkill */
-  --color-brand: light-dark(#1b57ad, #658ec8);
+  --color-brand: light-dark(#33415c, #848d9d);
   --color-on-brand: light-dark(#ffffff, #17234f);
-  --color-brand-ink: light-dark(#1b57ad, #88a8d4);
+  --color-brand-ink: light-dark(#33415c, #a1a8b4);
   /* Su forro: el menú lateral, el ingreso y los cuadernos */
-  --color-side: #1b57ad;
+  --color-side: #33415c;
   --color-side-ink: #ffffff;
-  --color-side-muted: #dfe7f4;
+  --color-side-muted: #e2e4e8;
+  --color-side-active: var(--color-page);
+  --color-side-active-ink: var(--color-ink);
 }
 
 /*
- * Los niveles. Solo cambian valores: ningún componente pregunta en cuál está. El de colegio es el de
+ * Los niveles. Solo cambian valores: casi ningún componente pregunta en cuál está. El de colegio es el de
  * arriba. Vale para la página entera (theme/level.ts) o para una parte, como la vista previa.
  */
 @layer theme {
@@ -85,6 +90,27 @@
     --radius-lg: 1rem;
     --radius-xl: 1.25rem;
     --radius-2xl: 2rem;
+  }
+
+  [data-level='PRIMARY'] {
+    --font-sans: 'Lexend Variable', system-ui, sans-serif;
+    --font-display: 'Baloo 2 Variable', system-ui, sans-serif;
+    --spacing: 0.26rem;
+    --text-lg: 1.2rem;
+    --text-xl: 1.35rem;
+    --text-2xl: 1.65rem;
+    --text-3xl: 2rem;
+    --text-4xl: 2.45rem;
+    --radius-lg: 0.75rem;
+    --radius-xl: 0.875rem;
+    --radius-2xl: 1.25rem;
+    --radius-button: 9999px;
+    --color-page: light-dark(#eefaf5, #0f2430);
+    --color-surface: light-dark(#ffffff, #17303e);
+    --color-soft: light-dark(#fff1cc, #204052);
+    --color-ink: light-dark(#1c2b4a, #f1f8fb);
+    --color-muted: light-dark(#4b5975, #b7cbd5);
+    --color-line: light-dark(#b9dfd0, #3f6376);
   }
 
   [data-level='SCHOOL'] {
@@ -111,6 +137,10 @@
   [data-level='HIGHER'] {
     --font-sans: 'Lexend Variable', system-ui, sans-serif;
     --font-display: 'Besley Variable', Georgia, serif;
+    --spacing: 0.25rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.5rem;
     --color-page: light-dark(#f5f7fa, #121826);
     --color-surface: light-dark(#ffffff, #1b2334);
     --color-soft: light-dark(#e8ecf3, #273148);
@@ -123,6 +153,41 @@
     --radius-xl: 0.375rem;
     --radius-2xl: 0.5rem;
     --radius-button: 0.375rem;
+  }
+
+  [data-level='COMPANY'] {
+    --font-sans: 'Lexend Variable', system-ui, sans-serif;
+    --font-display: 'Lexend Variable', system-ui, sans-serif;
+    --spacing: 0.25rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.4rem;
+    --text-3xl: 1.6rem;
+    --text-4xl: 1.75rem;
+    --radius-lg: 0.25rem;
+    --radius-xl: 0.375rem;
+    --radius-2xl: 0.5rem;
+    --radius-button: 0.375rem;
+    --color-page: light-dark(#f7f7f8, #15181c);
+    --color-surface: light-dark(#ffffff, #1e2227);
+    --color-soft: light-dark(#ececef, #2a2f36);
+    --color-ink: light-dark(#1f2328, #f0f2f4);
+    --color-muted: light-dark(#57606a, #b6bdc6);
+    --color-line: light-dark(#d3d6db, #484f58);
+  }
+
+  /* Los diseños también eligen letra y esquinas. Los niños conservan las suyas. */
+  [data-style='CLEAN']:not([data-level='KINDER'], [data-level='PRIMARY']) {
+    --font-display: 'Lexend Variable', system-ui, sans-serif;
+    --radius-xl: 0.75rem;
+    --radius-2xl: 1rem;
+    --radius-button: 0.75rem;
+  }
+
+  [data-style='FORMAL']:not([data-level='KINDER'], [data-level='PRIMARY']) {
+    --radius-xl: 0.25rem;
+    --radius-2xl: 0.375rem;
+    --radius-button: 0.25rem;
   }
 }
 

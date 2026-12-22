@@ -1,28 +1,35 @@
-/** La etiqueta de un cuaderno: blanca, con su recuadro. Va siempre sobre un forro. */
+/**
+ * La etiqueta de un cuaderno: blanca, con su recuadro. Va siempre sobre un forro.
+ * Con `own` es la de la institución, y en los diseños sin cuaderno queda solo su nombre.
+ */
 export function NameTag({
   title,
   detail,
   logo,
   onLogoError,
   large = false,
+  own = false,
 }: {
   title: string;
   detail?: string | undefined;
   logo?: string | null | undefined;
   onLogoError?: () => void;
   large?: boolean;
+  own?: boolean;
 }) {
   return (
-    <span className="bg-label text-label-ink block rounded-md p-1">
+    <span
+      className={`bg-label text-label-ink block rounded-md p-1 ${own ? 'flat:text-side-ink flat:bg-transparent flat:p-0' : ''}`}
+    >
       <span
-        className={`border-label-ink grid justify-items-start rounded-sm border-2 ${large ? 'gap-3 px-5 py-4' : 'gap-2 px-3 py-2'}`}
+        className={`border-label-ink grid justify-items-start rounded-sm border-2 ${large ? 'gap-3 px-5 py-4' : 'gap-2 px-3 py-2'} ${own ? 'flat:border-0 flat:p-0' : ''}`}
       >
         {logo && (
           <img
             src={logo}
             alt=""
             onError={onLogoError}
-            className={`max-w-full object-contain ${large ? 'max-h-20' : 'max-h-12'}`}
+            className={`max-w-full object-contain ${large ? 'max-h-20' : 'max-h-12'} ${own ? 'flat:bg-label flat:rounded-md flat:p-1' : ''}`}
           />
         )}
         <span

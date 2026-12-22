@@ -9,7 +9,6 @@ export const texts = {
   signIn: 'Iniciar sesión',
   menu: 'Secciones',
   more: 'Conoce más',
-  subject: 'Matemática',
   finder: {
     title: 'Iniciar sesión',
     label: 'Nombre o dirección de tu institución',

@@ -1,11 +1,10 @@
-import { Mail, Phone } from 'lucide-react';
-import { type CSSProperties, useState } from 'react';
+import { ChevronRight, Mail, Phone } from 'lucide-react';
+import { useState } from 'react';
 
 import { hrefOf } from '../router';
-import { brandColors, brandVariables } from '../theme/brand';
 import { levelNames } from '../theme/levelNames';
-import { NameTag } from '../ui/NameTag';
 import type { Door, Landing } from './api';
+import { DoorMark } from './DoorMark';
 import { Finder } from './Finder';
 import { texts } from './texts';
 
@@ -24,10 +23,7 @@ export function LandingView({ landing }: { landing: Landing }) {
   const signIn = () => setFinding(true);
   const contact = email ?? phone;
   return (
-    <div
-      className="bg-page text-ink @container min-h-full"
-      style={brandVariables(landing.color) as CSSProperties}
-    >
+    <div className="bg-page text-ink @container min-h-full">
       {notice && (
         <p className="bg-surface px-4 py-3 text-center font-semibold text-balance">{notice}</p>
       )}
@@ -53,9 +49,11 @@ export function LandingView({ landing }: { landing: Landing }) {
       </header>
 
       <div className="bg-side text-side-ink">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 pt-8 pb-14 @3xl:px-8 @4xl:grid-cols-[3fr_2fr] @4xl:pt-12 @4xl:pb-20">
+        <div
+          className={`mx-auto grid max-w-6xl items-center gap-10 px-5 pt-8 pb-14 @3xl:px-8 @4xl:pt-14 @4xl:pb-20 ${landing.image === null ? '' : '@4xl:grid-cols-[3fr_2fr]'}`}
+        >
           <div className="grid gap-6">
-            <h1 className="max-w-[16ch] text-4xl leading-[1.04] font-bold text-balance break-words @2xl:text-6xl">
+            <h1 className="max-w-[22ch] text-4xl leading-[1.1] font-bold text-balance break-words @2xl:text-5xl">
               {title}
             </h1>
             {subtitle && <p className="max-w-[48ch] text-lg @2xl:text-xl">{subtitle}</p>}
@@ -77,9 +75,7 @@ export function LandingView({ landing }: { landing: Landing }) {
               )}
             </div>
           </div>
-          {landing.image === null ? (
-            <Pile />
-          ) : (
+          {landing.image !== null && (
             <img
               src={hrefOf(landing.image)}
               alt=""
@@ -89,7 +85,7 @@ export function LandingView({ landing }: { landing: Landing }) {
         </div>
       </div>
 
-      <div className="paper-grid border-line border-b">
+      <div className="border-line border-b">
         <div className="mx-auto max-w-6xl px-5 py-12 @3xl:px-8">
           <Doors doors={landing.institutions} onFind={signIn} />
         </div>
@@ -149,37 +145,16 @@ export function LandingView({ landing }: { landing: Landing }) {
   );
 }
 
-/** Tres cuadernos forrados, uno sobre otro. Solo adornan. */
-function Pile() {
-  const looks = [
-    'bg-world-4 -rotate-8 translate-x-0',
-    'bg-world-3 rotate-2 translate-x-1/3',
-    'bg-world-1 rotate-9 translate-x-[58%]',
-  ];
-  return (
-    <div aria-hidden="true" className="relative hidden h-80 @4xl:block">
-      {looks.map((look, i) => (
-        <span
-          key={look}
-          className={`spine absolute inset-y-4 left-0 w-3/5 rounded-l-md rounded-r-2xl pt-8 pr-4 pl-7 ${look}`}
-        >
-          {i === looks.length - 1 && <NameTag title={texts.subject} />}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 function Doors({ doors, onFind }: { doors: Door[]; onFind: () => void }) {
   return (
     <section className="grid gap-5">
       <h2 className="text-3xl font-bold">{texts.enter}</h2>
       {doors.length === 0 && <p className="text-muted">{texts.empty}</p>}
       {doors.length > 0 && (
-        <ul className="grid grid-cols-2 gap-4 @2xl:grid-cols-3 @2xl:gap-6 @4xl:grid-cols-4">
+        <ul className="grid gap-3 @2xl:grid-cols-2 @4xl:grid-cols-3">
           {doors.slice(0, FEW).map((door) => (
             <li key={door.url} className="grid">
-              <Notebook key={door.logo} door={door} />
+              <DoorCard door={door} />
             </li>
           ))}
         </ul>
@@ -195,21 +170,19 @@ function Doors({ doors, onFind }: { doors: Door[]; onFind: () => void }) {
   );
 }
 
-/** Cada institución es un cuaderno con su forro y su etiqueta. Al señalarlo, se levanta. */
-function Notebook({ door }: { door: Door }) {
-  const [failed, setFailed] = useState(false);
+/** Cada institución, con su logo. Sus colores se ven al entrar: aquí todas pesan lo mismo. */
+function DoorCard({ door }: { door: Door }) {
   return (
     <a
       href={door.url}
-      className="spine flex min-h-52 flex-col justify-start rounded-l-md rounded-r-2xl pt-8 pr-3 pb-5 pl-6 no-underline transition-transform hover:-translate-y-1 @2xl:min-h-72 @2xl:pt-10 @2xl:pr-5 @2xl:pl-8"
-      style={{ backgroundColor: brandColors(door.brand_color).side }}
+      className="border-line bg-surface hover:border-brand-ink flex h-full min-h-24 items-center gap-4 rounded-2xl border p-4 no-underline"
     >
-      <NameTag
-        title={door.name}
-        detail={levelNames[door.level]}
-        logo={failed ? null : door.logo}
-        onLogoError={() => setFailed(true)}
-      />
+      <DoorMark door={door} />
+      <span className="grid min-w-0 flex-1">
+        <span className="font-semibold break-words">{door.name}</span>
+        <span className="text-muted text-sm">{levelNames[door.level]}</span>
+      </span>
+      <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
     </a>
   );
 }

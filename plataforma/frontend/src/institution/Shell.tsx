@@ -28,8 +28,8 @@ function Nav({ items, current, onGo }: { items: MenuItem[]; current: string; onG
                 }}
                 className={`flex min-h-12 items-center gap-3 px-4 font-semibold no-underline ${
                   active
-                    ? 'bg-page text-ink rounded-l-xl'
-                    : 'text-side-muted hover:text-side-ink rounded-l-xl hover:bg-black/15'
+                    ? 'bg-side-active text-side-active-ink rounded-l-xl flat:mr-4 flat:rounded-xl'
+                    : 'text-side-muted hover:text-side-ink rounded-l-xl hover:bg-black/15 clean:hover:bg-soft flat:mr-4 flat:rounded-xl'
                 }`}
               >
                 <Icon aria-hidden="true" className="size-5 shrink-0" />
@@ -72,7 +72,7 @@ export function Shell({
 
   const brand = (
     <div className="flex-1 pr-3 pb-6">
-      <NameTag title={institution.name} logo={institution.logo} />
+      <NameTag title={institution.name} logo={institution.logo} own />
     </div>
   );
 
@@ -85,7 +85,7 @@ export function Shell({
         {t.skip}
       </a>
 
-      <aside className="bg-side spine sticky top-0 hidden h-dvh overflow-y-auto py-5 pl-6 lg:block">
+      <aside className="bg-side spine flat:shadow-none clean:border-line clean:border-r sticky top-0 hidden h-dvh overflow-y-auto py-5 pl-6 lg:block">
         {brand}
         <Nav items={items} current={current} onGo={() => undefined} />
       </aside>
@@ -97,7 +97,7 @@ export function Shell({
           event.preventDefault();
           setOpen(false);
         }}
-        className="bg-side m-0 h-dvh max-h-none spine w-[min(20rem,85vw)] py-4 pl-6 backdrop:bg-black/60"
+        className="bg-side spine flat:shadow-none m-0 h-dvh max-h-none w-[min(20rem,85vw)] py-4 pl-6 backdrop:bg-black/60"
       >
         <div className="flex items-start justify-between gap-2">
           {brand}

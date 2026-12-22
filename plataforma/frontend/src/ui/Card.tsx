@@ -24,7 +24,7 @@ export function Card({
 }) {
   return (
     <main className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-1">
-      <div className="bg-side text-side-ink relative grid overflow-hidden py-6 pr-6 pl-9 sm:py-8 lg:p-14 lg:pl-20">
+      <div className="bg-side text-side-ink clean:border-line clean:max-lg:border-b clean:lg:border-r relative grid overflow-hidden py-6 pr-6 pl-9 sm:py-8 lg:p-14 lg:pl-20">
         {owner.photo && (
           <>
             <img src={owner.photo} alt="" className="absolute inset-0 size-full object-cover" />
@@ -32,12 +32,12 @@ export function Card({
             <span className="bg-side/88 absolute inset-0" />
           </>
         )}
-        <span aria-hidden="true" className="spine absolute inset-0" />
+        <span aria-hidden="true" className="spine flat:hidden absolute inset-0" />
         <div
           className={`relative grid w-full gap-6 lg:gap-10 ${welcome ? 'max-w-xl content-between' : 'max-w-sm content-center lg:mx-auto'}`}
         >
           <div className="max-w-sm">
-            <NameTag title={owner.name} logo={owner.logo} large />
+            <NameTag title={owner.name} logo={owner.logo} large own />
           </div>
           {welcome && (
             <>

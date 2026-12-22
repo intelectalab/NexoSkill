@@ -12,9 +12,12 @@ import { mainDomain, placeFor } from './place';
 import { PlatformApp } from './platform/PlatformApp';
 import { setBase } from './router';
 import { StatusPage } from './status/StatusPage';
+import { applyNeutral } from './theme/brand';
 import { applyScheme } from './theme/scheme';
 
 applyScheme();
+// Hasta saber de qué institución es la página, y siempre en el sitio principal
+applyNeutral();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Falta #root en index.html');

@@ -1,13 +1,13 @@
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
-import { brandColors } from '../theme/brand';
 import { levelNames } from '../theme/levelNames';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { addressFor } from './address';
 import type { Door } from './api';
+import { DoorMark } from './DoorMark';
 import { findDoors } from './search';
 import { texts } from './texts';
 
@@ -50,11 +50,7 @@ export function Finder({ doors, onClose }: { doors: Door[]; onClose: () => void 
                   href={door.url}
                   className="hover:bg-soft flex min-h-14 items-center gap-3 px-3 py-2 no-underline"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="spine h-10 w-8 shrink-0 rounded-l-sm rounded-r-md"
-                    style={{ backgroundColor: brandColors(door.brand_color).side }}
-                  />
+                  <DoorMark door={door} />
                   <span className="grid flex-1">
                     <span className="font-semibold break-words">{door.name}</span>
                     <span className="text-muted text-sm">{levelNames[door.level]}</span>

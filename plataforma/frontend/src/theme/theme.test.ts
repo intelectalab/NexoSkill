@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { SUGGESTED } from '../institution/Appearance';
-import { brandColors, brandVariables, wasAdjusted } from './brand';
+import { SUGGESTED } from '../institution/pickers';
+import { brandColors, brandVariables, formalSide, wasAdjusted } from './brand';
 import { adjust, contrast } from './contrast';
 import { type Level, levels, palette, textPairs } from './palette';
 
@@ -59,6 +59,10 @@ describe.each(BRANDS)('con el color %s', (color) => {
       }
     },
   );
+
+  it('y también sobre el tono sobrio del diseño formal', () => {
+    expect(contrast('#ffffff', formalSide(color))).toBeGreaterThanOrEqual(10);
+  });
 
   it('el menú se lee sobre su forro', () => {
     const muted = brandVariables(color)['--color-side-muted'] ?? '';

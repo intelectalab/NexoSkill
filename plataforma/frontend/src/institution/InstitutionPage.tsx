@@ -7,8 +7,8 @@ import { FacesPage } from '../kids/FacesPage';
 import { KidsHome } from '../kids/KidsHome';
 import { texts as kidsTexts } from '../kids/texts';
 import { landingUrl } from '../place';
-import { currentPath, hrefOf, usePath } from '../router';
-import { applyBrand } from '../theme/brand';
+import { currentPath, hrefOf, navigate, usePath } from '../router';
+import { applyBrand, applyNeutral } from '../theme/brand';
 import { applyLevel } from '../theme/level';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -18,6 +18,7 @@ import { ChooseWithKey, ChooseWithLink } from './ChoosePassword';
 import { Forgot } from './Forgot';
 import { Home } from './Home';
 import { PhoneCode } from './PhoneCode';
+import { Setup } from './Setup';
 import { SignIn } from './SignIn';
 import { texts } from './texts';
 
@@ -61,7 +62,8 @@ export function InstitutionPage() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [view, setView] = useState<View>({ kind: 'sign-in' });
   const [attempt, setAttempt] = useState(0);
-  const code = codeIn(usePath());
+  const path = usePath();
+  const code = codeIn(path);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -74,7 +76,6 @@ export function InstitutionPage() {
       const room = link === null && !me ? await classroom() : null;
       if (controller.signal.aborted) return;
       document.title = institution.name;
-      applyBrand(institution.brand_color);
       if (link !== null) setView({ kind: 'link', link });
       else if (me) setView({ kind: 'home', me });
       else if (room) {
@@ -90,13 +91,22 @@ export function InstitutionPage() {
     return () => controller.abort();
   }, [attempt]);
 
-  const level = state.kind === 'ready' ? state.institution.level : null;
+  const look = state.kind === 'ready' ? state.institution : null;
   // La pantalla de los niños se ve así aunque la institución tenga también colegio
   const child = view.kind === 'faces' || (view.kind === 'home' && view.me.child === true);
   const staff = view.kind === 'home' && view.me.role !== 'STUDENT';
+  const setup =
+    state.kind === 'ready' &&
+    view.kind === 'home' &&
+    view.me.role === 'COORDINATOR' &&
+    (state.institution.needs_setup === true || path === '/crear-sitio');
   useLayoutEffect(() => {
-    if (level !== null) applyLevel(child ? 'KINDER' : level, staff);
-  }, [level, staff, child]);
+    if (look === null) return;
+    // «Crea tu sitio» va en neutro: los colores de la institución se ven solo en la muestra
+    if (setup) return applyNeutral();
+    applyBrand(look.brand_color, look.style);
+    applyLevel(child ? 'KINDER' : look.level, staff);
+  }, [look, setup, staff, child]);
 
   // El enlace ya se usó o no sirve: que no quede en la dirección ni en el historial.
   const go = useCallback((next: View) => {
@@ -162,17 +172,28 @@ export function InstitutionPage() {
 
   switch (view.kind) {
     case 'home':
+      if (setup)
+        return (
+          <Setup
+            institution={institution}
+            onSaved={(changes) =>
+              setState({ kind: 'ready', institution: { ...institution, ...changes } })
+            }
+            onClose={() => {
+              if (currentPath() === '/crear-sitio') navigate('/', { replace: true });
+              setState({ kind: 'ready', institution: { ...institution, needs_setup: false } });
+            }}
+          />
+        );
       if (view.me.child) return <KidsHome me={view.me} onLeave={leaveChild} />;
       return (
         <Home
           institution={institution}
           me={view.me}
           onLeave={toSignIn}
-          onLogo={(logo) => setState({ kind: 'ready', institution: { ...institution, logo } })}
-          onLook={(look) => {
-            if (look.brand_color) applyBrand(look.brand_color);
-            setState({ kind: 'ready', institution: { ...institution, ...look } });
-          }}
+          onLook={(changes) =>
+            setState({ kind: 'ready', institution: { ...institution, ...changes } })
+          }
         />
       );
     case 'link':

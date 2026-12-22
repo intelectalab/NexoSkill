@@ -43,12 +43,10 @@ final readonly class LandingController
 
     public function update(Request $request): JsonResponse
     {
-        $request->merge(['color' => mb_strtolower($request->string('color')->value())]);
         $clean = $request->validate([
             'title' => ['required', 'string', 'max:90'],
             'subtitle' => ['nullable', 'string', 'max:300'],
             'notice' => ['nullable', 'string', 'max:200'],
-            'color' => ['required', 'regex:/^#[0-9a-f]{6}$/D'],
             'features_title' => ['nullable', 'string', 'max:90'],
             'features' => ['present', 'list', 'max:'.Landing::MAX_FEATURES],
             'features.*.title' => ['required', 'string', 'max:60'],
@@ -60,7 +58,6 @@ final readonly class LandingController
             'title.max' => 'El título admite hasta 90 letras.',
             'subtitle.*' => 'Admite hasta 300 letras.',
             'notice.*' => 'Admite hasta 200 letras.',
-            'color.*' => 'Elige un color.',
             'features_title.*' => 'Admite hasta 90 letras.',
             'features.*.title.required' => 'Escribe el título de este bloque o quítalo.',
             'features.*.title.*' => 'Admite hasta 60 letras.',

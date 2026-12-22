@@ -6,6 +6,7 @@ namespace App\Modules\Tenancy\Http;
 
 use App\Modules\Files\Application\Contracts\ImageStore;
 use App\Shared\Tenancy\Level;
+use App\Shared\Tenancy\SiteStyle;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,22 +14,26 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-/** El administrador de la institución elige su color y su nivel. La interfaz ajusta el color para que se lea en cada tema. */
+/** El administrador de la institución elige su color, su nivel y su diseño. La interfaz ajusta el color para que se lea en cada tema. */
 final class AppearanceController
 {
     public function __invoke(Request $request, TenantContext $context): JsonResponse
     {
         $request->merge(['brand_color' => mb_strtolower($request->string('brand_color')->value())]);
         $request->validate(
-            ['brand_color' => ['required', 'regex:/^#[0-9a-f]{6}$/D'], 'level' => ['sometimes', 'required', Rule::enum(Level::class)]],
-            ['brand_color.*' => 'Elige un color.', 'level.*' => 'Elige un nivel.'],
+            [
+                'brand_color' => ['required', 'regex:/^#[0-9a-f]{6}$/D'],
+                'level' => ['sometimes', 'required', Rule::enum(Level::class)],
+                'style' => ['sometimes', 'required', Rule::enum(SiteStyle::class)],
+            ],
+            ['brand_color.*' => 'Elige un color.', 'level.*' => 'Elige un tipo de institución.', 'style.*' => 'Elige un diseño.'],
         );
         /** @var array<string, string> $wanted */
-        $wanted = $request->only(['brand_color', 'level']);
+        $wanted = $request->only(['brand_color', 'level', 'style']);
 
         $saved = DB::transaction(function () use ($wanted, $context, $request): array {
             // La base solo deja cambiar la fila de esta institución, y solo a su administrador.
-            $before = (array) DB::table('tenant_settings')->lockForUpdate()->sole(['brand_color', 'level']);
+            $before = (array) DB::table('tenant_settings')->lockForUpdate()->sole(['brand_color', 'level', 'style']);
             $changes = array_diff_assoc($wanted, $before);
 
             if ($changes !== []) {
@@ -44,6 +49,18 @@ final class AppearanceController
         });
 
         return new JsonResponse(['data' => $saved]);
+    }
+
+    /** Terminó «Crea tu sitio», o prefirió dejarlo para después. No se le vuelve a mostrar solo. */
+    public function finishSetup(Request $request, TenantContext $context): JsonResponse
+    {
+        DB::transaction(function () use ($request, $context): void {
+            if (DB::table('tenant_settings')->whereNull('setup_at')->update(['setup_at' => now()]) === 1) {
+                $this->audit($context, $request, 'institution.setup_finished', []);
+            }
+        });
+
+        return new JsonResponse(['data' => ['needs_setup' => false]]);
     }
 
     public function logo(Request $request, ImageStore $images, TenantContext $context): JsonResponse

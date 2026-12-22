@@ -19,7 +19,6 @@ export interface LandingContent {
   title: string;
   subtitle: string | null;
   notice: string | null;
-  color: string;
   features_title: string | null;
   features: Feature[];
   contact_email: string | null;

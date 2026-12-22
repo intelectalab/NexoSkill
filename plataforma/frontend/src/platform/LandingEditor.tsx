@@ -46,7 +46,6 @@ const contentOf = (landing: Landing): LandingContent => ({
   title: landing.title,
   subtitle: landing.subtitle,
   notice: landing.notice,
-  color: landing.color,
   features_title: landing.features_title,
   features: landing.features,
   contact_email: landing.contact_email,
@@ -108,14 +107,6 @@ function Form({
             maxLength={200}
             onChange={(e) => set({ notice: e.target.value })}
             error={form.fields.notice}
-          />
-          <Field
-            label={t.color}
-            type="color"
-            value={draft.color}
-            onChange={(e) => set({ color: e.target.value })}
-            error={form.fields.color}
-            className="max-w-24 px-1!"
           />
 
           <fieldset className="border-line grid gap-5 border-t pt-5">

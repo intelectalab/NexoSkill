@@ -41,3 +41,29 @@ it('el administrador elige el nivel sin tocar el color, y repetirlo no deja otra
     $this->school->call('GET', '/institution')->assertJsonPath('data.level', 'KINDER')->assertJsonPath('data.brand_color', '#0e7882');
     expect($this->school->audit($this->school->tenant))->toHaveCount(2);
 });
+
+it('elige entre todos los tipos de institución y los tres diseños', function (): void {
+    $this->school->asAdmin();
+    foreach (['KINDER', 'PRIMARY', 'SCHOOL', 'HIGHER', 'COMPANY'] as $level) {
+        $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'level' => $level])->assertOk()->assertJsonPath('data.level', $level);
+    }
+    foreach (['CLEAN', 'FORMAL', 'COVER'] as $style) {
+        $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'style' => $style])->assertOk();
+        $this->school->call('GET', '/institution')->assertJsonPath('data.style', $style)->assertJsonPath('data.level', 'COMPANY');
+    }
+    $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'style' => 'OTRO'])->assertJsonValidationErrorFor('style');
+});
+
+it('«Crea tu sitio» se muestra una sola vez, y solo lo cierra el administrador', function (): void {
+    $other = new School($this);
+    $this->school->call('GET', '/institution')->assertJsonPath('data.needs_setup', true);
+    $this->school->call('POST', '/institution/setup')->assertUnauthorized();
+    $this->school->asAdmin();
+    foreach ([1, 2] as $_) {
+        $this->school->call('POST', '/institution/setup')->assertOk();
+    }
+
+    $this->school->call('GET', '/institution')->assertJsonPath('data.needs_setup', false);
+    $other->call('GET', '/institution')->assertJsonPath('data.needs_setup', true);
+    expect($this->school->audit($this->school->tenant))->toBe(['institution.setup_finished']);
+});

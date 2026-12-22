@@ -20,7 +20,7 @@ final class LandingStore
         /** @var array<string, mixed> $saved */
         $saved = is_string($json) ? json_decode($json, true, 16, JSON_THROW_ON_ERROR) : [];
 
-        return [...Landing::DEFAULT, ...$saved];
+        return [...Landing::DEFAULT, ...array_intersect_key($saved, Landing::DEFAULT)];
     }
 
     /** @param array<string, mixed> $content */

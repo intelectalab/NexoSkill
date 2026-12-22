@@ -1,5 +1,4 @@
 import { hrefOf, navigate, usePath } from '../router';
-import { NameTag } from '../ui/NameTag';
 import { type Admin, api } from './api';
 import { texts } from './texts';
 
@@ -13,8 +12,8 @@ export function Header({ admin, onLeave }: { admin: Admin; onLeave: () => void }
   return (
     <header className="bg-side text-side-ink">
       <div className="mx-auto flex max-w-7xl flex-wrap items-end gap-x-3 gap-y-2 px-4 sm:gap-x-8 pt-3">
-        <div className="pb-3">
-          <NameTag title={texts.brand} />
+        <div className="self-center py-3">
+          <p className="font-display text-xl font-bold">{texts.brand}</p>
         </div>
         <nav
           aria-label={texts.menu}

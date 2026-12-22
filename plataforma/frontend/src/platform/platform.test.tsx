@@ -149,7 +149,6 @@ it('el administrador general cambia la portada y ve cómo queda', async () => {
     title: 'Antes',
     subtitle: null,
     notice: null,
-    color: '#b0124a',
     features_title: null,
     features: [{ title: 'Uno', text: null }],
     contact_email: null,
