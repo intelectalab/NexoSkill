@@ -1,0 +1,172 @@
+import { useState } from 'react';
+
+import { asApiError } from '../http';
+import { Button } from '../ui/Button';
+import { Confirm } from '../ui/Confirm';
+import { Field } from '../ui/Field';
+import { Notice } from '../ui/Notice';
+import { RichText } from '../ui/RichText';
+import { TextArea } from '../ui/TextArea';
+import { useLoad } from '../ui/useLoad';
+import { useSubmit } from '../ui/useSubmit';
+import { act, type GlossaryState, read, roomOf } from './api';
+import { card, PlainText, Quiet, Tag } from './common';
+import { texts } from './texts';
+
+const t = texts.glossary;
+
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+export function Glossary({ courseId, itemId }: { courseId: string; itemId: string }) {
+  const room = roomOf('glossary', courseId, itemId);
+  const [shown, error, setShown] = useLoad((signal) => read<GlossaryState>(room, signal), room);
+  const [query, setQuery] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<GlossaryState['entries'][number] | null>(null);
+  if (shown === null)
+    return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
+
+  const reload = async () => setShown(await read<GlossaryState>(room));
+  const found = shown.entries.filter((e) => plain(e.term).includes(plain(query.trim())));
+
+  return (
+    <div className="grid gap-5">
+      {shown.text && <RichText text={shown.text} />}
+      {shown.can_add &&
+        (adding ? (
+          <NewEntry
+            room={room}
+            review={shown.review && !shown.staff}
+            onDone={reload}
+            onClose={() => setAdding(false)}
+          />
+        ) : (
+          <Button className="justify-self-start" onClick={() => setAdding(true)}>
+            {t.add}
+          </Button>
+        ))}
+      {problem && <Notice>{problem}</Notice>}
+      {shown.entries.length === 0 ? (
+        <p className="text-muted text-lg">{t.empty}</p>
+      ) : (
+        <>
+          <Field
+            label={t.search}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {found.length === 0 && <p className="text-muted">{t.noResults}</p>}
+          <dl className="border-line bg-surface divide-line divide-y rounded-2xl border empty:hidden">
+            {found.map((e) => (
+              <div key={e.id} className="grid gap-1 px-5 py-4">
+                <dt className="flex flex-wrap items-center gap-2 text-xl font-bold break-words">
+                  {e.term}
+                  {e.pending && <Tag warn>{texts.pending}</Tag>}
+                </dt>
+                <dd className="grid gap-2">
+                  <PlainText text={e.meaning} />
+                  {e.author && !e.author.staff && (
+                    <p className="text-muted text-[15px]">
+                      {t.by(e.author.me ? 'ti' : e.author.name)}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-1 empty:hidden">
+                    {e.pending && shown.staff && (
+                      <Button
+                        onClick={() => {
+                          setProblem(null);
+                          act('POST', `${room}/${e.id}/approve`)
+                            .then(reload)
+                            .catch((x: unknown) => setProblem(asApiError(x).message));
+                        }}
+                      >
+                        {texts.approve}
+                      </Button>
+                    )}
+                    {e.can_delete && (
+                      <Quiet
+                        aria-label={`${texts.delete}: ${e.term}`}
+                        onClick={() => setRemoving(e)}
+                      >
+                        {texts.delete}
+                      </Quiet>
+                    )}
+                  </div>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+      {removing && (
+        <Confirm
+          title={t.deleteTitle(removing.term)}
+          detail={t.deleteDetail}
+          action={texts.delete}
+          onConfirm={async () => {
+            await act('DELETE', `${room}/${removing.id}`);
+            await reload();
+          }}
+          onClose={() => setRemoving(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function NewEntry({
+  room,
+  review,
+  onDone,
+  onClose,
+}: {
+  room: string;
+  review: boolean;
+  onDone: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [key] = useState(() => crypto.randomUUID());
+  const [term, setTerm] = useState('');
+  const [meaning, setMeaning] = useState('');
+  const form = useSubmit(async () => {
+    await act('POST', room, { key, term, meaning });
+    await onDone();
+    onClose();
+  });
+  return (
+    <form className={card} noValidate onSubmit={form.onSubmit}>
+      {form.message && <Notice>{form.message}</Notice>}
+      <Field
+        label={t.term}
+        value={term}
+        maxLength={120}
+        autoFocus
+        onChange={(e) => setTerm(e.target.value)}
+        error={form.fields.term}
+      />
+      <TextArea
+        label={t.meaning}
+        rows={3}
+        maxLength={2000}
+        value={meaning}
+        onChange={(e) => setMeaning(e.target.value)}
+        error={form.fields.meaning}
+      />
+      {review && <p className="text-muted">{texts.reviewNote}</p>}
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" disabled={form.busy}>
+          {texts.save}
+        </Button>
+        <Button look="plain" onClick={onClose}>
+          {texts.cancel}
+        </Button>
+      </div>
+    </form>
+  );
+}

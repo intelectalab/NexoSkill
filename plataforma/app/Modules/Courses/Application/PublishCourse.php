@@ -6,6 +6,7 @@ namespace App\Modules\Courses\Application;
 
 use App\Modules\Assessment\Application\Contracts\GradedItems;
 use App\Modules\Courses\Domain\ItemType;
+use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -17,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class PublishCourse
 {
-    public function __construct(private CourseDraft $draft, private TenantContext $context, private GradedItems $graded) {}
+    public function __construct(private CourseDraft $draft, private TenantContext $context, private GradedItems $graded, private SharedItems $shared) {}
 
     /** @return int el número de la versión */
     public function __invoke(string $courseId): int
@@ -26,10 +27,11 @@ final readonly class PublishCourse
             // Dos publicaciones a la vez darían el mismo número: la segunda espera a la primera
             $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['tenant_id', 'title', 'summary', 'sequential']);
             $draft = $this->draft->show($courseId);
+            $shared = $this->shared->publish($courseId, self::shared($draft['sections']));
             $files = [];
             $problems = [];
 
-            $sections = array_map(function (array $section) use (&$files, &$problems): array {
+            $sections = array_map(function (array $section) use (&$files, &$problems, $shared): array {
                 $items = [];
                 foreach ($section['items'] as $item) {
                     foreach (array_filter([$item['file'], ...$item['files']]) as $file) {
@@ -40,7 +42,7 @@ final readonly class PublishCourse
                         }
                         $files[] = ['item_id' => $item['id'], 'file_id' => $file['id']];
                     }
-                    $items[] = self::itemForStudents($item);
+                    $items[] = self::itemForStudents($item, $shared[$item['id']] ?? []);
                 }
 
                 return ['id' => $section['id'], 'title' => $section['title'], 'items' => $items];
@@ -80,12 +82,29 @@ final readonly class PublishCourse
     }
 
     /**
+     * @param  array<array-key, array<string, mixed>>  $sections
+     * @return array<string, array{type: string, title: string, settings: array<string, mixed>}>
+     */
+    private static function shared(array $sections): array
+    {
+        $found = [];
+        foreach (array_merge([], ...array_column($sections, 'items')) as $item) {
+            if (ItemType::from($item['type'])->isShared()) {
+                $found[$item['id']] = ['type' => $item['type'], 'title' => $item['title'], 'settings' => $item['shared'] ?? []];
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * Lo que el alumno puede llegar a ver. Lo oculto no entra: así no aparece ni en la respuesta.
      *
      * @param  array<string, mixed>  $item
+     * @param  array<string, mixed>  $shared  lo que publica Participation, si es suyo
      * @return array<string, mixed>
      */
-    private static function itemForStudents(array $item): array
+    private static function itemForStudents(array $item, array $shared): array
     {
         /** @var array{visible: bool, required: bool, completion: string, opens_at: string|null, closes_at: string|null, after: string|null} $rule */
         $rule = $item['rule'];
@@ -110,6 +129,7 @@ final readonly class PublishCourse
                 ItemType::Book => ['pages' => $item['pages']],
                 // Solo cuáles: su contenido lo entrega el motor, sin la respuesta
                 ItemType::Quiz, ItemType::Task => GradedItemSnapshot::of($item['graded'] ?? []),
+                ItemType::Forum, ItemType::Wall, ItemType::Choice, ItemType::Survey, ItemType::Glossary, ItemType::Video, ItemType::Live => $shared,
                 ItemType::Activity => ['question_ids' => array_column($item['questions'], 'id')],
             },
         ];

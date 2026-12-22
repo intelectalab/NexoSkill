@@ -1,0 +1,178 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Participation\Application;
+
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Participation\Application\Contracts\SharedItems;
+use App\Modules\Questions\Application\Contracts\QuestionCatalog;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use stdClass;
+
+/**
+ * El borrador se guarda en course_activities.settings_json. Al publicar pasa a la foto, y las reglas que
+ * cumple la base (quién agrega, qué espera revisión, qué opciones hay) quedan iguales a ella.
+ */
+final readonly class ItemSetup implements SharedItems
+{
+    public function __construct(private TenantContext $context, private CourseDirectory $courses, private QuestionCatalog $questions, private SettingsForm $form) {}
+
+    public function load(string $courseId, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $rows = DB::table('course_activities')->whereIn('id', $ids)->get(['id', 'type', 'settings_json']);
+        $classes = DB::table('class_sessions')->whereIn('activity_id', $ids)->get()->keyBy('activity_id');
+        $waiting = DB::table('wall_posts')->whereIn('activity_id', $ids)->where('status', 'PENDING')->select('activity_id')
+            ->unionAll(DB::table('glossary_entries')->whereIn('activity_id', $ids)->where('status', 'PENDING')->select('activity_id'))
+            ->pluck('activity_id')->countBy();
+        $settings = $rows->mapWithKeys(fn (stdClass $r): array => [$r->id => (array) json_decode($r->settings_json, true, flags: JSON_THROW_ON_ERROR)]);
+        $usable = $this->questions->usable($courseId, array_values($settings->flatMap(fn (array $s): array => self::questionIds($s))->unique()->all()));
+
+        return $rows->mapWithKeys(fn (stdClass $r): array => [$r->id => [
+            ...$settings[$r->id] ?? [],
+            ...($r->type === 'VIDEO' ? ['pauses' => array_map(fn (array $p): array => [...$p, 'question' => $usable[$p['question_id'] ?? ''] ?? null], $settings[$r->id]['pauses'] ?? [])] : []),
+            ...($classes->has($r->id) ? self::classSettings($classes[$r->id]) : []),
+            'waiting' => $waiting[$r->id] ?? 0,
+        ]])->all();
+    }
+
+    public function save(string $courseId, string $itemId, string $type, array $data): void
+    {
+        $row = DB::table('course_activities')->where('id', $itemId)->sole(['tenant_id', 'settings_json']);
+        /** @var array<string, mixed> $before */
+        $before = json_decode($row->settings_json, true, flags: JSON_THROW_ON_ERROR);
+        $settings = $this->form->read($type, $data, array_values(array_filter([$before, Rooms::contents($this->courses->published($courseId))[$itemId] ?? null])));
+
+        if ($type === 'LIVE') {
+            $class = $settings['class'];
+            unset($settings['class']);
+            DB::table('class_sessions')->upsert([...$class, 'tenant_id' => $row->tenant_id, 'course_id' => $courseId, 'activity_id' => $itemId],
+                ['tenant_id', 'activity_id'], ['starts_at', 'duration_minutes', 'provider', 'join_url', 'recording_url', 'status']);
+        }
+        if ($type === 'VIDEO') {
+            $ids = self::questionIds($settings);
+            $usable = $this->questions->usable($courseId, $ids);
+            foreach ($settings['pauses'] as $n => $pause) {
+                if ($pause['kind'] === 'QUESTION' && ! isset($usable[$pause['question_id']])) {
+                    throw ValidationException::withMessages(["shared.pauses.$n.question_id" => 'Esta pregunta ya no está disponible. Elige otra.']);
+                }
+                if ($pause['kind'] === 'QUESTION' && ! $this->questions->fitsInVideo($usable[$pause['question_id']]['kind'])) {
+                    throw ValidationException::withMessages(["shared.pauses.$n.question_id" => 'Los juegos y los casos por pasos no caben en un video. Elige otra pregunta.']);
+                }
+            }
+            $this->questions->bring($courseId, $ids);
+        }
+
+        DB::table('course_activities')->where('id', $itemId)->update(['settings_json' => json_encode((object) $settings, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+    }
+
+    public function hasWork(array $ids): bool
+    {
+        if ($ids === []) {
+            return false;
+        }
+        foreach (['forum_topics', 'wall_posts', 'glossary_entries', 'choice_votes', 'survey_participants'] as $table) {
+            if (DB::table($table)->whereIn('activity_id', $ids)->exists()) {
+                return true;
+            }
+        }
+
+        return DB::table('submissions as s')->join('submission_items as i', 'i.submission_id', '=', 's.id')->whereIn('s.course_item_id', $ids)->whereNotNull('i.answered_at')->exists()
+            || DB::table('class_session_joins as j')->join('class_sessions as c', 'c.id', '=', 'j.class_session_id')->whereIn('c.activity_id', $ids)->exists();
+    }
+
+    public function publish(string $courseId, array $items): array
+    {
+        $problems = $content = [];
+        $published = Rooms::contents($this->courses->published($courseId));
+
+        foreach ($items as $id => ['type' => $type, 'title' => $title, 'settings' => $settings]) {
+            unset($settings['waiting']);
+            $problem = match ($type) {
+                'CHOICE' => $this->syncOptions($courseId, $id, $settings['options']),
+                'SURVEY' => $this->changedSurvey($id, $published[$id] ?? null, $settings),
+                'VIDEO' => array_filter($settings['pauses'], fn (array $p): bool => $p['kind'] === 'QUESTION' && $p['question'] === null) === [] ? null
+                    : 'una de sus preguntas ya no está disponible. Quítala y elige otra.',
+                default => null,
+            };
+            if ($problem !== null) {
+                $problems[] = "«{$title}»: $problem";
+            }
+            if (in_array($type, ['FORUM', 'WALL', 'GLOSSARY', 'CHOICE'], true)) {
+                DB::table('activity_sharing')->upsert([
+                    'tenant_id' => $this->context->tenantId(), 'activity_id' => $id, 'course_id' => $courseId,
+                    'learners_can_add' => $settings['learners_add'] ?? true, 'learners_can_attach' => $settings['attach'] ?? true,
+                    'needs_review' => $settings['review'] ?? false, 'results' => $settings['results'] ?? 'AFTER',
+                ], ['tenant_id', 'activity_id'], ['learners_can_add', 'learners_can_attach', 'needs_review', 'results']);
+            }
+            $content[$id] = match ($type) {
+                // Ni la hora ni el enlace: se leen de la clase, y solo quien está en el curso
+                'LIVE' => ['text' => $settings['text']],
+                'VIDEO' => [...array_diff_key($settings, ['url' => true]), 'pauses' => array_map(fn (array $p): array => array_diff_key($p, ['question' => true]), $settings['pauses'])],
+                default => $settings,
+            };
+        }
+
+        if ($problems !== []) {
+            throw ValidationException::withMessages(['publish' => implode(' ', $problems)]);
+        }
+
+        return $content;
+    }
+
+    /** @param list<array{id: string, label: string, capacity: int|null}> $options */
+    private function syncOptions(string $courseId, string $itemId, array $options): ?string
+    {
+        $gone = DB::table('choice_options')->where('activity_id', $itemId)->whereNotIn('id', array_column($options, 'id'));
+        // Con la fila bloqueada nadie vota por ella mientras se decide
+        $voted = (clone $gone)->lockForUpdate()->get(['id', 'label'])->first(fn (stdClass $o): bool => DB::table('choice_votes')->where('option_id', $o->id)->exists());
+        if ($voted !== null) {
+            return "la opción «{$voted->label}» ya tiene votos, así que no se puede quitar. Vuelve a agregarla o crea otra elección.";
+        }
+        $gone->delete();
+        foreach ($options as $i => $o) {
+            DB::table('choice_options')->upsert(['id' => $o['id'], 'tenant_id' => $this->context->tenantId(), 'activity_id' => $itemId, 'course_id' => $courseId,
+                'position' => $i + 1, 'label' => $o['label'], 'capacity' => $o['capacity']], ['id'], ['position', 'label', 'capacity']);
+        }
+
+        return null;
+    }
+
+    /**
+     * Cambiar una pregunta que ya respondieron cambiaría lo que quisieron decir.
+     *
+     * @param  array<string, mixed>|null  $before
+     * @param  array<string, mixed>  $settings
+     */
+    private function changedSurvey(string $itemId, ?array $before, array $settings): ?string
+    {
+        // Los dos vienen de jsonb: se compara el contenido, sin mirar el orden de las claves
+        $same = $before === null || ($before['questions'] == $settings['questions'] && $before['anonymous'] === $settings['anonymous']);
+
+        return $same || ! DB::table('survey_participants')->where('activity_id', $itemId)->exists() ? null
+            : 'ya tiene respuestas, así que sus preguntas no se pueden cambiar. Déjalas como estaban y crea otra encuesta.';
+    }
+
+    /**
+     * @param  array<string, mixed>  $settings
+     * @return list<string>
+     */
+    private static function questionIds(array $settings): array
+    {
+        /** @var list<string> */
+        return array_values(array_unique(array_filter(array_column($settings['pauses'] ?? [], 'question_id'))));
+    }
+
+    /** @return array<string, mixed> */
+    private static function classSettings(stdClass $class): array
+    {
+        return ['url' => $class->join_url, 'starts_at' => Carbon::parse($class->starts_at)->toIso8601String(), 'minutes' => $class->duration_minutes,
+            'recording_url' => $class->recording_url, 'cancelled' => $class->status === 'CANCELLED'];
+    }
+}

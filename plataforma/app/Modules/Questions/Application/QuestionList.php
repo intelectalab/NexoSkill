@@ -7,6 +7,8 @@ namespace App\Modules\Questions\Application;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
+use App\Modules\Questions\Domain\Game;
+use App\Modules\Questions\Domain\KindCatalog;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
@@ -79,5 +81,10 @@ final readonly class QuestionList implements QuestionCatalog
         DB::table('course_bank_questions')->insertOrIgnore(array_map(fn (string $id): array => [
             'tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'question_id' => $id, 'added_by' => $this->person->id(),
         ], $general));
+    }
+
+    public function fitsInVideo(string $kind): bool
+    {
+        return ! KindCatalog::get($kind) instanceof Game;
     }
 }

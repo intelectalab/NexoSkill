@@ -21,4 +21,7 @@ interface QuestionCatalog
      * @param  list<string>  $ids
      */
     public function bring(string $courseId, array $ids): void;
+
+    /** Un juego o un caso por pasos necesita su propia pantalla: no cabe en la pausa de un video. */
+    public function fitsInVideo(string $kind): bool;
 }

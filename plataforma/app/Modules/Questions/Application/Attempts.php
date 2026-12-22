@@ -30,7 +30,7 @@ final readonly class Attempts
         return DB::table('submission_items as i')->join('question_versions as v', 'v.id', '=', 'i.question_version_id')
             ->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')
             ->where('i.submission_id', $attemptId)->orderBy('i.position')
-            ->get(['i.id', 'i.seed', 'i.max_points', 'i.points_obtained', 'i.draft_json', 'i.answered_at', 'v.kind', 'v.max_points as rubric', 'v.prompt_json',
+            ->get(['i.id', 'i.seed', 'i.max_points', 'i.points_obtained', 'i.draft_json', 'i.answered_at', 'v.question_id', 'v.kind', 'v.max_points as rubric', 'v.prompt_json',
                 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
     }
 
@@ -63,11 +63,12 @@ final readonly class Attempts
      * Las preguntas de un intento. Primero sus filas y después las respuestas.
      *
      * @param  list<stdClass>  $rows
+     * @param  int  $after  cuántas tiene ya
      */
-    public function add(string $attemptId, string $studentId, array $rows): void
+    public function add(string $attemptId, string $studentId, array $rows, int $after = 0): void
     {
         DB::table('submission_items')->insert(array_map(fn (stdClass $v, int $i): array => [
-            'id' => (string) Str::uuid7(), 'tenant_id' => $this->context->tenantId(), 'submission_id' => $attemptId, 'user_id' => $studentId, 'position' => $i + 1,
+            'id' => (string) Str::uuid7(), 'tenant_id' => $this->context->tenantId(), 'submission_id' => $attemptId, 'user_id' => $studentId, 'position' => $after + $i + 1,
             'question_version_id' => $v->version_id, 'seed' => random_int(1, PHP_INT_MAX), 'max_points' => $v->max_points,
         ], $rows, array_keys($rows)));
     }

@@ -1,6 +1,7 @@
 import type { FileInfo } from '../files';
 import type { QuizSettings, TaskSettings } from '../grades/api';
 import { request } from '../http';
+import type { AnySettings, SharedType } from '../participation/api';
 import type { ActivityState } from '../questions/api';
 import type { Picked } from '../questions/QuestionPicker';
 
@@ -14,7 +15,8 @@ export type ItemType =
   | 'BOOK'
   | 'ACTIVITY'
   | 'QUIZ'
-  | 'TASK';
+  | 'TASK'
+  | SharedType;
 
 export interface Page {
   title: string;
@@ -24,7 +26,7 @@ export interface Page {
 export interface Rule {
   visible: boolean;
   required: boolean;
-  completion: 'VIEW' | 'MANUAL' | 'SUBMIT';
+  completion: 'VIEW' | 'MANUAL' | 'SUBMIT' | 'POST' | 'WATCH';
   opens_at: string | null;
   closes_at: string | null;
   after: string | null;
@@ -43,6 +45,8 @@ export interface DraftItem {
   questions: Picked[];
   /** Solo en cuestionarios y tareas. */
   graded?: QuizSettings | TaskSettings | null;
+  /** Solo en lo que lleva «Participar», los videos y las clases. */
+  shared?: (AnySettings & { waiting?: number }) | null;
   rule: Rule;
 }
 
@@ -87,6 +91,7 @@ export interface ItemInput {
   pages?: Page[];
   question_ids?: string[];
   graded?: QuizSettings | TaskSettings;
+  shared?: AnySettings;
   rule: Rule;
 }
 

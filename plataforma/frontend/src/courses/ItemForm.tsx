@@ -6,6 +6,8 @@ import { type FileInfo, files, scanned } from '../files';
 import type { QuizSettings, TaskSettings } from '../grades/api';
 import { emptyQuiz, emptyTask, QuizFields, TaskFields } from '../grades/ItemFields';
 import { asApiError } from '../http';
+import { type AnySettings, isShared } from '../participation/api';
+import { SharedFields, startShared, toSend } from '../participation/SharedFields';
 import { QuestionPicker } from '../questions/QuestionPicker';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
@@ -140,10 +142,16 @@ export function ItemForm({
   const [task, setTask] = useState<TaskSettings>(
     type === 'TASK' && item?.graded ? (item.graded as TaskSettings) : emptyTask,
   );
-  const [rule, setRule] = useState<Rule>(item?.rule ?? defaultRule);
+  const [shared, setShared] = useState<AnySettings | null>(() =>
+    isShared(type) ? startShared(type, item?.shared) : null,
+  );
+  const [rule, setRule] = useState<Rule>(
+    // No a todos les es posible asistir a una clase: contarla para el avance es decisión del docente
+    item?.rule ?? { ...defaultRule, required: type !== 'LIVE' },
+  );
   const counts = type !== 'LABEL';
   // Se da por terminado al entregar, no al abrirlo
-  const solved = type === 'ACTIVITY' || type === 'QUIZ' || type === 'TASK';
+  const solved = type === 'ACTIVITY' || type === 'QUIZ' || type === 'TASK' || isShared(type);
   const others = course.sections
     .flatMap((s) => s.items)
     .filter((i) => i.id !== item?.id && i.type !== 'LABEL');
@@ -156,6 +164,7 @@ export function ItemForm({
     if (type === 'QUIZ')
       input.graded = { ...quiz, minutes: quiz.minutes === '' ? null : quiz.minutes };
     if (type === 'TASK') input.graded = task;
+    if (isShared(type) && shared) input.shared = toSend(type, shared);
     if (type === 'FOLDER') input.file_ids = folder.map((f) => f.id);
     if (type === 'BOOK') input.pages = pages;
     if (type === 'ACTIVITY') input.question_ids = chosen.map((q) => q.id);
@@ -171,7 +180,7 @@ export function ItemForm({
     <Dialog
       title={item ? item.title : t.newTitle(texts.types[type][0])}
       onClose={onClose}
-      wide={type === 'ACTIVITY'}
+      wide={['ACTIVITY', 'VIDEO', 'SURVEY', 'CHOICE'].includes(type)}
     >
       <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
         {form.message && <Notice>{form.message}</Notice>}
@@ -307,6 +316,16 @@ export function ItemForm({
           <QuizFields courseId={course.id} value={quiz} onChange={setQuiz} errors={form.fields} />
         )}
         {type === 'TASK' && <TaskFields value={task} onChange={setTask} errors={form.fields} />}
+
+        {isShared(type) && shared && (
+          <SharedFields
+            type={type}
+            courseId={course.id}
+            value={shared}
+            onChange={setShared}
+            errors={form.fields}
+          />
+        )}
 
         <details
           className="border-line rounded-xl border p-4"

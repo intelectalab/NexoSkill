@@ -103,6 +103,7 @@ Práctica por tema en 5 niveles, segunda oportunidad con pista, errores por repa
 - **Tablas:** `student_learning_paths` `student_path_items` `skill_mastery` `error_notebook_entries` `daily_activity`
 
 ### S12 · Participar, video y clases en vivo
+**Hecho el 21/12/2026.** Las encuestas se diseñaron: las anónimas no guardan quién respondió qué y muestran resultados desde 3 respuestas. El video no lleva pausas que cambien de camino ni cuenta para la nota. La clase no cuenta para el avance salvo que el docente lo marque, y su asistencia dice quién entró, no cuánto se quedó.
 Foro, muro, elección, encuesta y glosario; video con preguntas; clase en vivo por enlace externo.
 - **Acepta:** solo participan los matriculados; un voto por persona aunque se repita la petición; la respuesta de una pausa del video no llega al navegador; quien no está matriculado no recibe el enlace de la clase.
 - **Tablas:** `forum_topics` `forum_posts` `forum_likes` `wall_posts` `wall_likes` `post_files` `choice_options` `choice_votes` `glossary_entries` `video_lessons` `video_checkpoints` `video_progress` `video_checkpoint_answers` `class_sessions` `class_session_joins`

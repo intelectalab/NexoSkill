@@ -17,6 +17,13 @@ enum ItemType: string
     case Activity = 'ACTIVITY';   // Preguntas del banco que se corrigen solas
     case Quiz = 'QUIZ';           // Evaluación con tiempo e intentos
     case Task = 'TASK';           // Entrega con archivos y plazo
+    case Forum = 'FORUM';
+    case Wall = 'WALL';
+    case Choice = 'CHOICE';       // Un voto por persona
+    case Survey = 'SURVEY';
+    case Glossary = 'GLOSSARY';
+    case Video = 'VIDEO';         // Con preguntas en sus pausas
+    case Live = 'LIVE';           // Clase por videollamada, en un enlace externo
 
     /** Un texto a la vista no se «completa»: no cuenta para el avance. */
     public function counts(): bool
@@ -24,13 +31,30 @@ enum ItemType: string
         return $this !== self::Text;
     }
 
-    /** Se completa resolviéndolo: ni abrirlo ni marcarlo alcanza. */
-    public function isSolved(): bool
+    /** Cómo se completa lo que hay que hacer: ni abrirlo ni marcarlo alcanza. Null si lo decide el docente. */
+    public function completion(): ?Completion
     {
-        return $this === self::Activity || $this->isGraded();
+        return match ($this) {
+            self::Activity, self::Quiz, self::Task, self::Choice, self::Survey, self::Live => Completion::Submit,
+            self::Forum, self::Wall, self::Glossary => Completion::Post,
+            self::Video => Completion::Watch,
+            default => null,
+        };
     }
 
-    /** Tiene peso en la nota del curso. Vive en course_activities, no en course_resources. */
+    /** Lo lleva el módulo Participation, con su propia pantalla. */
+    public function isShared(): bool
+    {
+        return in_array($this, [self::Forum, self::Wall, self::Choice, self::Survey, self::Glossary, self::Video, self::Live], true);
+    }
+
+    /** Vive en course_activities, no en course_resources. */
+    public function isActivity(): bool
+    {
+        return $this->isGraded() || $this->isShared();
+    }
+
+    /** Tiene peso en la nota del curso. */
     public function isGraded(): bool
     {
         return $this === self::Quiz || $this === self::Task;

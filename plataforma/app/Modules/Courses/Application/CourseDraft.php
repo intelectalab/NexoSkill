@@ -8,6 +8,7 @@ use App\Modules\Assessment\Application\Contracts\GradedItems;
 use App\Modules\Courses\Domain\Completion;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Files\Application\Contracts\FileCatalog;
+use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
@@ -23,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class CourseDraft
 {
-    public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded) {}
+    public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded, private SharedItems $shared) {}
 
     /** @return array<string, mixed> */
     public function show(string $courseId): array
@@ -69,10 +70,11 @@ final readonly class CourseDraft
         $after = DB::table('course_item_prerequisites as p')->join('course_item_rules as req', 'req.id', '=', 'p.required_rule_id')
             ->where('req.course_id', $courseId)->selectRaw('coalesce(req.resource_id, req.activity_id) as item_id, p.rule_id')->pluck('item_id', 'rule_id');
         $graded = $this->graded->load($courseId, array_values($rows->filter(fn (object $r): bool => ItemType::from($r->type)->isGraded())->pluck('id')->all()));
+        $shared = $this->shared->load($courseId, array_values($rows->filter(fn (object $r): bool => ItemType::from($r->type)->isShared())->pluck('id')->all()));
         $fileIds = array_values(array_filter([...$rows->map(fn (object $r): ?string => $r->file_id)->all(), ...DB::table('resource_files')->whereIn('resource_id', $ids)->pluck('file_id')->all()]));
         $described = $this->files->describe($fileIds);
 
-        return $rows->map(function (object $r) use ($folders, $pages, $after, $described, $chosen, $questions, $graded): array {
+        return $rows->map(function (object $r) use ($folders, $pages, $after, $described, $chosen, $questions, $graded, $shared): array {
             /** @var array{text?: string} $content */
             $content = json_decode((string) ($r->content_json ?? '{}'), true) ?: [];
 
@@ -88,6 +90,7 @@ final readonly class CourseDraft
                 'pages' => $pages->get($r->id)?->map(fn (object $p): array => ['title' => $p->title, 'body' => $p->body_text])->values()->all() ?? [],
                 'questions' => $chosen->get($r->id)?->map(fn (object $q): ?array => $questions[$q->question_id] ?? null)->filter()->values()->all() ?? [],
                 'graded' => $graded[$r->id] ?? null,
+                'shared' => $shared[$r->id] ?? null,
                 'rule' => [
                     'visible' => ! ($r->is_hidden ?? false),
                     'required' => (bool) ($r->is_required ?? true) && ItemType::from($r->type)->counts(),
@@ -191,15 +194,16 @@ final readonly class CourseDraft
         if ($isNew) {
             $new = ['id' => $itemId, 'tenant_id' => $tenant, 'course_id' => $courseId, 'type' => $type->value,
                 'position' => (int) DB::table('course_items')->where('section_id', $clean['section_id'])->max('position') + 1];
-            DB::table($type->isGraded() ? 'course_activities' : 'course_resources')->insert([...($type->isGraded() ? $place : $row), ...$new]);
+            DB::table($type->isActivity() ? 'course_activities' : 'course_resources')->insert([...($type->isActivity() ? $place : $row), ...$new]);
         } else {
-            DB::table($type->isGraded() ? 'course_activities' : 'course_resources')->where('id', $itemId)->update($type->isGraded() ? $place : $row);
+            DB::table($type->isActivity() ? 'course_activities' : 'course_resources')->where('id', $itemId)->update($type->isActivity() ? $place : $row);
         }
 
-        if ($type->isGraded()) {
+        if ($type->isActivity()) {
+            $key = $type->isGraded() ? 'graded' : 'shared';
             /** @var array<string, mixed> $settings */
-            $settings = is_array($data['graded'] ?? null) ? $data['graded'] : [];
-            $this->graded->save($courseId, $itemId, $type->value, $settings);
+            $settings = is_array($data[$key] ?? null) ? $data[$key] : [];
+            ($type->isGraded() ? $this->graded : $this->shared)->save($courseId, $itemId, $type->value, $settings);
             $this->saveRule($courseId, $itemId, $type, $clean['rule']);
             $this->touch($courseId);
 
@@ -239,14 +243,18 @@ final readonly class CourseDraft
     }
 
     /**
-     * Quita cuestionarios y tareas del borrador. La fila queda, porque la versión publicada los sigue usando.
-     * Lo que ya entregaron los alumnos no se pierde por quitar un elemento.
+     * Quita del borrador lo que vive en course_activities. La fila queda, porque la versión publicada los sigue usando.
+     * Lo que ya hicieron los alumnos no se pierde por quitar un elemento.
      *
      * @param  array<array-key, mixed>  $ids
      */
     private function takeOut(array $ids): void
     {
-        if ($this->graded->hasWork(array_values(array_filter($ids, is_string(...))))) {
+        $ids = array_values(array_filter($ids, is_string(...)));
+        if ($this->shared->hasWork($ids)) {
+            throw ValidationException::withMessages(['item' => 'Ya participaron alumnos, así que no se puede quitar. Edítalo y desmarca «Visible para los alumnos».']);
+        }
+        if ($this->graded->hasWork($ids)) {
             throw ValidationException::withMessages(['item' => 'Ya tiene entregas o notas de alumnos, así que no se puede quitar. Edítalo y desmarca «Visible para los alumnos».']);
         }
         DB::table('course_item_rules')->whereIn('activity_id', $ids)->delete();
@@ -256,7 +264,7 @@ final readonly class CourseDraft
     /** @param array{visible: bool, required: bool, completion: string, opens_at: string|null, closes_at: string|null, after: string|null} $rule */
     private function saveRule(string $courseId, string $itemId, ItemType $type, array $rule): void
     {
-        $owner = $type->isGraded() ? 'activity_id' : 'resource_id';
+        $owner = $type->isActivity() ? 'activity_id' : 'resource_id';
         $ruleId = DB::table('course_item_rules')->where($owner, $itemId)->value('id');
         $values = [
             'is_hidden' => ! $rule['visible'],
@@ -318,7 +326,7 @@ final readonly class CourseDraft
             'rule' => ['array'],
             'rule.visible' => ['boolean'],
             'rule.required' => ['boolean'],
-            'rule.completion' => $type?->isSolved() === true ? [] : [Rule::enum(Completion::class)->except([Completion::Submit])],
+            'rule.completion' => $type?->completion() !== null ? [] : [Rule::enum(Completion::class)->only([Completion::View, Completion::Manual])],
             'rule.opens_at' => ['nullable', 'date'],
             'rule.closes_at' => ['nullable', 'date', 'after:rule.opens_at'],
             'rule.after' => ['nullable', 'uuid', Rule::exists('course_items', 'id')->where('course_id', $courseId), ...($itemId === null ? [] : [Rule::notIn([$itemId])])],
@@ -373,7 +381,7 @@ final readonly class CourseDraft
             'rule' => [
                 'visible' => (bool) ($rule['visible'] ?? true),
                 'required' => (bool) ($rule['required'] ?? true),
-                'completion' => $type?->isSolved() === true ? Completion::Submit->value : (string) ($rule['completion'] ?? Completion::View->value),
+                'completion' => $type?->completion()->value ?? (string) ($rule['completion'] ?? Completion::View->value),
                 'opens_at' => isset($rule['opens_at']) ? (string) $rule['opens_at'] : null,
                 // Una tarea tiene su propio plazo, que puede aceptar entregas tardías
                 'closes_at' => isset($rule['closes_at']) && $type !== ItemType::Task ? (string) $rule['closes_at'] : null,

@@ -3,6 +3,8 @@ import { useState } from 'react';
 
 import { Quiz } from '../grades/Quiz';
 import { Task } from '../grades/Task';
+import { isShared } from '../participation/api';
+import { SharedView } from '../participation/SharedView';
 import { Activity } from '../questions/Activity';
 import { navigate } from '../router';
 import { Button } from '../ui/Button';
@@ -192,6 +194,8 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
         <Quiz courseId={courseId} itemId={itemId} />
       ) : item.type === 'TASK' ? (
         <Task courseId={courseId} itemId={itemId} />
+      ) : isShared(item.type) ? (
+        <SharedView type={item.type} title={item.title} courseId={courseId} itemId={itemId} />
       ) : item.content.activity ? (
         <Activity courseId={courseId} itemId={itemId} initial={item.content.activity} />
       ) : (
@@ -231,6 +235,13 @@ function Content({
     case 'ACTIVITY':
     case 'QUIZ':
     case 'TASK':
+    case 'FORUM':
+    case 'WALL':
+    case 'CHOICE':
+    case 'SURVEY':
+    case 'GLOSSARY':
+    case 'VIDEO':
+    case 'LIVE':
       return null;
     case 'TEXT':
     case 'LABEL':

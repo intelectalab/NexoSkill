@@ -29,6 +29,21 @@ interface ActivityRunner
     public function again(string $studentId, string $courseId, string $itemId, array $questionIds): array;
 
     /**
+     * Las preguntas de un video, por su identificador. Si el docente agregó una después, se suma al mismo intento.
+     *
+     * @param  list<string>  $questionIds
+     * @return array<string, array<string, mixed>>
+     */
+    public function gather(string $studentId, string $courseId, string $itemId, array $questionIds): array;
+
+    /**
+     * De un elemento, las preguntas que ese alumno ya cerró.
+     *
+     * @return list<string>
+     */
+    public function answered(string $studentId, string $itemId): array;
+
+    /**
      * Corrige una respuesta. Repetir la petición con la misma clave devuelve lo mismo y no gasta otro intento.
      *
      * @param  array<array-key, mixed>  $response

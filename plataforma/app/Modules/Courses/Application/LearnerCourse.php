@@ -87,7 +87,7 @@ final readonly class LearnerCourse implements CourseItems
         if ($item['type'] === ItemType::Activity->value) {
             $content = ['activity' => $this->runner->open($studentId, $courseId, $itemId, $content['question_ids'])];
         }
-        if (ItemType::from($item['type'])->isGraded()) {
+        if (ItemType::from($item['type'])->isActivity()) {
             // Tienen su propia pantalla, que entrega solo lo que toca en cada momento
             $content = [];
         }
@@ -159,7 +159,7 @@ final readonly class LearnerCourse implements CourseItems
         [, , $item] = $this->available($studentId, $courseId, $itemId);
 
         $type = ItemType::from($item['type']);
-        if (! $type->counts() || $type->isSolved()) {
+        if (! $type->counts() || $type->completion() !== null) {
             throw ValidationException::withMessages(['item' => 'Este elemento no se marca.']);
         }
 

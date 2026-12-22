@@ -7,6 +7,7 @@ import { CourseView, ItemView, MyCourses } from '../courses/Learn';
 import { CourseGrades, MyGradesList } from '../grades/MyGrades';
 import { ScalesPage } from '../grades/ScalesPage';
 import { OpenAnswers, TaskWork, ToGrade } from '../grades/ToGrade';
+import { StaffItem } from '../participation/SharedView';
 import { ErrorReview, Errors } from '../practice/Errors';
 import { MyPath } from '../practice/MyPath';
 import { Practice } from '../practice/Practice';
@@ -63,6 +64,7 @@ export function Home({
         return <MyCourses />;
       }
       if (courseId === 'escala' && me.role === 'COORDINATOR') return <ScalesPage />;
+      if (courseId && itemId) return <StaffItem key={itemId} courseId={courseId} itemId={itemId} />;
       return courseId ? (
         <CourseEditor key={courseId} id={courseId} />
       ) : (

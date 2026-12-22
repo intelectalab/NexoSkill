@@ -39,6 +39,32 @@ final readonly class RunActivity implements ActivityRunner
         });
     }
 
+    public function gather(string $studentId, string $courseId, string $itemId, array $questionIds): array
+    {
+        return $questionIds === [] ? [] : $this->asServer(function () use ($studentId, $courseId, $itemId, $questionIds): array {
+            $attempt = $this->last($studentId, $itemId) ?? $this->start($studentId, $courseId, $itemId, $questionIds, 1);
+            // Dos pestañas a la vez: la segunda espera y ya encuentra las nuevas
+            DB::table('submissions')->where('id', $attempt->id)->lockForUpdate()->value('id');
+            $items = $this->attempts->items($attempt->id);
+            $new = $this->versions(array_values(array_diff($questionIds, $items->pluck('question_id')->all())));
+            if ($new !== []) {
+                $this->attempts->add($attempt->id, $studentId, $new, $items->count());
+                DB::table('submissions')->where('id', $attempt->id)->update(['status' => 'IN_PROGRESS', 'end_reason' => null, 'finished_at' => null, 'points_obtained' => null, 'points_max' => null, 'grade_percent' => null]);
+                $items = $this->attempts->items($attempt->id);
+            }
+            $items = $items->whereIn('question_id', $questionIds)->values();
+
+            return array_combine($items->pluck('question_id')->all(), $this->attempts->questions($items, $studentId));
+        });
+    }
+
+    public function answered(string $studentId, string $itemId): array
+    {
+        /** @var list<string> */
+        return $this->asServer(fn (): array => DB::table('submissions as s')->join('submission_items as i', 'i.submission_id', '=', 's.id')->join('question_versions as v', 'v.id', '=', 'i.question_version_id')
+            ->where('s.user_id', $studentId)->where('s.course_item_id', $itemId)->whereNotNull('i.answered_at')->distinct()->pluck('v.question_id')->all());
+    }
+
     public function answer(string $studentId, string $itemId, string $questionItemId, string $key, array $response): array
     {
         return $this->asServer(function () use ($studentId, $itemId, $questionItemId, $key, $response): array {
@@ -130,9 +156,7 @@ final readonly class RunActivity implements ActivityRunner
     /** @param list<string> $questionIds */
     private function start(string $studentId, string $courseId, string $itemId, array $questionIds, int $number): stdClass
     {
-        $versions = DB::table('questions as q')->join('question_versions as v', 'v.id', '=', 'q.current_version_id')
-            ->whereIn('q.id', $questionIds)->get(['q.id', 'v.id as version_id', 'v.max_points'])->keyBy('id');
-        $chosen = array_values(array_filter(array_map(fn (string $id): ?stdClass => $versions->get($id), $questionIds)));
+        $chosen = $this->versions($questionIds);
         abort_if($chosen === [], 404);
 
         $id = (string) Str::uuid7();
@@ -146,6 +170,20 @@ final readonly class RunActivity implements ActivityRunner
         }
 
         return $this->last($studentId, $itemId) ?? abort(404);
+    }
+
+    /**
+     * La versión vigente de cada una, en ese orden.
+     *
+     * @param  list<string>  $questionIds
+     * @return list<stdClass>
+     */
+    private function versions(array $questionIds): array
+    {
+        $versions = DB::table('questions as q')->join('question_versions as v', 'v.id', '=', 'q.current_version_id')
+            ->whereIn('q.id', $questionIds)->get(['q.id', 'v.id as version_id', 'v.max_points'])->keyBy('id');
+
+        return array_values(array_filter(array_map(fn (string $id): ?stdClass => $versions->get($id), $questionIds)));
     }
 
     private function last(string $studentId, string $itemId): ?stdClass

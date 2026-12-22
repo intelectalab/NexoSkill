@@ -23,6 +23,8 @@ final class World
 
     private function build(): void
     {
+        // Los disparadores miran el rol, también cuando escribe la conexión de plataforma
+        $this->platform()->select("select set_config('app.user_role', 'SYSTEM', true)");
         $this->slug = 'inst-'.Str::lower(Str::random(10));
         $t = $this->id['tenant'] = (string) Str::uuid();
         DB::connection('pgsql_platform')->table('tenants')->insert(['id' => $t, 'name' => "Institución {$this->slug}", 'slug' => $this->slug]);
@@ -61,7 +63,7 @@ final class World
         $this->add('group_members', null, ['group_id' => $this->id['grupo'], 'user_id' => $this->id['ana']]);
         $this->add('course_groups', null, ['course_id' => $this->id['curso'], 'group_id' => $this->id['grupo']]);
 
-        foreach (['tarea' => 'TASK', 'cuestionario' => 'QUIZ', 'foro' => 'FORUM', 'muro' => 'WALL', 'eleccion' => 'CHOICE'] as $name => $type) {
+        foreach (['tarea' => 'TASK', 'cuestionario' => 'QUIZ', 'foro' => 'FORUM', 'muro' => 'WALL', 'eleccion' => 'CHOICE', 'encuesta' => 'SURVEY', 'glosario' => 'GLOSSARY', 'video' => 'VIDEO', 'clase' => 'LIVE'] as $name => $type) {
             $this->add('course_activities', $name, ['course_id' => $this->id['curso'], 'section_id' => $this->id['unidad'], 'type' => $type, 'title' => $name]);
         }
 
@@ -70,9 +72,19 @@ final class World
         $this->add('task_submissions', 'entrega', [...$inCourse, 'enrollment_id' => $this->id['matricula'], 'student_id' => $this->id['ana'], 'activity_id' => $this->id['tarea']]);
         $this->add('task_submission_files', null, ['task_submission_id' => $this->id['entrega'], 'file_id' => $this->id['archivo'], 'user_id' => $this->id['ana']]);
         $this->add('forum_topics', 'tema_foro', [...$inCourse, 'activity_id' => $this->id['foro'], 'author_id' => $this->id['ana'], 'body' => 'Hola']);
-        $this->add('wall_posts', null, [...$inCourse, 'activity_id' => $this->id['muro'], 'author_id' => $this->id['ana'], 'body' => 'Hola']);
+        $this->add('forum_posts', null, [...$inCourse, 'topic_id' => $this->id['tema_foro'], 'author_id' => $this->id['ana'], 'body' => 'Hola']);
+        $this->add('forum_likes', null, [...$inCourse, 'topic_id' => $this->id['tema_foro'], 'user_id' => $this->id['ana']]);
+        $this->add('post_files', null, [...$inCourse, 'topic_id' => $this->id['tema_foro'], 'file_id' => $this->id['archivo'], 'author_id' => $this->id['ana']]);
+        $this->add('glossary_entries', null, [...$inCourse, 'activity_id' => $this->id['glosario'], 'author_id' => $this->id['ana'], 'term' => 'Fracción', 'meaning' => 'x']);
+        $this->add('activity_sharing', null, [...$inCourse, 'activity_id' => $this->id['muro']]);
+        $this->add('survey_participants', null, [...$inCourse, 'activity_id' => $this->id['encuesta'], 'user_id' => $this->id['ana']]);
+        $this->add('survey_responses', null, [...$inCourse, 'activity_id' => $this->id['encuesta'], 'answers_json' => '{}']);
+        $this->add('video_progress', null, [...$inCourse, 'activity_id' => $this->id['video'], 'user_id' => $this->id['ana']]);
+        $this->add('wall_posts', 'publicacion', [...$inCourse, 'activity_id' => $this->id['muro'], 'author_id' => $this->id['ana'], 'body' => 'Hola']);
         $this->add('choice_options', 'opcion', [...$inCourse, 'activity_id' => $this->id['eleccion'], 'position' => 1, 'label' => 'Sí', 'capacity' => 1]);
-        $this->add('class_sessions', null, ['edition_id' => $this->id['seccion'], 'host_user_id' => $this->id['docente'], 'title' => 'Repaso', 'starts_at' => now(), 'duration_minutes' => 60, 'provider' => 'MEET', 'join_url' => 'https://meet.google.com/x']);
+        $this->add('wall_likes', null, [...$inCourse, 'post_id' => $this->id['publicacion'], 'author_id' => $this->id['ana']]);
+        $this->add('class_sessions', 'sala', [...$inCourse, 'activity_id' => $this->id['clase'], 'starts_at' => now(), 'duration_minutes' => 60, 'provider' => 'MEET', 'join_url' => 'https://meet.google.com/x']);
+        $this->add('class_session_joins', null, ['class_session_id' => $this->id['sala'], 'user_id' => $this->id['ana']]);
         $this->add('grade_groups', null, [...$inCourse, 'name' => 'Prácticas', 'weight' => 40]);
         $this->add('gradebook_overrides', null, [...$inCourse, 'activity_id' => $this->id['tarea'], 'student_id' => $this->id['ana'], 'percent' => 80, 'reason' => 'x', 'created_by' => $this->id['docente']]);
 

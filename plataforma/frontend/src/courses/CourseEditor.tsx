@@ -2,20 +2,28 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  BookA,
   BookOpen,
+  ChartColumn,
+  CirclePlay,
   ClipboardList,
+  Eye,
   EyeOff,
   FileText,
   Folder,
   Headphones,
+  LayoutGrid,
   Link2,
   ListChecks,
   Lock,
+  MessagesSquare,
   Pencil,
   Plus,
   Puzzle,
   Trash2,
   Type,
+  Video,
+  Vote,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -30,6 +38,7 @@ import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
 import { GradeBook } from '../grades/GradeBook';
 import { Weights } from '../grades/Weights';
+import { isShared } from '../participation/api';
 import { BankView } from '../questions/BankView';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
 import { ItemForm } from './ItemForm';
@@ -50,6 +59,13 @@ export const icons: Record<ItemType, LucideIcon> = {
   ACTIVITY: Puzzle,
   QUIZ: ListChecks,
   TASK: ClipboardList,
+  FORUM: MessagesSquare,
+  WALL: LayoutGrid,
+  CHOICE: Vote,
+  SURVEY: ChartColumn,
+  GLOSSARY: BookA,
+  VIDEO: CirclePlay,
+  LIVE: Video,
 };
 
 type Open =
@@ -235,6 +251,7 @@ export function CourseEditor({ id }: { id: string }) {
                         titles[item.rule.after] &&
                         t.after(titles[item.rule.after] ?? ''),
                     ].filter(Boolean);
+                    const waiting = item.shared?.waiting ?? 0;
                     return (
                       <li
                         key={item.id}
@@ -264,9 +281,21 @@ export function CourseEditor({ id }: { id: string }) {
                                 </span>
                               ))}
                             </p>
+                            {waiting > 0 && (
+                              <p className="text-warn font-semibold">{t.waiting(waiting)}</p>
+                            )}
                           </div>
                         </div>
-                        <div className="flex">
+                        <div className="flex flex-wrap">
+                          {isShared(item.type) &&
+                            item.type !== 'VIDEO' &&
+                            course.version !== null && (
+                              <IconButton
+                                label={`${t.see}: ${item.title}`}
+                                icon={Eye}
+                                onClick={() => navigate(`/cursos/${course.id}/${item.id}`)}
+                              />
+                            )}
                           <IconButton
                             label={`${texts.edit}: ${item.title}`}
                             icon={Pencil}
@@ -341,28 +370,35 @@ export function CourseEditor({ id }: { id: string }) {
       )}
       {open?.kind === 'pick' && (
         <Dialog title={t.addItemTitle} onClose={() => setOpen(null)}>
-          <ul className="grid gap-2">
-            {(Object.keys(texts.types) as ItemType[]).map((type) => {
-              const Icon = icons[type];
-              return (
-                <li key={type}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpen({ kind: 'item', section: open.section, type, item: null })
-                    }
-                    className="border-line hover:border-brand-ink flex min-h-14 w-full items-center gap-3 rounded-xl border-2 px-4 py-2 text-left"
-                  >
-                    <Icon aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
-                    <span>
-                      <span className="block font-semibold">{texts.types[type][0]}</span>
-                      <span className="text-muted block">{texts.types[type][1]}</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="grid gap-5">
+            {Object.entries(texts.families).map(([family, types]) => (
+              <section key={family} className="grid gap-2">
+                <h3 className="text-lg font-bold">{family}</h3>
+                <ul className="grid gap-2">
+                  {types.map((type) => {
+                    const Icon = icons[type];
+                    return (
+                      <li key={type}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpen({ kind: 'item', section: open.section, type, item: null })
+                          }
+                          className="border-line hover:border-brand-ink flex min-h-14 w-full items-center gap-3 rounded-xl border-2 px-4 py-2 text-left"
+                        >
+                          <Icon aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
+                          <span>
+                            <span className="block font-semibold">{texts.types[type][0]}</span>
+                            <span className="text-muted block">{texts.types[type][1]}</span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
           <Button look="plain" className="mt-4" onClick={() => setOpen(null)}>
             {texts.cancel}
           </Button>

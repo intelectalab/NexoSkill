@@ -67,7 +67,7 @@ it('ninguna tabla muestra filas de otra institución, ni con permiso de servidor
     });
 
     expect(DB::table('tenants')->pluck('id')->all())->toBe([$this->a->id['tenant']])
-        ->and($withData)->toBeGreaterThanOrEqual(40);
+        ->and($withData)->toBeGreaterThanOrEqual(50);
 });
 
 it('ninguna tabla deja cambiar ni borrar filas de otra institución', function (): void {
@@ -119,11 +119,15 @@ it('un alumno no se pone nota, no se matricula ni cambia de rol', function (): v
 
 it('quien no está en el curso no ve su foro, su muro ni el enlace de la clase', function (): void {
     enter($this->a, 'beto');
-    $seen = fn (): array => array_map(fn (string $t): int => DB::table($t)->count(), ['forum_topics', 'wall_posts', 'class_sessions']);
-    expect($seen())->toBe([0, 0, 0]);
+    $seen = fn (): array => array_map(fn (string $t): int => DB::table($t)->count(), ['forum_topics', 'forum_posts', 'forum_likes', 'post_files', 'wall_posts', 'wall_likes', 'glossary_entries', 'class_sessions']);
+    expect($seen())->toBe(array_fill(0, 8, 0));
 
     enter($this->a, 'ana');
-    expect($seen())->toBe([1, 1, 1]);
+    expect($seen())->toBe(array_fill(0, 8, 1));
+    // Ni ella ve lo que respondieron en la encuesta, ni las opciones que todavía son borrador
+    expect(DB::table('survey_responses')->count())->toBe(0)->and(DB::table('choice_options')->count())->toBe(0);
+    expectDenied(fn () => DB::table('video_progress')->update(['ended_at' => now()]));
+    expectDenied(fn () => DB::table('survey_participants')->delete());
 });
 
 it('un docente no lee contraseñas, no cambia roles ni toca una pregunta publicada', function (): void {

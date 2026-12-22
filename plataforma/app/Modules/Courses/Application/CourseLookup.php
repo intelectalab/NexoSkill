@@ -29,7 +29,8 @@ final readonly class CourseLookup implements CourseDirectory
     public function activitiesWith(string $questionId): array
     {
         $rows = DB::table('resource_questions as q')->join('course_items as i', 'i.id', '=', 'q.resource_id')->where('q.question_id', $questionId)->select(['i.title', 'i.course_id'])
-            ->union(DB::table('assessment_items as q')->join('course_items as i', 'i.id', '=', 'q.assessment_id')->where('q.question_id', $questionId)->select(['i.title', 'i.course_id']));
+            ->union(DB::table('assessment_items as q')->join('course_items as i', 'i.id', '=', 'q.assessment_id')->where('q.question_id', $questionId)->select(['i.title', 'i.course_id']))
+            ->union(DB::table('course_activities')->where('type', 'VIDEO')->whereNotNull('section_id')->whereRaw("settings_json->'pauses' @> ?::jsonb", [json_encode([['question_id' => $questionId]], JSON_THROW_ON_ERROR)])->select(['title', 'course_id']));
 
         return array_values(DB::query()->fromSub($rows, 'r')->join('courses as c', 'c.id', '=', 'r.course_id')->orderBy('c.title')->orderBy('r.title')
             ->get(['r.title', 'c.title as course'])->map(fn (object $r): string => "«{$r->title}» de «{$r->course}»")->all());

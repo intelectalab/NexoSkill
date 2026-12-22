@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias** (ya están los 40); **S10, cuestionarios, tareas y notas**, y **S11, Practicar y Mi ruta**.
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias** (ya están los 40); **S10, cuestionarios, tareas y notas**; **S11, Practicar y Mi ruta**, y **S12, participar, video y clases en vivo**.
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -141,6 +141,17 @@ Notas:
 - No se practican los juegos, lo que califica el docente, lo marcado *Solo para evaluar* ni lo que está en un cuestionario, aunque sea un borrador.
 - La práctica no cambia ninguna nota ni el avance del curso. La racha usa el día de la institución (`tenant_settings.timezone`).
 
+## Participar, video y clases en vivo
+- Foro, muro, elección, encuesta, glosario, video y clase son elementos del curso. Lo que el docente configura pasa por `SharedItems`; a quién se le abre cada uno lo decide `Rooms`. Quien no está matriculado recibe un 404.
+- Un voto entra solo por `app.choice_vote()`: bloquea el cupo y deja un voto por persona aunque la petición se repita.
+- En una encuesta anónima se guarda quién respondió por un lado y las respuestas por otro, sin nada que las una. El docente ve resultados desde 3 respuestas.
+- En el muro y el glosario, lo del alumno espera la revisión del docente, salvo que la apague. El estado lo pone la base.
+- Cada mensaje lleva una clave creada en el navegador: reintentar no lo publica dos veces. El límite es de 10 por minuto por persona.
+- Un video es de YouTube, Vimeo, Bunny o un archivo `.mp4` o `.webm` en otro sitio; aquí no se guarda ninguno. El reproductor carga cuando la persona toca el botón, y la pregunta va debajo: YouTube no permite poner nada encima.
+- Las preguntas del video salen del banco y se corrigen en el servidor, como las demás. No cuentan para la nota.
+- El enlace de una clase nunca viaja en los datos del curso: el servidor redirige al entrar, desde 10 minutos antes hasta 60 después. Cambiar la hora o el enlace vale al instante, sin publicar. Queda anotado quién entró, no cuánto se quedó.
+- Un elemento donde ya participaron se oculta, pero no se quita.
+
 ## Correos y tareas en segundo plano
 Un correo se anota en `outbox_events` dentro de la misma transacción que lo causa (`Outbox::add`) y sale después. Si falla, se reintenta hasta 8 veces.
 
@@ -163,4 +174,5 @@ docker compose restart horizon programador
 - `app/Modules/Questions`: bancos, tipos de pregunta, corrección, intentos y cuestionarios.
 - `app/Modules/Assessment`: tareas, notas, pesos y escalas.
 - `app/Modules/Practice`: práctica por niveles, errores por repasar y *Mi ruta*.
+- `app/Modules/Participation`: foro, muro, elección, encuesta, glosario, video y clases en vivo.
 - `docker/` y `compose.yaml`: el entorno de desarrollo. El de producción se hace en S14.
