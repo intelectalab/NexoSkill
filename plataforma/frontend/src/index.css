@@ -51,6 +51,8 @@
 
   /* La etiqueta de los forros */
   --color-label: #ffffff;
+  /* El amarillo de los dibujos del ingreso, igual en los dos temas */
+  --color-spark: #ffcb45;
   --color-label-ink: #17234f;
 
   /* Antes de conocer la institución: el color de NexoSkill */
@@ -254,6 +256,11 @@
     linear-gradient(var(--rule) 1px, transparent 1px),
     linear-gradient(90deg, var(--rule) 1px, transparent 1px);
   background-size: 1.5rem 1.5rem;
+}
+
+/* Un velo del color de la institución, para el ingreso del diseño claro */
+@utility bg-brand-tint {
+  background-color: color-mix(in oklab, var(--color-brand) 12%, var(--color-surface));
 }
 
 /* El lomo de un cuaderno forrado */

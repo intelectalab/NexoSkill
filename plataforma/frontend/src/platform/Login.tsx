@@ -1,3 +1,4 @@
+import { Mail } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 import { type ApiError, asApiError } from '../http';
@@ -5,6 +6,7 @@ import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { PasswordField } from '../ui/PasswordField';
 import { type PhoneSetup, SecondStep } from '../ui/SecondStep';
 import { secondStep } from '../ui/secondStepTexts';
 import { type Admin, api } from './api';
@@ -53,12 +55,14 @@ export function Login({ onEnter }: { onEnter: (admin: Admin) => void }) {
 
   return (
     <Card owner={{ name: texts.brand }} title={title}>
+      {step === 'password' && <p className="text-muted -mt-3 text-lg">{t.detail}</p>}
       {error && Object.keys(error.fields).length === 0 && <Notice>{error.message}</Notice>}
       <form onSubmit={(event) => void submit(event)} className="grid gap-5" noValidate>
         {step === 'password' ? (
           <>
             <Field
               label={t.email}
+              icon={Mail}
               type="email"
               autoComplete="username"
               value={email}
@@ -66,10 +70,8 @@ export function Login({ onEnter }: { onEnter: (admin: Admin) => void }) {
               error={error?.fields.email}
               autoFocus
             />
-            <Field
+            <PasswordField
               label={t.password}
-              type="password"
-              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               error={error?.fields.password}
@@ -79,7 +81,11 @@ export function Login({ onEnter }: { onEnter: (admin: Admin) => void }) {
           <SecondStep setup={setup} code={code} onChange={setCode} error={error?.fields.code} />
         )}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={busy || (step === 'code' && code.length !== 6)}>
+          <Button
+            type="submit"
+            disabled={busy || (step === 'code' && code.length !== 6)}
+            className={step === 'password' ? 'min-h-14 w-full text-lg' : ''}
+          >
             {step === 'password' ? t.submit : secondStep.enter}
           </Button>
           {step === 'code' && (

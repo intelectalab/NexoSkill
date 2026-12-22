@@ -84,7 +84,7 @@ docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh
 
 ## Niveles
 - La portada se edita en la administración, en *Portada*. Sin guardar nada, se ve la de `Platform/Domain/Landing.php`. Muestra las instituciones activas que tengan marcado *Mostrar en la portada*; las demás abren igual con su dirección.
-- *Iniciar sesión*, en la portada, busca la institución por su nombre o su dirección y abre la entrada de cada una. El mensaje y la foto de esa entrada los pone su administrador en *Apariencia*; sin escribir nada, se ve el texto de su nivel (`welcome` en `institution/texts.ts`).
+- *Iniciar sesión*, en la portada, busca la institución por su nombre o su dirección y abre la entrada de cada una. El mensaje y la foto de esa entrada los pone su administrador en *Apariencia*; sin escribir nada, se ve el texto de su nivel (`welcome` en `institution/texts.ts`). Sin foto, lleva el dibujo de su tipo (`ui/Scene.tsx`), en tonos del color de la institución.
 - Una institución abre por subdominio y por ruta. `InstitutionPath` traduce la segunda a la primera antes de las rutas; en la interfaz, todo enlace propio pasa por `hrefOf` (`frontend/src/router.ts`).
 - La portada y la administración general son neutras a propósito: su color es `NEUTRAL`, en `theme/palette.ts`, y no se elige.
 - La primera vez que entra el administrador de una institución ve *Crea tu sitio* (`institution/Setup.tsx`): tipo, logo, color, diseño y bienvenida. `tenant_settings.setup_at` dice si ya pasó por ahí; vuelve a abrirlo desde *Apariencia*. Los colores del logo se leen en el navegador (`theme/fromLogo.ts`).

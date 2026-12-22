@@ -7,6 +7,5 @@ export const welcomeFor = (institution: Institution) => {
   return {
     title: institution.login_title ?? usual.title,
     text: institution.login_text ?? usual.text,
-    inside: usual.inside,
   };
 };

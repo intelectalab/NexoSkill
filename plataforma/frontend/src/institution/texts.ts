@@ -16,13 +16,11 @@ export const texts = {
     error: ['No pudimos abrir la página', 'Revisa tu conexión y vuelve a intentar.'],
   },
   signIn: {
-    title: 'Ingresa',
+    title: 'Ingresa a tu cuenta',
     identifier: 'Correo o código',
     password: 'Contraseña',
     submit: 'Ingresar',
-    detail: (name: string) => `Con tu cuenta de ${name}.`,
-    show: 'Mostrar contraseña',
-    hide: 'Ocultar contraseña',
+    detail: 'Usa los datos que te dio tu institución.',
     noAccount: '¿Todavía no tienes cuenta? Pídela a tu institución.',
     other: 'Ir a otra institución',
     forgot: 'Olvidé mi contraseña',
@@ -121,47 +119,22 @@ export const texts = {
     PRIMARY: {
       title: 'Hoy toca aprender algo nuevo',
       text: 'Entra a tus cursos, juega con las actividades y gana estrellas.',
-      inside: [
-        'Lecciones cortas, paso a paso',
-        'Actividades que te dicen si acertaste',
-        'Tu avance, curso por curso',
-      ],
     },
     COMPANY: {
       title: 'Tu capacitación, a tu ritmo',
       text: 'Tus cursos, evaluaciones y certificados en un solo lugar.',
-      inside: [
-        'Cursos por secciones, para avanzar cuando puedas',
-        'Evaluaciones con resultado al terminar',
-        'Certificados que cualquiera puede comprobar',
-      ],
     },
     KINDER: {
       title: 'Aprender jugando',
       text: 'Juegos con dibujos y voz para los más pequeños, y todo lo que su docente necesita para acompañarlos.',
-      inside: [
-        'Juegos cortos, con dibujos y voz',
-        'Los niños entran tocando su dibujo',
-        'El avance de cada niño, siempre a la vista',
-      ],
     },
     SCHOOL: {
       title: 'Tus clases te esperan',
       text: 'Sigue tus cursos, resuelve actividades y mira cómo avanzas.',
-      inside: [
-        'Tus cursos y materiales en un solo lugar',
-        'Actividades que se corrigen al momento',
-        'Tus notas y tu avance, curso por curso',
-      ],
     },
     HIGHER: {
       title: 'Sigue con tus estudios',
       text: 'Tus cursos, evaluaciones y notas, desde donde estés.',
-      inside: [
-        'Materiales y clases en vivo de cada curso',
-        'Evaluaciones y tareas con su fecha de entrega',
-        'Certificados que cualquiera puede comprobar',
-      ],
     },
   },
   sitePreview: {
@@ -211,7 +184,7 @@ export const texts = {
     save: 'Guardar entrada',
     saved: 'Listo. Ya se ve en la entrada.',
     photo: 'Foto de fondo (opcional)',
-    photoHint: 'PNG, JPG o WebP, hasta 10 MB. Se ve debajo del color de la institución.',
+    photoHint: 'PNG, JPG o WebP, hasta 10 MB. Reemplaza al dibujo de la entrada.',
     photoAlt: 'Foto actual de la entrada',
     removePhoto: 'Quitar foto',
   },

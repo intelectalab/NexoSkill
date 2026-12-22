@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react';
 import { type InputHTMLAttributes, type ReactNode, useId } from 'react';
 
 export function Field({
@@ -5,6 +6,8 @@ export function Field({
   hint,
   error,
   suffix,
+  icon: Icon,
+  end,
   className = '',
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
@@ -12,6 +15,9 @@ export function Field({
   hint?: string | undefined;
   error?: string | undefined;
   suffix?: ReactNode;
+  /** Dentro del campo, al principio y al final. */
+  icon?: LucideIcon;
+  end?: ReactNode;
 }) {
   const id = useId();
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
@@ -21,13 +27,22 @@ export function Field({
         {label}
       </label>
       <div className="flex flex-wrap items-center gap-x-2">
-        <input
-          id={id}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={described || undefined}
-          className={`bg-surface min-h-12 min-w-0 flex-1 rounded-xl border px-4 ${error ? 'border-bad' : 'border-muted'} ${className}`}
-          {...props}
-        />
+        <div className="relative flex min-w-0 flex-1">
+          {Icon && (
+            <Icon
+              aria-hidden="true"
+              className="text-muted pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2"
+            />
+          )}
+          <input
+            id={id}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={described || undefined}
+            className={`bg-surface min-h-12 w-full min-w-0 rounded-xl border ${Icon ? 'pl-12' : 'pl-4'} ${end ? 'pr-12' : 'pr-4'} ${error ? 'border-bad' : 'border-muted'} ${className}`}
+            {...props}
+          />
+          {end && <span className="absolute inset-y-0 right-0 grid place-items-center">{end}</span>}
+        </div>
         {suffix}
       </div>
       {hint && (

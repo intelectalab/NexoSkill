@@ -140,7 +140,7 @@ it('si la sesión venció, vuelve al ingreso', async () => {
   };
   render(<PlatformApp />);
   await waitFor(() => {
-    expect(screen.getByRole('heading', { name: 'Ingresa' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Administración general' })).toBeInTheDocument();
   });
 });
 

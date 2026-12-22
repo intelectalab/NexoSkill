@@ -22,18 +22,18 @@ export function NameTag({
       className={`bg-label text-label-ink block rounded-md p-1 ${own ? 'flat:text-side-ink flat:bg-transparent flat:p-0' : ''}`}
     >
       <span
-        className={`border-label-ink grid justify-items-start rounded-sm border-2 ${large ? 'gap-3 px-5 py-4' : 'gap-2 px-3 py-2'} ${own ? 'flat:border-0 flat:p-0' : ''}`}
+        className={`border-label-ink grid justify-items-start rounded-sm border-2 ${large ? 'gap-2 px-4 py-2 sm:gap-3 sm:px-5 sm:py-4' : 'gap-2 px-3 py-2'} ${own ? 'flat:border-0 flat:p-0' : ''}`}
       >
         {logo && (
           <img
             src={logo}
             alt=""
             onError={onLogoError}
-            className={`max-w-full object-contain ${large ? 'max-h-20' : 'max-h-12'} ${own ? 'flat:bg-label flat:rounded-md flat:p-1' : ''}`}
+            className={`max-w-full object-contain ${large ? 'max-h-12 sm:max-h-20' : 'max-h-12'} ${own ? 'flat:bg-label flat:rounded-md flat:p-1' : ''}`}
           />
         )}
         <span
-          className={`font-display leading-tight font-bold break-words hyphens-auto ${large ? 'text-3xl' : 'text-lg'}`}
+          className={`font-display leading-tight font-bold break-words hyphens-auto ${large ? 'text-xl sm:text-3xl' : 'text-lg'}`}
         >
           {title}
         </span>

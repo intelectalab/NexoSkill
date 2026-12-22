@@ -6,7 +6,8 @@ export const texts = {
   retry: 'Volver a intentar',
   cancel: 'Cancelar',
   login: {
-    title: 'Ingresa',
+    title: 'Administración general',
+    detail: 'Solo para el equipo que administra las instituciones.',
     email: 'Correo',
     password: 'Contraseña',
     submit: 'Continuar',
