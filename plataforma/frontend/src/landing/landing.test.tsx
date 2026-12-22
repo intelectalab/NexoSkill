@@ -50,18 +50,18 @@ it('lleva a cada institución', async () => {
 
 it('con muchas instituciones se busca o se piden todas', async () => {
   serve(
-    landing({ institutions: Array.from({ length: 9 }, (_, i) => door(`Colegio ${String(i)}`)) }),
+    landing({ institutions: Array.from({ length: 12 }, (_, i) => door(`Colegio ${String(i)}`)) }),
   );
   render(<LandingPage />);
   const search = await screen.findByRole('searchbox');
-  expect(screen.getAllByRole('link', { name: /Colegio/ })).toHaveLength(6);
+  expect(screen.getAllByRole('link', { name: /Colegio/ })).toHaveLength(8);
   await userEvent.type(search, '8');
   expect(screen.getAllByRole('link', { name: /Colegio/ })).toHaveLength(1);
   await userEvent.type(search, 'x');
   expect(screen.getByRole('status')).toHaveTextContent('Ninguna institución coincide');
   await userEvent.clear(search);
-  await userEvent.click(screen.getByRole('button', { name: 'Ver las 9 instituciones' }));
-  expect(screen.getAllByRole('link', { name: /Colegio/ })).toHaveLength(9);
+  await userEvent.click(screen.getByRole('button', { name: 'Ver las 12 instituciones' }));
+  expect(screen.getAllByRole('link', { name: /Colegio/ })).toHaveLength(12);
 });
 
 it('busca sin tildes y en cualquier orden', () => {

@@ -30,7 +30,7 @@ export function SignIn({
   });
 
   return (
-    <Card color={institution.brand_color} eyebrow={institution.name} title={t.title}>
+    <Card owner={institution} title={t.title}>
       {form.message && <Notice>{form.message}</Notice>}
       <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
         <Field

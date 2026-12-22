@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, it } from 'vitest';
 
+import { brandVariables } from './brand';
 import { type Level, levels, palette } from './palette';
 
 const css = readFileSync('src/index.css', 'utf8');
@@ -20,6 +21,7 @@ const names: Record<string, keyof typeof palette.light> = {
   warn: 'warn',
   'warn-soft': 'warnSoft',
   lock: 'lock',
+  mark: 'mark',
 };
 
 it.each(Object.entries(names))('--color-%s es el mismo que se comprueba', (css_name, key) => {
@@ -43,8 +45,12 @@ it('y los de las portadas', () => {
   );
 });
 
-it('el menú lateral también', () => {
-  expect(css).toContain(`--color-side: ${palette.side.background};`);
-  expect(css).toContain(`--color-side-ink: ${palette.side.ink};`);
-  expect(css).toContain(`--color-side-muted: ${palette.side.muted};`);
+it('la etiqueta también', () => {
+  expect(css).toContain(`--color-label: ${palette.label.background};`);
+  expect(css).toContain(`--color-label-ink: ${palette.label.ink};`);
+});
+
+it('el color de NexoSkill es el que se calcula para cualquier institución', () => {
+  for (const [name, value] of Object.entries(brandVariables('#1b57ad')))
+    expect(css).toContain(`${name}: ${value};`);
 });

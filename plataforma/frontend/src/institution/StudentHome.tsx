@@ -16,6 +16,8 @@ const t = texts.studentHome;
 export function StudentHome({ name, about }: { name: string; about: string }) {
   const [courses, error] = useLoad((signal) => learn.list(signal), 'courses');
   const [map] = useLoad((signal) => practice.map(signal), 'map');
+  // Solo se resalta uno: con el que conviene empezar
+  const first = courses?.find((c) => c.next)?.id;
   return (
     <div className="grid gap-10">
       <header className="grid gap-2">
@@ -42,10 +44,11 @@ export function StudentHome({ name, about }: { name: string; about: string }) {
                       className="border-line bg-surface hover:border-brand-ink grid h-full content-start gap-2 rounded-2xl border-2 p-5 no-underline"
                     >
                       <Cover id={c.id} title={c.title} cover={c.cover} />
-                      <span className="text-muted break-words">{c.title}</span>
-                      <span className="flex items-start gap-2 text-xl font-bold break-words">
+                      <span className="flex items-start gap-2 text-lg font-bold break-words">
                         <span className="min-w-0 flex-1">
-                          {c.next ? c.next.title : c.progress === 100 ? t.finished : t.waiting}
+                          <span className={c.id === first ? 'marked' : ''}>
+                            {c.next ? c.next.title : c.progress === 100 ? t.finished : t.waiting}
+                          </span>
                         </span>
                         <ArrowRight
                           aria-hidden="true"

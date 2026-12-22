@@ -1,4 +1,4 @@
-import { adjust, contrast } from './contrast';
+import { adjust, contrast, mix } from './contrast';
 import { levels, palette } from './palette';
 
 export interface BrandColors {
@@ -20,8 +20,9 @@ function forScheme(color: string, backgrounds: string[], darkScheme: boolean): B
   let fill = adjust(color, backgrounds, SHAPE, darkScheme ? WHITE : BLACK);
   let onFill = contrast(fill, WHITE) >= contrast(fill, BLACK) ? WHITE : palette.light.ink;
   if (contrast(fill, onFill) < TEXT) {
-    fill = adjust(fill, [WHITE], TEXT, BLACK);
-    onFill = WHITE;
+    // De noche se aclara, y de día se oscurece: así no se acerca al fondo
+    onFill = darkScheme ? palette.light.ink : WHITE;
+    fill = adjust(fill, [onFill], TEXT, darkScheme ? WHITE : BLACK);
   }
   const text = adjust(color, backgrounds, TEXT, darkScheme ? WHITE : BLACK);
   return { fill, onFill, text };
@@ -33,7 +34,6 @@ export function brandColors(color: string): {
   dark: BrandColors;
   side: string;
 } {
-  const { side } = palette;
   // Contra los fondos de los tres niveles: un curso puede tener otro que su institución
   const backgrounds = (scheme: 'light' | 'dark') =>
     Object.values(levels).flatMap((level) => {
@@ -43,8 +43,8 @@ export function brandColors(color: string): {
   return {
     light: forScheme(color, backgrounds('light'), false),
     dark: forScheme(color, backgrounds('dark'), true),
-    // Marca del elemento elegido en el menú lateral oscuro
-    side: adjust(color, [side.background], SHAPE, WHITE),
+    // Su forro, igual en los dos temas: oscuro lo justo para llevar letra blanca
+    side: adjust(color, [WHITE], 6.5, BLACK),
   };
 }
 
@@ -65,7 +65,8 @@ export function brandVariables(color: string): Record<string, string> {
     '--color-brand': both(light.fill, dark.fill),
     '--color-on-brand': both(light.onFill, dark.onFill),
     '--color-brand-ink': both(light.text, dark.text),
-    '--color-brand-side': side,
+    '--color-side': side,
+    '--color-side-muted': mix(WHITE, side, 0.14),
   };
 }
 

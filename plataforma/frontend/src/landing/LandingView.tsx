@@ -1,32 +1,18 @@
-import { ArrowRight, Mail, Phone } from 'lucide-react';
+import { Mail, Phone } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
 
-import { draw, type Scene } from '../questions/board/draft';
-import { SceneView } from '../questions/board/SceneView';
 import { hrefOf } from '../router';
 import { brandColors, brandVariables } from '../theme/brand';
 import { levelNames } from '../theme/levelNames';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
+import { NameTag } from '../ui/NameTag';
 import type { Door, Landing } from './api';
 import { findDoors } from './search';
 import { texts } from './texts';
 
 /** Con más que estas aparece el buscador, y al inicio solo se ven las primeras. */
-const FEW = 6;
-
-/** Mientras el administrador no suba una imagen. */
-const scene: Scene = {
-  background: 'meadow',
-  image: null,
-  elements: [
-    draw('sun', 84, 17, 17),
-    draw('tree', 15, 58, 25),
-    draw('house', 77, 60, 29),
-    draw('backpack', 34, 78, 20),
-    draw('book', 56, 82, 20),
-  ],
-};
+const FEW = 8;
 
 /** El tamaño depende del sitio que tenga y no de la pantalla: así también sirve de vista previa. */
 export function LandingView({ landing }: { landing: Landing }) {
@@ -41,34 +27,30 @@ export function LandingView({ landing }: { landing: Landing }) {
           {notice}
         </p>
       )}
-      <div className="mx-auto grid max-w-6xl gap-14 px-5 py-6 @3xl:px-8">
-        <p className="text-brand-ink text-xl font-bold">{texts.brand}</p>
-
-        <section className="grid items-start gap-10 @4xl:grid-cols-[1.1fr_1fr] @4xl:gap-14">
-          <div className="grid gap-8">
-            <div className="grid gap-4">
-              <h1 className="text-4xl leading-[1.05] font-bold text-balance break-words @3xl:text-6xl">
-                {title}
-              </h1>
-              {subtitle && <p className="text-muted max-w-[46ch] text-lg">{subtitle}</p>}
-            </div>
-            <Doors doors={landing.institutions} />
+      <div className="paper-grid border-line border-b">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 pt-6 pb-14 @3xl:px-8 @4xl:gap-14">
+          <p className="font-display text-brand-ink text-xl font-bold">{texts.brand}</p>
+          <div className="grid gap-5">
+            <h1 className="max-w-[16ch] text-4xl leading-[1.04] font-bold text-balance break-words @2xl:text-6xl @4xl:text-7xl">
+              {title}
+            </h1>
+            {subtitle && <p className="text-muted max-w-[52ch] text-lg @2xl:text-xl">{subtitle}</p>}
           </div>
-          {landing.image === null ? (
-            <div aria-hidden="true" className="overflow-hidden rounded-2xl">
-              <SceneView scene={scene} />
-            </div>
-          ) : (
-            <img
-              src={hrefOf(landing.image)}
-              alt=""
-              className="max-h-[36rem] w-full rounded-2xl object-cover"
-            />
-          )}
-        </section>
+          <Doors doors={landing.institutions} />
+        </div>
+      </div>
+
+      <div className="mx-auto grid max-w-6xl gap-14 px-5 pt-12 pb-6 @3xl:px-8">
+        {landing.image !== null && (
+          <img
+            src={hrefOf(landing.image)}
+            alt=""
+            className="max-h-[32rem] w-full rounded-2xl object-cover"
+          />
+        )}
 
         {features.length > 0 && (
-          <section className="border-line grid gap-8 border-t pt-10">
+          <section className="grid gap-8">
             {landing.features_title && (
               <h2 className="text-3xl font-bold text-balance">{landing.features_title}</h2>
             )}
@@ -126,34 +108,23 @@ function Doors({ doors }: { doors: Door[] }) {
     <section className="grid gap-4">
       <h2 className="text-2xl font-bold">{texts.enter}</h2>
       {doors.length > FEW && (
-        <Field
-          label={texts.search}
-          type="search"
-          value={query}
-          maxLength={100}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <div className="max-w-md">
+          <Field
+            label={texts.search}
+            type="search"
+            value={query}
+            maxLength={100}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
       )}
       {doors.length === 0 && <p className="text-muted">{texts.empty}</p>}
       {doors.length > 0 && found.length === 0 && <p role="status">{texts.none}</p>}
       {shown.length > 0 && (
-        <ul className="grid gap-3">
+        <ul className="grid grid-cols-2 gap-4 @2xl:grid-cols-3 @2xl:gap-6 @4xl:grid-cols-4">
           {shown.map((door) => (
-            <li key={door.url}>
-              <a
-                href={door.url}
-                className="group border-line bg-surface hover:border-brand-ink flex items-center gap-4 rounded-2xl border-2 p-3 pr-5"
-              >
-                <Badge key={door.logo} door={door} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xl font-bold break-words">{door.name}</span>
-                  <span className="text-muted">{levelNames[door.level]}</span>
-                </span>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="text-brand-ink size-6 shrink-0 transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
-                />
-              </a>
+            <li key={door.url} className="grid">
+              <Notebook key={door.logo} door={door} />
             </li>
           ))}
         </ul>
@@ -168,26 +139,21 @@ function Doors({ doors }: { doors: Door[] }) {
   );
 }
 
-/** Su logo o, si no tiene, su inicial sobre su color. */
-function Badge({ door }: { door: Door }) {
+/** Cada institución es un cuaderno con su forro y su etiqueta. Al señalarlo, se levanta. */
+function Notebook({ door }: { door: Door }) {
   const [failed, setFailed] = useState(false);
-  if (door.logo !== null && !failed)
-    return (
-      <img
-        src={door.logo}
-        alt=""
-        onError={() => setFailed(true)}
-        className="size-14 shrink-0 rounded-xl bg-white object-contain p-1"
-      />
-    );
-  const { fill, onFill } = brandColors(door.brand_color).light;
   return (
-    <span
-      aria-hidden="true"
-      className="grid size-14 shrink-0 place-items-center rounded-xl text-2xl font-bold"
-      style={{ background: fill, color: onFill }}
+    <a
+      href={door.url}
+      className="spine flex min-h-52 flex-col justify-start rounded-l-md rounded-r-2xl pt-8 pr-3 pb-5 pl-6 no-underline transition-transform hover:-translate-y-1 @2xl:min-h-80 @2xl:pt-12 @2xl:pr-5 @2xl:pl-8"
+      style={{ backgroundColor: brandColors(door.brand_color).side }}
     >
-      {door.name.trim().charAt(0).toUpperCase()}
-    </span>
+      <NameTag
+        title={door.name}
+        detail={levelNames[door.level]}
+        logo={failed ? null : door.logo}
+        onLogoError={() => setFailed(true)}
+      />
+    </a>
   );
 }

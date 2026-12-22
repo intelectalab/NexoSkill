@@ -13,7 +13,7 @@ final class Landing
         'title' => 'Tus clases, en un solo lugar',
         'subtitle' => 'Entra a tus cursos, resuelve actividades y mira cómo avanzas. Elige tu institución para empezar.',
         'notice' => null,
-        'color' => '#b0124a',
+        'color' => '#1b57ad',
         'features_title' => 'Qué encuentras aquí',
         'features' => [
             ['title' => 'Para alumnos', 'text' => 'Cursos, actividades que se corrigen al momento y práctica a tu ritmo.'],

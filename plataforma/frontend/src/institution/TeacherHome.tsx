@@ -7,7 +7,7 @@ import { LatestAnnouncements } from '../notices/Announcements';
 import { reports } from '../reports/api';
 import { useLoad } from '../ui/useLoad';
 import { texts } from './texts';
-import { Tile } from './Tile';
+import { Tile, Tiles } from './Tile';
 
 const t = texts.teacherHome;
 
@@ -25,7 +25,7 @@ export function TeacherHome({ name, about }: { name: string; about: string }) {
         <h1 className="text-4xl font-bold break-words">{texts.home.hello(name)}</h1>
         <p className="text-muted text-lg">{about}</p>
       </header>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <Tiles>
         <Tile
           icon={ClipboardCheck}
           title={t.queue}
@@ -38,7 +38,7 @@ export function TeacherHome({ name, about }: { name: string; about: string }) {
           detail={say(follow?.total, followError, t.callCount)}
           path="/alumnos"
         />
-      </div>
+      </Tiles>
       <Classrooms />
       <div className="grid gap-10 lg:grid-cols-2">
         <ComingUp />

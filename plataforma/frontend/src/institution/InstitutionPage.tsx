@@ -207,11 +207,7 @@ export function InstitutionPage() {
       );
     case 'expired':
       return (
-        <Card
-          color={institution.brand_color}
-          eyebrow={institution.name}
-          title={kidsTexts.expired.title}
-        >
+        <Card owner={institution} title={kidsTexts.expired.title}>
           <p className="text-lg">{view.message}</p>
           <Button onClick={toSignIn}>{kidsTexts.expired.button}</Button>
         </Card>

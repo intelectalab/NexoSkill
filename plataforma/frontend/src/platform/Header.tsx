@@ -1,5 +1,5 @@
 import { hrefOf, navigate, usePath } from '../router';
-import { Button } from '../ui/Button';
+import { NameTag } from '../ui/NameTag';
 import { type Admin, api } from './api';
 import { texts } from './texts';
 
@@ -11,10 +11,15 @@ const pages = [
 export function Header({ admin, onLeave }: { admin: Admin; onLeave: () => void }) {
   const path = usePath();
   return (
-    <header className="border-line bg-surface border-b">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3">
-        <p className="text-brand-ink font-bold">{texts.brand}</p>
-        <nav aria-label={texts.menu} className="flex flex-1 flex-wrap gap-2">
+    <header className="bg-side text-side-ink">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-end gap-x-3 gap-y-2 px-4 sm:gap-x-8 pt-3">
+        <div className="pb-3">
+          <NameTag title={texts.brand} />
+        </div>
+        <nav
+          aria-label={texts.menu}
+          className="order-last flex w-full gap-1 sm:order-none sm:w-auto sm:flex-1"
+        >
           {pages.map(([to, name]) => (
             <a
               key={to}
@@ -25,16 +30,20 @@ export function Header({ admin, onLeave }: { admin: Admin; onLeave: () => void }
                 e.preventDefault();
                 navigate(to);
               }}
-              className="aria-[current=page]:bg-brand aria-[current=page]:text-on-brand hover:bg-soft rounded-button flex min-h-11 items-center px-4 font-semibold"
+              className="aria-[current=page]:bg-page aria-[current=page]:text-ink rounded-t-xl flex min-h-12 items-center px-5 font-semibold no-underline not-aria-[current=page]:hover:bg-black/15"
             >
               {name}
             </a>
           ))}
         </nav>
-        <span className="text-muted">{admin.name}</span>
-        <Button look="plain" onClick={() => void api.logout().then(onLeave, onLeave)}>
+        <span className="text-side-muted hidden self-center sm:inline">{admin.name}</span>
+        <button
+          type="button"
+          className="rounded-button ml-auto min-h-11 self-center px-4 font-semibold underline hover:bg-black/15"
+          onClick={() => void api.logout().then(onLeave, onLeave)}
+        >
           {texts.list.logout}
-        </Button>
+        </button>
       </div>
     </header>
   );

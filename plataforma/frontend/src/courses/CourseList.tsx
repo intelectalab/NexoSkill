@@ -1,4 +1,3 @@
-import { BookOpen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
@@ -82,12 +81,7 @@ export function CourseList({ admin }: { admin: boolean }) {
                 }}
                 className="border-line bg-surface hover:border-brand-ink grid h-full content-start gap-2 rounded-2xl border-2 p-5 no-underline"
               >
-                {course.cover ? (
-                  <Cover id={course.id} title={course.title} cover={course.cover} />
-                ) : (
-                  <BookOpen aria-hidden="true" className="text-brand-ink size-6" />
-                )}
-                <span className="text-xl font-bold break-words">{course.title}</span>
+                <Cover id={course.id} title={course.title} cover={course.cover} />
                 {course.summary && <span className="text-muted">{course.summary}</span>}
                 <span className="text-muted flex flex-wrap gap-x-3">
                   <span>{t.students(course.students)}</span>

@@ -71,7 +71,7 @@ export const texts = {
     publish: 'Publicar',
     publishDetail:
       'Los alumnos ven la última versión publicada. Lo que cambies después no lo verán hasta que publiques de nuevo.',
-    published: (n: number) => `Publicado · versión ${String(n)}`,
+    published: (n: number) => `Publicado, versión ${String(n)}`,
     publishedNow: (n: number) => `Listo. Los alumnos ya ven la versión ${String(n)}.`,
     neverPublished: 'Todavía no se publicó: los alumnos no lo ven.',
     changes: 'Hay cambios sin publicar.',

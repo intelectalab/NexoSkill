@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react';
 
 import { type ApiError, asApiError } from '../http';
 import { Button } from '../ui/Button';
+import { Card } from '../ui/Card';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { type PhoneSetup, SecondStep } from '../ui/SecondStep';
@@ -51,11 +52,7 @@ export function Login({ onEnter }: { onEnter: (admin: Admin) => void }) {
   const title = step === 'password' ? t.title : setup ? secondStep.setupTitle : secondStep.title;
 
   return (
-    <main className="mx-auto grid max-w-md gap-6 px-4 py-10">
-      <header className="grid gap-2">
-        <p className="text-brand-ink text-lg font-bold">{texts.brand}</p>
-        <h1 className="text-3xl font-bold">{title}</h1>
-      </header>
+    <Card owner={{ name: texts.brand }} title={title}>
       {error && Object.keys(error.fields).length === 0 && <Notice>{error.message}</Notice>}
       <form onSubmit={(event) => void submit(event)} className="grid gap-5" noValidate>
         {step === 'password' ? (
@@ -98,6 +95,6 @@ export function Login({ onEnter }: { onEnter: (admin: Admin) => void }) {
           )}
         </div>
       </form>
-    </main>
+    </Card>
   );
 }

@@ -18,11 +18,7 @@ export function Forgot({ institution, onBack }: { institution: Institution; onBa
   });
 
   return (
-    <Card
-      color={institution.brand_color}
-      eyebrow={institution.name}
-      title={sent ? t.sentTitle : t.title}
-    >
+    <Card owner={institution} title={sent ? t.sentTitle : t.title}>
       {sent ? (
         <p role="status">{t.sent}</p>
       ) : (

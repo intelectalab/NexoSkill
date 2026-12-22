@@ -1,0 +1,39 @@
+/** La etiqueta de un cuaderno: blanca, con su recuadro. Va siempre sobre un forro. */
+export function NameTag({
+  title,
+  detail,
+  logo,
+  onLogoError,
+  large = false,
+}: {
+  title: string;
+  detail?: string | undefined;
+  logo?: string | null | undefined;
+  onLogoError?: () => void;
+  large?: boolean;
+}) {
+  return (
+    <span className="bg-label text-label-ink block rounded-md p-1">
+      <span
+        className={`border-label-ink grid justify-items-start rounded-sm border-2 ${large ? 'gap-3 px-5 py-4' : 'gap-2 px-3 py-2'}`}
+      >
+        {logo && (
+          <img
+            src={logo}
+            alt=""
+            onError={onLogoError}
+            className={`max-w-full object-contain ${large ? 'max-h-20' : 'max-h-12'}`}
+          />
+        )}
+        <span
+          className={`font-display leading-tight font-bold break-words hyphens-auto ${large ? 'text-3xl' : 'text-lg'}`}
+        >
+          {title}
+        </span>
+        {detail && (
+          <span className="border-label-ink/40 w-full border-t pt-1 leading-snug">{detail}</span>
+        )}
+      </span>
+    </span>
+  );
+}

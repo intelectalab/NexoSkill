@@ -1,10 +1,11 @@
 import type { Scene } from '../questions/board/draft';
 import { SceneView } from '../questions/board/SceneView';
+import { NameTag } from '../ui/NameTag';
 import { colorOf } from './world';
 
 /**
- * La portada que hizo su docente. Si no hay, una franja de color con su inicial, siempre la misma para cada curso;
- * en educación superior esa no va. Solo adorna: el nombre del curso va siempre al lado.
+ * El cuaderno del curso, con su nombre. Lleva la portada que hizo su docente o, si no hay, un forro de color con su
+ * etiqueta, siempre el mismo para cada curso. En educación superior, sin portada va solo el nombre.
  */
 export function Cover({
   id,
@@ -17,16 +18,18 @@ export function Cover({
 }) {
   if (cover)
     return (
-      <div aria-hidden="true" className="higher:max-w-48">
-        <SceneView scene={cover} wide />
-      </div>
+      <span className="grid gap-3">
+        <span aria-hidden="true" className="higher:max-w-48 block">
+          <SceneView scene={cover} wide />
+        </span>
+        <span className="font-display text-xl leading-tight font-bold break-words">{title}</span>
+      </span>
     );
   return (
     <span
-      aria-hidden="true"
-      className={`-mx-5 -mt-5 mb-1 grid h-24 place-items-center rounded-t-xl text-4xl font-bold text-white uppercase higher:hidden ${colorOf({ id })}`}
+      className={`spine higher:m-0 higher:min-h-0 higher:bg-transparent higher:p-0 higher:shadow-none higher:[&_*]:border-0 higher:[&_*]:bg-transparent higher:[&_*]:p-0 higher:[&_*]:text-ink -mx-5 -mt-5 mb-1 grid min-h-36 items-center rounded-t-[calc(var(--radius-2xl)-2px)] py-5 pr-6 pl-9 ${colorOf({ id })}`}
     >
-      {[...title.trim()][0]}
+      <NameTag title={title} />
     </span>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { SUGGESTED } from '../institution/Appearance';
-import { brandColors, wasAdjusted } from './brand';
+import { brandColors, brandVariables, wasAdjusted } from './brand';
 import { adjust, contrast } from './contrast';
 import { type Level, levels, palette, textPairs } from './palette';
 
@@ -35,9 +35,8 @@ describe('la paleta fija se lee en los dos temas', () => {
       expect(contrast('#ffffff', world)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('el menú lateral', () => {
-    expect(contrast(palette.side.ink, palette.side.background)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(palette.side.muted, palette.side.background)).toBeGreaterThanOrEqual(4.5);
+  it('la etiqueta', () => {
+    expect(contrast(palette.label.ink, palette.label.background)).toBeGreaterThanOrEqual(7);
   });
 });
 
@@ -61,8 +60,10 @@ describe.each(BRANDS)('con el color %s', (color) => {
     },
   );
 
-  it('se distingue en el menú lateral', () => {
-    expect(contrast(brand.side, palette.side.background)).toBeGreaterThanOrEqual(3);
+  it('el menú se lee sobre su forro', () => {
+    const muted = brandVariables(color)['--color-side-muted'] ?? '';
+    expect(contrast('#ffffff', brand.side)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(muted, brand.side)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

@@ -14,7 +14,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`rounded-button min-h-12 px-6 font-semibold disabled:opacity-50 ${looks[look]} ${className}`}
+      className={`rounded-button min-h-12 px-6 font-semibold active:translate-y-px disabled:opacity-50 ${looks[look]} ${className}`}
       {...props}
     />
   );

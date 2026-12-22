@@ -67,7 +67,6 @@ export function MyCourses() {
                 className="border-line bg-surface hover:border-brand-ink grid h-full content-start gap-3 rounded-2xl border-2 p-5 no-underline"
               >
                 <Cover id={c.id} title={c.title} cover={c.cover} />
-                <span className="text-xl font-bold break-words">{c.title}</span>
                 {c.summary && <span className="text-muted">{c.summary}</span>}
                 <Progress value={c.progress} />
               </a>

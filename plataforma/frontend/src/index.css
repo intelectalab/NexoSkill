@@ -12,42 +12,52 @@
 @custom-variant higher (&:where([data-level='HIGHER'], [data-level='HIGHER'] *));
 
 @theme {
-  --font-sans: 'Gabarito Variable', system-ui, sans-serif;
+  --font-sans: 'Lexend Variable', system-ui, sans-serif;
+  /* Los títulos, con la letra gruesa de los libros de escuela */
+  --font-display: 'Besley Variable', Georgia, serif;
   /* En las láminas, igual en todos los niveles: así nada se mueve de su sitio */
   --font-board: 'Baloo 2 Variable', system-ui, sans-serif;
 
-  --color-page: light-dark(#f7f3f7, #1c0b1d);
-  --color-surface: light-dark(#ffffff, #2a142b);
-  --color-soft: light-dark(#efe7ee, #382039);
-  --color-ink: light-dark(#2b0f2b, #fbeffa);
-  --color-muted: light-dark(#66506a, #cdb6cb);
-  --color-line: light-dark(#ddd0db, #573a57);
-  --color-ok: light-dark(#117c55, #54dcc0);
-  --color-ok-soft: light-dark(#e3f7ee, #123f38);
-  --color-bad: light-dark(#c8362f, #ffa588);
-  --color-bad-soft: light-dark(#fdeae8, #54241a);
-  --color-warn: light-dark(#a05d0c, #f5c26b);
-  --color-warn-soft: light-dark(#fdf2e2, #4a3214);
-  --color-lock: light-dark(#606e7f, #b4bfcc);
+  --color-page: light-dark(#f3f7fc, #11241d);
+  --color-surface: light-dark(#ffffff, #193229);
+  --color-soft: light-dark(#e6eef8, #234237);
+  --color-ink: light-dark(#17234f, #f2f7ef);
+  --color-muted: light-dark(#4d5b85, #b8ccc0);
+  --color-line: light-dark(#c3d2ea, #416455);
+  --color-ok: light-dark(#0f704a, #86e5b6);
+  --color-ok-soft: light-dark(#dff5ea, #1c5641);
+  --color-bad: light-dark(#bf2c36, #ffb0a0);
+  --color-bad-soft: light-dark(#fde9ea, #5a2a22);
+  --color-warn: light-dark(#8c5300, #f6d06f);
+  --color-warn-soft: light-dark(#fff0cf, #4d4117);
+  --color-lock: light-dark(#56647c, #bac8c1);
+  /* El resaltador: solo para lo que sigue */
+  --color-mark: light-dark(#ffe45c, #6b5d12);
 
-  --color-world-1: #c2255c;
-  --color-world-2: #1864ab;
-  --color-world-3: #a14a00;
-  --color-world-4: #2b7a34;
-  --color-world-5: #6741d9;
+  --color-world-1: #b8283d;
+  --color-world-2: #1b57ad;
+  --color-world-3: #965200;
+  --color-world-4: #1f7347;
+  --color-world-5: #6b3fb3;
 
-  /* Botones: redondos, salvo en educación superior */
-  --radius-button: 9999px;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.75rem;
+  /* Botones: redondos solo en kinder */
+  --radius-button: 0.5rem;
 
-  --color-side: #2b0f2b;
-  --color-side-ink: #efe2ee;
-  --color-side-muted: #cbb8c9;
+  /* La etiqueta de los forros */
+  --color-label: #ffffff;
+  --color-label-ink: #17234f;
 
   /* Antes de conocer la institución: el color de NexoSkill */
-  --color-brand: light-dark(#b0124a, #ff7a9f);
-  --color-on-brand: light-dark(#ffffff, #2b0f2b);
-  --color-brand-ink: light-dark(#b0124a, #ff7a9f);
-  --color-brand-side: #ff7a9f;
+  --color-brand: light-dark(#1b57ad, #658ec8);
+  --color-on-brand: light-dark(#ffffff, #17234f);
+  --color-brand-ink: light-dark(#1b57ad, #88a8d4);
+  /* Su forro: el menú lateral, el ingreso y los cuadernos */
+  --color-side: #1b57ad;
+  --color-side-ink: #ffffff;
+  --color-side-muted: #dfe7f4;
 }
 
 /*
@@ -57,6 +67,8 @@
 @layer theme {
   [data-level='KINDER'] {
     --font-sans: 'Baloo 2 Variable', system-ui, sans-serif;
+    --font-display: 'Baloo 2 Variable', system-ui, sans-serif;
+    --radius-button: 9999px;
     --color-page: light-dark(#e6f5ff, #0d1733);
     --color-surface: light-dark(#ffffff, #172142);
     --color-soft: light-dark(#fff3c9, #212a4d);
@@ -76,33 +88,35 @@
   }
 
   [data-level='SCHOOL'] {
-    --font-sans: 'Gabarito Variable', system-ui, sans-serif;
-    --color-page: light-dark(#f7f3f7, #1c0b1d);
-    --color-surface: light-dark(#ffffff, #2a142b);
-    --color-soft: light-dark(#efe7ee, #382039);
-    --color-ink: light-dark(#2b0f2b, #fbeffa);
-    --color-muted: light-dark(#66506a, #cdb6cb);
-    --color-line: light-dark(#ddd0db, #573a57);
+    --font-sans: 'Lexend Variable', system-ui, sans-serif;
+    --font-display: 'Besley Variable', Georgia, serif;
+    --color-page: light-dark(#f3f7fc, #11241d);
+    --color-surface: light-dark(#ffffff, #193229);
+    --color-soft: light-dark(#e6eef8, #234237);
+    --color-ink: light-dark(#17234f, #f2f7ef);
+    --color-muted: light-dark(#4d5b85, #b8ccc0);
+    --color-line: light-dark(#c3d2ea, #416455);
     --spacing: 0.25rem;
     --text-lg: 1.125rem;
     --text-xl: 1.25rem;
     --text-2xl: 1.5rem;
     --text-3xl: 1.875rem;
     --text-4xl: 2.25rem;
-    --radius-lg: 0.5rem;
-    --radius-xl: 0.75rem;
-    --radius-2xl: 1rem;
-    --radius-button: 9999px;
+    --radius-lg: 0.375rem;
+    --radius-xl: 0.5rem;
+    --radius-2xl: 0.75rem;
+    --radius-button: 0.5rem;
   }
 
   [data-level='HIGHER'] {
-    --font-sans: 'Source Sans 3 Variable', system-ui, sans-serif;
-    --color-page: light-dark(#f6f6f4, #12151a);
-    --color-surface: light-dark(#ffffff, #1c2128);
-    --color-soft: light-dark(#ecebe7, #262b33);
-    --color-ink: light-dark(#1c2430, #eef0f3);
-    --color-muted: light-dark(#535d6c, #b8c0cb);
-    --color-line: light-dark(#d3d1ca, #434b57);
+    --font-sans: 'Lexend Variable', system-ui, sans-serif;
+    --font-display: 'Besley Variable', Georgia, serif;
+    --color-page: light-dark(#f5f7fa, #121826);
+    --color-surface: light-dark(#ffffff, #1b2334);
+    --color-soft: light-dark(#e8ecf3, #273148);
+    --color-ink: light-dark(#1a2340, #eef2fa);
+    --color-muted: light-dark(#505b78, #b5c0d8);
+    --color-line: light-dark(#ccd4e2, #44516e);
     --text-3xl: 1.6rem;
     --text-4xl: 1.75rem;
     --radius-lg: 0.25rem;
@@ -131,13 +145,20 @@
   body {
     background: var(--color-page);
     color: var(--color-ink);
-    font-size: 17px;
+    font-size: 16px;
     line-height: 1.5;
     caret-color: var(--color-brand-ink);
   }
 
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.012em;
+  }
+
   ::selection {
-    background: color-mix(in srgb, var(--color-brand) 22%, transparent);
+    background: var(--color-mark);
     color: var(--color-ink);
   }
 
@@ -159,6 +180,28 @@
       animation: none !important;
     }
   }
+}
+
+/* Hoja cuadriculada: solo de fondo en la portada */
+@utility paper-grid {
+  --rule: color-mix(in srgb, var(--color-line) 55%, transparent);
+  background-image:
+    linear-gradient(var(--rule) 1px, transparent 1px),
+    linear-gradient(90deg, var(--rule) 1px, transparent 1px);
+  background-size: 1.5rem 1.5rem;
+}
+
+/* El lomo de un cuaderno forrado */
+@utility spine {
+  box-shadow: inset 0.7rem 0 rgb(0 0 0 / 0.2);
+}
+
+/* Una pasada de resaltador detrás del texto */
+@utility marked {
+  background-image: linear-gradient(transparent 45%, var(--color-mark) 45% 95%, transparent 95%);
+  box-decoration-break: clone;
+  padding-inline: 0.15em;
+  margin-inline: -0.15em;
 }
 
 /* El certificado se imprime solo, en una hoja horizontal y con sus colores. */

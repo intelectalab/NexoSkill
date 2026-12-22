@@ -1,6 +1,6 @@
 import '@fontsource-variable/baloo-2';
-import '@fontsource-variable/gabarito';
-import '@fontsource-variable/source-sans-3';
+import '@fontsource-variable/besley';
+import '@fontsource-variable/lexend';
 import './index.css';
 
 import { StrictMode } from 'react';

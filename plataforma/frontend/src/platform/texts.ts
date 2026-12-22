@@ -1,5 +1,5 @@
 export const texts = {
-  brand: 'NexoSkill · Equipo',
+  brand: 'Equipo de NexoSkill',
   menu: 'Menú',
   loading: 'Abriendo…',
   noServer: 'No se pudo consultar el servidor. Revisa tu conexión y vuelve a intentar.',

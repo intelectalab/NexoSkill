@@ -13,7 +13,7 @@ import { reports } from '../reports/api';
 import { useLoad } from '../ui/useLoad';
 import { api, type Role } from './api';
 import { texts } from './texts';
-import { Tile } from './Tile';
+import { Tile, Tiles } from './Tile';
 
 const t = texts.adminHome;
 
@@ -43,34 +43,48 @@ export function AdminHome() {
   return (
     <section className="grid gap-6">
       <h1 className="text-4xl font-bold">{t.title}</h1>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Tile
-          icon={GraduationCap}
-          title={t.students}
-          detail={count('STUDENT', t.studentCount)}
-          path="/alumnos"
-        />
-        <Tile
-          icon={UsersRound}
-          title={t.teachers}
-          detail={count('TEACHER', t.teacherCount)}
-          path="/docentes"
-        />
-        <Tile
-          icon={TrendingUp}
-          title={t.followUp}
-          detail={follow === null ? (followError ?? texts.loading) : t.calling(follow.total)}
-          path="/avance"
-        />
-        <Tile
-          icon={Megaphone}
-          title={t.announcements}
-          detail={t.announcementsDetail}
-          path="/anuncios"
-        />
-        <Tile icon={CalendarDays} title={t.calendar} detail={t.calendarDetail} path="/calendario" />
-        <Tile icon={Palette} title={t.appearance} detail={t.appearanceDetail} path="/apariencia" />
-        <Tile icon={Scale} title={t.scale} detail={t.scaleDetail} path="/cursos/escala" />
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Tiles>
+          <Tile
+            icon={GraduationCap}
+            title={t.students}
+            detail={count('STUDENT', t.studentCount)}
+            path="/alumnos"
+          />
+          <Tile
+            icon={UsersRound}
+            title={t.teachers}
+            detail={count('TEACHER', t.teacherCount)}
+            path="/docentes"
+          />
+          <Tile
+            icon={TrendingUp}
+            title={t.followUp}
+            detail={follow === null ? (followError ?? texts.loading) : t.calling(follow.total)}
+            path="/avance"
+          />
+        </Tiles>
+        <Tiles>
+          <Tile
+            icon={Megaphone}
+            title={t.announcements}
+            detail={t.announcementsDetail}
+            path="/anuncios"
+          />
+          <Tile
+            icon={CalendarDays}
+            title={t.calendar}
+            detail={t.calendarDetail}
+            path="/calendario"
+          />
+          <Tile
+            icon={Palette}
+            title={t.appearance}
+            detail={t.appearanceDetail}
+            path="/apariencia"
+          />
+          <Tile icon={Scale} title={t.scale} detail={t.scaleDetail} path="/cursos/escala" />
+        </Tiles>
       </div>
     </section>
   );

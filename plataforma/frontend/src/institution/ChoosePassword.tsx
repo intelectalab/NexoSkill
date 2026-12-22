@@ -30,11 +30,7 @@ function Form({
   const form = useSubmit(async () => onEnter(await api.choosePassword(password, link)));
 
   return (
-    <Card
-      color={institution.brand_color}
-      eyebrow={institution.name}
-      title={t.title(welcome.first_name)}
-    >
+    <Card owner={institution} title={t.title(welcome.first_name)}>
       {form.message && (
         <>
           <Notice>{form.message}</Notice>
@@ -97,8 +93,7 @@ export function ChooseWithLink({
   if (welcome) return <Form {...{ institution, welcome, link, onEnter, onBack }} />;
   return (
     <Card
-      color={institution.brand_color}
-      eyebrow={institution.name}
+      owner={institution}
       title={error === null ? texts.loading : error.status === 0 ? t.failed : t.expired}
     >
       {error && (

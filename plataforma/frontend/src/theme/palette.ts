@@ -2,45 +2,48 @@
 export type Level = 'KINDER' | 'SCHOOL' | 'HIGHER';
 
 /**
- * Los colores fijos de la plataforma, en claro y en oscuro. Los de estado (correcto, incorrecto,
+ * Los colores fijos de la plataforma: de día es una hoja de cuaderno y de noche, una pizarra. Los de estado (correcto, incorrecto,
  * pendiente, bloqueado) no los cambia ninguna institución: el alumno no tiene que reaprenderlos.
  * El color de la institución se ajusta solo, en brand.ts.
  */
 export const palette = {
   light: {
-    page: '#f7f3f7',
+    page: '#f3f7fc',
     surface: '#ffffff',
-    soft: '#efe7ee',
-    ink: '#2b0f2b',
-    muted: '#66506a',
-    line: '#ddd0db',
-    ok: '#117c55',
-    okSoft: '#e3f7ee',
-    bad: '#c8362f',
-    badSoft: '#fdeae8',
-    warn: '#a05d0c',
-    warnSoft: '#fdf2e2',
-    lock: '#606e7f',
+    soft: '#e6eef8',
+    ink: '#17234f',
+    muted: '#4d5b85',
+    line: '#c3d2ea',
+    ok: '#0f704a',
+    okSoft: '#dff5ea',
+    bad: '#bf2c36',
+    badSoft: '#fde9ea',
+    warn: '#8c5300',
+    warnSoft: '#fff0cf',
+    lock: '#56647c',
+    /** El resaltador: marca lo que sigue, y nada más. */
+    mark: '#ffe45c',
   },
   dark: {
-    page: '#1c0b1d',
-    surface: '#2a142b',
-    soft: '#382039',
-    ink: '#fbeffa',
-    muted: '#cdb6cb',
-    line: '#573a57',
-    ok: '#54dcc0',
-    okSoft: '#123f38',
-    bad: '#ffa588',
-    badSoft: '#54241a',
-    warn: '#f5c26b',
-    warnSoft: '#4a3214',
-    lock: '#b4bfcc',
+    page: '#11241d',
+    surface: '#193229',
+    soft: '#234237',
+    ink: '#f2f7ef',
+    muted: '#b8ccc0',
+    line: '#416455',
+    ok: '#86e5b6',
+    okSoft: '#1c5641',
+    bad: '#ffb0a0',
+    badSoft: '#5a2a22',
+    warn: '#f6d06f',
+    warnSoft: '#4d4117',
+    lock: '#bac8c1',
+    mark: '#6b5d12',
   },
-  /** Portadas y mundos, con letra blanca encima. No los toca la marca. */
-  worlds: ['#c2255c', '#1864ab', '#a14a00', '#2b7a34', '#6741d9'],
-  /** Menú lateral: oscuro en los dos temas. */
-  side: { background: '#2b0f2b', ink: '#efe2ee', muted: '#cbb8c9' },
+  /** Los forros de los cursos, con letra blanca encima. No los toca la marca. */
+  worlds: ['#b8283d', '#1b57ad', '#965200', '#1f7347', '#6b3fb3'],
+  /** La etiqueta pegada en cada forro: blanca, con tinta azul, en los dos temas. */
+  label: { background: '#ffffff', ink: '#17234f' },
 } as const;
 
 type Colors = Record<keyof (typeof palette)['light'], string>;
@@ -70,20 +73,20 @@ export const levels: Record<Level, { light: Colors; dark: Colors }> = {
   HIGHER: {
     light: {
       ...palette.light,
-      page: '#f6f6f4',
-      soft: '#ecebe7',
-      ink: '#1c2430',
-      muted: '#535d6c',
-      line: '#d3d1ca',
+      page: '#f5f7fa',
+      soft: '#e8ecf3',
+      ink: '#1a2340',
+      muted: '#505b78',
+      line: '#ccd4e2',
     },
     dark: {
       ...palette.dark,
-      page: '#12151a',
-      surface: '#1c2128',
-      soft: '#262b33',
-      ink: '#eef0f3',
-      muted: '#b8c0cb',
-      line: '#434b57',
+      page: '#121826',
+      surface: '#1b2334',
+      soft: '#273148',
+      ink: '#eef2fa',
+      muted: '#b5c0d8',
+      line: '#44516e',
     },
   },
 };
@@ -97,4 +100,5 @@ export const textPairs = (s: Colors) => [
   [s.ok, s.okSoft],
   [s.bad, s.badSoft],
   [s.warn, s.warnSoft],
+  [s.ink, s.mark],
 ];

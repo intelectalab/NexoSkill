@@ -35,11 +35,7 @@ export function PhoneCode({
   const expired = form.code === 'LOGIN_EXPIRED';
 
   return (
-    <Card
-      color={institution.brand_color}
-      eyebrow={institution.name}
-      title={setup ? secondStep.setupTitle : secondStep.title}
-    >
+    <Card owner={institution} title={setup ? secondStep.setupTitle : secondStep.title}>
       {form.message && <Notice>{form.message}</Notice>}
       {!expired && (
         <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
