@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="es" data-level="kinder">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NexoSkill · Muestra de niveles y editor visual</title>
+<style>
+/* Muestra para decidir. No es el producto: no guarda nada. */
+:root { --brand:#b0124a; --on:#fff; --ink:#2b0f2b; --muted:#66506a; --line:#ddd0db; --page:#f7f3f7; --surface:#fff; --soft:#efe7ee; --ok:#117c55; --ok-soft:#dff6ea; --bad:#c8362f; --r:16px; --font:system-ui,sans-serif }
+[data-level=kinder] { --page:#d9f1ff; --soft:#fff3c9; --line:#b9dff3; --r:32px; --font:'Baloo 2','Comic Sans MS','Trebuchet MS',system-ui,sans-serif }
+[data-level=colegio] { --page:#f4f1ff; --soft:#ece6ff; --line:#d6cdf3; --brand:#5b34c9; --r:18px; --font:Nunito,'Segoe UI',system-ui,sans-serif }
+[data-level=superior] { --page:#f6f6f4; --soft:#ecebe7; --line:#d5d3cc; --brand:#1f3a5f; --ink:#1c2430; --muted:#566070; --r:6px; --font:'Source Sans 3','Segoe UI',system-ui,sans-serif }
+* { box-sizing:border-box; min-width:0 }
+body { margin:0; background:var(--page); color:var(--ink); font:17px/1.45 var(--font) }
+button,input,select { font:inherit; color:inherit }
+button { cursor:pointer }
+:focus-visible { outline:3px solid var(--brand); outline-offset:2px }
+.bar { background:#2b0f2b; color:#fbeffa; padding:12px 16px; display:flex; flex-wrap:wrap; gap:10px 20px; align-items:center; font-family:system-ui,sans-serif }
+.bar strong { font-size:18px }
+.seg { display:flex; flex-wrap:wrap; gap:6px }
+.seg button { min-height:44px; padding:6px 14px; border-radius:99px; border:1px solid #7a567a; background:none; color:inherit }
+.seg button[aria-pressed=true] { background:#fff; color:#2b0f2b; font-weight:700 }
+main { max-width:1160px; margin:auto; padding:20px 16px 48px }
+h1 { margin:0 0 4px; font-size:30px; line-height:1.15 } h2 { font-size:21px; margin:24px 0 10px }
+[data-level=superior] h1 { font-size:25px; font-weight:600 }
+p { margin:0 0 12px } .muted { color:var(--muted) }
+.btn { min-height:48px; padding:8px 18px; border-radius:var(--r); border:2px solid var(--line); background:var(--surface); font-weight:700 }
+.btn.main { background:var(--brand); border-color:var(--brand); color:var(--on) }
+.btn:disabled { opacity:.45; cursor:default }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:16px }
+/* Kinder */
+.worlds { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px }
+.world { min-height:160px; border:0; border-radius:var(--r); color:#fff; font-size:22px; font-weight:800; display:grid; place-content:center; justify-items:center; gap:4px; box-shadow:0 7px 0 #0002 }
+.world span { font-size:62px; line-height:1.1 }
+.stars { font-size:30px }
+/* Colegio */
+.cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px }
+.cover { height:92px; margin:-16px -16px 12px; border-radius:var(--r) var(--r) 0 0; display:grid; place-items:center; font-size:46px }
+.prog { height:10px; background:var(--soft); border-radius:9px; overflow:hidden } .prog i { display:block; height:100%; background:var(--brand) }
+/* Superior */
+table { width:100%; border-collapse:collapse } td,th { text-align:left; padding:11px 8px; border-bottom:1px solid var(--line) } th { font-weight:600; color:var(--muted) }
+.scroll { overflow-x:auto }
+/* Editor */
+.ed { display:grid; gap:14px; grid-template-columns:250px minmax(0,1fr) 250px; align-items:start }
+@media (max-width:960px) { .ed { grid-template-columns:minmax(0,1fr) } .stagebox { order:-1 } }
+.tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px } .tabs button { min-height:44px; padding:4px 10px; border-radius:12px; border:1px solid var(--line); background:none } .tabs button[aria-pressed=true] { background:var(--soft); font-weight:700; border-color:var(--brand) }
+.lib { display:grid; grid-template-columns:repeat(auto-fill,minmax(56px,1fr)); gap:6px; max-height:380px; overflow:auto }
+.lib button { height:56px; font-size:32px; line-height:1; background:none; border:1px solid var(--line); border-radius:12px; touch-action:manipulation }
+.lib.wide { grid-template-columns:1fr } .lib.wide button { height:auto; min-height:50px; font-size:17px; text-align:left; padding:8px 12px }
+.stage { position:relative; width:100%; aspect-ratio:4/3; border-radius:20px; overflow:hidden; background:#bfe9ff; container-type:inline-size; touch-action:none; user-select:none; border:1px solid var(--line) }
+.el { position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center; line-height:1; padding:0; border:0; background:none; cursor:grab; white-space:nowrap }
+.el.sel { outline:3px dashed #2b0f2b; outline-offset:4px }
+.el .h { position:absolute; right:-16px; bottom:-16px; width:28px; height:28px; border-radius:50%; background:#fff; border:3px solid #2b0f2b; cursor:nwse-resize }
+.el .tag { position:absolute; top:-12px; left:-12px; width:26px; height:26px; border-radius:50%; font:700 15px/26px system-ui; text-align:center; background:#fff; border:2px solid #2b0f2b; color:#2b0f2b }
+.play .el { cursor:pointer } .play .el.fixed { cursor:default }
+.el.yes { animation:pop .5s } .el.no { animation:shake .4s }
+@keyframes pop { 50% { transform:translate(-50%,-50%) scale(1.3) } } @keyframes shake { 25% { transform:translate(-56%,-50%) } 75% { transform:translate(-44%,-50%) } }
+@media (prefers-reduced-motion:reduce) { .el { animation:none !important } }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center } .grid { display:grid; gap:10px }
+label.f { display:grid; gap:4px; font-weight:700 } .f input:not([type=color]):not([type=range]),.f select { min-height:46px; width:100%; padding:6px 10px; border:2px solid var(--line); border-radius:12px; background:#fff; font-weight:400 }
+.f input[type=color] { width:100%; height:44px; border:2px solid var(--line); border-radius:12px; background:#fff }
+.msg { min-height:54px; padding:12px 16px; border-radius:var(--r); background:var(--soft); font-weight:700; font-size:20px } .msg.ok { background:var(--ok-soft); color:var(--ok) }
+</style>
+</head>
+<body>
+<header class="bar">
+  <strong>Muestra</strong>
+  <div class="seg" id="levels" role="group" aria-label="Nivel"></div>
+  <div class="seg" id="views" role="group" aria-label="Pantalla"></div>
+</header>
+<main id="app"></main>
+<script>
+const $ = (s, r = document) => r.querySelector(s), app = $('#app');
+const h = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'style') Object.assign(e.style, v);
+    else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v);
+  }
+  e.append(...kids.flat(Infinity).filter((k) => k != null && k !== false));
+  return e;
+};
+const LEVELS = { kinder: 'Kinder', colegio: 'Colegio', superior: 'Instituto / Universidad' };
+let level = 'kinder', view = 'alumno';
+const say = (text) => { if ('speechSynthesis' in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'es-PE'; u.rate = .9; speechSynthesis.speak(u); } };
+
+/* ---- Editor ---- */
+const LIB = {
+  Animales: '🐶 🐱 🐰 🦊 🐻 🐼 🐸 🐵 🦁 🐮 🐷 🐔 🐟 🦋 🐢 🦜 🦙 🐝'.split(' '),
+  Comida: '🍎 🍌 🍇 🍓 🍊 🥕 🌽 🥔 🍞 🧀 🥚 🍪'.split(' '),
+  Cosas: '⚽ 🎈 🚗 🚌 ✏️ 📚 🎒 🧸 🪁 🥁 ⏰ 🎁'.split(' '),
+  Lugares: '🌳 🌻 🌈 ☀️ 🌙 ⭐ ☁️ 🏠 🏫 ⛰️ 🌊 🔥'.split(' '),
+};
+const BACK = { Cielo: 'linear-gradient(#bfe9ff 62%,#9bdc8b 62%)', Mar: 'linear-gradient(#bfe9ff 35%,#4db5e8 35%,#1f7fc0)', Noche: 'linear-gradient(#1d2557,#4b3f8f)', Aula: 'linear-gradient(#ffe9b8 74%,#d9a066 74%)', Rosa: '#ffd9e6', Blanco: '#fff' };
+const el = (kind, text, x, y, size, role = 'deco', extra = {}) => ({ id: Math.random().toString(36).slice(2), kind, text, x, y, size, role, color: '#2b0f2b', ...extra });
+const TEMPLATES = {
+  'Toca el correcto': () => ({ ask: 'Toca el animal que vive en el agua', back: 'Cielo', els: [el('pic', '☀️', 88, 14, 13), el('pic', '🐶', 22, 66, 20, 'bad'), el('pic', '🐟', 50, 66, 20, 'good'), el('pic', '🐱', 78, 66, 20, 'bad')] }),
+  'Lleva cada cosa a su lugar': () => ({ ask: 'Lleva las frutas a la canasta', back: 'Aula', els: [el('pic', '🧺', 50, 72, 30, 'box'), el('pic', '🍎', 16, 28, 15, 'move'), el('pic', '🍌', 40, 22, 15, 'move'), el('pic', '⚽', 64, 26, 15, 'bad'), el('pic', '🍇', 86, 28, 15, 'move')] }),
+  'Cuenta y toca el número': () => ({ ask: '¿Cuántos globos hay?', back: 'Rosa', els: [el('pic', '🎈', 28, 28, 17), el('pic', '🎈', 50, 24, 17), el('pic', '🎈', 72, 28, 17), ...['2', '3', '4'].map((n, i) => el('text', n, 25 + i * 25, 72, 15, n === '3' ? 'good' : 'bad', { color: ['#b0124a', '#1f7fc0', '#117c55'][i] }))] }),
+  'Lámina en blanco': () => ({ ask: '', back: 'Blanco', els: [] }),
+};
+const ROLES = { deco: ['Solo adorna', ''], good: ['Se toca: es correcto', '✓'], bad: ['Se toca: no es', '✕'], move: ['Se arrastra a su lugar', '↗'], box: ['Aquí se deja', '▣'] };
+let doc = TEMPLATES['Toca el correcto'](), sel = null, tab = 'Plantillas', playing = false, past = [], done = new Set(), picked = null, note = '';
+const keep = () => { past.push(JSON.stringify(doc)); if (past.length > 40) past.shift(); };
+const change = (fn) => { keep(); fn(); draw(); };
+const current = () => doc.els.find((e) => e.id === sel);
+const add = (e) => change(() => { doc.els.push(e); sel = e.id; });
+const problem = () => {
+  const has = (r) => doc.els.some((e) => e.role === r);
+  if (!doc.ask.trim()) return 'Falta la indicación.';
+  if (has('move') && !has('box')) return 'Falta marcar dónde se dejan las cosas.';
+  if (!has('good') && !has('move')) return 'Marca al menos un dibujo como correcto, o uno que se arrastre.';
+  return null;
+};
+const finish = () => { const goal = doc.els.filter((e) => e.role === 'good' || e.role === 'move'); if (goal.every((e) => done.has(e.id))) { note = '⭐ ¡Muy bien!'; say('¡Muy bien!'); } };
+const tell = (id, cls) => { const n = app.querySelector(`[data-id="${id}"]`); n?.classList.add(cls); };
+function drop(e, box) {
+  if (e.role === 'move') { done.add(e.id); const inside = doc.els.filter((x) => done.has(x.id)).length; e.px = box.x - 8 + (inside % 3) * 8; e.py = box.y; note = '¡Bien!'; finish(); }
+  else { delete e.px; delete e.py; note = 'Casi, prueba otra vez'; say(note); }
+  picked = null; draw();
+}
+function touch(e) {
+  if (note.startsWith('⭐')) return;
+  const boxes = doc.els.filter((x) => x.role === 'box');
+  if (e.role === 'box') { const p = doc.els.find((x) => x.id === picked); if (p) drop(p, e); return; }
+  if (boxes.length && e.role !== 'deco') { if (!done.has(e.id)) { picked = e.id; note = 'Ahora toca dónde va'; draw(); } return; }
+  if (e.role === 'good') { done.add(e.id); note = '¡Bien!'; finish(); draw(); tell(e.id, 'yes'); }
+  else if (e.role === 'bad') { note = 'Casi, prueba otra vez'; say(note); draw(); tell(e.id, 'no'); }
+}
+function node(e, stage) {
+  const role = ROLES[e.role], x = playing ? e.px ?? e.x : e.x, y = playing ? e.py ?? e.y : e.y;
+  const n = h('button', { type: 'button', className: `el ${!playing && sel === e.id ? 'sel' : ''} ${playing && (e.role === 'deco') ? 'fixed' : ''}`, 'data-id': e.id, 'aria-label': `${e.text}${playing ? '' : ', ' + role[0]}`,
+    style: { left: x + '%', top: y + '%', fontSize: e.size + 'cqw', color: e.color, fontWeight: 800, fontFamily: 'var(--font)', outline: playing && (picked === e.id || (done.has(e.id) && e.role === 'good')) ? '5px solid #117c55' : '', borderRadius: '18px', pointerEvents: playing && (e.role === 'deco' || (e.role === 'move' && done.has(e.id))) ? 'none' : '' } }, e.text);
+  if (!playing && role[1]) n.append(h('span', { className: 'tag' }, role[1]));
+  if (!playing && sel === e.id) n.append(h('span', { className: 'h' }));
+  let start = null;
+  n.addEventListener('pointerdown', (ev) => {
+    if (playing && (e.role === 'deco' || done.has(e.id))) return;
+    const box = stage.getBoundingClientRect(), size = ev.target.classList.contains('h');
+    start = { x: ev.clientX, y: ev.clientY, ex: x, ey: y, size: size ? e.size : null, box, moved: false };
+    n.setPointerCapture(ev.pointerId);
+  });
+  n.addEventListener('pointermove', (ev) => {
+    if (!start) return;
+    const dx = ((ev.clientX - start.x) / start.box.width) * 100, dy = ((ev.clientY - start.y) / start.box.height) * 100;
+    if (!start.moved && Math.hypot(dx, dy) < 1.2) return;
+    if (playing && !(doc.els.some((b) => b.role === 'box') && (e.role === 'move' || e.role === 'bad'))) return;
+    if (!start.moved && !playing) keep();
+    start.moved = true;
+    const lim = (v) => Math.max(3, Math.min(97, v));
+    if (start.size !== null) { e.size = Math.max(5, Math.min(60, start.size + dx)); n.style.fontSize = e.size + 'cqw'; return; }
+    const nx = lim(start.ex + dx), ny = lim(start.ey + dy);
+    if (playing) { e.px = nx; e.py = ny; } else { e.x = nx; e.y = ny; }
+    n.style.left = nx + '%'; n.style.top = ny + '%';
+  });
+  n.addEventListener('pointerup', () => {
+    if (!start) return; const moved = start.moved; start = null;
+    if (playing && moved) { const b = doc.els.find((k) => k.role === 'box' && Math.abs(k.x - e.px) < k.size * .6 && Math.abs(k.y - e.py) < k.size * .8); if (b) drop(e, b); else { delete e.px; delete e.py; draw(); } return; }
+    n.dataset.skip = '1';
+    if (playing) touch(e); else { sel = e.id; draw(); }
+  });
+  n.addEventListener('click', () => { if (n.dataset.skip) return; if (playing) touch(e); else { sel = e.id; draw(); } });
+  n.addEventListener('keydown', (ev) => {
+    const d = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] }[ev.key];
+    if (playing) return;
+    if (d) { ev.preventDefault(); change(() => { e.x += d[0]; e.y += d[1]; sel = e.id; }); }
+    if (ev.key === 'Delete') change(() => { doc.els = doc.els.filter((k) => k !== e); sel = null; });
+  });
+  return n;
+}
+const play = (on) => { playing = on; done = new Set(); picked = null; note = ''; sel = null; doc.els.forEach((e) => { delete e.px; delete e.py; }); draw(); if (on) say(doc.ask); };
+function editor() {
+  const stage = h('div', { className: `stage ${playing ? 'play' : ''}`, style: { background: BACK[doc.back] }, onpointerdown: (ev) => { if (!playing && ev.target === ev.currentTarget && sel) { sel = null; draw(); } } });
+  stage.append(...doc.els.map((e) => node(e, stage)));
+  if (playing) return h('div', {}, h('div', { className: 'row', style: { marginBottom: '12px' } }, h('button', { className: 'btn main', onclick: () => say(doc.ask) }, '🔊 Escuchar'), h('h1', { style: { flex: 1 } }, doc.ask)),
+    h('div', { style: { maxWidth: '820px', margin: 'auto' } }, stage, h('p', { className: `msg ${note.startsWith('⭐') || note === '¡Bien!' ? 'ok' : ''}`, role: 'status', style: { marginTop: '12px' } }, note || 'Toca o arrastra para responder'),
+      h('div', { className: 'row' }, h('button', { className: 'btn', onclick: () => play(false) }, 'Volver a editar'), h('button', { className: 'btn', onclick: () => play(true) }, 'Empezar de nuevo'))));
+  const tabs = ['Plantillas', 'Dibujos', 'Texto', 'Fondo'];
+  const left = h('section', { className: 'card', 'aria-label': 'Agregar' }, h('div', { className: 'tabs' }, tabs.map((t) => h('button', { 'aria-pressed': t === tab, onclick: () => { tab = t; draw(); } }, t))));
+  if (tab === 'Plantillas') left.append(h('div', { className: 'lib wide' }, Object.entries(TEMPLATES).map(([n, f]) => h('button', { onclick: () => change(() => { doc = f(); sel = null; }) }, n))));
+  if (tab === 'Dibujos') left.append(h('div', { style: { maxHeight: '420px', overflow: 'auto' } }, Object.entries(LIB).map(([n, list]) => [h('p', { style: { fontWeight: 700, margin: '8px 0 4px' } }, n), h('div', { className: 'lib', style: { maxHeight: 'none' } }, list.map((p) => h('button', { 'aria-label': `Agregar ${p}`, onclick: () => add(el('pic', p, 50, 50, 17)) }, p)))])));
+  if (tab === 'Texto') left.append(h('div', { className: 'lib wide' }, [['Título', 9], ['Texto', 6], ['Número grande', 16]].map(([n, s]) => h('button', { onclick: () => add(el('text', n === 'Número grande' ? '5' : n, 50, 50, s)) }, n))));
+  if (tab === 'Fondo') left.append(h('div', { className: 'lib', style: { gridTemplateColumns: '1fr 1fr' } }, Object.entries(BACK).map(([n, b]) => h('button', { style: { background: b, fontSize: '16px', fontWeight: 700, height: '64px', color: n === 'Noche' ? '#fff' : '#2b0f2b' }, onclick: () => change(() => { doc.back = n; }) }, n))));
+  const e = current(), bad = problem();
+  const right = h('section', { className: 'card grid', 'aria-label': 'Lo elegido' });
+  if (!e) right.append(h('p', { className: 'muted' }, 'Toca un dibujo de la lámina para cambiarlo.'));
+  else right.append(
+    e.kind === 'text' && h('label', { className: 'f' }, 'Texto', h('input', { value: e.text, maxLength: 40, onchange: (v) => change(() => { e.text = v.target.value || ' '; }) })) || '',
+    e.kind === 'text' && h('label', { className: 'f' }, 'Color', h('input', { type: 'color', value: e.color, onchange: (v) => change(() => { e.color = v.target.value; }) })) || '',
+    h('label', { className: 'f' }, '¿Qué hace en el juego?', h('select', { onchange: (v) => change(() => { e.role = v.target.value; }) }, Object.entries(ROLES).map(([k, [n]]) => h('option', { value: k, selected: k === e.role }, n)))),
+    h('label', { className: 'f' }, 'Tamaño', h('input', { type: 'range', min: 5, max: 60, value: e.size, onchange: (v) => change(() => { e.size = +v.target.value; }) })),
+    h('div', { className: 'row' }, h('button', { className: 'btn', onclick: () => change(() => { const c = { ...e, id: Math.random().toString(36).slice(2), x: Math.min(94, e.x + 6), y: Math.min(94, e.y + 6) }; doc.els.push(c); sel = c.id; }) }, 'Duplicar'), h('button', { className: 'btn', onclick: () => change(() => { doc.els = [...doc.els.filter((k) => k !== e), e]; }) }, 'Al frente'), h('button', { className: 'btn', onclick: () => change(() => { doc.els = doc.els.filter((k) => k !== e); sel = null; }) }, 'Quitar')));
+  return h('div', {}, h('h1', {}, 'Editor visual'), h('p', { className: 'muted' }, 'Elige una plantilla, mueve los dibujos y marca cuál es el correcto. Después pruébalo.'),
+    h('div', { className: 'ed' }, left,
+      h('section', { className: 'stagebox grid' }, h('label', { className: 'f' }, 'Indicación (se lee en voz alta)', h('input', { value: doc.ask, maxLength: 80, onchange: (v) => change(() => { doc.ask = v.target.value; }) })), stage,
+        h('div', { className: 'row' }, h('button', { className: 'btn', disabled: !past.length, onclick: () => { doc = JSON.parse(past.pop()); sel = null; draw(); } }, 'Deshacer'), h('button', { className: 'btn main', disabled: !!bad, onclick: () => play(true) }, 'Probar como alumno'), bad && h('span', { style: { color: 'var(--bad)', fontWeight: 700 } }, bad))), right));
+}
+
+/* ---- Lo que ve el alumno ---- */
+const student = {
+  kinder: () => [h('div', { className: 'row' }, h('button', { className: 'btn main', style: { fontSize: '22px' }, onclick: () => say('Hola, Mateo. ¿A qué quieres jugar?') }, '🔊'), h('h1', { style: { fontSize: '38px', flex: 1 } }, '¡Hola, Mateo!'), h('span', { className: 'stars', role: 'img', 'aria-label': '3 estrellas' }, '⭐⭐⭐')),
+    h('div', { className: 'worlds', style: { marginTop: '16px' } }, [['Números', '🔢', '#c2255c'], ['Letras', '🔤', '#1864ab'], ['Formas', '🔷', '#a14a00'], ['Animales', '🦙', '#2b7a34'], ['Pensar', '🧩', '#6741d9']].map(([n, p, c]) => h('button', { className: 'world', style: { background: c }, onclick: () => { say(n); view = 'editor'; doc = TEMPLATES[n === 'Números' ? 'Cuenta y toca el número' : 'Toca el correcto'](); play(true); draw(); } }, h('span', {}, p), n)))],
+  colegio: () => [h('h1', {}, 'Hola, Valeria'), h('p', { className: 'muted' }, 'Lo que te toca hoy y tu avance.'), h('div', { className: 'cols' }, [['Matemática', '📐', '#ffd9a8', 64, 'Fracciones: actividad 4 de 6'], ['Ciencia', '🔬', '#b8ecd2', 40, 'El ciclo del agua'], ['Comunicación', '📖', '#cfe0ff', 85, 'Tarea para mañana']].map(([n, p, c, v, d]) => h('article', { className: 'card' }, h('div', { className: 'cover', style: { background: c } }, p), h('h2', { style: { margin: '0 0 4px' } }, n), h('p', { className: 'muted' }, d), h('div', { className: 'prog', role: 'img', 'aria-label': `${v} % completado` }, h('i', { style: { width: v + '%' } })), h('p', { style: { margin: '6px 0 10px' } }, `${v} % completado`), h('button', { className: 'btn main' }, 'Continuar'))))],
+  superior: () => [h('h1', {}, 'Inicio'), h('p', { className: 'muted' }, 'Pendientes y avance del ciclo.'), h('div', { className: 'card scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['Curso', 'Siguiente', 'Vence', 'Avance', 'Promedio'].map((t) => h('th', { scope: 'col' }, t)))), h('tbody', {}, [['Cálculo I', 'Práctica calificada 2', '24 dic', '62 %', '14,5'], ['Química general', 'Informe de laboratorio', '27 dic', '48 %', '15,0'], ['Redacción académica', 'Foro: fuentes confiables', '29 dic', '71 %', '16,2']].map((r) => h('tr', {}, r.map((c) => h('td', {}, c))))))), h('h2', {}, 'Agenda'), h('div', { className: 'card' }, h('p', { style: { margin: 0 } }, 'Hoy, 19:00. Clase en vivo de Cálculo I'))],
+};
+function draw() {
+  document.documentElement.dataset.level = level;
+  if (level === 'superior') view = 'alumno';
+  $('#levels').replaceChildren(...Object.entries(LEVELS).map(([k, n]) => h('button', { 'aria-pressed': k === level, onclick: () => { level = k; playing = false; draw(); } }, n)));
+  $('#views').replaceChildren(...(level === 'superior' ? [] : [['alumno', 'Lo que ve el alumno'], ['editor', 'Editor del docente']].map(([k, n]) => h('button', { 'aria-pressed': k === view, onclick: () => { view = k; playing = false; draw(); } }, n))));
+  app.replaceChildren(...(view === 'editor' ? [editor()] : student[level]()));
+}
+draw();
+</script>
+</body>
+</html>
