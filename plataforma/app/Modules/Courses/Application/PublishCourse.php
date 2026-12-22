@@ -27,7 +27,7 @@ final readonly class PublishCourse
         return DB::transaction(function () use ($courseId): int {
             // Dos publicaciones a la vez darían el mismo número: la segunda espera a la primera
             $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['tenant_id', 'title', 'summary', 'sequential', 'level', 'drawing', 'world']);
-            $draft = $this->draft->show($courseId);
+            $draft = $this->draft->read($courseId);
             $shared = $this->shared->publish($courseId, self::shared($draft['sections']));
             $files = [];
             $problems = [];
@@ -63,7 +63,7 @@ final readonly class PublishCourse
                 'id' => $versionId, 'tenant_id' => $course->tenant_id, 'course_id' => $courseId, 'number' => $number,
                 'published_by' => $this->context->userId(),
                 'snapshot' => json_encode([
-                    'course' => ['title' => $course->title, 'summary' => $course->summary, 'sequential' => $course->sequential, 'level' => $course->level, 'drawing' => $course->drawing, 'world' => $course->world],
+                    'course' => ['title' => $course->title, 'summary' => $course->summary, 'sequential' => $course->sequential, 'level' => $course->level, 'drawing' => $course->drawing, 'world' => $course->world, 'cover' => $draft['cover']],
                     'sections' => $sections,
                     'grading' => $this->graded->grading($courseId),
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
@@ -133,6 +133,7 @@ final readonly class PublishCourse
                 ItemType::File, ItemType::Audio => ['file' => $file($item['file'])],
                 ItemType::Folder => ['files' => array_map($file, $item['files'])],
                 ItemType::Book => ['pages' => $item['pages']],
+                ItemType::Slides => ['slides' => $item['slides']],
                 // Solo cuáles: su contenido lo entrega el motor, sin la respuesta
                 ItemType::Quiz, ItemType::Task => GradedItemSnapshot::of($item['graded'] ?? []),
                 ItemType::Forum, ItemType::Wall, ItemType::Choice, ItemType::Survey, ItemType::Glossary, ItemType::Video, ItemType::Live => $shared,

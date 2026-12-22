@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application;
 
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Files\Application\Contracts\ImageStore;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
@@ -30,7 +31,7 @@ final readonly class QuestionImages
 
     private const int PAGE = 24;
 
-    public function __construct(private ImageStore $images, private FileCatalog $files, private CurrentPerson $person, private TenantContext $context) {}
+    public function __construct(private ImageStore $images, private FileCatalog $files, private CurrentPerson $person, private TenantContext $context, private CourseDirectory $courses) {}
 
     /** @return array{data: list<array<string, mixed>>, meta: array{total: int, page: int, pages: int}} */
     public function page(string $search, int $page): array
@@ -77,7 +78,7 @@ final readonly class QuestionImages
         return $this->one($id);
     }
 
-    /** Una que ya está en una pregunta no se borra: la pueden tener delante los alumnos. */
+    /** Una que ya está en una pregunta o en un curso no se borra: la pueden tener delante los alumnos. */
     public function remove(string $id): void
     {
         DB::transaction(function () use ($id): void {
@@ -86,6 +87,9 @@ final readonly class QuestionImages
                 ->where(fn ($q) => $q->whereRaw('v.prompt_json::text like ?', ["%$id%"])->orWhereRaw('s.answer_key_json::text like ?', ["%$id%"]))->exists();
             if ($used) {
                 throw ValidationException::withMessages(['image' => 'Esta imagen ya está en una pregunta y no se puede borrar.']);
+            }
+            if ($this->courses->showsImage($id)) {
+                throw ValidationException::withMessages(['image' => 'Esta imagen ya está en la portada o en una lámina de un curso y no se puede borrar.']);
             }
             DB::table('file_annotations')->where('file_id', $id)->delete();
             $this->images->deletePicture($id);
@@ -114,8 +118,10 @@ final readonly class QuestionImages
     /**
      * Completa cada imagen con su enlace para esta persona, su descripción y a quién se debe.
      *
-     * @param  array<string, mixed>  $shown
-     * @return array<string, mixed>
+     * @template K of array-key
+     *
+     * @param  array<K, mixed>  $shown
+     * @return array<K, mixed>
      */
     public function linked(array $shown, string $personId): array
     {
@@ -126,9 +132,11 @@ final readonly class QuestionImages
     }
 
     /**
-     * @param  array<array-key, mixed>  $data
+     * @template K of array-key
+     *
+     * @param  array<K, mixed>  $data
      * @param  array<string, stdClass>  $known
-     * @return array<array-key, mixed>
+     * @return array<K, mixed>
      */
     private function fill(array $data, array $known, string $personId): array
     {

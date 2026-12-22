@@ -77,7 +77,7 @@ export function Look({ thing, hidden = false }: { thing: Thing; hidden?: boolean
   );
 }
 
-/** El fondo y todo lo que va encima. Mide siempre 4 a 3, y se ve igual en claro y en oscuro. */
+/** El fondo y todo lo que va encima. Mide 4 a 3, y se ve igual en claro y en oscuro. */
 export function Stage({
   background,
   image,
@@ -85,6 +85,8 @@ export function Stage({
   label,
   ref,
   onPointerDown,
+  wide = false,
+  credit = true,
   children,
 }: {
   background: string;
@@ -95,6 +97,10 @@ export function Stage({
   label?: string;
   ref?: Ref<HTMLDivElement>;
   onPointerDown?: (onEmpty: boolean) => void;
+  /** Una portada: 2 a 1. */
+  wide?: boolean;
+  /** En una miniatura no se lee. */
+  credit?: boolean;
   children: ReactNode;
 }) {
   const scene = backgrounds[background] ?? backgrounds.white;
@@ -109,7 +115,7 @@ export function Stage({
         {...(label && { role: 'group', 'aria-label': label })}
         tabIndex={-1}
         onPointerDown={(e) => onPointerDown?.(e.target === e.currentTarget)}
-        className="font-board border-line @container relative aspect-4/3 w-full max-w-[calc(75dvh*4/3)] overflow-hidden rounded-2xl border select-none"
+        className={`font-board border-line @container relative w-full overflow-hidden rounded-2xl border select-none ${wide ? 'aspect-2/1 max-w-[calc(75dvh*2)]' : 'aspect-4/3 max-w-[calc(75dvh*4/3)]'}`}
         style={{ backgroundColor: scene?.color, colorScheme: 'light' }}
       >
         {url && (
@@ -117,14 +123,13 @@ export function Stage({
             src={url}
             alt={photo?.alt ?? ''}
             draggable={false}
-            className="pointer-events-none absolute inset-0 size-full object-cover"
+            className={`pointer-events-none absolute inset-0 size-full object-cover ${wide && !photo ? 'object-bottom' : ''}`}
           />
         )}
         {children}
       </div>
-      {unique.map((x) => (
-        <Credit key={x.id} image={x} />
-      ))}
+      {/* La portada suele ir dentro de un enlace: ahí no cabe otro */}
+      {credit && unique.map((x) => <Credit key={x.id} image={x} plain={wide} />)}
     </div>
   );
 }

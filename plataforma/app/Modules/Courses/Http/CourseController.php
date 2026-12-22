@@ -9,6 +9,7 @@ use App\Modules\Courses\Application\CourseDraft;
 use App\Modules\Courses\Application\PublishCourse;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Questions\Application\Contracts\Scenes;
 use App\Shared\Tenancy\Level;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,7 @@ final readonly class CourseController
     public function __construct(private CourseAccess $access, private CourseDraft $draft) {}
 
     /** El administrador ve todos; el docente, los que dicta. */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, Scenes $scenes): JsonResponse
     {
         $request->validate(['q' => ['nullable', 'string', 'max:100']]);
         $person = $this->access->person();
@@ -35,11 +36,13 @@ final readonly class CourseController
             ->whereLike('courses.title', $like)
             ->leftJoin('course_versions as v', 'v.id', '=', 'courses.published_version_id')
             ->orderBy('courses.title')->limit(200)
-            ->get(['courses.id', 'courses.title', 'courses.summary', 'courses.draft_changed_at', 'v.published_at',
+            ->get(['courses.id', 'courses.title', 'courses.summary', 'courses.cover', 'courses.draft_changed_at', 'v.published_at',
                 DB::raw("(select count(*) from enrollments e where e.course_id = courses.id and e.status = 'ACTIVE') as students")]);
 
+        $covers = $scenes->linked($courses->whereNotNull('cover')->mapWithKeys(fn (object $c): array => [(string) $c->id => (array) json_decode($c->cover, true)])->all());
+
         return new JsonResponse(['data' => $courses->map(fn (object $c): array => [
-            'id' => $c->id, 'title' => $c->title, 'summary' => $c->summary, 'students' => (int) $c->students,
+            'id' => $c->id, 'cover' => $covers[$c->id] ?? null, 'title' => $c->title, 'summary' => $c->summary, 'students' => (int) $c->students,
             'published' => $c->published_at !== null, 'has_changes' => $c->published_at === null || $c->draft_changed_at > $c->published_at,
         ])->all()]);
     }
@@ -79,6 +82,15 @@ final readonly class CourseController
     {
         $this->access->authorize($course);
         $this->draft->updateSettings($course, self::settings($request));
+
+        return new JsonResponse(['data' => $this->draft->show($course)]);
+    }
+
+    public function cover(Request $request, string $course): JsonResponse
+    {
+        $this->access->authorize($course);
+        $request->validate(['cover' => ['present', 'nullable', 'array']]);
+        $this->draft->setCover($course, $request->input('cover'));
 
         return new JsonResponse(['data' => $this->draft->show($course)]);
     }

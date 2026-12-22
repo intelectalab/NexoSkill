@@ -13,6 +13,7 @@ import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useSubmit } from '../ui/useSubmit';
 import { courses, type Draft, type Person } from './api';
+import { CoverForm } from './CoverForm';
 import { PersonPicker } from './PersonPicker';
 import { texts } from './texts';
 import { colorOf, drawingOf, worldColors, worldOf } from './world';
@@ -144,6 +145,8 @@ export function Settings({ course, onSaved }: { course: Draft; onSaved: (draft: 
           </p>
         </div>
       </form>
+
+      <CoverForm course={course} onSaved={onSaved} />
 
       {course.can_choose_teachers && (
         <section className="border-line grid max-w-2xl gap-4 border-t pt-6">

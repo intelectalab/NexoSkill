@@ -14,6 +14,7 @@ enum ItemType: string
     case Audio = 'AUDIO';
     case Folder = 'FOLDER';
     case Book = 'BOOK';
+    case Slides = 'SLIDES';       // Láminas del editor visual, para mirar
     case Activity = 'ACTIVITY';   // Preguntas del banco que se corrigen solas
     case Quiz = 'QUIZ';           // Evaluación con tiempo e intentos
     case Task = 'TASK';           // Entrega con archivos y plazo
@@ -51,7 +52,7 @@ enum ItemType: string
     /** Lo que puede llevar un curso de kinder: nada que saque a otra página, que hable con otros, que ponga nota ni que dé un archivo. */
     public function isForChildren(): bool
     {
-        return in_array($this, [self::Text, self::Page, self::Audio, self::Book, self::Activity], true);
+        return in_array($this, [self::Text, self::Page, self::Audio, self::Book, self::Slides, self::Activity], true);
     }
 
     /** Vive en course_activities, no en course_resources. */

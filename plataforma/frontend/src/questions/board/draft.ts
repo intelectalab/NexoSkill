@@ -11,6 +11,13 @@ export interface Piece extends Thing {
   to: string | null;
 }
 
+/** Una lámina que solo se mira: la portada de un curso o una de contenido. */
+export interface Scene {
+  background: string;
+  image: Image | null;
+  elements: Thing[];
+}
+
 export interface Draft {
   background: string;
   /** Una foto en vez del fondo. */

@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias** (ya están los 40); **S10, cuestionarios, tareas y notas**; **S11, Practicar y Mi ruta**; **S12, participar, video y clases en vivo**; **S13, certificados, calendario, asistencia y paneles**; **S15, los tres niveles**; **S16, editor visual de láminas**, y **S17, pantalla de kinder**. En parte: **S14, salida a producción**; cómo instalarla, respaldarla y vigilarla está en [PRODUCCION.md](PRODUCCION.md).
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias** (ya están los 40); **S10, cuestionarios, tareas y notas**; **S11, Practicar y Mi ruta**; **S12, participar, video y clases en vivo**; **S13, certificados, calendario, asistencia y paneles**; **S15, los tres niveles**; **S16, editor visual de láminas**; **S17, pantalla de kinder**, y **S18, portadas y láminas de contenido**. En parte: **S14, salida a producción**; cómo instalarla, respaldarla y vigilarla está en [PRODUCCION.md](PRODUCCION.md).
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -118,6 +118,7 @@ Imágenes de las preguntas:
 Lámina interactiva (`board`):
 - El editor está en `frontend/src/questions/board`. La pregunta guarda el nombre de cada dibujo y fondo, no el archivo.
 - Agregar un dibujo: un SVG propio de 100 × 100 en `board/drawings`, con su nombre en inglés, y su línea en `catalog.ts`. No se quita ni se renombra uno que ya se usó.
+- La portada (`courses.cover`) y las láminas de un curso (`SLIDES`) usan el mismo editor con `still`: nada se toca. Los cursos las revisan por `Questions\Application\Contracts\Scenes`. Sus plantillas están en `board/lookOnly.ts`.
 - El alumno recibe qué puede tocar o mover, nunca cuáles son las correctas. Dos cosas iguales valen lo mismo.
 
 Matemática y ciencias:

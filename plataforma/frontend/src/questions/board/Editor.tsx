@@ -15,8 +15,9 @@ import { Check as CheckBox } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Select } from '../../ui/Select';
 import { texts } from '../texts';
-import { type Draft, newKey, type Piece, type Role } from './draft';
 import { inks } from './catalog';
+import { type Draft, newKey, type Piece, type Role, templates } from './draft';
+import type { Template } from './lookOnly';
 import { Look, nameOf, placed, Stage } from './Stage';
 import { Tools } from './Tools';
 
@@ -51,12 +52,16 @@ export function Editor({
   onChange,
   errors,
   onStem,
+  still,
 }: {
   value: Draft;
   onChange: (next: Draft) => void;
   errors: Record<string, string>;
   onStem?: (stem: string) => void;
+  /** Si solo se mira: nada se toca ni se arrastra, y trae sus propias plantillas. */
+  still?: { templates: Template[]; wide?: boolean };
 }) {
+  const wide = still?.wide ?? false;
   const [past, setPast] = useState<Step[]>([]);
   const [future, setFuture] = useState<Draft[]>([]);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -254,6 +259,7 @@ export function Editor({
             image={value.image}
             things={elements}
             label={t.stage}
+            wide={wide}
             onPointerDown={(onEmpty) => {
               if (onEmpty) setChosen(null);
             }}
@@ -312,7 +318,7 @@ export function Editor({
               targets={targets}
               button={toolButton}
               edit={(patch, tag) => edit(current.key, patch, tag)}
-              onRole={(role) => setRole(current, role)}
+              {...(!still && { onRole: (role: Role) => setRole(current, role) })}
               onCopy={() => copy(current)}
               onOrder={(front) => {
                 const rest = elements.filter((e) => e.key !== current.key);
@@ -321,11 +327,15 @@ export function Editor({
               onRemove={() => remove(current)}
             />
           ) : (
-            elements.length > 0 && <p className="bg-soft rounded-xl p-4">{t.pick}</p>
+            elements.length > 0 && (
+              <p className="bg-soft rounded-xl p-4">{still ? t.pickStill : t.pick}</p>
+            )
           )}
         </div>
         <Tools
           draft={value}
+          templates={still?.templates ?? templates}
+          wide={wide}
           onAdd={add}
           onDraft={(next, stem) => {
             change(next);
@@ -375,7 +385,8 @@ function Properties({
   targets: Piece[];
   button: string;
   edit: (patch: Partial<Piece>, tag?: string) => void;
-  onRole: (role: Role) => void;
+  /** Sin él, solo adorna. */
+  onRole?: (role: Role) => void;
   onCopy: () => void;
   onOrder: (front: boolean) => void;
   onRemove: () => void;
@@ -407,28 +418,30 @@ function Properties({
           ))}
         </div>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Select
-          label={t.role}
-          options={{ ...t.roles, ...(dragging && { wrong: t.spare }) }}
-          value={piece.role}
-          onChange={(e) => onRole(e.target.value as Role)}
-        />
-        {piece.role === 'move' &&
-          (targets.length > 1 ? (
-            <Select
-              label={t.to}
-              options={{
-                '': t.chooseTo,
-                ...Object.fromEntries(targets.map((x, i) => [x.key, t.place(i + 1, nameOf(x))])),
-              }}
-              value={piece.to ?? ''}
-              onChange={(e) => edit({ to: e.target.value || null })}
-            />
-          ) : (
-            targets.length === 0 && <p className="self-end pb-2">{t.noTarget}</p>
-          ))}
-      </div>
+      {onRole && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Select
+            label={t.role}
+            options={{ ...t.roles, ...(dragging && { wrong: t.spare }) }}
+            value={piece.role}
+            onChange={(e) => onRole(e.target.value as Role)}
+          />
+          {piece.role === 'move' &&
+            (targets.length > 1 ? (
+              <Select
+                label={t.to}
+                options={{
+                  '': t.chooseTo,
+                  ...Object.fromEntries(targets.map((x, i) => [x.key, t.place(i + 1, nameOf(x))])),
+                }}
+                value={piece.to ?? ''}
+                onChange={(e) => edit({ to: e.target.value || null })}
+              />
+            ) : (
+              targets.length === 0 && <p className="self-end pb-2">{t.noTarget}</p>
+            ))}
+        </div>
+      )}
       {piece.type === 'text' && (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field

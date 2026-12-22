@@ -11,6 +11,7 @@ use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Courses\Domain\Stars;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
+use App\Modules\Questions\Application\Contracts\Scenes;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
@@ -24,7 +25,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class LearnerCourse implements CourseItems
 {
-    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels) {}
+    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes) {}
 
     /** @return array<int, array<string, mixed>> */
     public function list(string $studentId): array
@@ -34,12 +35,15 @@ final readonly class LearnerCourse implements CourseItems
             ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->orderBy('c.title')
             ->get(['c.id', 'e.id as enrollment_id', 'v.snapshot']);
 
-        return $rows->map(function (object $row) use ($studentId): array {
+        $courses = $rows->map(function (object $row) use ($studentId): array {
             $snapshot = $this->forStudent($row->snapshot);
             $done = $this->completed($row->enrollment_id);
 
-            return [...self::world($snapshot, $this->stars($studentId, $snapshot, $done)), 'id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'level' => self::level($snapshot), 'progress' => self::progress($snapshot, $done), 'next' => self::next($snapshot, $done)];
+            return [...self::world($snapshot, $this->stars($studentId, $snapshot, $done)), 'id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'level' => self::level($snapshot), 'cover' => $snapshot['course']['cover'] ?? null, 'progress' => self::progress($snapshot, $done), 'next' => self::next($snapshot, $done)];
         })->values()->all();
+
+        /** @var array<int, array<string, mixed>> */
+        return $this->scenes->linked($courses);
     }
 
     /**
@@ -169,6 +173,9 @@ final readonly class LearnerCourse implements CourseItems
         $link = fn (array $file): array => [...$file, 'url' => $this->files->temporaryLink($file['id'], $studentId)];
         if (isset($content['file'])) {
             $content['file'] = $link($content['file']);
+        }
+        if (isset($content['slides'])) {
+            $content['slides'] = $this->scenes->linked($content['slides']);
         }
         if (isset($content['files'])) {
             $content['files'] = array_map($link, $content['files']);

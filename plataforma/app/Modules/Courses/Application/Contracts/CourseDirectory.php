@@ -59,6 +59,9 @@ interface CourseDirectory
     /** @return list<string> los alumnos que hoy están en el curso */
     public function students(string $courseId): array;
 
+    /** Está en la portada o en una lámina de algún curso, en borrador o publicado. */
+    public function showsImage(string $fileId): bool;
+
     /** Hay algo sin publicar. */
     public function touch(string $courseId): void;
 }

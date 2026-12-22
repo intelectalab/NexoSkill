@@ -9,6 +9,7 @@ import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
 import { type CourseSummary, courses } from './api';
+import { Cover } from './Cover';
 import { texts } from './texts';
 
 const t = texts.list;
@@ -81,7 +82,11 @@ export function CourseList({ admin }: { admin: boolean }) {
                 }}
                 className="border-line bg-surface hover:border-brand-ink grid h-full content-start gap-2 rounded-2xl border-2 p-5 no-underline"
               >
-                <BookOpen aria-hidden="true" className="text-brand-ink size-6" />
+                {course.cover ? (
+                  <Cover id={course.id} title={course.title} cover={course.cover} />
+                ) : (
+                  <BookOpen aria-hidden="true" className="text-brand-ink size-6" />
+                )}
                 <span className="text-xl font-bold break-words">{course.title}</span>
                 {course.summary && <span className="text-muted">{course.summary}</span>}
                 <span className="text-muted flex flex-wrap gap-x-3">

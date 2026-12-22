@@ -210,3 +210,26 @@ it.skipIf(!existsSync(DOORS))('los dibujos que reparte el servidor existen', () 
   expect(codes.length).toBeGreaterThan(40);
   codes.forEach((code) => expect(drawing(code).url, code).toBeDefined());
 });
+
+it('mira las láminas una por una, y se las leen', async () => {
+  const slide = (drawing: string, text: string | null) => ({
+    background: 'white',
+    image: null,
+    elements: [{ type: 'drawing', drawing, x: 50, y: 50, size: 30, turn: 0 }],
+    text,
+  });
+  routes['GET /session'] = () => json({ data: mateo });
+  routes['GET /learn/courses/g/items/i'] = () =>
+    json({
+      data: {
+        ...item('i', 'Animales', { type: 'SLIDES', completion: 'VIEW', done: true }),
+        level: 'KINDER',
+        content: { slides: [slide('cat', null), slide('dog', 'Dice guau')] },
+      },
+    });
+  history.replaceState(null, '', '/cursos/g/i');
+  render(<InstitutionPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Sigue' }));
+  expect(screen.getByText('Dice guau')).toBeInTheDocument();
+  expect(spoken).toEqual(['Animales. Gato.', 'Dice guau.']);
+});

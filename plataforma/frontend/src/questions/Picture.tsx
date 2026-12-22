@@ -1,12 +1,15 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useContext, useState } from 'react';
 
+import { ChildContext } from '../theme/child';
 import { type Image, lookOf } from './images';
 import { texts } from './texts';
 
 const t = texts.images;
 
 /** A quién se debe la imagen, con enlace a la fuente si es una página. */
-export function Credit({ image }: { image: Image }) {
+export function Credit({ image, plain = false }: { image: Image; plain?: boolean }) {
+  // Un niño no sale de su pantalla
+  const noLink = useContext(ChildContext) || plain;
   if (!image.author || !image.license) return null;
   const { license, source = '' } = image;
   return (
@@ -15,12 +18,14 @@ export function Credit({ image }: { image: Image }) {
       {license !== 'OWN' && source !== '' && (
         <>
           {' · '}
-          {source.startsWith('https://') ? (
+          {!source.startsWith('https://') ? (
+            source
+          ) : noLink ? (
+            new URL(source).hostname
+          ) : (
             <a href={source} target="_blank" rel="noopener noreferrer" className="underline">
               {t.source}
             </a>
-          ) : (
-            source
           )}
         </>
       )}

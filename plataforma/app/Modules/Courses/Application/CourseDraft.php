@@ -10,6 +10,7 @@ use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
+use App\Modules\Questions\Application\Contracts\Scenes;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\QueryException;
@@ -24,14 +25,33 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class CourseDraft
 {
-    public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded, private SharedItems $shared) {}
+    public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded, private SharedItems $shared, private Scenes $scenes) {}
 
-    /** @return array<string, mixed> */
+    /** @return array<string, mixed> el borrador, con enlaces a las fotos para quien lo pide */
     public function show(string $courseId): array
+    {
+        $draft = $this->read($courseId);
+        $slides = [];
+        foreach ($draft['sections'] as $section) {
+            $slides += array_filter(array_column($section['items'], 'slides', 'id'));
+        }
+        $linked = $this->scenes->linked(['cover' => $draft['cover'] ?? [], 'slides' => $slides]);
+        $draft['cover'] = $linked['cover'] ?: null;
+        foreach ($draft['sections'] as $s => $section) {
+            foreach ($section['items'] as $i => $item) {
+                $draft['sections'][$s]['items'][$i]['slides'] = $linked['slides'][$item['id']] ?? [];
+            }
+        }
+
+        return $draft;
+    }
+
+    /** @return array<string, mixed> tal como está guardado */
+    public function read(string $courseId): array
     {
         $course = DB::table('courses')->leftJoin('course_versions as v', 'v.id', '=', 'courses.published_version_id')
             ->where('courses.id', $courseId)
-            ->sole(['courses.id', 'courses.title', 'courses.summary', 'courses.sequential', 'courses.level', 'courses.drawing', 'courses.world', 'courses.status', 'courses.draft_changed_at', 'v.number', 'v.published_at']);
+            ->sole(['courses.id', 'courses.title', 'courses.summary', 'courses.sequential', 'courses.level', 'courses.drawing', 'courses.world', 'courses.cover', 'courses.status', 'courses.draft_changed_at', 'v.number', 'v.published_at']);
         $sections = DB::table('course_sections')->where('course_id', $courseId)->orderBy('position')->orderBy('id')->get(['id', 'title']);
         $items = $this->items($courseId);
 
@@ -43,6 +63,7 @@ final readonly class CourseDraft
             'level' => $course->level,
             'drawing' => $course->drawing,
             'world' => $course->world,
+            'cover' => $course->cover === null ? null : json_decode($course->cover, true),
             'version' => $course->number,
             'published_at' => $course->published_at,
             'has_changes' => $course->published_at === null || $course->draft_changed_at > $course->published_at,
@@ -78,7 +99,7 @@ final readonly class CourseDraft
         $described = $this->files->describe($fileIds);
 
         return $rows->map(function (object $r) use ($folders, $pages, $after, $described, $chosen, $questions, $graded, $shared): array {
-            /** @var array{text?: string} $content */
+            /** @var array{text?: string, slides?: list<array<string, mixed>>} $content */
             $content = json_decode((string) ($r->content_json ?? '{}'), true) ?: [];
 
             return [
@@ -87,6 +108,7 @@ final readonly class CourseDraft
                 'type' => $r->type,
                 'title' => $r->title,
                 'text' => $content['text'] ?? null,
+                'slides' => $content['slides'] ?? [],
                 'url' => $r->url,
                 'file' => $r->file_id === null ? null : ($described[$r->file_id] ?? null),
                 'files' => $folders->get($r->id)?->map(fn (object $f): ?array => $described[$f->file_id] ?? null)->filter()->values()->all() ?? [],
@@ -110,6 +132,19 @@ final readonly class CourseDraft
     public function updateSettings(string $courseId, array $data): void
     {
         DB::table('courses')->where('id', $courseId)->update([...$data, 'draft_changed_at' => DB::raw('clock_timestamp()')]);
+    }
+
+    /**
+     * Null: vuelve a la de siempre, un color con su inicial.
+     *
+     * @param  array<array-key, mixed>|null  $cover
+     */
+    public function setCover(string $courseId, ?array $cover): void
+    {
+        DB::transaction(function () use ($courseId, $cover): void {
+            $clean = $cover === null ? null : json_encode($this->scenes->clean($cover, 'cover'), JSON_THROW_ON_ERROR);
+            DB::table('courses')->where('id', $courseId)->update(['cover' => $clean, 'draft_changed_at' => DB::raw('clock_timestamp()')]);
+        });
     }
 
     public function addSection(string $courseId, string $title): string
@@ -189,7 +224,11 @@ final readonly class CourseDraft
         $place = ['section_id' => $clean['section_id'], 'title' => $clean['title']];
         $row = [
             ...$place,
-            'content_json' => in_array($type, [ItemType::Text, ItemType::Page], true) ? json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR) : null,
+            'content_json' => match ($type) {
+                ItemType::Text, ItemType::Page => json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR),
+                ItemType::Slides => json_encode(['slides' => $clean['slides']], JSON_THROW_ON_ERROR),
+                default => null,
+            },
             'url' => $type === ItemType::Link ? $clean['url'] : null,
             'file_id' => in_array($type, [ItemType::File, ItemType::Audio], true) ? $clean['file_id'] : null,
         ];
@@ -302,7 +341,7 @@ final readonly class CourseDraft
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{section_id: string, type: string, title: string, text: string|null, url: string|null, file_id: string|null, file_ids: list<string>, question_ids: list<string>, pages: list<array{title: string, body: string}>, rule: array{visible: bool, required: bool, completion: string, opens_at: string|null, closes_at: string|null, after: string|null}}
+     * @return array{section_id: string, type: string, title: string, text: string|null, url: string|null, file_id: string|null, file_ids: list<string>, question_ids: list<string>, pages: list<array{title: string, body: string}>, slides: list<array<string, mixed>>, rule: array{visible: bool, required: bool, completion: string, opens_at: string|null, closes_at: string|null, after: string|null}}
      */
     private function validateItem(string $courseId, ?string $itemId, array $data): array
     {
@@ -324,6 +363,9 @@ final readonly class CourseDraft
             'pages' => [$type === ItemType::Book ? 'required' : 'nullable', 'array', 'max:40'],
             'pages.*.title' => ['required', 'string', 'max:160'],
             'pages.*.body' => ['present', 'nullable', 'string', 'max:20000'],
+            'slides' => [$type === ItemType::Slides ? 'required' : 'nullable', 'array', 'list', 'max:30'],
+            'slides.*' => ['array'],
+            'slides.*.text' => ['nullable', 'string', 'max:600'],
             'question_ids' => [$type === ItemType::Activity ? 'required' : 'nullable', 'array', 'max:20'],
             'question_ids.*' => ['uuid', 'distinct'],
             'rule' => ['array'],
@@ -344,6 +386,9 @@ final readonly class CourseDraft
             'question_ids.max' => 'Una actividad lleva hasta 20 preguntas.',
             'pages.required' => 'Agrega al menos una página.',
             'pages.max' => 'Un libro lleva hasta 40 páginas.',
+            'slides.required' => 'Agrega al menos una lámina.',
+            'slides.max' => 'Lleva hasta 30 láminas.',
+            'slides.*.text.*' => 'El texto que la acompaña admite hasta 600 letras.',
             'pages.*.title.*' => 'Cada página necesita un título.',
             'rule.closes_at.after' => 'El cierre tiene que ser después de la apertura.',
             'rule.after.*' => 'Elige otro elemento de este curso.',
@@ -368,6 +413,12 @@ final readonly class CourseDraft
             throw ValidationException::withMessages(['question_ids' => 'Una de las preguntas ya no está disponible. Quítala y elige otra.']);
         }
 
+        $slides = [];
+        // Lo que valida cada lámina son sus propias reglas, así que se lee de lo enviado
+        foreach ($type === ItemType::Slides ? $data['slides'] : [] as $i => $slide) {
+            $slides[] = [...$this->scenes->clean($slide, "slides.$i"), 'text' => trim((string) ($slide['text'] ?? '')) ?: null];
+        }
+
         /** @var array<string, mixed> $rule */
         $rule = $clean['rule'] ?? [];
 
@@ -380,6 +431,7 @@ final readonly class CourseDraft
             'file_id' => $clean['file_id'] ?? null,
             'file_ids' => array_values($clean['file_ids'] ?? []),
             'question_ids' => $questionIds,
+            'slides' => $slides,
             'pages' => array_map(fn (array $p): array => ['title' => trim($p['title']), 'body' => (string) ($p['body'] ?? '')], array_values($clean['pages'] ?? [])),
             'rule' => [
                 'visible' => (bool) ($rule['visible'] ?? true),

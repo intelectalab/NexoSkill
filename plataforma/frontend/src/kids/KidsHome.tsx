@@ -7,6 +7,7 @@ import { colorOf, drawingOf } from '../courses/world';
 import { asApiError } from '../http';
 import type { Me } from '../institution/api';
 import { Activity } from '../questions/Activity';
+import { SceneView, spoken } from '../questions/board/SceneView';
 import { navigate, usePath } from '../router';
 import { ChildContext } from '../theme/child';
 import { Button } from '../ui/Button';
@@ -156,9 +157,18 @@ function Worlds({ name, guard }: { name: string; guard: Guard }) {
                 <button
                   type="button"
                   onClick={() => navigate(`/cursos/${w.id}`)}
-                  className={`${colorOf(w)} flex h-full min-h-32 w-full items-center gap-3 rounded-2xl p-3 text-left text-white hover:brightness-110 sm:flex-col sm:justify-center sm:text-center`}
+                  className={`${colorOf(w)} ${w.cover ? 'flex-col justify-center text-center' : 'text-left sm:flex-col sm:justify-center sm:text-center'} flex h-full min-h-32 w-full items-center gap-3 rounded-2xl p-3 text-white hover:brightness-110`}
                 >
-                  <Picture code={drawingOf(w)} className="size-17 sm:size-32" />
+                  {w.cover ? (
+                    <span
+                      aria-hidden="true"
+                      className="bg-surface text-ink block w-full rounded-2xl p-1"
+                    >
+                      <SceneView scene={w.cover} wide />
+                    </span>
+                  ) : (
+                    <Picture code={drawingOf(w)} className="size-17 sm:size-32" />
+                  )}
                   <span className="grid min-w-0 gap-1">
                     <span className="text-2xl leading-tight font-bold break-words">{w.title}</span>
                     {w.stars && w.stars.of > 0 && (
@@ -282,11 +292,15 @@ function Item({ worldId, itemId, guard }: { worldId: string; itemId: string; gua
   });
 
   const pages: Page[] = item?.content.pages ?? [];
+  const slides = item?.content.slides ?? [];
+  const total = Math.max(pages.length, slides.length);
   const current = pages[page];
+  const slide = slides[page];
   const text = current?.body ?? item?.content.text ?? '';
-  const words = current
-    ? `${current.title}. ${plain(text)}`
-    : `${item?.title ?? ''}. ${plain(text)}`;
+  const title = item?.title ?? '';
+  const words = slide
+    ? `${page === 0 ? `${title}. ` : ''}${spoken(slide)}`
+    : `${current?.title ?? title}. ${plain(text)}`;
   // La actividad lee cada pregunta por su cuenta
   useSay(item === null || item.content.activity ? null : words);
 
@@ -306,6 +320,15 @@ function Item({ worldId, itemId, guard }: { worldId: string; itemId: string; gua
         ) : (
           <div className="grid gap-6">
             <Heading title={shown.title} words={words} />
+            {slide && (
+              <article
+                key={page}
+                className="bg-surface border-line grid gap-4 rounded-2xl border-2 p-3 text-xl sm:p-6"
+              >
+                <SceneView scene={slide} />
+                {slide.text && <p className="whitespace-pre-wrap">{slide.text}</p>}
+              </article>
+            )}
             {(current !== undefined || text !== '') && (
               <article className="bg-surface border-line grid gap-4 rounded-2xl border-2 p-5 text-xl sm:p-8">
                 {current && <h2 className="text-2xl font-bold">{current.title}</h2>}
@@ -322,7 +345,7 @@ function Item({ worldId, itemId, guard }: { worldId: string; itemId: string; gua
                   {texts.item.previous}
                 </Button>
               )}
-              {page < pages.length - 1 ? (
+              {page < total - 1 ? (
                 <Button className="min-h-16 text-xl" onClick={() => setPage(page + 1)}>
                   {texts.item.next}
                 </Button>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Courses\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Courses\Domain\ItemType;
 use Illuminate\Support\Facades\DB;
 
 final readonly class CourseLookup implements CourseDirectory
@@ -77,6 +78,15 @@ final readonly class CourseLookup implements CourseDirectory
     {
         /** @var list<string> */
         return DB::table('enrollments')->where('course_id', $courseId)->where('status', 'ACTIVE')->pluck('student_id')->all();
+    }
+
+    public function showsImage(string $fileId): bool
+    {
+        $like = "%$fileId%";
+
+        return DB::table('courses')->whereRaw('cover::text like ?', [$like])->exists()
+            || DB::table('course_resources')->where('type', ItemType::Slides->value)->whereRaw('content_json::text like ?', [$like])->exists()
+            || DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->whereRaw('v.snapshot::text like ?', [$like])->exists();
     }
 
     public function touch(string $courseId): void

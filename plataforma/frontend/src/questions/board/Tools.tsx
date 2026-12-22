@@ -4,7 +4,8 @@ import { Field } from '../../ui/Field';
 import { ImageField } from '../ImageField';
 import { texts } from '../texts';
 import { backgrounds, drawing, drawingGroups } from './catalog';
-import { type Draft, draw, newKey, type Piece, templates, write } from './draft';
+import { type Draft, draw, newKey, type Piece, write } from './draft';
+import type { Template } from './lookOnly';
 import { Look, placed, Stage } from './Stage';
 
 const t = texts.board;
@@ -16,24 +17,27 @@ const simple = (text: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
-/** Una de cada plantilla, para dibujarla en pequeño. */
-const looks = templates.map((x) => x.make());
-
 const tile =
   'border-line hover:border-brand-ink aria-pressed:border-brand-ink bg-surface rounded-xl border-2';
 
 /** Lo que se puede poner en la lámina. */
 export function Tools({
   draft,
+  templates,
+  wide,
   onAdd,
   onDraft,
 }: {
   draft: Draft;
+  templates: Template[];
+  wide: boolean;
   onAdd: (piece: Piece) => void;
   /** Con indicación, si es una plantilla. */
   onDraft: (next: Draft, stem?: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>(draft.elements.length === 0 ? 'templates' : 'drawings');
+  // Una de cada plantilla, para dibujarla en pequeño
+  const [looks] = useState(() => templates.map((x) => x.make()));
   const [q, setQ] = useState('');
   const found = drawingGroups
     .map(({ name, drawings }) => ({
@@ -74,7 +78,7 @@ export function Tools({
                 <li key={template.name} className={`${tile} relative grid content-start gap-1 p-2`}>
                   {look && (
                     <div aria-hidden="true">
-                      <Stage background={look.background} image={null} things={[]}>
+                      <Stage background={look.background} image={null} things={[]} wide={wide}>
                         {look.elements.map((e) => (
                           <div key={e.key} style={placed(e)} className="absolute">
                             <Look thing={e} hidden />
@@ -95,7 +99,9 @@ export function Tools({
               );
             })}
             <li className={`${tile} relative grid content-start gap-1 p-2`}>
-              <div className="border-line aspect-4/3 rounded-xl border-2 border-dashed" />
+              <div
+                className={`border-line rounded-xl border-2 border-dashed ${wide ? 'aspect-2/1' : 'aspect-4/3'}`}
+              />
               <button
                 type="button"
                 onClick={() => onDraft({ background: 'white', image: null, elements: [] }, '')}

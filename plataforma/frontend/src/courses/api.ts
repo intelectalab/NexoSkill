@@ -4,6 +4,7 @@ import { request } from '../http';
 import type { Level } from '../theme/palette';
 import type { AnySettings, SharedType } from '../participation/api';
 import type { ActivityState } from '../questions/api';
+import type { Scene } from '../questions/board/draft';
 import type { Picked } from '../questions/QuestionPicker';
 
 export type ItemType =
@@ -14,6 +15,7 @@ export type ItemType =
   | 'AUDIO'
   | 'FOLDER'
   | 'BOOK'
+  | 'SLIDES'
   | 'ACTIVITY'
   | 'QUIZ'
   | 'TASK'
@@ -22,6 +24,11 @@ export type ItemType =
 export interface Page {
   title: string;
   body: string;
+}
+
+/** Una lámina para mirar, con el texto que la acompaña. */
+export interface Slide extends Scene {
+  text: string | null;
 }
 
 export interface Rule {
@@ -43,6 +50,7 @@ export interface DraftItem {
   file: FileInfo | null;
   files: FileInfo[];
   pages: Page[];
+  slides?: Slide[];
   questions: Picked[];
   /** Solo en cuestionarios y tareas. */
   graded?: QuizSettings | TaskSettings | null;
@@ -69,6 +77,7 @@ export interface Draft {
   /** En kinder: el dibujo y el color de su mundo. Null: los de siempre para ese curso. */
   drawing?: string | null;
   world?: number | null;
+  cover?: Scene | null;
   version: number | null;
   published_at: string | null;
   has_changes: boolean;
@@ -81,6 +90,7 @@ export interface CourseSummary {
   id: string;
   title: string;
   summary: string | null;
+  cover?: Scene | null;
   students: number;
   published: boolean;
   has_changes: boolean;
@@ -95,6 +105,7 @@ export interface ItemInput {
   file_id?: string;
   file_ids?: string[];
   pages?: Page[];
+  slides?: Slide[];
   question_ids?: string[];
   graded?: QuizSettings | TaskSettings;
   shared?: AnySettings;
@@ -155,6 +166,7 @@ export interface OpenItem {
     file?: FileInfo;
     files?: FileInfo[];
     pages?: Page[];
+    slides?: Slide[];
     activity?: ActivityState;
   };
 }
@@ -188,6 +200,9 @@ export const courses = {
       world: number | null;
     },
   ) => request<Data<Draft>>('PUT', `/courses/${id}`, { body }).then(draft),
+  /** Null la quita. */
+  cover: (id: string, cover: Scene | null) =>
+    request<Data<Draft>>('PUT', `/courses/${id}/cover`, { body: { cover } }).then(draft),
   publish: (id: string) =>
     request<Data<{ version: number }>>('POST', `/courses/${id}/publish`).then(data),
   teachers: (id: string, teacher_ids: string[]) =>
@@ -256,6 +271,7 @@ export const learn = {
           id: string;
           title: string;
           summary: string | null;
+          cover?: Scene | null;
           progress: number;
           /** Lo primero que le falta y ya se abre. */
           next: { id: string; title: string; type: ItemType } | null;

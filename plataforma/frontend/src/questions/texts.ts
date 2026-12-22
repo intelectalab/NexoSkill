@@ -760,6 +760,7 @@ export const texts = {
     photoHint: 'Queda en la biblioteca de tu institución, con su autor.',
     backgroundPhoto: 'O usa una foto de fondo',
     pick: 'Toca algo de la lámina para cambiar su tamaño, su color o qué hace.',
+    pickStill: 'Toca algo de la lámina para cambiar su tamaño, su giro o su color.',
     role: '¿Qué hace?',
     roles: {
       decor: 'Solo adorna',

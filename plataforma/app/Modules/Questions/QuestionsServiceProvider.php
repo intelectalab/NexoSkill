@@ -9,6 +9,8 @@ use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use App\Modules\Questions\Application\Contracts\QuizResults;
+use App\Modules\Questions\Application\Contracts\Scenes;
+use App\Modules\Questions\Application\LookOnlyScenes;
 use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\ReadQuizResults;
 use App\Modules\Questions\Application\RunActivity;
@@ -32,6 +34,7 @@ final class QuestionsServiceProvider extends ServiceProvider
         $this->app->bind(ActivityRunner::class, RunActivity::class);
         $this->app->bind(PracticeBank::class, RunPractice::class);
         $this->app->bind(QuizResults::class, ReadQuizResults::class);
+        $this->app->bind(Scenes::class, LookOnlyScenes::class);
     }
 
     public function boot(): void

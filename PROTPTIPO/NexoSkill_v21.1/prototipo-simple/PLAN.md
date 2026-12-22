@@ -140,7 +140,10 @@ Mundos en vez de listas, voz, estrellas e ingreso tocando un dibujo; sin foros n
 - **Columnas:** `courses.drawing` `courses.world` `group_members.drawing` `classroom_doors`
 
 ### S18 · Portadas y láminas de contenido
-**Pendiente.** El mismo editor para la portada de un curso y para láminas que solo se miran.
+**Hecho el 22/12/2026.** El mismo editor para la portada de un curso y para láminas que solo se miran.
+La portada es el doble de ancha que alta y se ve al publicar; sin ella queda el color con la inicial. Un elemento «Láminas» lleva de 1 a 30, cada una con un texto opcional debajo. Sirve también en kinder, donde se leen en voz alta.
+- **Acepta:** se arman desde un teléfono de 360 px y solo con el teclado; un problema al guardar abre la lámina que lo tiene; una foto usada en un curso no se puede borrar de la biblioteca; ninguna lámina se toca ni se califica.
+- **Columnas:** `courses.cover`
 
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.

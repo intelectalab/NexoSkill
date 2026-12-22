@@ -70,7 +70,9 @@ function IconButton({
 }
 
 export function CourseEditor({ id }: { id: string }) {
-  const [course, setCourse] = useState<Draft | null>(null);
+  const [course, setWhole] = useState<Draft | null>(null);
+  // Al guardar no vuelven los docentes, que solo vienen al abrir el curso
+  const setCourse = (next: Draft) => setWhole((now) => ({ ...now, ...next }));
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<keyof typeof t.tabs>('content');
   const [open, setOpen] = useState<Open | null>(null);
@@ -79,7 +81,7 @@ export function CourseEditor({ id }: { id: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    courses.get(id, controller.signal).then(setCourse, (e: unknown) => {
+    courses.get(id, controller.signal).then(setWhole, (e: unknown) => {
       if (!controller.signal.aborted) setError(asApiError(e).message);
     });
     return () => controller.abort();

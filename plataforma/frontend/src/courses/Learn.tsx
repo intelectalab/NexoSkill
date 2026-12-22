@@ -7,6 +7,7 @@ import { Task } from '../grades/Task';
 import { isShared } from '../participation/api';
 import { SharedView } from '../participation/SharedView';
 import { Activity } from '../questions/Activity';
+import { SceneView } from '../questions/board/SceneView';
 import { navigate } from '../router';
 import { useCourseLevel } from '../theme/level';
 import { Button } from '../ui/Button';
@@ -65,7 +66,7 @@ export function MyCourses() {
                 onClick={go(`/cursos/${c.id}`)}
                 className="border-line bg-surface hover:border-brand-ink grid h-full content-start gap-3 rounded-2xl border-2 p-5 no-underline"
               >
-                <Cover id={c.id} title={c.title} />
+                <Cover id={c.id} title={c.title} cover={c.cover} />
                 <span className="text-xl font-bold break-words">{c.title}</span>
                 {c.summary && <span className="text-muted">{c.summary}</span>}
                 <Progress value={c.progress} />
@@ -304,8 +305,7 @@ function Content({
       );
     }
     case 'BOOK': {
-      const pages = content.pages ?? [];
-      const current = pages[page];
+      const current = content.pages?.[page];
       return (
         <div className="grid gap-4">
           {current && (
@@ -314,21 +314,73 @@ function Content({
               <RichText text={current.body} />
             </article>
           )}
-          <nav className="flex flex-wrap items-center gap-3" aria-label={item.title}>
-            <Button look="plain" disabled={page === 0} onClick={() => setPage(page - 1)}>
-              {t.previous}
-            </Button>
-            <span className="tabular-nums">{t.pageOf(page + 1, pages.length)}</span>
-            <Button
-              look="plain"
-              disabled={page >= pages.length - 1}
-              onClick={() => setPage(page + 1)}
-            >
-              {t.next}
-            </Button>
-          </nav>
+          <Pages
+            title={item.title}
+            at={page}
+            total={content.pages?.length ?? 0}
+            go={setPage}
+            previous={t.previous}
+            next={t.next}
+            pageOf={t.pageOf}
+          />
+        </div>
+      );
+    }
+    case 'SLIDES': {
+      const total = content.slides?.length ?? 0;
+      const current = content.slides?.[page];
+      return (
+        <div className="grid gap-4">
+          {current && (
+            <article key={page} className={`${card} grid gap-4`}>
+              <SceneView scene={current} />
+              {current.text && <p className="text-lg whitespace-pre-wrap">{current.text}</p>}
+            </article>
+          )}
+          {total > 1 && (
+            <Pages
+              title={item.title}
+              at={page}
+              total={total}
+              go={setPage}
+              previous={texts.slides.previous}
+              next={texts.slides.next}
+              pageOf={texts.slides.of}
+            />
+          )}
         </div>
       );
     }
   }
 }
+
+/** Pasar páginas o láminas. */
+const Pages = ({
+  title,
+  at,
+  total,
+  go: open,
+  previous,
+  next,
+  pageOf,
+}: {
+  title: string;
+  at: number;
+  total: number;
+  go: (n: number) => void;
+  previous: string;
+  next: string;
+  pageOf: (n: number, total: number) => string;
+}) => (
+  <nav className="flex flex-wrap items-center gap-3" aria-label={title}>
+    <Button look="plain" disabled={at === 0} onClick={() => open(at - 1)}>
+      {previous}
+    </Button>
+    <span role="status" className="tabular-nums">
+      {pageOf(at + 1, total)}
+    </span>
+    <Button look="plain" disabled={at >= total - 1} onClick={() => open(at + 1)}>
+      {next}
+    </Button>
+  </nav>
+);

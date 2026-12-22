@@ -8,6 +8,7 @@ import { emptyQuiz, emptyTask, QuizFields, TaskFields } from '../grades/ItemFiel
 import { asApiError } from '../http';
 import { type AnySettings, isShared } from '../participation/api';
 import { SharedFields, startShared, toSend } from '../participation/SharedFields';
+import { toScene } from '../questions/board/lookOnly';
 import { QuestionPicker } from '../questions/QuestionPicker';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
@@ -25,6 +26,7 @@ import {
   type Page,
   type Rule,
 } from './api';
+import { SlidesField, startSlides } from './SlidesField';
 import { size, texts } from './texts';
 
 const t = texts.item;
@@ -135,6 +137,7 @@ export function ItemForm({
   const [pages, setPages] = useState<Page[]>(
     item?.pages.length ? item.pages : [{ title: '', body: '' }],
   );
+  const [slides, setSlides] = useState(() => startSlides(item?.slides));
   const [chosen, setChosen] = useState(item?.questions ?? []);
   const [quiz, setQuiz] = useState<QuizSettings>(
     type === 'QUIZ' && item?.graded ? (item.graded as QuizSettings) : emptyQuiz,
@@ -167,6 +170,8 @@ export function ItemForm({
     if (isShared(type) && shared) input.shared = toSend(type, shared);
     if (type === 'FOLDER') input.file_ids = folder.map((f) => f.id);
     if (type === 'BOOK') input.pages = pages;
+    if (type === 'SLIDES')
+      input.slides = slides.map((s) => ({ ...toScene(s.scene), text: s.text.trim() || null }));
     if (type === 'ACTIVITY') input.question_ids = chosen.map((q) => q.id);
     onSaved(await (item ? courses.updateItem(item.id, input) : courses.addItem(course.id, input)));
   });
@@ -180,7 +185,7 @@ export function ItemForm({
     <Dialog
       title={item ? item.title : t.newTitle(texts.types[type][0])}
       onClose={onClose}
-      wide={['ACTIVITY', 'VIDEO', 'SURVEY', 'CHOICE'].includes(type)}
+      wide={['ACTIVITY', 'SLIDES', 'VIDEO', 'SURVEY', 'CHOICE'].includes(type)}
     >
       <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
         {form.message && <Notice>{form.message}</Notice>}
@@ -301,6 +306,10 @@ export function ItemForm({
               </Button>
             )}
           </fieldset>
+        )}
+
+        {type === 'SLIDES' && (
+          <SlidesField value={slides} onChange={setSlides} errors={form.fields} />
         )}
 
         {type === 'ACTIVITY' && (

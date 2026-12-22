@@ -56,6 +56,7 @@ final class CoursesServiceProvider extends ServiceProvider
                 Route::prefix('courses/{course}')->whereUuid('course')->group(function (): void {
                     Route::get('/', [CourseController::class, 'show']);
                     Route::put('/', [CourseController::class, 'update']);
+                    Route::put('cover', [CourseController::class, 'cover']);
                     Route::post('publish', [CourseController::class, 'publish']);
                     Route::put('teachers', [CourseController::class, 'teachers']);
                     Route::get('files/{file}', [CourseController::class, 'fileLink'])->whereUuid('file');

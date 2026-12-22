@@ -41,7 +41,7 @@ export function StudentHome({ name, about }: { name: string; about: string }) {
                       to={c.next ? `/cursos/${c.id}/${c.next.id}` : `/cursos/${c.id}`}
                       className="border-line bg-surface hover:border-brand-ink grid h-full content-start gap-2 rounded-2xl border-2 p-5 no-underline"
                     >
-                      <Cover id={c.id} title={c.title} />
+                      <Cover id={c.id} title={c.title} cover={c.cover} />
                       <span className="text-muted break-words">{c.title}</span>
                       <span className="flex items-start gap-2 text-xl font-bold break-words">
                         <span className="min-w-0 flex-1">

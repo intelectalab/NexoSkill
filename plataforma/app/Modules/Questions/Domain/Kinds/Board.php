@@ -13,15 +13,10 @@ use Random\Randomizer;
 /**
  * Lámina interactiva: el docente la arma con dibujos, textos y fotos. Cada cosa adorna, se toca, se arrastra
  * o recibe. El alumno sabe cuáles puede tocar o mover, nunca cuáles son las correctas.
- *
- * «x» e «y» son el centro, de 0 a 100. El tamaño es el ancho en partes del ancho de la lámina; en un texto,
- * el de su letra. Los dibujos y fondos se guardan por su nombre: los tiene la página.
  */
 final class Board implements Kind
 {
-    use Common, Pictures;
-
-    private const string NAME = 'regex:/^[a-z][a-z-]{1,29}$/D';
+    use Common, Pictures, Scenery;
 
     /** Más chico no se acierta con el dedo en un teléfono. */
     private const array EASY_TO_TOUCH = ['drawing' => 12, 'image' => 12, 'text' => 6];
@@ -29,28 +24,11 @@ final class Board implements Kind
     public function build(array $content, Ids $ids): Built
     {
         $clean = self::check($content, [
-            'background' => ['required', 'string', self::NAME],
-            ...self::pictureRules('image'),
-            'elements' => ['required', 'array', 'list', 'min:1', 'max:40'],
+            ...self::sceneRules(),
             'elements.*.key' => ['required', 'string', 'max:40', 'distinct'],
-            'elements.*.type' => ['required', 'in:drawing,text,image'],
             'elements.*.role' => ['required', 'in:decor,correct,wrong,move,target'],
-            'elements.*.drawing' => ['required_if:content.elements.*.type,drawing', 'nullable', 'string', self::NAME],
-            'elements.*.text' => ['required_if:content.elements.*.type,text', 'nullable', 'string', 'max:60'],
-            'elements.*.color' => ['nullable', 'string', self::NAME],
-            'elements.*.plate' => ['nullable', 'boolean'],
-            ...self::pictureRules('elements.*.image'),
-            'elements.*.x' => ['required', 'numeric', 'between:0,100'],
-            'elements.*.y' => ['required', 'numeric', 'between:0,100'],
-            'elements.*.size' => ['required', 'numeric', 'between:3,100'],
-            'elements.*.turn' => ['nullable', 'numeric', 'between:-180,180'],
             'elements.*.to' => ['nullable', 'string', 'max:40'],
-        ], [
-            'background.*' => 'Elige un fondo.',
-            'elements.*' => 'Agrega de 1 a 40 cosas a la lámina.',
-            'elements.*.text.*' => 'Escribe este texto, de hasta 60 letras.',
-            'elements.*.*.*' => 'Quita esto y vuelve a agregarlo.',
-        ]);
+        ], self::sceneMessages());
 
         $id = [];
         foreach ($clean['elements'] as $row) {
@@ -59,8 +37,7 @@ final class Board implements Kind
 
         $elements = $items = $targets = $correct = $places = [];
         foreach ($clean['elements'] as $i => $row) {
-            $elements[] = ['id' => $id[$row['key']], ...self::look($row, $i),
-                'x' => round((float) $row['x'], 1), 'y' => round((float) $row['y'], 1), 'size' => round((float) $row['size'], 1), 'turn' => round((float) ($row['turn'] ?? 0))];
+            $elements[] = ['id' => $id[$row['key']], ...self::look($row, $i)];
             if ($row['role'] === 'decor') {
                 continue;
             }
@@ -198,19 +175,6 @@ final class Board implements Kind
         $ways = $prompt['targets'] === [] ? count($prompt['items']) : count($prompt['items']) * count($prompt['targets']);
 
         return ! $prompt['many'] && $ways === 2 && count($prompt['targets']) !== 1 ? 1 : 2;
-    }
-
-    /**
-     * @param  array<string, mixed>  $row
-     * @return array<string, mixed>
-     */
-    private static function look(array $row, int $i): array
-    {
-        return ['type' => $row['type'], ...match ($row['type']) {
-            'drawing' => ['drawing' => $row['drawing']],
-            'text' => ['text' => self::text($row['text']), 'color' => $row['color'] ?? 'ink', 'plate' => (bool) ($row['plate'] ?? false)],
-            default => ['image' => self::needPicture($row['image'] ?? null, "elements.$i.image")],
-        }];
     }
 
     /**

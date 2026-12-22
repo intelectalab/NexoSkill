@@ -13,7 +13,7 @@ Aprobado el 21/12/2026. **Manda sobre el resto del kit** en qué se construye. E
 | **Administrador** | Inicio · Cursos · Banco de preguntas · Alumnos · Docentes · Secciones · Avance y riesgo · Apariencia |
 
 ## Cursos, con detalle
-- **Contenido por secciones:** texto, archivo, video con preguntas, audio, enlace, página, carpeta y libro.
+- **Contenido por secciones:** texto, archivo, video con preguntas, audio, enlace, página, carpeta, libro y láminas.
 - **Participar:** foro, muro, elección, encuesta, glosario y clase en vivo por enlace.
 - **Practicar y evaluar:** actividad interactiva, práctica por niveles, cuestionario, tarea y certificado.
 - **Dentro de cada curso:** contenido, evaluaciones, calificaciones con pesos, participantes, banco propio, asistencia, certificado, informes y ajustes.
@@ -39,9 +39,9 @@ Cada institución elige el suyo en *Apariencia*, y un curso puede usar otro: un 
 | **Colegio** | Colorido y ordenado |
 | **Instituto o universidad** | Sobrio, con más contenido a la vista |
 
-El alumno que solo tiene cursos de kinder ve **otra pantalla, sin menú**: sus mundos, los juegos de cada uno y sus estrellas, todo con voz. Entra tocando su dibujo en un equipo que su docente autorizó. Un curso de kinder lleva solo textos, páginas, libros, audios y actividades.
+El alumno que solo tiene cursos de kinder ve **otra pantalla, sin menú**: sus mundos, los juegos de cada uno y sus estrellas, todo con voz. Entra tocando su dibujo en un equipo que su docente autorizó. Un curso de kinder lleva solo textos, páginas, libros, láminas, audios y actividades.
 
-El **editor visual** arma láminas interactivas con plantillas, fondos, dibujos propios, textos y fotos. Cada cosa adorna, es correcta, no lo es, se arrastra o recibe. Es un editor simple, no un programa de diseño.
+El **editor visual** arma láminas interactivas con plantillas, fondos, dibujos propios, textos y fotos. Cada cosa adorna, es correcta, no lo es, se arrastra o recibe. Con el mismo editor se hacen la **portada** de un curso y las **láminas** de contenido, que solo se miran. Es un editor simple, no un programa de diseño.
 
 ## Qué queda fuera
 - Web de ventas, blog, CRM, cobros, cuotas, cupones y comprobantes.
