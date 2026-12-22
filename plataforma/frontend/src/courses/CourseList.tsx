@@ -2,7 +2,7 @@ import { BookOpen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
-import { navigate } from '../router';
+import { hrefOf, navigate } from '../router';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
@@ -75,7 +75,7 @@ export function CourseList({ admin }: { admin: boolean }) {
           {list.map((course) => (
             <li key={course.id}>
               <a
-                href={`/cursos/${course.id}`}
+                href={hrefOf(`/cursos/${course.id}`)}
                 onClick={(event) => {
                   event.preventDefault();
                   navigate(`/cursos/${course.id}`);

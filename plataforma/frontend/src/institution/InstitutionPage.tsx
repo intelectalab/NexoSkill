@@ -6,7 +6,7 @@ import { type Faces, kids } from '../kids/api';
 import { FacesPage } from '../kids/FacesPage';
 import { KidsHome } from '../kids/KidsHome';
 import { texts as kidsTexts } from '../kids/texts';
-import { usePath } from '../router';
+import { currentPath, hrefOf, usePath } from '../router';
 import { applyBrand } from '../theme/brand';
 import { applyLevel } from '../theme/level';
 import { Button } from '../ui/Button';
@@ -41,13 +41,13 @@ const problems: Record<string, State> = {
 
 /** Los correos apuntan a /activar#… y /restablecer#… */
 function linkFromAddress(): string | null {
-  const isAccess = location.pathname === '/activar' || location.pathname === '/restablecer';
+  const isAccess = currentPath() === '/activar' || currentPath() === '/restablecer';
   return isAccess && location.hash.length > 1 ? location.hash.slice(1) : null;
 }
 
 /** Los dibujos, si este equipo está autorizado. /aula#… lo autoriza. Cualquier otro sigue en el ingreso de siempre. */
 async function classroom(): Promise<View | null> {
-  const code = location.pathname === '/aula' ? location.hash.slice(1) : '';
+  const code = currentPath() === '/aula' ? location.hash.slice(1) : '';
   try {
     const faces = await (code ? kids.authorize(code) : kids.faces());
     return faces && { kind: 'faces', faces };
@@ -68,7 +68,7 @@ export function InstitutionPage() {
       const link = linkFromAddress();
       const [institution, me] = await Promise.all([
         api.institution(controller.signal),
-        link === null && location.pathname !== '/aula' ? api.me() : null,
+        link === null && currentPath() !== '/aula' ? api.me() : null,
       ]);
       const room = link === null && !me ? await classroom() : null;
       if (controller.signal.aborted) return;
@@ -77,7 +77,7 @@ export function InstitutionPage() {
       if (link !== null) setView({ kind: 'link', link });
       else if (me) setView({ kind: 'home', me });
       else if (room) {
-        if (location.pathname === '/aula') history.replaceState(null, '', '/');
+        if (currentPath() === '/aula') history.replaceState(null, '', hrefOf('/'));
         setView(room);
       }
       setState({ kind: 'ready', institution });
@@ -99,14 +99,14 @@ export function InstitutionPage() {
 
   // El enlace ya se usó o no sirve: que no quede en la dirección ni en el historial.
   const go = useCallback((next: View) => {
-    if (location.pathname === '/activar' || location.pathname === '/restablecer')
-      history.replaceState(null, '', '/');
+    if (currentPath() === '/activar' || currentPath() === '/restablecer')
+      history.replaceState(null, '', hrefOf('/'));
     setView(next);
   }, []);
   const toSignIn = useCallback(() => go({ kind: 'sign-in' }), [go]);
   /** Al salir un niño, el equipo del aula vuelve a mostrar los dibujos. */
   const leaveChild = useCallback(() => {
-    history.replaceState(null, '', '/');
+    history.replaceState(null, '', hrefOf('/'));
     void api
       .signOut()
       .catch(() => undefined)

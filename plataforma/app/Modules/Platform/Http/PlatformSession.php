@@ -8,7 +8,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Sesión propia, separada de las aulas: la cookie vale solo para el dominio de administración. */
+/** Sesión propia, separada de las aulas: la cookie vale solo para la dirección de administración. */
 final class PlatformSession
 {
     /** @param Closure(Request): Response $next */

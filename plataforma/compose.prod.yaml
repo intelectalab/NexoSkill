@@ -20,7 +20,7 @@ x-app: &app
     APP_KEY: ${APP_KEY:?}
     APP_URL: https://${APP_DOMAIN:?}
     APP_DOMAIN: ${APP_DOMAIN}
-    INSTITUTION_URL: https://{slug}.${APP_DOMAIN}
+    DIRECCIONES: ${DIRECCIONES:-subdominios}
     APP_LOCALE: es
     HASH_DRIVER: argon2id
     LOG_CHANNEL: stderr

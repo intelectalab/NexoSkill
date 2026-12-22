@@ -8,7 +8,7 @@ import { isShared } from '../participation/api';
 import { SharedView } from '../participation/SharedView';
 import { Activity } from '../questions/Activity';
 import { SceneView } from '../questions/board/SceneView';
-import { navigate } from '../router';
+import { hrefOf, navigate } from '../router';
 import { useCourseLevel } from '../theme/level';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
@@ -62,7 +62,7 @@ export function MyCourses() {
           {list.map((c) => (
             <li key={c.id}>
               <a
-                href={`/cursos/${c.id}`}
+                href={hrefOf(`/cursos/${c.id}`)}
                 onClick={go(`/cursos/${c.id}`)}
                 className="border-line bg-surface hover:border-brand-ink grid h-full content-start gap-3 rounded-2xl border-2 p-5 no-underline"
               >
@@ -89,7 +89,7 @@ export function CourseView({ id }: { id: string }) {
   return (
     <section className="grid gap-6">
       <a
-        href="/cursos"
+        href={hrefOf('/cursos')}
         onClick={go('/cursos')}
         className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
       >
@@ -146,7 +146,7 @@ export function CourseView({ id }: { id: string }) {
                     <div className="flex items-center gap-4 px-5 py-4">{body}</div>
                   ) : (
                     <a
-                      href={`/cursos/${id}/${item.id}`}
+                      href={hrefOf(`/cursos/${id}/${item.id}`)}
                       onClick={go(`/cursos/${id}/${item.id}`)}
                       className="hover:bg-soft flex min-h-16 items-center gap-4 px-5 py-4 no-underline"
                     >
@@ -178,7 +178,7 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
 
   const back = (
     <a
-      href={`/cursos/${courseId}`}
+      href={hrefOf(`/cursos/${courseId}`)}
       onClick={go(`/cursos/${courseId}`)}
       className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
     >

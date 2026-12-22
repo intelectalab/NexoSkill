@@ -54,7 +54,7 @@ final class SavePlatformAdmin extends Command
         }
 
         $admin->save();
-        $this->info("Listo. {$email} ya puede ingresar en ".config()->string('tenancy.admin_host').'.');
+        $this->info("Listo. {$email} ya puede ingresar en ".str_replace('{slug}', 'admin', config()->string('tenancy.institution_url')).'.');
 
         return self::SUCCESS;
     }

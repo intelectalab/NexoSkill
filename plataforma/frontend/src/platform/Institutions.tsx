@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
+import { isByPath } from '../router';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
-import { type Admin, api, type Institution, type InstitutionList } from './api';
+import { type Admin, api, type Institution, type InstitutionList, shortUrl } from './api';
 import { InstitutionForm } from './InstitutionForm';
 import { InviteForm } from './InviteForm';
 import { PhoneForm } from './PhoneForm';
@@ -55,7 +56,6 @@ export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => 
     setVersion((n) => n + 1);
   };
   const close = () => setOpen(null);
-  const port = location.port === '' ? '' : `:${location.port}`;
 
   return (
     <main className="mx-auto grid max-w-4xl gap-6 px-4 py-8">
@@ -127,12 +127,12 @@ export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => 
                   <div className="min-w-0">
                     <h2 className="text-lg font-semibold break-words">{institution.name}</h2>
                     <a
-                      href={`//${institution.address}${port}`}
+                      href={institution.url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-muted break-all underline"
                     >
-                      {institution.address}
+                      {shortUrl(institution.url)}
                     </a>
                   </div>
                 </div>
@@ -197,6 +197,7 @@ export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => 
         <InstitutionForm
           institution={open.institution}
           domain={location.hostname.replace(/^admin\./, '')}
+          byPath={isByPath()}
           onSaved={saved}
           onClose={close}
         />

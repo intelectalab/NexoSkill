@@ -2,7 +2,7 @@ import { Menu, UserRound, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Bell } from '../notices/Bell';
-import { navigate } from '../router';
+import { hrefOf, navigate } from '../router';
 import type { Institution, Me } from './api';
 import { type MenuItem, menus } from './menus';
 import { texts } from './texts';
@@ -18,7 +18,7 @@ function Nav({ items, current, onGo }: { items: MenuItem[]; current: string; onG
           return (
             <li key={path}>
               <a
-                href={path}
+                href={hrefOf(path)}
                 aria-current={active ? 'page' : undefined}
                 onClick={(event) => {
                   event.preventDefault();

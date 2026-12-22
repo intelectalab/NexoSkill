@@ -1,3 +1,5 @@
+import { hrefOf } from './router';
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -37,6 +39,12 @@ function toBody(body: unknown): BodyInit | null {
   return body instanceof FormData ? body : JSON.stringify(body);
 }
 
+/** Los archivos vienen como «/api/v1/…»: les falta lo que va delante de esta institución. */
+const ownLinks = (key: string, value: unknown): unknown =>
+  (key === 'url' || key === 'logo') && typeof value === 'string' && value.startsWith('/api/v1/')
+    ? hrefOf(value)
+    : value;
+
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 interface Options {
   body?: unknown;
@@ -54,7 +62,7 @@ async function send(method: Method, path: string, options: Options): Promise<Res
   }
 
   try {
-    return await fetch(`/api/v1${path}`, {
+    return await fetch(hrefOf(`/api/v1${path}`), {
       method,
       headers,
       signal: options.signal ?? null,
@@ -76,7 +84,10 @@ export async function request<T>(method: Method, path: string, options: Options 
   }
 
   if (response.status === 204 || response.status === 202) return undefined as T;
-  const body: unknown = await response.json().catch(() => null);
+  const body: unknown = await response
+    .text()
+    .then((text) => JSON.parse(text, ownLinks) as unknown)
+    .catch(() => null);
   if (!response.ok) throw toError(response.status, body);
   return body as T;
 }

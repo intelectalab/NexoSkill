@@ -2,6 +2,7 @@ import { ExternalLink } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { when } from '../dates';
+import { hrefOf } from '../router';
 import { Notice } from '../ui/Notice';
 import { RichText } from '../ui/RichText';
 import { useLoad } from '../ui/useLoad';
@@ -53,7 +54,7 @@ export function LiveClass({ courseId, itemId }: { courseId: string; itemId: stri
         ) : shown.state === 'OPEN' || shown.staff ? (
           <>
             <a
-              href={`/api/v1${room}/join`}
+              href={hrefOf(`/api/v1${room}/join`)}
               target="_blank"
               rel="noopener noreferrer"
               className={`bg-brand text-on-brand ${link}`}
@@ -67,7 +68,7 @@ export function LiveClass({ courseId, itemId }: { courseId: string; itemId: stri
         )}
         {shown.recording ? (
           <a
-            href={`/api/v1${room}/recording`}
+            href={hrefOf(`/api/v1${room}/recording`)}
             target="_blank"
             rel="noopener noreferrer"
             className={`border-line hover:bg-soft border-2 ${link}`}

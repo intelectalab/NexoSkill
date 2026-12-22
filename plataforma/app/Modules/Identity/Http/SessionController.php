@@ -154,7 +154,7 @@ final readonly class SessionController
         // Quien estuviera dentro en este equipo sale
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        $cookie = cookie(self::DEVICE, "{$this->context->tenantId()}|{$door->id}", (int) ceil(now()->diffInMinutes($door->closes_at)), '/', null, null, true, false, 'lax');
+        $cookie = cookie(self::DEVICE, "{$this->context->tenantId()}|{$door->id}", (int) ceil(now()->diffInMinutes($door->closes_at)), config()->string('session.path'), null, null, true, false, 'lax');
 
         return (new JsonResponse(['data' => $this->doors->faces($door->id)]))->withCookie($cookie);
     }

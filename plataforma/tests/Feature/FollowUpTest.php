@@ -240,7 +240,9 @@ it('un anuncio llega a quien le toca, y por correo solo si se pidió y la person
 
 it('de noche el aviso espera a la mañana solo en el correo, y retirado ya no sale', function (): void {
     $course = ($this->open)([[]], [$this->ana]);
-    $this->travelTo('2026-12-22 03:00:00');      // las 10 de la noche en Lima
+    // Por venir: la base usa su propio reloj para saber qué ya toca enviar
+    $night = now()->addDays(2)->setTime(3, 0);
+    $this->travelTo($night);      // las 10 de la noche en Lima
     ($this->as)('docente');
     foreach (['Uno', 'Dos'] as $title) {
         $this->school->call('POST', '/announcements', ['title' => $title, 'body' => 'x', 'course_id' => $course, 'email' => true])->assertCreated();
@@ -249,7 +251,7 @@ it('de noche el aviso espera a la mañana solo en el correo, y retirado ya no sa
     expect(($this->notices)($this->ana))->toHaveCount(2);
     $this->school->call('DELETE', '/announcements/'.School::db()->table('announcements')->where('course_id', $course)->where('title', 'Dos')->value('id'));
 
-    $this->travelTo('2026-12-22 13:01:00');
+    $this->travelTo($night->copy()->setTime(13, 1));
     School::db()->table('outbox_events')->where('tenant_id', $this->school->tenant)->whereNull('dispatched_at')->update(['available_at' => now()->subDay()]);
     expect(School::db()->table('outbox_events')->where('tenant_id', $this->school->tenant)->count())->toBe(2);
     dispatch_sync(new DeliverOutbox);

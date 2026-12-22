@@ -11,7 +11,7 @@ export interface Institution {
   id: string;
   name: string;
   slug: string;
-  address: string;
+  url: string;
   status: 'ACTIVE' | 'SUSPENDED';
   brand_color: string;
   level: Level;
@@ -32,6 +32,9 @@ export interface InstitutionList {
   data: Institution[];
   meta: { total: number; page: number; pages: number };
 }
+
+/** Su dirección como se dicta: sin «https://». */
+export const shortUrl = (url: string) => url.replace(/^https?:\/\//, '');
 
 const base = '/platform/institutions';
 

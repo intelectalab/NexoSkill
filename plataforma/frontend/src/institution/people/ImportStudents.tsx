@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { hrefOf } from '../../router';
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
 import { Dialog } from '../../ui/Dialog';
@@ -37,7 +38,11 @@ export function ImportStudents({
               <li key={text}>{text}</li>
             ))}
           </ol>
-          <a href="/api/v1/people/import/template" download className="font-semibold underline">
+          <a
+            href={hrefOf('/api/v1/people/import/template')}
+            download
+            className="font-semibold underline"
+          >
             {t.template}
           </a>
           {form.message && <Notice>{form.message}</Notice>}

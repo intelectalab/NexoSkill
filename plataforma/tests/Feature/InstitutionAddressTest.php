@@ -6,6 +6,9 @@ use App\Modules\Platform\Domain\InstitutionAddress;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
+use Tests\Support\School;
 use Tests\Support\World;
 
 it('cada dirección muestra solo su institución', function (): void {
@@ -33,6 +36,46 @@ it('suspender una no afecta a la otra', function (): void {
 
     $this->getJson("http://{$a->slug}.nexoskill.test/api/v1/institution")->assertForbidden()->assertJsonPath('code', 'INSTITUTION_SUSPENDED');
     $this->getJson("http://{$b->slug}.nexoskill.test/api/v1/institution")->assertOk();
+});
+
+it('por ruta abre la misma institución que por subdominio', function (): void {
+    [$a, $b] = [new World, new World];
+
+    $this->getJson("http://nexoskill.test/{$a->slug}/api/v1/institution?tenant_id={$b->id['tenant']}")
+        ->assertOk()->assertJsonPath('data.name', "Institución {$a->slug}");
+    // Solo en el dominio principal: en el de una institución no se puede pedir otra
+    $this->getJson("http://{$a->slug}.nexoskill.test/{$b->slug}/api/v1/institution")->assertNotFound();
+    $this->getJson("http://otrositio.test/{$a->slug}/api/v1/institution")->assertNotFound();
+    $this->getJson('http://nexoskill.test/no-existe/api/v1/institution')->assertNotFound()->assertJsonPath('code', 'INSTITUTION_NOT_FOUND');
+    $this->getJson('http://nexoskill.test/admin/api/v1/institution')->assertNotFound();
+    $this->getJson('http://nexoskill.test/admin/api/v1/platform/session')->assertOk();
+    $this->getJson("http://nexoskill.test/{$a->slug}/api/v1/platform/session")->assertNotFound();
+});
+
+it('por ruta, la sesión y sus cookies son solo de esa institución', function (): void {
+    [$a, $b] = [new School($this), new School($this)];
+    $a->person('TEACHER', 'docente@ejemplo.test');
+    $url = fn (School $s, string $path): string => "http://nexoskill.test/{$s->slug}/api/v1$path";
+
+    $in = $this->postJson($url($a, '/session'), ['identifier' => 'docente@ejemplo.test', 'password' => School::PASSWORD])->assertOk();
+    $paths = collect($in->headers->getCookies())->map(fn ($c): string => $c->getPath())->unique()->values()->all();
+    expect($paths)->toBe(["/{$a->slug}"]);
+
+    $this->getJson($url($a, '/session'))->assertJsonPath('data.email', 'docente@ejemplo.test');
+    $this->getJson($url($b, '/session'))->assertJsonPath('data', null);
+
+    // La petición siguiente, por subdominio, vuelve a la raíz
+    $root = $this->getJson("http://{$a->slug}.nexoskill.test/api/v1/session");
+    expect(collect($root->headers->getCookies())->map(fn ($c): string => $c->getPath())->unique()->values()->all())->toBe(['/']);
+});
+
+it('por ruta, un archivo abre con su enlace firmado', function (): void {
+    $signed = URL::temporarySignedRoute('files.download', now()->addMinute(), ['file' => Str::uuid()->toString(), 'person' => Str::uuid()->toString()], absolute: false);
+    $school = new School($this);
+
+    // Con la firma cambiada se rechaza; con la buena, pide ingresar
+    $this->getJson("http://nexoskill.test/{$school->slug}".str_replace('signature=', 'signature=0', $signed))->assertForbidden();
+    $this->getJson("http://nexoskill.test/{$school->slug}$signed")->assertUnauthorized();
 });
 
 it('una dirección desconocida no entra', function (string $host): void {

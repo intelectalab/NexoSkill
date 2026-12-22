@@ -71,7 +71,9 @@ http://127.0.0.1:8081 {
 	@www host www.{$APP_DOMAIN}
 	redir @www https://{$APP_DOMAIN}{uri} permanent
 
-	handle /api/* {
+	# También <dominio>/colegio/api/…
+	@api path_regexp ^(/[a-z0-9-]+)?/api/
+	handle @api {
 		# Los archivos ya traen la suya, más estricta
 		header ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
 		import php

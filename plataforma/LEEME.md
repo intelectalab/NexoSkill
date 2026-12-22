@@ -16,6 +16,7 @@ La primera vez descarga y prepara todo; las siguientes tardan segundos.
 | http://localhost:5180 | Estado de los servicios |
 | http://admin.nexoskill.localhost:5180 | Equipo de NexoSkill: crear, editar y suspender instituciones |
 | http://DIRECCION.nexoskill.localhost:5180 | El aula de cada institución, por ejemplo `colegio-san-martin` |
+| http://nexoskill.localhost:5180/DIRECCION | La misma aula, por ruta. También `/admin` |
 | http://localhost:8180/horizon | Tareas en segundo plano, solo en desarrollo |
 | http://localhost:8125 | Correos de prueba: aquí llegan todos, ninguno sale de tu máquina |
 | `localhost:5440` | PostgreSQL, base `nexo`. Las claves locales están en `compose.yaml` |
@@ -81,6 +82,7 @@ docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh
 ```
 
 ## Niveles
+- Una institución abre por subdominio y por ruta. `InstitutionPath` traduce la segunda a la primera antes de las rutas; en la interfaz, todo enlace propio pasa por `hrefOf` (`frontend/src/router.ts`).
 - Una institución es `KINDER`, `SCHOOL` o `HIGHER` (`tenant_settings.level`), y un curso puede usar otro (`courses.level`; vacío es el de la institución).
 - La interfaz pone el nivel en `data-level` y `index.css` cambia los valores: letra, tamaños, colores y formas. Ningún componente pregunta en qué nivel está. Los colores están también en `theme/palette.ts`, y una prueba revisa su contraste.
 - La excepción es la pantalla de los niños (`frontend/src/kids`): la ve el alumno cuyos cursos son todos de kinder (`child` en `/session`). Lo que puede llevar un curso de kinder está en `ItemType::isForChildren()`, y publicar lo comprueba.

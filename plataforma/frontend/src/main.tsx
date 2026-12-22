@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { InstitutionPage } from './institution/InstitutionPage';
 import { placeFor } from './place';
 import { PlatformApp } from './platform/PlatformApp';
+import { setBase } from './router';
 import { StatusPage } from './status/StatusPage';
 import { applyScheme } from './theme/scheme';
 
@@ -19,7 +20,9 @@ if (!root) throw new Error('Falta #root en index.html');
 
 const pages = { platform: PlatformApp, institution: InstitutionPage, status: StatusPage };
 const domain = import.meta.env.VITE_APP_DOMAIN ?? 'nexoskill.localhost';
-const Page = pages[placeFor(location.hostname, domain)];
+const { place, base } = placeFor(location.hostname, location.pathname, domain);
+setBase(base);
+const Page = pages[place];
 
 createRoot(root).render(
   <StrictMode>

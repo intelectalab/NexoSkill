@@ -15,7 +15,7 @@ import { useEffect, useState } from 'react';
 import { Attendance } from '../agenda/Attendance';
 import { CourseCertificate } from '../certificates/CourseCertificate';
 import { asApiError } from '../http';
-import { navigate } from '../router';
+import { hrefOf, navigate } from '../router';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
@@ -122,7 +122,7 @@ export function CourseEditor({ id }: { id: string }) {
   return (
     <section className="grid gap-6">
       <a
-        href="/cursos"
+        href={hrefOf('/cursos')}
         onClick={(e) => {
           e.preventDefault();
           navigate('/cursos');

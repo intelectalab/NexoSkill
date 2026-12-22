@@ -11,7 +11,7 @@ const school = {
   id: '1',
   name: 'Colegio Uno',
   slug: 'uno',
-  address: 'uno.nexoskill.test',
+  url: 'https://uno.nexoskill.test',
   status: 'ACTIVE',
   brand_color: '#0b6f5a',
   contact_email: null,

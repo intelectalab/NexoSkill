@@ -8,7 +8,7 @@ import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
-import { api, type Institution, type InstitutionInput } from './api';
+import { api, type Institution, type InstitutionInput, shortUrl } from './api';
 import { suggestSlug } from './slug';
 import { texts } from './texts';
 
@@ -17,11 +17,14 @@ const t = texts.form;
 export function InstitutionForm({
   institution,
   domain,
+  byPath,
   onSaved,
   onClose,
 }: {
   institution: Institution | null;
   domain: string;
+  /** dominio/colegio, y no colegio.dominio */
+  byPath: boolean;
   onSaved: () => void;
   onClose: () => void;
 }) {
@@ -71,12 +74,12 @@ export function InstitutionForm({
         {institution ? (
           <div>
             <p className="font-semibold">{t.slug}</p>
-            <p className="text-muted break-all">{institution.address}</p>
+            <p className="text-muted break-all">{shortUrl(institution.url)}</p>
           </div>
         ) : (
           <Field
             label={t.slug}
-            hint={t.slugHint}
+            hint={byPath ? `${t.slugHint} ${domain}/${input.slug}` : t.slugHint}
             value={input.slug}
             maxLength={63}
             autoCapitalize="none"
@@ -86,7 +89,9 @@ export function InstitutionForm({
               set({ slug: e.target.value });
             }}
             error={error?.fields.slug}
-            suffix={<span className="text-muted break-all">.{domain}</span>}
+            {...(!byPath && {
+              suffix: <span className="text-muted break-all">.{domain}</span>,
+            })}
           />
         )}
         <Select

@@ -51,6 +51,12 @@ sed 's/DOMINIO/midominio.com/g; s/PUERTO/8480/g' docker/prod/nginx-compartido.co
 
 **Sin correo saliente todavía** (`MAIL_HOST=correo`, `MAIL_PORT=1025`) los correos no se envían: quedan en una bandeja que solo se ve con `ssh -L 8481:127.0.0.1:8481 servidor`, en http://localhost:8481.
 
+## Subdominios o rutas
+
+Cada institución abre en `colegio.midominio.com` y también en `midominio.com/colegio`; el equipo, en `admin.midominio.com` y en `midominio.com/admin`. Las dos funcionan siempre.
+
+`DIRECCIONES` en `.env.produccion` elige cuál llevan los correos, los certificados y el panel: `rutas` no pide nada más; `subdominios` necesita el DNS `*.midominio.com`. Para cambiar, edítalo y repite `up`. Los enlaces ya repartidos siguen abriendo. Con rutas todas comparten el dominio, así que los subdominios las separan mejor.
+
 ## Actualizar
 
 ```sh
