@@ -86,6 +86,7 @@ Los de *Explorar y decidir*, con su formulario. Los que usan imagen guardan fuen
 - **Por diseñar:** biblioteca de imágenes con su licencia
 
 ### S09 · 10 tipos: matemática y ciencias
+**Hecho el 21/12/2026.** El editor de fórmulas es propio y ligero: se escribe como texto y se ve dibujado. El desarrollo paso a paso se envía y queda por calificar hasta S10. En los circuitos se pide voltaje, corriente, potencia, Thévenin, potencia máxima, una función del tiempo o un resultado con fórmula; los incisos de dibujar una curva, de intervalo y de elección no se hicieron.
 Los de *Matemática y ciencias*, con su formulario, editor de fórmulas y variantes por alumno.
 - **Acepta:** pasan los casos de `math_evaluator.py` y `circuit_solver.py`; la misma semilla da la misma variante; si el servicio de matemática se cae, no se pierde el intento ni se marca incorrecto.
 

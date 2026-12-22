@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { asApiError } from '../http';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { WithFormulas } from '../ui/RichText';
 import { Select } from '../ui/Select';
 import { type QuestionRow, questions } from './api';
 import { kinds } from './kinds';
@@ -90,7 +91,9 @@ export function QuestionPicker({
             >
               <span className="text-muted tabular-nums">{i + 1}.</span>
               <span className="min-w-0 flex-1 basis-48">
-                <span className="line-clamp-2 break-words">{q.stem}</span>
+                <span className="line-clamp-2 break-words">
+                  <WithFormulas text={q.stem} />
+                </span>
                 <span className="text-muted text-[15px]">{kinds[q.kind]?.name}</span>
               </span>
               <span className="ml-auto flex shrink-0">
@@ -167,7 +170,9 @@ export function QuestionPicker({
                 >
                   <Plus aria-hidden="true" className="text-brand-ink size-5 shrink-0" />
                   <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 break-words">{q.stem}</span>
+                    <span className="line-clamp-2 break-words">
+                      <WithFormulas text={q.stem} />
+                    </span>
                     <span className="text-muted text-[15px]">
                       {kinds[q.kind]?.name} · {q.topic} · {texts.bank.level(q.level)}
                     </span>

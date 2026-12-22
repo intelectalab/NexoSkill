@@ -1,4 +1,4 @@
-"""Evaluador de equivalencia de NexoSkill. Mismo código que referencia/math_evaluator.py del kit.
+"""Evaluador de equivalencia de NexoSkill. Parte de referencia/math_evaluator.py del kit.
 
 NO usa sympify(), parse_expr() ni eval(): esas funciones ejecutan código Python y el
 texto viene del alumno. Este analizador construye objetos de SymPy a partir de una
@@ -10,6 +10,7 @@ import random
 import re
 
 import sympy as sp
+from sympy.printing.str import StrPrinter
 
 MAX_LEN, MAX_DEPTH, MAX_EXP, MAX_DIGITS = 200, 30, 20, 15
 FUNCS = {
@@ -36,7 +37,7 @@ def _tokens(text: str, variables: set[str]) -> list[str]:
     while pos < len(text):
         m = TOKEN.match(text, pos)
         if not m:
-            raise ExpressionError(f"Símbolo no permitido: {text[pos]!r}")
+            raise ExpressionError(f"No se admite «{text[pos]}»")
         pos = m.end()
         num, word, op = m.groups()
         if num:
@@ -63,7 +64,7 @@ def _split_word(word: str, variables: set[str]) -> list[str]:
     while i < len(word):
         hit = next((k for k in known if word.startswith(k, i)), None)
         if hit is None:
-            raise ExpressionError(f"Nombre no permitido: {word!r}")
+            raise ExpressionError(f"No se admite «{word}»")
         parts.append(hit)
         i += len(hit)
     return parts
@@ -79,14 +80,14 @@ class _Parser:
     def take(self, expected: str | None = None) -> str:
         tok = self.peek()
         if tok is None or (expected and tok != expected):
-            raise ExpressionError("Expresión incompleta" if tok is None else f"Se esperaba {expected!r}")
+            raise ExpressionError("Expresión incompleta" if tok is None else f"Falta «{expected}»")
         self.i += 1
         return tok
 
     def parse(self) -> sp.Expr:
         e = self.sum()
         if self.peek() is not None:
-            raise ExpressionError(f"Sobra {self.peek()!r}")
+            raise ExpressionError(f"Sobra «{self.peek()}»")
         return e
 
     def sum(self) -> sp.Expr:
@@ -156,7 +157,7 @@ class _Parser:
             return FUNCS[tok](e)
         if tok in CONSTS:
             return CONSTS[tok]
-        raise ExpressionError(f"Símbolo inesperado: {tok!r}")
+        raise ExpressionError(f"«{tok}» no va ahí")
 
 
 def parse(text: str, variables: list[str]) -> sp.Expr:
@@ -202,3 +203,127 @@ def equivalent(given: str, expected: str, variables: list[str], domain: str = "r
         if checked == 12 or not syms:
             return True
     raise ExpressionError("No se pudo comprobar: revisa el dominio de la expresión")
+
+
+# ----- Lo que usa el servicio -----
+
+class _Printer(StrPrinter):
+    """Escribe en la misma gramática que lee parse()."""
+
+    def _print_Pow(self, expr, rational=False):
+        return super()._print_Pow(expr, rational).replace("**", "^")
+
+    def _print_log(self, expr):
+        return f"ln({self._print(expr.args[0])})"
+
+    def _print_Exp1(self, expr):
+        return "e"
+
+    def _print_Abs(self, expr):
+        return f"abs({self._print(expr.args[0])})"
+
+
+    def _print_Float(self, expr):
+        return f"{float(expr):.12f}".rstrip("0").rstrip(".")
+
+
+def show(expr: sp.Expr, digits: int | None = None) -> str:
+    """Con digits, redondeada para leerla: 21.6 en vez de 108/5."""
+    if digits is None:
+        return _Printer().doprint(expr)
+    short = lambda n: sp.Integer(round(n)) if abs(n - round(n)) < 1e-9 * max(1, abs(n)) else sp.Float(f"{float(n):.{digits}g}")
+    near = expr.evalf(15)
+    return _Printer().doprint(near.xreplace({n: short(n) for n in near.atoms(sp.Number) if not n.is_Integer}))
+
+
+def _with_values(text: str, letters: list[str], values: dict[str, str]) -> sp.Expr:
+    return parse(text, [*letters, *values]).subs({sp.Symbol(k, real=True): sp.Rational(v) for k, v in values.items()})
+
+
+def prepare(expected: str, letters: list[str], values: list[dict[str, str]], domain: str = "real") -> list[str]:
+    """La respuesta de cada variante, ya con sus números. Falla si alguna no se podría corregir después."""
+    out = [show(_with_values(expected, letters, v)) for v in values]
+    for text in dict.fromkeys(out):
+        if not equivalent(text, text, letters, domain):
+            raise ExpressionError("No se puede comprobar esa respuesta")
+    return out
+
+
+def _sides(text: str) -> tuple[str, str]:
+    sides = text.split("=")
+    if len(sides) != 2:
+        raise ExpressionError("Cada línea lleva un solo signo «=»")
+    return sides[0], sides[1]
+
+
+def _solutions(equation: sp.Expr, letter: sp.Symbol) -> set[sp.Expr] | None:
+    """Las soluciones reales. None si vale para cualquier número."""
+    top, bottom = sp.fraction(sp.together(equation))
+    top = sp.expand(top)
+    if top == 0:
+        return None
+    if not top.has(letter):
+        return set()
+    if not top.is_polynomial(letter) or not bottom.is_polynomial(letter) or sp.degree(top, letter) > 4:
+        raise ExpressionError("Esa ecuación no se puede revisar aquí")
+    found = sp.roots(sp.Poly(top, letter))
+    if sum(found.values()) != sp.degree(top, letter):
+        raise ExpressionError("Las soluciones de esa ecuación no se pueden escribir de forma exacta")
+    real = (sp.nsimplify(sp.simplify(r)) if r.is_rational else sp.simplify(r) for r in found if sp.im(sp.N(r, 30)).round(20) == 0)
+    return {r for r in real if bottom.subs(letter, r) != 0}
+
+
+def _same(a: set[sp.Expr] | None, b: set[sp.Expr]) -> bool:
+    near = lambda x, y: abs(sp.N(x - y, 30)) < sp.Float("1e-15")
+    return a is not None and all(any(near(x, y) for y in b) for x in a) and all(any(near(x, y) for x in a) for y in b)
+
+
+def prepare_steps(equation: str, letter: str, values: list[dict[str, str]]) -> list[dict]:
+    left, right = _sides(equation)
+    out = []
+    for v in values:
+        a, b = (_with_values(side, [letter], v) for side in (left, right))
+        found = _solutions(a - b, sp.Symbol(letter, real=True))
+        if found is None:
+            raise ExpressionError("Esa ecuación vale para cualquier número: no hay nada que despejar")
+        if not found:
+            raise ExpressionError("Esa ecuación no tiene solución")
+        out.append({"equation": f"{show(a)} = {show(b)}", "solutions": [show(x) for x in sorted(found, key=lambda r: sp.N(r))]})
+    return out
+
+
+def check_steps(lines: list[str], letter: str, solutions: list[str]) -> dict:
+    """La primera línea que cambia las soluciones, y si la última ya despeja la letra."""
+    want = {parse(s, []) for s in solutions}
+    x = sp.Symbol(letter, real=True)
+    finished = False
+    for n, line in enumerate(lines):
+        try:
+            text = line.replace("+-", "±")
+            texts = [text.replace("±", "+"), text.replace("±", "-")] if "±" in text else [text]
+            found: set[sp.Expr] | None = set()
+            finished = True
+            for part in (p for t in texts for p in re.split(r"\s+(?:o|ó|u|y|v)\s+|[;∨]", t) if p.strip()):
+                left, right = (parse(side, [letter]) for side in _sides(part))
+                some = _solutions(left - right, x)
+                found = None if found is None or some is None else found | some
+                finished = finished and (left == x and not right.has(x) or right == x and not left.has(x))
+        except ExpressionError as e:
+            raise ExpressionError(f"Línea {n + 1}: {e}") from e
+        if not _same(found, want):
+            return {"wrong": n, "finished": False}
+    return {"wrong": None, "finished": finished}
+
+
+def check_wave(given: str, expected: str, horizon: float) -> bool:
+    """Dos funciones del tiempo, en 49 puntos. Se admite el redondeo: 1.2 % del mayor valor."""
+    t = sp.Symbol("t", real=True)
+    a, b = parse(given, ["t"]), parse(expected, ["t"])
+    points = [sp.Float(horizon) * k / 48 for k in range(49)]
+    want = [sp.N(b.subs(t, p)) for p in points]
+    margin = max(abs(w) for w in want) * 0.012 + 1e-9
+    for p, w in zip(points, want, strict=True):
+        got = sp.N(a.subs(t, p))
+        if not got.is_real or not got.is_finite or abs(got - w) > margin:
+            return False
+    return True

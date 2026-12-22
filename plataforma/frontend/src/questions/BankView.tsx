@@ -7,6 +7,7 @@ import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { WithFormulas } from '../ui/RichText';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
@@ -319,7 +320,9 @@ function Row({
       >
         {kind && <kind.icon aria-hidden="true" className="text-brand-ink mt-0.5 size-6 shrink-0" />}
         <span className="min-w-0">
-          <span className="line-clamp-2 font-semibold break-words">{q.stem}</span>
+          <span className="line-clamp-2 font-semibold break-words">
+            <WithFormulas text={q.stem} />
+          </span>
           <span className="text-muted block text-[15px]">
             {kind?.name} · {q.topic} · {t.level(q.level)}
             {q.brought && ` · ${t.brought}`}
@@ -391,7 +394,9 @@ function Remove({
   return (
     <Dialog title={t.archiveTitle} onClose={onClose}>
       <div className="grid gap-5">
-        <p className="line-clamp-3 font-semibold break-words">{question.stem}</p>
+        <p className="line-clamp-3 font-semibold break-words">
+          <WithFormulas text={question.stem} />
+        </p>
         <p>{t.archiveDetail}</p>
         {problem && <Notice>{problem}</Notice>}
         <div className="flex flex-wrap gap-3">

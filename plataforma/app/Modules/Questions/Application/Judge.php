@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application;
 
+use App\Modules\Questions\Domain\Calculated;
+use App\Modules\Questions\Domain\Explains;
+use App\Modules\Questions\Domain\FormulaError;
 use App\Modules\Questions\Domain\Game;
 use App\Modules\Questions\Domain\InvalidResponse;
 use App\Modules\Questions\Domain\KindCatalog;
@@ -13,11 +16,14 @@ use Random\Randomizer;
 
 /**
  * Muestra y corrige. Lo usan el alumno y la vista previa del docente: así los dos ven lo mismo.
+ * La versión llega ya con los números de su semilla: Variants::pick().
  *
  * @phpstan-type Version array{kind: string, prompt: array<string, mixed>, secret: array<string, mixed>, feedback: array<string, string>, hint: string, explanation: string}
  */
-final class Judge
+final readonly class Judge
 {
+    public function __construct(private MathService $math) {}
+
     /**
      * @param  Version  $version
      * @return array<string, mixed>
@@ -42,6 +48,17 @@ final class Judge
         $kind = KindCatalog::get($version['kind']);
 
         $response = self::orReject(fn (): array => $kind->read($version['prompt'], $raw) ?? throw new InvalidResponse('Responde antes de comprobar.'));
+        if ($kind instanceof Calculated) {
+            $results = [];
+            foreach ($kind->toCheck($version['prompt'], $version['secret'], $response) as $name => [$job, $data]) {
+                try {
+                    $results[$name] = $this->math->run($job, $data);
+                } catch (FormulaError $e) {
+                    throw ValidationException::withMessages(['response' => ($name === '' ? '' : "$name: ").$e->getMessage().' No gastaste el intento.']);
+                }
+            }
+            $response = self::orReject(fn (): array => $kind->checked($response, $results));
+        }
 
         return $this->verdict($version, $response, $try);
     }
@@ -58,6 +75,9 @@ final class Judge
         $kind = KindCatalog::get($version['kind']);
         $fraction = $kind->grade($version['prompt'], $version['secret'], $response);
         $feedback = array_values(array_intersect_key($version['feedback'], array_flip($kind->mistakes($version['secret'], $response))));
+        if ($kind instanceof Explains && ($fraction === null || $fraction < 1)) {
+            $feedback = [...$feedback, ...$kind->explain($version['prompt'], $version['secret'], $response)];
+        }
 
         // Primer fallo con otra oportunidad: la pista y su error, nunca cuál era la correcta
         if ($fraction !== null && $fraction < 1 && $try < $kind->tries($version['prompt'])) {

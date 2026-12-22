@@ -11,9 +11,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\School;
 
-const EXPLANATION = 'EXPLICACION-RESERVADA';
-const HINT = 'PISTA-RESERVADA';
-
 beforeEach(function (): void {
     $this->school = new School($this);
     $this->teacher = $this->school->person('TEACHER', 'docente@ejemplo.test');
@@ -26,27 +23,6 @@ beforeEach(function (): void {
     $this->bank = $this->school->call('GET', '/bank')->assertOk()->json('data.id');
     $this->topic = $this->school->call('POST', "/banks/{$this->bank}/topics", ['unit' => 'Geografía', 'title' => 'Capitales'])->assertCreated()->json('topic_id');
 });
-
-/** @return array<string, mixed> una pregunta lista para enviar */
-function question(string $topic, string $kind = 'single', array $over = []): array
-{
-    return [
-        'topic_id' => $topic, 'level' => 2, 'kind' => $kind, 'stem' => "¿Pregunta de tipo $kind?", 'hint' => HINT, 'explanation' => EXPLANATION,
-        'content' => sampleContent($kind), 'publish' => true, ...$over,
-    ];
-}
-
-/** Publica un curso con una actividad y matricula a Ana. Devuelve [curso, elemento]. */
-function activity(School $school, array $questionIds, string $student, array $rule = []): array
-{
-    $course = $school->call('POST', '/courses', ['title' => 'Curso'])->json('data');
-    $data = $school->call('POST', "/courses/{$course['id']}/items", ['section_id' => $course['sections'][0]['id'], 'type' => 'ACTIVITY', 'title' => 'Practica', 'question_ids' => $questionIds, 'rule' => $rule])
-        ->assertCreated()->json('data');
-    $school->call('POST', "/courses/{$course['id']}/participants", ['student_ids' => [$student]]);
-    $school->call('POST', "/courses/{$course['id']}/publish")->assertOk();
-
-    return [$course['id'], $data['sections'][0]['items'][0]['id']];
-}
 
 it('un docente crea y publica cada tipo, y lo recupera igual para editarlo', function (string $kind): void {
     $saved = $this->school->call('POST', "/banks/{$this->bank}/questions", question($this->topic, $kind))->assertCreated()->json('data');

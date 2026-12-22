@@ -73,16 +73,6 @@ export function TypesPage() {
               </li>
             ))}
           </ul>
-          {group.pending.length > 0 && (
-            <ul className="flex flex-wrap gap-2">
-              {group.pending.map((name) => (
-                <li key={name} className="border-line text-muted rounded-full border px-4 py-1.5">
-                  {name}
-                </li>
-              ))}
-              <li className="text-muted px-2 py-1.5 font-semibold">{t.pending}</li>
-            </ul>
-          )}
         </section>
       ))}
       {open && <Preview {...open} onClose={() => setOpen(null)} />}

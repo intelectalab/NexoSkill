@@ -7,8 +7,11 @@ namespace App\Modules\Questions\Application;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Domain\Built;
+use App\Modules\Questions\Domain\Calculated;
+use App\Modules\Questions\Domain\FormulaError;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\KindCatalog;
+use App\Modules\Questions\Domain\Variants;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -24,7 +27,7 @@ use stdClass;
  */
 final readonly class QuestionStore
 {
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks, private QuestionAudio $audio, private QuestionImages $images) {}
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks, private QuestionAudio $audio, private QuestionImages $images, private MathService $math) {}
 
     /**
      * Valida y separa lo visible de lo secreto, sin guardar nada. También arma la vista previa.
@@ -57,6 +60,14 @@ final readonly class QuestionStore
                 $errors = [...$errors, ...$e->errors()];
             }
         }
+        // Lo que va entre llaves en los textos comunes tiene que poder calcularse en todas las variantes
+        $values = array_column($built->secret['variants'] ?? [], 'values');
+        foreach (['stem', 'hint', 'explanation'] as $field) {
+            $problem = is_string($data[$field] ?? null) ? Variants::problem($data[$field], $values) : null;
+            if ($problem !== null) {
+                $errors[$field] = [$problem];
+            }
+        }
         if ($errors !== [] || ! $built instanceof Built) {
             throw ValidationException::withMessages($errors);
         }
@@ -64,11 +75,35 @@ final readonly class QuestionStore
         return ['max_points' => $built->maxPoints, 'version' => [
             'kind' => $data['kind'],
             'prompt' => ['stem' => trim($data['stem']), ...$built->prompt],
-            'secret' => $built->secret,
+            'secret' => $this->prepare($data['kind'], $built->secret),
             'feedback' => $built->feedback,
             'hint' => trim((string) ($data['hint'] ?? '')),
             'explanation' => trim($data['explanation']),
         ]];
+    }
+
+    /**
+     * Calcula las respuestas que necesitan al servicio de matemática. Si no responde, no se guarda nada.
+     *
+     * @param  array<string, mixed>  $secret
+     * @return array<string, mixed>
+     */
+    private function prepare(string $kind, array $secret): array
+    {
+        $kind = KindCatalog::get($kind);
+        if (! $kind instanceof Calculated) {
+            return $secret;
+        }
+        $results = [];
+        foreach ($kind->toPrepare($secret) as $field => [$job, $data]) {
+            try {
+                $results[$field] = $this->math->run($job, $data);
+            } catch (FormulaError $e) {
+                throw ValidationException::withMessages(["content.$field" => $e->getMessage()]);
+            }
+        }
+
+        return $kind->prepared($secret, $results);
     }
 
     /**

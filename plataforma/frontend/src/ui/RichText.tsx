@@ -1,8 +1,10 @@
 import { Fragment, type ReactNode } from 'react';
 
+import { Formula } from './Formula';
+
 /**
  * Texto con formato simple, como lo escribe un docente:
- *   # Título · ## Subtítulo · - lista · 1. lista numerada · **negrita** · *cursiva* · [texto](https://…)
+ *   # Título · ## Subtítulo · - lista · 1. lista numerada · **negrita** · *cursiva* · [texto](https://…) · `x^2 + 1`
  * Se convierte en elementos de React, nunca en HTML: no hay forma de colar un <script>.
  */
 export function RichText({ text }: { text: string }) {
@@ -14,6 +16,13 @@ export function RichText({ text }: { text: string }) {
       ))}
     </div>
   );
+}
+
+/** Para una lista: el texto tal cual, solo con sus fórmulas dibujadas. */
+export function WithFormulas({ text }: { text: string }) {
+  return text
+    .split(/`([^`]+)`/)
+    .map((part, i) => (i % 2 === 1 ? <Formula key={i} text={part} /> : part));
 }
 
 function Block({ block }: { block: string }) {
@@ -60,7 +69,7 @@ function Block({ block }: { block: string }) {
   );
 }
 
-const TOKEN = /\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g;
+const TOKEN = /`([^`]+)`|\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g;
 
 function inline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -68,8 +77,9 @@ function inline(text: string): ReactNode[] {
   for (const match of text.matchAll(TOKEN)) {
     const at = match.index;
     if (at > last) out.push(text.slice(last, at));
-    const [, bold, italic, label, href] = match;
-    if (bold !== undefined) out.push(<strong key={at}>{bold}</strong>);
+    const [, formula, bold, italic, label, href] = match;
+    if (formula !== undefined) out.push(<Formula key={at} text={formula} />);
+    else if (bold !== undefined) out.push(<strong key={at}>{bold}</strong>);
     else if (italic !== undefined) out.push(<em key={at}>{italic}</em>);
     else
       out.push(

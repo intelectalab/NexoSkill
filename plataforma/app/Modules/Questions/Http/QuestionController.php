@@ -11,6 +11,7 @@ use App\Modules\Questions\Application\QuestionAudio;
 use App\Modules\Questions\Application\QuestionImages;
 use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\QuestionStore;
+use App\Modules\Questions\Domain\Variants;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -90,7 +91,7 @@ final readonly class QuestionController
         $request->validate(['seed' => ['required', 'integer', 'between:1,2000000000'], 'response' => ['nullable', 'array'], 'try' => ['nullable', 'integer', 'between:1,2'],
             'moves' => ['array', 'list', 'max:600'], 'moves.*.move' => ['present', 'array'], 'moves.*.at' => ['required', 'integer', 'min:0']]);
         $seed = $request->integer('seed');
-        $version = $this->questions->compose($request->all(), $seed)['version'];
+        $version = Variants::pick($this->questions->compose($request->all(), $seed)['version'], $seed);
         if (($version['prompt']['audio']['id'] ?? null) !== QuestionAudio::SAMPLE) {
             $audio->check($version['prompt'], false);
         }

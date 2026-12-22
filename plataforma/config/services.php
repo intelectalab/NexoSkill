@@ -39,7 +39,7 @@ return [
 
     // Servicios internos: solo se alcanzan desde la red del servidor.
     'clamav' => ['host' => env('CLAMAV_HOST', 'antivirus'), 'port' => (int) env('CLAMAV_PORT', 3310)],
-    'math' => ['url' => env('MATH_URL', 'http://math:8000')],
+    'math' => ['url' => env('MATH_URL', 'http://math:8000'), 'token' => env('MATH_TOKEN', '')],
     'realtime' => ['url' => env('REVERB_INTERNAL_URL', 'http://reverb:8080')],
 
 ];

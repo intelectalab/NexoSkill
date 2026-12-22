@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**, y **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**.
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**, y **S09, 10 tipos de matemática y ciencias**: ya están los 40.
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -57,7 +57,7 @@ docker compose exec web npm run lint
 docker compose exec web npm test
 ```
 
-Las pruebas de matemática están en `services/math-evaluator` y corren en GitHub con cada cambio.
+Las pruebas de matemática están en `services/math-evaluator` y corren en GitHub con cada cambio. En tu equipo, con Python 3.12: `pip install -r requirements-dev.txt` y `pytest` en esa carpeta. Después de cambiar algo ahí: `docker compose up -d --wait --build math`.
 
 Las pruebas del servidor usan una base aparte, `nexo_test`, que se borra y se crea en cada ejecución. No corras dos a la vez.
 
@@ -105,6 +105,14 @@ Imágenes de las preguntas:
 - En el contenido de una pregunta, una imagen va siempre en la clave `image` como `{id, ratio}`. `QuestionImages` revisa que exista y le agrega el enlace al mostrarla.
 - Los dibujos de los ejemplos están en `frontend/src/questions/samples`. Sirven para probar un tipo, no para publicar.
 
+Matemática y ciencias:
+- El docente escribe una fórmula como texto, `(x+1)^2/3`, y se ve dibujada al instante. Dentro de un enunciado va entre comillas invertidas. `readFormula.ts` solo la dibuja: quien la calcula y la compara es el servicio de Python.
+- Con variables, al guardar se eligen y se resuelven hasta 50 combinaciones (30 en un circuito), y quedan con la clave. La semilla de cada alumno elige una: la misma semilla da siempre los mismos números (`Variants`).
+- El servicio solo atiende con `MATH_TOKEN`, que va igual en `.env` y en `compose.yaml`. Uno distinto y secreto por servidor.
+- Si el servicio no responde, la petición termina en 503 y no se guarda nada: el alumno conserva su intento. Un número, una balanza o un circuito numérico se corrigen sin él.
+- Un tipo que lo necesita implementa `Calculated`. Nunca se evalúa el texto de nadie en PHP, en el navegador ni con `sympify`.
+- Un circuito lo resuelve `circuits.py`. El docente nunca escribe la respuesta, y no se publica uno sin solución.
+
 Agregar un tipo de pregunta:
 1. En el servidor, una clase en `app/Modules/Questions/Domain/Kinds` y su línea en `KindCatalog`. Si es un juego, implementa `Game`. Una migración marca `has_builder` en `question_kinds`.
 2. En la interfaz, un archivo en `frontend/src/questions/kinds` y su línea en `index.ts`. Los juegos usan `defineGame`.
@@ -124,7 +132,7 @@ docker compose restart horizon programador
 ## Dónde está cada cosa
 - `app/Modules/<Modulo>`: el servidor, por módulos. Uno usa a otro solo por `Application/Contracts` o `Domain/Events`; una prueba lo vigila.
 - `frontend/`: la interfaz en React. Los colores salen de `src/index.css` y `src/theme`; el de cada institución se ajusta solo para que se lea. Los menús de cada rol están en `src/institution/menus.ts`, y una prueba los compara con `ALCANCE.md`.
-- `services/math-evaluator/`: corrige fórmulas. Solo se alcanza desde dentro.
+- `services/math-evaluator/`: corrige fórmulas y resuelve circuitos. Solo se alcanza desde dentro.
 - `app/Shared/Tenancy`: de qué institución es cada petición.
 - `app/Modules/Identity`: ingreso, contraseñas, personas y carga por lista.
 - `app/Modules/Files`: subida, antivirus y descarga de archivos.

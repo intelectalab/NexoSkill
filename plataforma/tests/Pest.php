@@ -6,6 +6,9 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\School;
 use Tests\TestCase;
 
+const EXPLANATION = 'EXPLICACION-RESERVADA';
+const HINT = 'PISTA-RESERVADA';
+
 pest()->extend(TestCase::class)->in('Feature', 'Isolation');
 // Sin base de datos: solo lo que calcula el código
 pest()->extend(Illuminate\Foundation\Testing\TestCase::class)->in('Unit');
@@ -28,7 +31,30 @@ function sampleContent(string $kind): array
         ['text' => '¿Volvió?', 'feedback' => '', 'options' => [['text' => 'Sí', 'correct' => false], ['text' => 'No', 'correct' => true]]],
     ];
 
+    // Con una sola combinación posible, para saber qué debe salir
+    $a = [['name' => 'a', 'from' => 3, 'to' => 3, 'step' => 1]];
+
     return match ($kind) {
+        'symbolic' => ['variables' => $a, 'rules' => '', 'expected' => 'x^2 + a*x', 'positive' => false, 'constant' => false],
+        'stepwise' => ['variables' => $a, 'rules' => '', 'equation' => 'a*x + 4 = 19', 'min_lines' => 2],
+        'balance' => ['left' => ['boxes' => 3, 'weights' => 2], 'right' => ['boxes' => 1, 'weights' => 10]],
+        'paint_parts' => ['shape' => 'bar', 'parts' => 8, 'needed' => 6],
+        'curve_drag' => ['family' => 'parabola', 'h' => 2.0, 'v' => -1.0, 'c' => 1.0],
+        'quantity' => ['variables' => $a, 'rules' => '', 'formula' => '24*a', 'unit' => 'km/h', 'others' => [], 'tolerance' => 1.0],
+        'multi_stage' => ['variables' => $a, 'rules' => '', 'stages' => [
+            ['text' => 'Área de {a} por 4', 'formula' => '4*a', 'unit' => 'm^2', 'others' => ['m', 'm^3'], 'tolerance' => ''],
+            ['text' => 'Costo, a 5 soles', 'formula' => '5*r1', 'unit' => '', 'others' => [], 'tolerance' => '']]],
+        'match_chart' => ['type' => 'curve', 'size' => 5, 'pairs' => [['text' => 'Sube', 'data' => 'x'], ['text' => 'Baja', 'data' => '-x'], ['text' => 'Es una parábola', 'data' => 'x^2 - 1']]],
+        'worked_solution' => ['min_lines' => 2, 'final' => 'x^2/2', 'criteria' => [['text' => 'Plantea', 'points' => 2], ['text' => 'Concluye', 'points' => 3]], 'model_answer' => 'Modelo secreto'],
+        'multi_part' => ['variables' => $a, 'rules' => '', 'elements' => [
+            ['type' => 'V', 'name' => 'V1', 'from' => [0, 0], 'to' => [0, 2], 'value' => '4*a', 'unit' => 'V', 'control' => ''],
+            ['type' => 'R', 'name' => 'R1', 'from' => [0, 0], 'to' => [2, 0], 'value' => '2', 'unit' => 'kΩ', 'control' => ''],
+            ['type' => 'R', 'name' => 'R2', 'from' => [2, 0], 'to' => [2, 2], 'value' => '4', 'unit' => 'kΩ', 'control' => ''],
+            ['type' => 'W', 'name' => '', 'from' => [0, 2], 'to' => [2, 2], 'value' => '', 'unit' => '', 'control' => '']],
+            'terminals' => [[2, 0], [2, 2]], 'parts' => [
+                ['ask' => 'v', 'text' => 'Voltaje en R2', 'element' => 'R2', 'formula' => '', 'unit' => 'V', 'show_unit' => true, 'tolerance' => 1.0, 'points' => 2],
+                ['ask' => 'rth', 'text' => 'Resistencia', 'element' => '', 'formula' => '', 'unit' => 'Ω', 'show_unit' => false, 'tolerance' => 1.0, 'points' => 1],
+                ['ask' => 'own', 'text' => 'El doble del voltaje', 'element' => '', 'formula' => '2*r1', 'unit' => 'V', 'show_unit' => true, 'tolerance' => '', 'points' => 1]]],
         'single' => ['options' => [['text' => 'Lima', 'correct' => true], ['text' => 'Cusco', 'feedback' => 'Fue la capital inca.'], ['text' => 'Puno']]],
         'multi' => ['options' => [['text' => '2', 'correct' => true], ['text' => '3', 'correct' => true], ['text' => '4', 'feedback' => 'Es 2 × 2.'], ['text' => '9']]],
         'tf' => ['statements' => [['text' => 'El agua hierve a 100 °C al nivel del mar', 'value' => true], ['text' => 'La Luna tiene luz propia', 'value' => false, 'feedback' => 'Refleja la del Sol.']]],
@@ -79,4 +105,25 @@ function sampleContent(string $kind): array
 function idOf(array $rows, string $text): string
 {
     return array_column($rows, 'id', 'text')[$text];
+}
+
+/** @return array<string, mixed> una pregunta lista para enviar */
+function question(string $topic, string $kind = 'single', array $over = []): array
+{
+    return [
+        'topic_id' => $topic, 'level' => 2, 'kind' => $kind, 'stem' => "¿Pregunta de tipo $kind?", 'hint' => HINT, 'explanation' => EXPLANATION,
+        'content' => sampleContent($kind), 'publish' => true, ...$over,
+    ];
+}
+
+/** Publica un curso con una actividad y matricula a Ana. Devuelve [curso, elemento]. */
+function activity(School $school, array $questionIds, string $student, array $rule = []): array
+{
+    $course = $school->call('POST', '/courses', ['title' => 'Curso'])->json('data');
+    $data = $school->call('POST', "/courses/{$course['id']}/items", ['section_id' => $course['sections'][0]['id'], 'type' => 'ACTIVITY', 'title' => 'Practica', 'question_ids' => $questionIds, 'rule' => $rule])
+        ->assertCreated()->json('data');
+    $school->call('POST', "/courses/{$course['id']}/participants", ['student_ids' => [$student]]);
+    $school->call('POST', "/courses/{$course['id']}/publish")->assertOk();
+
+    return [$course['id'], $data['sections'][0]['items'][0]['id']];
 }

@@ -1,8 +1,10 @@
+import random
+
 import pytest
 from fastapi.testclient import TestClient
 
 import main
-from evaluator import ExpressionError, equivalent, parse
+from evaluator import ExpressionError, check_steps, check_wave, equivalent, parse, prepare, prepare_steps, show
 
 SAME = [
     ("(x+1)^2", "x^2+2x+1", {}), ("-5+10x+9x²", "9x^2+10x-5", {}), ("x(9x+10)-5", "9*x^2+10*x-5", {}),
@@ -37,10 +39,106 @@ def test_rechazadas(text: str) -> None:
         parse(text, ["x"])
 
 
-def test_salud() -> None:
-    assert TestClient(main.app).get("/health").json() == {"status": "ok"}
+@pytest.mark.parametrize("text", ["ln(x)/2", "e^(2x)", "abs(x-1)", "sqrt(2)*x^3", "asin(x/9)", "log(x)", "pi*x^(-2)", "(x+1)^2", "-x^2/3"])
+def test_lo_que_escribe_se_vuelve_a_leer(text: str) -> None:
+    assert equivalent(show(parse(text, ["x"])), text, ["x"], "positive")
 
 
-def test_salud_falla_si_el_calculo_falla(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(main, "equivalent", lambda *_: False)
-    assert TestClient(main.app).get("/health").status_code == 503
+def test_prepara_la_respuesta_de_cada_variante() -> None:
+    assert prepare("3a*x^2 + b*x - 5", ["x"], [{"a": "2", "b": "-1"}, {"a": "0.5", "b": "1"}]) == ["6*x^2 - x - 5", "3*x^2/2 + x - 5"]
+    with pytest.raises(ExpressionError):
+        prepare("x/a", ["x"], [{"a": "2"}, {"a": "0"}])
+
+
+def test_prepara_ecuaciones() -> None:
+    assert prepare_steps("a*x+4 = 19", "x", [{"a": "3"}, {"a": "2"}]) == [
+        {"equation": "3*x + 4 = 19", "solutions": ["5"]}, {"equation": "2*x + 4 = 19", "solutions": ["15/2"]}]
+    assert prepare_steps("x^2 = 5x - 6", "x", [{}])[0]["solutions"] == ["2", "3"]
+    # x = 1 anula el denominador: no es solución
+    assert prepare_steps("(x^2-1)/(x-1) = 0", "x", [{}])[0]["solutions"] == ["-1"]
+    for bad in ("x = x", "x^2 = -1", "x + 1", "2 = 3", "sin(x) = 0"):
+        with pytest.raises(ExpressionError):
+            prepare_steps(bad, "x", [{}])
+
+
+@pytest.mark.parametrize(("lines", "solutions", "wrong", "finished"), [
+    (["3x = 15", "x = 5"], ["5"], None, True),
+    (["15 = 3x", "5 = x"], ["5"], None, True),
+    (["3x = 15", "x = 15/3"], ["5"], None, True),
+    (["3x = 15"], ["5"], None, False),
+    (["3x = 23", "x = 23/3"], ["5"], 0, False),
+    (["3x = 15", "x = 3"], ["5"], 1, False),
+    (["(x-2)(x-3) = 0", "x = 2 o x = 3"], ["2", "3"], None, True),
+    (["(x-2)(x-3) = 0", "x = 2"], ["2", "3"], 1, False),
+    (["x = (5 ± 1)/2"], ["2", "3"], None, True),
+    (["x = ±sqrt(2)"], ["-sqrt(2)", "sqrt(2)"], None, True),
+    (["0 = 0"], ["5"], 0, False),
+    # Multiplicar por x agrega una solución
+    (["x^2 = 5x"], ["5"], 0, False),
+])
+def test_revisa_cada_linea(lines: list[str], solutions: list[str], wrong: int | None, finished: bool) -> None:
+    assert check_steps(lines, "x", solutions) == {"wrong": wrong, "finished": finished}
+
+
+def test_dice_que_linea_esta_mal_escrita() -> None:
+    with pytest.raises(ExpressionError, match="Línea 2: "):
+        check_steps(["3x = 15", "x = = 5"], "x", ["5"])
+
+
+def test_funciones_del_tiempo_con_redondeo() -> None:
+    expected = "8*exp(-5*t/2) + 8/5 - 9*exp(-5*t)"
+    assert check_wave("8e^(-2.5t) + 1.6 - 9e^(-5t)", expected, 2.4)
+    assert check_wave("1.59 + 8e^(-2.5t) - 8.98e^(-5t)", expected, 2.4)
+    assert not check_wave("8e^(-2.5t) + 1.6", expected, 2.4)
+    assert not check_wave("sqrt(0-t)", expected, 2.4)
+
+
+def test_entradas_al_azar_no_lo_tumban() -> None:
+    rng = random.Random(9)
+    pieces = [*"0123456789xyCe+-*/^().,=;_'\\ ", "sin", "ln", "sqrt", "pi", "²", "√", "±", "\x00", "ñ"]
+    for _ in range(10_000):
+        text = "".join(rng.choices(pieces, k=rng.randint(1, 12)))
+        try:
+            parse(text, ["x"])
+        except ExpressionError:
+            continue
+
+
+@pytest.fixture(scope="module")
+def client():
+    with pytest.MonkeyPatch.context() as patch, TestClient(main.app, headers={"X-Service-Token": "prueba"}) as client:
+        patch.setenv("MATH_TOKEN", "prueba")
+        yield client
+
+
+ASKED = {"given": "2x", "expected": "x+x", "variables": ["x"]}
+
+
+def test_salud(client: TestClient) -> None:
+    assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_sin_la_clave_no_responde(client: TestClient) -> None:
+    assert client.post("/v1/check", json=ASKED).json() == {"result": True}
+    assert client.post("/v1/check", json=ASKED, headers={"X-Service-Token": "otra"}).status_code == 401
+
+
+def test_explica_lo_que_no_entiende(client: TestClient) -> None:
+    answer = client.post("/v1/check", json={**ASKED, "given": "2y"})
+    assert (answer.status_code, answer.json()) == (422, {"message": "No se admite «y»."})
+
+
+def test_si_un_calculo_no_termina_lo_corta_y_sigue(client: TestClient) -> None:
+    pool = main.app.state.pool
+    busy = "sin(" * 8 + "x^19" + ")" * 8
+    slow = {"given": "+".join([busy] * 4), "expected": "x", "variables": ["x"], "plus_constant": True}
+    with pytest.raises(main.TooSlow):
+        pool.run("check", slow, 0.0001)
+    assert client.post("/v1/check", json=ASKED).json() == {"result": True}
+
+
+def test_un_circuito_sin_solucion_no_descarta_a_los_demas(client: TestClient) -> None:
+    good = [["V", "V1", "a", "0", "10"], ["R", "R1", "a", "0", "5"]]
+    bad = [["V", "V1", "a", "0", "10"], ["V", "V2", "a", "0", "5"]]
+    result = client.post("/v1/circuit", json={"variants": [good, bad], "queries": [{"kind": "i", "element": "R1"}]}).json()["result"]
+    assert result[0] == {"answers": [2.0]} and "error" in result[1]

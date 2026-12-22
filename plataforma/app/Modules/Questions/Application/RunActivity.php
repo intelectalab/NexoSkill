@@ -7,6 +7,7 @@ namespace App\Modules\Questions\Application;
 use App\Modules\Files\Application\Contracts\AudioStore;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
+use App\Modules\Questions\Domain\Variants;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +19,8 @@ use stdClass;
 
 /**
  * Los intentos los escribe el servidor con su permiso: el alumno no puede tocar esas tablas ni leer el banco.
+ *
+ * @phpstan-import-type Version from Judge
  */
 final readonly class RunActivity implements ActivityRunner
 {
@@ -60,7 +63,7 @@ final readonly class RunActivity implements ActivityRunner
             }
 
             $try = $before->count() + 1;
-            $checked = $this->judge->check(QuestionStore::decode($item), $response, $try);
+            $checked = $this->judge->check(self::version($item), $response, $try);
             if (isset($checked['response']['recording'])) {
                 $this->audio->checkRecording($checked['response']['recording'], $studentId);
             }
@@ -73,7 +76,7 @@ final readonly class RunActivity implements ActivityRunner
     {
         return $this->asServer(function () use ($studentId, $itemId, $questionItemId, $turn, $move): array {
             [$attempt, $item] = $this->locked($studentId, $itemId, $questionItemId);
-            $version = QuestionStore::decode($item);
+            $version = self::version($item);
             [$played, $state] = $this->state($item->id);
             $open = $attempt->status === 'IN_PROGRESS' && $item->answered_at === null;
             // Una jugada repetida por la red, o hecha en otra pestaña, no se juega otra vez
@@ -218,7 +221,7 @@ final readonly class RunActivity implements ActivityRunner
             'percent' => $attempt->grade_percent === null ? null : (float) $attempt->grade_percent,
             'questions' => array_values($items->map(function (stdClass $item) use ($answers, $studentId): array {
                 $last = $answers->get($item->id)?->last();
-                $version = QuestionStore::decode($item);
+                $version = self::version($item);
                 $response = $last === null ? null : json_decode($last->response_json, true, flags: JSON_THROW_ON_ERROR);
                 $shown = [
                     'id' => $item->id,
@@ -249,6 +252,12 @@ final readonly class RunActivity implements ActivityRunner
             ->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')
             ->where('i.submission_id', $attemptId)->orderBy('i.position')
             ->get(['i.id', 'i.seed', 'i.max_points', 'i.answered_at', 'v.kind', 'v.prompt_json', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
+    }
+
+    /** @return Version la que se le entregó, con los números que le tocaron */
+    private static function version(stdClass $item): array
+    {
+        return Variants::pick(QuestionStore::decode($item), (int) $item->seed);
     }
 
     private function finishIfComplete(string $attemptId): void

@@ -6,34 +6,44 @@ namespace App\Modules\Questions\Domain;
 
 use App\Modules\Questions\Domain\Kinds\AudioDialog;
 use App\Modules\Questions\Domain\Kinds\AudioSingle;
+use App\Modules\Questions\Domain\Kinds\Balance;
 use App\Modules\Questions\Domain\Kinds\BeforeAfter;
 use App\Modules\Questions\Domain\Kinds\BranchedStory;
 use App\Modules\Questions\Domain\Kinds\BuildChart;
+use App\Modules\Questions\Domain\Kinds\Circuit;
 use App\Modules\Questions\Domain\Kinds\Classify;
 use App\Modules\Questions\Domain\Kinds\ClinicalCase;
 use App\Modules\Questions\Domain\Kinds\Crossword;
+use App\Modules\Questions\Domain\Kinds\CurveDrag;
 use App\Modules\Questions\Domain\Kinds\Dictation;
 use App\Modules\Questions\Domain\Kinds\DragWords;
 use App\Modules\Questions\Domain\Kinds\Essay;
 use App\Modules\Questions\Domain\Kinds\FindInImage;
 use App\Modules\Questions\Domain\Kinds\MarkWords;
+use App\Modules\Questions\Domain\Kinds\MatchCharts;
 use App\Modules\Questions\Domain\Kinds\Matching;
 use App\Modules\Questions\Domain\Kinds\MemoryPairs;
 use App\Modules\Questions\Domain\Kinds\Multi;
 use App\Modules\Questions\Domain\Kinds\Numeric;
 use App\Modules\Questions\Domain\Kinds\Ordering;
+use App\Modules\Questions\Domain\Kinds\PaintParts;
 use App\Modules\Questions\Domain\Kinds\PausedScene;
+use App\Modules\Questions\Domain\Kinds\Quantity;
 use App\Modules\Questions\Domain\Kinds\Reading;
 use App\Modules\Questions\Domain\Kinds\RecallCards;
 use App\Modules\Questions\Domain\Kinds\SafeLadder;
 use App\Modules\Questions\Domain\Kinds\ShortText;
 use App\Modules\Questions\Domain\Kinds\Single;
 use App\Modules\Questions\Domain\Kinds\Speak;
+use App\Modules\Questions\Domain\Kinds\Stages;
+use App\Modules\Questions\Domain\Kinds\StepByStep;
+use App\Modules\Questions\Domain\Kinds\SymbolicFormula;
 use App\Modules\Questions\Domain\Kinds\TimeAttack;
 use App\Modules\Questions\Domain\Kinds\Timeline;
 use App\Modules\Questions\Domain\Kinds\TouchImage;
 use App\Modules\Questions\Domain\Kinds\TrueFalse;
 use App\Modules\Questions\Domain\Kinds\WordSearch;
+use App\Modules\Questions\Domain\Kinds\WorkedSolution;
 use InvalidArgumentException;
 
 /** Los tipos que ya funcionan. Los códigos son los de la tabla question_kinds. */
@@ -70,6 +80,16 @@ final class KindCatalog
         'hotspot' => TouchImage::class,
         'branched_clinical' => ClinicalCase::class,
         'slider_lab' => SafeLadder::class,
+        'symbolic' => SymbolicFormula::class,
+        'stepwise' => StepByStep::class,
+        'balance' => Balance::class,
+        'paint_parts' => PaintParts::class,
+        'curve_drag' => CurveDrag::class,
+        'quantity' => Quantity::class,
+        'multi_stage' => Stages::class,
+        'match_chart' => MatchCharts::class,
+        'worked_solution' => WorkedSolution::class,
+        'multi_part' => Circuit::class,
     ];
 
     /** @return list<string> */

@@ -1,16 +1,23 @@
+import { balance } from './balance';
 import { buildChart } from './chart';
+import { circuit } from './circuit';
 import { classify } from './classify';
 import { clinicalCase } from './clinical';
 import { compareImages } from './compare';
 import { crossword } from './crossword';
+import { curveDrag } from './curve';
 import type { AnyKind } from './define';
 import { dragWords } from './dragWords';
+import { stepwise, symbolic, workedSolution } from './formulas';
 import { memoryPairs, recallCards, timeAttack } from './games';
 import { safeLadder } from './ladder';
 import { markWords } from './markWords';
+import { matchChart } from './matchChart';
 import { matching } from './matching';
 import { multi, single } from './options';
 import { ordering } from './ordering';
+import { paintParts } from './paint';
+import { multiStage, quantity } from './quantity';
 import { audioDialog, audioSingle, reading } from './questionnaire';
 import { findImage, touchImage } from './spots';
 import { branchedStory, pausedScene } from './story';
@@ -20,8 +27,8 @@ import { dictation, speak } from './voice';
 import { wordSearch } from './wordSearch';
 import { essay, numeric, shortText } from './written';
 
-/** Los grupos de ALCANCE.md, con los tipos que ya funcionan. S09 agrega los suyos aquí. */
-export const groups: { name: string; kinds: Record<string, AnyKind>; pending: string[] }[] = [
+/** Los grupos de ALCANCE.md, con sus 40 tipos. */
+export const groups: { name: string; kinds: Record<string, AnyKind> }[] = [
   {
     name: 'Para cualquier curso',
     kinds: {
@@ -35,12 +42,10 @@ export const groups: { name: string; kinds: Record<string, AnyKind>; pending: st
       numeric,
       short_text: shortText,
     },
-    pending: [],
   },
   {
     name: 'Lectura e idiomas',
     kinds: { reading, audio_single: audioSingle, dictation, audio_dialog: audioDialog, speak },
-    pending: [],
   },
   {
     name: 'Juegos',
@@ -53,7 +58,6 @@ export const groups: { name: string; kinds: Record<string, AnyKind>; pending: st
       recall_cards: recallCards,
       time_attack: timeAttack,
     },
-    pending: [],
   },
   {
     name: 'Explorar y decidir',
@@ -68,23 +72,21 @@ export const groups: { name: string; kinds: Record<string, AnyKind>; pending: st
       branched_clinical: clinicalCase,
       slider_lab: safeLadder,
     },
-    pending: [],
   },
   {
     name: 'Matemática y ciencias',
-    kinds: {},
-    pending: [
-      'Fórmula',
-      'Paso a paso',
-      'Balanza',
-      'Pintar partes',
-      'Mover una curva',
-      'Número con unidad',
-      'Problema por etapas',
-      'Relacionar con gráficos',
-      'Desarrollo paso a paso',
-      'Circuito con incisos',
-    ],
+    kinds: {
+      symbolic,
+      stepwise,
+      balance,
+      paint_parts: paintParts,
+      curve_drag: curveDrag,
+      quantity,
+      multi_stage: multiStage,
+      match_chart: matchChart,
+      worked_solution: workedSolution,
+      multi_part: circuit,
+    },
   },
 ];
 

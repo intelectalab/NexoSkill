@@ -81,9 +81,7 @@ it.skipIf(scope === null)(
   () => {
     for (const group of groups) {
       const row = new RegExp(`\\| \\*\\*${group.name}\\*\\* \\| (.+) \\|`).exec(scope ?? '')?.[1];
-      expect(Object.keys(group.kinds).length + group.pending.length, group.name).toBe(
-        row?.split(' · ').length,
-      );
+      expect(Object.keys(group.kinds).length, group.name).toBe(row?.split(' · ').length);
     }
   },
 );
@@ -108,6 +106,135 @@ const cases: Record<
   string,
   { prompt: object; solution: unknown; act: (user: User) => Promise<void>; sends: unknown }
 > = {
+  symbolic: {
+    prompt: { letters: ['x'], constant: false },
+    solution: { formula: 'x^2 + 6*x' },
+    act: async (user) => {
+      await user.type(screen.getByRole('textbox', { name: 'Tu respuesta' }), 'x');
+      await press('Al cuadrado')(user);
+    },
+    sends: { text: 'x^2' },
+  },
+  stepwise: {
+    prompt: { equation: '3*x + 4 = 19', letter: 'x', min_lines: 2 },
+    solution: { letter: 'x', solutions: ['5'] },
+    act: (user) =>
+      user.type(screen.getByRole('textbox', { name: 'Línea 1' }), '3x = 15{Enter}x = 5'),
+    sends: { lines: ['3x = 15', 'x = 5'] },
+  },
+  balance: {
+    prompt: { left: { boxes: 3, weights: 2 }, right: { boxes: 1, weights: 10 } },
+    solution: { value: 4 },
+    act: async (user) => {
+      await press('Quitar una caja de cada lado')(user);
+      expect(screen.getByText('2 cajas y 2 bolitas')).toBeVisible();
+      expect(screen.getByText('10 bolitas')).toBeVisible();
+      await press('Uno más')(user);
+      await press('Uno más')(user);
+    },
+    sends: { value: 2 },
+  },
+  paint_parts: {
+    prompt: { shape: 'circle', parts: 4 },
+    solution: { needed: 3 },
+    act: async (user) => {
+      await user.click(screen.getByRole('checkbox', { name: 'Parte 1' }));
+      await user.keyboard('{ArrowRight} {ArrowRight} ');
+      await user.click(screen.getByRole('checkbox', { name: 'Parte 1' }));
+    },
+    sends: { painted: [1, 2] },
+  },
+  curve_drag: {
+    prompt: { family: 'parabola', moves: ['h', 'v', 'c'] },
+    solution: { h: 2, v: -1, c: 1 },
+    act: () => {
+      fireEvent.change(screen.getByRole('slider', { name: /A la derecha/ }), {
+        target: { value: '2' },
+      });
+      fireEvent.change(screen.getByRole('slider', { name: /Abertura/ }), {
+        target: { value: '0' },
+      });
+      return Promise.resolve();
+    },
+    sends: { h: 2, v: 0, c: -0.5 },
+  },
+  quantity: {
+    prompt: { unit: 'write', units: [] },
+    solution: { text: '72 km/h' },
+    act: async (user) => {
+      await user.type(screen.getByRole('textbox', { name: 'Tu respuesta' }), '20');
+      await user.type(screen.getByRole('textbox', { name: 'Unidad' }), 'm/s');
+    },
+    sends: { value: '20', unit: 'm/s' },
+  },
+  multi_stage: {
+    prompt: {
+      stages: [
+        { ...chip('a'), unit: 'choose', units: ['m', 'm^2'] },
+        { ...chip('b'), unit: 'none', units: [] },
+      ],
+    },
+    solution: { stages: ['12 m^2', '60'] },
+    act: async (user) => {
+      await user.type(screen.getByRole('textbox', { name: 'Resultado 1' }), '12');
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Unidad' }), 'm^2');
+      await user.type(screen.getByRole('textbox', { name: 'Resultado 2' }), '60');
+    },
+    sends: { stages: { a: { value: '12', unit: 'm^2' }, b: { value: '60', unit: '' } } },
+  },
+  match_chart: {
+    prompt: {
+      type: 'bars',
+      size: 5,
+      left: [chip('l1'), chip('l2')],
+      charts: [
+        { id: 'c1', heights: [1, 2] },
+        { id: 'c2', heights: [2, 1] },
+      ],
+    },
+    solution: { pairs: { l1: 'c1', l2: 'c2' } },
+    act: async (user) => {
+      await press('Gráfico B')(user);
+      await press(/^L1/)(user);
+      await press('Gráfico A')(user);
+      await press(/^L2/)(user);
+    },
+    sends: { pairs: { l1: 'c2', l2: 'c1' } },
+  },
+  worked_solution: {
+    prompt: {
+      min_lines: 2,
+      final: true,
+      letters: ['x'],
+      criteria: [{ id: 'c', text: 'Plantea', points: 2 }],
+    },
+    solution: { text: 'Modelo', formula: 'x' },
+    act: async (user) => {
+      await user.type(screen.getByRole('textbox', { name: 'Línea 1' }), 'Integro{Enter}Listo');
+      await user.type(screen.getByRole('textbox', { name: 'Resultado final' }), 'x^2/2');
+    },
+    sends: { lines: ['Integro', 'Listo'], final: 'x^2/2' },
+  },
+  multi_part: {
+    prompt: {
+      elements: [
+        { type: 'V', name: 'V1', from: [0, 0], to: [0, 1], label: '12 V' },
+        { type: 'R', name: 'R1', from: [0, 0], to: [0, 1], label: '4 kΩ' },
+      ],
+      terminals: null,
+      parts: [
+        { ...chip('p1'), points: 2, wave: false, unit: 'shown', units: ['V'] },
+        { ...chip('p2'), points: 1, wave: true, unit: 'shown', units: ['A'] },
+      ],
+    },
+    solution: { parts: [{ text: '8 V' }, { formula: 'i(t) = 5*exp(-t)', unit: 'A' }] },
+    act: async (user) => {
+      expect(screen.getByRole('img', { name: /Fuente de voltaje V1, 12 V/ })).toBeVisible();
+      await user.type(screen.getByRole('textbox', { name: 'Respuesta a' }), '8');
+      await user.type(screen.getByRole('textbox', { name: /^Respuesta b/ }), '5e^(-t)');
+    },
+    sends: { parts: { p1: { value: '8', unit: '' }, p2: { text: '5e^(-t)' } } },
+  },
   single: {
     prompt: { options: [chip('a'), chip('b')] },
     solution: { selected: 'a' },
@@ -378,7 +505,7 @@ const cases: Record<
     sends: { distance: 0.9 },
   },
 };
-const byTeacher = ['essay', 'speak'];
+const byTeacher = ['essay', 'speak', 'worked_solution'];
 
 /** Los juegos: su tablero, y las jugadas que salen al usarlo. */
 const games: Record<
@@ -862,7 +989,7 @@ it.each(Object.entries(cases))(
     await user.click(button);
     expect(onCheck).toHaveBeenCalledWith(sends);
     expect(await screen.findByText('Porque sí.')).toBeInTheDocument();
-    const answer = kind === 'essay' ? 'Un ejemplo de respuesta' : 'Respuesta correcta';
+    const answer = byTeacher.includes(kind) ? 'Un ejemplo de respuesta' : 'Respuesta correcta';
     if (kind === 'speak') expect(screen.queryByText(/Un ejemplo|correcta/)).toBeNull();
     else expect(screen.getByText(answer)).toBeInTheDocument();
     expect(screen.getByText('Sigue')).toBeInTheDocument();
@@ -890,6 +1017,45 @@ const single = (id: string) => ({
   prompt: { stem: `Pregunta ${id}`, options: [chip('a'), chip('b'), chip('c')] },
   response: null,
   result: null,
+});
+
+it('el docente dibuja un circuito tocando puntos, y un inciso sigue al elemento si cambia de nombre', async () => {
+  const user = userEvent.setup();
+  const Form = (kinds.multi_part as (typeof kinds)[string]).Form;
+  let now: unknown = kinds.multi_part?.empty;
+  const view = render(<Form value={now} onChange={(next) => (now = next)} errors={{}} />);
+  const redraw = () =>
+    view.rerender(<Form value={now} onChange={(next) => (now = next)} errors={{}} />);
+  const tap = async (name: string) => {
+    await user.click(screen.getByRole('button', { name }));
+    redraw();
+  };
+
+  await tap('Columna 1, fila 1');
+  await tap('Columna 1, fila 3');
+  await user.selectOptions(screen.getByLabelText('Qué vas a dibujar'), 'R');
+  screen.getByRole('button', { name: 'Columna 1, fila 1' }).focus();
+  await user.keyboard('{Enter}');
+  screen.getByRole('button', { name: 'Columna 1, fila 3' }).focus();
+  await user.keyboard(' ');
+  redraw();
+  expect(now).toMatchObject({
+    elements: [
+      { type: 'V', name: 'V1', from: [0, 0], to: [0, 2] },
+      { type: 'R', name: 'R1', unit: 'Ω' },
+    ],
+  });
+  await user.selectOptions(screen.getByLabelText('De qué elemento'), 'R1');
+  redraw();
+  fireEvent.change(screen.getAllByRole('textbox', { name: 'Nombre' })[1] as HTMLElement, {
+    target: { value: 'Rx' },
+  });
+  redraw();
+  expect(now).toMatchObject({ elements: [{}, { name: 'Rx' }], parts: [{ element: 'Rx' }] });
+  await tap('Dar vuelta: Fuente de voltaje V1');
+  expect(now).toMatchObject({ elements: [{ from: [0, 2], to: [0, 0] }, {}] });
+  await tap('Deshacer el último');
+  expect(now).toMatchObject({ elements: [{ name: 'V1' }] });
 });
 
 it('la actividad da una pista, descarta la opción y termina con el resultado', async () => {

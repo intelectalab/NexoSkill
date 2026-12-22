@@ -48,6 +48,7 @@ services:
     build: services/math-evaluator
     image: nexoskill-math
     restart: unless-stopped
+    environment: { MATH_TOKEN: solo_local_matematica }
     healthcheck:
       test: ['CMD', 'python', '-c', "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
       interval: 10s

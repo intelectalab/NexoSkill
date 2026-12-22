@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Modules\Questions\Application\MathService;
+use App\Modules\Questions\Domain\Calculated;
 use App\Modules\Questions\Domain\CrosswordLayout;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
 use App\Modules\Questions\Domain\KindCatalog;
 use App\Modules\Questions\Domain\NumberText;
 use App\Modules\Questions\Domain\PlainText;
+use App\Modules\Questions\Domain\Variants;
 use Illuminate\Validation\ValidationException;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
@@ -15,10 +18,40 @@ use Tests\Support\School;
 
 function built(string $kind, ?array $content = null): object
 {
-    $built = KindCatalog::get($kind)->build($content ?? sampleContent($kind), new Ids(7));
+    $type = KindCatalog::get($kind);
+    $built = $type->build($content ?? sampleContent($kind), new Ids(7));
+    $secret = $built->secret;
+    if ($type instanceof Calculated) {
+        $secret = $type->prepared($secret, array_map(fn (array $job): mixed => app(MathService::class)->run(...$job), $type->toPrepare($secret)));
+    }
 
     // Como queda después de pasar por la base
-    return (object) json_decode(json_encode($built, JSON_THROW_ON_ERROR), true);
+    return (object) json_decode(json_encode(['prompt' => $built->prompt, 'secret' => $secret, 'feedback' => $built->feedback], JSON_THROW_ON_ERROR), true);
+}
+
+/** La pregunta con los números que le tocan a una semilla. */
+function dealt(string $kind, ?array $content = null, int $seed = 1): object
+{
+    $q = built($kind, $content);
+
+    return (object) Variants::pick(['kind' => $kind, 'prompt' => $q->prompt, 'secret' => $q->secret, 'feedback' => $q->feedback, 'hint' => '', 'explanation' => ''], $seed);
+}
+
+/** Lee la respuesta y, si hace falta, la lleva al servicio de matemática. */
+function readFully(string $kind, object $q, array $raw): array
+{
+    $type = KindCatalog::get($kind);
+    $response = $type->read($q->prompt, $raw);
+
+    return $type instanceof Calculated
+        ? $type->checked($response, array_map(fn (array $job): mixed => app(MathService::class)->run(...$job), $type->toCheck($q->prompt, $q->secret, $response))) : $response;
+}
+
+/** Elementos entre los mismos dos puntos: [tipo, nombre, valor]. */
+function circuit(array $elements, string $asked = 'A'): array
+{
+    return ['elements' => array_map(fn (array $e): array => ['type' => $e[0], 'name' => $e[1], 'from' => [0, 0], 'to' => [0, 1], 'value' => $e[2], 'unit' => $e[0] === 'V' ? 'V' : 'Ω'], $elements),
+        'parts' => [['ask' => 'i', 'text' => 'Corriente', 'element' => $asked, 'points' => 1]]];
 }
 
 /** Responde con textos, para que la prueba se lea. */
@@ -52,13 +85,31 @@ function respond(string $kind, array $prompt, mixed $answer): array
         'timeline' => ['years' => collect($answer)->mapWithKeys(fn (int $y, string $t): array => [idOf($prompt['events'], $t) => $y])->all()],
         'build_chart' => ['values' => collect($answer)->mapWithKeys(fn (int $v, string $t): array => [idOf($prompt['bars'], $t) => $v])->all()],
         'slider_lab' => ['distance' => $answer],
+        'symbolic' => ['text' => $answer],
+        'stepwise' => ['lines' => $answer],
+        'balance' => ['value' => $answer],
+        'paint_parts' => ['painted' => $answer],
+        'curve_drag' => array_combine(['h', 'v', 'c'], $answer),
+        'quantity' => array_combine(['value', 'unit'], $answer),
+        'multi_stage' => ['stages' => collect($answer)->mapWithKeys(fn (array $a, int $i): array => [$prompt['stages'][$i]['id'] => ['value' => $a[0], 'unit' => $a[1] ?? '']])->all()],
+        'match_chart' => ['pairs' => collect($answer)->mapWithKeys(fn (string $l, int $i): array => [idOf($prompt['left'], $l) => chartOf($prompt, $i)])->all()],
+        'worked_solution' => ['lines' => ['Integro', 'Listo'], 'final' => $answer],
+        'multi_part' => ['parts' => collect($answer)->mapWithKeys(fn (array $a, int $i): array => [$prompt['parts'][$i]['id'] => ['value' => $a[0], 'unit' => $a[1] ?? '']])->all()],
     };
 }
 
+/** El gráfico por su forma: 0 sube, 1 baja, 2 es una parábola. */
+function chartOf(array $prompt, int $shape): string
+{
+    return collect($prompt['charts'])->first(fn (array $c): bool => match ($shape) {
+        0 => $c['heights'][0] < 0, 1 => $c['heights'][120] < 0, default => $c['heights'][0] > 0 && $c['heights'][120] > 0
+    })['id'];
+}
+
 it('corrige cada tipo: correcto, parcial e incorrecto', function (string $kind, mixed $answer, ?float $expected): void {
-    $q = built($kind);
+    $q = dealt($kind);
     $type = KindCatalog::get($kind);
-    $response = $type->read($q->prompt, respond($kind, $q->prompt, $answer));
+    $response = readFully($kind, $q, respond($kind, $q->prompt, $answer));
     $fraction = $type->grade($q->prompt, $q->secret, $response);
 
     expect($fraction === null ? null : round($fraction, 4))->toBe($expected);
@@ -130,12 +181,41 @@ it('corrige cada tipo: correcto, parcial e incorrecto', function (string $kind, 
     'escalera, en el borde del margen' => ['slider_lab', 1.7, 1.0],
     'escalera, un poco lejos' => ['slider_lab', 1.9, 0.5],
     'escalera, de pie contra la pared' => ['slider_lab', 0.2, 0.0],
+    'fórmula, escrita de otra forma' => ['symbolic', 'x(x+3)', 1.0],
+    'fórmula, incorrecta' => ['symbolic', 'x^2 + 3', 0.0],
+    'paso a paso, correcta' => ['stepwise', ['3x = 15', 'x = 5'], 1.0],
+    'paso a paso, un error en medio' => ['stepwise', ['3x = 23', 'x = 5'], 0.0],
+    'balanza, correcta' => ['balance', 4, 1.0],
+    'balanza, incorrecta' => ['balance', 5, 0.0],
+    'pintar, cualquiera de ellas' => ['paint_parts', [7, 0, 2, 3, 5, 6], 1.0],
+    'pintar, falta una' => ['paint_parts', [0, 1, 2, 3, 4], 0.0],
+    'curva, correcta' => ['curve_drag', [2, -1, 1], 1.0],
+    'curva, sin mover no da puntos' => ['curve_drag', [0, 0, 1], 0.0],
+    'curva, parcial' => ['curve_drag', [2, 0, 1], 0.5],
+    'curva, movió lo que ya estaba bien' => ['curve_drag', [2, -1, 2], 0.6667],
+    'unidad, correcta' => ['quantity', ['72', 'km/h'], 1.0],
+    'unidad, otra que mide lo mismo' => ['quantity', ['20', 'm/s'], 1.0],
+    'unidad, número bien y unidad mal' => ['quantity', ['72', 'm/s'], 0.0],
+    'unidad, no mide eso' => ['quantity', ['72', 'kg'], 0.0],
+    'etapas, correcta' => ['multi_stage', [['12', 'm^2'], ['60']], 1.0],
+    'etapas, arrastra un error y sigue bien' => ['multi_stage', [['10', 'm^2'], ['50']], 0.25],
+    'etapas, una vacía' => ['multi_stage', [['12', 'm^2']], 0.5],
+    'etapas, incorrecta' => ['multi_stage', [['10', 'm'], ['1']], 0.0],
+    'gráficos, correcta' => ['match_chart', ['Sube', 'Baja', 'Es una parábola'], 1.0],
+    'gráficos, parcial' => ['match_chart', ['Baja', 'Sube', 'Es una parábola'], 0.3333],
+    'gráficos, incorrecta' => ['match_chart', ['Baja', 'Es una parábola', 'Sube'], 0.0],
+    'desarrollo, lo califica el docente' => ['worked_solution', '0.5x^2', null],
+    'circuito, correcta' => ['multi_part', [['8'], ['1.3333', 'kΩ'], ['16']], 1.0],
+    'circuito, arrastra un error y sigue bien' => ['multi_part', [['6'], ['1333', 'ohm'], ['12']], 0.375],
+    'circuito, un inciso vacío no anula los demás' => ['multi_part', [['8']], 0.5],
+    'circuito, incorrecta' => ['multi_part', [['1'], ['4', 'kΩ'], ['1']], 0.0],
     'crucigrama, la ene no es eñe' => ['crossword', ['Filtra la sangre' => 'RINON'], 0.0],
 ]);
 
 it('una respuesta vacía no es una respuesta', function (string $kind): void {
     foreach ([[], ['selected' => null, 'values' => [], 'pairs' => [], 'sequence' => [], 'slots' => [], 'value' => ' ', 'text' => '  ',
-        'answers' => [], 'recording' => null, 'groups' => [], 'marked' => [], 'cells' => [], 'found' => [], 'points' => [], 'years' => [], 'distance' => null]] as $empty) {
+        'answers' => [], 'recording' => null, 'groups' => [], 'marked' => [], 'cells' => [], 'found' => [], 'points' => [], 'years' => [], 'distance' => null,
+        'lines' => ['', ' '], 'painted' => [], 'h' => null, 'unit' => 'm', 'stages' => [], 'final' => '', 'parts' => []]] as $empty) {
         $type = KindCatalog::get($kind);
         expect($type->read(built($kind)->prompt, $empty))->toBeNull();
     }
@@ -187,12 +267,29 @@ it('rechaza una respuesta manipulada', function (string $kind, Closure $response
     'barra inventada' => ['build_chart', fn () => ['values' => ['x' => 5]]],
     'distancia negativa' => ['slider_lab', fn () => ['distance' => -1]],
     'distancia como lista' => ['slider_lab', fn () => ['distance' => [1.5]]],
+    'fórmula que no es texto' => ['symbolic', fn () => ['text' => ['x']]],
+    'fórmula larguísima' => ['symbolic', fn () => ['text' => str_repeat('x+', 101)]],
+    'líneas que no son texto' => ['stepwise', fn () => ['lines' => [['x = 5']]]],
+    'menos líneas de las pedidas' => ['stepwise', fn () => ['lines' => ['x = 5']]],
+    'caja con peso negativo' => ['balance', fn () => ['value' => -4]],
+    'parte que no existe' => ['paint_parts', fn () => ['painted' => [8]]],
+    'la misma parte dos veces' => ['paint_parts', fn () => ['painted' => [1, 1]]],
+    'curva fuera del cuadro' => ['curve_drag', fn () => ['h' => 99, 'v' => 0, 'c' => 1]],
+    'falta la unidad' => ['quantity', fn () => ['value' => '72', 'unit' => ' ']],
+    'unidad que no existe' => ['quantity', fn () => ['value' => '72', 'unit' => 'frijoles']],
+    'etapa inventada' => ['multi_stage', fn () => ['stages' => ['x' => ['value' => '1', 'unit' => '']]]],
+    'unidad que no está en la lista' => ['multi_stage', fn (array $p) => ['stages' => [$p['stages'][0]['id'] => ['value' => '12', 'unit' => 'cm^2']]]],
+    'gráfico inventado' => ['match_chart', fn (array $p) => ['pairs' => [$p['left'][0]['id'] => 'x']]],
+    'desarrollo sin resultado final' => ['worked_solution', fn () => ['lines' => ['a', 'b'], 'final' => '']],
+    'inciso inventado' => ['multi_part', fn () => ['parts' => ['x' => ['value' => '1']]]],
+    'inciso que no es una respuesta' => ['multi_part', fn (array $p) => ['parts' => [$p['parts'][0]['id'] => 'x']]],
     'línea fuera de la sopa' => ['wordsearch', fn () => ['found' => [[0, 0, 0, 50]]]],
 ]);
 
 it('lo que ve el alumno no trae la respuesta ni la deja adivinar', function (string $kind): void {
     $content = sampleContent($kind);
-    $q = built($kind);
+    $raw = built($kind);
+    $q = dealt($kind);
     $type = KindCatalog::get($kind);
     $shown = $type->present($q->prompt, $q->secret, new Randomizer(new Mt19937(3)));
     $keys = [];
@@ -202,20 +299,33 @@ it('lo que ve el alumno no trae la respuesta ni la deja adivinar', function (str
 
     expect(array_diff(array_filter($keys, is_string(...)), ['id', 'text', 'slot', 'points', 'max_length', 'min_words', 'max_words',
         'passage', 'audio', 'max_seconds', 'total', 'rows', 'cols', 'number', 'row', 'col', 'down', 'length', 'shown', 'seconds', 'goal',
-        'ratio', 'label', 'from', 'to', 'margin', 'max', 'step', 'unit', 'height']))->toBe([])
+        'ratio', 'label', 'from', 'to', 'margin', 'max', 'step', 'unit', 'height',
+        'min_lines', 'letters', 'constant', 'equation', 'letter', 'boxes', 'weights', 'shape', 'parts', 'family', 'moves', 'units', 'type', 'size', 'heights', 'final', 'name', 'wave']))->toBe([])
         ->and(json_encode($shown))->not->toContain('secreto')->not->toContain('capital inca')->not->toContain('RESERVADO');
     // La misma semilla da lo mismo: recargar no vuelve a barajar
     expect($type->present($q->prompt, $q->secret, new Randomizer(new Mt19937(3))))->toBe($shown);
     // Y el formulario recupera lo que escribió el docente
-    expect($type->form($q->prompt, $q->secret, $q->feedback))->toMatchArray(match ($kind) {
+    expect($type->form($raw->prompt, $raw->secret, $raw->feedback))->toMatchArray(match ($kind) {
         'match', 'order', 'drag_words', 'reading', 'audio_single', 'dictation', 'audio_dialog', 'speak', 'drag_classify', 'mark_words', 'crossword', 'wordsearch', 'memory_pairs', 'recall_cards', 'time_attack',
         'hotspot', 'find_image', 'compare_slider', 'paused_scene', 'branched_story', 'branched_clinical' => $content,
         'short_text' => [...$content, 'case_sensitive' => false],
         default => [],
     });
     // Las cifras vuelven como números, enteros o con decimales
-    if (in_array($kind, ['timeline', 'build_chart', 'slider_lab'], true)) {
-        expect($type->form($q->prompt, $q->secret, $q->feedback))->toEqual($content);
+    if (in_array($kind, ['timeline', 'build_chart', 'slider_lab', 'symbolic', 'stepwise', 'balance', 'paint_parts', 'curve_drag', 'quantity', 'multi_stage', 'match_chart', 'worked_solution', 'multi_part'], true)) {
+        expect($type->form($raw->prompt, $raw->secret, $raw->feedback))->toEqual($content);
+    }
+})->with(KindCatalog::codes());
+
+it('el formulario se abre siempre en el orden en que lo escribió el docente', function (string $kind): void {
+    $type = KindCatalog::get($kind);
+    $forms = array_map(function (int $seed) use ($type, $kind): array {
+        $raw = $type->build(sampleContent($kind), new Ids($seed));
+
+        return $type->form($raw->prompt, $raw->secret, $raw->feedback);
+    }, range(1, 25));
+    foreach ($forms as $form) {
+        expect($form)->toEqual($forms[0]);
     }
 })->with(KindCatalog::codes());
 
@@ -322,6 +432,31 @@ it('rechaza lo que el docente dejó a medias, y dice dónde', function (string $
     'historia sin buen final' => ['branched_story', ['scenes' => [['text' => 'a', 'options' => [['text' => 'b', 'to' => 1], ['text' => 'c', 'to' => 2]]], ['text' => 'd', 'ending' => 'bad'], ['text' => 'e', 'ending' => 'fair']]], 'scenes'],
     'caso sin exámenes que hagan falta' => ['branched_clinical', ['text' => 'a', 'exams' => [['name' => 'b', 'result' => 'c'], ['name' => 'd', 'result' => 'e']], 'options' => [['text' => 'a', 'correct' => true], ['text' => 'b']]], 'exams'],
     'caso sin decisión correcta' => ['branched_clinical', ['text' => 'a', 'exams' => [['name' => 'b', 'result' => 'c', 'useful' => true], ['name' => 'd', 'result' => 'e']], 'options' => [['text' => 'a'], ['text' => 'b']]], 'options'],
+    'variable repetida' => ['quantity', ['variables' => [['name' => 'a', 'from' => 1, 'to' => 2, 'step' => 1], ['name' => 'a', 'from' => 1, 'to' => 2, 'step' => 1]], 'formula' => 'a'], 'variables.1.name'],
+    'variable que ya significa otra cosa' => ['quantity', ['variables' => [['name' => 'e', 'from' => 1, 'to' => 2, 'step' => 1]], 'formula' => 'e'], 'variables.0.name'],
+    'condición imposible' => ['quantity', ['variables' => [['name' => 'a', 'from' => 1, 'to' => 2, 'step' => 1]], 'rules' => 'a > 5', 'formula' => 'a'], 'rules'],
+    'condición que no se entiende' => ['quantity', ['variables' => [['name' => 'a', 'from' => 1, 'to' => 2, 'step' => 1]], 'rules' => 'a es par', 'formula' => 'a'], 'rules'],
+    'fórmula que divide entre cero' => ['quantity', ['variables' => [['name' => 'a', 'from' => 0, 'to' => 2, 'step' => 1]], 'formula' => '1/a'], 'formula'],
+    'fórmula con una letra sin declarar' => ['quantity', ['formula' => '2*k'], 'formula'],
+    'unidad desconocida' => ['quantity', ['formula' => '2', 'unit' => 'soles'], 'unit'],
+    'unidad repetida' => ['quantity', ['formula' => '2', 'unit' => 'm', 'others' => ['m']], 'others'],
+    'ecuación sin igual' => ['stepwise', ['equation' => '3x + 4', 'min_lines' => 2], 'equation'],
+    'ecuación con dos incógnitas' => ['stepwise', ['equation' => '3x + y = 4', 'min_lines' => 2], 'equation'],
+    'balanza que no se puede saber' => ['balance', ['left' => ['boxes' => 2, 'weights' => 1], 'right' => ['boxes' => 2, 'weights' => 1]], 'left.boxes'],
+    'balanza que no da entero' => ['balance', ['left' => ['boxes' => 2, 'weights' => 0], 'right' => ['boxes' => 0, 'weights' => 5]], 'left.weights'],
+    'pintar más de las que hay' => ['paint_parts', ['shape' => 'bar', 'parts' => 4, 'needed' => 5], 'needed'],
+    'barra de 40 partes' => ['paint_parts', ['shape' => 'bar', 'parts' => 40, 'needed' => 5], 'parts'],
+    'curva que ya está en su sitio' => ['curve_drag', ['family' => 'line', 'v' => 0, 'c' => 1], 'v'],
+    'una sola etapa' => ['multi_stage', ['stages' => [['text' => 'a', 'formula' => '1']]], 'stages'],
+    'etapa que usa la siguiente' => ['multi_stage', ['stages' => [['text' => 'a', 'formula' => 'r2'], ['text' => 'b', 'formula' => '1']]], 'stages.0.formula'],
+    'gráfico repetido' => ['match_chart', ['type' => 'curve', 'size' => 5, 'pairs' => [['text' => 'a', 'data' => '2x'], ['text' => 'b', 'data' => 'x+x']]], 'pairs.1.data'],
+    'curva mal escrita' => ['match_chart', ['type' => 'curve', 'size' => 5, 'pairs' => [['text' => 'a', 'data' => '2x+'], ['text' => 'b', 'data' => 'x']]], 'pairs.0.data'],
+    'barras con letras' => ['match_chart', ['type' => 'bars', 'size' => 5, 'pairs' => [['text' => 'a', 'data' => '1, dos'], ['text' => 'b', 'data' => '1, 2']]], 'pairs.0.data'],
+    'desarrollo sin criterios' => ['worked_solution', ['min_lines' => 2, 'criteria' => []], 'criteria'],
+    'circuito con un nombre repetido' => ['multi_part', circuit([['V', 'A', '5'], ['R', 'A', '5']]), 'elements.1.name'],
+    'circuito imposible' => ['multi_part', circuit([['V', 'A', '5'], ['V', 'B', '6']]), 'elements'],
+    'resistencia negativa' => ['multi_part', circuit([['V', 'A', '5'], ['R', 'B', '-6']]), 'elements.1.value'],
+    'inciso de un elemento que no está' => ['multi_part', circuit([['V', 'A', '5'], ['R', 'B', '6']], 'Z'), 'parts.0.element'],
     'máximo menor que mínimo' => ['essay', ['min_words' => 50, 'max_words' => 10, 'criteria' => [['text' => 'a', 'points' => 1]]], 'max_words'],
 ]);
 
