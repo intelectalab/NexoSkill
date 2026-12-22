@@ -6,6 +6,11 @@
 	on_demand_tls {
 		ask http://127.0.0.1:8081/internal/address
 	}
+	# De quién se acepta que diga la dirección real del visitante. Solo cambia detrás de otro servidor web.
+	servers {
+		trusted_proxies static {$PROXY_DE_CONFIANZA:127.0.0.1/32}
+		client_ip_headers X-Real-IP
+	}
 }
 
 (php) {
@@ -15,6 +20,8 @@
 			root /app/public
 			split .php
 			read_timeout 60s
+			env REMOTE_ADDR {client_ip}
+			env HTTPS on
 		}
 	}
 }
@@ -24,11 +31,21 @@ http://127.0.0.1:8081 {
 	import php
 }
 
-https:// {
+# Recibe a los visitantes y pide sus certificados
+(directa) {
 	tls {
 		on_demand
 		issuer {$TLS_ISSUER}
 	}
+}
+
+# El HTTPS lo pone otro servidor web que está delante
+(detras) {
+	vars entrada detras
+}
+
+{$SITIO:https://} {
+	import {$ENTRADA:directa}
 	encode zstd gzip
 	log {
 		output stdout

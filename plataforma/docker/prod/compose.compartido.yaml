@@ -1,0 +1,44 @@
+# En un servidor que ya tiene su nginx y otras aplicaciones:
+#   docker compose -f compose.prod.yaml -f docker/prod/compose.compartido.yaml --env-file .env.produccion up -d --no-build --wait
+# Solo escucha dentro del servidor, y con menos memoria. Si a la máquina le falta, se cierra esto antes que lo demás.
+x-ultimo: &ultimo { oom_score_adj: 700 }
+
+services:
+  # Mientras no haya correo saliente: los guarda y no envía ninguno. Se mira con un túnel SSH.
+  correo:
+    <<: *ultimo
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    networks: [datos, salida]
+    ports: ['127.0.0.1:${PUERTO_CORREO:-8481}:8025']
+    environment: { MP_DATABASE: /data/correos.db, MP_MAX_MESSAGES: 2000 }
+    volumes: ['correo:/data']
+    mem_limit: 128m
+
+  migrar: { mem_limit: 512m }
+  app: { <<: *ultimo, mem_limit: 900m }
+  horizon: { <<: *ultimo, mem_limit: 600m }
+  programador: { <<: *ultimo, mem_limit: 256m }
+  vigilante: { <<: *ultimo, mem_limit: 256m }
+  web:
+    <<: *ultimo
+    mem_limit: 256m
+    ports: !override ['127.0.0.1:${PUERTO_HTTP:-8480}:80']
+    environment:
+      ENTRADA: detras
+      SITIO: 'http://'
+      PROXY_DE_CONFIANZA: private_ranges
+  math: { <<: *ultimo, mem_limit: 384m }
+  db:
+    mem_limit: 900m
+    command: postgres -c shared_buffers=256MB -c effective_cache_size=768MB -c work_mem=8MB -c max_connections=80 -c log_min_duration_statement=1000
+  redis: { <<: *ultimo, mem_limit: 256m }
+  antivirus:
+    <<: *ultimo
+    mem_limit: 1500m
+    # Al actualizar las firmas no tiene dos copias en memoria
+    environment: { CLAMD_CONF_ConcurrentDatabaseReload: 'no' }
+  respaldo: { <<: *ultimo, mem_limit: 512m }
+
+volumes:
+  correo:

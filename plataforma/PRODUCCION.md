@@ -26,6 +26,31 @@ nexo exec app php artisan equipo:guardar tu-correo@midominio.com --nombre="Nombr
 
 Se entra por `https://admin.midominio.com`. Cada institución que se crea ahí recibe su certificado HTTPS la primera vez que alguien la abre.
 
+## En un servidor con otras aplicaciones
+
+Cuando ya hay un nginx en los puertos 80 y 443. NexoSkill escucha solo dentro del servidor, ocupa unos 1,5 GB y tiene un tope de memoria por servicio. No es para 300 alumnos a la vez. Hacen falta los mismos dos registros DNS: `dominio` y `*.dominio`.
+
+En tu equipo, para no cargar el servidor (con un `.env.produccion` que solo hace falta para construir):
+
+```sh
+alias nexo='docker compose -f compose.prod.yaml -f docker/prod/compose.compartido.yaml --env-file .env.produccion'
+nexo build
+docker save nexoskill-prod-web nexoskill-prod-app nexoskill-prod-math nexoskill-prod-respaldo | gzip | ssh servidor docker load
+git archive HEAD | ssh servidor 'tar -x -C /var/www/nexoskill'
+```
+
+En el servidor, en `/var/www/nexoskill`, con el mismo `alias` y `FPM_HIJOS=16`:
+
+```sh
+nexo up -d --no-build --wait
+certbot certonly -n --webroot -w /var/www/letsencrypt -d midominio.com   # con el bloque del puerto 80 ya activo
+sed 's/DOMINIO/midominio.com/g; s/PUERTO/8480/g' docker/prod/nginx-compartido.conf > /etc/nginx/sites-available/nexoskill.conf
+```
+
+`docker/prod/certificados.sh midominio.com` pide el HTTPS de cada institución nueva; lo corre `nexoskill-certificados.timer` cada 2 minutos. Un certificado admite 100 direcciones.
+
+**Sin correo saliente todavía** (`MAIL_HOST=correo`, `MAIL_PORT=1025`) los correos no se envían: quedan en una bandeja que solo se ve con `ssh -L 8481:127.0.0.1:8481 servidor`, en http://localhost:8481.
+
 ## Actualizar
 
 ```sh
