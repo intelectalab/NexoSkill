@@ -98,6 +98,16 @@ final class KindCatalog
         return array_keys(self::KINDS);
     }
 
+    /**
+     * Los que sirven para practicar: se corrigen solos y de una vez. Un juego necesita su partida y se juega en una actividad.
+     *
+     * @return list<string>
+     */
+    public static function practicable(): array
+    {
+        return array_values(array_filter(self::codes(), fn (string $code): bool => ! is_a(self::KINDS[$code], Game::class, true) && ! is_a(self::KINDS[$code], Reviewed::class, true)));
+    }
+
     public static function get(string $code): Kind
     {
         $class = self::KINDS[$code] ?? throw new InvalidArgumentException("Tipo de actividad desconocido: $code");

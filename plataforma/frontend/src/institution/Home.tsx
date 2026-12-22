@@ -7,6 +7,10 @@ import { CourseView, ItemView, MyCourses } from '../courses/Learn';
 import { CourseGrades, MyGradesList } from '../grades/MyGrades';
 import { ScalesPage } from '../grades/ScalesPage';
 import { OpenAnswers, TaskWork, ToGrade } from '../grades/ToGrade';
+import { ErrorReview, Errors } from '../practice/Errors';
+import { MyPath } from '../practice/MyPath';
+import { Practice } from '../practice/Practice';
+import { Session } from '../practice/Session';
 import { BankView } from '../questions/BankView';
 import { TypesPage } from '../questions/TypesPage';
 import { navigate, usePath } from '../router';
@@ -44,7 +48,7 @@ export function Home({
   const inside =
     path.startsWith('/banco/nueva/') ||
     (path.startsWith(`${item.path}/`) &&
-      ['/cursos', '/notas', '/por-calificar'].includes(item.path));
+      ['/cursos', '/notas', '/por-calificar', '/practicar'].includes(item.path));
   useEffect(() => {
     if (item.path !== path && !inside) navigate(item.path, { replace: true });
   }, [item.path, path, inside]);
@@ -71,6 +75,12 @@ export function Home({
     }
     if (item.path === '/notas')
       return courseId ? <CourseGrades key={courseId} id={courseId} /> : <MyGradesList />;
+    if (item.path === '/mi-ruta') return <MyPath />;
+    if (item.path === '/practicar') {
+      if (courseId === 'errores')
+        return itemId ? <ErrorReview key={itemId} id={itemId} /> : <Errors />;
+      return courseId ? <Session key={courseId} id={courseId} /> : <Practice />;
+    }
     if (item.path === '/por-calificar') {
       if (courseId === 'tarea' && itemId) return <TaskWork key={itemId} id={itemId} />;
       if (courseId === 'respuestas' && itemId) return <OpenAnswers key={itemId} id={itemId} />;

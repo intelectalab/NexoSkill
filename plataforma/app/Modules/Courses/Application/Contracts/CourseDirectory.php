@@ -23,6 +23,13 @@ interface CourseDirectory
     public function activitiesWith(string $questionId): array;
 
     /**
+     * Las preguntas que están en algún cuestionario, en borrador o publicado. Nadie las ve antes de rendirlo.
+     *
+     * @return list<string>
+     */
+    public function quizQuestions(): array;
+
+    /**
      * Los cursos que dicta quien hace la petición.
      *
      * @return array<string, string> título por curso

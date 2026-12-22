@@ -1,0 +1,80 @@
+import { request } from '../http';
+import type { ActivityQuestion, Level, Result } from '../questions/api';
+
+export type State = 'NONE' | 'STARTED' | 'REVIEW' | 'MASTERED';
+
+export interface Topic {
+  id: string;
+  unit: string;
+  title: string;
+  /** Null si es del banco general. */
+  course: string | null;
+  /** Está en su ruta: es de un curso suyo o lo agregó. */
+  mine: boolean;
+  added: boolean;
+  state: State;
+  mastered: number;
+  /** Cuántos niveles tienen preguntas. */
+  total: number;
+  /** El nivel que le toca. */
+  next: Level;
+  levels: { level: Level; state: State | 'EMPTY' }[];
+}
+
+/** «Mi ruta» y «Practicar» muestran esto mismo. */
+export interface LearningMap {
+  topics: Topic[];
+  current: string | null;
+  errors: number;
+  today: number;
+  streak: number;
+}
+
+export interface PracticeSession {
+  id: string;
+  /** Null al repasar errores: son de varios temas. */
+  level: Level | null;
+  topic: { id: string; title: string; unit: string; concept: string } | null;
+  finished: boolean;
+  questions: ActivityQuestion[];
+  state: State | null;
+  /** El siguiente nivel de ese tema con preguntas. */
+  harder: Level | null;
+}
+
+export interface PracticeOutcome {
+  result: Result;
+  finished: boolean;
+  counted: 'CLEAN' | 'HELPED' | 'WRONG' | null;
+  /** Cómo quedó el nivel de esa pregunta. */
+  state: State | null;
+}
+
+export interface PendingError {
+  id: string;
+  topic: string;
+  level: Level;
+  stem: string;
+  times: number;
+  /** Aciertos seguidos que lleva desde que la falló. */
+  streak: number;
+}
+
+const get = <T>(path: string, signal?: AbortSignal) =>
+  request<{ data: T }>('GET', `/practice${path}`, signal ? { signal } : {}).then((r) => r.data);
+const send = <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) =>
+  request<{ data: T }>(method, `/practice${path}`, { body }).then((r) => r.data);
+
+export const practice = {
+  map: (signal?: AbortSignal) => get<LearningMap>('', signal),
+  add: (topic: string) => send<LearningMap>('PUT', `/topics/${topic}`),
+  remove: (topic: string) => send<LearningMap>('DELETE', `/topics/${topic}`),
+  start: (topic_id: string, level: Level) =>
+    send<PracticeSession>('POST', '/sessions', { topic_id, level }),
+  drill: () => send<PracticeSession>('POST', '/errors/sessions'),
+  open: (id: string, signal?: AbortSignal) => get<PracticeSession>(`/sessions/${id}`, signal),
+  answer: (id: string, question: string, key: string, response: unknown) =>
+    send<PracticeOutcome>('POST', `/sessions/${id}/questions/${question}`, { key, response }),
+  errors: (signal?: AbortSignal) => get<PendingError[]>('/errors', signal),
+  error: (id: string, signal?: AbortSignal) => get<ActivityQuestion>(`/errors/${id}`, signal),
+};

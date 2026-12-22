@@ -98,8 +98,10 @@ final class World
             $this->add('submission_answers', null, [...$user, 'submission_item_id' => $this->id["item_$student"], 'attempt_number' => 1, 'response_json' => '{}', 'is_correct' => true, 'points_obtained' => 1, 'idempotency_key' => (string) Str::uuid(), 'request_hash' => 'x', 'response_body' => '{}']);
             $this->add('game_states', null, ['submission_item_id' => $this->id["item_$student"], 'state_json' => '{}']);
             $this->add('manual_reviews', null, [...$user, 'submission_item_id' => $this->id["item_$student"], 'criteria_json' => '[]']);
-            $this->add('skill_mastery', null, [...$user, 'skill_id' => $this->id['tema']]);
-            $this->add('student_learning_paths', "ruta_$student", [...$user, 'title' => 'Mi ruta']);
+            $this->add('skill_mastery', null, [...$user, 'skill_id' => $this->id['tema'], 'level' => 1]);
+            $this->add('student_path_items', null, [...$user, 'skill_id' => $this->id['tema']]);
+            $this->add('error_notebook_entries', null, [...$user, 'question_id' => $this->id['pregunta'], 'last_wrong_item_id' => $this->id["item_$student"]]);
+            $this->add('daily_activity', null, [...$user, 'activity_date' => '2026-12-21']);
         }
     }
 

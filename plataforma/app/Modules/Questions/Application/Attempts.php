@@ -7,6 +7,8 @@ namespace App\Modules\Questions\Application;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Questions\Domain\Variants;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -68,6 +70,76 @@ final readonly class Attempts
             'id' => (string) Str::uuid7(), 'tenant_id' => $this->context->tenantId(), 'submission_id' => $attemptId, 'user_id' => $studentId, 'position' => $i + 1,
             'question_version_id' => $v->version_id, 'seed' => random_int(1, PHP_INT_MAX), 'max_points' => $v->max_points,
         ], $rows, array_keys($rows)));
+    }
+
+    /**
+     * Corrige una respuesta y la guarda. Repetir la petición con la misma clave devuelve lo mismo y no gasta otro intento.
+     *
+     * @param  stdClass  $attempt  id y status, ya bloqueado
+     * @param  array<array-key, mixed>  $response
+     * @return array{result: array<string, mixed>, try: int, closed: bool, repeated: bool}
+     */
+    public function respond(stdClass $attempt, stdClass $item, string $studentId, string $key, array $response): array
+    {
+        $hash = hash('sha256', json_encode($response, JSON_THROW_ON_ERROR));
+        $before = DB::table('submission_answers')->where('submission_item_id', $item->id)->orderBy('attempt_number')->get(['attempt_number', 'idempotency_key', 'request_hash', 'response_body', 'points_obtained']);
+        $same = $before->firstWhere('idempotency_key', $key);
+        if ($same !== null) {
+            if ($same->request_hash !== $hash) {
+                self::refuse('KEY_REUSED', 'Esa respuesta ya se envió con otros datos. Recarga la página.');
+            }
+            /** @var array<string, mixed> $result */
+            $result = json_decode($same->response_body, true, flags: JSON_THROW_ON_ERROR);
+
+            return ['result' => $result, 'try' => $same->attempt_number, 'closed' => $result['state'] !== 'RETRY', 'repeated' => true];
+        }
+        if ($attempt->status !== 'IN_PROGRESS' || $item->answered_at !== null) {
+            self::refuse('ALREADY_ANSWERED', 'Esta pregunta ya está cerrada. Recarga la página para ver tu resultado.');
+        }
+
+        $try = $before->count() + 1;
+        $checked = $this->judge->check(self::version($item), $response, $try);
+        if (isset($checked['response']['recording'])) {
+            $this->audio->checkRecording($checked['response']['recording'], $studentId);
+        }
+        $this->write($item, $studentId, $checked, $before, $key, $hash);
+        if ($checked['closed']) {
+            $this->settle($attempt->id);
+        }
+
+        return ['result' => $checked['result'], 'try' => $try, 'closed' => $checked['closed'], 'repeated' => false];
+    }
+
+    /**
+     * Las preguntas del intento como las ve el alumno, con lo que respondió. La solución llega solo en las cerradas.
+     *
+     * @param  Collection<int, stdClass>  $items
+     * @return list<array<string, mixed>>
+     */
+    public function questions(Collection $items, string $studentId): array
+    {
+        $ids = $items->pluck('id')->all();
+        $answers = DB::table('submission_answers')->whereIn('submission_item_id', $ids)->orderBy('attempt_number')
+            ->get(['submission_item_id', 'response_json', 'response_body'])->groupBy('submission_item_id');
+        $reviews = $this->reviews($ids);
+
+        return array_values($items->map(function (stdClass $item) use ($answers, $studentId, $reviews): array {
+            $last = $answers->get($item->id)?->last();
+
+            return [
+                'id' => $item->id,
+                'kind' => $item->kind,
+                'prompt' => $this->prompt($item, $studentId),
+                'response' => $this->response($last === null ? null : json_decode($last->response_json, true, flags: JSON_THROW_ON_ERROR), $studentId),
+                'result' => $last === null ? null : json_decode($last->response_body, true, flags: JSON_THROW_ON_ERROR),
+                'review' => $reviews[$item->id] ?? null,
+            ];
+        })->all());
+    }
+
+    public static function refuse(string $code, string $message): never
+    {
+        throw new HttpResponseException(new JsonResponse(['code' => $code, 'message' => $message], 409));
     }
 
     /**

@@ -7,8 +7,6 @@ namespace App\Modules\Questions\Application;
 use App\Modules\Files\Application\Contracts\AudioStore;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use App\Shared\Tenancy\TenantContext;
-use Illuminate\Http\Exceptions\HttpResponseException;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +20,7 @@ use stdClass;
  */
 final readonly class RunActivity implements ActivityRunner
 {
-    public function __construct(private TenantContext $context, private Judge $judge, private QuestionAudio $audio, private QuestionImages $images, private AudioStore $audios, private Attempts $attempts) {}
+    public function __construct(private TenantContext $context, private Judge $judge, private QuestionImages $images, private AudioStore $audios, private Attempts $attempts) {}
 
     public function open(string $studentId, string $courseId, string $itemId, array $questionIds): array
     {
@@ -46,27 +44,7 @@ final readonly class RunActivity implements ActivityRunner
         return $this->asServer(function () use ($studentId, $itemId, $questionItemId, $key, $response): array {
             [$attempt, $item] = $this->locked($studentId, $itemId, $questionItemId);
 
-            $hash = hash('sha256', json_encode($response, JSON_THROW_ON_ERROR));
-            $before = DB::table('submission_answers')->where('submission_item_id', $item->id)->orderBy('attempt_number')->get(['idempotency_key', 'request_hash', 'response_body', 'points_obtained']);
-            $same = $before->firstWhere('idempotency_key', $key);
-            if ($same !== null) {
-                if ($same->request_hash !== $hash) {
-                    self::refuse('KEY_REUSED', 'Esa respuesta ya se envió con otros datos. Recarga la página.');
-                }
-
-                return $this->outcome($attempt->id, (array) json_decode($same->response_body, true, flags: JSON_THROW_ON_ERROR));
-            }
-            if ($attempt->status !== 'IN_PROGRESS' || $item->answered_at !== null) {
-                self::refuse('ALREADY_ANSWERED', 'Esta pregunta ya está cerrada. Recarga la página para ver tu resultado.');
-            }
-
-            $try = $before->count() + 1;
-            $checked = $this->judge->check(Attempts::version($item), $response, $try);
-            if (isset($checked['response']['recording'])) {
-                $this->audio->checkRecording($checked['response']['recording'], $studentId);
-            }
-
-            return $this->outcome($attempt->id, $this->write($attempt->id, $item, $studentId, $checked, $before, $key, $hash));
+            return $this->outcome($attempt->id, $this->attempts->respond($attempt, $item, $studentId, $key, $response)['result']);
         });
     }
 
@@ -104,7 +82,7 @@ final readonly class RunActivity implements ActivityRunner
             [$attempt, $item] = $this->locked($studentId, $itemId, $questionItemId);
             abort_if($item->kind !== 'speak', 404);
             if ($attempt->status !== 'IN_PROGRESS' || $item->answered_at !== null) {
-                self::refuse('ALREADY_ANSWERED', 'Esta pregunta ya está cerrada. Recarga la página para ver tu resultado.');
+                Attempts::refuse('ALREADY_ANSWERED', 'Esta pregunta ya está cerrada. Recarga la página para ver tu resultado.');
             }
         });
 
@@ -144,9 +122,7 @@ final readonly class RunActivity implements ActivityRunner
     private function write(string $attemptId, stdClass $item, string $studentId, array $checked, Collection $before, string $key, string $hash): array
     {
         $this->attempts->write($item, $studentId, $checked, $before, $key, $hash);
-        if ($checked['closed']) {
-            $this->attempts->settle($attemptId);
-        }
+        $this->attempts->settle($attemptId);
 
         return $checked['result'];
     }
@@ -182,27 +158,15 @@ final readonly class RunActivity implements ActivityRunner
     private function view(string $studentId, stdClass $attempt): array
     {
         $items = $this->attempts->items($attempt->id);
-        $answers = DB::table('submission_answers')->whereIn('submission_item_id', $items->pluck('id')->all())->orderBy('attempt_number')
-            ->get(['submission_item_id', 'response_json', 'response_body'])->groupBy('submission_item_id');
-
-        $reviews = $this->attempts->reviews($items->pluck('id')->all());
+        $questions = $this->attempts->questions($items, $studentId);
 
         return [
             'attempt' => $attempt->attempt_number,
             'finished' => $attempt->status !== 'IN_PROGRESS',
             'percent' => $attempt->grade_percent === null ? null : (float) $attempt->grade_percent,
-            'questions' => array_values($items->map(function (stdClass $item) use ($answers, $studentId, $reviews): array {
-                $last = $answers->get($item->id)?->last();
+            'questions' => array_values($items->values()->map(function (stdClass $item, int $i) use ($studentId, $questions): array {
+                $shown = $questions[$i];
                 $version = Attempts::version($item);
-                $response = $last === null ? null : json_decode($last->response_json, true, flags: JSON_THROW_ON_ERROR);
-                $shown = [
-                    'id' => $item->id,
-                    'kind' => $item->kind,
-                    'prompt' => $this->attempts->prompt($item, $studentId),
-                    'response' => $this->attempts->response($response, $studentId),
-                    'result' => $last === null ? null : json_decode($last->response_body, true, flags: JSON_THROW_ON_ERROR),
-                    'review' => $reviews[$item->id] ?? null,
-                ];
                 if (Judge::isGame($version)) {
                     [$turn, $state] = $this->state($item->id);
                     // El tablero guardado como respuesta lleva lo que no se ve: al alumno le llega el suyo
@@ -240,10 +204,5 @@ final readonly class RunActivity implements ActivityRunner
     private static function milliseconds(): int
     {
         return (int) now()->getTimestampMs();
-    }
-
-    private static function refuse(string $code, string $message): never
-    {
-        throw new HttpResponseException(new JsonResponse(['code' => $code, 'message' => $message], 409));
     }
 }

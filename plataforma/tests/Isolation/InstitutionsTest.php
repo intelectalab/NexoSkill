@@ -91,7 +91,7 @@ it('no se puede escribir en otra institución ni enlazar algo suyo', function ()
 it('un alumno ve lo suyo y no lo de su compañero', function (): void {
     enter($this->a, 'ana');
 
-    foreach (['submissions', 'submission_items', 'submission_answers', 'skill_mastery', 'student_learning_paths', 'notifications'] as $table) {
+    foreach (['submissions', 'submission_items', 'submission_answers', 'skill_mastery', 'student_path_items', 'error_notebook_entries', 'daily_activity', 'notifications'] as $table) {
         expect(DB::table($table)->pluck('user_id')->unique()->values()->all())->toBe([$this->a->id['ana']], $table);
     }
 
@@ -111,6 +111,7 @@ it('un alumno no se pone nota, no se matricula ni cambia de rol', function (): v
     $tenant = ['tenant_id' => $this->a->id['tenant']];
 
     expectDenied(fn () => DB::table('submissions')->update(['grade_percent' => 100]));
+    expectDenied(fn () => DB::table('skill_mastery')->update(['state' => 'MASTERED']));
     expectDenied(fn () => DB::table('enrollments')->insert([...$tenant, 'course_id' => $this->a->id['curso'], 'student_id' => $this->a->id['beto']]) ? 1 : 0);
     expectDenied(fn () => DB::table('user_roles')->insert([...$tenant, 'user_id' => $this->a->id['beto'], 'role_id' => $this->a->id['rol_admin']]) ? 1 : 0);
     expectDenied(fn () => DB::table('users')->update(['first_name' => 'x']));
@@ -140,7 +141,7 @@ it('un apoderado ve las notas de su hija y no las de otro alumno', function (): 
     enter($this->a, 'madre');
 
     expect(DB::table('submissions')->pluck('user_id')->all())->toBe([$this->a->id['ana']]);
-    expectDenied(fn () => DB::table('student_learning_paths')->delete());
+    expectDenied(fn () => DB::table('student_path_items')->delete());
 });
 
 it('nadie de la institución edita la auditoría ni firma como el equipo de NexoSkill', function (): void {

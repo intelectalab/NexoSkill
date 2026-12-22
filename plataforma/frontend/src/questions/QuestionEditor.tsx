@@ -2,6 +2,7 @@ import { ArrowLeft, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '../ui/Button';
+import { Check } from '../ui/Check';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
@@ -59,6 +60,7 @@ function EditorForm({
     question?.topic_id ?? (bank.topics.length === 1 ? (bank.topics[0]?.id ?? '') : ''),
   );
   const [level, setLevel] = useState<Level>(question?.level ?? 1);
+  const [examOnly, setExamOnly] = useState(question?.exam_only ?? false);
   const [stem, setStem] = useState(question?.stem ?? '');
   const [hint, setHint] = useState(question?.hint ?? '');
   const [explanation, setExplanation] = useState(question?.explanation ?? '');
@@ -80,7 +82,13 @@ function EditorForm({
       setPreview({ prompt, board, seed });
       return;
     }
-    const body = { ...input, topic_id: topic, level, publish: action.current === 'publish' };
+    const body = {
+      ...input,
+      topic_id: topic,
+      level,
+      exam_only: examOnly,
+      publish: action.current === 'publish',
+    };
     await (question ? questions.update(question.id, body) : questions.create(bank.id, body));
     onDone();
   });
@@ -91,6 +99,8 @@ function EditorForm({
       .map(([name, message]) => [name.slice('content.'.length), message]),
   );
   const readOnly = question !== null && !question.can_change;
+  // Estos nunca salen en «Practicar»: no hay nada que reservar
+  const practicable = !kind.byTeacher && !kind.Play;
   const published = question?.status === 'PUBLISHED';
 
   // Que el primer error quede a la vista
@@ -203,6 +213,12 @@ function EditorForm({
             onChange={(e) => setExplanation(e.target.value)}
             error={fields.explanation}
           />
+          {practicable && (
+            <Check checked={examOnly} onChange={(e) => setExamOnly(e.target.checked)}>
+              <span className="block font-semibold">{t.examOnly}</span>
+              <span className="text-muted block">{t.examOnlyHint}</span>
+            </Check>
+          )}
         </fieldset>
         {saving.message && <Notice>{saving.message}</Notice>}
         {Object.keys(fields).length > 0 && <Notice>{t.problems}</Notice>}

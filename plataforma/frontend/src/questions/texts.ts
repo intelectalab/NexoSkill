@@ -229,6 +229,9 @@ export const texts = {
     hintHint: 'La ve quien falla la primera vez, antes de volver a intentar.',
     explanation: 'Explicación',
     explanationHint: 'La lee al terminar la pregunta, acierte o no.',
+    examOnly: 'Solo para evaluar',
+    examOnlyHint:
+      'No aparece en «Practicar». Las que ya están en un cuestionario tampoco, aunque no marques esto.',
     topic: 'Tema',
     chooseTopic: 'Elige un tema',
     newTopic: 'Nuevo tema',

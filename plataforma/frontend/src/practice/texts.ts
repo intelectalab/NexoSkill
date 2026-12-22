@@ -1,0 +1,79 @@
+import type { State } from './api';
+
+const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
+
+export const texts = {
+  loading: 'Abriendo…',
+  states: {
+    NONE: 'Sin empezar',
+    STARTED: 'En curso',
+    REVIEW: 'Por repasar',
+    MASTERED: 'Dominado',
+  } satisfies Record<State, string>,
+  level: (n: number) => `Nivel ${String(n)}`,
+  mastered: (n: number, total: number) => `${String(n)} de ${String(total)} dominados`,
+  places: { added: 'Temas que agregaste', other: 'Del banco general' },
+  path: {
+    title: 'Mi ruta',
+    about: 'Toca un tema para seguir donde te quedaste.',
+    here: 'Sigue aquí',
+    go: (level: number) => `Practicar nivel ${String(level)}`,
+    done: 'Dominaste todos los temas de tu ruta. Puedes repasar cualquiera o agregar otros.',
+    empty: 'Tu ruta todavía está vacía.',
+    emptyDetail:
+      'Los temas de tus cursos aparecen solos cuando tus docentes publican preguntas. También puedes agregar temas del banco general.',
+    addMore: 'Agregar temas',
+    levels: (mastered: number, total: number) =>
+      `${String(mastered)} de ${plural(total, 'nivel', 'niveles')}`,
+  },
+  practice: {
+    title: 'Practicar',
+    about: 'Dos aciertos seguidos a la primera dominan un nivel. Nada de esto cambia tus notas.',
+    streak: (days: number) => plural(days, 'día seguido', 'días seguidos'),
+    noStreak: 'Sin racha todavía',
+    today: (n: number) => `Hoy: ${plural(n, 'pregunta', 'preguntas')}`,
+    errors: (n: number) => plural(n, 'error por repasar', 'errores por repasar'),
+    noErrors: 'Nada por repasar',
+    empty: 'Todavía no hay temas para practicar. Aparecen cuando tus docentes publican preguntas.',
+    search: 'Buscar tema',
+    noResults: 'Ningún tema coincide.',
+    noQuestions: 'sin preguntas',
+    add: 'Agregar a mi ruta',
+    remove: 'Quitar de mi ruta',
+    of: (action: string, topic: string) => `${action}: ${topic}`,
+  },
+  session: {
+    back: 'Volver a Practicar',
+    drill: 'Errores por repasar',
+    concept: 'Repasar el tema antes de empezar',
+    counted: {
+      WRONG: 'La guardamos en tus errores por repasar.',
+      HELPED: 'Con la pista también se aprende. Para dominar el nivel, acierta a la primera.',
+    },
+    mastered: 'Nivel dominado',
+    done: 'Terminaste',
+    right: (n: number, total: number) => `${String(n)} de ${String(total)} correctas`,
+    level: (level: number, state: State) =>
+      ({
+        MASTERED: `Dominas el nivel ${String(level)}.`,
+        REVIEW: `El nivel ${String(level)} queda por repasar. Con dos aciertos seguidos a la primera lo dominas.`,
+        STARTED: `Vas avanzando en el nivel ${String(level)}. Con dos aciertos seguidos a la primera lo dominas.`,
+        NONE: '',
+      })[state],
+    again: 'Practicar otra vez',
+    harder: (level: number) => `Subir al nivel ${String(level)}`,
+    review: 'Revisar mis respuestas',
+    path: 'Ver mi ruta',
+    errors: 'Ver mis errores',
+  },
+  errors: {
+    title: 'Errores por repasar',
+    about: 'Cada pregunta sale de aquí con dos aciertos seguidos a la primera.',
+    start: (n: number) => `Repasar ${plural(n, 'pregunta', 'preguntas')}`,
+    empty: 'No tienes errores por repasar. Aquí llegan las preguntas que falles al practicar.',
+    times: (n: number) => `Fallada ${plural(n, 'vez', 'veces')}`,
+    left: (streak: number) => (streak === 0 ? 'Faltan 2 aciertos seguidos' : 'Falta 1 acierto'),
+    back: 'Volver a mis errores',
+    last: 'Lo que respondiste la última vez',
+  },
+};

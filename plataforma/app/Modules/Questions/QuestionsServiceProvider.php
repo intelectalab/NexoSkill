@@ -6,11 +6,13 @@ namespace App\Modules\Questions;
 
 use App\Modules\Questions\Application\CloseQuizzes;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
+use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use App\Modules\Questions\Application\Contracts\QuizResults;
 use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\ReadQuizResults;
 use App\Modules\Questions\Application\RunActivity;
+use App\Modules\Questions\Application\RunPractice;
 use App\Modules\Questions\Http\AudioController;
 use App\Modules\Questions\Http\BankController;
 use App\Modules\Questions\Http\ImageController;
@@ -28,6 +30,7 @@ final class QuestionsServiceProvider extends ServiceProvider
     {
         $this->app->bind(QuestionCatalog::class, QuestionList::class);
         $this->app->bind(ActivityRunner::class, RunActivity::class);
+        $this->app->bind(PracticeBank::class, RunPractice::class);
         $this->app->bind(QuizResults::class, ReadQuizResults::class);
     }
 

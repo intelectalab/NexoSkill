@@ -97,6 +97,7 @@ Cuestionario con tiempo, intentos y orden al azar; tarea con archivos y plazo; *
 - **Tablas:** `assessments` `assessment_items` `assessment_assignments` `submissions` `submission_items` `submission_answers` `manual_reviews` `grade_overrides` `tasks` `task_submissions` `task_submission_files` `grade_scales` `grade_groups` `gradebook_overrides`
 
 ### S11 · Practicar y Mi ruta
+**Hecho el 21/12/2026.** Un nivel se domina con dos aciertos seguidos a la primera. No se practican los juegos, lo que califica el docente ni lo que está en un cuestionario. El avance se guarda por nivel en `skill_mastery`, así que `student_learning_paths` se quitó.
 Práctica por tema en 5 niveles, segunda oportunidad con pista, errores por repasar y *Mi ruta* como camino visual.
 - **Acepta:** *Mi ruta* y *Practicar* salen de la misma consulta y muestran lo mismo; al primer fallo llega la pista y no la respuesta; con 40 temas sigue siendo cómodo.
 - **Tablas:** `student_learning_paths` `student_path_items` `skill_mastery` `error_notebook_entries` `daily_activity`

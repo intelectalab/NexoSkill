@@ -1,0 +1,94 @@
+import { Check, Circle, type LucideIcon, Play, RotateCcw } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
+
+import { asApiError } from '../http';
+import type { Level } from '../questions/api';
+import { navigate } from '../router';
+import { practice, type State, type Topic } from './api';
+import { texts } from './texts';
+
+/** Cómo se ve cada estado. El color nunca va solo: lo acompañan su icono y su nombre. */
+export const looks: Record<State, { icon: LucideIcon; ink: string; box: string }> = {
+  NONE: { icon: Circle, ink: 'text-muted', box: 'border-muted bg-surface text-muted' },
+  STARTED: {
+    icon: Play,
+    ink: 'text-brand-ink',
+    box: 'border-brand-ink bg-surface text-brand-ink',
+  },
+  REVIEW: { icon: RotateCcw, ink: 'text-warn', box: 'border-warn bg-warn-soft text-warn' },
+  MASTERED: { icon: Check, ink: 'text-ok', box: 'border-ok bg-ok-soft text-ok' },
+};
+
+export interface Unit {
+  key: string;
+  title: string;
+  topics: Topic[];
+}
+export interface Place {
+  title: string;
+  units: Unit[];
+}
+
+/** Junta los temas por curso y unidad, sin cambiar el orden que manda el servidor. */
+export function byPlace(topics: Topic[]): Place[] {
+  const places: Place[] = [];
+  for (const topic of topics) {
+    const title = topic.course ?? (topic.mine ? texts.places.added : texts.places.other);
+    let place = places.at(-1);
+    if (place?.title !== title) places.push((place = { title, units: [] }));
+    let unit = place.units.at(-1);
+    if (unit?.title !== topic.unit)
+      place.units.push((unit = { key: topic.id, title: topic.unit, topics: [] }));
+    unit.topics.push(topic);
+  }
+  return places;
+}
+
+/** Con pocos temas se ve todo; con muchos, cada unidad se abre al tocarla. */
+export const FEW = 12;
+
+export function UnitBox({
+  unit,
+  open,
+  children,
+}: {
+  unit: Unit;
+  open: boolean;
+  children: ReactNode;
+}) {
+  const done = unit.topics.filter((t) => t.state === 'MASTERED').length;
+  return (
+    <details open={open} className="border-line bg-surface rounded-2xl border">
+      <summary className="hover:bg-soft min-h-14 cursor-pointer rounded-2xl px-5 py-4">
+        <span className="text-lg font-bold break-words">{unit.title}</span>{' '}
+        <span className="text-muted tabular-nums">
+          · {texts.mastered(done, unit.topics.length)}
+        </span>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+/** Empieza una práctica, o sigue la que quedó a medias, y la abre. */
+export function useStart() {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const open = async (begin: () => Promise<{ id: string }>) => {
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      navigate(`/practicar/${(await begin()).id}`);
+    } catch (e) {
+      setMessage(asApiError(e).message);
+    }
+    setBusy(false);
+  };
+  return {
+    busy,
+    message,
+    start: (topic: string, level: Level) => void open(() => practice.start(topic, level)),
+    drill: () => void open(practice.drill),
+  };
+}

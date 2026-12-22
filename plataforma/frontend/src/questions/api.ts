@@ -53,9 +53,18 @@ export interface Question extends QuestionInput {
   level: Level;
   status: Status;
   version: number;
+  /** No sale en la práctica de los alumnos. */
+  exam_only: boolean;
   has_changes: boolean;
   can_change: boolean;
   used_in: string[];
+}
+
+export interface QuestionToSave extends QuestionInput {
+  topic_id: string;
+  level: Level;
+  exam_only: boolean;
+  publish: boolean;
 }
 
 export interface TopicInput {
@@ -158,14 +167,10 @@ export const questions = {
   },
   get: (id: string, signal?: AbortSignal) =>
     request<Data<Question>>('GET', `/questions/${id}`, signal ? { signal } : {}).then(data),
-  create: (
-    bank: string,
-    body: QuestionInput & { topic_id: string; level: Level; publish: boolean },
-  ) => request<Data<Question>>('POST', `/banks/${bank}/questions`, { body }).then(data),
-  update: (
-    id: string,
-    body: QuestionInput & { topic_id: string; level: Level; publish: boolean },
-  ) => request<Data<Question>>('PUT', `/questions/${id}`, { body }).then(data),
+  create: (bank: string, body: QuestionToSave) =>
+    request<Data<Question>>('POST', `/banks/${bank}/questions`, { body }).then(data),
+  update: (id: string, body: QuestionToSave) =>
+    request<Data<Question>>('PUT', `/questions/${id}`, { body }).then(data),
   remove: (id: string) => request<undefined>('DELETE', `/questions/${id}`),
   restore: (id: string) => request<undefined>('POST', `/questions/${id}/restore`),
   makeGeneral: (id: string, topic_id: string) =>

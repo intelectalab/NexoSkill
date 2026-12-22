@@ -35,6 +35,16 @@ final readonly class CourseLookup implements CourseDirectory
             ->get(['r.title', 'c.title as course'])->map(fn (object $r): string => "«{$r->title}» de «{$r->course}»")->all());
     }
 
+    public function quizQuestions(): array
+    {
+        // Un cuestionario quitado del borrador sigue en la versión publicada hasta que se publique de nuevo
+        /** @var list<string> */
+        return array_values(DB::table('assessment_items as q')->join('course_activities as a', 'a.id', '=', 'q.assessment_id')->whereNotNull('a.section_id')->distinct()->select('q.question_id')->union(
+            DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->distinct()
+                ->selectRaw("(jsonb_path_query(v.snapshot, '$.sections[*].items[*] ? (@.type == \"QUIZ\").content.questions[*].id') #>> '{}')::uuid"),
+        )->pluck('question_id')->all());
+    }
+
     public function taught(): array
     {
         /** @var array<string, string> */

@@ -9,11 +9,12 @@ use App\Modules\Questions\Domain\Calculated;
 use App\Modules\Questions\Domain\Explains;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
+use App\Modules\Questions\Domain\Reviewed;
 use App\Modules\Questions\Domain\Salvages;
 use Random\Randomizer;
 
 /** El desarrollo lo califica el docente con sus criterios. El resultado final, si lo pide, se comprueba solo. */
-final class WorkedSolution implements Calculated, Explains, Salvages
+final class WorkedSolution implements Calculated, Explains, Reviewed, Salvages
 {
     use Criteria;
     use Formulas;

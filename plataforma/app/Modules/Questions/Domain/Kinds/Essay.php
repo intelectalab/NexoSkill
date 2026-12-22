@@ -9,11 +9,12 @@ use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
 use App\Modules\Questions\Domain\Kind;
 use App\Modules\Questions\Domain\PlainText;
+use App\Modules\Questions\Domain\Reviewed;
 use App\Modules\Questions\Domain\Salvages;
 use Random\Randomizer;
 
 /** Respuesta abierta. La califica el docente con los criterios, que el alumno ve antes de escribir. */
-final class Essay implements Kind, Salvages
+final class Essay implements Kind, Reviewed, Salvages
 {
     use Criteria;
 

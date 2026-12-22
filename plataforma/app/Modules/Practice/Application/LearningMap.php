@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Practice\Application;
+
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Practice\Domain\LevelState;
+use App\Modules\Practice\Domain\PathOrder;
+use App\Modules\Practice\Domain\Streak;
+use App\Modules\Questions\Application\Contracts\PracticeBank;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
+use stdClass;
+
+/**
+ * La única consulta del avance por tema. «Mi ruta» y «Practicar» la muestran cada una a su manera:
+ * por eso nunca dicen cosas distintas.
+ *
+ * @phpstan-type Topic array{id: string, unit: string, title: string, course: string|null, mine: bool, added: bool, state: string, mastered: int, total: int, next: int, levels: list<array{level: int, state: string}>}
+ */
+final readonly class LearningMap
+{
+    public function __construct(private TenantContext $context, private CourseDirectory $courses, private PracticeBank $bank, private ErrorNotebook $errors) {}
+
+    /** @return array{topics: list<Topic>, current: string|null, errors: int, today: int, streak: int} */
+    public function show(string $studentId): array
+    {
+        $courses = $this->courses->attended($studentId);
+        $topics = $this->bank->topics(array_keys($courses));
+        $mastery = DB::table('skill_mastery')->where('user_id', $studentId)->get(['skill_id', 'level', 'state'])->groupBy('skill_id');
+        $added = DB::table('student_path_items')->where('user_id', $studentId)->pluck('skill_id')->flip()->all();
+
+        // Cada curso, en su orden; después los que agregó y al final el resto del banco general
+        $places = [...array_map(strval(...), array_keys($courses)), 'ADDED', 'OTHER'];
+        $groups = array_fill_keys($places, []);
+        foreach ($topics as $id => $topic) {
+            $course = $topic['course_id'] ?? array_values(array_intersect(array_keys($courses), $topic['brought_by']))[0] ?? null;
+            $groups[$course ?? (isset($added[$id]) ? 'ADDED' : 'OTHER')][$id] = $topic['before'];
+        }
+
+        $shown = [];
+        foreach ($groups as $place => $group) {
+            foreach (PathOrder::sort($group) as $id) {
+                $topic = $topics[$id];
+                /** @var array<int, string> $states */
+                $states = $mastery->get($id)?->pluck('state', 'level')->all() ?? [];
+                $has = array_combine($topic['levels'], array_map(fn (int $l): string => $states[$l] ?? 'NONE', $topic['levels']));
+                $left = array_keys(array_filter($has, fn (string $s): bool => $s !== 'MASTERED'));
+                $shown[] = [
+                    'id' => $id, 'unit' => $topic['unit'], 'title' => $topic['title'], 'course' => $courses[$place] ?? null,
+                    'mine' => $place !== 'OTHER', 'added' => $place === 'ADDED', 'state' => LevelState::ofTopic(array_values($has)),
+                    'mastered' => count($has) - count($left), 'total' => count($has), 'next' => $left[0] ?? $topic['levels'][count($topic['levels']) - 1],
+                    'levels' => array_map(fn (int $l): array => ['level' => $l, 'state' => $has[$l] ?? 'EMPTY'], range(1, 5)),
+                ];
+            }
+        }
+        $current = array_values(array_filter($shown, fn (array $t): bool => $t['mine'] && $t['state'] !== 'MASTERED'))[0]['id'] ?? null;
+
+        return ['topics' => $shown, 'current' => $current, 'errors' => $this->errors->count($studentId, array_keys($courses)), ...$this->days($studentId)];
+    }
+
+    /** Agrega a su ruta un tema del banco general. Los de sus cursos ya están. */
+    public function add(string $studentId, string $topicId): void
+    {
+        abort_unless(isset($this->bank->topics(array_keys($this->courses->attended($studentId)))[$topicId]), 404);
+        DB::table('student_path_items')->insertOrIgnore(['tenant_id' => $this->context->tenantId(), 'user_id' => $studentId, 'skill_id' => $topicId]);
+    }
+
+    /** Lo quita de su ruta. Lo que ya dominó se conserva. */
+    public function remove(string $studentId, string $topicId): void
+    {
+        DB::table('student_path_items')->where('user_id', $studentId)->where('skill_id', $topicId)->delete();
+    }
+
+    /** @return array{today: int, streak: int} */
+    private function days(string $studentId): array
+    {
+        $today = now(self::timezone())->toDateString();
+        $days = DB::table('daily_activity')->where('user_id', $studentId)->orderByDesc('activity_date')->limit(400)->get(['activity_date', 'questions_answered']);
+
+        return [
+            'today' => (int) ($days->first(fn (stdClass $d): bool => $d->activity_date === $today)->questions_answered ?? 0),
+            'streak' => Streak::count(array_values($days->pluck('activity_date')->all()), $today),
+        ];
+    }
+
+    public static function timezone(): string
+    {
+        return (string) (DB::table('tenant_settings')->value('timezone') ?? 'America/Lima');
+    }
+}

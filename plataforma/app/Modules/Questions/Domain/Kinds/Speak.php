@@ -8,11 +8,12 @@ use App\Modules\Questions\Domain\Built;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
 use App\Modules\Questions\Domain\Kind;
+use App\Modules\Questions\Domain\Reviewed;
 use Illuminate\Support\Str;
 use Random\Randomizer;
 
 /** Hablar. El alumno se graba y el docente lo escucha y lo califica: ninguna máquina juzga su voz. */
-final class Speak implements Kind
+final class Speak implements Kind, Reviewed
 {
     use Criteria;
 

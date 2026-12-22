@@ -126,6 +126,7 @@ final readonly class QuestionStore
                 'topic_id' => ['required', 'uuid', Rule::exists('skills', 'id')->where('bank_id', $bankId)->where('status', 'ACTIVE')],
                 'level' => ['required', 'integer', 'between:1,5'],
                 'publish' => ['boolean'],
+                'exam_only' => ['boolean'],
             ], ['topic_id.*' => 'Elige un tema.', 'level.*' => 'Elige un nivel del 1 al 5.']);
             try {
                 $composed = $this->compose($data, random_int(1, PHP_INT_MAX));
@@ -136,7 +137,7 @@ final readonly class QuestionStore
             $this->audio->check($composed['version']['prompt'], (bool) ($clean['publish'] ?? false));
             $this->images->check($data['content'], sample: false);
 
-            $row = ['skill_id' => $clean['topic_id'], 'complexity_level' => (int) $clean['level']];
+            $row = ['skill_id' => $clean['topic_id'], 'complexity_level' => (int) $clean['level'], ...(isset($clean['exam_only']) ? ['exam_only' => (bool) $clean['exam_only']] : [])];
             if ($questionId === null) {
                 $questionId = (string) Str::uuid7();
                 DB::table('questions')->insert([...$row, 'id' => $questionId, 'tenant_id' => $this->context->tenantId(), 'created_by' => $this->person->id()]);
@@ -165,6 +166,7 @@ final readonly class QuestionStore
             'bank_id' => $place->bank_id,
             'topic_id' => $place->skill_id,
             'level' => $place->complexity_level,
+            'exam_only' => $place->exam_only,
             'status' => $place->status,
             'version' => $latest->version_number,
             'has_changes' => ! $latest->is_frozen,
@@ -291,7 +293,7 @@ final readonly class QuestionStore
     private function place(string $questionId): stdClass
     {
         $place = DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
-            ->where('q.id', $questionId)->first(['q.skill_id', 'q.complexity_level', 'q.status', 'q.created_by', 't.bank_id', 'b.course_id']);
+            ->where('q.id', $questionId)->first(['q.skill_id', 'q.complexity_level', 'q.exam_only', 'q.status', 'q.created_by', 't.bank_id', 'b.course_id']);
         abort_if($place === null, 404);
         $this->banks->authorize($place->bank_id);
 

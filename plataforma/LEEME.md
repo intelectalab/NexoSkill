@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias** (ya están los 40), y **S10, cuestionarios, tareas y notas**.
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias** (ya están los 40); **S10, cuestionarios, tareas y notas**, y **S11, Practicar y Mi ruta**.
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -132,6 +132,15 @@ Notas:
 - El administrador elige la escala de la institución en *Cursos*. Un curso puede usar otra. Pesos y grupos están en la pestaña *Evaluaciones*, y el alumno los ve al publicar.
 - Un cuestionario o una tarea con entregas no se puede quitar del curso.
 
+## Practicar y Mi ruta
+- Las dos pantallas salen de `LearningMap::show`. Si una necesita un dato del avance, se agrega ahí: así nunca dicen cosas distintas.
+- Una práctica trae hasta 5 preguntas de un nivel: primero las que falló, después las que nunca vio y al final las más antiguas. Quien vuelve sigue la que dejó.
+- Un nivel se domina con dos aciertos seguidos a la primera. Fallar lo deja *por repasar*. Acertar con la pista no lo domina, pero tampoco quita lo ganado. La regla está en `LevelState`.
+- Una pregunta fallada queda en *Errores por repasar* hasta acertarla dos veces seguidas a la primera.
+- Los temas de sus cursos entran solos a *Mi ruta*. Los del banco general los agrega el alumno.
+- No se practican los juegos, lo que califica el docente, lo marcado *Solo para evaluar* ni lo que está en un cuestionario, aunque sea un borrador.
+- La práctica no cambia ninguna nota ni el avance del curso. La racha usa el día de la institución (`tenant_settings.timezone`).
+
 ## Correos y tareas en segundo plano
 Un correo se anota en `outbox_events` dentro de la misma transacción que lo causa (`Outbox::add`) y sale después. Si falla, se reintenta hasta 8 veces.
 
@@ -153,4 +162,5 @@ docker compose restart horizon programador
 - `app/Modules/Courses`: cursos, publicación, avance, matrículas y secciones de alumnos.
 - `app/Modules/Questions`: bancos, tipos de pregunta, corrección, intentos y cuestionarios.
 - `app/Modules/Assessment`: tareas, notas, pesos y escalas.
+- `app/Modules/Practice`: práctica por niveles, errores por repasar y *Mi ruta*.
 - `docker/` y `compose.yaml`: el entorno de desarrollo. El de producción se hace en S14.

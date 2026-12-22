@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Practice;
+
+use App\Modules\Practice\Http\PracticeController;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ServiceProvider;
+
+/** Practicar por niveles, los errores por repasar y Mi ruta. Las preguntas las entrega y corrige Questions. */
+final class PracticeServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        Route::prefix('api/v1/practice')->middleware(['institution', 'person:STUDENT'])->group(function (): void {
+            Route::get('/', [PracticeController::class, 'map']);
+            Route::put('topics/{topic}', [PracticeController::class, 'add'])->whereUuid('topic');
+            Route::delete('topics/{topic}', [PracticeController::class, 'remove'])->whereUuid('topic');
+            Route::get('errors', [PracticeController::class, 'errors']);
+            Route::get('errors/{question}', [PracticeController::class, 'error'])->whereUuid('question');
+            Route::post('sessions', [PracticeController::class, 'start']);
+            Route::post('errors/sessions', [PracticeController::class, 'drill']);
+            Route::get('sessions/{practice}', [PracticeController::class, 'show'])->whereUuid('practice');
+            Route::post('sessions/{practice}/questions/{question}', [PracticeController::class, 'answer'])->whereUuid(['practice', 'question']);
+        });
+    }
+}

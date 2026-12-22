@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Questions\Application;
+
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Questions\Application\Contracts\PracticeBank;
+use App\Modules\Questions\Domain\KindCatalog;
+use App\Shared\Tenancy\TenantContext;
+use Closure;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use stdClass;
+
+final readonly class RunPractice implements PracticeBank
+{
+    private const int SIZE = 5;
+
+    public function __construct(private TenantContext $context, private CourseDirectory $courses, private Attempts $attempts) {}
+
+    public function topics(array $courseIds): array
+    {
+        return $this->asServer(function () use ($courseIds): array {
+            $levels = $this->bank($courseIds)->distinct()->get(['t.id', 'q.complexity_level'])->groupBy('id');
+            $ids = $levels->keys()->all();
+            $before = DB::table('skill_prerequisites')->whereIn('skill_id', $ids)->get(['skill_id', 'prerequisite_skill_id'])->groupBy('skill_id');
+            // Una del banco general que el docente trajo a su curso trae su tema
+            $brought = DB::table('course_bank_questions as cb')->join('questions as q', 'q.id', '=', 'cb.question_id')->whereIn('cb.course_id', $courseIds)
+                ->whereIn('q.skill_id', $ids)->distinct()->get(['q.skill_id', 'cb.course_id'])->groupBy('skill_id');
+
+            return DB::table('skills as t')->join('question_banks as b', 'b.id', '=', 't.bank_id')->whereIn('t.id', $ids)
+                ->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('t.title')->get(['t.id', 't.unit_title', 't.title', 'b.course_id'])
+                ->mapWithKeys(fn (stdClass $t): array => [$t->id => [
+                    'id' => $t->id, 'unit' => $t->unit_title, 'title' => $t->title, 'course_id' => $t->course_id,
+                    'brought_by' => array_values($brought->get($t->id)?->pluck('course_id')->all() ?? []),
+                    'before' => array_values($before->get($t->id)?->pluck('prerequisite_skill_id')->all() ?? []),
+                    'levels' => array_values($levels->get($t->id)?->pluck('complexity_level')->sort()->all() ?? []),
+                ]])->all();
+        });
+    }
+
+    public function concept(string $topicId): string
+    {
+        return (string) $this->asServer(fn (): ?string => DB::table('skills')->where('id', $topicId)->value('concept_text'));
+    }
+
+    public function usable(array $questionIds, array $courseIds): array
+    {
+        return $this->asServer(fn (): array => $this->bank($courseIds)->whereIn('q.id', $questionIds)
+            ->get(['q.id', 'q.skill_id', 't.title', 'q.complexity_level', DB::raw("v.prompt_json->>'stem' as stem")])
+            ->mapWithKeys(fn (stdClass $q): array => [$q->id => ['id' => $q->id, 'topic_id' => $q->skill_id, 'topic' => $q->title, 'level' => $q->complexity_level, 'stem' => $q->stem]])->all());
+    }
+
+    public function start(string $studentId, string $topicId, int $level, array $courseIds, array $pending): string
+    {
+        return $this->asServer(function () use ($studentId, $topicId, $level, $courseIds, $pending): string {
+            $scope = ['mode' => 'PRACTICE', 'skill_id' => $topicId, 'level' => $level];
+            if (($open = $this->unfinished($studentId, $scope)) !== null) {
+                return $open;
+            }
+            $last = DB::table('submission_items as i')->join('question_versions as v', 'v.id', '=', 'i.question_version_id')
+                ->where('i.user_id', $studentId)->whereNotNull('i.answered_at')->groupBy('v.question_id')->selectRaw('v.question_id, max(i.answered_at) as at');
+            $chosen = $this->bank($courseIds)->where('q.skill_id', $topicId)->where('q.complexity_level', $level)->leftJoinSub($last, 'l', 'l.question_id', '=', 'q.id')
+                ->get(['q.id', 'v.id as version_id', 'v.max_points', 'l.at'])
+                ->shuffle()->sortBy(fn (stdClass $q): array => [in_array($q->id, $pending, true) ? 0 : 1, $q->at ?? ''])->take(self::SIZE);
+
+            return $this->create($studentId, $scope, $chosen);
+        });
+    }
+
+    public function startDrill(string $studentId, array $questionIds): string
+    {
+        return $this->asServer(function () use ($studentId, $questionIds): string {
+            $scope = ['mode' => 'ERROR_DRILL'];
+            $rows = DB::table('questions as q')->join('question_versions as v', 'v.id', '=', 'q.current_version_id')->whereIn('q.id', $questionIds)
+                ->get(['q.id', 'v.id as version_id', 'v.max_points'])->sortBy(fn (stdClass $q): int|false => array_search($q->id, $questionIds, true))->take(self::SIZE);
+
+            return $this->unfinished($studentId, $scope) ?? $this->create($studentId, $scope, $rows);
+        });
+    }
+
+    public function open(string $studentId, string $practiceId): array
+    {
+        return $this->asServer(function () use ($studentId, $practiceId): array {
+            $practice = $this->mine($studentId, $practiceId)->first(['id', 'skill_id', 'level', 'status']) ?? abort(404);
+
+            return ['id' => $practice->id, 'topic_id' => $practice->skill_id, 'level' => $practice->level, 'finished' => $practice->status !== 'IN_PROGRESS',
+                'questions' => $this->attempts->questions($this->attempts->items($practiceId), $studentId)];
+        });
+    }
+
+    public function answer(string $studentId, string $practiceId, string $questionItemId, string $key, array $response): array
+    {
+        return $this->asServer(function () use ($studentId, $practiceId, $questionItemId, $key, $response): array {
+            $practice = $this->mine($studentId, $practiceId)->lockForUpdate()->first(['id', 'status']) ?? abort(404);
+            $item = $this->attempts->items($practiceId)->firstWhere('id', $questionItemId) ?? abort(404);
+            $done = $this->attempts->respond($practice, $item, $studentId, $key, $response);
+            // El tema y el nivel que tiene hoy: el docente pudo moverla
+            $question = DB::table('submission_items as i')->join('question_versions as v', 'v.id', '=', 'i.question_version_id')->join('questions as q', 'q.id', '=', 'v.question_id')
+                ->where('i.id', $questionItemId)->sole(['q.id', 'q.skill_id', 'q.complexity_level']);
+
+            return ['result' => $done['result'], 'finished' => DB::table('submissions')->where('id', $practiceId)->value('status') !== 'IN_PROGRESS',
+                'counts' => $done['closed'] && ! $done['repeated'], 'try' => $done['try'], 'question_id' => $question->id, 'topic_id' => $question->skill_id, 'level' => $question->complexity_level];
+        });
+    }
+
+    public function answered(string $studentId, string $questionItemId): array
+    {
+        return $this->asServer(function () use ($studentId, $questionItemId): array {
+            $practice = DB::table('submission_items')->where('id', $questionItemId)->where('user_id', $studentId)->whereNotNull('answered_at')->value('submission_id') ?? abort(404);
+
+            return $this->attempts->questions($this->attempts->items($practice)->where('id', $questionItemId), $studentId)[0];
+        });
+    }
+
+    /**
+     * Las preguntas que se pueden practicar: publicadas, que se corrigen solas y que no sirven para evaluar.
+     *
+     * @param  list<string>  $courseIds
+     */
+    private function bank(array $courseIds): Builder
+    {
+        return DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
+            ->join('question_versions as v', 'v.id', '=', 'q.current_version_id')
+            ->where('q.status', 'PUBLISHED')->where('t.status', 'ACTIVE')->where('q.exam_only', false)
+            ->whereIn('v.kind', KindCatalog::practicable())
+            ->whereNotIn('q.id', $this->courses->quizQuestions())
+            ->where(fn (Builder $w) => $w->whereNull('b.course_id')->orWhereIn('b.course_id', $courseIds));
+    }
+
+    /**
+     * @param  array<string, string|int>  $scope
+     * @param  Collection<int, stdClass>  $questions
+     */
+    private function create(string $studentId, array $scope, Collection $questions): string
+    {
+        if ($questions->isEmpty()) {
+            Attempts::refuse('NOTHING_TO_PRACTICE', 'Aquí ya no hay preguntas para practicar.');
+        }
+        $id = (string) Str::uuid7();
+        // Dos pestañas a la vez: gana una, y la otra sigue esa misma práctica
+        $created = DB::table('submissions')->insertOrIgnore([...$scope, 'id' => $id, 'tenant_id' => $this->context->tenantId(), 'user_id' => $studentId]);
+        if ($created === 1) {
+            $this->attempts->add($id, $studentId, array_values($questions->all()));
+
+            return $id;
+        }
+
+        return $this->unfinished($studentId, $scope) ?? abort(409);
+    }
+
+    /** @param array<string, string|int> $scope */
+    private function unfinished(string $studentId, array $scope): ?string
+    {
+        return DB::table('submissions')->where($scope)->where('user_id', $studentId)->where('status', 'IN_PROGRESS')->value('id');
+    }
+
+    private function mine(string $studentId, string $practiceId): Builder
+    {
+        return DB::table('submissions')->where('id', $practiceId)->where('user_id', $studentId)->whereIn('mode', ['PRACTICE', 'ERROR_DRILL']);
+    }
+
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
+     */
+    private function asServer(Closure $work): mixed
+    {
+        return $this->context->elevate(fn () => DB::transaction($work));
+    }
+}

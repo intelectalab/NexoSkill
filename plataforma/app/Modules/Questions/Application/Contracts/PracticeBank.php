@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Questions\Application\Contracts;
+
+/**
+ * Las preguntas para practicar y sus prácticas. Nunca entrega una reservada para evaluar ni una que esté en un
+ * cuestionario. Quien llama guarda qué aprendió el alumno, en la misma transacción que la respuesta.
+ */
+interface PracticeBank
+{
+    /**
+     * Los temas con algo que practicar: los de esos cursos y los del banco general.
+     *
+     * @param  list<string>  $courseIds
+     * @return array<string, array{id: string, unit: string, title: string, course_id: string|null, brought_by: list<string>, before: list<string>, levels: list<int>}> en el orden del docente
+     */
+    public function topics(array $courseIds): array;
+
+    public function concept(string $topicId): string;
+
+    /**
+     * De estas preguntas, las que hoy se pueden practicar.
+     *
+     * @param  list<string>  $questionIds
+     * @param  list<string>  $courseIds
+     * @return array<string, array{id: string, topic_id: string, topic: string, level: int, stem: string}>
+     */
+    public function usable(array $questionIds, array $courseIds): array;
+
+    /**
+     * Sigue la práctica que dejó a medias en ese nivel o empieza otra: primero las pendientes, después las que
+     * nunca vio y al final las que respondió hace más tiempo.
+     *
+     * @param  list<string>  $courseIds
+     * @param  list<string>  $pending
+     * @return string la práctica
+     */
+    public function start(string $studentId, string $topicId, int $level, array $courseIds, array $pending): string;
+
+    /** @param list<string> $questionIds */
+    public function startDrill(string $studentId, array $questionIds): string;
+
+    /** @return array{id: string, topic_id: string|null, level: int|null, finished: bool, questions: list<array<string, mixed>>} */
+    public function open(string $studentId, string $practiceId): array;
+
+    /**
+     * Corrige una respuesta. «counts» es falso si la pregunta sigue abierta o si la petición es repetida.
+     *
+     * @param  array<array-key, mixed>  $response
+     * @return array{result: array<string, mixed>, finished: bool, counts: bool, try: int, question_id: string, topic_id: string, level: int}
+     */
+    public function answer(string $studentId, string $practiceId, string $questionItemId, string $key, array $response): array;
+
+    /** @return array<string, mixed> una pregunta que ya respondió, con su respuesta y la correcta */
+    public function answered(string $studentId, string $questionItemId): array;
+}
