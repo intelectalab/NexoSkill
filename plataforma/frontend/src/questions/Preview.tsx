@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react';
 
+import { type Level, levelOfStudents } from '../theme/level';
+import { levelNames } from '../theme/levelNames';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { Select } from '../ui/Select';
 import { type Board, type Prompt, type QuestionInput, questions } from './api';
 import { Player } from './Player';
 import { SAMPLE_FILE, StageContext } from './stage';
@@ -26,6 +29,7 @@ export function Preview({
   onClose: () => void;
 }) {
   const [round, setRound] = useState(0);
+  const [level, setLevel] = useState<Level>(levelOfStudents);
   const tries = useRef(0);
   // Un juego se vuelve a jugar entero en cada petición: aquí tampoco se guarda nada
   const moves = useRef<{ move: object; at: number }[]>([]);
@@ -33,51 +37,59 @@ export function Preview({
   return (
     <Dialog title={title} onClose={onClose} wide>
       <div className="grid gap-6">
-        <StageContext
-          value={{
-            record: () => Promise.resolve(SAMPLE_FILE),
-            renewAudio: null,
-            voice: transcript ?? text ?? '',
-          }}
-        >
-          <Player
-            key={round}
-            kind={input.kind}
-            prompt={prompt}
-            response={null}
-            result={null}
-            board={board}
-            onMove={async (_, move) => {
-              const next = [...moves.current, { move, at: Date.now() }];
-              const played = await questions.preview(input, seed, { moves: next });
-              moves.current = next;
-              if (played.board === undefined) throw new Error('Sin tablero');
-              return { board: played.board, result: played.result };
-            }}
-            onCheck={async (response) => {
-              const { result } = await questions.preview(input, seed, {
-                response,
-                try: Math.min(2, tries.current + 1),
-              });
-              // Solo cuenta lo que se corrigió: un número mal escrito no gasta el intento
-              tries.current += 1;
-              if (result === null) throw new Error('Sin resultado');
-              return result;
+        <Select
+          label={texts.player.seenAs}
+          options={levelNames}
+          value={level}
+          onChange={(e) => setLevel(e.target.value as Level)}
+        />
+        <div data-level={level} className="bg-surface rounded-2xl">
+          <StageContext
+            value={{
+              record: () => Promise.resolve(SAMPLE_FILE),
+              renewAudio: null,
+              voice: transcript ?? text ?? '',
             }}
           >
-            <Button
-              look="plain"
-              className="justify-self-start"
-              onClick={() => {
-                tries.current = 0;
-                moves.current = [];
-                setRound(round + 1);
+            <Player
+              key={round}
+              kind={input.kind}
+              prompt={prompt}
+              response={null}
+              result={null}
+              board={board}
+              onMove={async (_, move) => {
+                const next = [...moves.current, { move, at: Date.now() }];
+                const played = await questions.preview(input, seed, { moves: next });
+                moves.current = next;
+                if (played.board === undefined) throw new Error('Sin tablero');
+                return { board: played.board, result: played.result };
+              }}
+              onCheck={async (response) => {
+                const { result } = await questions.preview(input, seed, {
+                  response,
+                  try: Math.min(2, tries.current + 1),
+                });
+                // Solo cuenta lo que se corrigió: un número mal escrito no gasta el intento
+                tries.current += 1;
+                if (result === null) throw new Error('Sin resultado');
+                return result;
               }}
             >
-              {texts.player.previewAgain}
-            </Button>
-          </Player>
-        </StageContext>
+              <Button
+                look="plain"
+                className="justify-self-start"
+                onClick={() => {
+                  tries.current = 0;
+                  moves.current = [];
+                  setRound(round + 1);
+                }}
+              >
+                {texts.player.previewAgain}
+              </Button>
+            </Player>
+          </StageContext>
+        </div>
         <Button look="plain" className="justify-self-start" onClick={onClose}>
           {texts.close}
         </Button>

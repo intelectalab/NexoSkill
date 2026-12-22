@@ -121,6 +121,23 @@ Certificado con código y página de verificación; calendario; asistencia por c
 Servidor, dominio, correo saliente, respaldos, monitoreo, prueba de carga, revisión de seguridad, contenido inicial y textos legales.
 - **Acepta:** se restaura un respaldo completo; 300 alumnos a la vez sin errores; sin fallos de seguridad graves abiertos; términos y privacidad publicados.
 
+### S15 · Kinder, colegio y educación superior
+**Hecho el 22/12/2026.** El personal de un kinder trabaja con el aspecto de colegio; el de kinder es para los niños.
+Nivel de cada institución y, si hace falta, de cada curso; letras, colores, tamaños y formas de cada uno; *Ver como* en la vista previa de una pregunta.
+- **Acepta:** los tres se leen en claro y en oscuro con cualquier color de institución; al entrar a un curso con otro nivel cambia el aspecto y al salir vuelve.
+- **Columnas:** `tenant_settings.level` `courses.level`
+
+### S16 · Editor visual de láminas
+**Hecho el 22/12/2026.** Con 60 dibujos y 6 fondos propios. La lámina es un tipo de pregunta más: sirve en actividades, práctica y cuestionarios.
+Plantillas, dibujos, textos, fotos de la biblioteca y fondos; mover, agrandar, girar, duplicar y deshacer; responder tocando o arrastrando; escuchar la indicación.
+- **Acepta:** se arma y se responde desde un teléfono de 360 px y solo con el teclado; lo que recibe el alumno no dice cuál es la correcta.
+
+### S17 · Pantalla de kinder
+**Pendiente.** Mundos en vez de listas, voz, estrellas e ingreso tocando un dibujo; sin foros ni enlaces externos.
+
+### S18 · Portadas y láminas de contenido
+**Pendiente.** El mismo editor para la portada de un curso y para láminas que solo se miran.
+
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.
 - **Cuentas y dominio:** servidor, dominio con acceso a su DNS y correo saliente.

@@ -106,6 +106,34 @@ const cases: Record<
   string,
   { prompt: object; solution: unknown; act: (user: User) => Promise<void>; sends: unknown }
 > = {
+  board: {
+    prompt: {
+      background: 'meadow',
+      image: null,
+      many: false,
+      items: ['m', 'p'],
+      targets: ['c', 'n'],
+      elements: [
+        { id: 'c', type: 'drawing', drawing: 'basket', x: 50, y: 70, size: 30, turn: 0 },
+        { id: 'n', type: 'drawing', drawing: 'nest', x: 80, y: 70, size: 30, turn: 0 },
+        { id: 'm', type: 'drawing', drawing: 'apple', x: 20, y: 20, size: 16, turn: 0 },
+        { id: 'p', type: 'text', text: 'Pan', x: 60, y: 20, size: 8, turn: 0 },
+      ],
+    },
+    solution: { places: { m: 'c' } },
+    act: async (user) => {
+      await press('Manzana')(user);
+      await press('Dejar en: Canasta')(user);
+      expect(screen.getByRole('button', { name: 'Manzana, en Canasta' })).toBeVisible();
+      await press('Pan')(user);
+      await press('Dejar en: Canasta. Tiene: Manzana')(user);
+      // Cambia de idea: la manzana vuelve y va al nido
+      await press('Manzana, en Canasta')(user);
+      await press('Manzana')(user);
+      await press('Dejar en: Nido')(user);
+    },
+    sends: { places: { p: 'c', m: 'n' } },
+  },
   symbolic: {
     prompt: { letters: ['x'], constant: false },
     solution: { formula: 'x^2 + 6*x' },
@@ -1002,7 +1030,7 @@ it.each(Object.entries(kinds))('%s: su formulario abre vacío y con el ejemplo',
   const view = render(<kind.Form value={kind.empty} onChange={onChange} errors={{}} />);
   view.rerender(<kind.Form value={kind.sample.content} onChange={onChange} errors={{}} />);
   expect(onChange).not.toHaveBeenCalled();
-  expect(view.container.querySelectorAll('input, textarea').length).toBeGreaterThan(0);
+  expect(view.container.querySelectorAll('input, textarea, button').length).toBeGreaterThan(0);
 });
 
 const activity = (questions: ActivityState['questions']): ActivityState => ({

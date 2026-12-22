@@ -8,12 +8,14 @@ import { isShared } from '../participation/api';
 import { SharedView } from '../participation/SharedView';
 import { Activity } from '../questions/Activity';
 import { navigate } from '../router';
+import { useCourseLevel } from '../theme/level';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { RichText } from '../ui/RichText';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { learn, type OpenItem } from './api';
+import { Cover } from './Cover';
 import { icons } from './CourseEditor';
 import { size, texts } from './texts';
 
@@ -55,7 +57,7 @@ export function MyCourses() {
       ) : list.length === 0 ? (
         <p className="text-muted text-lg">{t.empty}</p>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="higher:gap-2 higher:sm:grid-cols-1 grid gap-4 sm:grid-cols-2">
           {list.map((c) => (
             <li key={c.id}>
               <a
@@ -63,6 +65,7 @@ export function MyCourses() {
                 onClick={go(`/cursos/${c.id}`)}
                 className="border-line bg-surface hover:border-brand-ink grid h-full content-start gap-3 rounded-2xl border-2 p-5 no-underline"
               >
+                <Cover id={c.id} title={c.title} />
                 <span className="text-xl font-bold break-words">{c.title}</span>
                 {c.summary && <span className="text-muted">{c.summary}</span>}
                 <Progress value={c.progress} />
@@ -77,6 +80,7 @@ export function MyCourses() {
 
 export function CourseView({ id }: { id: string }) {
   const [shown, error] = useLoad((signal) => learn.course(id, signal), id);
+  useCourseLevel(id, shown?.level);
 
   if (shown === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
@@ -163,6 +167,7 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
     (signal) => learn.item(courseId, itemId, signal),
     `${courseId}/${itemId}`,
   );
+  useCourseLevel(courseId, item?.level);
   const [done, setDone] = useState(false);
   const [page, setPage] = useState(0);
   const mark = useSubmit(async () => {

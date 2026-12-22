@@ -2,6 +2,7 @@ import { ArrowRight, Flame, Target } from 'lucide-react';
 
 import { ComingUp } from '../agenda/Soon';
 import { learn } from '../courses/api';
+import { Cover } from '../courses/Cover';
 import { LatestAnnouncements } from '../notices/Announcements';
 import { practice } from '../practice/api';
 import { Link } from '../ui/Link';
@@ -33,13 +34,14 @@ export function StudentHome({ name, about }: { name: string; about: string }) {
             list.length === 0 ? (
               <p className="text-muted text-lg">{t.noCourses}</p>
             ) : (
-              <ul className="grid gap-4 sm:grid-cols-2">
+              <ul className="higher:gap-2 higher:sm:grid-cols-1 grid gap-4 sm:grid-cols-2">
                 {list.map((c) => (
                   <li key={c.id}>
                     <Link
                       to={c.next ? `/cursos/${c.id}/${c.next.id}` : `/cursos/${c.id}`}
                       className="border-line bg-surface hover:border-brand-ink grid h-full content-start gap-2 rounded-2xl border-2 p-5 no-underline"
                     >
+                      <Cover id={c.id} title={c.title} />
                       <span className="text-muted break-words">{c.title}</span>
                       <span className="flex items-start gap-2 text-xl font-bold break-words">
                         <span className="min-w-0 flex-1">

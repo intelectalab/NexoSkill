@@ -9,8 +9,12 @@
   color-scheme: light dark;
 }
 
+@custom-variant higher (&:where([data-level='HIGHER'], [data-level='HIGHER'] *));
+
 @theme {
   --font-sans: 'Gabarito Variable', system-ui, sans-serif;
+  /* En las láminas, igual en todos los niveles: así nada se mueve de su sitio */
+  --font-board: 'Baloo 2 Variable', system-ui, sans-serif;
 
   --color-page: light-dark(#f7f3f7, #1c0b1d);
   --color-surface: light-dark(#ffffff, #2a142b);
@@ -26,6 +30,15 @@
   --color-warn-soft: light-dark(#fdf2e2, #4a3214);
   --color-lock: light-dark(#606e7f, #b4bfcc);
 
+  --color-world-1: #c2255c;
+  --color-world-2: #1864ab;
+  --color-world-3: #a14a00;
+  --color-world-4: #2b7a34;
+  --color-world-5: #6741d9;
+
+  /* Botones: redondos, salvo en educación superior */
+  --radius-button: 9999px;
+
   --color-side: #2b0f2b;
   --color-side-ink: #efe2ee;
   --color-side-muted: #cbb8c9;
@@ -37,7 +50,79 @@
   --color-brand-side: #ff7a9f;
 }
 
+/*
+ * Los niveles. Solo cambian valores: ningún componente pregunta en cuál está. El de colegio es el de
+ * arriba. Vale para la página entera (theme/level.ts) o para una parte, como la vista previa.
+ */
+@layer theme {
+  [data-level='KINDER'] {
+    --font-sans: 'Baloo 2 Variable', system-ui, sans-serif;
+    --color-page: light-dark(#e6f5ff, #0d1733);
+    --color-surface: light-dark(#ffffff, #172142);
+    --color-soft: light-dark(#fff3c9, #212a4d);
+    --color-ink: light-dark(#1f1d47, #f3f6ff);
+    --color-muted: light-dark(#4f5078, #c0c9ea);
+    --color-line: light-dark(#b4daf2, #46548a);
+    /* Todo más grande y más separado: se toca con el dedo */
+    --spacing: 0.28rem;
+    --text-lg: 1.3rem;
+    --text-xl: 1.45rem;
+    --text-2xl: 1.75rem;
+    --text-3xl: 2.1rem;
+    --text-4xl: 2.6rem;
+    --radius-lg: 1rem;
+    --radius-xl: 1.25rem;
+    --radius-2xl: 2rem;
+  }
+
+  [data-level='SCHOOL'] {
+    --font-sans: 'Gabarito Variable', system-ui, sans-serif;
+    --color-page: light-dark(#f7f3f7, #1c0b1d);
+    --color-surface: light-dark(#ffffff, #2a142b);
+    --color-soft: light-dark(#efe7ee, #382039);
+    --color-ink: light-dark(#2b0f2b, #fbeffa);
+    --color-muted: light-dark(#66506a, #cdb6cb);
+    --color-line: light-dark(#ddd0db, #573a57);
+    --spacing: 0.25rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.5rem;
+    --text-3xl: 1.875rem;
+    --text-4xl: 2.25rem;
+    --radius-lg: 0.5rem;
+    --radius-xl: 0.75rem;
+    --radius-2xl: 1rem;
+    --radius-button: 9999px;
+  }
+
+  [data-level='HIGHER'] {
+    --font-sans: 'Source Sans 3 Variable', system-ui, sans-serif;
+    --color-page: light-dark(#f6f6f4, #12151a);
+    --color-surface: light-dark(#ffffff, #1c2128);
+    --color-soft: light-dark(#ecebe7, #262b33);
+    --color-ink: light-dark(#1c2430, #eef0f3);
+    --color-muted: light-dark(#535d6c, #b8c0cb);
+    --color-line: light-dark(#d3d1ca, #434b57);
+    --text-3xl: 1.6rem;
+    --text-4xl: 1.75rem;
+    --radius-lg: 0.25rem;
+    --radius-xl: 0.375rem;
+    --radius-2xl: 0.5rem;
+    --radius-button: 0.375rem;
+  }
+}
+
 @layer base {
+  [data-level] {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+  }
+
+  [data-level='KINDER'],
+  [data-level='KINDER'] body {
+    font-size: 20px;
+  }
+
   /* Que un nombre largo o un selector de archivo no ensanche la página en un teléfono. */
   * {
     min-width: 0;

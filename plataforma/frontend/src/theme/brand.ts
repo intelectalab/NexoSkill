@@ -1,5 +1,5 @@
 import { adjust, contrast } from './contrast';
-import { palette } from './palette';
+import { levels, palette } from './palette';
 
 export interface BrandColors {
   /** Botón principal y marcas de lo elegido. */
@@ -33,10 +33,16 @@ export function brandColors(color: string): {
   dark: BrandColors;
   side: string;
 } {
-  const { light, dark, side } = palette;
+  const { side } = palette;
+  // Contra los fondos de los tres niveles: un curso puede tener otro que su institución
+  const backgrounds = (scheme: 'light' | 'dark') =>
+    Object.values(levels).flatMap((level) => {
+      const { page, surface, soft } = level[scheme];
+      return [page, surface, soft];
+    });
   return {
-    light: forScheme(color, [light.page, light.surface, light.soft], false),
-    dark: forScheme(color, [dark.page, dark.surface, dark.soft], true),
+    light: forScheme(color, backgrounds('light'), false),
+    dark: forScheme(color, backgrounds('dark'), true),
     // Marca del elemento elegido en el menú lateral oscuro
     side: adjust(color, [side.background], SHAPE, WHITE),
   };

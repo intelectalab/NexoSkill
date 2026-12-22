@@ -37,8 +37,18 @@ final readonly class LearnerCourse implements CourseItems
             $snapshot = self::decode($row->snapshot);
             $done = $this->completed($row->enrollment_id);
 
-            return ['id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'progress' => self::progress($snapshot, $done), 'next' => self::next($snapshot, $done)];
+            return ['id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'level' => self::level($snapshot), 'progress' => self::progress($snapshot, $done), 'next' => self::next($snapshot, $done)];
         })->values()->all();
+    }
+
+    /**
+     * Null es el de la institución, y así viene también en lo publicado antes de que hubiera niveles.
+     *
+     * @param  array<string, mixed>  $snapshot
+     */
+    private static function level(array $snapshot): ?string
+    {
+        return $snapshot['course']['level'] ?? null;
     }
 
     /** @return array<string, mixed> */
@@ -52,6 +62,7 @@ final readonly class LearnerCourse implements CourseItems
             'id' => $courseId,
             'title' => $snapshot['course']['title'],
             'summary' => $snapshot['course']['summary'],
+            'level' => self::level($snapshot),
             'progress' => self::progress($snapshot, $done),
             'sections' => array_values(array_filter(array_map(fn (array $section): array => [
                 'id' => $section['id'],
@@ -99,7 +110,7 @@ final readonly class LearnerCourse implements CourseItems
             $content['files'] = array_map($link, $content['files']);
         }
 
-        return ['id' => $item['id'], 'type' => $item['type'], 'title' => $item['title'], 'completion' => $item['completion'],
+        return ['id' => $item['id'], 'level' => self::level($snapshot), 'type' => $item['type'], 'title' => $item['title'], 'completion' => $item['completion'],
             'done' => isset($this->completed($enrollmentId)[$itemId]), 'content' => $content];
     }
 

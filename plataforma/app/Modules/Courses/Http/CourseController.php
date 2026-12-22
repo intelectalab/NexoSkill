@@ -9,11 +9,13 @@ use App\Modules\Courses\Application\CourseDraft;
 use App\Modules\Courses\Application\PublishCourse;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Shared\Tenancy\Level;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /** Para docentes y administradores. */
 final readonly class CourseController
@@ -131,19 +133,21 @@ final readonly class CourseController
         return new JsonResponse(['data' => ['url' => $files->temporaryLink($file, $this->access->person()->id())]]);
     }
 
-    /** @return array{title: string, summary: string|null, sequential: bool} */
+    /** @return array{title: string, summary: string|null, sequential: bool, level: string|null} */
     private static function settings(Request $request): array
     {
         $request->validate([
             'title' => ['required', 'string', 'max:160'],
             'summary' => ['nullable', 'string', 'max:400'],
             'sequential' => ['boolean'],
-        ], ['title.*' => 'Escribe el nombre del curso, de hasta 160 letras.', 'summary.*' => 'La descripción admite hasta 400 letras.']);
+            'level' => ['nullable', Rule::enum(Level::class)],
+        ], ['level.*' => 'Elige un nivel.', 'title.*' => 'Escribe el nombre del curso, de hasta 160 letras.', 'summary.*' => 'La descripción admite hasta 400 letras.']);
 
         return [
             'title' => $request->string('title')->squish()->value(),
             'summary' => $request->string('summary')->trim()->value() ?: null,
             'sequential' => $request->boolean('sequential'),
+            'level' => $request->string('level')->value() ?: null,
         ];
     }
 }

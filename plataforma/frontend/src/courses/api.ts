@@ -1,6 +1,7 @@
 import type { FileInfo } from '../files';
 import type { QuizSettings, TaskSettings } from '../grades/api';
 import { request } from '../http';
+import type { Level } from '../theme/palette';
 import type { AnySettings, SharedType } from '../participation/api';
 import type { ActivityState } from '../questions/api';
 import type { Picked } from '../questions/QuestionPicker';
@@ -63,6 +64,8 @@ export interface Draft {
   title: string;
   summary: string | null;
   sequential: boolean;
+  /** Null: el de la institución. */
+  level: Level | null;
   version: number | null;
   published_at: string | null;
   has_changes: boolean;
@@ -119,12 +122,14 @@ export interface LearnCourse {
   id: string;
   title: string;
   summary: string | null;
+  level: Level | null;
   progress: number;
   sections: { id: string; title: string; items: LearnItem[] }[];
 }
 
 export interface OpenItem {
   id: string;
+  level: Level | null;
   type: ItemType;
   title: string;
   completion: Rule['completion'];
@@ -157,8 +162,10 @@ export const courses = {
     request<Data<Draft>>('POST', '/courses', { body: { title } }).then(draft),
   get: (id: string, signal?: AbortSignal) =>
     request<Data<Draft>>('GET', `/courses/${id}`, signal ? { signal } : {}).then(draft),
-  settings: (id: string, body: { title: string; summary: string; sequential: boolean }) =>
-    request<Data<Draft>>('PUT', `/courses/${id}`, { body }).then(draft),
+  settings: (
+    id: string,
+    body: { title: string; summary: string; sequential: boolean; level: Level | null },
+  ) => request<Data<Draft>>('PUT', `/courses/${id}`, { body }).then(draft),
   publish: (id: string) =>
     request<Data<{ version: number }>>('POST', `/courses/${id}/publish`).then(data),
   teachers: (id: string, teacher_ids: string[]) =>

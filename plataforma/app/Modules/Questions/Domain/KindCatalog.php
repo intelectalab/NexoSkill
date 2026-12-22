@@ -8,6 +8,7 @@ use App\Modules\Questions\Domain\Kinds\AudioDialog;
 use App\Modules\Questions\Domain\Kinds\AudioSingle;
 use App\Modules\Questions\Domain\Kinds\Balance;
 use App\Modules\Questions\Domain\Kinds\BeforeAfter;
+use App\Modules\Questions\Domain\Kinds\Board;
 use App\Modules\Questions\Domain\Kinds\BranchedStory;
 use App\Modules\Questions\Domain\Kinds\BuildChart;
 use App\Modules\Questions\Domain\Kinds\Circuit;
@@ -80,6 +81,7 @@ final class KindCatalog
         'hotspot' => TouchImage::class,
         'branched_clinical' => ClinicalCase::class,
         'slider_lab' => SafeLadder::class,
+        'board' => Board::class,
         'symbolic' => SymbolicFormula::class,
         'stepwise' => StepByStep::class,
         'balance' => Balance::class,

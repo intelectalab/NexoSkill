@@ -71,6 +71,8 @@ function EditorForm({
     board: Board | undefined;
     seed: number;
   } | null>(null);
+  // Lo que propuso una plantilla se puede cambiar por lo de otra; lo que escribió el docente, no
+  const [proposed, setProposed] = useState('');
   // Qué botón envió el formulario. No se pinta: no hace falta que sea estado
   const action = useRef<'publish' | 'draft' | 'preview'>('publish');
 
@@ -192,7 +194,16 @@ function EditorForm({
             onChange={(e) => setStem(e.target.value)}
             error={fields.stem}
           />
-          <kind.Form value={content} onChange={setContent} errors={errors} />
+          <kind.Form
+            value={content}
+            onChange={setContent}
+            errors={errors}
+            onStem={(next) => {
+              if (stem.trim() !== '' && stem !== proposed) return;
+              setStem(next);
+              setProposed(next);
+            }}
+          />
           {!kind.byTeacher && !kind.Play && (
             <TextArea
               label={t.hint}

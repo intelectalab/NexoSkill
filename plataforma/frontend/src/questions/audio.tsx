@@ -51,6 +51,13 @@ export function Listen({ source, label = t.label }: { source: string | Blob; lab
 /** El audio de una pregunta. En un ejemplo, que no trae archivo, lo lee el navegador. */
 export function QuestionSound({ source }: { source: string | null }) {
   const { voice } = useContext(StageContext);
+  if (source !== null) return <Listen source={source} />;
+  if (!('speechSynthesis' in window)) return <p className="text-muted">{t.noVoice}</p>;
+  return <ReadAloud text={voice} />;
+}
+
+/** Un botón que lee un texto con la voz del navegador. Si no tiene voz, no sale. */
+export function ReadAloud({ text }: { text: string }) {
   const [speaking, setSpeaking] = useState(false);
   const canSpeak = 'speechSynthesis' in window;
   useEffect(
@@ -59,8 +66,7 @@ export function QuestionSound({ source }: { source: string | null }) {
     },
     [canSpeak],
   );
-  if (source !== null) return <Listen source={source} />;
-  if (!canSpeak) return <p className="text-muted">{t.noVoice}</p>;
+  if (!canSpeak) return null;
 
   const speak = () => {
     window.speechSynthesis.cancel();
@@ -68,7 +74,7 @@ export function QuestionSound({ source }: { source: string | null }) {
       setSpeaking(false);
       return;
     }
-    const words = new SpeechSynthesisUtterance(voice);
+    const words = new SpeechSynthesisUtterance(text);
     words.lang = 'es';
     words.onend = words.onerror = () => setSpeaking(false);
     window.speechSynthesis.speak(words);

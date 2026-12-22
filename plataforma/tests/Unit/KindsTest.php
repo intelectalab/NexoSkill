@@ -82,6 +82,7 @@ function respond(string $kind, array $prompt, mixed $answer): array
         'hotspot' => ['points' => collect($answer)->mapWithKeys(fn (array $p, string $t): array => [idOf($prompt['parts'], $t) => $p])->all()],
         'find_image' => ['points' => $answer],
         'compare_slider' => ['selected' => idOf($prompt['options'], $answer)],
+        'board' => ['places' => collect($answer)->mapWithKeys(fn (string $to, string $what): array => [thingOf($prompt, $what) => thingOf($prompt, $to)])->all()],
         'timeline' => ['years' => collect($answer)->mapWithKeys(fn (int $y, string $t): array => [idOf($prompt['events'], $t) => $y])->all()],
         'build_chart' => ['values' => collect($answer)->mapWithKeys(fn (int $v, string $t): array => [idOf($prompt['bars'], $t) => $v])->all()],
         'slider_lab' => ['distance' => $answer],
@@ -96,6 +97,18 @@ function respond(string $kind, array $prompt, mixed $answer): array
         'worked_solution' => ['lines' => ['Integro', 'Listo'], 'final' => $answer],
         'multi_part' => ['parts' => collect($answer)->mapWithKeys(fn (array $a, int $i): array => [$prompt['parts'][$i]['id'] => ['value' => $a[0], 'unit' => $a[1] ?? '']])->all()],
     };
+}
+
+/** Algo de una lámina, por su dibujo o su texto. La foto es la única sin nombre. */
+function thingOf(array $prompt, string $name): string
+{
+    return collect($prompt['elements'])->first(fn (array $e): bool => ($e['drawing'] ?? $e['text'] ?? 'foto') === $name)['id'];
+}
+
+/** Una lámina para tocar: cada cosa, con lo que hace. */
+function touchBoard(array $roles): array
+{
+    return ['background' => 'white', 'elements' => array_map(fn (array $r, int $i): array => ['key' => "k$i", 'type' => 'drawing', 'drawing' => $r[0], 'x' => 10 * $i, 'y' => 50, 'size' => 15, 'role' => $r[1], 'to' => $r[2] ?? null], $roles, array_keys($roles))];
 }
 
 /** El gráfico por su forma: 0 sube, 1 baja, 2 es una parábola. */
@@ -172,6 +185,10 @@ it('corrige cada tipo: correcto, parcial e incorrecto', function (string $kind, 
     'encontrar, incorrecta' => ['find_image', [[1, 99]], 0.0],
     'antes y después, correcta' => ['compare_slider', 'Hay menos hielo', 1.0],
     'antes y después, incorrecta' => ['compare_slider', 'Nada', 0.0],
+    'lámina, correcta' => ['board', ['fish' => 'pond', 'Mapa' => 'foto'], 1.0],
+    'lámina, parcial' => ['board', ['fish' => 'pond', 'Mapa' => 'pond'], 0.5],
+    'lámina, lo que sobra descuenta' => ['board', ['fish' => 'pond', 'Mapa' => 'foto', 'ball' => 'foto'], 0.5],
+    'lámina, incorrecta' => ['board', ['fish' => 'foto', 'Mapa' => 'pond'], 0.0],
     'línea, dentro del margen' => ['timeline', ['Independencia' => 1822, 'Batalla de Ayacucho' => 1824], 1.0],
     'línea, parcial' => ['timeline', ['Independencia' => 1823, 'Batalla de Ayacucho' => 1824], 0.5],
     'línea, incorrecta' => ['timeline', ['Independencia' => 1840], 0.0],
@@ -260,6 +277,8 @@ it('rechaza una respuesta manipulada', function (string $kind, Closure $response
     'más marcas que cosas' => ['find_image', fn () => ['points' => [[1, 1], [2, 2], [3, 3]]]],
     'marca con tres números' => ['find_image', fn () => ['points' => [[1, 1, 1]]]],
     'opción inventada al comparar' => ['compare_slider', fn () => ['selected' => 'x']],
+    'cosa que solo adorna' => ['board', fn (array $p) => ['places' => [thingOf($p, 'sun') => $p['targets'][0]]]],
+    'lugar que no recibe' => ['board', fn (array $p) => ['places' => [$p['items'][0] => thingOf($p, 'sun')]]],
     'año fuera de la línea' => ['timeline', fn (array $p) => ['years' => [$p['events'][0]['id'] => 1900]]],
     'año como texto' => ['timeline', fn (array $p) => ['years' => [$p['events'][0]['id'] => '1821']]],
     'hecho inventado' => ['timeline', fn () => ['years' => ['x' => 1821]]],
@@ -300,7 +319,8 @@ it('lo que ve el alumno no trae la respuesta ni la deja adivinar', function (str
     expect(array_diff(array_filter($keys, is_string(...)), ['id', 'text', 'slot', 'points', 'max_length', 'min_words', 'max_words',
         'passage', 'audio', 'max_seconds', 'total', 'rows', 'cols', 'number', 'row', 'col', 'down', 'length', 'shown', 'seconds', 'goal',
         'ratio', 'label', 'from', 'to', 'margin', 'max', 'step', 'unit', 'height',
-        'min_lines', 'letters', 'constant', 'equation', 'letter', 'boxes', 'weights', 'shape', 'parts', 'family', 'moves', 'units', 'type', 'size', 'heights', 'final', 'name', 'wave']))->toBe([])
+        'min_lines', 'letters', 'constant', 'equation', 'letter', 'boxes', 'weights', 'shape', 'parts', 'family', 'moves', 'units', 'type', 'size', 'heights', 'final', 'name', 'wave',
+        'background', 'drawing', 'color', 'plate', 'x', 'y', 'turn', 'many', 'image']))->toBe([])
         ->and(json_encode($shown))->not->toContain('secreto')->not->toContain('capital inca')->not->toContain('RESERVADO');
     // La misma semilla da lo mismo: recargar no vuelve a barajar
     expect($type->present($q->prompt, $q->secret, new Randomizer(new Mt19937(3))))->toBe($shown);
@@ -312,7 +332,7 @@ it('lo que ve el alumno no trae la respuesta ni la deja adivinar', function (str
         default => [],
     });
     // Las cifras vuelven como números, enteros o con decimales
-    if (in_array($kind, ['timeline', 'build_chart', 'slider_lab', 'symbolic', 'stepwise', 'balance', 'paint_parts', 'curve_drag', 'quantity', 'multi_stage', 'match_chart', 'worked_solution', 'multi_part'], true)) {
+    if (in_array($kind, ['board', 'timeline', 'build_chart', 'slider_lab', 'symbolic', 'stepwise', 'balance', 'paint_parts', 'curve_drag', 'quantity', 'multi_stage', 'match_chart', 'worked_solution', 'multi_part'], true)) {
         expect($type->form($raw->prompt, $raw->secret, $raw->feedback))->toEqual($content);
     }
 })->with(KindCatalog::codes());
@@ -357,6 +377,36 @@ it('explica solo el error que cometió', function (): void {
     $q = built('multi');
     $wrong = KindCatalog::get('multi')->mistakes($q->secret, respond('multi', $q->prompt, ['2', '4']));
     expect(array_values(array_intersect_key($q->feedback, array_flip($wrong))))->toBe(['Es 2 × 2.']);
+});
+
+it('en una lámina para tocar, dos cosas iguales valen lo mismo y tocarlo todo no da puntos', function (): void {
+    $type = KindCatalog::get('board');
+    $q = built('board', touchBoard([['ball', 'correct'], ['ball', 'correct'], ['ball', 'wrong'], ['tree', 'wrong'], ['sun', 'decor']]));
+    $ids = array_column($q->prompt['elements'], 'id');
+    $grade = fn (int ...$at): float => $type->grade($q->prompt, $q->secret, $type->read($q->prompt, ['selected' => array_map(fn (int $i): string => $ids[$i], $at)]));
+
+    expect($q->prompt['many'])->toBeTrue()->and($grade(0, 1))->toEqual(1)->and($grade(0, 2))->toEqual(1)->and($grade(0))->toEqual(0.5)
+        ->and($grade(0, 3))->toEqual(0)->and($grade(0, 1, 2))->toEqual(0.5)->and($grade(0, 1, 2, 3))->toEqual(0);
+    expect(fn () => $grade(4))->toThrow(InvalidResponse::class);
+});
+
+it('una lámina no dice a dónde va cada cosa ni cuál sobra', function (): void {
+    $q = built('board');
+    $shown = KindCatalog::get('board')->present($q->prompt, $q->secret, new Randomizer(new Mt19937(3)));
+    expect(array_keys($shown))->toBe(['background', 'image', 'elements', 'items', 'targets', 'many'])
+        ->and(json_encode($shown['elements']))->not->toContain('"to"')->not->toContain('"role"')->and($shown['items'])->toHaveCount(3);
+});
+
+it('si solo una es correcta, no se pueden tocar dos', function (): void {
+    $type = KindCatalog::get('board');
+    $q = built('board', touchBoard([['fish', 'correct'], ['dog', 'wrong'], ['cat', 'wrong']]));
+    expect($type->tries($q->prompt))->toBe(2)->and(fn () => $type->read($q->prompt, ['selected' => array_slice($q->prompt['items'], 0, 2)]))->toThrow(InvalidResponse::class);
+    expect($type->tries(built('board', touchBoard([['fish', 'correct'], ['dog', 'wrong']]))->prompt))->toBe(1);
+});
+
+it('con un solo lugar, el docente no tiene que decir a dónde va cada cosa', function (): void {
+    $q = built('board', touchBoard([['basket', 'target'], ['apple', 'move'], ['ball', 'wrong']]));
+    expect($q->secret['places'])->toBe([$q->prompt['elements'][1]['id'] => $q->prompt['targets'][0]]);
 });
 
 it('no da otra oportunidad cuando fallar ya dice la respuesta', function (): void {
@@ -413,6 +463,17 @@ it('rechaza lo que el docente dejó a medias, y dice dónde', function (string $
     'carta repetida' => ['memory_pairs', ['pairs' => [['a' => 'a', 'b' => 'b'], ['a' => 'c', 'b' => 'b'], ['a' => 'e', 'b' => 'f']]], 'pairs.1.b'],
     'tarjeta sin reverso' => ['recall_cards', ['cards' => [['front' => 'a', 'back' => 'b'], ['front' => 'c', 'back' => ''], ['front' => 'd', 'back' => 'e']]], 'cards.1.back'],
     'sin operaciones' => ['time_attack', ['operations' => [], 'level' => 1, 'seconds' => 60, 'goal' => 5], 'operations'],
+    'lámina sin correcta' => ['board', touchBoard([['fish', 'wrong'], ['dog', 'wrong']]), 'elements'],
+    'lámina con todas correctas' => ['board', touchBoard([['fish', 'correct'], ['dog', 'correct']]), 'elements'],
+    'lámina sin nada que hacer' => ['board', touchBoard([['fish', 'decor']]), 'elements'],
+    'se arrastra y no hay dónde' => ['board', touchBoard([['fish', 'move']]), 'elements'],
+    'dos lugares y no dice a cuál' => ['board', touchBoard([['basket', 'target'], ['box', 'target'], ['fish', 'move']]), 'elements.2.to'],
+    'va a algo que no recibe' => ['board', touchBoard([['basket', 'target'], ['box', 'target'], ['fish', 'move', 'k3'], ['sun', 'decor']]), 'elements.2.to'],
+    'tocar y arrastrar a la vez' => ['board', touchBoard([['basket', 'target'], ['fish', 'move'], ['dog', 'correct']]), 'elements'],
+    'cosa que no se acierta con el dedo' => ['board', ['background' => 'white', 'elements' => [['key' => 'a', 'type' => 'drawing', 'drawing' => 'fish', 'x' => 1, 'y' => 1, 'size' => 5, 'role' => 'correct']]], 'elements.0.size'],
+    'texto vacío' => ['board', ['background' => 'white', 'elements' => [['key' => 'a', 'type' => 'text', 'text' => '', 'x' => 1, 'y' => 1, 'size' => 9, 'role' => 'correct']]], 'elements.0.text'],
+    'foto sin elegir' => ['board', ['background' => 'white', 'elements' => [['key' => 'a', 'type' => 'image', 'x' => 1, 'y' => 1, 'size' => 20, 'role' => 'correct']]], 'elements.0.image'],
+    'fondo inventado' => ['board', ['background' => 'url(x)', 'elements' => []], 'background'],
     'sin imagen' => ['hotspot', ['spots' => [['name' => 'a', 'x' => 1, 'y' => 1, 'r' => 5]]], 'image'],
     'sin puntos' => ['find_image', ['image' => ['id' => '01900000-0000-7000-8000-000000000002', 'ratio' => 1], 'spots' => []], 'spots'],
     'punto sin nombre' => ['hotspot', ['image' => ['id' => '01900000-0000-7000-8000-000000000002', 'ratio' => 1], 'spots' => [['name' => '', 'x' => 1, 'y' => 1, 'r' => 5]]], 'spots.0.name'],

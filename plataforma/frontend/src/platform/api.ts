@@ -1,4 +1,5 @@
 import { request } from '../http';
+import type { Level } from '../theme/palette';
 import type { PhoneSetup } from '../ui/SecondStep';
 
 export interface Admin {
@@ -13,6 +14,7 @@ export interface Institution {
   address: string;
   status: 'ACTIVE' | 'SUSPENDED';
   brand_color: string;
+  level: Level;
   contact_email: string | null;
   contact_phone: string | null;
 }
@@ -21,6 +23,7 @@ export interface InstitutionInput {
   name: string;
   slug: string;
   brand_color: string;
+  level: Level;
   contact_email: string;
   contact_phone: string;
 }

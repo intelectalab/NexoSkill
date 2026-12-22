@@ -31,7 +31,7 @@ final readonly class CourseDraft
     {
         $course = DB::table('courses')->leftJoin('course_versions as v', 'v.id', '=', 'courses.published_version_id')
             ->where('courses.id', $courseId)
-            ->sole(['courses.id', 'courses.title', 'courses.summary', 'courses.sequential', 'courses.status', 'courses.draft_changed_at', 'v.number', 'v.published_at']);
+            ->sole(['courses.id', 'courses.title', 'courses.summary', 'courses.sequential', 'courses.level', 'courses.status', 'courses.draft_changed_at', 'v.number', 'v.published_at']);
         $sections = DB::table('course_sections')->where('course_id', $courseId)->orderBy('position')->orderBy('id')->get(['id', 'title']);
         $items = $this->items($courseId);
 
@@ -40,6 +40,7 @@ final readonly class CourseDraft
             'title' => $course->title,
             'summary' => $course->summary,
             'sequential' => $course->sequential,
+            'level' => $course->level,
             'version' => $course->number,
             'published_at' => $course->published_at,
             'has_changes' => $course->published_at === null || $course->draft_changed_at > $course->published_at,
@@ -103,7 +104,7 @@ final readonly class CourseDraft
         })->values()->all();
     }
 
-    /** @param array{title: string, summary: string|null, sequential: bool} $data */
+    /** @param array{title: string, summary: string|null, sequential: bool, level: string|null} $data */
     public function updateSettings(string $courseId, array $data): void
     {
         DB::table('courses')->where('id', $courseId)->update([...$data, 'draft_changed_at' => DB::raw('clock_timestamp()')]);

@@ -23,7 +23,7 @@ import { navigate, usePath } from '../router';
 import { Account } from './Account';
 import { AdminHome } from './AdminHome';
 import { type Institution, type Me, api } from './api';
-import { Appearance } from './Appearance';
+import { Appearance, type Look } from './Appearance';
 import { ChangePassword } from './ChangePassword';
 import { itemFor } from './menus';
 import { People } from './people/People';
@@ -36,13 +36,13 @@ export function Home({
   institution,
   me,
   onLeave,
-  onBrand,
+  onLook,
   onLogo,
 }: {
   institution: Institution;
   me: Me;
   onLeave: () => void;
-  onBrand: (color: string) => void;
+  onLook: (look: Look) => void;
   onLogo: (logo: string | null) => void;
 }) {
   const path = usePath();
@@ -112,7 +112,7 @@ export function Home({
       if (item.path === '/docentes')
         return <People key="t" me={me} start="TEACHER" onLeave={onLeave} />;
       if (item.path === '/apariencia')
-        return <Appearance institution={institution} onSaved={onBrand} onLogo={onLogo} />;
+        return <Appearance institution={institution} onSaved={onLook} onLogo={onLogo} />;
     }
     return me.role === 'TEACHER' ? (
       <TeacherHome name={me.first_name} about={item.about} />

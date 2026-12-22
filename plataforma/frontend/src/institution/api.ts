@@ -1,4 +1,5 @@
 import { request } from '../http';
+import type { Level } from '../theme/palette';
 import type { PhoneSetup } from '../ui/SecondStep';
 
 export type Role = 'STUDENT' | 'TEACHER' | 'COORDINATOR';
@@ -6,6 +7,7 @@ export type Role = 'STUDENT' | 'TEACHER' | 'COORDINATOR';
 export interface Institution {
   name: string;
   brand_color: string;
+  level: Level;
   logo: string | null;
 }
 

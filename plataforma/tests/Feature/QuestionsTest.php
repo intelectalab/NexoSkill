@@ -44,7 +44,7 @@ it('la respuesta correcta nunca llega al alumno antes de tiempo', function (stri
     ($this->as)('ana@ejemplo.test');
     foreach (["/learn/courses/$course", "/learn/courses/$course/items/$item"] as $path) {
         $response = $this->school->call('GET', $path)->assertOk();
-        foreach ([EXPLANATION, HINT, 'Modelo secreto', 'capital inca', 'Refleja la', 'RESERVADO', '"answers', '"written', '"marked', '"pairs', '"cards":[{"front', '"correct', '"secret', '"accepted', '"tolerance', '"zones', '"names', '"years', '"values', '"distance', '"scenes', '"useful', '"feedback', '"solution', 'question_ids', 'question_version'] as $secret) {
+        foreach ([EXPLANATION, HINT, 'Modelo secreto', 'capital inca', 'Refleja la', 'RESERVADO', '"answers', '"written', '"marked', '"pairs', '"cards":[{"front', '"correct', '"secret', '"accepted', '"tolerance', '"zones', '"names', '"years', '"values', '"distance', '"scenes', '"useful', '"feedback', '"solution', '"places', '"role', 'question_ids', 'question_version'] as $secret) {
             $response->assertDontSee($secret, false);
         }
     }
@@ -509,7 +509,7 @@ it('una pregunta solo usa imágenes de la biblioteca, y las que usa no se borran
     $free = $this->school->picture($this->teacher);
     $this->school->call('DELETE', "/images/$free")->assertNoContent();
     expect(School::db()->table('files')->where('id', $free)->exists())->toBeFalse();
-})->with([['hotspot', 'image'], ['compare_slider', 'before.image'], ['paused_scene', 'scenes.0.image'], ['branched_story', 'scenes.0.image'], ['branched_clinical', 'image']]);
+})->with([['board', 'elements.0.image'], ['hotspot', 'image'], ['compare_slider', 'before.image'], ['paused_scene', 'scenes.0.image'], ['branched_story', 'scenes.0.image'], ['branched_clinical', 'image']]);
 
 it('al alumno le llega la imagen con su enlace y a quién se debe', function (): void {
     $ids = array_map(fn (string $kind): string => $this->school->call('POST', "/banks/{$this->bank}/questions", question($this->topic, $kind))->json('data.id'), ['hotspot', 'compare_slider', 'branched_story']);

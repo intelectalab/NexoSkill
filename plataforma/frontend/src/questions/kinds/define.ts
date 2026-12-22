@@ -18,7 +18,13 @@ export interface KindView<C, P, R, S, B = never> {
   sample: { stem: string; hint: string; explanation: string; content: C };
   /** Qué escribir en la pregunta, si en este tipo no es evidente. */
   stemHint?: string;
-  Form: ComponentType<{ value: C; onChange: (next: C) => void; errors: Record<string, string> }>;
+  Form: ComponentType<{
+    value: C;
+    onChange: (next: C) => void;
+    errors: Record<string, string>;
+    /** Propone qué escribir en la pregunta. No cambia lo que el docente ya escribió. */
+    onStem?: (stem: string) => void;
+  }>;
   Answer: ComponentType<{
     prompt: P;
     value: R | null;

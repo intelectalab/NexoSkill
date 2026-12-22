@@ -6,7 +6,8 @@ import { InstitutionPage } from './InstitutionPage';
 import { keysCsv } from './people/keysFile';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const school = () => json({ data: { name: 'Colegio Uno', brand_color: '#0b6f5a' } });
+const school = () =>
+  json({ data: { name: 'Colegio Uno', brand_color: '#0b6f5a', level: 'KINDER' } });
 const me = (role: string) => ({
   data: {
     id: 'yo',
@@ -71,6 +72,7 @@ it('un alumno ingresa con su código', async () => {
 
   expect(await screen.findByText('Lo que te toca hoy y tu avance.')).toBeInTheDocument();
   expect(screen.queryByText('Personas')).not.toBeInTheDocument();
+  expect(document.documentElement.dataset.level).toBe('KINDER');
   expect(sent('POST /session')).toEqual({ identifier: 'A-10', password: 'secreta' });
 });
 
@@ -253,7 +255,7 @@ it('cada rol ve su menú, en el orden del alcance, y una dirección ajena lleva 
   );
 });
 
-it('el administrador guarda el color y se aplica sin recargar', async () => {
+it('el administrador guarda el nivel y el color y se aplica sin recargar', async () => {
   history.replaceState(null, '', '/apariencia');
   routes = {
     'GET /institution': school,
@@ -262,12 +264,19 @@ it('el administrador guarda el color y se aplica sin recargar', async () => {
   };
   render(<InstitutionPage />);
   await userEvent.click(await screen.findByRole('button', { name: 'Usar el color #b23c0a' }));
+  // Quien administra un kinder no trabaja con letras de kinder
+  expect(document.documentElement.dataset.level).toBe('SCHOOL');
+  await userEvent.click(screen.getByRole('radio', { name: /Instituto o universidad/ }));
   expect(screen.queryByText(/no se leerían bien/)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Usar el color #b0124a' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Guardar color' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar apariencia' }));
 
-  expect(await screen.findByText(/verán el nuevo color/)).toBeInTheDocument();
-  expect(sent('PUT /institution/appearance')).toEqual({ brand_color: '#b0124a' });
+  expect(await screen.findByText(/verán el cambio/)).toBeInTheDocument();
+  expect(sent('PUT /institution/appearance')).toEqual({
+    brand_color: '#b0124a',
+    level: 'HIGHER',
+  });
+  expect(document.documentElement.dataset.level).toBe('HIGHER');
   expect(document.documentElement.style.getPropertyValue('--color-brand')).toContain('#b0124a');
 });
 

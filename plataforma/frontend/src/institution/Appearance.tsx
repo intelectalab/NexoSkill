@@ -3,7 +3,8 @@ import { useState } from 'react';
 
 import { asApiError, request } from '../http';
 import { brandColors, wasAdjusted } from '../theme/brand';
-import { palette } from '../theme/palette';
+import { levelNames } from '../theme/levelNames';
+import { type Level, palette } from '../theme/palette';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
@@ -14,6 +15,52 @@ import { texts } from './texts';
 const t = texts.appearance;
 /** Todos se leen bien tal cual: elegir uno nunca muestra el aviso de ajuste. */
 export const SUGGESTED = ['#b0124a', '#0e747e', '#15497a', '#2f6b2f', '#7a3fd4', '#b23c0a'];
+
+export type Look = Pick<Institution, 'brand_color' | 'level'>;
+
+/** Tres muestras con su propio aspecto: se elige viéndolo, no por el nombre. */
+export function LevelPicker({
+  value,
+  onChange,
+}: {
+  value: Level;
+  onChange: (next: Level) => void;
+}) {
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="font-semibold">{t.level}</legend>
+      <p className="text-muted">{t.levelHint}</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {(Object.keys(levelNames) as Level[]).map((level) => (
+          <label
+            key={level}
+            data-level={level}
+            className="border-line bg-page has-checked:border-brand-ink grid cursor-pointer content-start gap-3 rounded-2xl border-2 p-4 has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+          >
+            <span className="flex items-center gap-2 text-xl font-bold">
+              <input
+                type="radio"
+                name="level"
+                value={level}
+                checked={value === level}
+                onChange={() => onChange(level)}
+                className="accent-brand size-5 shrink-0"
+              />
+              {levelNames[level]}
+            </span>
+            <span className="text-muted">{t.levels[level]}</span>
+            <span
+              aria-hidden="true"
+              className="bg-brand text-on-brand rounded-button justify-self-start px-4 py-2 font-semibold"
+            >
+              {t.sampleButton}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 /** Cómo se verá, en cada tema, con los colores ya ajustados. Aquí los valores vienen del cálculo, no de las variables. */
 function Preview({ color, scheme }: { color: string; scheme: 'light' | 'dark' }) {
@@ -46,14 +93,15 @@ export function Appearance({
   onLogo,
 }: {
   institution: Institution;
-  onSaved: (color: string) => void;
+  onSaved: (look: Look) => void;
   onLogo: (logo: string | null) => void;
 }) {
   const [color, setColor] = useState(institution.brand_color);
+  const [level, setLevel] = useState(institution.level);
   const [saved, setSaved] = useState(false);
   const form = useSubmit(async () => {
-    await request('PUT', '/institution/appearance', { body: { brand_color: color } });
-    onSaved(color);
+    await request('PUT', '/institution/appearance', { body: { brand_color: color, level } });
+    onSaved({ brand_color: color, level });
     setSaved(true);
   });
   const pick = (next: string) => {
@@ -68,6 +116,13 @@ export function Appearance({
       <Logo institution={institution} onLogo={onLogo} />
       <form onSubmit={form.onSubmit} className="grid gap-6" noValidate>
         {form.message && <Notice>{form.message}</Notice>}
+        <LevelPicker
+          value={level}
+          onChange={(next) => {
+            setLevel(next);
+            setSaved(false);
+          }}
+        />
         <div className="flex flex-wrap items-end gap-6">
           <Field
             label={t.color}
@@ -105,7 +160,12 @@ export function Appearance({
           <Preview color={color} scheme="dark" />
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <Button type="submit" disabled={form.busy || color === institution.brand_color}>
+          <Button
+            type="submit"
+            disabled={
+              form.busy || (color === institution.brand_color && level === institution.level)
+            }
+          >
             {t.save}
           </Button>
           <p role="status" className={saved ? 'text-ok font-semibold' : 'sr-only'}>

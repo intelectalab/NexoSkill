@@ -26,7 +26,7 @@ final readonly class PublishCourse
     {
         return DB::transaction(function () use ($courseId): int {
             // Dos publicaciones a la vez darían el mismo número: la segunda espera a la primera
-            $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['tenant_id', 'title', 'summary', 'sequential']);
+            $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['tenant_id', 'title', 'summary', 'sequential', 'level']);
             $draft = $this->draft->show($courseId);
             $shared = $this->shared->publish($courseId, self::shared($draft['sections']));
             $files = [];
@@ -59,7 +59,7 @@ final readonly class PublishCourse
                 'id' => $versionId, 'tenant_id' => $course->tenant_id, 'course_id' => $courseId, 'number' => $number,
                 'published_by' => $this->context->userId(),
                 'snapshot' => json_encode([
-                    'course' => ['title' => $course->title, 'summary' => $course->summary, 'sequential' => $course->sequential],
+                    'course' => ['title' => $course->title, 'summary' => $course->summary, 'sequential' => $course->sequential, 'level' => $course->level],
                     'sections' => $sections,
                     'grading' => $this->graded->grading($courseId),
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),

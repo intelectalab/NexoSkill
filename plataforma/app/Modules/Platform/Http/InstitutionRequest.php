@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Platform\Http;
 
 use App\Modules\Platform\Domain\InstitutionAddress;
+use App\Shared\Tenancy\Level;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -25,6 +26,7 @@ final class InstitutionRequest extends FormRequest
         $rules = [
             'name' => ['required', 'string', 'max:150'],
             'brand_color' => ['required', 'string', 'regex:/^#[0-9a-f]{6}$/D'],
+            'level' => ['required', Rule::enum(Level::class)],
             'contact_email' => ['nullable', 'string', 'email', 'max:254'],
             'contact_phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9 +()-]+$/D'],
         ];
@@ -47,17 +49,19 @@ final class InstitutionRequest extends FormRequest
             'slug.not_in' => 'Esa dirección está reservada. Elige otra.',
             'slug.unique' => 'Esa dirección ya la usa otra institución.',
             'brand_color.*' => 'Elige un color.',
+            'level.*' => 'Elige un nivel.',
             'contact_email.*' => 'Escribe un correo válido.',
             'contact_phone.*' => 'Escribe un teléfono válido, de hasta 20 números.',
         ];
     }
 
-    /** @return array{name: string, brand_color: string, contact_email: string|null, contact_phone: string|null} */
+    /** @return array{name: string, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null} */
     public function details(): array
     {
         return [
             'name' => $this->string('name')->value(),
             'brand_color' => $this->string('brand_color')->value(),
+            'level' => $this->string('level')->value(),
             'contact_email' => $this->string('contact_email')->value() ?: null,
             'contact_phone' => $this->string('contact_phone')->value() ?: null,
         ];

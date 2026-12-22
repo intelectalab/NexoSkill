@@ -113,6 +113,7 @@ final readonly class InstitutionController
             'address' => $row->slug.'.'.config()->string('tenancy.domain'),
             'status' => $row->status,
             'brand_color' => $row->brand_color,
+            'level' => $row->level,
             'contact_email' => $row->contact_email,
             'contact_phone' => $row->contact_phone,
             'created_at' => Carbon::parse($row->created_at)->toIso8601String(),

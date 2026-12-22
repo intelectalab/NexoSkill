@@ -1,10 +1,13 @@
 import { type FormEvent, useState } from 'react';
 
 import { type ApiError, asApiError } from '../http';
+import { levelNames } from '../theme/levelNames';
+import type { Level } from '../theme/palette';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
 import { api, type Institution, type InstitutionInput } from './api';
 import { suggestSlug } from './slug';
 import { texts } from './texts';
@@ -26,6 +29,7 @@ export function InstitutionForm({
     name: institution?.name ?? '',
     slug: institution?.slug ?? '',
     brand_color: institution?.brand_color ?? '#b0124a',
+    level: institution?.level ?? 'SCHOOL',
     contact_email: institution?.contact_email ?? '',
     contact_phone: institution?.contact_phone ?? '',
   });
@@ -85,6 +89,13 @@ export function InstitutionForm({
             suffix={<span className="text-muted break-all">.{domain}</span>}
           />
         )}
+        <Select
+          label={t.level}
+          options={levelNames}
+          value={input.level}
+          onChange={(e) => set({ level: e.target.value as Level })}
+          error={error?.fields.level}
+        />
         <Field
           label={t.color}
           type="color"

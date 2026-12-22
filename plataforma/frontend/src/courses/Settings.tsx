@@ -1,10 +1,13 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
 
+import { levelNames } from '../theme/levelNames';
+import type { Level } from '../theme/palette';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
 import { useSubmit } from '../ui/useSubmit';
 import { courses, type Draft, type Person } from './api';
 import { PersonPicker } from './PersonPicker';
@@ -16,11 +19,14 @@ export function Settings({ course, onSaved }: { course: Draft; onSaved: (draft: 
   const [title, setTitle] = useState(course.title);
   const [summary, setSummary] = useState(course.summary ?? '');
   const [sequential, setSequential] = useState(course.sequential);
+  const [level, setLevel] = useState<Level | ''>(course.level ?? '');
   const [saved, setSaved] = useState(false);
   const [teachers, setTeachers] = useState<Person[]>(course.teachers ?? []);
 
   const form = useSubmit(async () => {
-    onSaved(await courses.settings(course.id, { title, summary, sequential }));
+    onSaved(
+      await courses.settings(course.id, { title, summary, sequential, level: level || null }),
+    );
     setSaved(true);
   });
   const saveTeachers = (next: Person[]) => {
@@ -61,6 +67,16 @@ export function Settings({ course, onSaved }: { course: Draft; onSaved: (draft: 
             <span className="text-bad font-semibold">{form.fields.summary}</span>
           )}
         </label>
+        <Select
+          label={t.level}
+          options={{ '': t.sameLevel, ...levelNames }}
+          value={level}
+          onChange={(e) => {
+            setLevel(e.target.value as Level | '');
+            setSaved(false);
+          }}
+          error={form.fields.level}
+        />
         <Check
           checked={sequential}
           onChange={(e) => {

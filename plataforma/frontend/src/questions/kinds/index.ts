@@ -1,4 +1,5 @@
 import { balance } from './balance';
+import { board } from './board';
 import { buildChart } from './chart';
 import { circuit } from './circuit';
 import { classify } from './classify';
@@ -27,7 +28,7 @@ import { dictation, speak } from './voice';
 import { wordSearch } from './wordSearch';
 import { essay, numeric, shortText } from './written';
 
-/** Los grupos de ALCANCE.md, con sus 40 tipos. */
+/** Los grupos de ALCANCE.md, con sus 41 tipos. */
 export const groups: { name: string; kinds: Record<string, AnyKind> }[] = [
   {
     name: 'Para cualquier curso',
@@ -71,6 +72,7 @@ export const groups: { name: string; kinds: Record<string, AnyKind> }[] = [
       hotspot: touchImage,
       branched_clinical: clinicalCase,
       slider_lab: safeLadder,
+      board,
     },
   },
   {

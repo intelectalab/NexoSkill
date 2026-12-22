@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SUGGESTED } from '../institution/Appearance';
 import { brandColors, wasAdjusted } from './brand';
 import { adjust, contrast } from './contrast';
-import { palette, textPairs } from './palette';
+import { type Level, levels, palette, textPairs } from './palette';
 
 // Colores de institución reales y difíciles: claros, oscuros, saturados y grises.
 const BRANDS = [
@@ -22,10 +22,17 @@ const BRANDS = [
 ];
 
 describe('la paleta fija se lee en los dos temas', () => {
-  it.each(['light', 'dark'] as const)('%s', (scheme) => {
-    for (const [text = '', bg = ''] of textPairs(palette[scheme])) {
-      expect(contrast(text, bg), `${text} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
+  it.each(Object.keys(levels) as Level[])('%s', (level) => {
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const [text = '', bg = ''] of textPairs(levels[level][scheme])) {
+        expect(contrast(text, bg), `${text} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
     }
+  });
+
+  it('las portadas de los cursos', () => {
+    for (const world of palette.worlds)
+      expect(contrast('#ffffff', world)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('el menú lateral', () => {
@@ -41,10 +48,13 @@ describe.each(BRANDS)('con el color %s', (color) => {
     'en %s, el texto se lee y el botón se distingue',
     (scheme) => {
       const { fill, onFill, text } = brand[scheme];
-      const { page, surface, soft } = palette[scheme];
 
       expect(contrast(fill, onFill), 'texto del botón').toBeGreaterThanOrEqual(4.5);
-      for (const bg of [page, surface, soft]) {
+      for (const bg of Object.values(levels).flatMap((l) => [
+        l[scheme].page,
+        l[scheme].surface,
+        l[scheme].soft,
+      ])) {
         expect(contrast(text, bg), `enlace sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
         expect(contrast(fill, bg), `botón sobre ${bg}`).toBeGreaterThanOrEqual(3);
       }

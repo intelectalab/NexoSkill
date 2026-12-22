@@ -85,7 +85,7 @@ export const menus: Record<Role, MenuItem[]> = {
       path: '/tipos',
       label: 'Tipos de actividad',
       icon: Shapes,
-      about: 'Los 40 tipos, para probarlos y crear los tuyos.',
+      about: 'Los 41 tipos, para probarlos y crear los tuyos.',
     },
     {
       path: '/alumnos',

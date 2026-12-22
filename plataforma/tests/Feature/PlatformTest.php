@@ -35,7 +35,7 @@ function asTeam(TestCase $test, PlatformAdmin $admin): TestCase
 /** @param array<string, mixed> $changes */
 function institution(array $changes = []): array
 {
-    return ['name' => 'Colegio San Martín', 'slug' => 'c-'.Str::lower(Str::random(8)), 'brand_color' => '#0b6f5a', 'contact_email' => null, 'contact_phone' => null, ...$changes];
+    return ['name' => 'Colegio San Martín', 'slug' => 'c-'.Str::lower(Str::random(8)), 'brand_color' => '#0b6f5a', 'level' => 'KINDER', 'contact_email' => null, 'contact_phone' => null, ...$changes];
 }
 
 beforeEach(function (): void {
@@ -159,7 +159,7 @@ it('crea una institución que abre al instante, y queda en la auditoría quién 
     $created = asTeam($this, $admin)->postJson(PLATFORM.'/institutions', $data)->assertCreated()->json('data');
 
     expect($created['slug'])->toBe(mb_strtolower($data['slug']))->and($created['contact_email'])->toBe('hola@colegio.test');
-    $this->getJson("http://{$created['address']}/api/v1/institution")->assertOk()->assertJsonPath('data.brand_color', '#0b6f5a');
+    $this->getJson("http://{$created['address']}/api/v1/institution")->assertOk()->assertJsonPath('data.brand_color', '#0b6f5a')->assertJsonPath('data.level', 'KINDER');
 
     $audit = DB::connection('pgsql_platform')->table('audit_events')->where('tenant_id', $created['id'])->sole();
     expect([$audit->action, $audit->platform_admin_id])->toBe(['institution.created', $admin->id]);
@@ -172,6 +172,7 @@ it('rechaza datos que no sirven', function (array $changes, string $field): void
     'dirección reservada' => [['slug' => 'admin'], 'slug'],
     'dirección con espacios' => [['slug' => 'san martin'], 'slug'],
     'color inventado' => [['brand_color' => 'red;}'], 'brand_color'],
+    'nivel inventado' => [['level' => 'POSTGRADO'], 'level'],
     'correo inválido' => [['contact_email' => 'hola'], 'contact_email'],
     'nombre que no es texto' => [['name' => ['x']], 'name'],
 ]);

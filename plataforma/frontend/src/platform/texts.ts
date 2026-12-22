@@ -37,6 +37,7 @@ export const texts = {
     name: 'Nombre',
     slug: 'Dirección',
     slugHint: 'Con ella entran sus alumnos y docentes. No se puede cambiar después.',
+    level: 'Nivel',
     color: 'Color principal',
     email: 'Correo de contacto (opcional)',
     phone: 'Teléfono de contacto (opcional)',

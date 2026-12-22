@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, it } from 'vitest';
 
-import { palette } from './palette';
+import { type Level, levels, palette } from './palette';
 
 const css = readFileSync('src/index.css', 'utf8');
 
@@ -27,6 +27,20 @@ it.each(Object.entries(names))('--color-%s es el mismo que se comprueba', (css_n
     `--color-${css_name}: light-dark\\((#[0-9a-f]{6}), (#[0-9a-f]{6})\\)`,
   ).exec(css);
   expect(found?.slice(1)).toEqual([palette.light[key], palette.dark[key]]);
+});
+
+it.each(Object.keys(levels) as Level[])('los del nivel %s también', (level) => {
+  const block = new RegExp(`\\[data-level='${level}'\\] \\{([^}]+)\\}`).exec(css)?.[1] ?? '';
+  for (const key of ['page', 'surface', 'soft', 'ink', 'muted', 'line'] as const) {
+    const { light, dark } = levels[level];
+    expect(block).toContain(`--color-${key}: light-dark(${light[key]}, ${dark[key]});`);
+  }
+});
+
+it('y los de las portadas', () => {
+  palette.worlds.forEach((color, i) =>
+    expect(css).toContain(`--color-world-${String(i + 1)}: ${color};`),
+  );
 });
 
 it('el menú lateral también', () => {

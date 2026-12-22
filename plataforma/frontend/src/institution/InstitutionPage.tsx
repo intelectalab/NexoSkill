@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 
 import { CertificatePage, codeIn } from '../certificates/CertificatePage';
 import { asApiError } from '../http';
 import { usePath } from '../router';
 import { applyBrand } from '../theme/brand';
+import { applyLevel } from '../theme/level';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import type { PhoneSetup } from '../ui/SecondStep';
@@ -65,6 +66,12 @@ export function InstitutionPage() {
     return () => controller.abort();
   }, [attempt]);
 
+  const level = state.kind === 'ready' ? state.institution.level : null;
+  const staff = view.kind === 'home' && view.me.role !== 'STUDENT';
+  useLayoutEffect(() => {
+    if (level !== null) applyLevel(level, staff);
+  }, [level, staff]);
+
   // El enlace ya se usó o no sirve: que no quede en la dirección ni en el historial.
   const go = useCallback((next: View) => {
     if (location.pathname === '/activar' || location.pathname === '/restablecer')
@@ -123,9 +130,9 @@ export function InstitutionPage() {
           me={view.me}
           onLeave={toSignIn}
           onLogo={(logo) => setState({ kind: 'ready', institution: { ...institution, logo } })}
-          onBrand={(brand_color) => {
-            applyBrand(brand_color);
-            setState({ kind: 'ready', institution: { ...institution, brand_color } });
+          onLook={(look) => {
+            applyBrand(look.brand_color);
+            setState({ kind: 'ready', institution: { ...institution, ...look } });
           }}
         />
       );

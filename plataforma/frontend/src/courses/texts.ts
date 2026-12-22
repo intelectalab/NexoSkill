@@ -145,6 +145,8 @@ export const texts = {
   settings: {
     title: 'Nombre del curso',
     summary: 'Descripción (opcional)',
+    level: 'Nivel: cómo lo ven los alumnos',
+    sameLevel: 'El de la institución',
     sequential: 'En orden: cada elemento se abre al terminar el anterior',
     saved: 'Cambios guardados. Los alumnos los verán al publicar.',
     teachers: 'Docentes del curso',
