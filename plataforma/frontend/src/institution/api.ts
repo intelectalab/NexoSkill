@@ -1,4 +1,5 @@
 import { request } from '../http';
+import type { PhoneSetup } from '../ui/SecondStep';
 
 export type Role = 'STUDENT' | 'TEACHER' | 'COORDINATOR';
 
@@ -22,6 +23,12 @@ export interface Me {
 export interface Welcome {
   first_name: string;
   min_password: number;
+}
+
+/** La contraseña está bien; falta el código del teléfono. */
+export interface NeedsCode {
+  second_step: true;
+  setup: PhoneSetup | null;
 }
 
 export interface Person {
@@ -77,15 +84,17 @@ export const api = {
     request<Data<Institution>>('GET', '/institution', { signal }).then(data),
   me: () => request<Data<Me | null>>('GET', '/session').then(data),
   signIn: (identifier: string, password: string) =>
-    request<Data<Me | (Welcome & { choose_password: true })>>('POST', '/session', {
+    request<Data<Me | NeedsCode | (Welcome & { choose_password: true })>>('POST', '/session', {
       body: { identifier, password },
     }).then(data),
+  confirm: (code: string) =>
+    request<Data<Me>>('POST', '/session/code', { body: { code } }).then(data),
   signOut: () => request<undefined>('DELETE', '/session'),
   forgot: (email: string) => request<undefined>('POST', '/password/forgot', { body: { email } }),
   checkLink: (link: string) =>
     request<Data<Welcome>>('POST', '/password/link', { body: { link } }).then(data),
   choosePassword: (password: string, link: string | null) =>
-    request<Data<Me>>('POST', '/password', {
+    request<Data<Me | NeedsCode>>('POST', '/password', {
       body: link === null ? { password } : { password, link },
     }).then(data),
   changePassword: (current: string, password: string) =>
@@ -105,6 +114,7 @@ export const api = {
     request<Data<Person>>('POST', `/people/${id}/${action}`).then(data),
   renewAccess: (id: string) =>
     request<{ key: string | null }>('POST', `/people/${id}/access`).then(({ key }) => key),
+  forgetPhone: (id: string) => request<undefined>('DELETE', `/people/${id}/phone`),
   authorize: (id: string, input: GuardianInput) =>
     request<Data<Person>>('PUT', `/people/${id}/authorization`, { body: input }).then(data),
   withdrawAuthorization: (id: string) =>

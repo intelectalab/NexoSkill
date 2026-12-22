@@ -15,9 +15,11 @@ final readonly class Person
         public Role $role,
         public string $status,
         public ?string $passwordHash,
-        /** Cambia con cada contraseña: así, cambiarla cierra las sesiones abiertas en otros equipos. */
+        /** Cambia con cada contraseña y cada teléfono: así, cambiarlos cierra las sesiones abiertas en otros equipos. */
         public string $sessionStamp,
         public bool $needsAuthorization,
+        /** Cifrado. Null: todavía no vinculó su teléfono. */
+        public ?string $phoneSecret,
     ) {}
 
     public function isSuspended(): bool
@@ -25,8 +27,14 @@ final readonly class Person
         return ! in_array($this->status, ['ACTIVE', 'INVITED'], true);
     }
 
+    /** Un administrador ve los datos de todos, también de menores: su contraseña sola no alcanza. */
+    public function needsPhone(): bool
+    {
+        return $this->role === Role::Administrator;
+    }
+
     public function canUseAccount(): bool
     {
-        return $this->status === 'ACTIVE' && ! $this->needsAuthorization;
+        return $this->status === 'ACTIVE' && ! $this->needsAuthorization && ! ($this->needsPhone() && $this->phoneSecret === null);
     }
 }

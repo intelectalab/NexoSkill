@@ -7,7 +7,7 @@ import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
-import { api, type Institution, type Me, type Welcome } from './api';
+import { api, type Institution, type Me, type NeedsCode, type Welcome } from './api';
 import { texts } from './texts';
 
 const t = texts.choose;
@@ -22,7 +22,7 @@ function Form({
   institution: Institution;
   welcome: Welcome;
   link: string | null;
-  onEnter: (me: Me) => void;
+  onEnter: (me: Me | NeedsCode) => void;
   onBack: () => void;
 }) {
   const [password, setPassword] = useState('');
@@ -77,7 +77,7 @@ export function ChooseWithLink({
 }: {
   institution: Institution;
   link: string;
-  onEnter: (me: Me) => void;
+  onEnter: (me: Me | NeedsCode) => void;
   onBack: () => void;
 }) {
   const [welcome, setWelcome] = useState<Welcome | null>(null);
@@ -116,7 +116,7 @@ export function ChooseWithLink({
 export function ChooseWithKey(props: {
   institution: Institution;
   welcome: Welcome;
-  onEnter: (me: Me) => void;
+  onEnter: (me: Me | NeedsCode) => void;
   onBack: () => void;
 }) {
   return <Form {...props} link={null} />;

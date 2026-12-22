@@ -251,6 +251,14 @@ it('invita al primer administrador, que entra solo a su institución', function 
         ->and(School::db()->table('audit_events')->where('tenant_id', $school->tenant)->where('platform_admin_id', $admin->id)->count())->toBe(2);
     $this->postJson(PLATFORM.'/institutions/'.Str::uuid().'/administrators', $rosa)->assertNotFound();
 
-    $school->call('POST', '/password', ['link' => School::linkSentTo('rosa@ejemplo.test'), 'password' => 'mi-clave-nueva'])->assertOk()->assertJsonPath('data.role', 'COORDINATOR');
+    $activate = fn (string $password) => $school->code($school->call('POST', '/password', ['link' => School::linkSentTo('rosa@ejemplo.test'), 'password' => $password])->assertOk()->json('data.setup.secret'));
+    $activate('mi-clave-nueva')->assertOk()->assertJsonPath('data.role', 'COORDINATOR');
     asTeam($this, $admin)->postJson($url, $rosa)->assertJsonValidationErrorFor('email');
+
+    // Perdió su teléfono y no hay otro administrador
+    $this->postJson("$url/phone", ['email' => 'nadie@ejemplo.test'])->assertJsonValidationErrorFor('email');
+    $this->postJson("$url/phone", ['email' => 'Rosa@ejemplo.test'])->assertNoContent();
+    expect(School::db()->table('audit_events')->where('platform_admin_id', $admin->id)->pluck('action')->all())->toContain('institution.administrator_phone_forgotten');
+    $school->signIn('rosa@ejemplo.test', 'mi-clave-nueva')->assertUnprocessable();
+    $activate('otra-clave-larga')->assertOk();
 });

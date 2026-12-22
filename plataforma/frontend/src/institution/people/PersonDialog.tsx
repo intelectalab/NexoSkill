@@ -51,6 +51,11 @@ export function PersonDialog({
       onKey({ name: `${person.first_name} ${person.last_name}`, code: person.code, key });
     } else setNotice(t.linkSent(person.email ?? ''));
   });
+  const phone = useSubmit(async () => {
+    setNotice(null);
+    await api.forgetPhone(person.id);
+    setNotice(t.linkSent(person.email ?? ''));
+  });
   const status = useSubmit(async () => {
     setNotice(null);
     const action = person.status === 'SUSPENDED' ? 'reactivate' : 'suspend';
@@ -58,7 +63,7 @@ export function PersonDialog({
   });
 
   const suspended = person.status === 'SUSPENDED';
-  const problem = details.message ?? access.message ?? status.message;
+  const problem = details.message ?? access.message ?? phone.message ?? status.message;
 
   return (
     <Dialog title={`${person.first_name} ${person.last_name}`} onClose={onClose}>
@@ -99,6 +104,14 @@ export function PersonDialog({
                 {person.email === null && person.status === 'ACTIVE' && (
                   <p className="text-muted">{t.newKeyWarning}</p>
                 )}
+              </>
+            )}
+            {person.role === 'COORDINATOR' && person.status === 'ACTIVE' && (
+              <>
+                <Button look="plain" disabled={phone.busy} onClick={phone.run}>
+                  {t.forgetPhone}
+                </Button>
+                <p className="text-muted">{t.forgetPhoneDetail}</p>
               </>
             )}
             <Button look="plain" disabled={status.busy} onClick={status.run}>

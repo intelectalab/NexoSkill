@@ -39,4 +39,19 @@ final readonly class InviteAdministrator implements AdministratorInviter
             return $existing->id;
         }));
     }
+
+    public function forgetPhone(string $tenantId, string $email): string
+    {
+        return $this->context->runForTenant($tenantId, fn (): string => $this->context->elevate(function () use ($email): string {
+            $person = $this->finder->byIdentifier($email);
+
+            if ($person?->role !== Role::Administrator || $person->status !== 'ACTIVE') {
+                throw ValidationException::withMessages(['email' => 'Ningún administrador activo de esta institución usa ese correo.']);
+            }
+
+            $this->people->forgetPhone($person->id);
+
+            return $person->id;
+        }));
+    }
 }

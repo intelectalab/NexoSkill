@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Platform\Application;
+namespace App\Shared\Security;
 
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -22,19 +22,19 @@ final readonly class TwoFactor
     }
 
     /** Imagen SVG con el código QR que lee la aplicación de autenticación. */
-    public function qr(string $email, string $secret): string
+    public function qr(string $email, string $secret, string $issuer = 'NexoSkill'): string
     {
-        $url = $this->totp->getQRCodeUrl('NexoSkill', $email, $secret);
+        $url = $this->totp->getQRCodeUrl($issuer, $email, $secret);
 
         return (new Writer(new ImageRenderer(new RendererStyle(220), new SvgImageBackEnd)))->writeString($url);
     }
 
     /** Cada código sirve una sola vez, aunque siga vigente. */
-    public function verify(string $adminId, string $secret, string $code): bool
+    public function verify(string $personId, string $secret, string $code): bool
     {
         // Con un «último uso» de 0 devuelve a qué intervalo de 30 segundos pertenece el código.
         $step = $this->totp->verifyKeyNewer($secret, $code, 0);
 
-        return is_int($step) && Cache::add("platform:totp:$adminId:$step", true, 300);
+        return is_int($step) && Cache::add("totp:$personId:$step", true, 300);
     }
 }

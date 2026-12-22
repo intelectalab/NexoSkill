@@ -5,7 +5,7 @@ import { Card } from '../ui/Card';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
-import { api, type Institution, type Me, type Welcome } from './api';
+import { api, type Institution, type Me, type NeedsCode, type Welcome } from './api';
 import { texts } from './texts';
 
 export function SignIn({
@@ -15,7 +15,7 @@ export function SignIn({
   onForgot,
 }: {
   institution: Institution;
-  onEnter: (me: Me) => void;
+  onEnter: (me: Me | NeedsCode) => void;
   onChoose: (welcome: Welcome) => void;
   onForgot: () => void;
 }) {

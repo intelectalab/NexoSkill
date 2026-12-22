@@ -32,6 +32,7 @@ final readonly class SessionController
         private AccessTokens $tokens,
         private PersonAccess $access,
         private TenantContext $context,
+        private SecondStep $secondStep,
     ) {}
 
     public function show(Request $request): JsonResponse
@@ -81,7 +82,34 @@ final readonly class SessionController
             return new JsonResponse(['data' => ['choose_password' => true, ...self::welcome($person)]]);
         }
 
-        return $this->enter($request, $person);
+        return $this->proceed($request, $person);
+    }
+
+    /** El segundo paso: los 6 números del teléfono. */
+    public function confirm(Request $request): JsonResponse
+    {
+        $request->validate(['code' => ['required', 'digits:6']], ['code.*' => 'Escribe los 6 números.']);
+        $person = $this->secondStep->person($request->session());
+
+        if ($person === null) {
+            return self::startOver('Pasó mucho tiempo. Vuelve a escribir tu contraseña.');
+        }
+
+        // Por persona y no por dirección: son solo un millón de códigos
+        $limit = "login-code:{$person->id}";
+        self::count([$limit => [5, 300]], 'code');
+        $confirmed = $this->secondStep->confirm($request->session(), $person, $request->string('code')->value());
+
+        if ($confirmed === false) {
+            throw ValidationException::withMessages(['code' => 'El código no es correcto o ya se usó. Espera el siguiente.']);
+        }
+        if ($confirmed === null) {
+            return self::startOver('Tu teléfono ya estaba vinculado. Ingresa de nuevo.');
+        }
+
+        RateLimiter::clear($limit);
+
+        return $this->enter($request, $this->people->byId($person->id) ?? $person);
     }
 
     public function destroy(Request $request): JsonResponse
@@ -135,7 +163,7 @@ final readonly class SessionController
             return self::expired();
         }
 
-        return $this->enter($request, $this->people->byId($person->id) ?? $person);
+        return $this->proceed($request, $this->people->byId($person->id) ?? $person);
     }
 
     public function changePassword(Request $request): JsonResponse
@@ -155,6 +183,19 @@ final readonly class SessionController
 
         // Cierra las demás sesiones y conserva esta
         return $this->enter($request, $this->people->byId($person->id) ?? $person);
+    }
+
+    /** La contraseña ya está bien. Un administrador todavía no entra: falta el código de su teléfono. */
+    private function proceed(Request $request, Person $person): JsonResponse
+    {
+        return $person->needsPhone()
+            ? new JsonResponse(['data' => ['second_step' => true, 'setup' => $this->secondStep->begin($request->session(), $person)]])
+            : $this->enter($request, $person);
+    }
+
+    private static function startOver(string $message): JsonResponse
+    {
+        return new JsonResponse(['code' => 'LOGIN_EXPIRED', 'message' => $message], 409);
     }
 
     private function enter(Request $request, Person $person): JsonResponse

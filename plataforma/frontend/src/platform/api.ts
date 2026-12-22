@@ -1,13 +1,9 @@
 import { request } from '../http';
+import type { PhoneSetup } from '../ui/SecondStep';
 
 export interface Admin {
   name: string;
   email: string;
-}
-
-export interface Setup {
-  secret: string;
-  qr: string;
 }
 
 export interface Institution {
@@ -40,7 +36,7 @@ export const api = {
   session: () =>
     request<{ data: Admin | null }>('GET', '/platform/session').then(({ data }) => data),
   login: (email: string, password: string) =>
-    request<{ data: { setup: Setup | null } }>('POST', '/platform/session', {
+    request<{ data: { setup: PhoneSetup | null } }>('POST', '/platform/session', {
       body: { email, password },
     }).then(({ data }) => data.setup),
   confirm: (code: string) =>
@@ -60,6 +56,8 @@ export const api = {
     id: string,
     person: { first_name: string; last_name: string; email: string },
   ) => request<undefined>('POST', `${base}/${id}/administrators`, { body: person }),
+  forgetPhone: (id: string, email: string) =>
+    request<undefined>('POST', `${base}/${id}/administrators/phone`, { body: { email } }),
   changeStatus: (id: string, action: 'suspend' | 'reactivate', reason: string) =>
     request('POST', `${base}/${id}/${action}`, { body: { reason } }),
 };

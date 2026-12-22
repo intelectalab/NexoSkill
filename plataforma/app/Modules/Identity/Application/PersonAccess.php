@@ -89,6 +89,20 @@ final readonly class PersonAccess
         return $this->tokens->keys([$personId], $purpose)[$personId];
     }
 
+    /** Solo si nadie vinculó otro mientras tanto: si no, quien robe la contraseña podría cambiar el teléfono. */
+    public function linkPhone(Person $person, string $encryptedSecret): bool
+    {
+        return DB::transaction(function () use ($person, $encryptedSecret): bool {
+            $linked = $this->context->elevate(fn (): int => DB::table('user_credentials')->where('user_id', $person->id)->whereNull('two_factor_secret_enc')
+                ->update(['two_factor_secret_enc' => $encryptedSecret, 'two_factor_confirmed_at' => now()]));
+            if ($linked === 1) {
+                $this->audit->record('person.phone_linked', [$person->id], actor: $person->id);
+            }
+
+            return $linked === 1;
+        });
+    }
+
     private function save(string $personId, string $hash): void
     {
         $this->tokens->revokeAll($personId);

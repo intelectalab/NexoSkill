@@ -21,6 +21,10 @@ export const texts = {
     submit: 'Ingresar',
     forgot: 'Olvidé mi contraseña',
   },
+  phone: {
+    why: 'Administras datos de toda la institución: además de tu contraseña, usarás tu teléfono para entrar.',
+    lost: '¿Perdiste tu teléfono? Pide a otro administrador que lo quite en Docentes › Administradores, o escribe al equipo de NexoSkill.',
+  },
   forgot: {
     title: 'Recupera tu contraseña',
     detail: 'Escribe tu correo y te enviaremos un enlace para elegir otra.',
@@ -167,6 +171,9 @@ export const texts = {
     newKey: 'Dar una clave nueva',
     newKeyWarning: 'Su contraseña actual dejará de servir.',
     linkSent: (email: string) => `Enviamos el enlace a ${email}.`,
+    forgetPhone: 'Perdió su teléfono',
+    forgetPhoneDetail:
+      'Le llegará un correo para elegir otra contraseña y vincular otro teléfono. Se cierran sus sesiones.',
     suspend: 'Suspender cuenta',
     suspendDetail: 'No podrá entrar hasta que la reactives. Sus cursos y notas se conservan.',
     reactivate: 'Reactivar cuenta',

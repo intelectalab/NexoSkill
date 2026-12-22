@@ -35,8 +35,10 @@ Al ingresar por primera vez vinculas una aplicación de autenticación en tu tel
 
 ## Entrar a una institución
 1. En la administración, crea la institución y usa *Invitar administrador*.
-2. Abre su correo en http://localhost:8125 y elige la contraseña con el enlace.
+2. Abre su correo en http://localhost:8125 y elige la contraseña con el enlace. Después vincula una aplicación de autenticación en tu teléfono.
 3. Desde esa cuenta agrega docentes y alumnos, uno por uno o con una lista de Excel.
+
+Un administrador entra siempre con su contraseña y con el código de su teléfono; docentes y alumnos, solo con su contraseña. Si pierde el teléfono, otro administrador lo quita en *Docentes › Administradores*; si no hay otro, el equipo de NexoSkill, con *Teléfono perdido*. En los dos casos le llega un correo para elegir otra contraseña.
 
 Quien no tiene correo ingresa con su código y una clave temporal que muestra la pantalla una sola vez. Un menor de 14 años no entra hasta que se registra la autorización de su apoderado.
 

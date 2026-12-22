@@ -4,14 +4,16 @@ import { type ApiError, asApiError } from '../http';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
-import { type Admin, api, type Setup } from './api';
+import { type PhoneSetup, SecondStep } from '../ui/SecondStep';
+import { secondStep } from '../ui/secondStepTexts';
+import { type Admin, api } from './api';
 import { texts } from './texts';
 
 const t = texts.login;
 
 export function Login({ onEnter }: { onEnter: (admin: Admin) => void }) {
   const [step, setStep] = useState<'password' | 'code'>('password');
-  const [setup, setSetup] = useState<Setup | null>(null);
+  const [setup, setSetup] = useState<PhoneSetup | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -46,7 +48,7 @@ export function Login({ onEnter }: { onEnter: (admin: Admin) => void }) {
     setBusy(false);
   };
 
-  const title = step === 'password' ? t.title : setup ? t.setupTitle : t.codeTitle;
+  const title = step === 'password' ? t.title : setup ? secondStep.setupTitle : secondStep.title;
 
   return (
     <main className="mx-auto grid max-w-md gap-6 px-4 py-10">
@@ -77,45 +79,11 @@ export function Login({ onEnter }: { onEnter: (admin: Admin) => void }) {
             />
           </>
         ) : (
-          <>
-            {setup && (
-              <div className="grid gap-4">
-                <ol className="list-decimal space-y-1 pl-6">
-                  {t.setupSteps.map((text) => (
-                    <li key={text}>{text}</li>
-                  ))}
-                </ol>
-                <img
-                  src={`data:image/svg+xml;utf8,${encodeURIComponent(setup.qr)}`}
-                  alt={t.qrAlt}
-                  width={220}
-                  height={220}
-                  className="rounded-xl bg-white p-2"
-                />
-                <p className="text-muted">
-                  {t.manual}{' '}
-                  <code className="text-ink font-semibold break-all">{setup.secret}</code>
-                </p>
-              </div>
-            )}
-            <Field
-              key="code"
-              label={t.code}
-              hint={setup ? undefined : t.codeHint}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-              error={error?.fields.code}
-              className="text-xl tracking-widest"
-              autoFocus
-            />
-          </>
+          <SecondStep setup={setup} code={code} onChange={setCode} error={error?.fields.code} />
         )}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={busy || (step === 'code' && code.length !== 6)}>
-            {step === 'password' ? t.submit : t.enter}
+            {step === 'password' ? t.submit : secondStep.enter}
           </Button>
           {step === 'code' && (
             <Button

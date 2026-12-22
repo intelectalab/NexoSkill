@@ -41,9 +41,9 @@ final readonly class PersonFinder
 
     private function find(string $condition, string $value): ?Person
     {
-        /** @var object{id: string, first_name: string, last_name: string, email: string|null, base_role: string, status: string, password_hash: string|null, password_changed_at: string|null, needs_authorization: bool}|null $row */
+        /** @var object{id: string, first_name: string, last_name: string, email: string|null, base_role: string, status: string, password_hash: string|null, password_changed_at: string|null, needs_authorization: bool, two_factor_secret_enc: string|null}|null $row */
         $row = $this->context->elevate(fn () => DB::selectOne(
-            "select u.id, u.first_name, u.last_name, u.email, r.base_role, u.status, c.password_hash, c.password_changed_at,
+            "select u.id, u.first_name, u.last_name, u.email, r.base_role, u.status, c.password_hash, c.password_changed_at, c.two_factor_secret_enc,
                     app.needs_authorization(u.id) as needs_authorization
                from users u
                join learner_profiles p on p.tenant_id = u.tenant_id and p.user_id = u.id
@@ -56,7 +56,7 @@ final readonly class PersonFinder
 
         return $row === null ? null : new Person(
             $row->id, $row->first_name, $row->last_name, $row->email, Role::from($row->base_role), $row->status,
-            $row->password_hash, hash('sha256', $row->id.'|'.$row->password_changed_at), $row->needs_authorization,
+            $row->password_hash, hash('sha256', $row->id.'|'.$row->password_changed_at.$row->two_factor_secret_enc), $row->needs_authorization, $row->two_factor_secret_enc,
         );
     }
 }

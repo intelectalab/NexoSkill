@@ -61,6 +61,7 @@ final class IdentityServiceProvider extends ServiceProvider
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::get('session', [SessionController::class, 'show']);
             Route::post('session', [SessionController::class, 'store']);
+            Route::post('session/code', [SessionController::class, 'confirm']);
             Route::delete('session', [SessionController::class, 'destroy']);
             Route::post('password/forgot', [SessionController::class, 'forgot']);
             Route::post('password/link', [SessionController::class, 'checkLink']);
@@ -79,6 +80,7 @@ final class IdentityServiceProvider extends ServiceProvider
                     Route::post('suspend', [PeopleController::class, 'suspend']);
                     Route::post('reactivate', [PeopleController::class, 'reactivate']);
                     Route::post('access', [PeopleController::class, 'renewAccess']);
+                    Route::delete('phone', [PeopleController::class, 'forgetPhone']);
                     Route::put('authorization', [PeopleController::class, 'authorizeMinor']);
                     Route::delete('authorization', [PeopleController::class, 'withdrawAuthorization']);
                 });

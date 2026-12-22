@@ -9,19 +9,7 @@ export const texts = {
     email: 'Correo',
     password: 'Contraseña',
     submit: 'Continuar',
-    codeTitle: 'Escribe tu código',
-    codeHint: 'Los 6 números que muestra tu aplicación de autenticación.',
-    code: 'Código',
-    enter: 'Ingresar',
     back: 'Usar otro correo',
-    setupTitle: 'Protege tu cuenta',
-    setupSteps: [
-      'Instala en tu teléfono una aplicación de autenticación, como Google Authenticator.',
-      'Escanea esta imagen con ella.',
-      'Escribe aquí los 6 números que aparecen.',
-    ],
-    qrAlt: 'Código QR para vincular tu aplicación de autenticación',
-    manual: '¿No puedes escanear? Escribe esta clave en la aplicación:',
   },
   list: {
     title: 'Instituciones',
@@ -36,6 +24,7 @@ export const texts = {
     suspend: 'Suspender',
     reactivate: 'Reactivar',
     invite: 'Invitar administrador',
+    phone: 'Teléfono perdido',
     pages: 'Páginas',
     previous: 'Anterior',
     next: 'Siguiente',
@@ -62,6 +51,15 @@ export const texts = {
     email: 'Correo',
     submit: 'Enviar invitación',
     sent: (email: string) => `Invitación enviada a ${email}.`,
+  },
+  phone: {
+    title: (name: string) => `Teléfono perdido en ${name}`,
+    detail:
+      'Si la institución tiene otro administrador, que lo haga en Docentes › Administradores. Aquí le enviamos un correo para elegir otra contraseña y vincular otro teléfono. Se cierran sus sesiones.',
+    check: 'Antes, confirma por otro medio que es esa persona quien lo pide.',
+    email: 'Correo del administrador',
+    submit: 'Quitar el teléfono',
+    sent: (email: string) => `Listo. Enviamos el enlace a ${email}.`,
   },
   status: {
     suspendTitle: (name: string) => `¿Suspender ${name}?`,

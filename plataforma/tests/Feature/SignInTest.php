@@ -10,6 +10,7 @@ use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\Support\School;
 
 beforeEach(function (): void {
@@ -220,3 +221,69 @@ it('no acepta una contraseña que cualquiera probaría primero', function (strin
     $this->school->signIn('ana.quispe@ejemplo.test')->assertOk();
     $this->school->call('PUT', '/me/password', ['current' => School::PASSWORD, 'password' => $password])->assertJsonValidationErrorFor('password');
 })->with(['12345678', '87654321', '11111111', 'abcabcabc', 'Password', 'contraseña', 'cod-2030', 'ana.quispe', 'ANA.QUISPE@ejemplo.test', '20202020']);
+
+it('un administrador vincula su teléfono la primera vez, y sin el código no ve nada', function (): void {
+    $id = $this->school->person('COORDINATOR', 'admin@ejemplo.test');
+    School::asSystem(fn ($db) => $db->table('user_credentials')->where('user_id', $id)->update(['two_factor_secret_enc' => null]));
+    $first = $this->school->signIn('admin@ejemplo.test')->assertOk()->assertJsonMissingPath('data.id')->json('data.setup');
+    expect($first['qr'])->toContain('<svg');
+    $this->school->call('GET', '/session')->assertExactJson(['data' => null]);
+    $this->school->call('GET', '/people?role=STUDENT')->assertUnauthorized();
+    $this->school->call('POST', '/session/code', ['code' => '12'])->assertJsonValidationErrorFor('code');
+    $elsewhere = session()->all();
+
+    $this->school->code($first['secret'])->assertOk()->assertJsonPath('data.id', $id);
+    $this->school->call('GET', '/people?role=STUDENT')->assertOk();
+    $stored = School::db()->table('user_credentials')->where('user_id', $id)->value('two_factor_secret_enc');
+    expect($stored)->not->toContain($first['secret'])->and($this->school->audit($id))->toContain('person.phone_linked');
+
+    // Quien había empezado a vincular el suyo en otro equipo ya no puede
+    session()->flush();
+    session()->put($elsewhere);
+    $this->school->code($first['secret'])->assertConflict()->assertJsonPath('code', 'LOGIN_EXPIRED');
+
+    // Después solo se pide el código, y cada uno sirve una vez
+    $password = fn () => $this->school->call('POST', '/session', ['identifier' => 'admin@ejemplo.test', 'password' => School::PASSWORD])->assertExactJson(['data' => ['second_step' => true, 'setup' => null]]);
+    $code = (new Google2FA)->getCurrentOtp($first['secret']);
+    $password();
+    $this->school->call('POST', '/session/code', ['code' => $code])->assertOk();
+    $password();
+    $this->school->call('POST', '/session/code', ['code' => $code])->assertJsonValidationErrorFor('code');
+});
+
+it('el código del administrador se bloquea tras 5 fallos y vence a los 10 minutos', function (): void {
+    $this->school->person('COORDINATOR', 'admin@ejemplo.test');
+    $password = fn () => $this->school->call('POST', '/session', ['identifier' => 'admin@ejemplo.test', 'password' => School::PASSWORD])->assertOk();
+    $password();
+    foreach (range(1, 5) as $_) {
+        $this->school->call('POST', '/session/code', ['code' => '000000'])->assertUnprocessable();
+    }
+    // Volver a escribir la contraseña no da más intentos
+    $password();
+    $this->school->code()->assertStatus(429);
+    $this->travel(6)->minutes();
+    $this->school->code()->assertOk();
+
+    $password();
+    $this->travel(11)->minutes();
+    $this->school->code()->assertConflict();
+});
+
+it('el código empezado en una institución no abre otra', function (): void {
+    $this->school->person('COORDINATOR', 'admin@ejemplo.test');
+    $this->school->call('POST', '/session', ['identifier' => 'admin@ejemplo.test', 'password' => School::PASSWORD])->assertOk();
+    (new School($this))->code()->assertConflict();
+});
+
+it('recuperar la contraseña por correo no evita el código, y a un docente no se le pide', function (): void {
+    $this->school->person('COORDINATOR', 'admin@ejemplo.test');
+    $this->school->person('TEACHER', 'docente@ejemplo.test');
+    foreach (['admin', 'docente'] as $who) {
+        $this->school->call('POST', '/password/forgot', ['email' => "$who@ejemplo.test"])->assertStatus(202);
+    }
+    $choose = fn (string $who) => $this->school->call('POST', '/password', ['link' => School::linkSentTo("$who@ejemplo.test"), 'password' => 'otra-clave-larga'])->assertOk();
+    $choose('admin')->assertExactJson(['data' => ['second_step' => true, 'setup' => null]]);
+    $this->school->call('GET', '/session')->assertExactJson(['data' => null]);
+    $this->school->code()->assertOk();
+    $choose('docente')->assertJsonPath('data.role', 'TEACHER');
+});

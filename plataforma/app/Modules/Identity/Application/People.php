@@ -128,6 +128,22 @@ final readonly class People
         });
     }
 
+    /**
+     * Perdió el teléfono: vincula otro al ingresar. También elige otra contraseña, con un enlace a su correo:
+     * si no, quien ya la supiera podría vincular el suyo.
+     */
+    public function forgetPhone(string $id): void
+    {
+        DB::transaction(function () use ($id): void {
+            $person = DB::table('users')->where('id', $id)->lockForUpdate()->sole(['first_name', 'email']);
+            $this->tokens->revokeAll($id);
+            $this->context->elevate(fn () => DB::table('user_credentials')->where('user_id', $id)
+                ->update(['two_factor_secret_enc' => null, 'two_factor_confirmed_at' => null, 'password_hash' => null, 'password_changed_at' => now()]));
+            $this->access->sendLinks([$id => ['name' => $person->first_name, 'email' => $person->email]], AccessTokens::RESET);
+            $this->audit->record('person.phone_forgotten', [$id]);
+        });
+    }
+
     public function registerAuthorization(string $id, Guardian $guardian): void
     {
         DB::transaction(function () use ($id, $guardian): void {

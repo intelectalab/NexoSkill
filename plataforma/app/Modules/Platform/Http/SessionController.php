@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform\Http;
 
-use App\Modules\Platform\Application\TwoFactor;
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
 use App\Shared\Security\Passwords;
+use App\Shared\Security\TwoFactor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;

@@ -68,6 +68,17 @@ final readonly class InstitutionController
         return new JsonResponse(null, 204);
     }
 
+    public function forgetAdministratorPhone(Request $request, AdministratorInviter $inviter, string $institution): JsonResponse
+    {
+        abort_if($this->store->find($institution) === null, 404);
+        $request->validate(['email' => ['required', 'string', 'email', 'max:254']], ['email.*' => 'Escribe un correo válido.']);
+
+        $person = $inviter->forgetPhone($institution, mb_strtolower($request->string('email')->value()));
+        $this->store->recordPhoneForgotten($institution, $person, self::adminId($request));
+
+        return new JsonResponse(null, 204);
+    }
+
     private function changeStatus(Request $request, string $id, string $status): JsonResponse
     {
         $request->validate(['reason' => ['required', 'string', 'max:300']], ['reason.*' => 'Escribe el motivo, en hasta 300 letras.']);

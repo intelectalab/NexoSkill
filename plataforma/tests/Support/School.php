@@ -6,17 +6,23 @@ namespace Tests\Support;
 
 use App\Modules\Identity\Mail\AccessLink;
 use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 /** Una institución recién creada, vista desde el navegador de quien entra a ella. */
 final class School
 {
     public const string PASSWORD = 'clave-de-prueba';
+
+    /** Lo que guarda el teléfono de cada administrador. */
+    public const string PHONE = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
     /** El audio que usan las preguntas de ejemplo. */
     public static string $audio = '01900000-0000-7000-8000-000000000001';
@@ -48,7 +54,8 @@ final class School
             $db->table('users')->insert([...$tenant, 'id' => $id, 'first_name' => 'Ana', 'last_name' => 'Prueba', 'email' => $email]);
             $db->table('user_roles')->insert([...$tenant, 'user_id' => $id, 'role_id' => $db->table('roles')->where('tenant_id', $this->tenant)->where('base_role', $role)->value('id')]);
             $db->table('learner_profiles')->where('user_id', $id)->update(['birth_date' => $birthDate, 'student_code' => $code]);
-            $db->table('user_credentials')->insert([...$tenant, 'user_id' => $id, 'password_hash' => self::$hash ??= Hash::make(self::PASSWORD), 'password_changed_at' => now()]);
+            $db->table('user_credentials')->insert([...$tenant, 'user_id' => $id, 'password_hash' => self::$hash ??= Hash::make(self::PASSWORD), 'password_changed_at' => now(),
+                'two_factor_secret_enc' => $role === 'COORDINATOR' ? Crypt::encryptString(self::PHONE) : null]);
         });
 
         return $id;
@@ -84,7 +91,19 @@ final class School
 
     public function signIn(string $identifier, string $password = self::PASSWORD): TestResponse
     {
-        return $this->call('POST', '/session', ['identifier' => $identifier, 'password' => $password]);
+        $response = $this->call('POST', '/session', ['identifier' => $identifier, 'password' => $password]);
+
+        return $response->json('data.second_step') === true && $response->json('data.setup') === null ? $this->code() : $response;
+    }
+
+    /** Escribe el código del teléfono, sin esperar al siguiente si el de ahora ya se usó. */
+    public function code(string $secret = self::PHONE): TestResponse
+    {
+        $totp = new Google2FA;
+        $person = session('second_step.id');
+        Cache::forget('totp:'.(is_string($person) ? $person : '').':'.$totp->getTimestamp());
+
+        return $this->call('POST', '/session/code', ['code' => $totp->getCurrentOtp($secret)]);
     }
 
     /** @param array<string, mixed> $data */

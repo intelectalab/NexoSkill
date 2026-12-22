@@ -87,7 +87,7 @@ Por ejemplo: alguien entró sin permiso, se filtró una clave o una persona vio 
 2. **Corta el acceso** sin borrar nada. Una institución: «Suspender» en el panel del equipo. Todo: `nexo stop web`.
 3. **Guarda las pruebas** antes de reiniciar: `nexo logs --no-color --timestamps > incidente.log` y un respaldo con `respaldar`.
 4. **Cambia lo que se filtró** en `.env.produccion` y repite `up`. Las contraseñas de la base se cambian también dentro de PostgreSQL. Para cerrar todas las sesiones: `nexo exec redis redis-cli flushall`.
-   No cambies `APP_KEY` sin más: con ella están cifrados los correos pendientes y el segundo paso del equipo.
+   No cambies `APP_KEY` sin más: con ella están cifrados los correos pendientes y los teléfonos vinculados del equipo y de los administradores.
 5. **Averigua a quién alcanzó**: qué instituciones, qué personas y qué datos. La tabla `audit_events` dice quién cambió qué.
 6. **Avisa** a la autoridad y a cada institución afectada: qué pasó, qué datos, desde cuándo, qué se hizo y con quién hablar. Si hay menores, las instituciones avisan a sus familias.
 7. **Escribe qué cambia** para que no se repita, y pruébalo.

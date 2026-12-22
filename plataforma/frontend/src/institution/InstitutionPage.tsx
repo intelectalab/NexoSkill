@@ -6,10 +6,12 @@ import { usePath } from '../router';
 import { applyBrand } from '../theme/brand';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
-import { api, type Institution, type Me, type Welcome } from './api';
+import type { PhoneSetup } from '../ui/SecondStep';
+import { api, type Institution, type Me, type NeedsCode, type Welcome } from './api';
 import { ChooseWithKey, ChooseWithLink } from './ChoosePassword';
 import { Forgot } from './Forgot';
 import { Home } from './Home';
+import { PhoneCode } from './PhoneCode';
 import { SignIn } from './SignIn';
 import { texts } from './texts';
 
@@ -21,6 +23,7 @@ type View =
   | { kind: 'sign-in' | 'forgot' }
   | { kind: 'link'; link: string }
   | { kind: 'key'; welcome: Welcome }
+  | { kind: 'code'; setup: PhoneSetup | null }
   | { kind: 'home'; me: Me };
 
 const problems: Record<string, State> = {
@@ -98,7 +101,8 @@ export function InstitutionPage() {
   }
 
   const { institution } = state;
-  const enter = (me: Me) => go({ kind: 'home', me });
+  const enter = (next: Me | NeedsCode) =>
+    go('second_step' in next ? { kind: 'code', setup: next.setup } : { kind: 'home', me: next });
 
   // La abre cualquiera, con cuenta o sin ella
   if (code !== null)
@@ -142,6 +146,10 @@ export function InstitutionPage() {
           onEnter={enter}
           onBack={toSignIn}
         />
+      );
+    case 'code':
+      return (
+        <PhoneCode institution={institution} setup={view.setup} onEnter={enter} onBack={toSignIn} />
       );
     case 'forgot':
       return <Forgot institution={institution} onBack={toSignIn} />;

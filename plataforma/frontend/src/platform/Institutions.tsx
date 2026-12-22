@@ -7,6 +7,7 @@ import { Notice } from '../ui/Notice';
 import { type Admin, api, type Institution, type InstitutionList } from './api';
 import { InstitutionForm } from './InstitutionForm';
 import { InviteForm } from './InviteForm';
+import { PhoneForm } from './PhoneForm';
 import { StatusForm } from './StatusForm';
 import { texts } from './texts';
 
@@ -14,7 +15,7 @@ const t = texts.list;
 
 type Open =
   | { kind: 'form'; institution: Institution | null }
-  | { kind: 'status' | 'invite'; institution: Institution };
+  | { kind: 'status' | 'invite' | 'phone'; institution: Institution };
 
 export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => void }) {
   const [query, setQuery] = useState('');
@@ -157,6 +158,13 @@ export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => 
                   </Button>
                   <Button
                     look="plain"
+                    aria-label={`${t.phone} en ${institution.name}`}
+                    onClick={() => setOpen({ kind: 'phone', institution })}
+                  >
+                    {t.phone}
+                  </Button>
+                  <Button
+                    look="plain"
                     aria-label={`${active ? t.suspend : t.reactivate} ${institution.name}`}
                     onClick={() => setOpen({ kind: 'status', institution })}
                   >
@@ -198,6 +206,16 @@ export function Institutions({ admin, onLeave }: { admin: Admin; onLeave: () => 
           institution={open.institution}
           onSaved={(email) => {
             setNotice(texts.invite.sent(email));
+            close();
+          }}
+          onClose={close}
+        />
+      )}
+      {open?.kind === 'phone' && (
+        <PhoneForm
+          institution={open.institution}
+          onSaved={(email) => {
+            setNotice(texts.phone.sent(email));
             close();
           }}
           onClose={close}

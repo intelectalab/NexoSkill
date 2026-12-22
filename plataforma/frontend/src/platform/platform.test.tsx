@@ -116,6 +116,22 @@ it('suspende con un motivo y actualiza la lista', async () => {
   expect(calls.find((c) => c.key.endsWith('/suspend'))?.body).toEqual({ reason: 'No renovó' });
 });
 
+it('quita el teléfono perdido del único administrador', async () => {
+  routes = {
+    'GET /session': () => json(admin),
+    'GET /institutions': () => list(school),
+    'POST /institutions/1/administrators/phone': () => new Response(null, { status: 204 }),
+  };
+  render(<PlatformApp />);
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Teléfono perdido en Colegio Uno' }),
+  );
+  await userEvent.type(screen.getByLabelText('Correo del administrador'), 'rosa@uno.test{Enter}');
+
+  expect(await screen.findByText('Listo. Enviamos el enlace a rosa@uno.test.')).toBeInTheDocument();
+  expect(calls.find((c) => c.key.endsWith('/phone'))?.body).toEqual({ email: 'rosa@uno.test' });
+});
+
 it('si la sesión venció, vuelve al ingreso', async () => {
   routes = {
     'GET /session': () => json(admin),

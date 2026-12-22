@@ -92,6 +92,11 @@ final class InstitutionStore
         $this->audit($tenantId, $adminId, 'institution.administrator_invited', ['person' => $personId]);
     }
 
+    public function recordPhoneForgotten(string $tenantId, string $personId, string $adminId): void
+    {
+        $this->audit($tenantId, $adminId, 'institution.administrator_phone_forgotten', ['person' => $personId]);
+    }
+
     /**
      * @param  array{brand_color: string, contact_email: string|null, contact_phone: string|null, ...}  $data
      * @return array<string, string|null>

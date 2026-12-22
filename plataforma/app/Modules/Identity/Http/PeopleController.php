@@ -93,6 +93,25 @@ final readonly class PeopleController
         return new JsonResponse(['key' => $this->people->renewAccess($person)]);
     }
 
+    public function forgetPhone(Request $request, string $person): JsonResponse
+    {
+        $row = $this->get($person);
+        abort_unless($row->base_role === Role::Administrator->value, 404);
+
+        // El propio no: bastaría una sesión abierta en un equipo ajeno para quitarle el segundo paso
+        if ($person === Authenticate::person($request)->id) {
+            return new JsonResponse(['code' => 'OWN_ACCOUNT', 'message' => 'Tu teléfono lo puede quitar otro administrador o el equipo de NexoSkill.'], 422);
+        }
+
+        if ($row->status !== 'ACTIVE') {
+            return new JsonResponse(['code' => 'ACCOUNT_NOT_ACTIVE', 'message' => 'Su cuenta no está activa.'], 422);
+        }
+
+        $this->people->forgetPhone($person);
+
+        return new JsonResponse(null, 204);
+    }
+
     public function authorizeMinor(Request $request, string $person): JsonResponse
     {
         abort_unless($this->get($person)->base_role === Role::Student->value, 404);

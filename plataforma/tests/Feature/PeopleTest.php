@@ -50,8 +50,10 @@ it('invita por correo y la persona activa su cuenta', function (string $role): v
     $link = School::linkSentTo('luis@ejemplo.test');
 
     $this->school->call('DELETE', '/session');
-    $this->school->call('POST', '/password', ['link' => $link, 'password' => 'mi-clave-nueva'])->assertOk()->assertJsonPath('data.role', $role);
+    $response = $this->school->call('POST', '/password', ['link' => $link, 'password' => 'mi-clave-nueva'])->assertOk();
     expect($this->school->status($id))->toBe('ACTIVE')->and($this->school->audit($id))->toBe(['person.created', 'person.activated']);
+    // Un administrador además vincula su teléfono
+    ($role === 'COORDINATOR' ? $this->school->code($response->json('data.setup.secret')) : $response)->assertOk()->assertJsonPath('data.role', $role);
 })->with(['STUDENT', 'TEACHER', 'COORDINATOR']);
 
 it('a un alumno sin correo le da una clave temporal, y se le puede dar otra', function (): void {
@@ -235,4 +237,28 @@ it('rechaza un Excel chico que al abrirse llenaría el disco', function (): void
     expect(strlen($content))->toBeLessThan(100_000);
     $this->school->call('POST', '/people/import', upload($content, 'lista.xlsx'))->assertUnprocessable()->assertJsonPath('message', 'No se pudo leer el archivo. Guárdalo de nuevo como Excel (.xlsx) o CSV.');
     unlink($path);
+});
+
+it('un administrador le quita a otro el teléfono perdido, y ni la sesión ni la contraseña de antes sirven', function (): void {
+    $other = $this->school->person('COORDINATOR', 'otra@ejemplo.test');
+    $teacher = $this->school->person('TEACHER', 'docente@ejemplo.test');
+    $this->school->signIn('otra@ejemplo.test')->assertOk();
+    $before = session()->get('person');
+    $this->school->asAdmin();
+    $me = $this->school->call('GET', '/session')->json('data.id');
+
+    $this->school->call('DELETE', "/people/$me/phone")->assertUnprocessable()->assertJsonPath('code', 'OWN_ACCOUNT');
+    $this->school->call('DELETE', "/people/$teacher/phone")->assertNotFound();
+    $foreign = (new School($this))->person('COORDINATOR', 'ajena@ejemplo.test');
+    $this->school->call('DELETE', "/people/$foreign/phone")->assertNotFound();
+    $this->school->call('DELETE', "/people/$other/phone")->assertNoContent();
+    expect($this->school->audit($other))->toContain('person.phone_forgotten');
+
+    session()->put('person', $before);
+    $this->school->call('GET', '/session')->assertExactJson(['data' => null]);
+    $this->school->signIn('otra@ejemplo.test')->assertUnprocessable();
+    $setup = $this->school->call('POST', '/password', ['link' => School::linkSentTo('otra@ejemplo.test'), 'password' => 'otra-clave-larga'])->assertOk()->json('data.setup');
+    $this->school->code($setup['secret'])->assertOk()->assertJsonPath('data.id', $other);
+    $this->school->signIn('docente@ejemplo.test')->assertOk();
+    $this->school->call('DELETE', "/people/$other/phone")->assertForbidden();
 });

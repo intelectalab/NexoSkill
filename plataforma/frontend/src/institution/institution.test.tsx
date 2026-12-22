@@ -74,6 +74,32 @@ it('un alumno ingresa con su código', async () => {
   expect(sent('POST /session')).toEqual({ identifier: 'A-10', password: 'secreta' });
 });
 
+it('un administrador vincula su teléfono y entra con el código', async () => {
+  routes = {
+    'GET /institution': school,
+    'GET /session': () => json({ data: null }),
+    'POST /session': () =>
+      json({ data: { second_step: true, setup: { secret: 'ABCD', qr: '<svg/>' } } }),
+    'POST /session/code': () =>
+      json({ message: 'x', errors: { code: ['El código no es correcto.'] } }, 422),
+  };
+  render(<InstitutionPage />);
+  await userEvent.type(await screen.findByLabelText('Correo o código'), 'rosa@uno.test');
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'secreta{Enter}');
+  expect(await screen.findByRole('heading', { name: 'Protege tu cuenta' })).toBeInTheDocument();
+  expect(screen.getByAltText(/Código QR/)).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Código'), '12a3456{Enter}');
+  expect(await screen.findByText('El código no es correcto.')).toBeInTheDocument();
+  expect(sent('POST /session/code')).toEqual({ code: '123456' });
+
+  routes['POST /session/code'] = () =>
+    json({ code: 'LOGIN_EXPIRED', message: 'Pasó mucho tiempo.' }, 409);
+  await userEvent.type(screen.getByLabelText('Código'), '654321{Enter}');
+  expect(await screen.findByText('Pasó mucho tiempo.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Volver al ingreso' }));
+  expect(screen.getByLabelText('Correo o código')).toBeInTheDocument();
+});
+
 it('con una clave temporal elige su contraseña antes de entrar', async () => {
   routes = {
     'GET /institution': school,
