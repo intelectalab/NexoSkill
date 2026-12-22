@@ -5,7 +5,8 @@ import { asApiError } from '../http';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { RichText } from '../ui/RichText';
-import type { Board, Played, Prompt, Result } from './api';
+import type { Board, Played, Prompt, Result, Review } from './api';
+import { ReviewNote } from '../grades/ReviewNote';
 import { kinds } from './kinds';
 import type { AnyKind } from './kinds/define';
 import { StageContext } from './stage';
@@ -34,8 +35,10 @@ export function Player({
   board: firstBoard,
   onCheck,
   onMove,
+  review = null,
   children,
 }: {
+  review?: Review | null | undefined;
   kind: string;
   prompt: Prompt;
   response: unknown;
@@ -132,9 +135,10 @@ export function Player({
       <div ref={panel} tabIndex={-1} className="grid gap-4 outline-none empty:hidden">
         {result?.state === 'RETRY' && <Retry result={result} />}
         {result !== null && result.state !== 'RETRY' && (
-          <Closed view={view} prompt={prompt} result={result} />
+          <Closed view={view} prompt={prompt} result={result} reviewed={review !== null} />
         )}
       </div>
+      {review && <ReviewNote review={review} />}
       {error && <Notice>{error}</Notice>}
 
       {closed ? (
@@ -182,11 +186,15 @@ function Retry({ result }: { result: Extract<Result, { state: 'RETRY' }> }) {
   );
 }
 
-function Closed({
+/** Cómo le fue y cuál era la respuesta. */
+export function Closed({
   view,
   prompt,
   result,
+  reviewed = false,
 }: {
+  /** Ya la calificó el docente. */
+  reviewed?: boolean;
   view: AnyKind;
   prompt: Prompt;
   result: Exclude<Result, { state: 'RETRY' }>;
@@ -202,7 +210,7 @@ function Closed({
         {t.states[result.state]}
         {result.state === 'PARTIAL' && ` · ${t.partial(percent(result.fraction ?? 0))}`}
       </p>
-      {sent && <p>{t.sent}</p>}
+      {sent && !reviewed && <p>{t.sent}</p>}
       <Feedback items={result.feedback} />
       {result.state !== 'CORRECT' && hasModel && view.Solution && (
         <div>

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Assessment\Application\Contracts\GradedItems;
 use App\Modules\Courses\Domain\Completion;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -20,7 +23,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class CourseDraft
 {
-    public function __construct(private FileCatalog $files, private QuestionCatalog $questions) {}
+    public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded) {}
 
     /** @return array<string, mixed> */
     public function show(string $courseId): array
@@ -52,9 +55,10 @@ final readonly class CourseDraft
      */
     public function items(string $courseId): array
     {
-        $rows = DB::table('course_resources as r')->leftJoin('course_item_rules as x', 'x.resource_id', '=', 'r.id')
-            ->where('r.course_id', $courseId)->orderBy('r.position')->orderBy('r.id')
-            ->get(['r.id', 'r.section_id', 'r.type', 'r.title', 'r.content_json', 'r.url', 'r.file_id', 'x.id as rule_id', 'x.is_hidden', 'x.is_required', 'x.completion_rule', 'x.available_from', 'x.available_until']);
+        $rows = DB::table('course_items as i')->leftJoin('course_resources as r', 'r.id', '=', 'i.id')
+            ->leftJoin('course_item_rules as x', fn (JoinClause $j) => $j->whereRaw('coalesce(x.resource_id, x.activity_id) = i.id'))
+            ->where('i.course_id', $courseId)->whereIn('i.type', array_column(ItemType::cases(), 'value'))->orderBy('i.position')->orderBy('i.id')
+            ->get(['i.id', 'i.section_id', 'i.type', 'i.title', 'r.content_json', 'r.url', 'r.file_id', 'x.id as rule_id', 'x.is_hidden', 'x.is_required', 'x.completion_rule', 'x.available_from', 'x.available_until']);
         $ids = $rows->pluck('id')->all();
 
         $folders = DB::table('resource_files')->whereIn('resource_id', $ids)->orderBy('position')->get(['resource_id', 'file_id'])->groupBy('resource_id');
@@ -63,11 +67,12 @@ final readonly class CourseDraft
         $questions = $this->questions->usable($courseId, array_values($links->pluck('question_id')->unique()->all()));
         $chosen = $links->groupBy('resource_id');
         $after = DB::table('course_item_prerequisites as p')->join('course_item_rules as req', 'req.id', '=', 'p.required_rule_id')
-            ->where('req.course_id', $courseId)->pluck('req.resource_id', 'p.rule_id');
+            ->where('req.course_id', $courseId)->selectRaw('coalesce(req.resource_id, req.activity_id) as item_id, p.rule_id')->pluck('item_id', 'rule_id');
+        $graded = $this->graded->load($courseId, array_values($rows->filter(fn (object $r): bool => ItemType::from($r->type)->isGraded())->pluck('id')->all()));
         $fileIds = array_values(array_filter([...$rows->map(fn (object $r): ?string => $r->file_id)->all(), ...DB::table('resource_files')->whereIn('resource_id', $ids)->pluck('file_id')->all()]));
         $described = $this->files->describe($fileIds);
 
-        return $rows->map(function (object $r) use ($folders, $pages, $after, $described, $chosen, $questions): array {
+        return $rows->map(function (object $r) use ($folders, $pages, $after, $described, $chosen, $questions, $graded): array {
             /** @var array{text?: string} $content */
             $content = json_decode((string) ($r->content_json ?? '{}'), true) ?: [];
 
@@ -82,6 +87,7 @@ final readonly class CourseDraft
                 'files' => $folders->get($r->id)?->map(fn (object $f): ?array => $described[$f->file_id] ?? null)->filter()->values()->all() ?? [],
                 'pages' => $pages->get($r->id)?->map(fn (object $p): array => ['title' => $p->title, 'body' => $p->body_text])->values()->all() ?? [],
                 'questions' => $chosen->get($r->id)?->map(fn (object $q): ?array => $questions[$q->question_id] ?? null)->filter()->values()->all() ?? [],
+                'graded' => $graded[$r->id] ?? null,
                 'rule' => [
                     'visible' => ! ($r->is_hidden ?? false),
                     'required' => (bool) ($r->is_required ?? true) && ItemType::from($r->type)->counts(),
@@ -121,25 +127,44 @@ final readonly class CourseDraft
     public function deleteSection(string $sectionId): void
     {
         $courseId = $this->courseOfSection($sectionId);
+        $this->takeOut(DB::table('course_activities')->where('section_id', $sectionId)->pluck('id')->all());
         DB::table('course_sections')->where('id', $sectionId)->delete();
         $this->touch($courseId);
     }
 
     /** Sube o baja un lugar. Las posiciones se rehacen enteras: nunca quedan dos iguales. */
-    public function move(string $table, string $id, int $direction): void
+    public function moveSection(string $sectionId, int $direction): void
     {
-        $parent = $table === 'course_sections' ? 'course_id' : 'section_id';
-        $owner = DB::table($table)->where('id', $id)->value($parent);
-        $ids = DB::table($table)->where($parent, $owner)->orderBy('position')->orderBy('id')->lockForUpdate()->pluck('id')->all();
+        $courseId = $this->courseOfSection($sectionId);
+        foreach (self::swapped(DB::table('course_sections')->where('course_id', $courseId), $sectionId, $direction) as $position => $id) {
+            DB::table('course_sections')->where('id', $id)->update(['position' => $position]);
+        }
+        $this->touch($courseId);
+    }
+
+    public function moveItem(string $itemId, int $direction): void
+    {
+        $sectionId = (string) DB::table('course_items')->where('id', $itemId)->value('section_id');
+        // Dos movimientos a la vez en la misma sección: uno después del otro
+        DB::table('course_sections')->where('id', $sectionId)->lockForUpdate()->value('id');
+        foreach (self::swapped(DB::table('course_items')->where('section_id', $sectionId), $itemId, $direction) as $position => $id) {
+            foreach (['course_resources', 'course_activities'] as $table) {
+                DB::table($table)->where('id', $id)->update(['position' => $position]);
+            }
+        }
+        $this->touch($this->courseOfSection($sectionId));
+    }
+
+    /** @return list<string> los ids en su nuevo orden */
+    private static function swapped(Builder $rows, string $id, int $direction): array
+    {
+        /** @var list<string> $ids */
+        $ids = $rows->orderBy('position')->orderBy('id')->pluck('id')->all();
         $at = (int) array_search($id, $ids, true);
         $to = max(0, min(count($ids) - 1, $at + $direction));
         [$ids[$at], $ids[$to]] = [$ids[$to], $ids[$at]];
 
-        foreach ($ids as $position => $rowId) {
-            DB::table($table)->where('id', $rowId)->update(['position' => $position]);
-        }
-
-        $this->touch($table === 'course_sections' ? (string) $owner : $this->courseOfSection((string) $owner));
+        return array_values($ids);
     }
 
     /**
@@ -155,19 +180,30 @@ final readonly class CourseDraft
         $isNew = $itemId === null;
         $itemId ??= (string) Str::uuid7();
 
+        $place = ['section_id' => $clean['section_id'], 'title' => $clean['title']];
         $row = [
-            'section_id' => $clean['section_id'],
-            'title' => $clean['title'],
+            ...$place,
             'content_json' => in_array($type, [ItemType::Text, ItemType::Page], true) ? json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR) : null,
             'url' => $type === ItemType::Link ? $clean['url'] : null,
             'file_id' => in_array($type, [ItemType::File, ItemType::Audio], true) ? $clean['file_id'] : null,
         ];
 
         if ($isNew) {
-            DB::table('course_resources')->insert([...$row, 'id' => $itemId, 'tenant_id' => $tenant, 'course_id' => $courseId, 'type' => $type->value,
-                'position' => (int) DB::table('course_resources')->where('section_id', $clean['section_id'])->max('position') + 1]);
+            $new = ['id' => $itemId, 'tenant_id' => $tenant, 'course_id' => $courseId, 'type' => $type->value,
+                'position' => (int) DB::table('course_items')->where('section_id', $clean['section_id'])->max('position') + 1];
+            DB::table($type->isGraded() ? 'course_activities' : 'course_resources')->insert([...($type->isGraded() ? $place : $row), ...$new]);
         } else {
-            DB::table('course_resources')->where('id', $itemId)->update($row);
+            DB::table($type->isGraded() ? 'course_activities' : 'course_resources')->where('id', $itemId)->update($type->isGraded() ? $place : $row);
+        }
+
+        if ($type->isGraded()) {
+            /** @var array<string, mixed> $settings */
+            $settings = is_array($data['graded'] ?? null) ? $data['graded'] : [];
+            $this->graded->save($courseId, $itemId, $type->value, $settings);
+            $this->saveRule($courseId, $itemId, $type, $clean['rule']);
+            $this->touch($courseId);
+
+            return $itemId;
         }
 
         DB::table('resource_files')->where('resource_id', $itemId)->delete();
@@ -196,15 +232,32 @@ final readonly class CourseDraft
 
     public function deleteItem(string $itemId): void
     {
-        $courseId = (string) DB::table('course_resources')->where('id', $itemId)->value('course_id');
+        $courseId = (string) DB::table('course_items')->where('id', $itemId)->value('course_id');
+        $this->takeOut([$itemId]);
         DB::table('course_resources')->where('id', $itemId)->delete();
         $this->touch($courseId);
+    }
+
+    /**
+     * Quita cuestionarios y tareas del borrador. La fila queda, porque la versión publicada los sigue usando.
+     * Lo que ya entregaron los alumnos no se pierde por quitar un elemento.
+     *
+     * @param  array<array-key, mixed>  $ids
+     */
+    private function takeOut(array $ids): void
+    {
+        if ($this->graded->hasWork(array_values(array_filter($ids, is_string(...))))) {
+            throw ValidationException::withMessages(['item' => 'Ya tiene entregas o notas de alumnos, así que no se puede quitar. Edítalo y desmarca «Visible para los alumnos».']);
+        }
+        DB::table('course_item_rules')->whereIn('activity_id', $ids)->delete();
+        DB::table('course_activities')->whereIn('id', $ids)->update(['section_id' => null, 'grade_group_id' => null]);
     }
 
     /** @param array{visible: bool, required: bool, completion: string, opens_at: string|null, closes_at: string|null, after: string|null} $rule */
     private function saveRule(string $courseId, string $itemId, ItemType $type, array $rule): void
     {
-        $ruleId = DB::table('course_item_rules')->where('resource_id', $itemId)->value('id');
+        $owner = $type->isGraded() ? 'activity_id' : 'resource_id';
+        $ruleId = DB::table('course_item_rules')->where($owner, $itemId)->value('id');
         $values = [
             'is_hidden' => ! $rule['visible'],
             'is_required' => $type->counts() && $rule['required'],
@@ -215,7 +268,7 @@ final readonly class CourseDraft
 
         if ($ruleId === null) {
             $ruleId = (string) Str::uuid7();
-            DB::table('course_item_rules')->insert([...$values, 'id' => $ruleId, 'tenant_id' => $this->tenant($courseId), 'course_id' => $courseId, 'resource_id' => $itemId]);
+            DB::table('course_item_rules')->insert([...$values, 'id' => $ruleId, 'tenant_id' => $this->tenant($courseId), 'course_id' => $courseId, $owner => $itemId]);
         } else {
             DB::table('course_item_rules')->where('id', $ruleId)->update($values);
         }
@@ -223,7 +276,7 @@ final readonly class CourseDraft
         DB::table('course_item_prerequisites')->where('rule_id', $ruleId)->delete();
 
         if ($rule['after'] !== null) {
-            $required = DB::table('course_item_rules')->where('resource_id', $rule['after'])->value('id')
+            $required = DB::table('course_item_rules')->whereRaw('coalesce(resource_id, activity_id) = ?', [$rule['after']])->value('id')
                 ?? throw ValidationException::withMessages(['rule.after' => 'Elige un elemento de este curso.']);
             try {
                 DB::table('course_item_prerequisites')->insert(['tenant_id' => $this->tenant($courseId), 'rule_id' => $ruleId, 'required_rule_id' => $required]);
@@ -242,7 +295,7 @@ final readonly class CourseDraft
      */
     private function validateItem(string $courseId, ?string $itemId, array $data): array
     {
-        $current = $itemId === null ? null : DB::table('course_resources')->where('id', $itemId)->where('course_id', $courseId)->value('type');
+        $current = $itemId === null ? null : DB::table('course_items')->where('id', $itemId)->where('course_id', $courseId)->value('type');
         abort_if($itemId !== null && $current === null, 404);
         // El tipo no cambia: un enlace no se convierte en libro
         $data['type'] = $current ?? $data['type'] ?? null;
@@ -265,10 +318,10 @@ final readonly class CourseDraft
             'rule' => ['array'],
             'rule.visible' => ['boolean'],
             'rule.required' => ['boolean'],
-            'rule.completion' => $type === ItemType::Activity ? [] : [Rule::enum(Completion::class)->except([Completion::Submit])],
+            'rule.completion' => $type?->isSolved() === true ? [] : [Rule::enum(Completion::class)->except([Completion::Submit])],
             'rule.opens_at' => ['nullable', 'date'],
             'rule.closes_at' => ['nullable', 'date', 'after:rule.opens_at'],
-            'rule.after' => ['nullable', 'uuid', Rule::exists('course_resources', 'id')->where('course_id', $courseId), ...($itemId === null ? [] : [Rule::notIn([$itemId])])],
+            'rule.after' => ['nullable', 'uuid', Rule::exists('course_items', 'id')->where('course_id', $courseId), ...($itemId === null ? [] : [Rule::notIn([$itemId])])],
         ], [
             'title.*' => 'Escribe un título, de hasta 160 letras.',
             'text.*' => 'Escribe el texto.',
@@ -320,9 +373,10 @@ final readonly class CourseDraft
             'rule' => [
                 'visible' => (bool) ($rule['visible'] ?? true),
                 'required' => (bool) ($rule['required'] ?? true),
-                'completion' => $type === ItemType::Activity ? Completion::Submit->value : (string) ($rule['completion'] ?? Completion::View->value),
+                'completion' => $type?->isSolved() === true ? Completion::Submit->value : (string) ($rule['completion'] ?? Completion::View->value),
                 'opens_at' => isset($rule['opens_at']) ? (string) $rule['opens_at'] : null,
-                'closes_at' => isset($rule['closes_at']) ? (string) $rule['closes_at'] : null,
+                // Una tarea tiene su propio plazo, que puede aceptar entregas tardías
+                'closes_at' => isset($rule['closes_at']) && $type !== ItemType::Task ? (string) $rule['closes_at'] : null,
                 'after' => isset($rule['after']) ? (string) $rule['after'] : null,
             ],
         ];

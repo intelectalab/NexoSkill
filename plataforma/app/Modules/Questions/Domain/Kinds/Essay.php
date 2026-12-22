@@ -9,10 +9,11 @@ use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
 use App\Modules\Questions\Domain\Kind;
 use App\Modules\Questions\Domain\PlainText;
+use App\Modules\Questions\Domain\Salvages;
 use Random\Randomizer;
 
 /** Respuesta abierta. La califica el docente con los criterios, que el alumno ve antes de escribir. */
-final class Essay implements Kind
+final class Essay implements Kind, Salvages
 {
     use Criteria;
 
@@ -79,6 +80,13 @@ final class Essay implements Kind
         }
 
         return ['text' => trim($text)];
+    }
+
+    public function salvage(array $prompt, array $response): array
+    {
+        $text = is_string($response['text'] ?? null) ? mb_substr($response['text'], 0, self::MAX_LETTERS) : '';
+
+        return [[...$prompt, 'min_words' => null, 'max_words' => null], ['text' => trim($text) === '' ? '—' : $text]];
     }
 
     public function solution(array $secret): array

@@ -1,0 +1,18 @@
+import type { AnchorHTMLAttributes } from 'react';
+
+import { navigate } from '../router';
+
+/** Un enlace a otra pantalla de la plataforma: cambia la dirección sin recargar, y Ctrl + clic abre otra pestaña. */
+export function Link({ to, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) {
+  return (
+    <a
+      href={to}
+      onClick={(event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        navigate(to);
+      }}
+      {...props}
+    />
+  );
+}

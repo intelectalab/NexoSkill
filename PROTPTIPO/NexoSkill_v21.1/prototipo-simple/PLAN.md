@@ -91,6 +91,7 @@ Los de *Matemática y ciencias*, con su formulario, editor de fórmulas y varian
 - **Acepta:** pasan los casos de `math_evaluator.py` y `circuit_solver.py`; la misma semilla da la misma variante; si el servicio de matemática se cae, no se pierde el intento ni se marca incorrecto.
 
 ### S10 · Cuestionarios, tareas y notas
+**Hecho el 21/12/2026.** Los juegos y los casos por pasos no entran en un cuestionario, porque dicen al momento si acertó. La *Actividad* es para practicar y no cuenta para la nota. Las fechas van en la condición del elemento, así que `assessment_assignments` quedó sin usar.
 Cuestionario con tiempo, intentos y orden al azar; tarea con archivos y plazo; *Por calificar*; calificaciones con pesos y escala por institución.
 - **Acepta:** el tiempo lo controla el servidor; recargar retoma el intento; 20 cierres a la vez dan un solo resultado; la nota coincide con `CourseGrade.php`; cambiar una nota exige motivo y guarda la anterior.
 - **Tablas:** `assessments` `assessment_items` `assessment_assignments` `submissions` `submission_items` `submission_answers` `manual_reviews` `grade_overrides` `tasks` `task_submissions` `task_submission_files` `grade_scales` `grade_groups` `gradebook_overrides`

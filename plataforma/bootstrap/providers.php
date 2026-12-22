@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Assessment\AssessmentServiceProvider;
 use App\Modules\Courses\CoursesServiceProvider;
 use App\Modules\Files\FilesServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
@@ -18,6 +19,7 @@ return [
     IdentityServiceProvider::class,
     FilesServiceProvider::class,
     CoursesServiceProvider::class,
+    AssessmentServiceProvider::class,
     QuestionsServiceProvider::class,
     TenancyModuleServiceProvider::class,
 ];

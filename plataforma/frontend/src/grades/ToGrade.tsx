@@ -1,0 +1,415 @@
+import { ArrowLeft, ChevronRight, ClipboardList, ListChecks, Volume2 } from 'lucide-react';
+import { useState } from 'react';
+
+import { when } from '../dates';
+import { Listen } from '../questions/audio';
+import { CriteriaList } from '../questions/kinds/criteria';
+import { navigate } from '../router';
+import { Button } from '../ui/Button';
+import { Check } from '../ui/Check';
+import { Field } from '../ui/Field';
+import { Formula } from '../ui/Formula';
+import { Link } from '../ui/Link';
+import { Notice } from '../ui/Notice';
+import { RichText } from '../ui/RichText';
+import { Select } from '../ui/Select';
+import { TextArea } from '../ui/TextArea';
+import { useLoad } from '../ui/useLoad';
+import { useSubmit } from '../ui/useSubmit';
+import { type AnswerReview, grading, type Pending, type Work } from './api';
+import { GradeInput } from './GradeInput';
+import { Met } from './ReviewNote';
+import { FileLine } from './Task';
+import { texts } from './texts';
+
+const q = texts.queue;
+const t = texts.work;
+const card = 'border-line bg-surface grid gap-5 rounded-2xl border p-5 sm:p-8';
+const nameOf = (p: { first_name: string; last_name: string } | null) =>
+  p === null ? '' : `${p.first_name} ${p.last_name}`;
+const pathOf = (p: Pending) =>
+  `/por-calificar/${p.kind === 'TASK' ? 'tarea' : 'respuestas'}/${p.id}`;
+
+/** Sigue con lo próximo que espera; si no queda nada, vuelve a la lista. */
+const goOn = async (done: string) => {
+  const next = (await grading.queue().catch(() => [])).find((p) => p.id !== done);
+  navigate(next ? pathOf(next) : '/por-calificar');
+};
+
+export function ToGrade() {
+  const [list, error] = useLoad((signal) => grading.queue(signal), 'queue');
+  const [course, setCourse] = useState('');
+  const named = Object.fromEntries((list ?? []).map((p) => [p.course.id, p.course.title]));
+  const shown = (list ?? []).filter((p) => course === '' || p.course.id === course);
+
+  return (
+    <section className="grid gap-6">
+      <header className="grid gap-2">
+        <h1 className="text-4xl font-bold">{q.title}</h1>
+        <p className="text-muted">{q.detail}</p>
+      </header>
+      {error && <Notice>{error}</Notice>}
+      {list === null && !error && <p role="status">{texts.loading}</p>}
+      {list?.length === 0 && <p className="text-lg">{q.empty}</p>}
+      {list !== null && list.length > 0 && (
+        <>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <p className="font-semibold">{q.count(shown.length)}</p>
+            {Object.keys(named).length > 1 && (
+              <Select
+                label={q.course}
+                options={{ '': q.all, ...named }}
+                value={course}
+                onChange={(e) => setCourse(e.target.value)}
+              />
+            )}
+          </div>
+          <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+            {shown.map((p) => {
+              const Icon = p.kind === 'TASK' ? ClipboardList : ListChecks;
+              return (
+                <li key={p.id}>
+                  <Link
+                    to={pathOf(p)}
+                    className="hover:bg-soft flex min-h-16 items-center gap-4 px-5 py-4 no-underline"
+                  >
+                    <Icon aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold break-words">
+                        {nameOf(p.student)} · {p.title}
+                      </span>
+                      <span className="text-muted block text-[15px]">
+                        {p.course.title} · {when(p.at)}
+                        {p.answers !== null && ` · ${q.answers(p.answers)}`}
+                      </span>
+                      {p.late_days > 0 && (
+                        <span className="text-warn block font-semibold">{q.late(p.late_days)}</span>
+                      )}
+                    </span>
+                    <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Back() {
+  return (
+    <Link
+      to="/por-calificar"
+      className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
+    >
+      <ArrowLeft aria-hidden="true" className="size-5" /> {q.back}
+    </Link>
+  );
+}
+
+export function TaskWork({ id }: { id: string }) {
+  const [work, error, setWork] = useLoad((signal) => grading.work(id, signal), id);
+  return (
+    <section className="grid gap-6">
+      <Back />
+      {error && <Notice>{error}</Notice>}
+      {work === null
+        ? !error && <p role="status">{texts.loading}</p>
+        : [
+            <header key="h">
+              <h1 className="text-4xl font-bold break-words">{nameOf(work.student)}</h1>
+              <p className="text-lg">{work.title}</p>
+              <p className="text-muted">{t.handed(when(work.submitted_at))}</p>
+            </header>,
+            <details key="i" className="border-line rounded-2xl border p-5">
+              <summary className="min-h-11 cursor-pointer font-semibold">{t.instructions}</summary>
+              <RichText text={work.instructions} />
+            </details>,
+            <section key="w" className={card}>
+              {work.text ? (
+                <p className="text-lg break-words whitespace-pre-wrap">{work.text}</p>
+              ) : (
+                work.files.length === 0 && <p className="text-muted">{t.empty}</p>
+              )}
+              {work.files.length > 0 && (
+                <ul className="grid gap-3">
+                  {work.files.map((f) => (
+                    <FileLine key={f.id} file={f} />
+                  ))}
+                </ul>
+              )}
+              {work.files
+                .filter((f) => f.mime.startsWith('image/') && f.url)
+                .map((f) => (
+                  <img
+                    key={f.id}
+                    src={f.url}
+                    alt={f.name}
+                    className="border-line w-full rounded-xl border"
+                  />
+                ))}
+            </section>,
+            work.status === 'SUBMITTED' ? (
+              <GradeForm key="g" work={work} onReturned={setWork} />
+            ) : (
+              <section key="d" className={card}>
+                <p className="text-2xl font-bold">
+                  {work.status === 'GRADED' ? t.graded(work.final ?? '') : t.returned}
+                </p>
+                {work.feedback && <p className="whitespace-pre-wrap">{work.feedback}</p>}
+                {work.status === 'GRADED' && (
+                  <>
+                    <ul className="grid gap-1">
+                      {work.criteria.map((c, i) => (
+                        <Met key={c} text={c} met={work.met.includes(i)} />
+                      ))}
+                    </ul>
+                    <p className="text-muted">{t.changeIn}</p>
+                  </>
+                )}
+              </section>
+            ),
+          ]}
+    </section>
+  );
+}
+
+function GradeForm({ work, onReturned }: { work: Work; onReturned: (next: Work) => void }) {
+  const [grade, setGrade] = useState(work.grade);
+  const [feedback, setFeedback] = useState(work.feedback);
+  const [met, setMet] = useState<number[]>(work.met);
+  const save = useSubmit(async () => {
+    await grading.gradeWork(work.id, { grade, feedback, met });
+    await goOn(work.id);
+  });
+  const giveBack = useSubmit(async () => onReturned(await grading.returnWork(work.id, feedback)));
+  const message = save.message ?? giveBack.message;
+  return (
+    <form className={card} onSubmit={save.onSubmit} noValidate>
+      {work.criteria.length > 0 && (
+        <fieldset>
+          <legend className="mb-2 font-semibold">{t.met}</legend>
+          {work.criteria.map((c, i) => (
+            <Check
+              key={c}
+              checked={met.includes(i)}
+              onChange={(e) =>
+                setMet(e.target.checked ? [...met, i] : met.filter((other) => other !== i))
+              }
+            >
+              {c}
+            </Check>
+          ))}
+        </fieldset>
+      )}
+      <GradeInput
+        label={t.grade}
+        scale={work.scale}
+        value={grade}
+        onChange={setGrade}
+        error={save.fields.grade}
+      />
+      {work.late_days > 0 && work.penalty > 0 && (
+        <p className="text-warn font-semibold">{t.penalty(work.late_days, work.penalty)}</p>
+      )}
+      <TextArea
+        label={t.feedback}
+        hint={t.giveBackHint}
+        rows={5}
+        maxLength={4000}
+        value={feedback}
+        onChange={(e) => setFeedback(e.target.value)}
+        error={save.fields.feedback ?? giveBack.fields.feedback}
+      />
+      {message && <Notice>{message}</Notice>}
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" disabled={save.busy || giveBack.busy}>
+          {t.save}
+        </Button>
+        <Button look="plain" onClick={giveBack.run} disabled={save.busy || giveBack.busy}>
+          {t.giveBack}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function OpenAnswers({ id }: { id: string }) {
+  const [review, error] = useLoad((signal) => grading.answers(id, signal), id);
+  return (
+    <section className="grid gap-6">
+      <Back />
+      {error && <Notice>{error}</Notice>}
+      {review === null ? (
+        !error && <p role="status">{texts.loading}</p>
+      ) : (
+        <AnswersForm review={review} />
+      )}
+    </section>
+  );
+}
+
+function AnswersForm({ review }: { review: AnswerReview }) {
+  const [rows, setRows] = useState(() =>
+    review.answers.map((a) => ({
+      id: a.id,
+      points: a.points ?? ('' as number | ''),
+      comment: a.comment,
+      met: a.criteria.filter((c) => c.met).map((c) => c.id),
+    })),
+  );
+  const [reason, setReason] = useState('');
+  const released = review.answers.some((a) => a.released);
+  const save = useSubmit(async () => {
+    await grading.gradeAnswers(review.id, { answers: rows, reason });
+    await goOn(review.id);
+  });
+  const set = (at: number, next: Partial<(typeof rows)[number]>) =>
+    setRows(rows.map((r, i) => (i === at ? { ...r, ...next } : r)));
+
+  return (
+    <form className="grid gap-6" onSubmit={save.onSubmit} noValidate>
+      <header>
+        <h1 className="text-4xl font-bold break-words">{nameOf(review.student)}</h1>
+        <p className="text-lg">{review.title}</p>
+        <p className="text-muted">
+          {t.attempt(review.attempt)} · {t.handed(when(review.at))}
+        </p>
+        {review.percent !== null && released && (
+          <p className="font-semibold">{t.already(texts.percent(review.percent))}</p>
+        )}
+      </header>
+      {review.answers.map((a, i) => {
+        const row = rows[i];
+        if (!row) return null;
+        return (
+          <section key={a.id} className={card}>
+            <div className="text-lg">
+              <RichText text={a.prompt.stem} />
+            </div>
+            <div className="bg-soft grid gap-2 rounded-xl p-4">
+              <p className="font-semibold">{t.answer}</p>
+              <Given response={a.response} />
+            </div>
+            {a.model && (
+              <details>
+                <summary className="min-h-11 cursor-pointer font-semibold">{t.model}</summary>
+                <RichText text={a.model} />
+              </details>
+            )}
+            {a.criteria.length === 0 ? (
+              <CriteriaList criteria={[]} />
+            ) : (
+              <fieldset>
+                <legend className="mb-2 font-semibold">{t.met}</legend>
+                {a.criteria.map((c) => (
+                  <Check
+                    key={c.id}
+                    checked={row.met.includes(c.id)}
+                    onChange={(e) => {
+                      const met = e.target.checked
+                        ? [...row.met, c.id]
+                        : row.met.filter((x) => x !== c.id);
+                      // Propone la suma; el docente puede escribir otro puntaje
+                      const points = a.criteria
+                        .filter((x) => met.includes(x.id))
+                        .reduce((sum, x) => sum + x.points, 0);
+                      set(i, { met, points });
+                    }}
+                  >
+                    {t.criterion(c.text, c.points)}
+                  </Check>
+                ))}
+              </fieldset>
+            )}
+            <Field
+              label={t.points(a.max)}
+              type="number"
+              min={0}
+              max={a.max}
+              step="any"
+              className="max-w-40 text-xl font-semibold tabular-nums"
+              value={row.points}
+              onChange={(e) =>
+                set(i, { points: e.target.value === '' ? '' : Number(e.target.value) })
+              }
+              error={save.fields[`answers.${String(i)}.points`] ?? save.fields[`points.${a.id}`]}
+            />
+            <TextArea
+              label={t.feedback}
+              rows={3}
+              maxLength={2000}
+              value={row.comment}
+              onChange={(e) => set(i, { comment: e.target.value })}
+              error={save.fields[`answers.${String(i)}.comment`]}
+            />
+          </section>
+        );
+      })}
+      {released && (
+        <Field
+          label={t.reason}
+          maxLength={300}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          error={save.fields.reason}
+        />
+      )}
+      {(save.message ?? save.fields.answers) && (
+        <Notice>{save.message ?? save.fields.answers}</Notice>
+      )}
+      <Button type="submit" className="justify-self-start" disabled={save.busy}>
+        {t.save}
+      </Button>
+    </form>
+  );
+}
+
+/** Lo que respondió: un texto, un desarrollo paso a paso o su voz. */
+function Given({ response }: { response: Record<string, unknown> }) {
+  if (typeof response.recording === 'string') return <Recording file={response.recording} />;
+  if (Array.isArray(response.lines)) {
+    return (
+      <>
+        <ol className="grid list-decimal gap-1 pl-6 text-lg">
+          {response.lines.map((line, i) => (
+            <li key={i}>
+              <Formula text={String(line)} />
+            </li>
+          ))}
+        </ol>
+        {typeof response.final === 'string' && response.final !== '' && (
+          <p className="text-lg">
+            <span className="font-semibold">{t.final}:</span> <Formula text={response.final} />
+          </p>
+        )}
+      </>
+    );
+  }
+  return (
+    <p className="text-lg break-words whitespace-pre-wrap">
+      {typeof response.text === 'string' ? response.text : ''}
+    </p>
+  );
+}
+
+function Recording({ file }: { file: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const open = useSubmit(async () => setUrl(await grading.recording(file)));
+  if (url) return <Listen source={url} label={t.answer} />;
+  return (
+    <>
+      <Button
+        look="plain"
+        className="flex items-center gap-2 justify-self-start"
+        onClick={open.run}
+        disabled={open.busy}
+      >
+        <Volume2 aria-hidden="true" className="size-6" /> {t.listen}
+      </Button>
+      {open.message && <Notice>{open.message}</Notice>}
+    </>
+  );
+}

@@ -28,8 +28,49 @@ final readonly class CourseLookup implements CourseDirectory
 
     public function activitiesWith(string $questionId): array
     {
-        return array_values(DB::table('resource_questions as q')->join('course_resources as r', 'r.id', '=', 'q.resource_id')->join('courses as c', 'c.id', '=', 'r.course_id')
-            ->where('q.question_id', $questionId)->orderBy('c.title')->orderBy('r.title')->get(['r.title', 'c.title as course'])
-            ->map(fn (object $r): string => "«{$r->title}» de «{$r->course}»")->all());
+        $rows = DB::table('resource_questions as q')->join('course_items as i', 'i.id', '=', 'q.resource_id')->where('q.question_id', $questionId)->select(['i.title', 'i.course_id'])
+            ->union(DB::table('assessment_items as q')->join('course_items as i', 'i.id', '=', 'q.assessment_id')->where('q.question_id', $questionId)->select(['i.title', 'i.course_id']));
+
+        return array_values(DB::query()->fromSub($rows, 'r')->join('courses as c', 'c.id', '=', 'r.course_id')->orderBy('c.title')->orderBy('r.title')
+            ->get(['r.title', 'c.title as course'])->map(fn (object $r): string => "«{$r->title}» de «{$r->course}»")->all());
+    }
+
+    public function taught(): array
+    {
+        /** @var array<string, string> */
+        return DB::table('course_teachers as t')->join('courses as c', 'c.id', '=', 't.course_id')->where('t.user_id', $this->access->person()->id())
+            ->orderBy('c.title')->pluck('c.title', 'c.id')->all();
+    }
+
+    public function attended(string $studentId): array
+    {
+        /** @var array<string, string> */
+        return DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
+            ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->selectRaw("c.id, v.snapshot->'course'->>'title' as title")->orderBy('title')->pluck('title', 'id')->all();
+    }
+
+    public function items(array $itemIds): array
+    {
+        return DB::table('course_items')->whereIn('id', $itemIds)->get(['id', 'type', 'title'])
+            ->mapWithKeys(fn (object $i): array => [$i->id => ['type' => $i->type, 'title' => $i->title]])->all();
+    }
+
+    public function published(string $courseId): ?array
+    {
+        $snapshot = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->where('c.id', $courseId)->value('v.snapshot');
+
+        return $snapshot === null ? null : LearnerCourse::decode($snapshot);
+    }
+
+    public function students(string $courseId): array
+    {
+        /** @var list<string> */
+        return DB::table('enrollments')->where('course_id', $courseId)->where('status', 'ACTIVE')->pluck('student_id')->all();
+    }
+
+    public function touch(string $courseId): void
+    {
+        // La hora de la base, con microsegundos: se compara con la de la publicación
+        DB::table('courses')->where('id', $courseId)->update(['draft_changed_at' => DB::raw('clock_timestamp()')]);
     }
 }

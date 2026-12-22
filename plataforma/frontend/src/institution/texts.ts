@@ -73,6 +73,8 @@ export const texts = {
     teacherCount: ['docente', 'docentes'],
     appearance: 'Apariencia',
     appearanceDetail: 'El color de la institución en toda la plataforma.',
+    scale: 'Escala de notas',
+    scaleDetail: 'Sobre 20, sobre 10 o con letras, y con cuánto se aprueba.',
   } as const,
   appearance: {
     title: 'Apariencia',

@@ -1,0 +1,304 @@
+import { fromLocal, toLocal } from '../dates';
+import { numberOrEmpty, removeAt, replaceAt } from '../questions/kinds/define';
+import { Rows } from '../questions/kinds/rows';
+import { QuestionPicker } from '../questions/QuestionPicker';
+import { Check } from '../ui/Check';
+import { Field } from '../ui/Field';
+import { Select } from '../ui/Select';
+import { TextArea } from '../ui/TextArea';
+import type { QuizSettings, TaskSettings, WorkType } from './api';
+import { texts } from './texts';
+
+const q = texts.quizForm;
+const t = texts.taskForm;
+
+export const emptyQuiz: QuizSettings = {
+  weight: 10,
+  questions: [],
+  minutes: '',
+  attempts: 1,
+  policy: 'BEST',
+  shuffle: true,
+  answers: 'END',
+};
+export const emptyTask: TaskSettings = {
+  weight: 10,
+  text: '',
+  due_at: null,
+  late: 'NO',
+  penalty: 10,
+  allow_text: false,
+  allow_file: true,
+  types: ['PDF', 'IMAGE', 'WORD'],
+  max_files: 3,
+  max_mb: 10,
+  criteria: [],
+};
+
+interface Props<T> {
+  value: T;
+  onChange: (next: T) => void;
+  errors: Record<string, string>;
+}
+
+function Weight({
+  value,
+  onChange,
+  error,
+}: {
+  value: number | '';
+  onChange: (n: number | '') => void;
+  error: string | undefined;
+}) {
+  return (
+    <Field
+      label={q.weight}
+      hint={q.weightHint}
+      type="number"
+      min={0}
+      max={1000}
+      step="any"
+      value={value}
+      onChange={(e) => onChange(numberOrEmpty(e.target.value))}
+      error={error}
+    />
+  );
+}
+
+export function QuizFields({
+  courseId,
+  value,
+  onChange,
+  errors,
+}: Props<QuizSettings> & { courseId: string }) {
+  const total = value.questions.reduce((sum, x) => sum + Number(x.points), 0);
+  return (
+    <>
+      <QuestionPicker
+        courseId={courseId}
+        label={q.questions}
+        games={false}
+        max={100}
+        picked={value.questions}
+        onChange={(next) =>
+          onChange({
+            ...value,
+            questions: next.map((p) => ({
+              ...p,
+              points: value.questions.find((x) => x.id === p.id)?.points ?? 1,
+            })),
+          })
+        }
+        error={errors['graded.questions']}
+      />
+      <p className="text-muted">{q.noGames}</p>
+      {value.questions.length > 0 && (
+        <fieldset className="grid gap-3">
+          <legend className="mb-2 font-semibold">{q.points}</legend>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {value.questions.map((x, i) => (
+              <Field
+                key={x.id}
+                label={q.pointsOf(i + 1)}
+                type="number"
+                min={0.25}
+                max={100}
+                step="any"
+                value={x.points}
+                onChange={(e) =>
+                  onChange({
+                    ...value,
+                    questions: replaceAt(value.questions, i, {
+                      ...x,
+                      points: numberOrEmpty(e.target.value),
+                    }),
+                  })
+                }
+                error={errors[`graded.questions.${String(i)}.points`]}
+              />
+            ))}
+          </div>
+          <p className="text-muted">{q.total(Math.round(total * 100) / 100)}</p>
+        </fieldset>
+      )}
+      <Field
+        label={q.minutes}
+        hint={q.minutesHint}
+        type="number"
+        min={1}
+        max={600}
+        value={value.minutes ?? ''}
+        onChange={(e) => onChange({ ...value, minutes: numberOrEmpty(e.target.value) })}
+        error={errors['graded.minutes']}
+      />
+      <Field
+        label={q.attempts}
+        type="number"
+        min={1}
+        max={10}
+        value={value.attempts}
+        onChange={(e) => onChange({ ...value, attempts: numberOrEmpty(e.target.value) })}
+        error={errors['graded.attempts']}
+      />
+      {Number(value.attempts) > 1 && (
+        <Select
+          label={q.policy}
+          options={q.policies}
+          value={value.policy}
+          onChange={(e) => onChange({ ...value, policy: e.target.value as QuizSettings['policy'] })}
+        />
+      )}
+      <Check
+        checked={value.shuffle}
+        onChange={(e) => onChange({ ...value, shuffle: e.target.checked })}
+      >
+        {q.shuffle}
+      </Check>
+      <Select
+        label={q.answers}
+        options={q.answersAre}
+        value={value.answers}
+        onChange={(e) => onChange({ ...value, answers: e.target.value as QuizSettings['answers'] })}
+        error={errors['graded.answers']}
+      />
+      <Weight
+        value={value.weight}
+        onChange={(weight) => onChange({ ...value, weight })}
+        error={errors['graded.weight']}
+      />
+    </>
+  );
+}
+
+export function TaskFields({ value, onChange, errors }: Props<TaskSettings>) {
+  return (
+    <>
+      <TextArea
+        label={t.text}
+        rows={6}
+        maxLength={20000}
+        value={value.text}
+        onChange={(e) => onChange({ ...value, text: e.target.value })}
+        error={errors['graded.text']}
+      />
+      <Field
+        label={t.due}
+        type="datetime-local"
+        value={toLocal(value.due_at)}
+        onChange={(e) => onChange({ ...value, due_at: fromLocal(e.target.value) })}
+        error={errors['graded.due_at']}
+      />
+      {value.due_at !== null && (
+        <Select
+          label={t.late}
+          options={t.lates}
+          value={value.late}
+          onChange={(e) => onChange({ ...value, late: e.target.value as TaskSettings['late'] })}
+        />
+      )}
+      {value.due_at !== null && value.late === 'PENALTY' && (
+        <Field
+          label={t.penalty}
+          hint={t.penaltyHint}
+          type="number"
+          min={1}
+          max={100}
+          value={value.penalty}
+          onChange={(e) => onChange({ ...value, penalty: numberOrEmpty(e.target.value) })}
+          error={errors['graded.penalty']}
+        />
+      )}
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 font-semibold">{t.how}</legend>
+        <Check
+          checked={value.allow_file}
+          onChange={(e) => onChange({ ...value, allow_file: e.target.checked })}
+          error={errors['graded.allow_file']}
+        >
+          {t.allowFile}
+        </Check>
+        <Check
+          checked={value.allow_text}
+          onChange={(e) => onChange({ ...value, allow_text: e.target.checked })}
+        >
+          {t.allowText}
+        </Check>
+      </fieldset>
+      {value.allow_file && (
+        <>
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 font-semibold">{t.types}</legend>
+            <div className="grid sm:grid-cols-2">
+              {(Object.keys(texts.workTypes) as WorkType[]).map((type) => (
+                <Check
+                  key={type}
+                  checked={value.types.includes(type)}
+                  onChange={(e) =>
+                    onChange({
+                      ...value,
+                      types: e.target.checked
+                        ? [...value.types, type]
+                        : value.types.filter((x) => x !== type),
+                    })
+                  }
+                >
+                  {texts.workTypes[type]}
+                </Check>
+              ))}
+            </div>
+            {errors['graded.types'] && (
+              <p className="text-bad font-semibold">{errors['graded.types']}</p>
+            )}
+          </fieldset>
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <Field
+              label={t.maxFiles}
+              type="number"
+              min={1}
+              max={20}
+              value={value.max_files}
+              onChange={(e) => onChange({ ...value, max_files: numberOrEmpty(e.target.value) })}
+              error={errors['graded.max_files']}
+            />
+            <Field
+              label={t.maxMb}
+              type="number"
+              min={1}
+              max={25}
+              value={value.max_mb}
+              onChange={(e) => onChange({ ...value, max_mb: numberOrEmpty(e.target.value) })}
+              error={errors['graded.max_mb']}
+            />
+          </div>
+        </>
+      )}
+      <Rows
+        label={t.criteria}
+        hint={t.criteriaHint}
+        error={errors['graded.criteria']}
+        count={value.criteria.length}
+        min={0}
+        max={10}
+        add={t.addCriterion}
+        onAdd={() => onChange({ ...value, criteria: [...value.criteria, ''] })}
+        onRemove={(i) => onChange({ ...value, criteria: removeAt(value.criteria, i) })}
+      >
+        {(i) => (
+          <Field
+            label={t.criterion(i + 1)}
+            maxLength={200}
+            value={value.criteria[i] ?? ''}
+            onChange={(e) =>
+              onChange({ ...value, criteria: replaceAt(value.criteria, i, e.target.value) })
+            }
+          />
+        )}
+      </Rows>
+      <Weight
+        value={value.weight}
+        onChange={(weight) => onChange({ ...value, weight })}
+        error={errors['graded.weight']}
+      />
+    </>
+  );
+}

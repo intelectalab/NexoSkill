@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Courses\Application\Contracts\CourseItems;
+use App\Modules\Courses\Application\Contracts\CourseProgress;
 use App\Modules\Courses\Domain\Completion;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
-use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
@@ -20,9 +21,9 @@ use Illuminate\Validation\ValidationException;
  * El curso como lo ve el alumno: la versión publicada, sin lo oculto, con lo que aún no se abre
  * cerrado y sin su contenido. Las condiciones se comprueban aquí, al entregar, no solo al listar.
  */
-final readonly class LearnerCourse
+final readonly class LearnerCourse implements CourseItems
 {
-    public function __construct(private TenantContext $context, private FileCatalog $files, private ActivityRunner $runner) {}
+    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner) {}
 
     /** @return array<int, array<string, mixed>> */
     public function list(string $studentId): array
@@ -43,7 +44,7 @@ final readonly class LearnerCourse
     /** @return array<string, mixed> */
     public function show(string $studentId, string $courseId): array
     {
-        [$enrollmentId, $snapshot] = $this->open($studentId, $courseId);
+        [$enrollmentId, $snapshot] = $this->enrolled($studentId, $courseId);
         $done = $this->completed($enrollmentId);
         $titles = self::titles($snapshot);
 
@@ -79,12 +80,16 @@ final readonly class LearnerCourse
         [$enrollmentId, $snapshot, $item] = $this->available($studentId, $courseId, $itemId);
 
         if ($item['completion'] === Completion::View->value && ItemType::from($item['type'])->counts()) {
-            $this->complete($enrollmentId, $courseId, $studentId, $itemId);
+            $this->progress->complete($studentId, $courseId, $itemId);
         }
 
         $content = $item['content'];
         if ($item['type'] === ItemType::Activity->value) {
             $content = ['activity' => $this->runner->open($studentId, $courseId, $itemId, $content['question_ids'])];
+        }
+        if (ItemType::from($item['type'])->isGraded()) {
+            // Tienen su propia pantalla, que entrega solo lo que toca en cada momento
+            $content = [];
         }
         $link = fn (array $file): array => [...$file, 'url' => $this->files->temporaryLink($file['id'], $studentId)];
         if (isset($content['file'])) {
@@ -112,11 +117,11 @@ final readonly class LearnerCourse
      */
     public function answer(string $studentId, string $courseId, string $itemId, string $questionItemId, string $key, array $response): array
     {
-        [$enrollmentId] = $this->solvable($studentId, $courseId, $itemId);
+        $this->solvable($studentId, $courseId, $itemId);
         $outcome = $this->runner->answer($studentId, $itemId, $questionItemId, $key, $response);
 
         if ($outcome['finished']) {
-            $this->complete($enrollmentId, $courseId, $studentId, $itemId);
+            $this->progress->complete($studentId, $courseId, $itemId);
         }
 
         return $outcome;
@@ -130,11 +135,11 @@ final readonly class LearnerCourse
      */
     public function move(string $studentId, string $courseId, string $itemId, string $questionItemId, int $turn, array $move): array
     {
-        [$enrollmentId] = $this->solvable($studentId, $courseId, $itemId);
+        $this->solvable($studentId, $courseId, $itemId);
         $outcome = $this->runner->move($studentId, $itemId, $questionItemId, $turn, $move);
 
         if ($outcome['finished']) {
-            $this->complete($enrollmentId, $courseId, $studentId, $itemId);
+            $this->progress->complete($studentId, $courseId, $itemId);
         }
 
         return $outcome;
@@ -151,14 +156,23 @@ final readonly class LearnerCourse
     /** Para lo que se completa cuando el alumno lo marca. */
     public function markDone(string $studentId, string $courseId, string $itemId): void
     {
-        [$enrollmentId, , $item] = $this->available($studentId, $courseId, $itemId);
+        [, , $item] = $this->available($studentId, $courseId, $itemId);
 
         $type = ItemType::from($item['type']);
         if (! $type->counts() || $type->isSolved()) {
             throw ValidationException::withMessages(['item' => 'Este elemento no se marca.']);
         }
 
-        $this->complete($enrollmentId, $courseId, $studentId, $itemId);
+        $this->progress->complete($studentId, $courseId, $itemId);
+    }
+
+    public function open(string $studentId, string $courseId, string $itemId, string $type): array
+    {
+        [$enrollmentId, , $item] = $this->available($studentId, $courseId, $itemId, evenIfClosed: true);
+        abort_if($item['type'] !== $type, 404);
+
+        return ['enrollment_id' => $enrollmentId, 'title' => $item['title'], 'closes_at' => $item['closes_at'], 'content' => $item['content'],
+            'closed' => $item['closes_at'] !== null && Carbon::now()->gte(Carbon::parse($item['closes_at']))];
     }
 
     /**
@@ -182,9 +196,9 @@ final readonly class LearnerCourse
     /**
      * @return array{string, array<string, mixed>, array<string, mixed>} matrícula, foto y elemento
      */
-    private function available(string $studentId, string $courseId, string $itemId): array
+    private function available(string $studentId, string $courseId, string $itemId, bool $evenIfClosed = false): array
     {
-        [$enrollmentId, $snapshot] = $this->open($studentId, $courseId);
+        [$enrollmentId, $snapshot] = $this->enrolled($studentId, $courseId);
         $item = null;
         foreach ($snapshot['sections'] as $section) {
             foreach ($section['items'] as $candidate) {
@@ -196,13 +210,13 @@ final readonly class LearnerCourse
         abort_if($item === null, 404);
 
         $lock = self::lock($snapshot, $item, $this->completed($enrollmentId), self::titles($snapshot));
-        abort_if($lock !== null, 423, 'Este elemento todavía no se abre.');
+        abort_if($lock !== null && ! ($evenIfClosed && $lock['reason'] === 'CLOSED'), 423, 'Este elemento todavía no se abre.');
 
         return [$enrollmentId, $snapshot, $item];
     }
 
     /** @return array{string, array<string, mixed>} */
-    private function open(string $studentId, string $courseId): array
+    private function enrolled(string $studentId, string $courseId): array
     {
         $row = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')
             ->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
@@ -211,14 +225,6 @@ final readonly class LearnerCourse
         abort_if($row === null, 404);
 
         return [$row->id, self::decode($row->snapshot)];
-    }
-
-    private function complete(string $enrollmentId, string $courseId, string $studentId, string $itemId): void
-    {
-        // Lo escribe el servidor: el alumno no puede marcarse avance escribiendo en la base
-        $this->context->elevate(fn () => DB::table('enrollment_progress')->insertOrIgnore([
-            'tenant_id' => $this->context->tenantId(), 'enrollment_id' => $enrollmentId, 'course_id' => $courseId, 'user_id' => $studentId, 'item_id' => $itemId,
-        ]));
     }
 
     /** @return array<string, true> */

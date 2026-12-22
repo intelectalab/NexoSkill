@@ -32,6 +32,19 @@ final readonly class StoreImage implements ImageStore
         return ['id' => $this->store($image, self::PICTURE, 'private'), 'ratio' => max(0.001, round(imagesx($image) / imagesy($image), 3))];
     }
 
+    /**
+     * La foto de una tarea, con tamaño para leer la letra a mano.
+     *
+     * @return array{id: string, name: string, size: int, mime: string, status: string}
+     */
+    public function storePhoto(UploadedFile $upload, string $purpose): array
+    {
+        $name = Str::limit(trim((string) preg_replace('/[\x00-\x1F\x7F\/\\\\]+/u', ' ', pathinfo($upload->getClientOriginalName(), PATHINFO_FILENAME))), 190, '') ?: 'foto';
+        $id = $this->store(self::shrink($upload, 2400, 'file'), $purpose, 'private', "$name.webp");
+
+        return ['id' => $id, 'name' => "$name.webp", 'size' => (int) $this->context->elevate(fn () => DB::table('files')->where('id', $id)->value('size_bytes')), 'mime' => 'image/webp', 'status' => 'CLEAN'];
+    }
+
     public function deletePicture(string $fileId): void
     {
         $this->context->elevate(function () use ($fileId): void {
@@ -43,7 +56,7 @@ final readonly class StoreImage implements ImageStore
         });
     }
 
-    private function store(GdImage $image, string $purpose, string $visibility): string
+    private function store(GdImage $image, string $purpose, string $visibility, ?string $name = null): string
     {
         ob_start();
         imagewebp($image, null, 85);
@@ -58,7 +71,7 @@ final readonly class StoreImage implements ImageStore
         // Lo escribió el propio servidor al rehacer la imagen: no hay nada que revisar.
         $this->context->elevate(fn () => DB::table('files')->insert([
             'id' => $id, 'tenant_id' => $tenant, 'purpose' => $purpose, 'visibility' => $visibility, 'disk' => $disk, 'path' => $path,
-            'original_name' => "$purpose.webp", 'mime_type' => 'image/webp', 'size_bytes' => strlen($webp), 'checksum' => hash('sha256', $webp),
+            'original_name' => $name ?? "$purpose.webp", 'mime_type' => 'image/webp', 'size_bytes' => strlen($webp), 'checksum' => hash('sha256', $webp),
             'scan_status' => 'CLEAN', 'uploaded_by' => $this->context->userId(),
         ]));
 
@@ -83,6 +96,9 @@ final readonly class StoreImage implements ImageStore
         imagesavealpha($out, true);
         imagecopyresampled($out, $image, 0, 0, 0, 0, imagesx($out), imagesy($out), $width, $height);
 
-        return $out;
+        // El celular guarda la foto echada y anota cómo girarla. Al rehacerla se pierde esa nota: se gira de verdad
+        $turn = $mime === 'image/jpeg' ? [3 => 180, 6 => -90, 8 => 90][(@exif_read_data($upload->getPathname()) ?: [])['Orientation'] ?? 1] ?? 0 : 0;
+
+        return $turn === 0 ? $out : (imagerotate($out, $turn, 0) ?: $out);
     }
 }

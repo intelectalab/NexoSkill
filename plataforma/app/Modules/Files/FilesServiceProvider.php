@@ -7,8 +7,10 @@ namespace App\Modules\Files;
 use App\Modules\Files\Application\Contracts\AudioStore;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Files\Application\Contracts\ImageStore;
+use App\Modules\Files\Application\Contracts\WorkStore;
 use App\Modules\Files\Application\StoreAudio;
 use App\Modules\Files\Application\StoreImage;
+use App\Modules\Files\Application\StoreWork;
 use App\Modules\Files\Http\FileController;
 use App\Modules\Files\Infrastructure\ClamAv;
 use App\Modules\Files\Infrastructure\FileQueries;
@@ -23,6 +25,7 @@ final class FilesServiceProvider extends ServiceProvider
         $this->app->bind(FileCatalog::class, FileQueries::class);
         $this->app->bind(AudioStore::class, StoreAudio::class);
         $this->app->bind(ImageStore::class, StoreImage::class);
+        $this->app->bind(WorkStore::class, StoreWork::class);
         $this->app->bind(VirusScanner::class, fn (): ClamAv => new ClamAv(config()->string('services.clamav.host'), config()->integer('services.clamav.port')));
     }
 

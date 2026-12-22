@@ -101,7 +101,7 @@ it('un alumno ve lo suyo y no lo de su compañero', function (): void {
 it('un alumno no lee claves, contraseñas, preguntas del examen ni revisiones sin publicar', function (): void {
     enter($this->a, 'ana');
 
-    foreach (['questions', 'question_versions', 'resource_questions', 'course_bank_questions', 'question_version_secrets', 'game_states', 'user_credentials', 'auth_tokens', 'assessment_items', 'manual_reviews', 'audit_events', 'outbox_events', 'gradebook_overrides', 'roles'] as $table) {
+    foreach (['questions', 'question_versions', 'resource_questions', 'course_bank_questions', 'question_version_secrets', 'game_states', 'user_credentials', 'auth_tokens', 'assessments', 'assessment_items', 'tasks', 'grade_groups', 'manual_reviews', 'audit_events', 'outbox_events', 'gradebook_overrides', 'grade_overrides', 'roles'] as $table) {
         expect(DB::table($table)->count())->toBe(0, $table);
     }
 });
@@ -228,7 +228,7 @@ it('toda institución nace con sus tres roles, y nadie tiene dos', function (): 
 
 it('el alumno no lee el borrador de un curso: solo su versión publicada, y solo si está matriculado', function (): void {
     enter($this->a, 'ana');
-    foreach (['course_sections', 'course_resources', 'course_activities', 'book_pages', 'resource_files', 'course_item_rules'] as $table) {
+    foreach (['course_sections', 'course_resources', 'course_activities', 'book_pages', 'resource_files', 'course_item_rules', 'course_items'] as $table) {
         expect(DB::table($table)->count())->toBe(0, $table);
     }
     expect(DB::table('course_versions')->count())->toBe(1)->and(DB::table('enrollment_progress')->count())->toBe(1);

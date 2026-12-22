@@ -3,11 +3,13 @@ import {
   ArrowLeft,
   ArrowUp,
   BookOpen,
+  ClipboardList,
   EyeOff,
   FileText,
   Folder,
   Headphones,
   Link2,
+  ListChecks,
   Lock,
   Pencil,
   Plus,
@@ -26,6 +28,8 @@ import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
+import { GradeBook } from '../grades/GradeBook';
+import { Weights } from '../grades/Weights';
 import { BankView } from '../questions/BankView';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
 import { ItemForm } from './ItemForm';
@@ -44,6 +48,8 @@ export const icons: Record<ItemType, LucideIcon> = {
   FOLDER: Folder,
   BOOK: BookOpen,
   ACTIVITY: Puzzle,
+  QUIZ: ListChecks,
+  TASK: ClipboardList,
 };
 
 type Open =
@@ -312,6 +318,10 @@ export function CourseEditor({ id }: { id: string }) {
         </div>
       )}
 
+      {tab === 'weights' && (
+        <Weights courseId={course.id} onSaved={() => change(courses.get(course.id))} />
+      )}
+      {tab === 'grades' && <GradeBook courseId={course.id} />}
       {tab === 'bank' && <BankView courseId={course.id} />}
       {tab === 'people' && <Participants courseId={course.id} />}
       {tab === 'settings' && <Settings course={course} onSaved={setCourse} />}

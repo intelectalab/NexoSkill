@@ -34,7 +34,7 @@ final readonly class ContentController
     public function deleteSection(string $section): JsonResponse
     {
         $course = $this->courseOf('course_sections', $section);
-        $this->draft->deleteSection($section);
+        DB::transaction(fn () => $this->draft->deleteSection($section));
 
         return $this->respond($course);
     }
@@ -42,7 +42,7 @@ final readonly class ContentController
     public function moveSection(Request $request, string $section): JsonResponse
     {
         $course = $this->courseOf('course_sections', $section);
-        DB::transaction(fn () => $this->draft->move('course_sections', $section, self::direction($request)));
+        DB::transaction(fn () => $this->draft->moveSection($section, self::direction($request)));
 
         return $this->respond($course);
     }
@@ -57,7 +57,7 @@ final readonly class ContentController
 
     public function updateItem(Request $request, string $item): JsonResponse
     {
-        $course = $this->courseOf('course_resources', $item);
+        $course = $this->courseOf('course_items', $item);
         DB::transaction(fn () => $this->draft->saveItem($course, $item, $request->all()));
 
         return $this->respond($course);
@@ -65,16 +65,16 @@ final readonly class ContentController
 
     public function deleteItem(string $item): JsonResponse
     {
-        $course = $this->courseOf('course_resources', $item);
-        $this->draft->deleteItem($item);
+        $course = $this->courseOf('course_items', $item);
+        DB::transaction(fn () => $this->draft->deleteItem($item));
 
         return $this->respond($course);
     }
 
     public function moveItem(Request $request, string $item): JsonResponse
     {
-        $course = $this->courseOf('course_resources', $item);
-        DB::transaction(fn () => $this->draft->move('course_resources', $item, self::direction($request)));
+        $course = $this->courseOf('course_items', $item);
+        DB::transaction(fn () => $this->draft->moveItem($item, self::direction($request)));
 
         return $this->respond($course);
     }

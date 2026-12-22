@@ -135,6 +135,7 @@ export function Activity({
               prompt={question.prompt}
               response={question.response}
               result={question.result}
+              review={question.review}
               board={question.board}
               onMove={(turn, next) => move(question.id, turn, next)}
               onCheck={(response) => check(question.id, response)}

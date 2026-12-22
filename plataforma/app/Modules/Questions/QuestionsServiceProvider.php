@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions;
 
+use App\Modules\Questions\Application\CloseQuizzes;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
+use App\Modules\Questions\Application\Contracts\QuizResults;
 use App\Modules\Questions\Application\QuestionList;
+use App\Modules\Questions\Application\ReadQuizResults;
 use App\Modules\Questions\Application\RunActivity;
 use App\Modules\Questions\Http\AudioController;
 use App\Modules\Questions\Http\BankController;
 use App\Modules\Questions\Http\ImageController;
 use App\Modules\Questions\Http\QuestionController;
+use App\Modules\Questions\Http\QuizController;
+use App\Modules\Questions\Http\ReviewController;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -22,10 +28,33 @@ final class QuestionsServiceProvider extends ServiceProvider
     {
         $this->app->bind(QuestionCatalog::class, QuestionList::class);
         $this->app->bind(ActivityRunner::class, RunActivity::class);
+        $this->app->bind(QuizResults::class, ReadQuizResults::class);
     }
 
     public function boot(): void
     {
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $schedule->job(new CloseQuizzes)->everyFifteenSeconds();
+        });
+
+        Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT'])->group(function (): void {
+            Route::prefix('learn/courses/{course}/quizzes/{item}')->whereUuid(['course', 'item'])->group(function (): void {
+                Route::get('/', [QuizController::class, 'show']);
+                Route::post('attempts', [QuizController::class, 'start']);
+                Route::get('attempts/{attempt}', [QuizController::class, 'attempt'])->whereUuid('attempt');
+            });
+            Route::prefix('quiz-attempts/{attempt}')->whereUuid('attempt')->group(function (): void {
+                Route::put('questions/{question}', [QuizController::class, 'save'])->whereUuid('question');
+                Route::post('questions/{question}/recording', [QuizController::class, 'record'])->whereUuid('question')->middleware('throttle:uploads');
+                Route::post('finish', [QuizController::class, 'finish']);
+            });
+        });
+
+        Route::prefix('api/v1/answer-reviews/{attempt}')->whereUuid('attempt')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
+            Route::get('/', [ReviewController::class, 'show']);
+            Route::post('/', [ReviewController::class, 'grade']);
+        });
+
         Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT,TEACHER'])->get('recordings/{file}', [AudioController::class, 'recording'])->whereUuid('file');
 
         Route::prefix('api/v1')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {

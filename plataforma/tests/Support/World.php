@@ -73,6 +73,7 @@ final class World
         $this->add('wall_posts', null, [...$inCourse, 'activity_id' => $this->id['muro'], 'author_id' => $this->id['ana'], 'body' => 'Hola']);
         $this->add('choice_options', 'opcion', [...$inCourse, 'activity_id' => $this->id['eleccion'], 'position' => 1, 'label' => 'Sí', 'capacity' => 1]);
         $this->add('class_sessions', null, ['edition_id' => $this->id['seccion'], 'host_user_id' => $this->id['docente'], 'title' => 'Repaso', 'starts_at' => now(), 'duration_minutes' => 60, 'provider' => 'MEET', 'join_url' => 'https://meet.google.com/x']);
+        $this->add('grade_groups', null, [...$inCourse, 'name' => 'Prácticas', 'weight' => 40]);
         $this->add('gradebook_overrides', null, [...$inCourse, 'activity_id' => $this->id['tarea'], 'student_id' => $this->id['ana'], 'percent' => 80, 'reason' => 'x', 'created_by' => $this->id['docente']]);
 
         // Banco con una pregunta publicada y un intento de cada alumno
@@ -92,6 +93,7 @@ final class World
         foreach (['ana', 'beto'] as $student) {
             $user = ['user_id' => $this->id[$student]];
             $this->add('submissions', "intento_$student", [...$user, 'mode' => 'EXAM', 'assessment_id' => $this->id['examen'], 'status' => 'FINISHED', 'finished_at' => now(), 'grade_percent' => 70]);
+            $this->add('grade_overrides', null, ['submission_id' => $this->id["intento_$student"], 'previous_percent' => 60, 'new_percent' => 70, 'reason' => 'x', 'created_by' => $this->id['docente']]);
             $this->add('submission_items', "item_$student", [...$user, 'submission_id' => $this->id["intento_$student"], 'position' => 1, 'question_version_id' => $this->id['version'], 'max_points' => 1]);
             $this->add('submission_answers', null, [...$user, 'submission_item_id' => $this->id["item_$student"], 'attempt_number' => 1, 'response_json' => '{}', 'is_correct' => true, 'points_obtained' => 1, 'idempotency_key' => (string) Str::uuid(), 'request_hash' => 'x', 'response_body' => '{}']);
             $this->add('game_states', null, ['submission_item_id' => $this->id["item_$student"], 'state_json' => '{}']);

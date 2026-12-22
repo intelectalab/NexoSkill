@@ -8,12 +8,14 @@ export function Confirm({
   title,
   detail,
   action,
+  cancel = 'Cancelar',
   onConfirm,
   onClose,
 }: {
   title: string;
   detail: string;
   action: string;
+  cancel?: string;
   onConfirm: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -33,7 +35,7 @@ export function Confirm({
             {action}
           </Button>
           <Button look="plain" onClick={onClose}>
-            Cancelar
+            {cancel}
           </Button>
         </div>
       </div>

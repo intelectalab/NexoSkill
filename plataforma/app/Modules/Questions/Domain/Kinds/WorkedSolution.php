@@ -9,10 +9,11 @@ use App\Modules\Questions\Domain\Calculated;
 use App\Modules\Questions\Domain\Explains;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
+use App\Modules\Questions\Domain\Salvages;
 use Random\Randomizer;
 
 /** El desarrollo lo califica el docente con sus criterios. El resultado final, si lo pide, se comprueba solo. */
-final class WorkedSolution implements Calculated, Explains
+final class WorkedSolution implements Calculated, Explains, Salvages
 {
     use Criteria;
     use Formulas;
@@ -90,6 +91,20 @@ final class WorkedSolution implements Calculated, Explains
     public function explain(array $prompt, array $secret, array $response): array
     {
         return isset($response['right']) ? [$response['right'] ? 'Tu resultado final es correcto.' : 'Tu resultado final no es el esperado.'] : [];
+    }
+
+    public function salvage(array $prompt, array $response): array
+    {
+        // El resultado final incompleto o mal escrito queda como una línea más, a la vista del docente
+        $written = is_array($response['lines'] ?? null) ? $response['lines'] : [];
+        $lines = array_values(array_filter([...$written, $response['final'] ?? ''], fn (mixed $l): bool => is_string($l) && trim($l) !== ''));
+        $lines = array_map(fn (string $l): string => mb_substr($l, 0, 300), $lines);
+
+        if (count($lines) > self::MAX_LINES) {
+            $lines = [...array_slice($lines, 0, self::MAX_LINES - 1), mb_substr(implode(' · ', array_slice($lines, self::MAX_LINES - 1)), 0, 300)];
+        }
+
+        return [[...$prompt, 'min_lines' => 0, 'final' => false], ['lines' => $lines === [] ? ['—'] : $lines]];
     }
 
     public function solution(array $secret): array

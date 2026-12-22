@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Assessment\Application\Contracts\GradedItems;
 use App\Modules\Courses\Domain\ItemType;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class PublishCourse
 {
-    public function __construct(private CourseDraft $draft, private TenantContext $context) {}
+    public function __construct(private CourseDraft $draft, private TenantContext $context, private GradedItems $graded) {}
 
     /** @return int el número de la versión */
     public function __invoke(string $courseId): int
@@ -57,6 +58,7 @@ final readonly class PublishCourse
                 'snapshot' => json_encode([
                     'course' => ['title' => $course->title, 'summary' => $course->summary, 'sequential' => $course->sequential],
                     'sections' => $sections,
+                    'grading' => $this->graded->grading($courseId),
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             ]);
 
@@ -107,6 +109,7 @@ final readonly class PublishCourse
                 ItemType::Folder => ['files' => array_map($file, $item['files'])],
                 ItemType::Book => ['pages' => $item['pages']],
                 // Solo cuáles: su contenido lo entrega el motor, sin la respuesta
+                ItemType::Quiz, ItemType::Task => GradedItemSnapshot::of($item['graded'] ?? []),
                 ItemType::Activity => ['question_ids' => array_column($item['questions'], 'id')],
             },
         ];

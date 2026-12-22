@@ -1,7 +1,10 @@
 import { Paperclip, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { fromLocal, toLocal } from '../dates';
 import { type FileInfo, files, scanned } from '../files';
+import type { QuizSettings, TaskSettings } from '../grades/api';
+import { emptyQuiz, emptyTask, QuizFields, TaskFields } from '../grades/ItemFields';
 import { asApiError } from '../http';
 import { QuestionPicker } from '../questions/QuestionPicker';
 import { Button } from '../ui/Button';
@@ -32,15 +35,6 @@ const defaultRule: Rule = {
   closes_at: null,
   after: null,
 };
-
-/** «2027-03-12T08:00:00-05:00» ↔ lo que muestra un campo de fecha y hora del navegador. */
-const toLocal = (iso: string | null) => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-const fromLocal = (value: string) => (value === '' ? null : new Date(value).toISOString());
 
 /** Sube un archivo y espera a que el antivirus lo revise. */
 function Upload({
@@ -140,8 +134,16 @@ export function ItemForm({
     item?.pages.length ? item.pages : [{ title: '', body: '' }],
   );
   const [chosen, setChosen] = useState(item?.questions ?? []);
+  const [quiz, setQuiz] = useState<QuizSettings>(
+    type === 'QUIZ' && item?.graded ? (item.graded as QuizSettings) : emptyQuiz,
+  );
+  const [task, setTask] = useState<TaskSettings>(
+    type === 'TASK' && item?.graded ? (item.graded as TaskSettings) : emptyTask,
+  );
   const [rule, setRule] = useState<Rule>(item?.rule ?? defaultRule);
   const counts = type !== 'LABEL';
+  // Se da por terminado al entregar, no al abrirlo
+  const solved = type === 'ACTIVITY' || type === 'QUIZ' || type === 'TASK';
   const others = course.sections
     .flatMap((s) => s.items)
     .filter((i) => i.id !== item?.id && i.type !== 'LABEL');
@@ -151,6 +153,9 @@ export function ItemForm({
     if (type === 'LABEL' || type === 'TEXT') input.text = text;
     if (type === 'LINK') input.url = url.trim();
     if ((type === 'DOCUMENT' || type === 'AUDIO') && file) input.file_id = file.id;
+    if (type === 'QUIZ')
+      input.graded = { ...quiz, minutes: quiz.minutes === '' ? null : quiz.minutes };
+    if (type === 'TASK') input.graded = task;
     if (type === 'FOLDER') input.file_ids = folder.map((f) => f.id);
     if (type === 'BOOK') input.pages = pages;
     if (type === 'ACTIVITY') input.question_ids = chosen.map((q) => q.id);
@@ -298,6 +303,11 @@ export function ItemForm({
           />
         )}
 
+        {type === 'QUIZ' && (
+          <QuizFields courseId={course.id} value={quiz} onChange={setQuiz} errors={form.fields} />
+        )}
+        {type === 'TASK' && <TaskFields value={task} onChange={setTask} errors={form.fields} />}
+
         <details
           className="border-line rounded-xl border p-4"
           open={item !== null && (!rule.visible || rule.opens_at !== null || rule.after !== null)}
@@ -318,7 +328,7 @@ export function ItemForm({
                 >
                   {t.required}
                 </Check>
-                {type !== 'ACTIVITY' && (
+                {!solved && (
                   <Select
                     label={t.completion}
                     options={t.completions}
@@ -337,13 +347,15 @@ export function ItemForm({
               onChange={(e) => setRule({ ...rule, opens_at: fromLocal(e.target.value) })}
               error={form.fields['rule.opens_at']}
             />
-            <Field
-              label={t.closesAt}
-              type="datetime-local"
-              value={toLocal(rule.closes_at)}
-              onChange={(e) => setRule({ ...rule, closes_at: fromLocal(e.target.value) })}
-              error={form.fields['rule.closes_at']}
-            />
+            {type !== 'TASK' && (
+              <Field
+                label={t.closesAt}
+                type="datetime-local"
+                value={toLocal(rule.closes_at)}
+                onChange={(e) => setRule({ ...rule, closes_at: fromLocal(e.target.value) })}
+                error={form.fields['rule.closes_at']}
+              />
+            )}
             <Select
               label={t.after}
               options={{

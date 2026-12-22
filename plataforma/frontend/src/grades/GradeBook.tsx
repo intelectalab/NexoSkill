@@ -1,0 +1,225 @@
+import { useState } from 'react';
+
+import { when } from '../dates';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { Field } from '../ui/Field';
+import { Notice } from '../ui/Notice';
+import { useLoad } from '../ui/useLoad';
+import { useSubmit } from '../ui/useSubmit';
+import { type Book, type Cell, grading } from './api';
+import { GradeInput } from './GradeInput';
+import { texts } from './texts';
+
+const t = texts.book;
+
+/** Las notas del curso: una fila por alumno. La primera columna se queda quieta al desplazarse. */
+export function GradeBook({ courseId }: { courseId: string }) {
+  const [book, error, setBook] = useLoad((signal) => grading.book(courseId, signal), courseId);
+  const [open, setOpen] = useState<{ student: string; item: string } | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  if (book === null) return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
+  const empty = !book.published
+    ? t.unpublished
+    : book.items.length === 0
+      ? t.noItems
+      : book.students.length === 0
+        ? t.noStudents
+        : null;
+  if (empty) return <p className="text-muted text-lg">{empty}</p>;
+
+  const student = book.students.find((s) => s.id === open?.student);
+  const item = book.items.find((i) => i.id === open?.item);
+  const cell = item && student?.cells[item.id];
+  const head = 'border-line border-b px-3 py-3 align-bottom font-semibold';
+  return (
+    <div className="grid gap-4">
+      <p className="text-muted">
+        {t.detail} {book.scale && t.pass(book.scale.pass)}
+      </p>
+      <p role="status" className={saved ? 'text-ok font-semibold' : 'sr-only'}>
+        {saved && t.saved}
+      </p>
+      <div
+        role="region"
+        aria-label={t.region}
+        tabIndex={0}
+        className="border-line bg-surface overflow-x-auto rounded-2xl border"
+      >
+        <table className="w-full border-separate border-spacing-0 text-left">
+          <thead>
+            <tr>
+              <th scope="col" className={`bg-surface sticky left-0 z-1 min-w-32 ${head}`}>
+                {t.student}
+              </th>
+              <th scope="col" className={head}>
+                {t.final}
+              </th>
+              {book.items.map((i) => (
+                <th key={i.id} scope="col" className={`min-w-32 ${head}`}>
+                  <span className="line-clamp-3 break-words">{i.title}</span>
+                  <span className="text-muted block font-normal">
+                    {i.substitute ? t.substitute : t.share(i.share)}
+                  </span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {book.students.map((s) => (
+              <tr key={s.id}>
+                <th
+                  scope="row"
+                  className="border-line bg-surface sticky left-0 z-1 max-w-40 border-b px-3 py-2 font-semibold break-words sm:max-w-64"
+                >
+                  {s.last_name}, {s.first_name}
+                </th>
+                <td className="border-line border-b px-3 py-2 font-bold tabular-nums">
+                  {s.final === null ? (
+                    '—'
+                  ) : (
+                    <span className={s.final.passes ? 'text-ok' : 'text-bad'}>{s.final.shown}</span>
+                  )}
+                </td>
+                {book.items.map((i) => {
+                  const c = s.cells[i.id];
+                  if (!c) return <td key={i.id} />;
+                  const shown = c.shown ?? t.states[c.state];
+                  const note = s.notes[i.id];
+                  return (
+                    <td key={i.id} className="border-line border-b px-1 py-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSaved(false);
+                          setOpen({ student: s.id, item: i.id });
+                        }}
+                        aria-label={t.cell(
+                          `${s.first_name} ${s.last_name}`,
+                          i.title,
+                          [shown, c.changed && t.changed, note && t[note]]
+                            .filter(Boolean)
+                            .join(', '),
+                        )}
+                        className="hover:bg-soft min-h-11 w-full rounded-lg px-2 py-1 text-left tabular-nums"
+                      >
+                        <span className={note ? 'text-muted line-through' : ''}>{shown}</span>
+                        {(c.changed || note) && (
+                          <span className="text-muted block text-[15px]">
+                            {note ? t[note] : t.changed}
+                          </span>
+                        )}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {student && item && cell && book.scale && (
+        <ChangeGrade
+          courseId={courseId}
+          book={book}
+          student={student}
+          item={item}
+          cell={cell}
+          onSaved={(next) => {
+            setBook(next);
+            setSaved(true);
+            setOpen(null);
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function ChangeGrade({
+  courseId,
+  book,
+  student,
+  item,
+  cell,
+  onSaved,
+  onClose,
+}: {
+  courseId: string;
+  book: Book;
+  student: Book['students'][number];
+  item: Book['items'][number];
+  cell: Cell;
+  onSaved: (next: Book) => void;
+  onClose: () => void;
+}) {
+  const [grade, setGrade] = useState(cell.input);
+  const [reason, setReason] = useState('');
+  const [history] = useLoad(
+    (signal) => grading.history(courseId, student.id, item.id, signal),
+    `${student.id}/${item.id}`,
+  );
+  const change = async (to: string) =>
+    onSaved(await grading.change(courseId, student.id, item.id, { grade: to, reason }));
+  const save = useSubmit(() => change(grade));
+  const undo = useSubmit(() => change(''));
+  const fields = { ...undo.fields, ...save.fields };
+  const message = save.message ?? undo.message;
+  const busy = save.busy || undo.busy;
+
+  return (
+    <Dialog title={`${student.first_name} ${student.last_name} · ${item.title}`} onClose={onClose}>
+      <form onSubmit={save.onSubmit} className="grid gap-5" noValidate>
+        {message && <Notice>{message}</Notice>}
+        {book.scale && (
+          <GradeInput
+            label={t.grade}
+            scale={book.scale}
+            value={grade}
+            onChange={setGrade}
+            error={fields.grade}
+          />
+        )}
+        <Field
+          label={t.reason}
+          hint={t.reasonHint}
+          maxLength={300}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          error={fields.reason}
+        />
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={busy || grade === ''}>
+            {t.change}
+          </Button>
+          {cell.changed && (
+            <Button look="plain" onClick={undo.run} disabled={busy}>
+              {t.original}
+            </Button>
+          )}
+          <Button look="plain" onClick={onClose}>
+            {texts.cancel}
+          </Button>
+        </div>
+        {history !== null && history.length > 0 && (
+          <section className="grid gap-2">
+            <h3 className="font-semibold">{t.history}</h3>
+            <ul className="divide-line divide-y">
+              {history.map((h) => (
+                <li key={h.at} className="py-2">
+                  <p className="font-semibold tabular-nums">{t.from(h.from, h.to)}</p>
+                  <p className="break-words">{h.reason}</p>
+                  <p className="text-muted">
+                    {h.by} · {when(h.at)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </form>
+    </Dialog>
+  );
+}

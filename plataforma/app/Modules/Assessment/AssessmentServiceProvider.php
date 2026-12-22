@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Assessment;
+
+use App\Modules\Assessment\Application\Contracts\GradedItems;
+use App\Modules\Assessment\Application\ItemSettings;
+use App\Modules\Assessment\Http\GradingController;
+use App\Modules\Assessment\Http\LearnerController;
+use App\Modules\Assessment\Http\ScaleController;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ServiceProvider;
+
+/** Tareas, notas y escalas. El cuestionario se rinde en Questions, que tiene las preguntas; aquí se configura y se pesa. */
+final class AssessmentServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(GradedItems::class, ItemSettings::class);
+    }
+
+    public function boot(): void
+    {
+        Route::prefix('api/v1')->middleware('institution')->group(function (): void {
+            Route::middleware('person:STUDENT')->prefix('learn')->group(function (): void {
+                Route::get('grades', [LearnerController::class, 'grades']);
+                Route::get('courses/{course}/grades', [LearnerController::class, 'courseGrades'])->whereUuid('course');
+                Route::prefix('courses/{course}/tasks/{item}')->whereUuid(['course', 'item'])->group(function (): void {
+                    Route::get('/', [LearnerController::class, 'task']);
+                    Route::put('/', [LearnerController::class, 'save']);
+                    Route::post('files', [LearnerController::class, 'upload'])->middleware('throttle:uploads');
+                });
+            });
+
+            Route::middleware('person:TEACHER')->get('to-grade', [GradingController::class, 'queue']);
+
+            Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
+                Route::prefix('task-works/{work}')->whereUuid('work')->group(function (): void {
+                    Route::get('/', [GradingController::class, 'work']);
+                    Route::post('grade', [GradingController::class, 'gradeWork']);
+                    Route::post('return', [GradingController::class, 'returnWork']);
+                });
+                Route::prefix('courses/{course}')->whereUuid('course')->group(function (): void {
+                    Route::get('grades', [GradingController::class, 'book']);
+                    Route::put('grades/{student}/{item}', [GradingController::class, 'change'])->whereUuid(['student', 'item']);
+                    Route::get('grades/{student}/{item}/history', [GradingController::class, 'history'])->whereUuid(['student', 'item']);
+                    Route::get('weights', [GradingController::class, 'weights']);
+                    Route::put('weights', [GradingController::class, 'saveWeights']);
+                    Route::post('weights/preview', [GradingController::class, 'previewWeights']);
+                });
+                Route::get('grade-scales', [ScaleController::class, 'index']);
+            });
+
+            Route::middleware('person:COORDINATOR')->group(function (): void {
+                Route::post('grade-scales', [ScaleController::class, 'store']);
+                Route::post('grade-scales/{scale}/default', [ScaleController::class, 'makeDefault'])->whereUuid('scale');
+                Route::delete('grade-scales/{scale}', [ScaleController::class, 'archive'])->whereUuid('scale');
+                Route::put('institution/substitute', [ScaleController::class, 'substitute']);
+            });
+        });
+    }
+}

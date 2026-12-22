@@ -76,6 +76,14 @@ export type Result =
       explanation: string;
     };
 
+/** Lo que puso el docente en una respuesta abierta. */
+export interface Review {
+  points: number;
+  max: number;
+  comment: string | null;
+  criteria: { id: string; text: string; points: number; met: boolean }[];
+}
+
 export type Prompt = { stem: string } & Record<string, unknown>;
 
 export interface ActivityQuestion {
@@ -84,6 +92,8 @@ export interface ActivityQuestion {
   prompt: Prompt;
   response: unknown;
   result: Result | null;
+  /** La calificación del docente, si ya la puso. */
+  review?: Review | null;
   /** Solo en los juegos. */
   board?: Board;
 }

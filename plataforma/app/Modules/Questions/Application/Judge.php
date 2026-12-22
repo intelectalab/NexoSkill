@@ -10,6 +10,7 @@ use App\Modules\Questions\Domain\FormulaError;
 use App\Modules\Questions\Domain\Game;
 use App\Modules\Questions\Domain\InvalidResponse;
 use App\Modules\Questions\Domain\KindCatalog;
+use App\Modules\Questions\Domain\Salvages;
 use Illuminate\Validation\ValidationException;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
@@ -61,6 +62,58 @@ final readonly class Judge
         }
 
         return $this->verdict($version, $response, $try);
+    }
+
+    /**
+     * ¿Lo que lleva escrito ya cuenta como respuesta? Null si todavía no respondió nada.
+     *
+     * @param  Version  $version
+     * @param  array<array-key, mixed>  $raw
+     * @return array{problem: string|null}|null
+     */
+    public function draft(array $version, array $raw): ?array
+    {
+        try {
+            return KindCatalog::get($version['kind'])->read($version['prompt'], $raw) === null ? null : ['problem' => null];
+        } catch (InvalidResponse $e) {
+            return ['problem' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Corrige lo que quedó escrito al cerrar un cuestionario: aquí ya no se puede pedir que lo complete.
+     *
+     * @param  Version  $version
+     * @param  array<array-key, mixed>  $raw
+     * @return array{response: array<array-key, mixed>, fraction: float|null, closed: bool, result: array<string, mixed>}
+     */
+    public function last(array $version, array $raw): array
+    {
+        try {
+            return $this->check($version, $raw, PHP_INT_MAX);
+        } catch (ValidationException $e) {
+            $kind = KindCatalog::get($version['kind']);
+            if ($kind instanceof Salvages) {
+                [$prompt, $raw] = $kind->salvage($version['prompt'], $raw);
+
+                return $this->check([...$version, 'prompt' => $prompt], $raw, PHP_INT_MAX);
+            }
+
+            return ['response' => $raw, 'fraction' => 0.0, 'closed' => true, 'result' => [
+                'state' => 'WRONG', 'fraction' => 0.0, 'feedback' => [str_replace(' No gastaste el intento.', '', $e->getMessage())], 'solution' => $kind->solution($version['secret']), 'explanation' => $version['explanation'],
+            ]];
+        }
+    }
+
+    /**
+     * La respuesta correcta de una pregunta que quedó en blanco.
+     *
+     * @param  Version  $version
+     * @return array<string, mixed>
+     */
+    public function blank(array $version): array
+    {
+        return ['state' => 'WRONG', 'fraction' => 0.0, 'feedback' => [], 'solution' => KindCatalog::get($version['kind'])->solution($version['secret']), 'explanation' => $version['explanation']];
     }
 
     /**

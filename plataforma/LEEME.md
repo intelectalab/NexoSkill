@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**, y **S09, 10 tipos de matemática y ciencias**: ya están los 40.
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias** (ya están los 40), y **S10, cuestionarios, tareas y notas**.
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -88,7 +88,7 @@ El docente arma un borrador; los alumnos ven la última versión publicada, que 
 - Hay un banco general por institución y uno por curso; se crean solos. Una pregunta del general se usa en un curso sin copiarla.
 - Lo que ve el alumno (`prompt_json`) y la respuesta (`question_version_secrets`) se guardan aparte. El navegador recibe la respuesta recién cuando la pregunta se cierra.
 - Una versión publicada no cambia. Editarla crea otra, y los intentos conservan la suya.
-- Una *Actividad* es un elemento del curso con hasta 20 preguntas. Da dos oportunidades por pregunta, con una pista en medio, y se puede repetir. Todavía no cuenta para la nota: eso llega con S10, igual que calificar las respuestas abiertas.
+- Una *Actividad* es un elemento del curso con hasta 20 preguntas. Da dos oportunidades por pregunta, con una pista en medio, y se puede repetir. Es para practicar: no cuenta para la nota.
 
 Juegos (memoria, tarjetas y contrarreloj):
 - Cada jugada va al servidor, que lleva el tablero en `game_states` y mide el tiempo. El navegador recibe solo lo que ya se destapó. Se juegan una vez por intento.
@@ -96,7 +96,7 @@ Juegos (memoria, tarjetas y contrarreloj):
 
 Audio:
 - El de una pregunta lo sube o graba el docente. Sus ejemplos no traen archivo: los lee la voz del navegador, y para publicar hay que poner un audio propio.
-- La grabación de un alumno la oyen él y los docentes de su curso, nadie más. Cada una sirve para una sola respuesta. La pantalla para oírla y calificarla llega con S10; mientras tanto existe `GET /recordings/{file}`.
+- La grabación de un alumno la oyen él y los docentes de su curso, nadie más. Cada una sirve para una sola respuesta. El docente la oye y la califica en *Por calificar*.
 - Un navegador solo da el micrófono con HTTPS o en `localhost`.
 
 Imágenes de las preguntas:
@@ -118,6 +118,20 @@ Agregar un tipo de pregunta:
 2. En la interfaz, un archivo en `frontend/src/questions/kinds` y su línea en `index.ts`. Los juegos usan `defineGame`.
 3. Sus casos en `tests/Unit/KindsTest.php` y en `questions.test.tsx`.
 
+## Cuestionarios, tareas y notas
+Cuestionario:
+- El tiempo lo cuenta el servidor desde que el alumno empieza. Recargar retoma el mismo intento, con lo guardado y el tiempo que de verdad queda. Si se acaba, se entrega solo: la tarea `CloseQuizzes` corre cada 15 segundos.
+- Cada respuesta se guarda sola y se corrige al entregar. Entregar veinte veces a la vez da un solo resultado. Si el servicio de matemática no responde, el intento queda en revisión y se corrige después: nunca se vuelve cero.
+- Los juegos y los casos por pasos no entran, porque dicen al momento si acertó.
+
+Tarea: texto o archivos de hasta 25 MB, con plazo. Tarde puede no aceptarse, aceptarse o descontar un porcentaje por día empezado. El docente califica o devuelve para corregir.
+
+Notas:
+- Se guardan en porcentaje. Solo `GradingScale` las convierte a la escala, y solo `CourseGrade` calcula el promedio. Si una pantalla necesita una nota, se la pide a ellos.
+- Cambiar una nota a mano exige un motivo. Se inserta en `gradebook_overrides` o `grade_overrides` junto con la anterior; nada se edita ni se borra.
+- El administrador elige la escala de la institución en *Cursos*. Un curso puede usar otra. Pesos y grupos están en la pestaña *Evaluaciones*, y el alumno los ve al publicar.
+- Un cuestionario o una tarea con entregas no se puede quitar del curso.
+
 ## Correos y tareas en segundo plano
 Un correo se anota en `outbox_events` dentro de la misma transacción que lo causa (`Outbox::add`) y sale después. Si falla, se reintenta hasta 8 veces.
 
@@ -137,5 +151,6 @@ docker compose restart horizon programador
 - `app/Modules/Identity`: ingreso, contraseñas, personas y carga por lista.
 - `app/Modules/Files`: subida, antivirus y descarga de archivos.
 - `app/Modules/Courses`: cursos, publicación, avance, matrículas y secciones de alumnos.
-- `app/Modules/Questions`: bancos, tipos de pregunta, corrección e intentos.
+- `app/Modules/Questions`: bancos, tipos de pregunta, corrección, intentos y cuestionarios.
+- `app/Modules/Assessment`: tareas, notas, pesos y escalas.
 - `docker/` y `compose.yaml`: el entorno de desarrollo. El de producción se hace en S14.

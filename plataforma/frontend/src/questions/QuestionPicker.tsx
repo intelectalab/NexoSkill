@@ -26,6 +26,8 @@ export function QuestionPicker({
   onChange,
   error,
   max = 20,
+  label = t.label,
+  games = true,
 }: {
   /** Null: solo del banco general. */
   courseId: string | null;
@@ -33,6 +35,9 @@ export function QuestionPicker({
   onChange: (next: Picked[]) => void;
   error?: string | undefined;
   max?: number;
+  label?: string;
+  /** Un cuestionario no los admite: dicen al momento si acertó. */
+  games?: boolean;
 }) {
   const [source, setSource] = useState<keyof typeof t.sources>(
     courseId === null ? 'general' : 'course',
@@ -70,11 +75,14 @@ export function QuestionPicker({
 
   const icon =
     'hover:bg-surface grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-30';
-  const free = found?.filter((q) => !picked.some((p) => p.id === q.id)) ?? [];
+  const free =
+    found?.filter(
+      (q) => !picked.some((p) => p.id === q.id) && (games || kinds[q.kind]?.Play === undefined),
+    ) ?? [];
 
   return (
     <fieldset className="grid gap-4">
-      <legend className="mb-2 font-semibold">{t.label}</legend>
+      <legend className="mb-2 font-semibold">{label}</legend>
       {error && (
         <p className="text-bad font-semibold" aria-invalid="true">
           {error}

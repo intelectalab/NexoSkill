@@ -1,7 +1,5 @@
+import { when } from '../dates';
 import type { ItemType, Lock } from './api';
-
-const when = (iso: string) =>
-  new Intl.DateTimeFormat('es-PE', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(iso));
 
 export const texts = {
   loading: 'Abriendo…',
@@ -22,6 +20,8 @@ export const texts = {
     FOLDER: ['Carpeta', 'Varios archivos juntos'],
     BOOK: ['Libro', 'Varias páginas, una tras otra'],
     ACTIVITY: ['Actividad', 'Preguntas que se corrigen solas, con pista y explicación'],
+    QUIZ: ['Cuestionario', 'Con nota: tiempo, intentos y orden al azar'],
+    TASK: ['Tarea', 'Con nota: el alumno sube su trabajo o lo escribe'],
   } satisfies Record<ItemType, [string, string]>,
   list: {
     title: 'Cursos',
@@ -41,7 +41,14 @@ export const texts = {
   },
   editor: {
     back: 'Todos los cursos',
-    tabs: { content: 'Contenido', bank: 'Banco', people: 'Participantes', settings: 'Ajustes' },
+    tabs: {
+      content: 'Contenido',
+      weights: 'Evaluaciones',
+      grades: 'Calificaciones',
+      bank: 'Banco',
+      people: 'Participantes',
+      settings: 'Ajustes',
+    },
     publish: 'Publicar',
     publishDetail:
       'Los alumnos ven la última versión publicada. Lo que cambies después no lo verán hasta que publiques de nuevo.',

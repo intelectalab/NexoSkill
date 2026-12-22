@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Assessment\Application\Contracts;
+
+use Illuminate\Validation\ValidationException;
+
+/** La configuración de cuestionarios y tareas, para armar el curso y publicarlo. Quien llama ya comprobó que puede editarlo. */
+interface GradedItems
+{
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, array<string, mixed>> por elemento
+     */
+    public function load(string $courseId, array $ids): array;
+
+    /**
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException con los campos en «graded.…»
+     */
+    public function save(string $courseId, string $itemId, string $type, array $data): void;
+
+    /**
+     * ¿Algún alumno ya entregó o tiene nota en uno de estos?
+     *
+     * @param  list<string>  $ids
+     */
+    public function hasWork(array $ids): bool;
+
+    /** @return array<string, mixed> cómo se calcula la nota del curso, para la foto que se publica */
+    public function grading(string $courseId): array;
+}

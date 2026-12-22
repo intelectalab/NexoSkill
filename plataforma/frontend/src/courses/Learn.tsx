@@ -1,6 +1,8 @@
 import { ArrowLeft, Check, ChevronRight, Download, ExternalLink, Lock } from 'lucide-react';
 import { useState } from 'react';
 
+import { Quiz } from '../grades/Quiz';
+import { Task } from '../grades/Task';
 import { Activity } from '../questions/Activity';
 import { navigate } from '../router';
 import { Button } from '../ui/Button';
@@ -186,7 +188,11 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
     <section className="grid gap-6">
       {back}
       <h1 className="text-4xl font-bold break-words">{item.title}</h1>
-      {item.content.activity ? (
+      {item.type === 'QUIZ' ? (
+        <Quiz courseId={courseId} itemId={itemId} />
+      ) : item.type === 'TASK' ? (
+        <Task courseId={courseId} itemId={itemId} />
+      ) : item.content.activity ? (
         <Activity courseId={courseId} itemId={itemId} initial={item.content.activity} />
       ) : (
         <Content item={item} page={page} setPage={setPage} />
@@ -223,6 +229,8 @@ function Content({
 
   switch (item.type) {
     case 'ACTIVITY':
+    case 'QUIZ':
+    case 'TASK':
       return null;
     case 'TEXT':
     case 'LABEL':

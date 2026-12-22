@@ -1,10 +1,20 @@
 import type { FileInfo } from '../files';
+import type { QuizSettings, TaskSettings } from '../grades/api';
 import { request } from '../http';
 import type { ActivityState } from '../questions/api';
 import type { Picked } from '../questions/QuestionPicker';
 
 export type ItemType =
-  'LABEL' | 'TEXT' | 'LINK' | 'DOCUMENT' | 'AUDIO' | 'FOLDER' | 'BOOK' | 'ACTIVITY';
+  | 'LABEL'
+  | 'TEXT'
+  | 'LINK'
+  | 'DOCUMENT'
+  | 'AUDIO'
+  | 'FOLDER'
+  | 'BOOK'
+  | 'ACTIVITY'
+  | 'QUIZ'
+  | 'TASK';
 
 export interface Page {
   title: string;
@@ -31,6 +41,8 @@ export interface DraftItem {
   files: FileInfo[];
   pages: Page[];
   questions: Picked[];
+  /** Solo en cuestionarios y tareas. */
+  graded?: QuizSettings | TaskSettings | null;
   rule: Rule;
 }
 
@@ -74,6 +86,7 @@ export interface ItemInput {
   file_ids?: string[];
   pages?: Page[];
   question_ids?: string[];
+  graded?: QuizSettings | TaskSettings;
   rule: Rule;
 }
 

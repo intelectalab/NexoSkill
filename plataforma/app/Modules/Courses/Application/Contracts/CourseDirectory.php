@@ -21,4 +21,37 @@ interface CourseDirectory
      * @return list<string> «Actividad» de «Curso»
      */
     public function activitiesWith(string $questionId): array;
+
+    /**
+     * Los cursos que dicta quien hace la petición.
+     *
+     * @return array<string, string> título por curso
+     */
+    public function taught(): array;
+
+    /**
+     * Los cursos publicados en los que está ese alumno.
+     *
+     * @return array<string, string> título por curso
+     */
+    public function attended(string $studentId): array;
+
+    /**
+     * @param  list<string>  $itemIds
+     * @return array<string, array{type: string, title: string}>
+     */
+    public function items(array $itemIds): array;
+
+    /**
+     * La foto publicada, o null si todavía no se publicó.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function published(string $courseId): ?array;
+
+    /** @return list<string> los alumnos que hoy están en el curso */
+    public function students(string $courseId): array;
+
+    /** Hay algo sin publicar. */
+    public function touch(string $courseId): void;
 }

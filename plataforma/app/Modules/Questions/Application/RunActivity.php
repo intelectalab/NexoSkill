@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Questions\Application;
 
 use App\Modules\Files\Application\Contracts\AudioStore;
-use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
-use App\Modules\Questions\Domain\Variants;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -24,7 +22,7 @@ use stdClass;
  */
 final readonly class RunActivity implements ActivityRunner
 {
-    public function __construct(private TenantContext $context, private Judge $judge, private QuestionAudio $audio, private QuestionImages $images, private AudioStore $audios, private FileCatalog $files) {}
+    public function __construct(private TenantContext $context, private Judge $judge, private QuestionAudio $audio, private QuestionImages $images, private AudioStore $audios, private Attempts $attempts) {}
 
     public function open(string $studentId, string $courseId, string $itemId, array $questionIds): array
     {
@@ -63,7 +61,7 @@ final readonly class RunActivity implements ActivityRunner
             }
 
             $try = $before->count() + 1;
-            $checked = $this->judge->check(self::version($item), $response, $try);
+            $checked = $this->judge->check(Attempts::version($item), $response, $try);
             if (isset($checked['response']['recording'])) {
                 $this->audio->checkRecording($checked['response']['recording'], $studentId);
             }
@@ -76,7 +74,7 @@ final readonly class RunActivity implements ActivityRunner
     {
         return $this->asServer(function () use ($studentId, $itemId, $questionItemId, $turn, $move): array {
             [$attempt, $item] = $this->locked($studentId, $itemId, $questionItemId);
-            $version = self::version($item);
+            $version = Attempts::version($item);
             [$played, $state] = $this->state($item->id);
             $open = $attempt->status === 'IN_PROGRESS' && $item->answered_at === null;
             // Una jugada repetida por la red, o hecha en otra pestaña, no se juega otra vez
@@ -124,7 +122,7 @@ final readonly class RunActivity implements ActivityRunner
             ->whereIn('id', fn ($q) => $q->select('submission_id')->from('submission_items')->where('id', $questionItemId))
             ->lockForUpdate()->first(['id', 'status']);
         abort_if($attempt === null, 404);
-        $item = $this->items($attempt->id)->firstWhere('id', $questionItemId);
+        $item = $this->attempts->items($attempt->id)->firstWhere('id', $questionItemId);
         assert($item instanceof stdClass);
 
         return [$attempt, $item];
@@ -139,41 +137,16 @@ final readonly class RunActivity implements ActivityRunner
     }
 
     /**
-     * Guarda una respuesta corregida y, si con ella se cierra la pregunta, su puntaje.
-     *
      * @param  array{response: array<string, mixed>, fraction: float|null, closed: bool, result: array<string, mixed>}  $checked
      * @param  Collection<int, stdClass>  $before  las respuestas anteriores
      * @return array<string, mixed> lo que se le muestra
      */
     private function write(string $attemptId, stdClass $item, string $studentId, array $checked, Collection $before, string $key, string $hash): array
     {
-        $points = $checked['fraction'] === null ? null : round($checked['fraction'] * (float) $item->max_points, 2);
-        $tenant = $this->context->tenantId();
-
-        DB::table('submission_answers')->insert([
-            'id' => (string) Str::uuid7(), 'tenant_id' => $tenant, 'submission_item_id' => $item->id, 'user_id' => $studentId, 'attempt_number' => $before->count() + 1,
-            'response_json' => json_encode($checked['response'], JSON_THROW_ON_ERROR), 'is_correct' => $checked['fraction'] === null ? null : $checked['fraction'] >= 1,
-            'points_obtained' => $points, 'idempotency_key' => $key, 'request_hash' => $hash,
-            'response_body' => json_encode($checked['result'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-        ]);
-
-        if (! $checked['closed']) {
-            DB::table('submission_items')->where('id', $item->id)->update(['hints_used' => 1]);
-
-            return $checked['result'];
+        $this->attempts->write($item, $studentId, $checked, $before, $key, $hash);
+        if ($checked['closed']) {
+            $this->attempts->settle($attemptId);
         }
-
-        // El segundo intento no baja lo que ya había logrado en el primero
-        $best = $points === null ? null : max([$points, ...$before->map(fn (stdClass $a): float => (float) $a->points_obtained)->all()]);
-        DB::table('submission_items')->where('id', $item->id)->update([
-            'answered_at' => now(), 'points_obtained' => $best, 'is_correct' => $points === null ? null : $checked['fraction'] >= 1,
-            'score_fraction' => $best === null ? null : round($best / (float) $item->max_points, 5),
-        ]);
-        if ($points === null) {
-            DB::table('manual_reviews')->insertOrIgnore(['id' => (string) Str::uuid7(), 'tenant_id' => $tenant, 'submission_item_id' => $item->id, 'user_id' => $studentId,
-                'criteria_json' => json_encode(json_decode($item->prompt_json, true, flags: JSON_THROW_ON_ERROR)['criteria'] ?? [], JSON_THROW_ON_ERROR)]);
-        }
-        $this->finishIfComplete($attemptId);
 
         return $checked['result'];
     }
@@ -193,10 +166,7 @@ final readonly class RunActivity implements ActivityRunner
             'id' => $id, 'tenant_id' => $tenant, 'user_id' => $studentId, 'mode' => 'LESSON', 'attempt_number' => $number, 'course_id' => $courseId, 'course_item_id' => $itemId,
         ]);
         if ($created === 1) {
-            DB::table('submission_items')->insert(array_map(fn (stdClass $v, int $i): array => [
-                'id' => (string) Str::uuid7(), 'tenant_id' => $tenant, 'submission_id' => $id, 'user_id' => $studentId, 'position' => $i + 1,
-                'question_version_id' => $v->version_id, 'seed' => random_int(1, PHP_INT_MAX), 'max_points' => $v->max_points,
-            ], $chosen, array_keys($chosen)));
+            $this->attempts->add($id, $studentId, $chosen);
         }
 
         return $this->last($studentId, $itemId) ?? abort(404);
@@ -211,28 +181,28 @@ final readonly class RunActivity implements ActivityRunner
     /** @return array<string, mixed> */
     private function view(string $studentId, stdClass $attempt): array
     {
-        $items = $this->items($attempt->id);
+        $items = $this->attempts->items($attempt->id);
         $answers = DB::table('submission_answers')->whereIn('submission_item_id', $items->pluck('id')->all())->orderBy('attempt_number')
             ->get(['submission_item_id', 'response_json', 'response_body'])->groupBy('submission_item_id');
+
+        $reviews = $this->attempts->reviews($items->pluck('id')->all());
 
         return [
             'attempt' => $attempt->attempt_number,
             'finished' => $attempt->status !== 'IN_PROGRESS',
             'percent' => $attempt->grade_percent === null ? null : (float) $attempt->grade_percent,
-            'questions' => array_values($items->map(function (stdClass $item) use ($answers, $studentId): array {
+            'questions' => array_values($items->map(function (stdClass $item) use ($answers, $studentId, $reviews): array {
                 $last = $answers->get($item->id)?->last();
-                $version = self::version($item);
+                $version = Attempts::version($item);
                 $response = $last === null ? null : json_decode($last->response_json, true, flags: JSON_THROW_ON_ERROR);
                 $shown = [
                     'id' => $item->id,
                     'kind' => $item->kind,
-                    'prompt' => $this->images->linked($this->audio->linked($this->judge->present($version, (int) $item->seed), $studentId), $studentId),
-                    'response' => $response,
+                    'prompt' => $this->attempts->prompt($item, $studentId),
+                    'response' => $this->attempts->response($response, $studentId),
                     'result' => $last === null ? null : json_decode($last->response_body, true, flags: JSON_THROW_ON_ERROR),
+                    'review' => $reviews[$item->id] ?? null,
                 ];
-                if (isset($response['recording'])) {
-                    $shown['response']['url'] = $this->files->temporaryLink($response['recording'], $studentId);
-                }
                 if (Judge::isGame($version)) {
                     [$turn, $state] = $this->state($item->id);
                     // El tablero guardado como respuesta lleva lo que no se ve: al alumno le llega el suyo
@@ -243,38 +213,6 @@ final readonly class RunActivity implements ActivityRunner
                 return $shown;
             })->all()),
         ];
-    }
-
-    /** @return Collection<int, stdClass> cada pregunta del intento, con la versión que se le entregó */
-    private function items(string $attemptId): Collection
-    {
-        return DB::table('submission_items as i')->join('question_versions as v', 'v.id', '=', 'i.question_version_id')
-            ->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')
-            ->where('i.submission_id', $attemptId)->orderBy('i.position')
-            ->get(['i.id', 'i.seed', 'i.max_points', 'i.answered_at', 'v.kind', 'v.prompt_json', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
-    }
-
-    /** @return Version la que se le entregó, con los números que le tocaron */
-    private static function version(stdClass $item): array
-    {
-        return Variants::pick(QuestionStore::decode($item), (int) $item->seed);
-    }
-
-    private function finishIfComplete(string $attemptId): void
-    {
-        $items = DB::table('submission_items')->where('submission_id', $attemptId)->get(['answered_at', 'points_obtained', 'max_points']);
-        if ($items->contains(fn (stdClass $i): bool => $i->answered_at === null)) {
-            return;
-        }
-
-        $max = (float) $items->sum('max_points');
-        $obtained = (float) $items->sum('points_obtained');
-        // Con una respuesta abierta todavía no hay nota: falta el docente
-        $pending = $items->contains(fn (stdClass $i): bool => $i->points_obtained === null);
-        DB::table('submissions')->where('id', $attemptId)->update([
-            'status' => $pending ? 'IN_REVIEW' : 'FINISHED', 'end_reason' => 'SUBMITTED', 'finished_at' => now(),
-            'points_obtained' => $obtained, 'points_max' => $max, 'grade_percent' => $pending ? null : round(100 * $obtained / $max, 2),
-        ]);
     }
 
     /**

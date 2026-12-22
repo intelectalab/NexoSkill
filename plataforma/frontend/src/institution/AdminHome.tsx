@@ -1,4 +1,4 @@
-import { GraduationCap, type LucideIcon, Palette, UsersRound } from 'lucide-react';
+import { GraduationCap, type LucideIcon, Palette, Scale, UsersRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { navigate } from '../router';
@@ -70,6 +70,7 @@ export function AdminHome() {
           path="/docentes"
         />
         <Tile icon={Palette} title={t.appearance} detail={t.appearanceDetail} path="/apariencia" />
+        <Tile icon={Scale} title={t.scale} detail={t.scaleDetail} path="/cursos/escala" />
       </div>
     </section>
   );

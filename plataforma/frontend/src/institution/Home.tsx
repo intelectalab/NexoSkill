@@ -4,6 +4,9 @@ import { CourseEditor } from '../courses/CourseEditor';
 import { CourseList } from '../courses/CourseList';
 import { Groups } from '../courses/Groups';
 import { CourseView, ItemView, MyCourses } from '../courses/Learn';
+import { CourseGrades, MyGradesList } from '../grades/MyGrades';
+import { ScalesPage } from '../grades/ScalesPage';
+import { OpenAnswers, TaskWork, ToGrade } from '../grades/ToGrade';
 import { BankView } from '../questions/BankView';
 import { TypesPage } from '../questions/TypesPage';
 import { navigate, usePath } from '../router';
@@ -40,7 +43,8 @@ export function Home({
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
   const inside =
     path.startsWith('/banco/nueva/') ||
-    (path.startsWith(`${item.path}/`) && item.path === '/cursos');
+    (path.startsWith(`${item.path}/`) &&
+      ['/cursos', '/notas', '/por-calificar'].includes(item.path));
   useEffect(() => {
     if (item.path !== path && !inside) navigate(item.path, { replace: true });
   }, [item.path, path, inside]);
@@ -54,6 +58,7 @@ export function Home({
         if (courseId) return <CourseView key={courseId} id={courseId} />;
         return <MyCourses />;
       }
+      if (courseId === 'escala' && me.role === 'COORDINATOR') return <ScalesPage />;
       return courseId ? (
         <CourseEditor key={courseId} id={courseId} />
       ) : (
@@ -63,6 +68,13 @@ export function Home({
     if (item.path === '/banco') {
       const kind = path.startsWith('/banco/nueva/') ? (path.split('/')[3] ?? null) : null;
       return <BankView startWith={kind} onStarted={() => navigate('/banco', { replace: true })} />;
+    }
+    if (item.path === '/notas')
+      return courseId ? <CourseGrades key={courseId} id={courseId} /> : <MyGradesList />;
+    if (item.path === '/por-calificar') {
+      if (courseId === 'tarea' && itemId) return <TaskWork key={itemId} id={itemId} />;
+      if (courseId === 'respuestas' && itemId) return <OpenAnswers key={itemId} id={itemId} />;
+      return <ToGrade />;
     }
     if (item.path === '/tipos') return <TypesPage />;
     if (me.role === 'COORDINATOR' && item.path === '/secciones') return <Groups />;

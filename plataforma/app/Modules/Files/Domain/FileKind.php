@@ -10,6 +10,8 @@ enum FileKind: string
     case Document = 'document';
     case Audio = 'audio';
     case Image = 'image';
+    /** Lo que entrega un alumno en una tarea, además de fotos */
+    case Work = 'work';
 
     /** @return array<string, string> tipo real → extensión con que se entrega */
     public function types(): array
@@ -26,6 +28,12 @@ enum FileKind: string
             self::Audio => ['audio/mpeg' => 'mp3', 'audio/mp4' => 'm4a', 'audio/x-m4a' => 'm4a', 'audio/ogg' => 'ogg', 'audio/wav' => 'wav', 'audio/x-wav' => 'wav', 'audio/webm' => 'webm',
                 // Lo que graba un navegador se reconoce como video aunque solo tenga voz. Se entrega siempre como audio
                 'video/webm' => 'webm', 'video/mp4' => 'm4a'],
+            self::Work => [
+                'application/pdf' => 'pdf',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+                'application/zip' => 'zip',
+            ],
             self::Image => ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'],
         };
     }
@@ -40,6 +48,7 @@ enum FileKind: string
     {
         return match ($this) {
             self::Audio => 30,
+            self::Work => 25,
             self::Document => 20,
             self::Image => 5,
         };

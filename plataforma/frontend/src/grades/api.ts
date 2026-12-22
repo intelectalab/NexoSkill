@@ -1,0 +1,351 @@
+import type { Person } from '../courses/api';
+import type { FileInfo } from '../files';
+import { request } from '../http';
+import type { Prompt, Result, Review } from '../questions/api';
+import type { Picked } from '../questions/QuestionPicker';
+
+/* Lo que configura el docente en un cuestionario o una tarea */
+export interface QuizSettings {
+  weight: number | '';
+  questions: (Picked & { points: number | '' })[];
+  minutes: number | '' | null;
+  attempts: number | '';
+  policy: 'BEST' | 'AVERAGE' | 'LAST' | 'FIRST';
+  shuffle: boolean;
+  answers: 'END' | 'CLOSE' | 'NEVER';
+}
+export type WorkType = 'PDF' | 'IMAGE' | 'WORD' | 'EXCEL' | 'ZIP';
+export interface TaskSettings {
+  weight: number | '';
+  text: string;
+  due_at: string | null;
+  late: 'NO' | 'YES' | 'PENALTY';
+  penalty: number | '';
+  allow_text: boolean;
+  allow_file: boolean;
+  types: WorkType[];
+  max_files: number | '';
+  max_mb: number | '';
+  criteria: string[];
+}
+
+/* El cuestionario, para el alumno */
+export interface QuizCover {
+  questions: number;
+  minutes: number | null;
+  policy: QuizSettings['policy'];
+  attempts_max: number;
+  attempts_left: number;
+  answers: QuizSettings['answers'];
+  closes_at: string | null;
+  closed: boolean;
+  /** El intento a medias. */
+  open: string | null;
+  percent: number | null;
+  attempts: {
+    id: string;
+    number: number;
+    finished_at: string;
+    reason: 'SUBMITTED' | 'TIME';
+    percent: number | null;
+  }[];
+}
+export interface QuizQuestion {
+  id: string;
+  kind: string;
+  points: number;
+  position: number;
+  prompt: Prompt;
+  response: unknown;
+  answered: boolean;
+  /** Por qué lo guardado todavía no sirve: faltan palabras, por ejemplo. */
+  problem: string | null;
+  result?: Exclude<Result, { state: 'RETRY' }> | null;
+  review?: Review | null;
+}
+export interface QuizAttempt {
+  id: string;
+  number: number;
+  running: boolean;
+  reason: 'SUBMITTED' | 'TIME' | null;
+  answers_shown: boolean;
+  answers: QuizSettings['answers'];
+  percent: number | null;
+  seconds_left: number | null;
+  total: number;
+  questions: QuizQuestion[];
+}
+export interface Saved {
+  answered: boolean;
+  problem: string | null;
+  seconds_left: number | null;
+}
+
+/* La tarea, para el alumno */
+export interface LearnerTask extends Omit<TaskSettings, 'weight'> {
+  can_submit: boolean;
+  is_late: boolean;
+  work: {
+    status: WorkStatus;
+    text: string;
+    files: FileInfo[];
+    submitted_at: string | null;
+    late_days: number;
+    feedback: string | null;
+    met: number[];
+    grade: string | null;
+    without_penalty: string | null;
+  } | null;
+}
+export type WorkStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED' | 'GRADED';
+
+/* Las notas del alumno */
+export interface Final {
+  shown: string;
+  percent: number;
+  passes: boolean;
+}
+export interface MyCourse {
+  id: string;
+  title: string;
+  graded: number;
+  total: number;
+  final: Final | null;
+}
+export type CellState = 'NONE' | 'OPEN' | 'REVIEW' | 'RETURNED' | 'DONE';
+export interface MyGrades {
+  id: string;
+  title: string;
+  final: Final | null;
+  zero: boolean;
+  pass: string;
+  needed: { state: 'NONE' | 'SURE' | 'NEEDS' | 'IMPOSSIBLE'; grade: string | null };
+  items: {
+    id: string;
+    type: 'QUIZ' | 'TASK';
+    title: string;
+    group: string | null;
+    share: number;
+    substitute: boolean;
+    state: CellState;
+    grade: string | null;
+    note: 'REPLACED' | 'DROPPED' | null;
+  }[];
+}
+
+/* Lo que califica el docente */
+export interface Pending {
+  id: string;
+  kind: 'TASK' | 'ANSWERS';
+  at: string;
+  late_days: number;
+  answers: number | null;
+  course: { id: string; title: string };
+  title: string;
+  student: Person | null;
+}
+export interface ShownScale {
+  letters: string[];
+  max: number | null;
+  pass: string;
+}
+export interface Work {
+  id: string;
+  title: string;
+  student: Person | null;
+  status: WorkStatus;
+  text: string;
+  files: FileInfo[];
+  submitted_at: string;
+  late_days: number;
+  penalty: number;
+  instructions: string;
+  criteria: string[];
+  met: number[];
+  feedback: string;
+  grade: string;
+  final: string | null;
+  scale: ShownScale;
+}
+export interface AnswerReview {
+  id: string;
+  title: string | null;
+  student: Person | null;
+  attempt: number;
+  at: string;
+  percent: number | null;
+  answers: {
+    id: string;
+    kind: string;
+    prompt: Prompt;
+    response: Record<string, unknown>;
+    model: string;
+    max: number;
+    released: boolean;
+    points: number | null;
+    comment: string;
+    criteria: { id: string; text: string; points: number; met: boolean }[];
+  }[];
+}
+
+export interface Cell {
+  shown: string | null;
+  input: string;
+  passes: boolean;
+  state: CellState;
+  changed: boolean;
+}
+export interface Book {
+  published: boolean;
+  scale: ShownScale | null;
+  items: {
+    id: string;
+    type: 'QUIZ' | 'TASK';
+    title: string;
+    share: number;
+    substitute: boolean;
+  }[];
+  students: (Person & {
+    final: { shown: string; passes: boolean } | null;
+    cells: Record<string, Cell>;
+    notes: Record<string, 'REPLACED' | 'DROPPED'>;
+  })[];
+}
+export interface Change {
+  at: string;
+  by: string;
+  reason: string;
+  from: string | null;
+  to: string | null;
+}
+
+export interface WeightItem {
+  id: string;
+  type: 'QUIZ' | 'TASK';
+  title: string;
+  weight: number | '';
+  group: string | null;
+  substitute: boolean;
+  replaces: string | null;
+}
+export interface WeightGroup {
+  id: string;
+  name: string;
+  weight: number | '';
+  drop_lowest: number | '';
+}
+export interface Weights {
+  mode: 'SINGLE' | 'GROUPED';
+  pending: 'EXCLUDE' | 'ZERO';
+  round: boolean;
+  scale_id: string | null;
+  groups: WeightGroup[];
+  items: WeightItem[];
+  substitute_rule: 'LOWEST' | 'FIXED';
+  can_set_substitute: boolean;
+}
+export interface Scale {
+  id: string;
+  name: string;
+  kind: 'POINTS' | 'LETTERS';
+  default: boolean;
+  max: number | null;
+  decimals: number;
+  bands: { label: string; from: number }[];
+  pass: string;
+}
+export interface Scales {
+  scales: Scale[];
+  substitute_rule: 'LOWEST' | 'FIXED';
+  teachers_set_substitute: boolean;
+}
+
+type Data<T> = { data: T };
+const get = <T>(path: string, signal?: AbortSignal) =>
+  request<Data<T>>('GET', path, signal ? { signal } : {}).then((r) => r.data);
+const send = <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) =>
+  request<Data<T>>(method, path, { body }).then((r) => r.data);
+const upload = <T>(path: string, file: Blob, name: string) => {
+  const body = new FormData();
+  body.set('file', file, name);
+  return send<T>('POST', path, body);
+};
+
+export const quiz = {
+  cover: (course: string, item: string, signal?: AbortSignal) =>
+    get<QuizCover>(`/learn/courses/${course}/quizzes/${item}`, signal),
+  start: (course: string, item: string) =>
+    send<QuizAttempt>('POST', `/learn/courses/${course}/quizzes/${item}/attempts`),
+  attempt: (course: string, item: string, id: string) =>
+    get<QuizAttempt>(`/learn/courses/${course}/quizzes/${item}/attempts/${id}`),
+  save: (attempt: string, question: string, response: unknown) =>
+    send<Saved>('PUT', `/quiz-attempts/${attempt}/questions/${question}`, { response }),
+  record: (attempt: string, question: string, audio: Blob) =>
+    upload<{ id: string }>(
+      `/quiz-attempts/${attempt}/questions/${question}/recording`,
+      audio,
+      'grabacion',
+    ).then((r) => r.id),
+  finish: (attempt: string) => request<undefined>('POST', `/quiz-attempts/${attempt}/finish`),
+};
+
+export const task = {
+  get: (course: string, item: string, signal?: AbortSignal) =>
+    get<LearnerTask>(`/learn/courses/${course}/tasks/${item}`, signal),
+  save: (
+    course: string,
+    item: string,
+    body: { text: string; file_ids: string[]; submit: boolean },
+  ) => send<LearnerTask>('PUT', `/learn/courses/${course}/tasks/${item}`, body),
+  upload: (course: string, item: string, file: File) =>
+    upload<FileInfo>(`/learn/courses/${course}/tasks/${item}/files`, file, file.name),
+};
+
+export const mine = {
+  list: (signal: AbortSignal) => get<MyCourse[]>('/learn/grades', signal),
+  course: (id: string, signal: AbortSignal) => get<MyGrades>(`/learn/courses/${id}/grades`, signal),
+};
+
+export const grading = {
+  queue: (signal?: AbortSignal) => get<Pending[]>('/to-grade', signal),
+  work: (id: string, signal: AbortSignal) => get<Work>(`/task-works/${id}`, signal),
+  gradeWork: (id: string, body: { grade: string; feedback: string; met: number[] }) =>
+    send<Work>('POST', `/task-works/${id}/grade`, body),
+  returnWork: (id: string, feedback: string) =>
+    send<Work>('POST', `/task-works/${id}/return`, { feedback }),
+  answers: (id: string, signal: AbortSignal) => get<AnswerReview>(`/answer-reviews/${id}`, signal),
+  gradeAnswers: (
+    id: string,
+    body: {
+      reason: string;
+      answers: { id: string; points: number | ''; comment: string; met: string[] }[];
+    },
+  ) => send<AnswerReview>('POST', `/answer-reviews/${id}`, body),
+  recording: (file: string) => get<{ url: string }>(`/recordings/${file}`).then((r) => r.url),
+  book: (course: string, signal: AbortSignal) => get<Book>(`/courses/${course}/grades`, signal),
+  change: (
+    course: string,
+    student: string,
+    item: string,
+    body: { grade: string; reason: string },
+  ) => send<Book>('PUT', `/courses/${course}/grades/${student}/${item}`, body),
+  history: (course: string, student: string, item: string, signal: AbortSignal) =>
+    get<Change[]>(`/courses/${course}/grades/${student}/${item}/history`, signal),
+  weights: (course: string, signal: AbortSignal) =>
+    get<Weights>(`/courses/${course}/weights`, signal),
+  saveWeights: (course: string, body: Weights) =>
+    send<Weights>('PUT', `/courses/${course}/weights`, body),
+  preview: (course: string, body: Weights) =>
+    send<{ students: number }>('POST', `/courses/${course}/weights/preview`, body).then(
+      (r) => r.students,
+    ),
+};
+
+export const scales = {
+  get: (signal?: AbortSignal) => get<Scales>('/grade-scales', signal),
+  create: (body: object) => send<Scales>('POST', '/grade-scales', body),
+  makeDefault: (id: string) => send<Scales>('POST', `/grade-scales/${id}/default`),
+  archive: (id: string) => send<Scales>('DELETE', `/grade-scales/${id}`),
+  substitute: (body: Pick<Scales, 'substitute_rule' | 'teachers_set_substitute'>) =>
+    send<Scales>('PUT', '/institution/substitute', body),
+};
