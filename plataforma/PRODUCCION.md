@@ -36,7 +36,7 @@ En tu equipo, para no cargar el servidor (con un `.env.produccion` que solo hace
 alias nexo='docker compose -f compose.prod.yaml -f docker/prod/compose.compartido.yaml --env-file .env.produccion'
 nexo build
 docker save nexoskill-prod-web nexoskill-prod-app nexoskill-prod-math nexoskill-prod-respaldo | gzip | ssh servidor docker load
-git archive HEAD | ssh servidor 'tar -x -C /var/www/nexoskill'
+git -c core.autocrlf=false archive HEAD | ssh servidor 'tar -x -C /var/www/nexoskill'
 ```
 
 En el servidor, en `/var/www/nexoskill`, con el mismo `alias` y `FPM_HIJOS=16`:
