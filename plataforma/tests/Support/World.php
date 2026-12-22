@@ -61,6 +61,7 @@ final class World
         $this->add('enrollment_progress', null, ['enrollment_id' => $this->id['matricula'], 'course_id' => $this->id['curso'], 'user_id' => $this->id['ana'], 'item_id' => $this->id['libro']]);
         $this->add('groups', 'grupo', ['name' => '4.º A']);
         $this->add('group_members', null, ['group_id' => $this->id['grupo'], 'user_id' => $this->id['ana']]);
+        $this->add('classroom_doors', null, ['group_id' => $this->id['grupo'], 'opened_by' => $this->id['docente'], 'token_hash' => hash('sha256', Str::random()), 'token_expires_at' => now()->addMinute(), 'closes_at' => now()->addHour()]);
         $this->add('course_groups', null, ['course_id' => $this->id['curso'], 'group_id' => $this->id['grupo']]);
 
         foreach (['tarea' => 'TASK', 'cuestionario' => 'QUIZ', 'foro' => 'FORUM', 'muro' => 'WALL', 'eleccion' => 'CHOICE', 'encuesta' => 'SURVEY', 'glosario' => 'GLOSSARY', 'video' => 'VIDEO', 'clase' => 'LIVE'] as $name => $type) {

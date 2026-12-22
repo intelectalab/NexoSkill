@@ -133,7 +133,11 @@ Plantillas, dibujos, textos, fotos de la biblioteca y fondos; mover, agrandar, g
 - **Acepta:** se arma y se responde desde un teléfono de 360 px y solo con el teclado; lo que recibe el alumno no dice cuál es la correcta.
 
 ### S17 · Pantalla de kinder
-**Pendiente.** Mundos en vez de listas, voz, estrellas e ingreso tocando un dibujo; sin foros ni enlaces externos.
+**Hecho el 22/12/2026.** La voz es la del equipo: sin una voz en español instalada, no se oye.
+Mundos en vez de listas, voz, estrellas e ingreso tocando un dibujo; sin foros ni enlaces externos.
+- **Ingreso:** la docente muestra un código de 10 minutos; cada equipo que lo escanea queda autorizado hasta el fin del día, o hasta que ella cierre el ingreso. Solo entran niños con la autorización de su familia.
+- **Acepta:** un niño entra, juega y sale sin leer ni escribir; con el ingreso por dibujo solo se llega a los juegos; un curso de kinder no se publica con algo que lleve afuera; las estrellas ganadas no se pierden.
+- **Columnas:** `courses.drawing` `courses.world` `group_members.drawing` `classroom_doors`
 
 ### S18 · Portadas y láminas de contenido
 **Pendiente.** El mismo editor para la portada de un curso y para láminas que solo se miran.

@@ -31,7 +31,7 @@ final readonly class CourseDraft
     {
         $course = DB::table('courses')->leftJoin('course_versions as v', 'v.id', '=', 'courses.published_version_id')
             ->where('courses.id', $courseId)
-            ->sole(['courses.id', 'courses.title', 'courses.summary', 'courses.sequential', 'courses.level', 'courses.status', 'courses.draft_changed_at', 'v.number', 'v.published_at']);
+            ->sole(['courses.id', 'courses.title', 'courses.summary', 'courses.sequential', 'courses.level', 'courses.drawing', 'courses.world', 'courses.status', 'courses.draft_changed_at', 'v.number', 'v.published_at']);
         $sections = DB::table('course_sections')->where('course_id', $courseId)->orderBy('position')->orderBy('id')->get(['id', 'title']);
         $items = $this->items($courseId);
 
@@ -41,6 +41,8 @@ final readonly class CourseDraft
             'summary' => $course->summary,
             'sequential' => $course->sequential,
             'level' => $course->level,
+            'drawing' => $course->drawing,
+            'world' => $course->world,
             'version' => $course->number,
             'published_at' => $course->published_at,
             'has_changes' => $course->published_at === null || $course->draft_changed_at > $course->published_at,

@@ -2,6 +2,9 @@ import { PartyPopper } from 'lucide-react';
 import { useState } from 'react';
 
 import { scanned } from '../files';
+import { Stars } from '../kids/parts';
+import { useSay } from '../kids/say';
+import { texts as kidsTexts } from '../kids/texts';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
@@ -17,22 +20,30 @@ export function Activity({
   courseId,
   itemId,
   initial,
+  onBack,
 }: {
   courseId: string;
   itemId: string;
   initial: ActivityState;
+  /** En la pantalla de los niños, a los demás juegos. */
+  onBack?: () => void;
 }) {
   const [state, setState] = useState(initial);
 
   const update = (
     id: string,
-    { finished, percent }: { finished: boolean; percent: number | null },
+    {
+      finished,
+      percent,
+      stars = null,
+    }: { finished: boolean; percent: number | null; stars?: number | null },
     change: Partial<ActivityQuestion>,
   ) =>
     setState((s) => ({
       ...s,
       finished,
       percent,
+      stars,
       questions: s.questions.map((q) => (q.id === id ? { ...q, ...change } : q)),
     }));
 
@@ -69,6 +80,7 @@ export function Activity({
       {(go) => (
         <Done
           state={state}
+          onBack={onBack}
           onAgain={async () => {
             setState(await activity.again(courseId, itemId));
             go(0);
@@ -80,16 +92,49 @@ export function Activity({
   );
 }
 
+/** El final para un niño: sus estrellas. El porcentaje es para su docente. */
+function Won({
+  state,
+  again,
+  onBack,
+}: {
+  state: ActivityState;
+  again: ReturnType<typeof useSubmit>;
+  onBack: () => void;
+}) {
+  const stars = state.stars ?? 1;
+  const words = state.percent === null ? kidsTexts.item.wait : (kidsTexts.item.done[stars] ?? '');
+  useSay(words);
+  return (
+    <div className="grid w-full justify-items-center gap-6 text-center">
+      <Stars got={stars} of={3} className="size-20 sm:size-28" />
+      <h2 className="text-4xl font-bold">{words}</h2>
+      {again.message && <Notice>{again.message}</Notice>}
+      <div className="flex flex-wrap justify-center gap-4">
+        <Button className="min-h-16 text-xl" onClick={onBack}>
+          {kidsTexts.item.more}
+        </Button>
+        <Button look="plain" className="min-h-16 text-xl" onClick={again.run} disabled={again.busy}>
+          {kidsTexts.item.again}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function Done({
   state,
+  onBack,
   onAgain,
   onReview,
 }: {
   state: ActivityState;
+  onBack: (() => void) | undefined;
   onAgain: () => Promise<void>;
   onReview: () => void;
 }) {
   const again = useSubmit(onAgain);
+  if (onBack) return <Won state={state} again={again} onBack={onBack} />;
   return (
     <>
       <PartyPopper aria-hidden="true" className="text-brand-ink size-10" />

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses;
 
+use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseItems;
 use App\Modules\Courses\Application\Contracts\CourseProgress;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Courses\Application\CourseLookup;
 use App\Modules\Courses\Application\LearnerCourse;
+use App\Modules\Courses\Application\Levels;
 use App\Modules\Courses\Application\Progress;
 use App\Modules\Courses\Application\Standings;
 use App\Modules\Courses\Http\ContentController;
@@ -24,6 +26,7 @@ final class CoursesServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(ChildClassrooms::class, Levels::class);
         $this->app->bind(CourseDirectory::class, CourseLookup::class);
         $this->app->bind(CourseItems::class, LearnerCourse::class);
         $this->app->bind(CourseProgress::class, Progress::class);

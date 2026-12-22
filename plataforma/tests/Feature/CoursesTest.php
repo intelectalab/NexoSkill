@@ -294,7 +294,7 @@ it('un curso puede tener otro nivel que su institución, y el alumno lo ve al pu
     $this->school->call('POST', "/courses/$course/participants", ['student_ids' => [$this->ana]]);
     $this->school->call('POST', "/courses/$course/publish")->assertOk();
     $this->school->call('PUT', "/courses/$course", ['title' => 'Matemática', 'level' => 'OTRO'])->assertJsonValidationErrorFor('level');
-    $this->school->call('PUT', "/courses/$course", ['title' => 'Matemática', 'level' => 'KINDER'])->assertOk()->assertJsonPath('data.level', 'KINDER')->assertJsonPath('data.has_changes', true);
+    $this->school->call('PUT', "/courses/$course", ['title' => 'Matemática', 'level' => 'HIGHER'])->assertOk()->assertJsonPath('data.level', 'HIGHER')->assertJsonPath('data.has_changes', true);
 
     ($this->as)('ana@ejemplo.test');
     $this->school->call('GET', "/learn/courses/$course")->assertJsonPath('data.level', null);
@@ -302,7 +302,7 @@ it('un curso puede tener otro nivel que su institución, y el alumno lo ve al pu
     $this->school->call('POST', "/courses/$course/publish")->assertOk();
 
     ($this->as)('ana@ejemplo.test');
-    $this->school->call('GET', '/learn/courses')->assertJsonPath('data.0.level', 'KINDER');
-    $this->school->call('GET', "/learn/courses/$course")->assertJsonPath('data.level', 'KINDER');
-    $this->school->call('GET', "/learn/courses/$course/items/{$items['Lectura']}")->assertJsonPath('data.level', 'KINDER');
+    $this->school->call('GET', '/learn/courses')->assertJsonPath('data.0.level', 'HIGHER');
+    $this->school->call('GET', "/learn/courses/$course")->assertJsonPath('data.level', 'HIGHER');
+    $this->school->call('GET', "/learn/courses/$course/items/{$items['Lectura']}")->assertJsonPath('data.level', 'HIGHER');
 });

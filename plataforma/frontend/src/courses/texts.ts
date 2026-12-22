@@ -54,6 +54,8 @@ export const texts = {
   },
   editor: {
     back: 'Todos los cursos',
+    kinderItems:
+      'En un curso de kinder van solo cosas que un niño puede usar sin salir ni escribir a otros: sin foros, enlaces ni notas.',
     tabs: {
       content: 'Contenido',
       weights: 'Evaluaciones',
@@ -147,6 +149,8 @@ export const texts = {
     summary: 'Descripción (opcional)',
     level: 'Nivel: cómo lo ven los alumnos',
     sameLevel: 'El de la institución',
+    world: 'Su mundo en la pantalla de los niños',
+    worldColor: (n: number) => `Color ${String(n)}`,
     sequential: 'En orden: cada elemento se abre al terminar el anterior',
     saved: 'Cambios guardados. Los alumnos los verán al publicar.',
     teachers: 'Docentes del curso',

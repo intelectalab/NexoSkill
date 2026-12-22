@@ -33,6 +33,11 @@ final readonly class Authenticate
             return new JsonResponse(['code' => 'FORBIDDEN', 'message' => 'Tu cuenta no tiene acceso a esta parte.'], 403);
         }
 
+        // Quien tocó un dibujo no demostró más que estar en el aula: llega a sus juegos y a nada más de su cuenta
+        if (SignedInPerson::byDrawing($request->session()) && ! ($request->is('api/v1/learn/courses', 'api/v1/learn/courses/*', 'api/v1/files/*') && ! $request->is('*/quizzes/*', '*/attendance'))) {
+            return new JsonResponse(['code' => 'FORBIDDEN', 'message' => 'Para ver esto, ingresa con tu contraseña.'], 403);
+        }
+
         $this->context->setActor($person->id, $person->role->value);
         $request->attributes->set(Person::class, $person);
 

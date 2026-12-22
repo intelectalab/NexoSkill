@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Http;
 
+use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Identity\Application\PersonAccess;
 use App\Modules\Identity\Application\SendForgottenPassword;
 use App\Modules\Identity\Domain\Person;
+use App\Modules\Identity\Domain\Role;
 use App\Modules\Identity\Infrastructure\AccessTokens;
+use App\Modules\Identity\Infrastructure\ClassroomDoors;
 use App\Modules\Identity\Infrastructure\PersonFinder;
 use App\Shared\Security\Passwords;
 use App\Shared\Security\WeakPassword;
@@ -16,12 +19,16 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final readonly class SessionController
 {
     /** Quien demostró tener una clave temporal y todavía no elige su contraseña. */
     private const string PENDING = 'choose_password';
+
+    /** El equipo autorizado para el ingreso con dibujos. */
+    private const string DEVICE = 'nexo_salon';
 
     /** PostgreSQL corta el texto en un carácter nulo: «ana@x.pe\0a» y «ana@x.pe\0b» serían la misma cuenta con dos límites. */
     private const string NO_CONTROL = 'not_regex:/[\x00-\x1F\x7F]/';
@@ -33,13 +40,15 @@ final readonly class SessionController
         private PersonAccess $access,
         private TenantContext $context,
         private SecondStep $secondStep,
+        private ClassroomDoors $doors,
+        private ChildClassrooms $classrooms,
     ) {}
 
     public function show(Request $request): JsonResponse
     {
         $person = $this->signedIn->get($request->session());
 
-        return new JsonResponse(['data' => $person === null ? null : self::present($person)]);
+        return new JsonResponse(['data' => $person === null ? null : $this->present($request, $person)]);
     }
 
     public function store(Request $request): JsonResponse
@@ -120,6 +129,49 @@ final readonly class SessionController
         return new JsonResponse(null, 204);
     }
 
+    /** Los dibujos de la sección, si este equipo está autorizado y sigue abierta. */
+    public function classroom(Request $request): JsonResponse
+    {
+        $door = $this->deviceDoor($request);
+
+        return new JsonResponse(['data' => $door === null ? null : $this->doors->faces($door)]);
+    }
+
+    /** Autoriza este equipo con el código que muestra quien enseña. */
+    public function enterClassroom(Request $request): JsonResponse
+    {
+        $request->validate(['code' => ['required', 'string', 'max:100']]);
+        $limit = 'door:'.$this->context->tenantId()."|{$request->ip()}";
+        self::stopIfLimited([$limit => [30, 600]], 'code');
+        $door = $this->doors->authorize($request->string('code')->value());
+
+        if ($door === null) {
+            RateLimiter::hit($limit, 600);
+
+            return new JsonResponse(['code' => 'DOOR_EXPIRED', 'message' => 'Ese código ya venció. Pide a tu docente que muestre otro.'], 410);
+        }
+
+        // Quien estuviera dentro en este equipo sale
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        $cookie = cookie(self::DEVICE, "{$this->context->tenantId()}|{$door->id}", (int) ceil(now()->diffInMinutes($door->closes_at)), '/', null, null, true, false, 'lax');
+
+        return (new JsonResponse(['data' => $this->doors->faces($door->id)]))->withCookie($cookie);
+    }
+
+    /** Un niño toca su dibujo. */
+    public function touchDrawing(Request $request): JsonResponse
+    {
+        $request->validate(['drawing' => ['required', 'string', 'max:40']]);
+        $door = $this->deviceDoor($request);
+        $id = $door === null ? null : $this->doors->childWith($door, $request->string('drawing')->value());
+        $person = $id === null ? null : $this->people->byId($id);
+
+        return $person?->canEnterByDrawing()
+            ? $this->enter($request, $person, $door)
+            : new JsonResponse(['code' => 'DOOR_EXPIRED', 'message' => 'El ingreso con dibujos se cerró. Avisa a tu docente.'], 410);
+    }
+
     /** Responde siempre igual, exista o no el correo. */
     public function forgot(Request $request): JsonResponse
     {
@@ -198,12 +250,12 @@ final readonly class SessionController
         return new JsonResponse(['code' => 'LOGIN_EXPIRED', 'message' => $message], 409);
     }
 
-    private function enter(Request $request, Person $person): JsonResponse
+    private function enter(Request $request, Person $person, ?string $door = null): JsonResponse
     {
-        $this->signedIn->open($request->session(), $person);
+        $this->signedIn->open($request->session(), $person, $door);
         $this->context->elevate(fn () => DB::table('users')->where('id', $person->id)->update(['last_login_at' => now()]));
 
-        return new JsonResponse(['data' => self::present($person)]);
+        return new JsonResponse(['data' => $this->present($request, $person)]);
     }
 
     /** @return array{Person|null, string|null} */
@@ -232,6 +284,15 @@ final readonly class SessionController
         if (WeakPassword::is($request->string('password')->value(), $this->people->known($person))) {
             throw ValidationException::withMessages(['password' => 'Esa contraseña es muy fácil de adivinar. Elige otra.']);
         }
+    }
+
+    /** La puerta que abre este equipo, si es de esta institución. La cookie va cifrada: nadie puede inventar otra. */
+    private function deviceDoor(Request $request): ?string
+    {
+        $cookie = $request->cookie(self::DEVICE);
+        [$tenant, $door] = [...explode('|', is_string($cookie) ? $cookie : ''), ''];
+
+        return $tenant === $this->context->tenantId() && Str::isUuid($door) ? $door : null;
     }
 
     /** Solo se dice a quien ya demostró que la cuenta es suya. */
@@ -279,9 +340,14 @@ final readonly class SessionController
     }
 
     /** @return array<string, mixed> */
-    private static function present(Person $person): array
+    private function present(Request $request, Person $person): array
     {
+        $drawing = $this->signedIn->drawing($request->session());
+
         return [
+            // Los niños ven otra pantalla. Quien toca su dibujo siempre es uno
+            'child' => $drawing !== null || ($person->role === Role::Student && $this->classrooms->isChild($person->id)),
+            'drawing' => $drawing,
             'id' => $person->id, 'first_name' => $person->firstName, 'last_name' => $person->lastName,
             'email' => $person->email, 'role' => $person->role->value, 'min_password' => $person->role->minPasswordLength(),
         ];

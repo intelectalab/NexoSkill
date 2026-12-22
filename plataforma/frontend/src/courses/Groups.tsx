@@ -2,6 +2,7 @@ import { Pencil, Trash2, Users, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
+import { Classrooms } from '../kids/Classrooms';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
@@ -38,6 +39,7 @@ export function Groups() {
       <Button className="justify-self-start" onClick={() => setOpen({ kind: 'name', group: null })}>
         {t.create}
       </Button>
+      <Classrooms />
       {error && <Notice>{error}</Notice>}
       {list === null ? (
         !error && <p role="status">{texts.loading}</p>

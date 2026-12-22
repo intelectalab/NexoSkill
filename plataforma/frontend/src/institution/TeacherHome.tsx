@@ -2,6 +2,7 @@ import { ClipboardCheck, Users } from 'lucide-react';
 
 import { ComingUp } from '../agenda/Soon';
 import { grading } from '../grades/api';
+import { Classrooms } from '../kids/Classrooms';
 import { LatestAnnouncements } from '../notices/Announcements';
 import { reports } from '../reports/api';
 import { useLoad } from '../ui/useLoad';
@@ -38,6 +39,7 @@ export function TeacherHome({ name, about }: { name: string; about: string }) {
           path="/alumnos"
         />
       </div>
+      <Classrooms />
       <div className="grid gap-10 lg:grid-cols-2">
         <ComingUp />
         <LatestAnnouncements />

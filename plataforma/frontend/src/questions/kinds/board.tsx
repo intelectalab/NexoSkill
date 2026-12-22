@@ -1,5 +1,8 @@
 import { Check, Shapes } from 'lucide-react';
+import { useContext } from 'react';
 
+import { ChildContext } from '../../theme/child';
+import { plain } from '../../ui/plain';
 import { ReadAloud } from '../audio';
 import { type Draft, templates } from '../board/draft';
 import { Editor } from '../board/Editor';
@@ -30,10 +33,6 @@ interface Answer {
   selected?: string[];
   places?: Record<string, string>;
 }
-
-/** El texto sin las marcas de formato, para leerlo en voz alta. */
-const plain = (text: string) =>
-  text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*`]|^\s*(#+|-)\s/gm, '');
 
 const nameIn = (elements: Element[], id: string | undefined) => {
   const found = elements.find((e) => e.id === id);
@@ -88,6 +87,8 @@ export const board = define<Draft, Prompt, Answer, Answer>({
   },
   Form: Editor,
   Answer: function Answer({ prompt, value, onChange, disabled }) {
+    // Ahí la pregunta entera ya trae su voz
+    const child = useContext(ChildContext);
     const { elements, items, targets, many } = prompt;
     const selected = value?.selected ?? [];
     const places = value?.places ?? {};
@@ -110,7 +111,7 @@ export const board = define<Draft, Prompt, Answer, Answer>({
     return (
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <ReadAloud text={plain(prompt.stem)} />
+          {!child && <ReadAloud text={plain(prompt.stem)} />}
           {!disabled && (
             <p className="text-muted">
               {!dragging ? (many ? t.touchMany : t.touchOne) : chips.held ? t.drop : t.drag}

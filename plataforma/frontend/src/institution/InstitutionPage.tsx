@@ -2,6 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 
 import { CertificatePage, codeIn } from '../certificates/CertificatePage';
 import { asApiError } from '../http';
+import { type Faces, kids } from '../kids/api';
+import { FacesPage } from '../kids/FacesPage';
+import { KidsHome } from '../kids/KidsHome';
+import { texts as kidsTexts } from '../kids/texts';
 import { usePath } from '../router';
 import { applyBrand } from '../theme/brand';
 import { applyLevel } from '../theme/level';
@@ -25,6 +29,9 @@ type View =
   | { kind: 'link'; link: string }
   | { kind: 'key'; welcome: Welcome }
   | { kind: 'code'; setup: PhoneSetup | null }
+  /** Un equipo del aula: los dibujos de los niños, o su código ya vencido. */
+  | { kind: 'faces'; faces: Faces }
+  | { kind: 'expired'; message: string }
   | { kind: 'home'; me: Me };
 
 const problems: Record<string, State> = {
@@ -36,6 +43,17 @@ const problems: Record<string, State> = {
 function linkFromAddress(): string | null {
   const isAccess = location.pathname === '/activar' || location.pathname === '/restablecer';
   return isAccess && location.hash.length > 1 ? location.hash.slice(1) : null;
+}
+
+/** Los dibujos, si este equipo está autorizado. /aula#… lo autoriza. Cualquier otro sigue en el ingreso de siempre. */
+async function classroom(): Promise<View | null> {
+  const code = location.pathname === '/aula' ? location.hash.slice(1) : '';
+  try {
+    const faces = await (code ? kids.authorize(code) : kids.faces());
+    return faces && { kind: 'faces', faces };
+  } catch (e) {
+    return code ? { kind: 'expired', message: asApiError(e).message } : null;
+  }
 }
 
 export function InstitutionPage() {
@@ -50,13 +68,18 @@ export function InstitutionPage() {
       const link = linkFromAddress();
       const [institution, me] = await Promise.all([
         api.institution(controller.signal),
-        link === null ? api.me() : null,
+        link === null && location.pathname !== '/aula' ? api.me() : null,
       ]);
+      const room = link === null && !me ? await classroom() : null;
       if (controller.signal.aborted) return;
       document.title = institution.name;
       applyBrand(institution.brand_color);
       if (link !== null) setView({ kind: 'link', link });
       else if (me) setView({ kind: 'home', me });
+      else if (room) {
+        if (location.pathname === '/aula') history.replaceState(null, '', '/');
+        setView(room);
+      }
       setState({ kind: 'ready', institution });
     };
     load().catch((error: unknown) => {
@@ -67,10 +90,12 @@ export function InstitutionPage() {
   }, [attempt]);
 
   const level = state.kind === 'ready' ? state.institution.level : null;
+  // La pantalla de los niños se ve así aunque la institución tenga también colegio
+  const child = view.kind === 'faces' || (view.kind === 'home' && view.me.child === true);
   const staff = view.kind === 'home' && view.me.role !== 'STUDENT';
   useLayoutEffect(() => {
-    if (level !== null) applyLevel(level, staff);
-  }, [level, staff]);
+    if (level !== null) applyLevel(child ? 'KINDER' : level, staff);
+  }, [level, staff, child]);
 
   // El enlace ya se usó o no sirve: que no quede en la dirección ni en el historial.
   const go = useCallback((next: View) => {
@@ -79,6 +104,15 @@ export function InstitutionPage() {
     setView(next);
   }, []);
   const toSignIn = useCallback(() => go({ kind: 'sign-in' }), [go]);
+  /** Al salir un niño, el equipo del aula vuelve a mostrar los dibujos. */
+  const leaveChild = useCallback(() => {
+    history.replaceState(null, '', '/');
+    void api
+      .signOut()
+      .catch(() => undefined)
+      .then(classroom)
+      .then((room) => setView(room ?? { kind: 'sign-in' }));
+  }, []);
 
   if (state.kind === 'loading') {
     return (
@@ -124,6 +158,7 @@ export function InstitutionPage() {
 
   switch (view.kind) {
     case 'home':
+      if (view.me.child) return <KidsHome me={view.me} onLeave={leaveChild} />;
       return (
         <Home
           institution={institution}
@@ -157,6 +192,25 @@ export function InstitutionPage() {
     case 'code':
       return (
         <PhoneCode institution={institution} setup={view.setup} onEnter={enter} onBack={toSignIn} />
+      );
+    case 'faces':
+      return (
+        <FacesPage
+          faces={view.faces}
+          onEnter={(me) => setView({ kind: 'home', me })}
+          onAdult={toSignIn}
+        />
+      );
+    case 'expired':
+      return (
+        <Card
+          color={institution.brand_color}
+          eyebrow={institution.name}
+          title={kidsTexts.expired.title}
+        >
+          <p className="text-lg">{view.message}</p>
+          <Button onClick={toSignIn}>{kidsTexts.expired.button}</Button>
+        </Card>
       );
     case 'forgot':
       return <Forgot institution={institution} onBack={toSignIn} />;

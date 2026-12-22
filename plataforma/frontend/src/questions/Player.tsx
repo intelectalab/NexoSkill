@@ -2,8 +2,13 @@ import { CircleCheck, CircleDashed, CircleX, Lightbulb, Send } from 'lucide-reac
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 
 import { asApiError } from '../http';
+import { SayButton } from '../kids/parts';
+import { say } from '../kids/say';
+import { texts as kidsTexts } from '../kids/texts';
+import { ChildContext } from '../theme/child';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
+import { plain } from '../ui/plain';
 import { RichText } from '../ui/RichText';
 import type { Board, Played, Prompt, Result, Review } from './api';
 import { ReviewNote } from '../grades/ReviewNote';
@@ -61,7 +66,16 @@ export function Player({
   useEffect(() => {
     if (checks > 0) panel.current?.focus();
   }, [checks]);
+  const child = useContext(ChildContext);
   const closed = result !== null && result.state !== 'RETRY';
+  // A un niño la pregunta se le lee al llegar, y después cómo le fue
+  const spoken = useRef(-1);
+  useEffect(() => {
+    if (!child || spoken.current === checks) return;
+    spoken.current = checks;
+    if (result === null) say(plain(prompt.stem));
+    else if (checks > 0) say(spokenResult(result));
+  }, [child, checks, result, prompt.stem]);
   const discarded = result?.state === 'RETRY' ? result.discarded : [];
 
   const stage = useContext(StageContext);
@@ -110,7 +124,12 @@ export function Player({
         if (!busy && !closed && value !== null && view.ready(prompt, value)) void check();
       }}
     >
-      <div className="text-lg">
+      <div
+        className={
+          child ? 'flex items-center gap-3 text-xl leading-snug font-bold sm:text-2xl' : 'text-lg'
+        }
+      >
+        {child && <SayButton text={plain(prompt.stem)} />}
         <RichText text={prompt.stem} />
       </div>
       {view.Play && board !== undefined && (
@@ -162,6 +181,14 @@ export function Player({
   );
 }
 
+/** Lo mismo que se ve al comprobar, dicho. */
+const spokenResult = (result: Result) =>
+  [
+    kidsTexts.answers[result.state],
+    ...result.feedback,
+    plain(result.state === 'RETRY' ? (result.hint ?? '') : result.explanation),
+  ].join(' ');
+
 function Feedback({ items }: { items: string[] }) {
   return items.map((text) => <p key={text}>{text}</p>);
 }
@@ -170,7 +197,11 @@ function Retry({ result }: { result: Extract<Result, { state: 'RETRY' }> }) {
   return (
     <div className="bg-warn-soft grid gap-2 rounded-2xl p-5">
       <p className="text-warn font-bold">
-        {result.fraction > 0 ? t.almost(percent(result.fraction)) : t.retry}
+        {useContext(ChildContext)
+          ? kidsTexts.answers.RETRY
+          : result.fraction > 0
+            ? t.almost(percent(result.fraction))
+            : t.retry}
       </p>
       <Feedback items={result.feedback} />
       {result.hint && (
@@ -199,7 +230,13 @@ export function Closed({
   prompt: Prompt;
   result: Exclude<Result, { state: 'RETRY' }>;
 }) {
-  const { icon: Icon, box, ink } = looks[result.state];
+  const child = useContext(ChildContext);
+  // Para un niño, una respuesta que no era no es un error: va como «casi»
+  const {
+    icon: Icon,
+    box,
+    ink,
+  } = looks[child && result.state === 'WRONG' ? 'PARTIAL' : result.state];
   const sent = result.state === 'SENT';
   const hasModel =
     view.Solution !== undefined && (!sent || Boolean((result.solution as { text?: string }).text));
@@ -207,10 +244,10 @@ export function Closed({
     <div className={`grid gap-3 rounded-2xl p-5 ${box}`}>
       <p className={`flex items-center gap-2 text-xl font-bold ${ink}`}>
         <Icon aria-hidden="true" className="size-7 shrink-0" />
-        {t.states[result.state]}
-        {result.state === 'PARTIAL' && ` · ${t.partial(percent(result.fraction ?? 0))}`}
+        {(child ? kidsTexts.answers : t.states)[result.state]}
+        {!child && result.state === 'PARTIAL' && ` · ${t.partial(percent(result.fraction ?? 0))}`}
       </p>
-      {sent && !reviewed && <p>{t.sent}</p>}
+      {sent && !reviewed && !child && <p>{t.sent}</p>}
       <Feedback items={result.feedback} />
       {result.state !== 'CORRECT' && hasModel && view.Solution && (
         <div>
@@ -220,7 +257,7 @@ export function Closed({
       )}
       {view.Extra && <view.Extra solution={result.solution} />}
       <div>
-        <p className="font-semibold">{t.explanation}</p>
+        {!child && <p className="font-semibold">{t.explanation}</p>}
         <RichText text={result.explanation} />
       </div>
     </div>

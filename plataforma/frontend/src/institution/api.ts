@@ -19,6 +19,10 @@ export interface Me {
   email: string | null;
   role: Role;
   min_password: number;
+  /** Ve la pantalla de los niños. */
+  child?: boolean;
+  /** El dibujo con el que entró, si no usó contraseña. */
+  drawing?: string | null;
 }
 
 /** Quien demostró que la cuenta es suya, pero todavía no tiene contraseña. */

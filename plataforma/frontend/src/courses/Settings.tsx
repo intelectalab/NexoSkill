@@ -1,6 +1,9 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
 
+import { Picture } from '../kids/parts';
+import { DrawingPicker } from '../questions/board/DrawingPicker';
+import { levelOfStudents } from '../theme/level';
 import { levelNames } from '../theme/levelNames';
 import type { Level } from '../theme/palette';
 import { Button } from '../ui/Button';
@@ -12,6 +15,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { courses, type Draft, type Person } from './api';
 import { PersonPicker } from './PersonPicker';
 import { texts } from './texts';
+import { colorOf, drawingOf, worldColors, worldOf } from './world';
 
 const t = texts.settings;
 
@@ -20,12 +24,23 @@ export function Settings({ course, onSaved }: { course: Draft; onSaved: (draft: 
   const [summary, setSummary] = useState(course.summary ?? '');
   const [sequential, setSequential] = useState(course.sequential);
   const [level, setLevel] = useState<Level | ''>(course.level ?? '');
+  const [drawing, setDrawing] = useState(course.drawing ?? null);
+  const [world, setWorld] = useState(course.world ?? null);
   const [saved, setSaved] = useState(false);
   const [teachers, setTeachers] = useState<Person[]>(course.teachers ?? []);
 
+  const look = { id: course.id, drawing, world };
+
   const form = useSubmit(async () => {
     onSaved(
-      await courses.settings(course.id, { title, summary, sequential, level: level || null }),
+      await courses.settings(course.id, {
+        title,
+        summary,
+        sequential,
+        level: level || null,
+        drawing,
+        world,
+      }),
     );
     setSaved(true);
   });
@@ -77,6 +92,40 @@ export function Settings({ course, onSaved }: { course: Draft; onSaved: (draft: 
           }}
           error={form.fields.level}
         />
+        {(level || levelOfStudents()) === 'KINDER' && (
+          <fieldset className="border-line grid gap-4 rounded-xl border p-4">
+            <legend className="px-1 font-semibold">{t.world}</legend>
+            <div
+              aria-hidden="true"
+              className={`${colorOf(look)} flex items-center gap-4 rounded-2xl p-4 text-white`}
+            >
+              <Picture code={drawingOf(look)} className="size-20" />
+              <span className="text-2xl font-bold break-words">{title}</span>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {worldColors.map((color, i) => (
+                <button
+                  key={color}
+                  type="button"
+                  aria-label={t.worldColor(i + 1)}
+                  aria-pressed={worldOf(look) === i + 1}
+                  onClick={() => {
+                    setWorld(i + 1);
+                    setSaved(false);
+                  }}
+                  className={`${color} aria-pressed:outline-ink size-12 rounded-full outline-offset-3 aria-pressed:outline-4`}
+                />
+              ))}
+            </div>
+            <DrawingPicker
+              value={drawingOf(look)}
+              onPick={(code) => {
+                setDrawing(code);
+                setSaved(false);
+              }}
+            />
+          </fieldset>
+        )}
         <Check
           checked={sequential}
           onChange={(e) => {

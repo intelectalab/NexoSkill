@@ -119,6 +119,8 @@ export interface ActivityState {
   finished: boolean;
   /** Null si falta que el docente califique una respuesta abierta. */
   percent: number | null;
+  /** Las que ganó en este intento, al terminar. Se muestran en kinder. */
+  stars?: number | null;
   questions: ActivityQuestion[];
 }
 
@@ -126,6 +128,7 @@ export interface Outcome {
   result: Result;
   finished: boolean;
   percent: number | null;
+  stars?: number | null;
 }
 
 export interface Filter {
@@ -204,7 +207,7 @@ export const activity = {
       `/learn/courses/${course}/items/${item}`,
     ).then((d) => d.data.content.activity),
   move: (course: string, item: string, question: string, turn: number, move: object) =>
-    request<Data<Played & { finished: boolean; percent: number | null }>>(
+    request<Data<Played & { finished: boolean; percent: number | null; stars?: number | null }>>(
       'POST',
       `/learn/courses/${course}/items/${item}/questions/${question}/moves`,
       { body: { turn, move } },

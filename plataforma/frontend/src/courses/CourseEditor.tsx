@@ -2,28 +2,12 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
-  BookA,
-  BookOpen,
-  ChartColumn,
-  CirclePlay,
-  ClipboardList,
   Eye,
   EyeOff,
-  FileText,
-  Folder,
-  Headphones,
-  LayoutGrid,
-  Link2,
-  ListChecks,
   Lock,
-  MessagesSquare,
   Pencil,
   Plus,
-  Puzzle,
   Trash2,
-  Type,
-  Video,
-  Vote,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -43,33 +27,16 @@ import { Weights } from '../grades/Weights';
 import { isShared } from '../participation/api';
 import { BankView } from '../questions/BankView';
 import { CourseReport } from '../reports/CourseReport';
+import { levelOfStudents } from '../theme/level';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
+import { icons } from './icons';
 import { ItemForm } from './ItemForm';
 import { Participants } from './Participants';
 import { Settings } from './Settings';
 import { texts } from './texts';
+import { allowedIn } from './world';
 
 const t = texts.editor;
-
-export const icons: Record<ItemType, LucideIcon> = {
-  LABEL: Type,
-  TEXT: FileText,
-  LINK: Link2,
-  DOCUMENT: FileText,
-  AUDIO: Headphones,
-  FOLDER: Folder,
-  BOOK: BookOpen,
-  ACTIVITY: Puzzle,
-  QUIZ: ListChecks,
-  TASK: ClipboardList,
-  FORUM: MessagesSquare,
-  WALL: LayoutGrid,
-  CHOICE: Vote,
-  SURVEY: ChartColumn,
-  GLOSSARY: BookA,
-  VIDEO: CirclePlay,
-  LIVE: Video,
-};
 
 type Open =
   | { kind: 'section'; id: string | null; title: string }
@@ -145,6 +112,10 @@ export function CourseEditor({ id }: { id: string }) {
     course.sections.flatMap((s) => s.items).map((i) => [i.id, i.title]),
   );
   const publishProblems = publish.fields.publish;
+  const level = course.level ?? levelOfStudents();
+  const families = Object.entries(texts.families)
+    .map(([family, types]) => [family, types.filter((type) => allowedIn(level, type))] as const)
+    .filter(([, types]) => types.length > 0);
 
   return (
     <section className="grid gap-6">
@@ -377,7 +348,8 @@ export function CourseEditor({ id }: { id: string }) {
       {open?.kind === 'pick' && (
         <Dialog title={t.addItemTitle} onClose={() => setOpen(null)}>
           <div className="grid gap-5">
-            {Object.entries(texts.families).map(([family, types]) => (
+            {level === 'KINDER' && <p className="text-muted">{t.kinderItems}</p>}
+            {families.map(([family, types]) => (
               <section key={family} className="grid gap-2">
                 <h3 className="text-lg font-bold">{family}</h3>
                 <ul className="grid gap-2">

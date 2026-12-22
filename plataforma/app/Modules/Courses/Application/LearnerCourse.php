@@ -8,6 +8,7 @@ use App\Modules\Courses\Application\Contracts\CourseItems;
 use App\Modules\Courses\Application\Contracts\CourseProgress;
 use App\Modules\Courses\Domain\Completion;
 use App\Modules\Courses\Domain\ItemType;
+use App\Modules\Courses\Domain\Stars;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -23,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class LearnerCourse implements CourseItems
 {
-    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner) {}
+    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels) {}
 
     /** @return array<int, array<string, mixed>> */
     public function list(string $studentId): array
@@ -33,12 +34,72 @@ final readonly class LearnerCourse implements CourseItems
             ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->orderBy('c.title')
             ->get(['c.id', 'e.id as enrollment_id', 'v.snapshot']);
 
-        return $rows->map(function (object $row): array {
-            $snapshot = self::decode($row->snapshot);
+        return $rows->map(function (object $row) use ($studentId): array {
+            $snapshot = $this->forStudent($row->snapshot);
             $done = $this->completed($row->enrollment_id);
 
-            return ['id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'level' => self::level($snapshot), 'progress' => self::progress($snapshot, $done), 'next' => self::next($snapshot, $done)];
+            return [...self::world($snapshot, $this->stars($studentId, $snapshot, $done)), 'id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'level' => self::level($snapshot), 'progress' => self::progress($snapshot, $done), 'next' => self::next($snapshot, $done)];
         })->values()->all();
+    }
+
+    /**
+     * Lo publicado, sin lo que un niño no debe ver. Al publicar ya no se acepta; esto cubre lo publicado antes de que el curso fuera de kinder.
+     *
+     * @return array<string, mixed>
+     */
+    private function forStudent(string $json): array
+    {
+        $snapshot = self::decode($json);
+        if ($this->levels->isKinder(self::level($snapshot))) {
+            foreach ($snapshot['sections'] as $i => $section) {
+                $snapshot['sections'][$i]['items'] = array_values(array_filter($section['items'], fn (array $item): bool => ItemType::from($item['type'])->isForChildren()));
+            }
+        }
+
+        return $snapshot;
+    }
+
+    /**
+     * Cómo se dibuja el curso en la pantalla de los niños. En los demás niveles, nada.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @param  array<string, array{got: int, of: int}>|null  $stars
+     * @return array<string, mixed>
+     */
+    private static function world(array $snapshot, ?array $stars): array
+    {
+        return $stars === null ? [] : [
+            'drawing' => $snapshot['course']['drawing'] ?? null, 'world' => $snapshot['course']['world'] ?? null,
+            'stars' => ['got' => array_sum(array_column($stars, 'got')), 'of' => array_sum(array_column($stars, 'of'))],
+        ];
+    }
+
+    /**
+     * Las estrellas de cada elemento de un curso de kinder. En los demás niveles no hay: null.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @param  array<string, true>  $done
+     * @return array<string, array{got: int, of: int}>|null
+     */
+    private function stars(string $studentId, array $snapshot, array $done): ?array
+    {
+        if (! $this->levels->isKinder(self::level($snapshot))) {
+            return null;
+        }
+        $items = array_filter(array_merge([], ...array_column($snapshot['sections'], 'items')), fn (array $i): bool => ! $i['hidden'] && ItemType::from($i['type'])->counts());
+        $games = array_column(array_filter($items, fn (array $i): bool => $i['type'] === ItemType::Activity->value), 'id');
+        $best = $this->runner->best($studentId, $games);
+        $stars = [];
+        foreach ($items as $item) {
+            $game = in_array($item['id'], $games, true);
+            $stars[$item['id']] = ['of' => $game ? Stars::GAME : Stars::REST, 'got' => match (true) {
+                ! isset($done[$item['id']]) => 0,
+                $game => Stars::ofGame($best[$item['id']] ?? null),
+                default => Stars::REST,
+            }];
+        }
+
+        return $stars;
     }
 
     /**
@@ -57,8 +118,10 @@ final readonly class LearnerCourse implements CourseItems
         [$enrollmentId, $snapshot] = $this->enrolled($studentId, $courseId);
         $done = $this->completed($enrollmentId);
         $titles = self::titles($snapshot);
+        $stars = $this->stars($studentId, $snapshot, $done);
 
         return [
+            ...self::world($snapshot, $stars),
             'id' => $courseId,
             'title' => $snapshot['course']['title'],
             'summary' => $snapshot['course']['summary'],
@@ -67,12 +130,13 @@ final readonly class LearnerCourse implements CourseItems
             'sections' => array_values(array_filter(array_map(fn (array $section): array => [
                 'id' => $section['id'],
                 'title' => $section['title'],
-                'items' => array_values(array_map(function (array $item) use ($snapshot, $done, $titles): array {
+                'items' => array_values(array_map(function (array $item) use ($snapshot, $done, $titles, $stars): array {
                     $lock = self::lock($snapshot, $item, $done, $titles);
 
                     return [
                         'id' => $item['id'], 'type' => $item['type'], 'title' => $item['title'], 'required' => $item['required'],
                         'completion' => $item['completion'], 'done' => isset($done[$item['id']]), 'lock' => $lock,
+                        'stars' => $stars[$item['id']] ?? null,
                         // El texto a la vista va dentro de la sección; lo demás se abre aparte
                         'text' => $lock === null && $item['type'] === ItemType::Text->value ? $item['content']['text'] : null,
                     ];
@@ -96,7 +160,7 @@ final readonly class LearnerCourse implements CourseItems
 
         $content = $item['content'];
         if ($item['type'] === ItemType::Activity->value) {
-            $content = ['activity' => $this->runner->open($studentId, $courseId, $itemId, $content['question_ids'])];
+            $content = ['activity' => self::withStars($this->runner->open($studentId, $courseId, $itemId, $content['question_ids']))];
         }
         if (ItemType::from($item['type'])->isActivity()) {
             // Tienen su propia pantalla, que entrega solo lo que toca en cada momento
@@ -124,7 +188,7 @@ final readonly class LearnerCourse implements CourseItems
 
     /**
      * @param  array<array-key, mixed>  $response
-     * @return array{result: array<string, mixed>, finished: bool, percent: float|null}
+     * @return array<string, mixed>
      */
     public function answer(string $studentId, string $courseId, string $itemId, string $questionItemId, string $key, array $response): array
     {
@@ -135,14 +199,14 @@ final readonly class LearnerCourse implements CourseItems
             $this->progress->complete($studentId, $courseId, $itemId);
         }
 
-        return $outcome;
+        return self::withStars($outcome);
     }
 
     /**
      * Una jugada en un juego.
      *
      * @param  array<array-key, mixed>  $move
-     * @return array{board: array<string, mixed>, result: array<string, mixed>|null, finished: bool, percent: float|null}
+     * @return array<string, mixed>
      */
     public function move(string $studentId, string $courseId, string $itemId, string $questionItemId, int $turn, array $move): array
     {
@@ -153,7 +217,18 @@ final readonly class LearnerCourse implements CourseItems
             $this->progress->complete($studentId, $courseId, $itemId);
         }
 
-        return $outcome;
+        return self::withStars($outcome);
+    }
+
+    /**
+     * Las estrellas que ganó con este intento, si ya lo terminó.
+     *
+     * @param  array<string, mixed>  $attempt
+     * @return array<string, mixed>
+     */
+    private static function withStars(array $attempt): array
+    {
+        return [...$attempt, 'stars' => $attempt['finished'] ? Stars::ofGame($attempt['percent']) : null];
     }
 
     /** Guarda la grabación con la que el alumno va a responder. */
@@ -235,7 +310,7 @@ final readonly class LearnerCourse implements CourseItems
             ->first(['e.id', 'v.snapshot']);
         abort_if($row === null, 404);
 
-        return [$row->id, self::decode($row->snapshot)];
+        return [$row->id, $this->forStudent($row->snapshot)];
     }
 
     /** @return array<string, true> */

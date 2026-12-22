@@ -39,6 +39,8 @@ Cada institución elige el suyo en *Apariencia*, y un curso puede usar otro: un 
 | **Colegio** | Colorido y ordenado |
 | **Instituto o universidad** | Sobrio, con más contenido a la vista |
 
+El alumno que solo tiene cursos de kinder ve **otra pantalla, sin menú**: sus mundos, los juegos de cada uno y sus estrellas, todo con voz. Entra tocando su dibujo en un equipo que su docente autorizó. Un curso de kinder lleva solo textos, páginas, libros, audios y actividades.
+
 El **editor visual** arma láminas interactivas con plantillas, fondos, dibujos propios, textos y fotos. Cada cosa adorna, es correcta, no lo es, se arrastra o recibe. Es un editor simple, no un programa de diseño.
 
 ## Qué queda fuera

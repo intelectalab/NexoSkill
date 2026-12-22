@@ -66,6 +66,9 @@ export interface Draft {
   sequential: boolean;
   /** Null: el de la institución. */
   level: Level | null;
+  /** En kinder: el dibujo y el color de su mundo. Null: los de siempre para ese curso. */
+  drawing?: string | null;
+  world?: number | null;
   version: number | null;
   published_at: string | null;
   has_changes: boolean;
@@ -105,6 +108,17 @@ export interface Group {
   courses: { id: string; title: string }[];
 }
 
+/** Solo en los cursos de kinder. */
+export interface StarCount {
+  got: number;
+  of: number;
+}
+export interface WorldLook {
+  drawing?: string | null;
+  world?: number | null;
+  stars?: StarCount;
+}
+
 export type Lock = { reason: 'OPENS' | 'CLOSED'; at: string } | { reason: 'AFTER'; item: string };
 
 export interface LearnItem {
@@ -115,10 +129,11 @@ export interface LearnItem {
   completion: Rule['completion'];
   done: boolean;
   lock: Lock | null;
+  stars?: StarCount | null;
   text: string | null;
 }
 
-export interface LearnCourse {
+export interface LearnCourse extends WorldLook {
   id: string;
   title: string;
   summary: string | null;
@@ -164,7 +179,14 @@ export const courses = {
     request<Data<Draft>>('GET', `/courses/${id}`, signal ? { signal } : {}).then(draft),
   settings: (
     id: string,
-    body: { title: string; summary: string; sequential: boolean; level: Level | null },
+    body: {
+      title: string;
+      summary: string;
+      sequential: boolean;
+      level: Level | null;
+      drawing: string | null;
+      world: number | null;
+    },
   ) => request<Data<Draft>>('PUT', `/courses/${id}`, { body }).then(draft),
   publish: (id: string) =>
     request<Data<{ version: number }>>('POST', `/courses/${id}/publish`).then(data),
@@ -230,14 +252,14 @@ export const learn = {
   list: (signal: AbortSignal) =>
     request<
       Data<
-        {
+        (WorldLook & {
           id: string;
           title: string;
           summary: string | null;
           progress: number;
           /** Lo primero que le falta y ya se abre. */
           next: { id: string; title: string; type: ItemType } | null;
-        }[]
+        })[]
       >
     >('GET', '/learn/courses', { signal }).then(data),
   course: (id: string, signal?: AbortSignal) =>

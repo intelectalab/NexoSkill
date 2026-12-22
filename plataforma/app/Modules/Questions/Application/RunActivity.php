@@ -65,6 +65,12 @@ final readonly class RunActivity implements ActivityRunner
             ->where('s.user_id', $studentId)->where('s.course_item_id', $itemId)->whereNotNull('i.answered_at')->distinct()->pluck('v.question_id')->all());
     }
 
+    public function best(string $studentId, array $itemIds): array
+    {
+        return $itemIds === [] ? [] : array_map(floatval(...), $this->asServer(fn (): array => DB::table('submissions')->where('user_id', $studentId)->whereIn('course_item_id', $itemIds)
+            ->where('status', '<>', 'IN_PROGRESS')->whereNotNull('grade_percent')->groupBy('course_item_id')->selectRaw('course_item_id, max(grade_percent) as best')->pluck('best', 'course_item_id')->all()));
+    }
+
     public function answer(string $studentId, string $itemId, string $questionItemId, string $key, array $response): array
     {
         return $this->asServer(function () use ($studentId, $itemId, $questionItemId, $key, $response): array {

@@ -27,6 +27,12 @@ final readonly class Person
         return ! in_array($this->status, ['ACTIVE', 'INVITED'], true);
     }
 
+    /** Un niño entra sin contraseña, así que su cuenta puede seguir en «invitado». Con la autorización de su familia, siempre. */
+    public function canEnterByDrawing(): bool
+    {
+        return $this->role === Role::Student && ! $this->isSuspended() && ! $this->needsAuthorization;
+    }
+
     /** Un administrador ve los datos de todos, también de menores: su contraseña sola no alcanza. */
     public function needsPhone(): bool
     {

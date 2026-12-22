@@ -16,7 +16,7 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { learn, type OpenItem } from './api';
 import { Cover } from './Cover';
-import { icons } from './CourseEditor';
+import { icons } from './icons';
 import { size, texts } from './texts';
 
 const t = texts.learn;

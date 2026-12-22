@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace App\Shared\Security;
 
-use BaconQrCode\Renderer\Image\SvgImageBackEnd;
-use BaconQrCode\Renderer\ImageRenderer;
-use BaconQrCode\Renderer\RendererStyle\RendererStyle;
-use BaconQrCode\Writer;
 use Illuminate\Support\Facades\Cache;
 use PragmaRX\Google2FA\Google2FA;
 
@@ -24,9 +20,7 @@ final readonly class TwoFactor
     /** Imagen SVG con el código QR que lee la aplicación de autenticación. */
     public function qr(string $email, string $secret, string $issuer = 'NexoSkill'): string
     {
-        $url = $this->totp->getQRCodeUrl($issuer, $email, $secret);
-
-        return (new Writer(new ImageRenderer(new RendererStyle(220), new SvgImageBackEnd)))->writeString($url);
+        return Qr::svg($this->totp->getQRCodeUrl($issuer, $email, $secret));
     }
 
     /** Cada código sirve una sola vez, aunque siga vigente. */

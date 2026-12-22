@@ -1,5 +1,6 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useContext } from 'react';
 
+import { ChildContext } from '../theme/child';
 import { Formula } from './Formula';
 
 /**
@@ -69,6 +70,16 @@ function Block({ block }: { block: string }) {
   );
 }
 
+/** Un enlace a otra página. A un niño no lo saca de aquí: queda solo el texto. */
+function Outside({ href, children }: { href: string | undefined; children: ReactNode }) {
+  if (useContext(ChildContext)) return children;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="text-brand-ink underline">
+      {children}
+    </a>
+  );
+}
+
 const TOKEN = /`([^`]+)`|\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g;
 
 function inline(text: string): ReactNode[] {
@@ -83,15 +94,9 @@ function inline(text: string): ReactNode[] {
     else if (italic !== undefined) out.push(<em key={at}>{italic}</em>);
     else
       out.push(
-        <a
-          key={at}
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-brand-ink underline"
-        >
+        <Outside key={at} href={href}>
           {label}
-        </a>,
+        </Outside>,
       );
     last = at + match[0].length;
   }

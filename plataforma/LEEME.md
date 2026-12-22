@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias** (ya están los 40); **S10, cuestionarios, tareas y notas**; **S11, Practicar y Mi ruta**; **S12, participar, video y clases en vivo**; **S13, certificados, calendario, asistencia y paneles**; **S15, los tres niveles**, y **S16, editor visual de láminas**. En parte: **S14, salida a producción**; cómo instalarla, respaldarla y vigilarla está en [PRODUCCION.md](PRODUCCION.md).
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias** (ya están los 40); **S10, cuestionarios, tareas y notas**; **S11, Practicar y Mi ruta**; **S12, participar, video y clases en vivo**; **S13, certificados, calendario, asistencia y paneles**; **S15, los tres niveles**; **S16, editor visual de láminas**, y **S17, pantalla de kinder**. En parte: **S14, salida a producción**; cómo instalarla, respaldarla y vigilarla está en [PRODUCCION.md](PRODUCCION.md).
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -83,6 +83,8 @@ docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh
 ## Niveles
 - Una institución es `KINDER`, `SCHOOL` o `HIGHER` (`tenant_settings.level`), y un curso puede usar otro (`courses.level`; vacío es el de la institución).
 - La interfaz pone el nivel en `data-level` y `index.css` cambia los valores: letra, tamaños, colores y formas. Ningún componente pregunta en qué nivel está. Los colores están también en `theme/palette.ts`, y una prueba revisa su contraste.
+- La excepción es la pantalla de los niños (`frontend/src/kids`): la ve el alumno cuyos cursos son todos de kinder (`child` en `/session`). Lo que puede llevar un curso de kinder está en `ItemType::isForChildren()`, y publicar lo comprueba.
+- Con el ingreso por dibujo la sesión solo llega a sus cursos y a sus archivos (`Authenticate`). Si agregas una ruta que un niño necesita, permítela ahí. El ingreso abierto de cada sección está en `classroom_doors`.
 
 ## Archivos
 Se guardan en `storage/app/files`, fuera de la carpeta pública y con un nombre que no es el original. Antes de entregarse pasan por el antivirus (ClamAV, el servicio `antivirus`), que tarda unos minutos en encender la primera vez. Se descargan con un enlace firmado que vence en 10 minutos y solo le sirve a quien lo pidió.

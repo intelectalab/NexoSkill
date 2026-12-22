@@ -11,6 +11,7 @@ use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Application\InviteAdministrator;
 use App\Modules\Identity\Application\RequestPerson;
 use App\Modules\Identity\Http\Authenticate;
+use App\Modules\Identity\Http\ClassroomController;
 use App\Modules\Identity\Http\InstitutionSession;
 use App\Modules\Identity\Http\PeopleController;
 use App\Modules\Identity\Http\SessionController;
@@ -63,11 +64,24 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::post('session', [SessionController::class, 'store']);
             Route::post('session/code', [SessionController::class, 'confirm']);
             Route::delete('session', [SessionController::class, 'destroy']);
+            Route::get('session/classroom', [SessionController::class, 'classroom']);
+            Route::post('session/classroom', [SessionController::class, 'enterClassroom']);
+            Route::post('session/drawing', [SessionController::class, 'touchDrawing']);
             Route::post('password/forgot', [SessionController::class, 'forgot']);
             Route::post('password/link', [SessionController::class, 'checkLink']);
             Route::post('password', [SessionController::class, 'choosePassword']);
 
             Route::middleware(Authenticate::class)->put('me/password', [SessionController::class, 'changePassword']);
+
+            Route::middleware(Authenticate::class.':TEACHER,COORDINATOR')->prefix('classrooms')->group(function (): void {
+                Route::get('/', [ClassroomController::class, 'index']);
+                Route::prefix('{classroom}')->whereUuid('classroom')->group(function (): void {
+                    Route::get('/', [ClassroomController::class, 'show']);
+                    Route::put('drawings', [ClassroomController::class, 'draw']);
+                    Route::post('door', [ClassroomController::class, 'open']);
+                    Route::delete('door', [ClassroomController::class, 'close']);
+                });
+            });
 
             Route::middleware(Authenticate::class.':COORDINATOR')->prefix('people')->group(function (): void {
                 Route::get('/', [PeopleController::class, 'index']);

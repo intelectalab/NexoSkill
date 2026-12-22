@@ -44,6 +44,14 @@ interface ActivityRunner
     public function answered(string $studentId, string $itemId): array;
 
     /**
+     * El mejor resultado de sus intentos terminados. Lo que espera al docente todavía no cuenta.
+     *
+     * @param  list<string>  $itemIds
+     * @return array<string, float> porcentaje por elemento
+     */
+    public function best(string $studentId, array $itemIds): array;
+
+    /**
      * Corrige una respuesta. Repetir la petición con la misma clave devuelve lo mismo y no gasta otro intento.
      *
      * @param  array<array-key, mixed>  $response

@@ -1,0 +1,41 @@
+import {
+  BookA,
+  BookOpen,
+  ChartColumn,
+  CirclePlay,
+  ClipboardList,
+  FileText,
+  Folder,
+  Headphones,
+  LayoutGrid,
+  Link2,
+  ListChecks,
+  MessagesSquare,
+  Puzzle,
+  Type,
+  Video,
+  Vote,
+  type LucideIcon,
+} from 'lucide-react';
+
+import type { ItemType } from './api';
+
+export const icons: Record<ItemType, LucideIcon> = {
+  LABEL: Type,
+  TEXT: FileText,
+  LINK: Link2,
+  DOCUMENT: FileText,
+  AUDIO: Headphones,
+  FOLDER: Folder,
+  BOOK: BookOpen,
+  ACTIVITY: Puzzle,
+  QUIZ: ListChecks,
+  TASK: ClipboardList,
+  FORUM: MessagesSquare,
+  WALL: LayoutGrid,
+  CHOICE: Vote,
+  SURVEY: ChartColumn,
+  GLOSSARY: BookA,
+  VIDEO: CirclePlay,
+  LIVE: Video,
+};

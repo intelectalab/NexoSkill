@@ -133,7 +133,7 @@ final readonly class CourseController
         return new JsonResponse(['data' => ['url' => $files->temporaryLink($file, $this->access->person()->id())]]);
     }
 
-    /** @return array{title: string, summary: string|null, sequential: bool, level: string|null} */
+    /** @return array{title: string, summary: string|null, sequential: bool, level: string|null, drawing: string|null, world: int|null} */
     private static function settings(Request $request): array
     {
         $request->validate([
@@ -141,13 +141,17 @@ final readonly class CourseController
             'summary' => ['nullable', 'string', 'max:400'],
             'sequential' => ['boolean'],
             'level' => ['nullable', Rule::enum(Level::class)],
-        ], ['level.*' => 'Elige un nivel.', 'title.*' => 'Escribe el nombre del curso, de hasta 160 letras.', 'summary.*' => 'La descripción admite hasta 400 letras.']);
+            'drawing' => ['nullable', 'string', 'max:40', 'regex:/^[a-z][a-z-]*$/D'],
+            'world' => ['nullable', 'integer', 'between:1,5'],
+        ], ['level.*' => 'Elige un nivel.', 'drawing.*' => 'Elige un dibujo.', 'world.*' => 'Elige un color.', 'title.*' => 'Escribe el nombre del curso, de hasta 160 letras.', 'summary.*' => 'La descripción admite hasta 400 letras.']);
 
         return [
             'title' => $request->string('title')->squish()->value(),
             'summary' => $request->string('summary')->trim()->value() ?: null,
             'sequential' => $request->boolean('sequential'),
             'level' => $request->string('level')->value() ?: null,
+            'drawing' => $request->string('drawing')->value() ?: null,
+            'world' => $request->integer('world') ?: null,
         ];
     }
 }

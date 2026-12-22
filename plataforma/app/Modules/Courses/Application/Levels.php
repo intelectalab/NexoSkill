@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Courses\Application;
+
+use App\Modules\Courses\Application\Contracts\ChildClassrooms;
+use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Shared\Tenancy\Level;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
+use stdClass;
+
+final readonly class Levels implements ChildClassrooms
+{
+    public function __construct(private TenantContext $context, private CurrentPerson $person) {}
+
+    /** El nivel que vale en un curso: el suyo o, si no eligió, el de la institución. */
+    public function isKinder(?string $courseLevel): bool
+    {
+        return ($courseLevel ?? DB::table('tenant_settings')->value('level')) === Level::Kinder->value;
+    }
+
+    public function manageable(): array
+    {
+        $kinder = $this->isKinder(null);
+        $linked = DB::table('course_groups as g')->join('courses as c', 'c.id', '=', 'g.course_id')->get(['g.group_id', 'c.id', 'c.level'])->groupBy('group_id');
+        $mine = $this->person->isAdministrator() ? null : DB::table('course_teachers')->where('user_id', $this->person->id())->pluck('course_id')->all();
+
+        /** @var array<string, string> */
+        return DB::table('groups')->orderBy('name')->pluck('name', 'id')->filter(function (string $name, string $id) use ($kinder, $linked, $mine): bool {
+            $courses = $linked->get($id) ?? collect();
+
+            return ($kinder || $courses->isNotEmpty())
+                && $courses->every(fn (stdClass $c): bool => $c->level === null ? $kinder : $c->level === Level::Kinder->value)
+                && ($mine === null || $courses->whereIn('id', $mine)->isNotEmpty());
+        })->all();
+    }
+
+    public function isChild(string $studentId): bool
+    {
+        // Se pregunta al ingresar, cuando la base todavía no sabe quién es
+        return $this->context->elevate(function () use ($studentId): bool {
+            $kinder = $this->isKinder(null);
+            $levels = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
+                ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->selectRaw("v.snapshot->'course'->>'level' as level")->pluck('level');
+
+            return $levels->isEmpty() ? $kinder : $levels->every(fn (?string $level): bool => $level === null ? $kinder : $level === Level::Kinder->value);
+        });
+    }
+}

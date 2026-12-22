@@ -19,22 +19,26 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class PublishCourse
 {
-    public function __construct(private CourseDraft $draft, private TenantContext $context, private GradedItems $graded, private SharedItems $shared) {}
+    public function __construct(private CourseDraft $draft, private TenantContext $context, private GradedItems $graded, private SharedItems $shared, private Levels $levels) {}
 
     /** @return int el número de la versión */
     public function __invoke(string $courseId): int
     {
         return DB::transaction(function () use ($courseId): int {
             // Dos publicaciones a la vez darían el mismo número: la segunda espera a la primera
-            $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['tenant_id', 'title', 'summary', 'sequential', 'level']);
+            $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['tenant_id', 'title', 'summary', 'sequential', 'level', 'drawing', 'world']);
             $draft = $this->draft->show($courseId);
             $shared = $this->shared->publish($courseId, self::shared($draft['sections']));
             $files = [];
             $problems = [];
+            $kinder = $this->levels->isKinder($course->level);
 
-            $sections = array_map(function (array $section) use (&$files, &$problems, $shared): array {
+            $sections = array_map(function (array $section) use (&$files, &$problems, $shared, $kinder): array {
                 $items = [];
                 foreach ($section['items'] as $item) {
+                    if ($kinder && $item['rule']['visible'] && ! ItemType::from($item['type'])->isForChildren()) {
+                        $problems[] = "«{$item['title']}» no va en un curso de kinder: ocúltalo o quítalo.";
+                    }
                     foreach (array_filter([$item['file'], ...$item['files']]) as $file) {
                         if ($file['status'] !== 'CLEAN') {
                             $problems[] = $file['status'] === 'INFECTED'
@@ -59,7 +63,7 @@ final readonly class PublishCourse
                 'id' => $versionId, 'tenant_id' => $course->tenant_id, 'course_id' => $courseId, 'number' => $number,
                 'published_by' => $this->context->userId(),
                 'snapshot' => json_encode([
-                    'course' => ['title' => $course->title, 'summary' => $course->summary, 'sequential' => $course->sequential, 'level' => $course->level],
+                    'course' => ['title' => $course->title, 'summary' => $course->summary, 'sequential' => $course->sequential, 'level' => $course->level, 'drawing' => $course->drawing, 'world' => $course->world],
                     'sections' => $sections,
                     'grading' => $this->graded->grading($courseId),
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),

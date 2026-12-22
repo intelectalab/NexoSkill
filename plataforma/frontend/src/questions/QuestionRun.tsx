@@ -1,5 +1,6 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 
+import { ChildContext } from '../theme/child';
 import { Button } from '../ui/Button';
 import type { ActivityQuestion, Played, Result } from './api';
 import { Player } from './Player';
@@ -62,6 +63,7 @@ export function QuestionRun({
     shown.current = at;
   }, [at]);
 
+  const child = useContext(ChildContext);
   const question = questions[at];
   const total = questions.length;
   const last = finished && at === total - 1;
@@ -71,7 +73,8 @@ export function QuestionRun({
       <nav aria-label={t.go}>
         <ol className="flex flex-wrap gap-2">
           {questions.map((q, i) => {
-            const status = q.result?.state ?? 'NONE';
+            const state = q.result?.state ?? 'NONE';
+            const status = child && state === 'WRONG' ? 'PARTIAL' : state;
             return (
               <li key={q.id}>
                 <button
@@ -97,7 +100,7 @@ export function QuestionRun({
       >
         {question ? (
           <>
-            <p className="text-muted">{t.question(at + 1, total)}</p>
+            {!child && <p className="text-muted">{t.question(at + 1, total)}</p>}
             <StageContext value={stage(question.id)}>
               <Player
                 kind={question.kind}
