@@ -16,6 +16,7 @@ export type Permission =
   | 'announcements.send'
   | 'messages.send'
   | 'support.manage'
+  | 'sales.manage'
   | 'people.manage'
   | 'roles.manage'
   | 'institution.manage'

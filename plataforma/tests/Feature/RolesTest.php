@@ -55,7 +55,7 @@ it('cada ruta del personal que cambia algo pide un permiso', function (): void {
 it('cada acción de la auditoría tiene su frase', function (): void {
     $found = [];
     foreach (Finder::create()->files()->in(app_path('Modules'))->name('*.php')->notName('AuditSentences.php') as $file) {
-        preg_match_all("/'((?:person|family|course|institution|classroom|certificate|question|role|group|schedule|announcement|grade|mock|campus|support|complaint)\\.[a-z_]+)'/", $file->getContents(), $m);
+        preg_match_all("/'((?:person|family|course|institution|classroom|certificate|question|role|group|schedule|announcement|grade|mock|campus|support|complaint|sale)\\.[a-z_]+)'/", $file->getContents(), $m);
         array_push($found, ...$m[1]);
     }
     $isAction = fn (string $a): bool => ! in_array($a, ['institution.manage', 'support.manage'], true);

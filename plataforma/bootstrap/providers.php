@@ -19,6 +19,7 @@ use App\Modules\Practice\PracticeServiceProvider;
 use App\Modules\Questions\QuestionsServiceProvider;
 use App\Modules\Reports\ReportsServiceProvider;
 use App\Modules\Rewards\RewardsServiceProvider;
+use App\Modules\Sales\SalesServiceProvider;
 use App\Modules\Support\SupportServiceProvider;
 use App\Modules\Tenancy\TenancyModuleServiceProvider;
 use App\Providers\AppServiceProvider;
@@ -45,5 +46,6 @@ return [
     FamilyServiceProvider::class,
     ReportsServiceProvider::class,
     SupportServiceProvider::class,
+    SalesServiceProvider::class,
     TenancyModuleServiceProvider::class,
 ];

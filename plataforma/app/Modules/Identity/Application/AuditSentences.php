@@ -7,7 +7,7 @@ namespace App\Modules\Identity\Application;
 /** Cada acción de la auditoría dicha en palabras. Empieza después del nombre de quien la hizo. */
 final class AuditSentences
 {
-    public const array GROUPS = ['access' => 'Ingreso', 'people' => 'Personas', 'courses' => 'Cursos', 'grades' => 'Notas y certificados', 'questions' => 'Preguntas y simulacros', 'institution' => 'Institución'];
+    public const array GROUPS = ['access' => 'Ingreso', 'people' => 'Personas', 'courses' => 'Cursos', 'grades' => 'Notas y certificados', 'questions' => 'Preguntas y simulacros', 'sales' => 'Ventas', 'institution' => 'Institución'];
 
     /** @var array<string, array{string, string}> grupo y frase */
     public const array ALL = [
@@ -55,6 +55,13 @@ final class AuditSentences
         'question.imported' => ['questions', 'importó preguntas al banco (cantidad: {count})'],
         'mock.published' => ['questions', 'publicó el simulacro «{name}»'],
         'mock.withdrawn' => ['questions', 'retiró el simulacro «{name}»'],
+
+        'sale.registered' => ['sales', 'registró la venta de «{name}» a {student}'],
+        'sale.confirmed' => ['sales', 'confirmó el pago de la orden {name}'],
+        'sale.rejected' => ['sales', 'no aceptó el pago de la orden {name}. Motivo: {reason}'],
+        'sale.annulled' => ['sales', 'anuló la orden {name}. Motivo: {reason}'],
+        'sale.price_changed' => ['sales', 'puso el curso «{name}» a S/ {price}'],
+        'sale.instructions_changed' => ['sales', 'cambió a dónde se paga'],
 
         'support.closed' => ['institution', 'cerró la consulta «{name}»'],
         'complaint.answered' => ['institution', 'respondió la reclamación {name}'],

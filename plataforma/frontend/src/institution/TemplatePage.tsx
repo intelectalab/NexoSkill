@@ -105,7 +105,7 @@ export function TemplatePage({
             <legend className="text-2xl font-bold">{t.features}</legend>
             <p className="text-muted">{t.featuresHint}</p>
             <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-              {FEATURES.map((feature) => (
+              {FEATURES.filter((feature) => !children || feature !== 'sales').map((feature) => (
                 <Check
                   key={feature}
                   checked={uses(draft, feature)}

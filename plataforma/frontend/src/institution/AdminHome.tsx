@@ -12,6 +12,7 @@ import {
   MessageCircle,
   Palette,
   Scale,
+  ShoppingBag,
   TrendingUp,
   UsersRound,
 } from 'lucide-react';
@@ -19,6 +20,8 @@ import { useEffect, useState } from 'react';
 
 import { useMay } from '../permissions';
 import { reports } from '../reports/api';
+import { sales } from '../sales/api';
+import { texts as salesTexts } from '../sales/texts';
 import { institutionBook, institutionDesk } from '../support/api';
 import { texts as support } from '../support/texts';
 import { useFeature, useSay } from '../template';
@@ -35,11 +38,13 @@ export function AdminHome() {
   const families = useFeature('families');
   const timetable = useFeature('timetable');
   const campuses = useFeature('campuses');
+  const selling = useFeature('sales');
   const people = useMay('people.manage');
   const institution = useMay('institution.manage');
   const seesReports = useMay('reports.view');
   const seesRoles = useMay('roles.manage');
   const attends = useMay('support.manage');
+  const sells = useMay('sales.manage') && selling;
   const seesAudit = useMay('audit.view');
   const [follow, followError] = useLoad(
     (signal) => (seesReports ? reports.followUp('', 'CALL', 1, signal) : Promise.resolve(null)),
@@ -53,6 +58,10 @@ export function AdminHome() {
     ]);
     return { support: desk.waiting, complaints: book.waiting };
   }, 'waiting');
+  const [payments] = useLoad(
+    (signal) => (sells ? sales.list('REVIEW', '', 1, signal) : Promise.resolve(null)),
+    'sales',
+  );
   const [counts, setCounts] = useState<Partial<Record<Role, number>>>({});
 
   useEffect(() => {
@@ -76,7 +85,7 @@ export function AdminHome() {
     <section className="grid gap-6">
       <h1 className="text-4xl font-bold">{t.title}</h1>
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        {(people || seesReports || attends) && (
+        {(people || seesReports || attends || sells) && (
           <Tiles>
             {people && (
               <>
@@ -102,6 +111,14 @@ export function AdminHome() {
                   follow === null ? (followError ?? texts.loading) : say(t.calling(follow.total))
                 }
                 path="/avance"
+              />
+            )}
+            {sells && (
+              <Tile
+                icon={ShoppingBag}
+                title={salesTexts.title}
+                detail={payments ? salesTexts.waiting(payments.waiting) : texts.loading}
+                path="/ventas"
               />
             )}
             {attends && (

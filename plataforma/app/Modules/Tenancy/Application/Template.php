@@ -13,7 +13,7 @@ use App\Shared\Tenancy\Level;
 final class Template
 {
     /** Lo que se puede apagar. */
-    public const FEATURES = ['path', 'practice', 'rewards', 'mocks', 'grades', 'certificates', 'families', 'timetable', 'campuses'];
+    public const FEATURES = ['path', 'practice', 'rewards', 'mocks', 'grades', 'certificates', 'families', 'timetable', 'campuses', 'sales'];
 
     /** Lo que puede ver el alumno en su inicio. */
     public const BLOCKS = ['next', 'practice', 'today', 'soon', 'news'];
@@ -27,10 +27,15 @@ final class Template
         /** @var array{words?: array<string, string>, off?: list<string>, home?: list<string>} $own */
         $own = $saved === null ? [] : json_decode($saved, true, 512, JSON_THROW_ON_ERROR);
         $base = self::base(Level::from($level));
+        // Vender empieza apagado en todos los tipos, y en kinder no se enciende: un niño no ve precios
+        $off = $own['off'] ?? [...$base['off'], 'sales'];
+        if ($level === Level::Kinder->value && ! in_array('sales', $off, true)) {
+            $off[] = 'sales';
+        }
 
         return [
             'words' => [...$base['words'], ...$own['words'] ?? []],
-            'off' => $own['off'] ?? $base['off'],
+            'off' => $off,
             'home' => $own['home'] ?? $base['home'],
             'custom' => $own !== [],
         ];

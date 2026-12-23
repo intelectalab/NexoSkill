@@ -17,7 +17,7 @@ const company: Template = {
     course: 'módulo',
     courses: 'módulos',
   },
-  off: ['path', 'rewards', 'grades', 'families', 'timetable'],
+  off: ['path', 'rewards', 'grades', 'families', 'timetable', 'sales'],
   home: ['news', 'next'],
   custom: true,
 };
@@ -122,7 +122,7 @@ it('el administrador cambia palabras, opciones y orden, y ve cómo queda el men�
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(sent[0]?.body).toEqual({
     words: { ...PLAIN.words, courses: 'talleres' },
-    off: ['mocks'],
+    off: ['sales', 'mocks'],
     home: ['next', 'practice', 'news', 'soon'],
   });
   expect(screen.getByRole('status')).toHaveTextContent('Listo');

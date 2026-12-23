@@ -212,6 +212,22 @@ Al cambiar de tipo se empieza con la plantilla del nuevo. A las instituciones qu
 
 Quedan fuera: las plantillas de academia y de centro de capacitación, que venden cursos y van con el bloque 3; entrar con Google o Moodle, que va con el 4; y cambiar las palabras dentro de cada texto y de los correos.
 
+## Bloque 3: ventas y pagos
+Sale del prototipo completo, en cinco paquetes: **S29** catálogo y ventas con pagos que la institución confirma, **S30** cupones, paquetes de cursos y cuotas, **S31** prospectos, web de ventas y blog, **S32** comprobantes electrónicos, y **S33** pago en línea con las plantillas de academia y centro de capacitación.
+
+S32 y S33 esperan decisiones: quién emite los comprobantes ante SUNAT y qué pasarela de pago se contrata.
+
+### S29 · Catálogo y ventas
+**Hecho el 23/12/2026.** La institución vende sus cursos y cobra por sus propios medios: Yape, Plin, transferencia, depósito, efectivo o tarjeta.
+- **Se enciende en *Inicio › Plantilla*.** Viene apagado en todos los tipos, y en kinder no se puede encender: un niño nunca ve precios.
+- **El alumno** ve *Comprar cursos*, crea su orden, lee cómo pagar y avisa su número de operación. En *Mis compras* sigue cada orden.
+- **La institución**, en *Inicio › Ventas*, confirma el pago o dice por qué no lo aceptó. Solo al confirmar, el alumno entra al curso. También registra lo que cobró en persona, busca, y ve lo cobrado en 30 días.
+- **Anular** una venta pagada saca al alumno del curso y guarda su avance. Quien ya estaba por otro motivo se queda. El dinero se devuelve por fuera.
+- **Reglas:** el precio lo pone el servidor; cambiarlo no toca las órdenes hechas; una misma operación no paga dos órdenes; una venta no se borra ni cambia de monto.
+- **Quién ve montos:** quien compró y los administradores con el permiso *Vender cursos y confirmar pagos*. Un docente, una familia y el equipo de NexoSkill, no.
+
+Quedan fuera: adjuntar la foto de la constancia, vender varios cursos en una orden y comprar sin tener cuenta (van con S30 y S31), y que la familia compre por su hijo.
+
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.
 - **Cuentas y dominio:** servidor, dominio con acceso a su DNS y correo saliente.

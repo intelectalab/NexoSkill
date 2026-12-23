@@ -31,6 +31,9 @@ import { MockRun } from '../mocks/MockRun';
 import { MyMocks } from '../mocks/MyMocks';
 import { Results as MockResults } from '../mocks/Results';
 import { MyRewards } from '../rewards/MyRewards';
+import { Catalog } from '../sales/Catalog';
+import { Purchases } from '../sales/Purchases';
+import { Sales } from '../sales/Sales';
 import { allows, Permissions } from '../permissions';
 import { hrefOf, navigate, usePath } from '../router';
 import { institutionBook, institutionDesk } from '../support/api';
@@ -74,7 +77,7 @@ export function Home({
 
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
   // Lo que no cabe en un menú se abre desde el inicio: «Anuncios», y para el administrador
-  // «Calendario», «Mensajes», «Horarios», «Sedes», «Plantilla», «Roles y permisos», «Soporte», «Reclamaciones» y «Auditoría».
+  // «Calendario», «Mensajes», «Horarios», «Sedes», «Plantilla», «Roles y permisos», «Ventas», «Soporte», «Reclamaciones» y «Auditoría».
   // «Ayuda» está arriba, junto a los avisos.
   const may = (permission: Parameters<typeof allows>[1]) =>
     me.role === 'COORDINATOR' && allows(me.permissions, permission);
@@ -82,6 +85,7 @@ export function Home({
     path === '/anuncios' ||
     /^\/ayuda(\/|$)/.test(path) ||
     (/^\/(soporte(\/|$)|reclamaciones$)/.test(path) && may('support.manage')) ||
+    (/^\/ventas(\/|$)/.test(path) && may('sales.manage')) ||
     (me.role === 'COORDINATOR' && /^\/mensajes(\/|$)/.test(path)) ||
     (me.role === 'PARENT' && path === '/agenda') ||
     (path === '/calendario' && me.role !== 'PARENT') ||
@@ -101,6 +105,7 @@ export function Home({
         '/retos',
         '/simulacros',
         '/mensajes',
+        '/catalogo',
       ].includes(item.path));
   useEffect(() => {
     if (item.path !== path && !inside) navigate(item.path, { replace: true });
@@ -130,6 +135,8 @@ export function Home({
           link={`${location.origin}${hrefOf(BOOK_PATH)}`}
         />
       );
+    if (path.startsWith('/ventas') && may('sales.manage'))
+      return <Sales tab={courseId === 'precios' ? 'prices' : 'orders'} />;
     if (path === '/horario')
       return me.role === 'COORDINATOR' ? <Timetables /> : <MyTimetable role={me.role} />;
     if (path === '/sedes' && may('institution.manage')) return <Campuses />;
@@ -138,6 +145,7 @@ export function Home({
     if (path === '/roles' && may('roles.manage')) return <Roles />;
     if (path === '/auditoria' && may('audit.view')) return <Audit />;
     if (path === '/calendario') return <Calendar role={me.role} />;
+    if (item.path === '/catalogo') return courseId === 'compras' ? <Purchases /> : <Catalog />;
     if (item.path === '/certificados') return <MyCertificates />;
     if (item.path === '/avance') return <FollowUp title={reportTexts.followUp.title} />;
     if (item.path === '/alumnos' && me.role === 'TEACHER')

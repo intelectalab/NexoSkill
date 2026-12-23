@@ -8,8 +8,10 @@ use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseItems;
 use App\Modules\Courses\Application\Contracts\CourseProgress;
+use App\Modules\Courses\Application\Contracts\CourseSeats;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Courses\Application\CourseLookup;
+use App\Modules\Courses\Application\Enrollments;
 use App\Modules\Courses\Application\LearnerCourse;
 use App\Modules\Courses\Application\Levels;
 use App\Modules\Courses\Application\Progress;
@@ -30,6 +32,7 @@ final class CoursesServiceProvider extends ServiceProvider
         $this->app->bind(CourseDirectory::class, CourseLookup::class);
         $this->app->bind(CourseItems::class, LearnerCourse::class);
         $this->app->bind(CourseProgress::class, Progress::class);
+        $this->app->bind(CourseSeats::class, Enrollments::class);
         $this->app->bind(CourseStanding::class, Standings::class);
     }
 

@@ -11,6 +11,7 @@ export const FEATURES = [
   'families',
   'timetable',
   'campuses',
+  'sales',
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
@@ -39,7 +40,7 @@ export const PLAIN: Template = {
     course: 'curso',
     courses: 'cursos',
   },
-  off: [],
+  off: ['sales'],
   home: [...BLOCKS],
   custom: false,
 };

@@ -21,6 +21,7 @@ enum Permission: string
     case Announcements = 'announcements.send';
     case Messages = 'messages.send';
     case Support = 'support.manage';
+    case Sales = 'sales.manage';
     case People = 'people.manage';
     case Roles = 'roles.manage';
     case Institution = 'institution.manage';
@@ -43,6 +44,7 @@ enum Permission: string
             self::Announcements => 'Publicar anuncios',
             self::Messages => 'Escribir a las familias',
             self::Support => 'Atender consultas y reclamaciones',
+            self::Sales => 'Vender cursos y confirmar pagos',
             self::People => 'Agregar y editar personas',
             self::Roles => 'Roles, permisos y cuentas de administradores',
             self::Institution => 'Apariencia, escala de notas y sedes',
@@ -58,6 +60,7 @@ enum Permission: string
             self::Reports => 'Reportes',
             self::Certificates, self::Rewards => 'Reconocimientos',
             self::Announcements, self::Messages, self::Support => 'Comunicación',
+            self::Sales => 'Ventas',
             self::People, self::Roles => 'Personas',
             self::Institution, self::Audit => 'Institución',
         };
@@ -66,7 +69,7 @@ enum Permission: string
     /** Un docente nunca llega a estas pantallas, así que no se le ofrecen. */
     public function onlyAdministrators(): bool
     {
-        return in_array($this, [self::Groups, self::Support, self::People, self::Roles, self::Institution, self::Audit], true);
+        return in_array($this, [self::Groups, self::Support, self::Sales, self::People, self::Roles, self::Institution, self::Audit], true);
     }
 
     /** @return list<self> */

@@ -16,6 +16,7 @@ import {
   MessageCircle,
   Palette,
   Shapes,
+  ShoppingBag,
   Target,
   Timer,
   TrendingUp,
@@ -61,6 +62,7 @@ const belongs: Partial<Record<Role, Record<string, Feature>>> = {
     '/simulacros': 'mocks',
     '/notas': 'grades',
     '/certificados': 'certificates',
+    '/catalogo': 'sales',
   },
   TEACHER: { '/retos': 'rewards', '/simulacros': 'mocks', '/mensajes': 'families' },
   COORDINATOR: { '/retos': 'rewards', '/simulacros': 'mocks' },
@@ -116,6 +118,12 @@ export const menus: Record<Role, MenuItem[]> = {
       label: 'Mis certificados',
       icon: Award,
       about: 'Los certificados de los cursos que terminaste.',
+    },
+    {
+      path: '/catalogo',
+      label: 'Comprar cursos',
+      icon: ShoppingBag,
+      about: 'Los cursos que puedes llevar y tus compras.',
     },
   ],
   TEACHER: [

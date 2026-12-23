@@ -8,7 +8,7 @@ Aprobado el 21/12/2026. **Manda sobre el resto del kit** en qué se construye. E
 
 | Rol | Menú |
 |---|---|
-| **Alumno** | Inicio · Mis cursos · Mi ruta · Practicar · Retos e insignias · Simulacros · Mis notas · Calendario · Mis certificados |
+| **Alumno** | Inicio · Mis cursos · Mi ruta · Practicar · Retos e insignias · Simulacros · Mis notas · Calendario · Mis certificados · Comprar cursos |
 | **Docente** | Inicio · Mis cursos · Por calificar · Banco de preguntas · Tipos de actividad · Retos e insignias · Simulacros · Mis alumnos · Mensajes · Calendario |
 | **Administrador** | Inicio · Cursos · Banco de preguntas · Retos e insignias · Simulacros · Alumnos · Docentes · Secciones · Avance y riesgo · Apariencia |
 | **Familia** | Inicio · Notas y avances · Asistencia · Horario · Tareas · Mensajes · Anuncios |

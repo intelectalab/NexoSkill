@@ -1,0 +1,147 @@
+import type { Filter, Method, OrderStatus } from './api';
+
+export const remote = {
+  YAPE: 'Yape',
+  PLIN: 'Plin',
+  TRANSFER: 'Transferencia',
+  DEPOSIT: 'Depósito',
+} as const;
+export const methods: Record<Method, string> = { ...remote, CASH: 'Efectivo', CARD: 'Tarjeta' };
+
+export const texts = {
+  title: 'Ventas',
+  about: 'Confirma los pagos que te avisan. Al confirmar, quien compró entra al curso.',
+  waiting: (n: number) =>
+    n === 0
+      ? 'Ningún pago por confirmar'
+      : n === 1
+        ? '1 pago por confirmar'
+        : `${String(n)} pagos por confirmar`,
+  parts: 'Partes de Ventas',
+  orders: 'Órdenes',
+  prices: 'Precios y cómo pagar',
+  month: 'Cobrado en los últimos 30 días',
+  monthCount: (n: number) => (n === 1 ? '1 venta' : `${String(n)} ventas`),
+  filter: 'Qué órdenes ver',
+  filters: {
+    REVIEW: 'Por confirmar',
+    PENDING: 'Sin pagar',
+    PAID: 'Pagadas',
+    CANCELLED: 'Anuladas',
+  } satisfies Record<Filter, string>,
+  empty: {
+    REVIEW: 'No hay pagos por confirmar. Cuando alguien avise que pagó, aparece aquí.',
+    PENDING: 'Nadie tiene una compra sin pagar.',
+    PAID: 'Todavía no hay ventas pagadas.',
+    CANCELLED: 'No hay órdenes anuladas.',
+  } satisfies Record<Filter, string>,
+  noMatch: 'Ninguna orden coincide con lo que buscas.',
+  search: 'Buscar por nombre, orden u operación',
+  status: {
+    PENDING: 'Sin pagar',
+    REVIEW: 'Por confirmar',
+    PAID: 'Pagada',
+    CANCELLED: 'Anulada',
+    REFUNDED: 'Anulada después de pagar',
+  } satisfies Record<OrderStatus, string>,
+  number: (n: number) => `Orden ${String(n)}`,
+  operation: (method: string, reference: string | null) =>
+    reference ? `${method}, operación ${reference}` : method,
+  reason: (reason: string) => `Motivo: ${reason}`,
+  confirm: 'Confirmar pago',
+  confirmTitle: 'Confirmar el pago',
+  confirmReported: (who: string, amount: string, how: string) =>
+    `${who} avisó que pagó ${amount} por ${how}. Confirma solo si ese dinero ya te llegó.`,
+  confirmAsk: (who: string, amount: string) =>
+    `¿Cómo te pagó ${who} los ${amount}? Al confirmar, entra al curso.`,
+  confirmYes: 'Sí, me llegó',
+  confirmPay: 'Confirmar',
+  reject: 'No llegó',
+  rejectTitle: 'El pago no llegó',
+  rejectDetail: (who: string) => `${who} recibirá el motivo y podrá corregir el número.`,
+  rejectYes: 'Avisarle',
+  annul: 'Anular',
+  annulTitle: (n: number) => `Anular la orden ${String(n)}`,
+  annulPaid:
+    'Sale del curso y su avance se guarda. Devolver el dinero lo haces tú, por fuera de la plataforma.',
+  annulOpen: 'Quien compró recibirá el motivo. Podrá pedir el curso otra vez.',
+  annulYes: 'Anular orden',
+  why: 'Motivo',
+  cancel: 'Cancelar',
+  register: 'Registrar una venta',
+  registerDetail:
+    'Para lo que cobraste en persona o por fuera. El alumno entra al curso enseguida.',
+  buyer: 'Quién compra',
+  pick: 'Elegir',
+  change: 'Cambiar',
+  course: 'Curso',
+  chooseCourse: 'Elige un curso',
+  amount: 'Cuánto pagó, en soles',
+  method: 'Cómo pagó',
+  chooseMethod: 'Elige',
+  reference: 'Número de operación (si tiene)',
+  registerYes: 'Registrar venta',
+  registered: (who: string, course: string) => `Listo. ${who} ya está en «${course}».`,
+  howToPay: 'Cómo te pagan',
+  howToPayHint:
+    'Lo lee quien compra. Escribe tu número de Yape o Plin, o tu cuenta, y a nombre de quién está.',
+  howToPayField: 'Instrucciones para pagar',
+  howToPayPlaceholder: 'Yape al 999 888 777, a nombre de Academia Los Olivos.',
+  save: 'Guardar',
+  saved: 'Guardado.',
+  coursePrices: 'Precio de cada curso',
+  coursePricesHint:
+    'Solo salen los cursos publicados. Los que no ofreces no se ven en el catálogo.',
+  noCourses: 'Todavía no hay cursos publicados.',
+  price: 'Precio, en soles',
+  priceOf: (course: string) => `Precio de «${course}», en soles`,
+  offered: 'Se ofrece en el catálogo',
+  catalog: {
+    title: 'Comprar cursos',
+    about: 'Elige un curso, paga como indica tu institución y avísale. Entras cuando lo confirme.',
+    purchases: 'Mis compras',
+    empty: 'Por ahora no hay cursos en venta.',
+    inside: 'Ya estás en este curso',
+    enter: 'Entrar',
+    buy: 'Comprar',
+    pay: 'Ver cómo pagar',
+    review: 'Estamos confirmando tu pago',
+    content: 'Qué trae',
+    count: (n: number) => (n === 1 ? '1 actividad' : `${String(n)} actividades`),
+    buyTitle: (course: string) => `Comprar «${course}»`,
+    buyDetail: (amount: string) =>
+      `Cuesta ${amount}. Se crea tu orden y te mostramos cómo pagarla. Todavía no se cobra nada.`,
+    buyYes: 'Crear mi orden',
+  },
+  mine: {
+    title: 'Mis compras',
+    back: 'Comprar cursos',
+    empty: 'Todavía no compraste ningún curso.',
+    see: 'Ver los cursos en venta',
+    status: {
+      PENDING: 'Falta pagar',
+      REVIEW: 'Confirmando tu pago',
+      PAID: 'Pagada',
+      CANCELLED: 'Anulada',
+      REFUNDED: 'Anulada',
+    } satisfies Record<OrderStatus, string>,
+    howToPay: 'Cómo pagar',
+    askThem: 'Tu institución todavía no escribió cómo se paga. Pregúntale antes de pagar.',
+    report: 'Ya pagué',
+    reportTitle: 'Avisar que ya pagué',
+    method: 'Cómo pagaste',
+    reference: 'Número de operación',
+    referenceHint: 'Está en la constancia de tu pago.',
+    send: 'Enviar',
+    fix: 'Corregir el número',
+    waiting: 'La institución revisa que haya llegado. Te avisaremos.',
+    rejected: (reason: string) => `No encontraron tu pago. ${reason}`,
+    enter: 'Entrar al curso',
+    cancel: 'Ya no lo quiero',
+    cancelTitle: '¿Anular esta compra?',
+    cancelDetail:
+      'Si ya pagaste, no la anules: avisa tu pago. Puedes volver a pedir el curso después.',
+    cancelYes: 'Anular compra',
+    cancelNo: 'Volver',
+  },
+};

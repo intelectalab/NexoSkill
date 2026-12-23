@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Tenancy;
 
+use App\Modules\Tenancy\Application\Contracts\Features;
+use App\Modules\Tenancy\Application\UsedFeatures;
 use App\Modules\Tenancy\Http\AppearanceController;
 use App\Modules\Tenancy\Http\EntranceController;
 use App\Modules\Tenancy\Http\InstitutionController;
@@ -14,6 +16,11 @@ use Illuminate\Support\ServiceProvider;
 
 final class TenancyModuleServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(Features::class, UsedFeatures::class);
+    }
+
     public function boot(): void
     {
         // Por dirección, y alcanza para que un colegio entero abra la página a la vez

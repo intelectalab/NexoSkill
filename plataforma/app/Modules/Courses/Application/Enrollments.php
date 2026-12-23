@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Courses\Application\Contracts\CourseSeats;
+use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Questions\Application\Contracts\Scenes;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** Quién está en cada curso: por persona, por lista o por sección. Matricular dos veces no duplica. */
-final readonly class Enrollments
+final readonly class Enrollments implements CourseSeats
 {
-    public function __construct(private TenantContext $context, private StudentDirectory $students) {}
+    public function __construct(private TenantContext $context, private StudentDirectory $students, private Scenes $scenes) {}
 
     /**
      * @param  list<string>  $studentIds
@@ -90,6 +94,25 @@ final readonly class Enrollments
                 $this->audit('course.unenrolled', $courseId, ['student' => $studentId]);
             }
         });
+    }
+
+    public function brochure(?array $courseIds = null): array
+    {
+        $courses = [];
+        $rows = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->when($courseIds !== null, fn ($q) => $q->whereIn('c.id', $courseIds ?? []))->pluck('v.snapshot', 'c.id');
+        foreach ($rows as $id => $json) {
+            $snapshot = LearnerCourse::decode((string) $json);
+            $sections = [];
+            foreach ($snapshot['sections'] as $section) {
+                $shown = count(array_filter($section['items'], fn (array $i): bool => ! $i['hidden'] && ItemType::from($i['type'])->counts()));
+                $shown > 0 && $sections[] = ['title' => (string) $section['title'], 'items' => $shown];
+            }
+            $courses[(string) $id] = ['id' => (string) $id, 'title' => (string) $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'cover' => $snapshot['course']['cover'] ?? null, 'sections' => $sections];
+        }
+        uasort($courses, fn (array $a, array $b): int => strcasecmp(Str::ascii($a['title']), Str::ascii($b['title'])));
+
+        /** @var array<string, array{id: string, title: string, summary: string|null, cover: array<string, mixed>|null, sections: list<array{title: string, items: int}>}> */
+        return $this->scenes->linked($courses);
     }
 
     /** @return array<int, array<string, mixed>> */

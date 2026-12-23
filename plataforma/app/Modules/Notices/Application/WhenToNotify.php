@@ -18,6 +18,7 @@ use App\Modules\Messages\Domain\Events\MessageSent;
 use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
+use App\Modules\Sales\Domain\Events\OrderMoved;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
 use App\Modules\Support\Domain\Events\QuestionAnswered;
 use App\Modules\Support\Domain\Events\QuestionAsked;
@@ -101,6 +102,23 @@ final readonly class WhenToNotify
     public function complaint(ComplaintFiled $event): void
     {
         $this->notifier->send($this->people->administratorsWho('support.manage'), 'COMPLAINT', "Llegó la reclamación {$event->code}", 'Respóndela a más tardar el '.self::date($event->dueOn).'.', '/reclamaciones', "complaint:{$event->code}");
+    }
+
+    /** A la institución, que alguien avisó un pago; a quien compró, qué pasó con el suyo. */
+    public function sale(OrderMoved $event): void
+    {
+        $key = 'sale:'.Str::uuid();
+        if ($event->to === 'REVIEW') {
+            $this->notifier->send($this->context->elevate(fn (): array => $this->people->administratorsWho('sales.manage')), 'SALE', "{$this->context->elevate(fn (): string => $this->name($event->studentId))} avisó que pagó", "«{$event->title}», orden {$event->number}. Revisa que el pago haya llegado y confírmalo.", '/ventas', $key);
+
+            return;
+        }
+        [$title, $body, $path] = match ($event->to) {
+            'PAID' => ["Ya puedes entrar a «{$event->title}»", "La institución confirmó tu pago de la orden {$event->number}.", '/cursos'],
+            'REJECTED' => ["No encontramos tu pago de «{$event->title}»", "Motivo: {$event->reason} Revisa el número de operación y envíalo otra vez.", '/catalogo/compras'],
+            default => ["Se anuló tu compra de «{$event->title}»", "Motivo: {$event->reason}", '/catalogo/compras'],
+        };
+        $this->notifier->send([$event->studentId], 'SALE', $title, $body, $path, $key);
     }
 
     private function name(string $id): string

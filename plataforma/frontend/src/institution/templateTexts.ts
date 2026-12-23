@@ -31,6 +31,7 @@ export const texts = {
     ],
     timetable: ['Horarios', 'La semana de clases.'],
     campuses: ['Sedes', 'Los locales de la institución.'],
+    sales: ['Venta de cursos', 'Un catálogo con precios, y los pagos que tú confirmas.'],
   } satisfies Record<Feature, [name: string, detail: string]>,
   home: 'Qué ve el alumno al entrar',
   homeHint: 'En este orden, de arriba abajo.',
