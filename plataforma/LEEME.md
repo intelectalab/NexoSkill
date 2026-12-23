@@ -219,7 +219,7 @@ docker compose restart horizon programador
 
 ## Dónde está cada cosa
 - `app/Modules/<Modulo>`: el servidor, por módulos. Uno usa a otro solo por `Application/Contracts` o `Domain/Events`; una prueba lo vigila.
-- `frontend/`: la interfaz en React. Los colores salen de `src/index.css` y `src/theme`; el de cada institución se ajusta solo para que se lea. Los menús de cada rol están en `src/institution/menus.ts`, y una prueba los compara con `ALCANCE.md`.
+- `frontend/`: la interfaz en React. Los colores salen de `src/index.css` y `src/theme`; el de cada institución se ajusta solo para que se lea. Letras: Sofia Sans en todo, Baloo 2 para los niños y Playwrite PE solo para lo que anota el lapicero rojo (`src/ui/Pen.tsx`), que aparece al corregir y nunca de adorno. Los menús de cada rol están en `src/institution/menus.ts`, y una prueba los compara con `ALCANCE.md`.
 - `services/math-evaluator/`: corrige fórmulas y resuelve circuitos. Solo se alcanza desde dentro.
 - `app/Shared/Tenancy`: de qué institución es cada petición.
 - `app/Modules/Identity`: ingreso, contraseñas, personas y carga por lista.

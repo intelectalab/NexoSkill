@@ -16,8 +16,8 @@ final class Landing
     public const int MAX_QUOTES = 6;
 
     public const array DEFAULT = [
-        'title' => 'Tus clases, en un solo lugar',
-        'subtitle' => 'Entra a tus cursos, resuelve actividades y mira cómo avanzas. Elige tu institución para empezar.',
+        'title' => 'Resuelve uno y mira cómo se corrige',
+        'subtitle' => 'Así practican los alumnos en NexoSkill: responden, ven al momento si acertaron y saben por qué.',
         'notice' => null,
         'features_title' => 'Qué encuentras aquí',
         'features' => [

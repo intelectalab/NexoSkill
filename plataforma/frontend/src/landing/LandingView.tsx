@@ -1,41 +1,43 @@
-import { ChevronRight, Mail, Phone } from 'lucide-react';
-import { useState } from 'react';
+import { Mail, Phone } from 'lucide-react';
+import { useRef } from 'react';
 
 import { askNexoSkill } from '../leads/api';
 import { AskForm } from '../leads/AskForm';
 import { texts as leads } from '../leads/texts';
 import { hrefOf } from '../router';
-import { levelNames } from '../theme/levelNames';
-import type { Door, Landing } from './api';
+import { Button } from '../ui/Button';
+import { Ring } from '../ui/Pen';
+import type { Landing } from './api';
 import { PostCards } from './BlogPage';
-import { DoorMark } from './DoorMark';
 import { Finder } from './Finder';
 import { BOOK_PATH } from '../support/texts';
 import { texts } from './texts';
+import { TryIt } from './TryIt';
 
-/** Las demás se buscan. */
-const FEW = 8;
-
-const LINK =
-  'rounded-button flex min-h-11 items-center px-4 font-semibold no-underline hover:bg-black/15';
-/** Botones sobre el forro. */
-const ON_SIDE = 'rounded-button min-h-12 px-6 font-semibold';
+const LINK = 'flex min-h-11 items-center px-3 no-underline hover:underline';
+/** Título a la izquierda y lo que se usa a la derecha. */
+const SPLIT = 'mx-auto grid max-w-6xl gap-x-14 gap-y-8 px-5 @3xl:px-8 @4xl:grid-cols-[4fr_7fr]';
 
 /** El tamaño depende del sitio que tenga y no de la pantalla: así también sirve de vista previa. */
 export function LandingView({ landing }: { landing: Landing }) {
   const { plans, questions, quotes, form } = landing;
   const { title, subtitle, notice, features, contact_email: email, contact_phone: phone } = landing;
-  const [finding, setFinding] = useState(false);
-  const signIn = () => setFinding(true);
+  const field = useRef<HTMLInputElement>(null);
+  const signIn = () => {
+    field.current?.scrollIntoView({ block: 'center' });
+    field.current?.focus({ preventScroll: true });
+  };
   const contact = email ?? phone;
   return (
-    <div className="bg-page text-ink @container min-h-full">
+    <div className="bg-surface text-ink @container min-h-full">
       {notice && (
-        <p className="bg-surface px-4 py-3 text-center font-semibold text-balance">{notice}</p>
+        <p className="bg-warn-soft text-warn px-4 py-3 text-center font-semibold text-balance">
+          {notice}
+        </p>
       )}
-      <header className="bg-side text-side-ink sticky top-0 z-10">
+      <header className="bg-surface sticky top-0 z-10">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-5 py-3 @3xl:px-8">
-          <p className="font-display mr-auto text-xl font-bold">{texts.brand}</p>
+          <p className="font-display mr-auto text-2xl font-black">{texts.brand}</p>
           <nav aria-label={texts.menu} className="hidden gap-2 @2xl:flex">
             {features.length > 0 && (
               <a href="#conoce" className={LINK}>
@@ -58,76 +60,60 @@ export function LandingView({ landing }: { landing: Landing }) {
               </a>
             )}
           </nav>
-          <button type="button" onClick={signIn} className={`${ON_SIDE} bg-label text-label-ink`}>
-            {texts.signIn}
-          </button>
+          <Button onClick={signIn}>{texts.signIn}</Button>
         </div>
       </header>
 
-      <div className="bg-side text-side-ink">
-        <div
-          className={`mx-auto grid max-w-6xl items-center gap-10 px-5 pt-8 pb-14 @3xl:px-8 @4xl:pt-14 @4xl:pb-20 ${landing.image === null ? '' : '@4xl:grid-cols-[3fr_2fr]'}`}
-        >
-          <div className="grid gap-6">
-            <h1 className="max-w-[22ch] text-4xl leading-[1.1] font-bold text-balance break-words @2xl:text-5xl">
-              {title}
-            </h1>
-            {subtitle && <p className="max-w-[48ch] text-lg @2xl:text-xl">{subtitle}</p>}
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={signIn}
-                className={`${ON_SIDE} bg-label text-label-ink`}
-              >
-                {texts.signIn}
-              </button>
-              {features.length > 0 && (
-                <a
-                  href="#conoce"
-                  className={`${ON_SIDE} border-side-muted flex items-center border-2 no-underline`}
-                >
-                  {texts.more}
-                </a>
-              )}
-            </div>
-          </div>
-          {landing.image !== null && (
-            <img
-              src={hrefOf(landing.image)}
-              alt=""
-              className="aspect-[4/3] w-full rounded-2xl object-cover"
-            />
-          )}
+      <div className={`${SPLIT} items-center pt-8 pb-16 @4xl:pt-12`}>
+        <div className="grid gap-5">
+          <h1 className="text-5xl leading-none font-black text-balance break-words @5xl:text-6xl">
+            {title}
+          </h1>
+          {subtitle && <p className="max-w-[40ch] text-xl">{subtitle}</p>}
         </div>
+        <TryIt />
       </div>
 
-      <div className="border-line border-b">
-        <div className="mx-auto max-w-6xl px-5 py-12 @3xl:px-8">
-          <Doors doors={landing.institutions} onFind={signIn} />
+      <section className="bg-soft">
+        <div className={`${SPLIT} py-12`}>
+          <h2 className="text-4xl font-bold text-balance">{texts.enter}</h2>
+          <Finder doors={landing.institutions} field={field} />
         </div>
-      </div>
-      {finding && <Finder doors={landing.institutions} onClose={() => setFinding(false)} />}
+      </section>
+
+      <section className={`${SPLIT} items-center py-16`}>
+        <div className="grid gap-4">
+          <h2 className="text-4xl font-bold text-balance">{texts.teachers.title}</h2>
+          <p className="max-w-[42ch]">{texts.teachers.text}</p>
+        </div>
+        <Marks />
+      </section>
+
+      {landing.image !== null && (
+        <img src={hrefOf(landing.image)} alt="" className="max-h-[30rem] w-full object-cover" />
+      )}
 
       <div className="mx-auto grid max-w-6xl gap-14 px-5 pt-12 pb-6 @3xl:px-8">
         {features.length > 0 && (
-          <section id="conoce" className="grid scroll-mt-24 gap-8">
-            {landing.features_title && (
-              <h2 className="text-3xl font-bold text-balance">{landing.features_title}</h2>
-            )}
-            <ul className="grid gap-x-10 gap-y-8 @2xl:grid-cols-2 @4xl:grid-cols-3">
+          <section
+            id="conoce"
+            className="grid scroll-mt-24 gap-x-14 gap-y-6 @4xl:grid-cols-[4fr_7fr]"
+          >
+            <h2 className="text-4xl font-bold text-balance">{landing.features_title}</h2>
+            <dl className="divide-line border-line divide-y border-y">
               {features.map((feature, i) => (
-                <li key={i} className="grid content-start gap-2">
-                  <h3 className="text-xl font-bold break-words">{feature.title}</h3>
-                  {feature.text && <p className="text-muted break-words">{feature.text}</p>}
-                </li>
+                <div key={i} className="grid gap-x-8 gap-y-1 py-4 @2xl:grid-cols-[2fr_3fr]">
+                  <dt className="font-display text-xl font-bold break-words">{feature.title}</dt>
+                  {feature.text && <dd className="break-words">{feature.text}</dd>}
+                </div>
               ))}
-            </ul>
+            </dl>
           </section>
         )}
 
         {plans.length > 0 && (
           <section id="planes" className="grid scroll-mt-24 gap-6">
-            <h2 className="text-3xl font-bold">{texts.plans}</h2>
+            <h2 className="text-4xl font-bold">{texts.plans}</h2>
             <ul className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
               {plans.map((plan, i) => (
                 <li
@@ -145,7 +131,7 @@ export function LandingView({ landing }: { landing: Landing }) {
 
         {quotes.length > 0 && (
           <section className="grid gap-6">
-            <h2 className="text-3xl font-bold text-balance">{texts.quotes}</h2>
+            <h2 className="text-4xl font-bold text-balance">{texts.quotes}</h2>
             <ul className="grid gap-6 @2xl:grid-cols-2">
               {quotes.map((quote, i) => (
                 <li key={i}>
@@ -161,7 +147,7 @@ export function LandingView({ landing }: { landing: Landing }) {
 
         {questions.length > 0 && (
           <section className="grid gap-4">
-            <h2 className="text-3xl font-bold">{texts.questions}</h2>
+            <h2 className="text-4xl font-bold">{texts.questions}</h2>
             <div className="border-line divide-line max-w-3xl divide-y border-y">
               {questions.map((question, i) => (
                 <details key={i}>
@@ -179,7 +165,7 @@ export function LandingView({ landing }: { landing: Landing }) {
 
         {landing.posts.length > 0 && (
           <section className="grid gap-6">
-            <h2 className="text-3xl font-bold">{texts.latest}</h2>
+            <h2 className="text-4xl font-bold">{texts.latest}</h2>
             <PostCards posts={landing.posts} under="h3" />
             <a
               href="/blog"
@@ -193,7 +179,7 @@ export function LandingView({ landing }: { landing: Landing }) {
         {form && (
           <section id="escribe" className="grid max-w-xl scroll-mt-24 gap-5">
             <div className="grid gap-2">
-              <h2 className="text-3xl font-bold">{texts.form}</h2>
+              <h2 className="text-4xl font-bold">{texts.form}</h2>
               <p className="text-muted">{texts.formDetail}</p>
             </div>
             <AskForm
@@ -247,44 +233,40 @@ export function LandingView({ landing }: { landing: Landing }) {
   );
 }
 
-function Doors({ doors, onFind }: { doors: Door[]; onFind: () => void }) {
+/** Un cuadro de notas de muestra, con la baja encerrada como lo haría el docente. */
+function Marks() {
+  const t = texts.teachers;
   return (
-    <section className="grid gap-5">
-      <h2 className="text-3xl font-bold">{texts.enter}</h2>
-      {doors.length === 0 && <p className="text-muted">{texts.empty}</p>}
-      {doors.length > 0 && (
-        <ul className="grid gap-3 @2xl:grid-cols-2 @4xl:grid-cols-3">
-          {doors.slice(0, FEW).map((door) => (
-            <li key={door.url} className="grid">
-              <DoorCard door={door} />
-            </li>
+    <table className="w-full text-[15px] @2xl:text-base">
+      <thead className="text-muted">
+        <tr>
+          <th className="py-2 pr-2 text-left font-normal">{t.example}</th>
+          {t.columns.map((c) => (
+            <th key={c} className="px-0.5 py-2 font-normal @2xl:px-1">
+              {c}
+            </th>
           ))}
-        </ul>
-      )}
-      <button
-        type="button"
-        onClick={onFind}
-        className="min-h-11 justify-self-start font-semibold underline"
-      >
-        {doors.length > FEW ? texts.all(doors.length) : texts.missing}
-      </button>
-    </section>
-  );
-}
-
-/** Cada institución, con su logo. Sus colores se ven al entrar: aquí todas pesan lo mismo. */
-function DoorCard({ door }: { door: Door }) {
-  return (
-    <a
-      href={door.url}
-      className="border-line bg-surface hover:border-brand-ink flex h-full min-h-24 items-center gap-4 rounded-2xl border p-4 no-underline"
-    >
-      <DoorMark door={door} />
-      <span className="grid min-w-0 flex-1">
-        <span className="font-semibold break-words">{door.name}</span>
-        <span className="text-muted text-sm">{levelNames[door.level]}</span>
-      </span>
-      <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
-    </a>
+        </tr>
+      </thead>
+      <tbody className="divide-line border-line divide-y border-y">
+        {t.rows.map((row) => (
+          <tr key={row.name}>
+            <th className="py-3.5 pr-2 text-left font-normal">{row.name}</th>
+            {row.marks.map((mark, i) => (
+              <td key={i} className="px-1 text-center text-lg tabular-nums">
+                {i === row.low ? (
+                  <Ring>
+                    {mark}
+                    <span className="sr-only">, {t.low}</span>
+                  </Ring>
+                ) : (
+                  mark
+                )}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 
@@ -34,14 +34,9 @@ const landing = (more: Partial<Landing> = {}): Landing => ({
 const serve = (data: Landing) =>
   vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify({ data }))));
 
-// jsdom no abre ventanas
+// jsdom no desplaza
 beforeAll(() => {
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close = function () {
-    this.open = false;
-  };
+  Element.prototype.scrollIntoView = () => undefined;
 });
 
 afterEach(() => {
@@ -61,19 +56,18 @@ it('lleva a cada institución', async () => {
   expect(screen.getByRole('link', { name: /234-567/ })).toHaveAttribute('href', 'tel:+511234567');
 });
 
-it('con muchas instituciones se busca al iniciar sesión', async () => {
+it('con muchas instituciones se busca en la misma página', async () => {
   serve(
     landing({ institutions: Array.from({ length: 12 }, (_, i) => door(`Colegio ${String(i)}`)) }),
   );
   render(<LandingPage />);
-  const more = await screen.findByRole('button', { name: 'Ver las 12 instituciones' });
-  expect(screen.getAllByRole('link', { name: /Colegio/ })).toHaveLength(8);
-  await userEvent.click(more);
-  const dialog = within(screen.getByRole('dialog'));
-  expect(dialog.getAllByRole('link')).toHaveLength(6);
-  expect(dialog.getByRole('status')).toHaveTextContent('Hay 6 más');
-  await userEvent.type(dialog.getByRole('searchbox'), '11');
-  expect(dialog.getByRole('link', { name: /Colegio 11/ })).toHaveAttribute(
+  await userEvent.click(await screen.findByRole('button', { name: 'Iniciar sesión' }));
+  expect(screen.getByRole('searchbox')).toHaveFocus();
+  expect(screen.getAllByRole('link', { name: /Colegio/ })).toHaveLength(6);
+  expect(screen.getByText(/Hay 6 más/)).toBeVisible();
+  await userEvent.type(screen.getByRole('searchbox'), '11');
+  expect(screen.getAllByRole('link', { name: /Colegio/ })).toHaveLength(1);
+  expect(screen.getByRole('link', { name: /Colegio 11/ })).toHaveAttribute(
     'href',
     'https://nexoskill.test/colegio-11',
   );
@@ -82,13 +76,28 @@ it('con muchas instituciones se busca al iniciar sesión', async () => {
 it('la que no figura entra con su dirección', async () => {
   serve(landing());
   render(<LandingPage />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Mi institución no aparece' }));
-  const dialog = within(screen.getByRole('dialog'));
-  await userEvent.type(dialog.getByRole('searchbox'), 'instituto-sur');
-  expect(dialog.getByRole('button', { name: 'Abrir esa dirección' })).toBeInTheDocument();
-  await userEvent.type(dialog.getByRole('searchbox'), ' ñ');
-  expect(dialog.queryByRole('button', { name: 'Abrir esa dirección' })).toBeNull();
-  expect(dialog.getByRole('status')).toHaveTextContent('Ninguna institución coincide');
+  await userEvent.type(await screen.findByRole('searchbox'), 'instituto-sur');
+  expect(screen.getByRole('button', { name: 'Abrir esa dirección' })).toBeInTheDocument();
+  await userEvent.type(screen.getByRole('searchbox'), ' ñ');
+  expect(screen.queryByRole('button', { name: 'Abrir esa dirección' })).toBeNull();
+  expect(screen.getByText(/Ninguna institución coincide/)).toBeVisible();
+});
+
+it('el ejercicio de la portada se corrige y dice por qué', async () => {
+  serve(landing());
+  render(<LandingPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Marca 3 de 8' }));
+  expect(screen.getByText(/Más allá/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Marca 6 de 8' }));
+  expect(screen.getByText(/¡Bien!/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Lenguaje' }));
+  await userEvent.click(screen.getByRole('button', { name: 'subió' }));
+  expect(screen.getByText(/está bien escrita/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'camion' }));
+  expect(screen.getByRole('button', { name: 'camión' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Kinder' }));
+  await userEvent.click(screen.getByRole('button', { name: '5' }));
+  expect(screen.getByText(/Son cinco/)).toBeVisible();
 });
 
 it('entiende la dirección como la hayan copiado', () => {

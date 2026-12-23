@@ -1,6 +1,7 @@
 import '@fontsource-variable/baloo-2';
-import '@fontsource-variable/besley';
-import '@fontsource-variable/lexend';
+import '@fontsource-variable/playwrite-pe';
+import '@fontsource-variable/sofia-sans';
+import '@fontsource-variable/sofia-sans-semi-condensed';
 import './index.css';
 
 import { StrictMode } from 'react';

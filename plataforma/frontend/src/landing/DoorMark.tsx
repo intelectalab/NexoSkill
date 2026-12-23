@@ -16,7 +16,7 @@ export function DoorMark({ door }: { door: Door }) {
   ) : (
     <span
       aria-hidden="true"
-      className={`${box} bg-soft font-display grid place-items-center text-xl font-bold`}
+      className={`${box} bg-surface border-line font-display border grid place-items-center text-xl font-bold`}
     >
       {[...door.name][0]?.toUpperCase()}
     </span>

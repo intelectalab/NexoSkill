@@ -71,7 +71,7 @@ it('un alumno ingresa con su código', async () => {
   await userEvent.type(await screen.findByLabelText('Correo o código'), 'A-10');
   await userEvent.type(screen.getByLabelText('Contraseña'), 'secreta{Enter}');
 
-  expect(await screen.findByText('Lo que te toca hoy y tu avance.')).toBeInTheDocument();
+  expect(await screen.findByText('Hola, Rosa')).toBeInTheDocument();
   expect(screen.queryByText('Personas')).not.toBeInTheDocument();
   expect(document.documentElement.dataset.level).toBe('KINDER');
   expect(sent('POST /session')).toEqual({ identifier: 'A-10', password: 'secreta' });
@@ -116,7 +116,7 @@ it('con una clave temporal elige su contraseña antes de entrar', async () => {
   await userEvent.type(screen.getByLabelText('Contraseña'), 'ABCD-EFGH{Enter}');
   await userEvent.type(await screen.findByLabelText('Contraseña nueva'), 'mi-clave{Enter}');
 
-  expect(await screen.findByText('Lo que te toca hoy y tu avance.')).toBeInTheDocument();
+  expect(await screen.findByText('Hola, Rosa')).toBeInTheDocument();
   expect(sent('POST /password')).toEqual({ password: 'mi-clave' });
 });
 

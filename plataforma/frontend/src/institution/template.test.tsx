@@ -92,7 +92,7 @@ it('el alumno ve su inicio en el orden de la institución', async () => {
     ],
   };
   render(<InstitutionPage />);
-  const next = await screen.findByRole('heading', { name: 'Sigue con esto' });
+  const next = await screen.findByRole('heading', { name: 'Todavía no estás en ningún módulo' });
   const news = await screen.findByRole('heading', { name: 'Últimos anuncios' });
   expect(news.compareDocumentPosition(next)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(screen.getByRole('link', { name: 'Mis módulos' })).toBeInTheDocument();
@@ -184,7 +184,7 @@ it('en una academia el alumno sin cursos llega al catálogo y ve solo lo que no 
     expect.stringContaining('Álgebra'),
     expect.stringContaining('Ciencias completo'),
   ]);
-  expect(await screen.findByText(/Elige uno y entras/)).toBeInTheDocument();
+  expect(await screen.findByText('Elige tu primer curso')).toBeInTheDocument();
   for (const link of screen.getAllByRole('link', { name: 'Ver los cursos en venta' }))
     expect(link).toHaveAttribute('href', '/catalogo');
 });

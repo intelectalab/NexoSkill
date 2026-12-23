@@ -221,7 +221,13 @@ export function Home({
     return me.role === 'TEACHER' ? (
       <TeacherHome name={me.first_name} about={item.about} />
     ) : (
-      <StudentHome name={me.first_name} about={item.about} />
+      <StudentHome
+        name={me.first_name}
+        notebooks={
+          (institution.style ?? 'COVER') === 'COVER' &&
+          !['HIGHER', 'CENTER', 'COMPANY'].includes(institution.level)
+        }
+      />
     );
   })();
 

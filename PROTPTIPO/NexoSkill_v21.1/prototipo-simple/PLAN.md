@@ -270,6 +270,14 @@ Quedan fuera: devolver el dinero desde la plataforma (se hace en el CulqiPanel),
 
 Quedan fuera: planes por mes con cupos, el primer nivel gratis, crear la cuenta uno mismo, las rutas que propone la academia, e inscribir juntos a los trabajadores de una empresa cliente.
 
+## Aspecto
+**Primera parte hecha el 23/12/2026:** la portada de NexoSkill y el inicio del alumno.
+- **Portada:** el visitante resuelve un ejercicio de Matemática, Lenguaje o Kinder y ve cómo se corrige. La institución se busca ahí mismo.
+- **Inicio del alumno:** la fecha, su horario junto a lo que sigue, sus cursos como cuadernos en una repisa y lo que tiene fecha. Si está en clase, le ofrece seguir ese curso. Respeta el orden que puso la institución.
+- **En todas las pantallas:** letra nueva, menú sin íconos y, en colegio, esquinas casi rectas.
+
+Falta pasar el mismo criterio a cursos, práctica y las pantallas del docente.
+
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.
 - **Cuentas y dominio:** servidor, dominio con acceso a su DNS y correo saliente.

@@ -22,6 +22,7 @@ const names: Record<string, keyof typeof palette.light> = {
   'warn-soft': 'warnSoft',
   lock: 'lock',
   mark: 'mark',
+  pen: 'pen',
 };
 
 it.each(Object.entries(names))('--color-%s es el mismo que se comprueba', (css_name, key) => {

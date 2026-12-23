@@ -1,5 +1,5 @@
 /**
- * La etiqueta de un cuaderno: blanca, con su recuadro. Va siempre sobre un forro.
+ * La etiqueta de un cuaderno: blanca. Va siempre sobre un forro.
  * Con `own` es la de la institución, y en los diseños sin cuaderno queda solo su nombre.
  */
 export function NameTag({
@@ -19,10 +19,10 @@ export function NameTag({
 }) {
   return (
     <span
-      className={`bg-label text-label-ink block rounded-md p-1 ${own ? 'flat:text-side-ink flat:bg-transparent flat:p-0' : ''}`}
+      className={`bg-label text-label-ink block rounded-sm ${own ? 'flat:text-side-ink flat:bg-transparent flat:p-0' : ''}`}
     >
       <span
-        className={`border-label-ink grid justify-items-start rounded-sm border-2 ${large ? 'gap-2 px-4 py-2 sm:gap-3 sm:px-5 sm:py-4' : 'gap-2 px-3 py-2'} ${own ? 'flat:border-0 flat:p-0' : ''}`}
+        className={`grid justify-items-start ${large ? 'gap-2 px-4 py-2 sm:gap-3 sm:px-5 sm:py-4' : 'gap-2 px-3 py-2'} ${own ? 'flat:p-0' : ''}`}
       >
         {logo && (
           <img

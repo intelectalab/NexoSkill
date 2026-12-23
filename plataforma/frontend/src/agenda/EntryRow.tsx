@@ -23,15 +23,26 @@ const icons: Record<EntryKind, LucideIcon> = {
   EVENT: CalendarDays,
 };
 
-export function EntryRow({ entry: e, children }: { entry: Entry; children?: ReactNode }) {
+export function EntryRow({
+  entry: e,
+  plain = false,
+  children,
+}: {
+  entry: Entry;
+  /** Sin ícono ni margen, dentro de otra lista. */
+  plain?: boolean;
+  children?: ReactNode;
+}) {
   const Icon = icons[e.kind];
   const quiet = e.done || e.cancelled;
   return (
-    <li className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-3">
-      <Icon
-        aria-hidden="true"
-        className={`mt-0.5 size-6 shrink-0 ${quiet ? 'text-muted' : 'text-brand-ink'}`}
-      />
+    <li className={`flex flex-wrap items-start gap-x-4 gap-y-2 ${plain ? '' : 'px-5 py-3'}`}>
+      {!plain && (
+        <Icon
+          aria-hidden="true"
+          className={`mt-0.5 size-6 shrink-0 ${quiet ? 'text-muted' : 'text-brand-ink'}`}
+        />
+      )}
       <div className="min-w-0 flex-1 basis-48">
         {e.path === null ? (
           <p className="font-semibold break-words">{e.title}</p>

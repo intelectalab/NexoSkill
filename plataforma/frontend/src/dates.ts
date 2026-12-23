@@ -24,3 +24,17 @@ export const day = (iso: string) =>
 export const plainDay = (date: string) => day(`${date}T12:00:00`);
 export const hour = (iso: string) =>
   new Intl.DateTimeFormat('es-PE', { timeStyle: 'short' }).format(at(iso));
+/** «miércoles 14 de octubre» */
+export const today = (now: Date) =>
+  new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'long' })
+    .format(now)
+    .replace(',', '');
+/** «Hoy», «Mañana» o «Vie 16», para «2026-10-16». */
+export const shortDay = (date: string, now: Date) => {
+  const d = new Date(`${date}T12:00:00`);
+  const days = Math.round((d.getTime() - new Date(now).setHours(12, 0, 0, 0)) / 86_400_000);
+  if (days === 0) return 'Hoy';
+  if (days === 1) return 'Mañana';
+  const name = new Intl.DateTimeFormat('es-PE', { weekday: 'short' }).format(d).replace('.', '');
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${String(d.getDate())}`;
+};

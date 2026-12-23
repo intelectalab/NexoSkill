@@ -15,15 +15,20 @@
 @custom-variant clean (&:where([data-style='CLEAN'] *));
 
 @theme {
-  --font-sans: 'Lexend Variable', system-ui, sans-serif;
-  /* Los títulos, con la letra gruesa de los libros de escuela */
-  --font-display: 'Besley Variable', Georgia, serif;
+  /* Una hoja apoyada sobre otra */
+  --shadow-soft: 5px 5px 0 var(--color-soft);
+
+  --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
+  /* Los títulos, más angostos y gruesos: caben en una línea aunque el nombre sea largo */
+  --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
+  /* La letra que se enseña a escribir en el Perú: solo para lo que anota el lapicero */
+  --font-pen: 'Playwrite PE Variable', cursive;
   /* En las láminas, igual en todos los niveles: así nada se mueve de su sitio */
   --font-board: 'Baloo 2 Variable', system-ui, sans-serif;
 
-  --color-page: light-dark(#f3f7fc, #11241d);
+  --color-page: light-dark(#e9edf2, #11241d);
   --color-surface: light-dark(#ffffff, #193229);
-  --color-soft: light-dark(#e6eef8, #234237);
+  --color-soft: light-dark(#e4ebf4, #234237);
   --color-ink: light-dark(#17234f, #f2f7ef);
   --color-muted: light-dark(#4d5b85, #b8ccc0);
   --color-line: light-dark(#c3d2ea, #416455);
@@ -36,6 +41,8 @@
   --color-lock: light-dark(#56647c, #bac8c1);
   /* El resaltador: solo para lo que sigue */
   --color-mark: light-dark(#ffe45c, #6b5d12);
+  /* El lapicero rojo: solo para corregir */
+  --color-pen: light-dark(#c41e30, #ff9d9d);
 
   --color-world-1: #b8283d;
   --color-world-2: #1b57ad;
@@ -43,16 +50,17 @@
   --color-world-4: #1f7347;
   --color-world-5: #6b3fb3;
 
-  --radius-lg: 0.375rem;
-  --radius-xl: 0.5rem;
-  --radius-2xl: 0.75rem;
+  --radius-lg: 0.1875rem;
+  --radius-xl: 0.25rem;
+  --radius-2xl: 0.25rem;
   /* Botones: redondos solo en kinder */
-  --radius-button: 0.5rem;
+  --radius-button: 0.25rem;
 
   /* La etiqueta de los forros */
   --color-label: #ffffff;
   /* El amarillo de los dibujos del ingreso, igual en los dos temas */
   --color-spark: #ffcb45;
+  --color-orange: #ec7a25;
   --color-label-ink: #17234f;
 
   /* Antes de conocer la institución: el color de NexoSkill */
@@ -95,7 +103,7 @@
   }
 
   [data-level='PRIMARY'] {
-    --font-sans: 'Lexend Variable', system-ui, sans-serif;
+    --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
     --font-display: 'Baloo 2 Variable', system-ui, sans-serif;
     --spacing: 0.26rem;
     --text-lg: 1.2rem;
@@ -116,11 +124,11 @@
   }
 
   [data-level='SCHOOL'] {
-    --font-sans: 'Lexend Variable', system-ui, sans-serif;
-    --font-display: 'Besley Variable', Georgia, serif;
-    --color-page: light-dark(#f3f7fc, #11241d);
+    --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
+    --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
+    --color-page: light-dark(#e9edf2, #11241d);
     --color-surface: light-dark(#ffffff, #193229);
-    --color-soft: light-dark(#e6eef8, #234237);
+    --color-soft: light-dark(#e4ebf4, #234237);
     --color-ink: light-dark(#17234f, #f2f7ef);
     --color-muted: light-dark(#4d5b85, #b8ccc0);
     --color-line: light-dark(#c3d2ea, #416455);
@@ -130,15 +138,15 @@
     --text-2xl: 1.5rem;
     --text-3xl: 1.875rem;
     --text-4xl: 2.25rem;
-    --radius-lg: 0.375rem;
-    --radius-xl: 0.5rem;
-    --radius-2xl: 0.75rem;
-    --radius-button: 0.5rem;
+    --radius-lg: 0.1875rem;
+    --radius-xl: 0.25rem;
+    --radius-2xl: 0.25rem;
+    --radius-button: 0.25rem;
   }
 
   [data-level='HIGHER'] {
-    --font-sans: 'Lexend Variable', system-ui, sans-serif;
-    --font-display: 'Besley Variable', Georgia, serif;
+    --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
+    --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
     --spacing: 0.25rem;
     --text-lg: 1.125rem;
     --text-xl: 1.25rem;
@@ -158,8 +166,8 @@
   }
 
   [data-level='ACADEMY'] {
-    --font-sans: 'Lexend Variable', system-ui, sans-serif;
-    --font-display: 'Lexend Variable', system-ui, sans-serif;
+    --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
+    --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
     --spacing: 0.25rem;
     --text-lg: 1.125rem;
     --text-xl: 1.25rem;
@@ -179,8 +187,8 @@
   }
 
   [data-level='CENTER'] {
-    --font-sans: 'Lexend Variable', system-ui, sans-serif;
-    --font-display: 'Besley Variable', Georgia, serif;
+    --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
+    --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
     --spacing: 0.25rem;
     --text-lg: 1.125rem;
     --text-xl: 1.25rem;
@@ -200,8 +208,8 @@
   }
 
   [data-level='COMPANY'] {
-    --font-sans: 'Lexend Variable', system-ui, sans-serif;
-    --font-display: 'Lexend Variable', system-ui, sans-serif;
+    --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
+    --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
     --spacing: 0.25rem;
     --text-lg: 1.125rem;
     --text-xl: 1.25rem;
@@ -222,7 +230,7 @@
 
   /* Los diseños también eligen letra y esquinas. Los niños conservan las suyas. */
   [data-style='CLEAN']:not([data-level='KINDER'], [data-level='PRIMARY']) {
-    --font-display: 'Lexend Variable', system-ui, sans-serif;
+    --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
     --radius-xl: 0.75rem;
     --radius-2xl: 1rem;
     --radius-button: 0.75rem;
@@ -254,8 +262,8 @@
   body {
     background: var(--color-page);
     color: var(--color-ink);
-    font-size: 16px;
-    line-height: 1.5;
+    font-size: 17px;
+    line-height: 1.45;
     caret-color: var(--color-brand-ink);
   }
 
@@ -291,13 +299,40 @@
   }
 }
 
-/* Hoja cuadriculada: solo de fondo en la portada */
+/* Hoja cuadriculada con su margen: donde se resuelve un ejercicio */
 @utility paper-grid {
-  --rule: color-mix(in srgb, var(--color-line) 55%, transparent);
+  --rule: color-mix(in srgb, var(--color-line) 60%, transparent);
+  --margin: color-mix(in srgb, var(--color-pen) 45%, transparent);
   background-image:
+    linear-gradient(
+      90deg,
+      transparent 2.4rem,
+      var(--margin) 2.4rem calc(2.4rem + 1.5px),
+      transparent calc(2.4rem + 1.5px)
+    ),
     linear-gradient(var(--rule) 1px, transparent 1px),
     linear-gradient(90deg, var(--rule) 1px, transparent 1px);
-  background-size: 1.5rem 1.5rem;
+  background-size:
+    100% 100%,
+    1.4rem 1.4rem,
+    1.4rem 1.4rem;
+}
+
+/* El trazo del lapicero, que se dibuja al corregir */
+@utility pen-stroke {
+  fill: none;
+  stroke: var(--color-pen);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: pen 0.45s ease-out;
+}
+
+@keyframes pen {
+  from {
+    stroke-dashoffset: 1;
+  }
 }
 
 /* Un velo del color de la institución, para el ingreso del diseño claro */

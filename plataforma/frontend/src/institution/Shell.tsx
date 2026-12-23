@@ -16,7 +16,7 @@ function Nav({ items, current, onGo }: { items: MenuItem[]; current: string; onG
   return (
     <nav aria-label={t.menu}>
       <ul className="grid gap-1">
-        {items.map(({ path, label, icon: Icon }) => {
+        {items.map(({ path, label }) => {
           const active = path === current;
           return (
             <li key={path}>
@@ -28,13 +28,12 @@ function Nav({ items, current, onGo }: { items: MenuItem[]; current: string; onG
                   navigate(path);
                   onGo();
                 }}
-                className={`flex min-h-12 items-center gap-3 px-4 font-semibold no-underline ${
+                className={`flex min-h-11 items-center px-4 text-lg no-underline ${
                   active
-                    ? 'bg-side-active text-side-active-ink rounded-l-xl flat:mr-4 flat:rounded-xl'
-                    : 'text-side-muted hover:text-side-ink rounded-l-xl hover:bg-black/15 clean:hover:bg-soft flat:mr-4 flat:rounded-xl'
+                    ? 'bg-side-active text-side-active-ink rounded-l-xl font-bold flat:mr-4 flat:rounded-xl'
+                    : 'text-side-ink rounded-l-xl hover:bg-black/15 clean:hover:bg-soft flat:mr-4 flat:rounded-xl'
                 }`}
               >
-                <Icon aria-hidden="true" className="size-5 shrink-0" />
                 {label}
               </a>
             </li>
@@ -80,7 +79,7 @@ export function Shell({
   );
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[17rem_1fr]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[14rem_1fr]">
       <a
         href="#contenido"
         className="bg-surface sr-only rounded-xl p-3 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
@@ -88,7 +87,7 @@ export function Shell({
         {t.skip}
       </a>
 
-      <aside className="bg-side spine flat:shadow-none clean:border-line clean:border-r sticky top-0 hidden h-dvh overflow-y-auto py-5 pl-6 lg:block">
+      <aside className="bg-side clean:border-line clean:border-r sticky top-0 hidden h-dvh overflow-y-auto py-5 pl-4 lg:block">
         {brand}
         <Nav items={items} current={current} onGo={() => undefined} />
       </aside>
@@ -100,7 +99,7 @@ export function Shell({
           event.preventDefault();
           setOpen(false);
         }}
-        className="bg-side spine flat:shadow-none m-0 h-dvh max-h-none w-[min(20rem,85vw)] py-4 pl-6 backdrop:bg-black/60"
+        className="bg-side m-0 h-dvh max-h-none w-[min(20rem,85vw)] py-4 pl-4 backdrop:bg-black/60"
       >
         <div className="flex items-start justify-between gap-2">
           {brand}
@@ -151,7 +150,7 @@ export function Shell({
             </button>
           </div>
         </header>
-        <main id="contenido" className="mx-auto w-full max-w-5xl px-4 pt-4 pb-12 sm:px-8">
+        <main id="contenido" className="mx-auto w-full max-w-6xl px-4 pt-4 pb-12 sm:px-8">
           {children}
         </main>
       </div>

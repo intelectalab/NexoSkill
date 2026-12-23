@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { plainDay } from '../dates';
+import { plainDay, shortDay } from '../dates';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { useLoad } from '../ui/useLoad';
@@ -32,18 +32,21 @@ export function ComingUp() {
           const days = [...byDay(all.filter((e) => !e.done && !e.cancelled))];
           if (days.length === 0) return <p className="text-muted">{t.empty}</p>;
           return (
-            <>
+            <div className="border-muted/40 divide-muted/40 divide-y border-y">
               {days.map(([key, list]) => (
-                <section key={key} className="grid gap-2">
-                  <h3 className="font-bold">{plainDay(key)}</h3>
-                  <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+                <section key={key} className="grid grid-cols-[4.5rem_1fr] gap-x-3 py-3">
+                  <h3 className="text-xl leading-snug font-bold">
+                    <span aria-hidden="true">{shortDay(key, now)}</span>
+                    <span className="sr-only">{plainDay(key)}</span>
+                  </h3>
+                  <ul className="grid gap-3">
                     {list.map((e) => (
-                      <EntryRow key={e.id} entry={e} />
+                      <EntryRow key={e.id} entry={e} plain />
                     ))}
                   </ul>
                 </section>
               ))}
-            </>
+            </div>
           );
         }}
       </Loaded>

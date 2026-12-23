@@ -14,9 +14,9 @@ export const NEUTRAL = '#33415c';
  */
 export const palette = {
   light: {
-    page: '#f3f7fc',
+    page: '#e9edf2',
     surface: '#ffffff',
-    soft: '#e6eef8',
+    soft: '#e4ebf4',
     ink: '#17234f',
     muted: '#4d5b85',
     line: '#c3d2ea',
@@ -29,6 +29,8 @@ export const palette = {
     lock: '#56647c',
     /** El resaltador: marca lo que sigue, y nada más. */
     mark: '#ffe45c',
+    /** El lapicero rojo: corrige, y nada más. */
+    pen: '#c41e30',
   },
   dark: {
     page: '#11241d',
@@ -45,6 +47,7 @@ export const palette = {
     warnSoft: '#4d4117',
     lock: '#bac8c1',
     mark: '#6b5d12',
+    pen: '#ff9d9d',
   },
   /** Los forros de los cursos, con letra blanca encima. No los toca la marca. */
   worlds: ['#b8283d', '#1b57ad', '#965200', '#1f7347', '#6b3fb3'],
@@ -184,4 +187,5 @@ export const textPairs = (s: Colors) => [
   [s.bad, s.badSoft],
   [s.warn, s.warnSoft],
   [s.ink, s.mark],
+  [s.pen, s.surface],
 ];
