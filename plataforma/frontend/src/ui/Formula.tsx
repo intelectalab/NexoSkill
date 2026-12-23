@@ -14,7 +14,11 @@ function draw(tree: Tree): ReactNode {
     case 'number':
       return tag('mn', tree.text);
     case 'name':
-      return tree.text.length === 2
+      if (tree.text.endsWith('′')) {
+        // La derivada: y′
+        return tag('msup', tag('mi', tree.text.charAt(0)), tag('mo', tree.text.slice(1)));
+      }
+      return /^.\d$/.test(tree.text)
         ? tag('msub', tag('mi', tree.text.charAt(0)), tag('mn', tree.text.charAt(1)))
         : tag('mi', tree.text);
     case 'group':

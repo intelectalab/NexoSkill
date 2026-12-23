@@ -98,13 +98,15 @@ const picture = (id: string): Image => ({
 const chip = (id: string) => ({ id, text: id.toUpperCase() });
 const items = (id: string) => ({ ...chip(id), options: [chip(`${id}a`), chip(`${id}b`)] });
 type User = ReturnType<typeof userEvent.setup>;
+const slide = (name: RegExp, value: string) =>
+  fireEvent.change(screen.getByRole('slider', { name }), { target: { value } });
 const press = (name: string | RegExp) => async (user: User) =>
   user.click(screen.getByRole('button', { name }));
 
 /** Por tipo: qué recibe, cómo se responde solo con el teclado o tocando, y qué se envía. */
 const cases: Record<
   string,
-  { prompt: object; solution: unknown; act: (user: User) => Promise<void>; sends: unknown }
+  { prompt: object; solution: unknown; act: (user: User) => unknown; sends: unknown }
 > = {
   board: {
     prompt: {
@@ -531,6 +533,159 @@ const cases: Record<
       return user.tab();
     },
     sends: { distance: 0.9 },
+  },
+  trace_mark: {
+    prompt: { ask: 'all', seconds: 2, spots: [0.3, 0.6, 1.3], trace: [0, 1, 0, 0.3, 0] },
+    solution: { marks: [0, 2] },
+    act: async (user) => {
+      await press(/^Subida 1/)(user);
+      await press(/^Subida 2/)(user);
+      await press(/^Subida 2/)(user);
+      await press(/^Subida 3/)(user);
+      expect(screen.getByText('2 marcados')).toBeInTheDocument();
+    },
+    sends: { marks: [0, 2] },
+  },
+  heart_sound: {
+    prompt: { gaps: [1, 1], options: [chip('a'), chip('b')] },
+    solution: { selected: 'a' },
+    act: (user) => user.click(screen.getByRole('radio', { name: /B$/ })),
+    sends: { selected: 'b' },
+  },
+  trace_measure: {
+    prompt: { seconds: 3, trace: [0, 1, 0, 1, 0] },
+    solution: { from: 0.5, to: 1.5 },
+    act: () => {
+      slide(/Punta derecha/, '1.4');
+      slide(/Punta izquierda/, '0.4');
+    },
+    sends: { from: 0.4, to: 1.4 },
+  },
+  fold_box: {
+    prompt: { side: 24, show_volume: true },
+    solution: { cut: 4 },
+    act: () => {
+      slide(/Tamaño del corte/, '5');
+      expect(screen.getByText(/980 cm³/)).toBeInTheDocument();
+    },
+    sends: { cut: 5 },
+  },
+  tangent: {
+    prompt: {
+      size: 5,
+      show_slope: true,
+      heights: Array.from({ length: 401 }, (_, i) => ((i - 200) / 40) ** 2),
+    },
+    solution: { x: [0] },
+    act: () => {
+      slide(/Punto x/, '1');
+      expect(screen.getByText('x = 1.00 · pendiente 2.00')).toBeInTheDocument();
+    },
+    sends: { x: 1 },
+  },
+  integral: {
+    prompt: { integrand: '9x^2', letter: 'x', letters: ['x'] },
+    solution: { formula: '3x^3 + C' },
+    act: (user) => user.type(screen.getByLabelText('Tu respuesta'), '3x^3'),
+    sends: { text: '3x^3' },
+  },
+  letter_formula: {
+    prompt: { letters: ['L', 'P'] },
+    solution: { formula: 'P*L/4' },
+    act: (user) => user.type(screen.getByLabelText('Tu respuesta'), 'P*L/2'),
+    sends: { text: 'P*L/2' },
+  },
+  split_quantity: {
+    prompt: { unit: 'choose', units: ['kN', 'MPa'], decimals: 1 },
+    solution: { text: '33.3 MPa' },
+    act: async (user) => {
+      await user.type(screen.getByLabelText('Tu respuesta'), '33.3');
+      expect(screen.getByRole('button', { name: 'Comprobar' })).toBeDisabled();
+      await user.selectOptions(screen.getByRole('combobox'), 'MPa');
+    },
+    sends: { value: '33.3', unit: 'MPa' },
+  },
+  param_single: {
+    prompt: { options: [chip('a'), chip('b')] },
+    solution: { selected: 'a' },
+    act: (user) => user.click(screen.getByRole('radio', { name: /B$/ })),
+    sends: { selected: 'b' },
+  },
+  param_tf: {
+    prompt: { statement: 'A soporta más.' },
+    solution: { value: true },
+    act: (user) => user.click(screen.getByRole('radio', { name: 'Falso' })),
+    sends: { value: false },
+  },
+  matrix: {
+    prompt: { rows: 1, columns: 2, given: [[['1', '2']]], operation: 'own' },
+    solution: { cells: [['3', '1/2']] },
+    act: async (user) => {
+      await user.type(screen.getByLabelText('Fila 1, columna 1'), '3');
+      expect(screen.getByRole('button', { name: 'Comprobar' })).toBeDisabled();
+      await user.type(screen.getByLabelText('Fila 1, columna 2'), '1/2');
+    },
+    sends: { cells: [['3', '1/2']] },
+  },
+  value_set: {
+    prompt: {},
+    solution: { text: '-1 + 3i ; -1 - 3i' },
+    act: (user) => user.type(screen.getByLabelText('Tus valores'), '-1 + 3i'),
+    sends: { text: '-1 + 3i' },
+  },
+  interval: {
+    prompt: {},
+    solution: { text: '[2, 4)' },
+    act: (user) => user.type(screen.getByLabelText('Tu intervalo'), '(2, 4)'),
+    sends: { text: '(2, 4)' },
+  },
+  diagram_draw: {
+    prompt: { diagram: 'shear', length: 6, loads: [{ at: 2, force: 30 }], step: 2.5, max: 40 },
+    solution: { levels: [20, -10] },
+    act: () => {
+      slide(/De 0 a 2 m/, '20');
+      slide(/De 2 a 6 m/, '-10');
+    },
+    sends: { levels: [20, -10] },
+  },
+  surface_3d: {
+    prompt: {
+      heights: [
+        [0, 1, 2],
+        [1, 2, 3],
+        [2, 3, null],
+      ],
+      options: [chip('a'), chip('b')],
+    },
+    solution: { selected: 'a' },
+    act: (user) => {
+      slide(/Girar/, '90');
+      return user.click(screen.getByRole('radio', { name: /B$/ }));
+    },
+    sends: { selected: 'b' },
+  },
+  time_function: {
+    prompt: { ask: 'both', name: 'v', unit: 'V', axis: { low: 0, high: 15, step: 0.5, time: 10 } },
+    solution: { formula: '12 - 12e^(-t/2)', start: 0, end: 12, tau: 2 },
+    act: async (user) => {
+      await user.type(screen.getByLabelText('v(t)'), '12 - 12e^(-t/2)');
+      expect(screen.getByRole('button', { name: 'Comprobar' })).toBeDisabled();
+      slide(/Final/, '12');
+      slide(/Constante de tiempo/, '2');
+    },
+    sends: { text: '12 - 12e^(-t/2)', start: 0, end: 12, tau: 2 },
+  },
+  satisfies: {
+    prompt: {
+      function: 'y',
+      letters: ['x'],
+      equation: "y' - 3*y = 0",
+      conditions: ['y(0) = 2'],
+      constants: [],
+    },
+    solution: { formula: '2e^(3x)' },
+    act: (user) => user.type(screen.getByLabelText('y(x)'), 'e^(3x)'),
+    sends: { text: 'e^(3x)' },
   },
 };
 const byTeacher = ['essay', 'speak', 'worked_solution'];

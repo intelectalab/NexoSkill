@@ -14,6 +14,9 @@ JOBS: dict[str, Callable[..., Any]] = {
     "check-steps": evaluator.check_steps,
     "circuit": circuits.answers,
     "check-wave": evaluator.check_wave,
+    "prepare-among": evaluator.prepare_among,
+    "check-among": evaluator.check_among,
+    "check-function": evaluator.check_function,
 }
 MAX_JOBS = 1000     # después se cambia el proceso: SymPy guarda en memoria lo que calcula
 

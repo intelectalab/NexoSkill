@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Modules\Questions\Application\MathService;
+use App\Modules\Questions\Domain\Calculated;
+use App\Modules\Questions\Domain\Ids;
+use App\Modules\Questions\Domain\KindCatalog;
+use App\Modules\Questions\Domain\Variants;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\School;
 use Tests\TestCase;
@@ -55,6 +60,23 @@ function sampleContent(string $kind): array
                 ['ask' => 'v', 'text' => 'Voltaje en R2', 'element' => 'R2', 'formula' => '', 'unit' => 'V', 'show_unit' => true, 'tolerance' => 1.0, 'points' => 2],
                 ['ask' => 'rth', 'text' => 'Resistencia', 'element' => '', 'formula' => '', 'unit' => 'Ω', 'show_unit' => false, 'tolerance' => 1.0, 'points' => 1],
                 ['ask' => 'own', 'text' => 'El doble del voltaje', 'element' => '', 'formula' => '2*r1', 'unit' => 'V', 'show_unit' => true, 'tolerance' => '', 'points' => 1]]],
+        'trace_mark' => ['rhythm' => 'regular', 'rate' => 75, 'ask' => 'all'],
+        'heart_sound' => ['rhythm' => 'irregular', 'rate' => 80, 'options' => [['text' => 'Regular', 'correct' => false, 'feedback' => 'RESERVADO: escucha los espacios.'], ['text' => 'Irregular', 'correct' => true, 'feedback' => ''], ['text' => 'No late', 'correct' => false, 'feedback' => '']]],
+        'trace_measure' => ['ask' => 'rr', 'rate' => 60, 'pr' => 0.16, 'margin' => 1],
+        'fold_box' => ['side' => 24.0, 'margin' => 0.5, 'show_volume' => false],
+        'tangent' => ['curve' => 'x^3/3 - x', 'size' => 5, 'slope' => 0.0, 'margin' => 0.15, 'show_slope' => true],
+        'integral' => ['variables' => $a, 'rules' => '', 'integrand' => '3*a*x^2', 'letter' => 'x', 'expected' => 'a*x^3', 'positive' => false, 'wrong' => [['formula' => '3*a*x^3', 'message' => 'RESERVADO: divide entre el exponente nuevo.']]],
+        'letter_formula' => ['variables' => [], 'rules' => '', 'expected' => 'P*L/4', 'positive' => true, 'wrong' => [['formula' => 'P*L/2', 'message' => 'RESERVADO: la reacción es la mitad.']]],
+        'split_quantity' => ['variables' => $a, 'rules' => '', 'formula' => '100*a/9', 'unit' => 'MPa', 'others' => ['kN', 'm'], 'decimals' => 1],
+        'param_single' => ['variables' => $a, 'rules' => '', 'formula' => '12/a', 'unit' => 'A', 'wrong' => [['formula' => 'a/12', 'message' => 'RESERVADO: invertiste la división.'], ['formula' => '12*a', 'message' => ''], ['formula' => '4', 'message' => '']]],
+        'param_tf' => ['variables' => $a, 'rules' => '', 'statement' => 'El apoyo está a {a} m: soporta más.', 'condition' => 'a < 5', 'message' => 'RESERVADO: el más cercano soporta más.'],
+        'matrix' => ['variables' => $a, 'rules' => '', 'operation' => 'multiply', 'given' => [['cells' => [['1', 'a'], ['0', '2']]], ['cells' => [['4'], ['1/2']]]], 'result' => [['', ''], ['', '']]],
+        'value_set' => ['variables' => $a, 'rules' => '', 'items' => ['-1 + a*i', '-1 - a*i']],
+        'interval' => ['variables' => $a, 'rules' => '', 'low' => 'a - 1', 'high' => 'a + 1', 'with_low' => true, 'with_high' => false],
+        'diagram_draw' => ['diagram' => 'shear', 'length' => 6.0, 'loads' => [['at' => 2.0, 'force' => 30.0]]],
+        'surface_3d' => ['surface' => 'x^2 - y^2', 'size' => 2, 'options' => [['text' => 'Una silla de montar', 'correct' => true, 'feedback' => ''], ['text' => 'Un cuenco', 'correct' => false, 'feedback' => 'RESERVADO: mira los dos cortes.'], ['text' => 'Un plano', 'correct' => false, 'feedback' => '']]],
+        'time_function' => ['variables' => $a, 'rules' => '', 'ask' => 'both', 'name' => 'v', 'unit' => 'V', 'start' => '0', 'end' => '4*a', 'tau' => '2'],
+        'satisfies' => ['function' => 'y', 'letters' => ['x'], 'equation' => "y' - 3*y = 0", 'conditions' => ['y(0) = 2'], 'constants' => [], 'expected' => '2*e^(3*x)'],
         'single' => ['options' => [['text' => 'Lima', 'correct' => true], ['text' => 'Cusco', 'feedback' => 'Fue la capital inca.'], ['text' => 'Puno']]],
         'multi' => ['options' => [['text' => '2', 'correct' => true], ['text' => '3', 'correct' => true], ['text' => '4', 'feedback' => 'Es 2 × 2.'], ['text' => '9']]],
         'tf' => ['statements' => [['text' => 'El agua hierve a 100 °C al nivel del mar', 'value' => true], ['text' => 'La Luna tiene luz propia', 'value' => false, 'feedback' => 'Refleja la del Sol.']]],
@@ -134,4 +156,36 @@ function activity(School $school, array $questionIds, string $student, array $ru
     $school->call('POST', "/courses/{$course['id']}/publish")->assertOk();
 
     return [$course['id'], $data['sections'][0]['items'][0]['id']];
+}
+
+/** Una pregunta como queda guardada. */
+function built(string $kind, ?array $content = null): object
+{
+    $type = KindCatalog::get($kind);
+    $built = $type->build($content ?? sampleContent($kind), new Ids(7));
+    $secret = $built->secret;
+    if ($type instanceof Calculated) {
+        $secret = $type->prepared($secret, array_map(fn (array $job): mixed => app(MathService::class)->run(...$job), $type->toPrepare($secret)));
+    }
+
+    // Como queda después de pasar por la base
+    return (object) json_decode(json_encode(['prompt' => $built->prompt, 'secret' => $secret, 'feedback' => $built->feedback], JSON_THROW_ON_ERROR), true);
+}
+
+/** La pregunta con los números que le tocan a una semilla. */
+function dealt(string $kind, ?array $content = null, int $seed = 1): object
+{
+    $q = built($kind, $content);
+
+    return (object) Variants::pick(['kind' => $kind, 'prompt' => $q->prompt, 'secret' => $q->secret, 'feedback' => $q->feedback, 'hint' => '', 'explanation' => ''], $seed);
+}
+
+/** Lee la respuesta y, si hace falta, la lleva al servicio de matemática. */
+function readFully(string $kind, object $q, array $raw): array
+{
+    $type = KindCatalog::get($kind);
+    $response = $type->read($q->prompt, $raw);
+
+    return $type instanceof Calculated
+        ? $type->checked($response, array_map(fn (array $job): mixed => app(MathService::class)->run(...$job), $type->toCheck($q->prompt, $q->secret, $response))) : $response;
 }

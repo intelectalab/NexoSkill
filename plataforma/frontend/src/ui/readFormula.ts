@@ -25,7 +25,7 @@ const SYMBOLS: Record<string, string> = {
 function tokens(text: string): string[] | null {
   const clean = text.replace(/\*\*|[²³·×÷−π√]/g, (s) => SYMBOLS[s] ?? s);
   const out: string[] = [];
-  const token = /\s*(\d+(?:[.,]\d+)?|r\d(?!\d)|[A-Za-z]+|[-+*/^()±])/y;
+  const token = /\s*(\d+(?:[.,]\d+)?|[A-Za-z]'{1,3}|r\d(?!\d)|[A-Za-z]+|[-+*/^()±])/y;
   while (token.lastIndex < clean.trimEnd().length) {
     const found = token.exec(clean)?.[1];
     if (found === undefined) return null;
@@ -99,7 +99,8 @@ export function readFormula(text: string): Tree | null {
     if (token === undefined || /^[-+*/^)±]$/.test(token)) throw new Error();
     if (token === '(') return { type: 'group', of: closed() };
     if (/^\d/.test(token)) return { type: 'number', text: token };
-    if (!FUNCTIONS.includes(token)) return { type: 'name', text: token === 'pi' ? 'π' : token };
+    if (!FUNCTIONS.includes(token))
+      return { type: 'name', text: token === 'pi' ? 'π' : token.replace(/'/g, '′') };
     if (list[at++] !== '(') throw new Error();
     const of = closed();
     if (token === 'sqrt') return { type: 'root', of };

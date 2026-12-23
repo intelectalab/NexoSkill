@@ -31,11 +31,13 @@ export function AmountForm({
   onChange,
   errors,
   hint = t.formulaHint,
+  withMargin = true,
 }: {
   value: Amount;
   onChange: (next: Amount) => void;
   errors: Record<string, string>;
   hint?: string;
+  withMargin?: boolean;
 }) {
   const set = (change: Partial<Amount>) => onChange({ ...value, ...change });
   return (
@@ -58,17 +60,19 @@ export function AmountForm({
           onChange={(e) => set({ unit: e.target.value })}
           error={errors.unit}
         />
-        <Field
-          label={t.tolerance}
-          hint={t.toleranceHint}
-          type="number"
-          step="any"
-          min={0}
-          max={50}
-          value={value.tolerance}
-          onChange={(e) => set({ tolerance: numberOrEmpty(e.target.value) })}
-          error={errors.tolerance}
-        />
+        {withMargin && (
+          <Field
+            label={t.tolerance}
+            hint={t.toleranceHint}
+            type="number"
+            step="any"
+            min={0}
+            max={50}
+            value={value.tolerance}
+            onChange={(e) => set({ tolerance: numberOrEmpty(e.target.value) })}
+            error={errors.tolerance}
+          />
+        )}
       </div>
       {(value.unit !== '' || value.others.length > 0) && (
         <Rows

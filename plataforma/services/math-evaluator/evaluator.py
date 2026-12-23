@@ -341,3 +341,104 @@ def check_wave(given: str, expected: str, horizon: float) -> bool:
         if not got.is_real or not got.is_finite or abs(got - w) > margin:
             return False
     return True
+
+
+# ----- Respuestas con errores típicos e integrales -----
+
+def _matches(given: str, expected: str, letters: list[str], domain: str, plus_constant: bool) -> bool:
+    """Una respuesta equivocada que no se puede evaluar no es ese error: no detiene la corrección."""
+    try:
+        return equivalent(given, expected, letters, domain, plus_constant)
+    except ExpressionError:
+        return False
+
+
+def prepare_among(expected: str, wrong: list[str], letters: list[str], values: list[dict[str, str]], domain: str = "real",
+                  integrand: str | None = None, letter: str = "x") -> list[dict]:
+    """La respuesta y los errores típicos de cada variante. En una integral, comprueba que al derivarla salga lo que se integra."""
+    out = []
+    for v in values:
+        answer = _with_values(expected, letters, v)
+        text = show(answer)
+        if not equivalent(text, text, letters, domain):
+            raise ExpressionError("No se puede comprobar esa respuesta")
+        row = {"answer": text, "wrong": []}
+        if integrand is not None:
+            inside = show(_with_values(integrand, letters, v))
+            if not equivalent(show(sp.diff(answer, sp.Symbol(letter, real=True))), inside, letters, domain):
+                raise ExpressionError("Al derivar la respuesta no sale lo que se integra")
+            row["integrand"] = inside
+        for n, other in enumerate(wrong):
+            bad = show(_with_values(other, letters, v))
+            if _matches(bad if integrand is None else f"{bad} + C", text, letters, domain, integrand is not None):
+                raise ExpressionError(f"El error {n + 1} vale lo mismo que la respuesta correcta")
+            row["wrong"].append(bad)
+        out.append(row)
+    return out
+
+
+def check_among(given: str, expected: str, wrong: list[str], letters: list[str], domain: str = "real", plus_constant: bool = False) -> dict:
+    """¿Está bien? Si no, cuál de los errores típicos es, o si solo olvidó la constante."""
+    if equivalent(given, expected, letters, domain, plus_constant):
+        return {"right": True, "error": None, "constant": False}
+    if plus_constant and _matches(f"{given} + C", expected, letters, domain, True):
+        return {"right": False, "error": None, "constant": True}
+    for n, other in enumerate(wrong):
+        if _matches(given, other, letters, domain, plus_constant) or plus_constant and _matches(f"{given} + C", other, letters, domain, True):
+            return {"right": False, "error": n, "constant": False}
+    return {"right": False, "error": None, "constant": False}
+
+
+# ----- Una función que cumple una ecuación -----
+
+def _near_zero(expr: sp.Expr, names: list[str], scale: list[sp.Expr], seed: int) -> bool:
+    """¿Vale cero en todas partes? Se mira en puntos al azar, en proporción a lo que se suma."""
+    rng, used = random.Random(seed), 0
+    for _ in range(12):
+        at = {sp.Symbol(k, real=True): sp.Rational(rng.randint(21, 171), 100) for k in names}
+        value = sp.N(expr.subs(at), 20)
+        size = sum((abs(sp.N(x.subs(at), 20)) for x in scale), sp.Integer(1))
+        if not value.is_number or not value.is_finite or not size.is_finite:
+            continue
+        used += 1
+        if abs(value) > sp.Float("1e-9") * size:
+            return False
+    if used < 4:
+        raise ExpressionError("No se pudo evaluar la función")
+    return True
+
+
+def check_function(given: str, fn: str, independent: list[str], equation: str, conditions: list[str], constants: list[str]) -> dict:
+    """Reemplaza la función en la ecuación y en sus condiciones. No compara con «la» solución: vale cualquiera que cumpla."""
+    names = [*independent, *constants]
+    x = {k: sp.Symbol(k, real=True) for k in names}
+    h = parse(given.split("=")[-1], names)
+
+    def derived(order: str) -> sp.Expr:
+        return sp.diff(h, *(x[c] for c in order)) if order else h
+
+    # y'' es yxx. Cada derivada recibe un nombre que no se confunde con un producto
+    text = re.sub(rf"(?<![A-Za-z]){fn}('+)", lambda m: fn + independent[0] * len(m[1]), equation)
+    pattern = rf"(?<![A-Za-z]){fn}([{''.join(independent)}]{{0,4}})(?![A-Za-z0-9(])"
+    orders = sorted(set(re.findall(pattern, text)))
+    if not orders:
+        raise ExpressionError(f"En la ecuación no aparece «{fn}»")
+    if len(orders) > 8:
+        raise ExpressionError("Esa ecuación tiene demasiadas derivadas")
+    alias = {order: f"{fn}{n + 10}" for n, order in enumerate(orders)}
+    sides = [parse(re.sub(pattern, lambda m: f"({alias[m[1]]})", side), [*names, *alias.values()]) for side in _sides(text)]
+    real = {sp.Symbol(name, real=True): derived(order) for order, name in alias.items()}
+    if not _near_zero((sides[0] - sides[1]).subs(real), names, list(real.values()), 7):
+        return {"fraction": 0, "code": "EQUATION", "condition": None}
+    for n, condition in enumerate(conditions):
+        m = re.fullmatch(rf"\s*{fn}('*)\(([^=]*)\)\s*=\s*([^=]+)", condition)
+        places = m[2].split(",") if m else []
+        if m is None or len(places) != len(independent):
+            raise ExpressionError(f"No se entiende la condición «{condition}». Escríbela como {fn}({', '.join('0' for _ in independent)}) = 1")
+        at = {x[k]: parse(place, names) for k, place in zip(independent, places, strict=True) if place.strip() != k}
+        got = derived(independent[0] * len(m[1])).subs(at, simultaneous=True)
+        if got.has(sp.zoo, sp.oo, sp.nan) or not _near_zero(got - parse(m[3], names), names, [got], 8):
+            return {"fraction": 0.5, "code": "CONDITION", "condition": n}
+    if not conditions and any(x[k] not in h.free_symbols for k in constants):
+        return {"fraction": 0.5, "code": "CONSTANT", "condition": None}
+    return {"fraction": 1, "code": "OK", "condition": None}

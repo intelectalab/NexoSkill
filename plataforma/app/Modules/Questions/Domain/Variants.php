@@ -156,10 +156,14 @@ final class Variants
     }
 
     /**
+     * Condiciones separadas por punto y coma. Se cumplen si todas dan verdadero.
+     *
      * @param  list<string>  $names
      * @return list<\Closure(Values): bool>
+     *
+     * @throws FormulaError
      */
-    private static function rules(string $text, array $names): array
+    public static function rules(string $text, array $names): array
     {
         $out = [];
         foreach (array_filter(array_map(trim(...), explode(';', $text)), fn (string $r): bool => $r !== '') as $rule) {

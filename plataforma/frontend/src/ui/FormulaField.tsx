@@ -48,6 +48,7 @@ export function FormulaField({
   onValue,
   onKeys,
   compact = false,
+  drawn = true,
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
   label: string;
@@ -60,11 +61,13 @@ export function FormulaField({
   onKeys?: Key[];
   /** Los botones solo mientras se escribe en este campo: para listas de renglones. */
   compact?: boolean;
+  /** Mostrar cómo se lee. No en un intervalo: «(1,2)» parecería un decimal. */
+  drawn?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [inside, setInside] = useState(false);
-  const isDrawn = /[\^/*(]|sqrt|pi/.test(value) && readLine(value) !== null;
+  const isDrawn = drawn && /[\^/*(]|sqrt|pi/.test(value) && readLine(value) !== null;
 
   const press = (writes: string) => {
     const input = box.current?.querySelector('input');

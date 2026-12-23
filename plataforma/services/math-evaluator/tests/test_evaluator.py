@@ -166,3 +166,51 @@ def test_con_todos_ocupados_pide_volver_a_intentar(client: TestClient) -> None:
     finally:
         for worker in taken:
             pool.free.put(worker)
+
+
+def test_errores_tipicos():
+    from evaluator import check_among, prepare_among
+    assert prepare_among("P*L/4", ["P*L/2"], ["P", "L"], [{}]) == [{"answer": "L*P/4", "wrong": ["L*P/2"]}]
+    with pytest.raises(ExpressionError, match="error 1"):
+        prepare_among("P*L/4", ["L*P/4"], ["P", "L"], [{}])
+    assert check_among("0.25*L*P", "P*L/4", ["P*L/2"], ["P", "L"])["right"]
+    assert check_among("P*L/2", "P*L/4", ["P*L", "P*L/2"], ["P", "L"])["error"] == 1
+
+
+def test_integral():
+    from evaluator import check_among, prepare_among
+    row = prepare_among("a*x^3", ["6*x^3"], ["x"], [{"a": "2"}], integrand="3*a*x^2")[0]
+    assert row["answer"] == "2*x^3" and row["integrand"] == "6*x^2"
+    with pytest.raises(ExpressionError, match="derivar"):
+        prepare_among("x^3", [], ["x"], [{}], integrand="x^2")
+    ask = lambda given: check_among(given, "2*x^3", ["6*x^3"], ["x"], plus_constant=True)
+    assert ask("2x^3 + C")["right"] and ask("C + 5 + 2x^3")["right"]
+    assert ask("2x^3") == {"right": False, "error": None, "constant": True}
+    assert ask("6x^3 + C")["error"] == 0 and ask("6x^3")["error"] == 0
+    assert ask("x^2 + C") == {"right": False, "error": None, "constant": False}
+
+
+@pytest.mark.parametrize(("given", "fraction", "code"), [
+    ("a0*e^(3x)", 1, "OK"), ("y = a0*e^(3x)", 1, "OK"), ("2a0*e^(3x)", .5, "CONDITION"), ("a0*e^(2x)", 0, "EQUATION")])
+def test_funcion_con_condicion(given, fraction, code):
+    from evaluator import check_function
+    got = check_function(given, "y", ["x"], "y' - 3*y = 0", ["y(0) = a0"], ["a0"])
+    assert (got["fraction"], got["code"]) == (fraction, code)
+
+
+def test_funcion_de_segundo_orden_y_parcial():
+    from evaluator import check_function
+    assert check_function("a*sin(2x)+b*cos(2x)", "y", ["x"], "y'' + 4*y = 0", [], ["a", "b"])["fraction"] == 1
+    assert check_function("a*sin(2x)", "y", ["x"], "y'' + 4*y = 0", [], ["a", "b"])["code"] == "CONSTANT"
+    pde = dict(fn="u", independent=["x", "y"], equation="ux = 4*uy", conditions=["u(0,y) = 8*e^(-3*y)"], constants=[])
+    assert check_function("8e^(-3(4x+y))", **pde)["fraction"] == 1
+    assert check_function("e^(-12x-3y)", **pde)["fraction"] == .5
+    wave = dict(fn="u", independent=["x", "t"], equation="utt = 9*uxx", conditions=["u(0,t) = 0", "u'(pi,t) = -2*cos(3t)"], constants=[])
+    assert check_function("2*sin(x)*cos(3t)", **wave)["fraction"] == 1
+
+
+@pytest.mark.parametrize("equation", ["x = 2", "y' = = 3", "y' + __import__ = 0"])
+def test_ecuacion_mal_escrita(equation):
+    from evaluator import check_function
+    with pytest.raises(ExpressionError):
+        check_function("x", "y", ["x"], equation, [], [])

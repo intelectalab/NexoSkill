@@ -2,50 +2,16 @@
 
 declare(strict_types=1);
 
-use App\Modules\Questions\Application\MathService;
-use App\Modules\Questions\Domain\Calculated;
 use App\Modules\Questions\Domain\CrosswordLayout;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
 use App\Modules\Questions\Domain\KindCatalog;
 use App\Modules\Questions\Domain\NumberText;
 use App\Modules\Questions\Domain\PlainText;
-use App\Modules\Questions\Domain\Variants;
 use Illuminate\Validation\ValidationException;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 use Tests\Support\School;
-
-function built(string $kind, ?array $content = null): object
-{
-    $type = KindCatalog::get($kind);
-    $built = $type->build($content ?? sampleContent($kind), new Ids(7));
-    $secret = $built->secret;
-    if ($type instanceof Calculated) {
-        $secret = $type->prepared($secret, array_map(fn (array $job): mixed => app(MathService::class)->run(...$job), $type->toPrepare($secret)));
-    }
-
-    // Como queda después de pasar por la base
-    return (object) json_decode(json_encode(['prompt' => $built->prompt, 'secret' => $secret, 'feedback' => $built->feedback], JSON_THROW_ON_ERROR), true);
-}
-
-/** La pregunta con los números que le tocan a una semilla. */
-function dealt(string $kind, ?array $content = null, int $seed = 1): object
-{
-    $q = built($kind, $content);
-
-    return (object) Variants::pick(['kind' => $kind, 'prompt' => $q->prompt, 'secret' => $q->secret, 'feedback' => $q->feedback, 'hint' => '', 'explanation' => ''], $seed);
-}
-
-/** Lee la respuesta y, si hace falta, la lleva al servicio de matemática. */
-function readFully(string $kind, object $q, array $raw): array
-{
-    $type = KindCatalog::get($kind);
-    $response = $type->read($q->prompt, $raw);
-
-    return $type instanceof Calculated
-        ? $type->checked($response, array_map(fn (array $job): mixed => app(MathService::class)->run(...$job), $type->toCheck($q->prompt, $q->secret, $response))) : $response;
-}
 
 /** Elementos entre los mismos dos puntos: [tipo, nombre, valor]. */
 function circuit(array $elements, string $asked = 'A'): array
@@ -320,7 +286,8 @@ it('lo que ve el alumno no trae la respuesta ni la deja adivinar', function (str
         'passage', 'audio', 'max_seconds', 'total', 'rows', 'cols', 'number', 'row', 'col', 'down', 'length', 'shown', 'seconds', 'goal',
         'ratio', 'label', 'from', 'to', 'margin', 'max', 'step', 'unit', 'height',
         'min_lines', 'letters', 'constant', 'equation', 'letter', 'boxes', 'weights', 'shape', 'parts', 'family', 'moves', 'units', 'type', 'size', 'heights', 'final', 'name', 'wave',
-        'background', 'drawing', 'color', 'plate', 'x', 'y', 'turn', 'many', 'image']))->toBe([])
+        'background', 'drawing', 'color', 'plate', 'x', 'y', 'turn', 'many', 'image',
+        'ask', 'side', 'show_volume', 'show_slope', 'integrand', 'decimals', 'statement', 'columns', 'operation', 'diagram', 'at', 'force', 'low', 'high', 'time', 'function']))->toBe([])
         ->and(json_encode($shown))->not->toContain('secreto')->not->toContain('capital inca')->not->toContain('RESERVADO');
     // La misma semilla da lo mismo: recargar no vuelve a barajar
     expect($type->present($q->prompt, $q->secret, new Randomizer(new Mt19937(3))))->toBe($shown);
@@ -332,7 +299,8 @@ it('lo que ve el alumno no trae la respuesta ni la deja adivinar', function (str
         default => [],
     });
     // Las cifras vuelven como números, enteros o con decimales
-    if (in_array($kind, ['board', 'timeline', 'build_chart', 'slider_lab', 'symbolic', 'stepwise', 'balance', 'paint_parts', 'curve_drag', 'quantity', 'multi_stage', 'match_chart', 'worked_solution', 'multi_part'], true)) {
+    if (in_array($kind, ['board', 'timeline', 'build_chart', 'slider_lab', 'symbolic', 'stepwise', 'balance', 'paint_parts', 'curve_drag', 'quantity', 'multi_stage', 'match_chart', 'worked_solution', 'multi_part',
+        'trace_mark', 'heart_sound', 'trace_measure', 'fold_box', 'tangent', 'integral', 'letter_formula', 'split_quantity', 'param_single', 'param_tf', 'matrix', 'value_set', 'interval', 'diagram_draw', 'surface_3d', 'time_function', 'satisfies'], true)) {
         expect($type->form($raw->prompt, $raw->secret, $raw->feedback))->toEqual($content);
     }
 })->with(KindCatalog::codes());

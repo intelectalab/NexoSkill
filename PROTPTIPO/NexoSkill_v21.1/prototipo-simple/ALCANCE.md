@@ -18,7 +18,7 @@ Aprobado el 21/12/2026. **Manda sobre el resto del kit** en qué se construye. E
 - **Practicar y evaluar:** actividad interactiva, práctica por niveles, cuestionario, tarea y certificado.
 - **Dentro de cada curso:** contenido, evaluaciones, calificaciones con pesos, participantes, banco propio, asistencia, certificado, informes y ajustes.
 
-## 41 tipos de actividad
+## 58 tipos de actividad
 
 | Grupo | Tipos |
 |---|---|
@@ -26,9 +26,11 @@ Aprobado el 21/12/2026. **Manda sobre el resto del kit** en qué se construye. E
 | **Lectura e idiomas** | Lectura con preguntas · escuchar y elegir · dictado · conversación · hablar |
 | **Juegos** | Clasificar · marcar palabras · crucigrama · sopa de letras · memoria · tarjetas · contrarreloj |
 | **Explorar y decidir** | Decisiones con consecuencias · escena con pausas · encuentra en la imagen · antes y después · línea del tiempo · armar el gráfico · tocar el dibujo · caso clínico · escalera segura · lámina interactiva |
-| **Matemática y ciencias** | Fórmula · paso a paso · balanza · pintar partes · mover una curva · número con unidad · problema por etapas · relacionar con gráficos · desarrollo paso a paso · circuito con incisos |
+| **Matemática y ciencias** | Fórmula · paso a paso · balanza · pintar partes · mover una curva · número con unidad · problema por etapas · relacionar con gráficos · desarrollo paso a paso · circuito con incisos · armar la caja · recta tangente |
+| **Cálculo e ingeniería** | Integral con constante · fórmula con varias letras · valor y unidad separados · opciones con errores típicos · verdadero o falso con caso · matriz · raíces y números complejos · intervalo · dibujar el diagrama · superficie en 3D · escribir y graficar f(t) · función que cumple una ecuación |
+| **Salud** | Tocar los latidos · escuchar el corazón · medir en el trazo |
 
-El docente ya tiene formulario para una parte. En el producto, todo tipo que se ofrezca debe tener el suyo.
+Todos tienen su formulario, su ejemplo para probar y su corrección en el servidor.
 
 ## Tres niveles
 Cada institución elige el suyo en *Apariencia*, y un curso puede usar otro: un colegio con inicial y secundaria usa dos.

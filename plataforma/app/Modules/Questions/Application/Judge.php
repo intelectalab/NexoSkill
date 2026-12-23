@@ -137,7 +137,7 @@ final readonly class Judge
         if ($fraction !== null && $fraction < 1 && $try < $kind->tries($version['prompt'])) {
             return ['response' => $response, 'fraction' => $fraction, 'closed' => false, 'result' => [
                 'state' => 'RETRY', 'fraction' => round($fraction, 5), 'feedback' => $feedback, 'hint' => $version['hint'],
-                'discarded' => in_array($version['kind'], ['single', 'audio_single', 'compare_slider'], true) ? [$response['selected']] : [],
+                'discarded' => in_array($version['kind'], ['single', 'audio_single', 'compare_slider', 'heart_sound', 'param_single', 'surface_3d'], true) ? [$response['selected']] : [],
             ]];
         }
 

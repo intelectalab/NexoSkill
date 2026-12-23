@@ -2,6 +2,7 @@ import { CheckSquare, CircleDot } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 
 import { Field } from '../../ui/Field';
+import { WithFormulas } from '../../ui/RichText';
 import { texts } from '../texts';
 import { type Chip, define, removeAt, textOf } from './define';
 import { Rows } from './rows';
@@ -143,7 +144,9 @@ export function OptionsAnswer({
             >
               {String.fromCharCode(65 + i)}
             </span>
-            <span className="min-w-0 break-words">{o.text}</span>
+            <span className="min-w-0 break-words">
+              <WithFormulas text={o.text} />
+            </span>
             {out && <span className="sr-only">{t.discarded}</span>}
           </label>
         );
@@ -151,6 +154,13 @@ export function OptionsAnswer({
     </fieldset>
   );
 }
+
+/** La opción correcta, al cerrar la pregunta. */
+export const Chosen = ({ options, id }: Prompt & { id: string }) => (
+  <p>
+    <WithFormulas text={textOf(options, id)} />
+  </p>
+);
 
 export const single = define<OptionList, Prompt, { selected: string }, { selected: string }>({
   name: 'Opción múltiple',
@@ -180,7 +190,7 @@ export const single = define<OptionList, Prompt, { selected: string }, { selecte
     />
   ),
   ready: (_, value) => value.selected !== '',
-  Solution: ({ prompt, solution }) => <p>{textOf(prompt.options, solution.selected)}</p>,
+  Solution: ({ prompt, solution }) => <Chosen {...prompt} id={solution.selected} />,
 });
 
 export const multi = define<OptionList, Prompt, { selected: string[] }, { selected: string[] }>({

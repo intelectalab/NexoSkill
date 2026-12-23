@@ -20,7 +20,7 @@ interface Values {
 const blank: Statement = { text: '', value: null, feedback: '' };
 
 /** Dos fichas grandes: verdadero y falso. */
-function Pair({
+export function Pair({
   label,
   value,
   onChange,

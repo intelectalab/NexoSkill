@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\RateLimiter;
 final class MathService
 {
     /** Preparar una pregunta puede tardar; corregir, no. */
-    private const array SLOW = ['circuit' => 30, 'prepare' => 10, 'prepare-steps' => 10];
+    private const array SLOW = ['circuit' => 30, 'prepare' => 10, 'prepare-steps' => 10, 'prepare-among' => 10];
 
     private const string DOWN = 'math:down';
 

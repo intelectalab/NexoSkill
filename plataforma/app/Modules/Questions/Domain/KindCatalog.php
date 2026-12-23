@@ -7,10 +7,12 @@ namespace App\Modules\Questions\Domain;
 use App\Modules\Questions\Domain\Kinds\AudioDialog;
 use App\Modules\Questions\Domain\Kinds\AudioSingle;
 use App\Modules\Questions\Domain\Kinds\Balance;
+use App\Modules\Questions\Domain\Kinds\BeamDiagram;
 use App\Modules\Questions\Domain\Kinds\BeforeAfter;
 use App\Modules\Questions\Domain\Kinds\Board;
 use App\Modules\Questions\Domain\Kinds\BranchedStory;
 use App\Modules\Questions\Domain\Kinds\BuildChart;
+use App\Modules\Questions\Domain\Kinds\CaseTrueFalse;
 use App\Modules\Questions\Domain\Kinds\Circuit;
 use App\Modules\Questions\Domain\Kinds\Classify;
 use App\Modules\Questions\Domain\Kinds\ClinicalCase;
@@ -18,11 +20,18 @@ use App\Modules\Questions\Domain\Kinds\Crossword;
 use App\Modules\Questions\Domain\Kinds\CurveDrag;
 use App\Modules\Questions\Domain\Kinds\Dictation;
 use App\Modules\Questions\Domain\Kinds\DragWords;
+use App\Modules\Questions\Domain\Kinds\EquationFunction;
 use App\Modules\Questions\Domain\Kinds\Essay;
 use App\Modules\Questions\Domain\Kinds\FindInImage;
+use App\Modules\Questions\Domain\Kinds\FoldBox;
+use App\Modules\Questions\Domain\Kinds\HeartSound;
+use App\Modules\Questions\Domain\Kinds\Integral;
+use App\Modules\Questions\Domain\Kinds\Interval;
+use App\Modules\Questions\Domain\Kinds\LetterFormula;
 use App\Modules\Questions\Domain\Kinds\MarkWords;
 use App\Modules\Questions\Domain\Kinds\MatchCharts;
 use App\Modules\Questions\Domain\Kinds\Matching;
+use App\Modules\Questions\Domain\Kinds\Matrix;
 use App\Modules\Questions\Domain\Kinds\MemoryPairs;
 use App\Modules\Questions\Domain\Kinds\Multi;
 use App\Modules\Questions\Domain\Kinds\Numeric;
@@ -36,13 +45,21 @@ use App\Modules\Questions\Domain\Kinds\SafeLadder;
 use App\Modules\Questions\Domain\Kinds\ShortText;
 use App\Modules\Questions\Domain\Kinds\Single;
 use App\Modules\Questions\Domain\Kinds\Speak;
+use App\Modules\Questions\Domain\Kinds\SplitQuantity;
 use App\Modules\Questions\Domain\Kinds\Stages;
 use App\Modules\Questions\Domain\Kinds\StepByStep;
+use App\Modules\Questions\Domain\Kinds\Surface;
 use App\Modules\Questions\Domain\Kinds\SymbolicFormula;
+use App\Modules\Questions\Domain\Kinds\Tangent;
 use App\Modules\Questions\Domain\Kinds\TimeAttack;
+use App\Modules\Questions\Domain\Kinds\TimeFunction;
 use App\Modules\Questions\Domain\Kinds\Timeline;
 use App\Modules\Questions\Domain\Kinds\TouchImage;
+use App\Modules\Questions\Domain\Kinds\TraceMark;
+use App\Modules\Questions\Domain\Kinds\TraceMeasure;
 use App\Modules\Questions\Domain\Kinds\TrueFalse;
+use App\Modules\Questions\Domain\Kinds\TypicalOptions;
+use App\Modules\Questions\Domain\Kinds\ValueSet;
 use App\Modules\Questions\Domain\Kinds\WordSearch;
 use App\Modules\Questions\Domain\Kinds\WorkedSolution;
 use InvalidArgumentException;
@@ -92,6 +109,23 @@ final class KindCatalog
         'match_chart' => MatchCharts::class,
         'worked_solution' => WorkedSolution::class,
         'multi_part' => Circuit::class,
+        'trace_mark' => TraceMark::class,
+        'heart_sound' => HeartSound::class,
+        'trace_measure' => TraceMeasure::class,
+        'fold_box' => FoldBox::class,
+        'tangent' => Tangent::class,
+        'integral' => Integral::class,
+        'letter_formula' => LetterFormula::class,
+        'split_quantity' => SplitQuantity::class,
+        'param_single' => TypicalOptions::class,
+        'param_tf' => CaseTrueFalse::class,
+        'matrix' => Matrix::class,
+        'value_set' => ValueSet::class,
+        'interval' => Interval::class,
+        'diagram_draw' => BeamDiagram::class,
+        'surface_3d' => Surface::class,
+        'time_function' => TimeFunction::class,
+        'satisfies' => EquationFunction::class,
     ];
 
     /** @return list<string> */

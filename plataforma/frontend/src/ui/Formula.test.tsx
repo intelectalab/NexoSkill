@@ -22,6 +22,7 @@ it('dibuja la fórmula como se escribe en la pizarra', () => {
   );
   expect(drawn('x = 2 o x = 3')).toContain('<mtext>');
   expect(readLine('abc + xsin(x)')).not.toBeNull();
+  expect(drawn("y'' - 3*y' = 0")).toContain('<msup><mi>y</mi><mo>′′</mo></msup>');
   expect(drawn('exp(-2t)')).toContain('<msup><mrow><mi>e</mi>');
 });
 

@@ -1,4 +1,5 @@
 import { balance } from './balance';
+import { beamDiagram } from './beam';
 import { board } from './board';
 import { buildChart } from './chart';
 import { circuit } from './circuit';
@@ -10,11 +11,14 @@ import { curveDrag } from './curve';
 import type { AnyKind } from './define';
 import { dragWords } from './dragWords';
 import { stepwise, symbolic, workedSolution } from './formulas';
+import { foldBox } from './foldBox';
 import { memoryPairs, recallCards, timeAttack } from './games';
+import { heartSound, traceMark, traceMeasure } from './heart';
 import { safeLadder } from './ladder';
 import { markWords } from './markWords';
 import { matchChart } from './matchChart';
 import { matching } from './matching';
+import { matrix } from './matrix';
 import { multi, single } from './options';
 import { ordering } from './ordering';
 import { paintParts } from './paint';
@@ -22,13 +26,18 @@ import { multiStage, quantity } from './quantity';
 import { audioDialog, audioSingle, reading } from './questionnaire';
 import { findImage, touchImage } from './spots';
 import { branchedStory, pausedScene } from './story';
+import { surface } from './surface';
+import { tangent } from './tangent';
 import { timeline } from './timeline';
 import { trueFalse } from './trueFalse';
+import { caseTrueFalse, integral, letterFormula, typicalOptions } from './typical';
+import { equationFunction, interval, splitQuantity, valueSet } from './values';
 import { dictation, speak } from './voice';
+import { timeFunction } from './wave';
 import { wordSearch } from './wordSearch';
 import { essay, numeric, shortText } from './written';
 
-/** Los grupos de ALCANCE.md, con sus 41 tipos. */
+/** Los grupos de ALCANCE.md, con sus 58 tipos. */
 export const groups: { name: string; kinds: Record<string, AnyKind> }[] = [
   {
     name: 'Para cualquier curso',
@@ -88,7 +97,30 @@ export const groups: { name: string; kinds: Record<string, AnyKind> }[] = [
       match_chart: matchChart,
       worked_solution: workedSolution,
       multi_part: circuit,
+      fold_box: foldBox,
+      tangent,
     },
+  },
+  {
+    name: 'Cálculo e ingeniería',
+    kinds: {
+      integral,
+      letter_formula: letterFormula,
+      split_quantity: splitQuantity,
+      param_single: typicalOptions,
+      param_tf: caseTrueFalse,
+      matrix,
+      value_set: valueSet,
+      interval,
+      diagram_draw: beamDiagram,
+      surface_3d: surface,
+      time_function: timeFunction,
+      satisfies: equationFunction,
+    },
+  },
+  {
+    name: 'Salud',
+    kinds: { trace_mark: traceMark, heart_sound: heartSound, trace_measure: traceMeasure },
   },
 ];
 

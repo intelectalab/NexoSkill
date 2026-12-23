@@ -79,6 +79,34 @@ class Wave(BaseModel):
     horizon: Annotated[float, Field(gt=0, allow_inf_nan=False)]
 
 
+class PrepareAmong(BaseModel):
+    expected: Text
+    wrong: Annotated[list[Text], Field(max_length=5)]
+    letters: Letters
+    values: Values
+    domain: Literal["real", "positive"] = "real"
+    integrand: Text | None = None
+    letter: Annotated[str, Field(pattern=r"^[A-Za-z]$")] = "x"
+
+
+class CheckAmong(BaseModel):
+    given: Text
+    expected: Text
+    wrong: Annotated[list[Text], Field(max_length=5)]
+    letters: Letters
+    domain: Literal["real", "positive"] = "real"
+    plus_constant: bool = False
+
+
+class CheckFunction(BaseModel):
+    given: Text
+    fn: Annotated[str, Field(pattern=r"^[a-zA-Z]$")]
+    independent: Annotated[list[Annotated[str, Field(pattern=r"^[a-zA-Z]$")]], Field(min_length=1, max_length=2)]
+    equation: Text
+    conditions: Annotated[list[Text], Field(max_length=4)]
+    constants: Annotated[list[Annotated[str, Field(pattern=r"^[A-Za-z]\d?$")]], Field(max_length=4)]
+
+
 class Circuit(BaseModel):
     variants: Annotated[list[Annotated[list[list[Any]], Field(max_length=40)]], Field(min_length=1, max_length=60)]
     queries: Annotated[list[dict[str, str]], Field(max_length=10)]
@@ -110,6 +138,21 @@ def check_steps(body: CheckSteps, request: Request) -> JSONResponse:
 @app.post("/v1/check-wave", dependencies=jobs)
 def check_wave(body: Wave, request: Request) -> JSONResponse:
     return _run(request, "check-wave", body.model_dump())
+
+
+@app.post("/v1/prepare-among", dependencies=jobs)
+def prepare_among(body: PrepareAmong, request: Request) -> JSONResponse:
+    return _run(request, "prepare-among", body.model_dump(), 8)
+
+
+@app.post("/v1/check-among", dependencies=jobs)
+def check_among(body: CheckAmong, request: Request) -> JSONResponse:
+    return _run(request, "check-among", body.model_dump(), 2.5)
+
+
+@app.post("/v1/check-function", dependencies=jobs)
+def check_function(body: CheckFunction, request: Request) -> JSONResponse:
+    return _run(request, "check-function", body.model_dump(), 2.5)
 
 
 @app.post("/v1/circuit", dependencies=jobs)

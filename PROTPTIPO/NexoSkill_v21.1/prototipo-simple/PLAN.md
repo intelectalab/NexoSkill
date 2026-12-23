@@ -163,6 +163,7 @@ Exámenes de práctica por áreas, con tiempo, puntaje a favor y en contra, resu
 Desde Moodle XML, CSV y Excel. Todo entra como borrador y una fila dañada no detiene a las demás.
 
 ### S22 · Los 17 tipos que faltan
+**Hecho el 22/12/2026.** Son dos grupos nuevos, «Cálculo e ingeniería» (12) y «Salud» (3), y dos tipos más en «Matemática y ciencias». Todos tienen formulario, ejemplo y corrección en el servidor, y se responden también sin arrastrar. El trazo del corazón y su sonido los genera la plataforma: sirven para aprender lo básico y no salen de pacientes. Las vigas son solo las apoyadas en sus dos extremos con cargas en un punto.
 Los de una sola especialidad que el alcance anterior dejó fuera.
 
 ## Lo que no hace programación
