@@ -6,6 +6,7 @@ namespace App\Modules\Agenda\Application;
 
 use App\Modules\Agenda\Application\Contracts\WeeklySchedule;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Shared\Tenancy\TenantContext;
@@ -23,7 +24,7 @@ final readonly class Timetable implements WeeklySchedule
 {
     private const array DAYS = [1 => 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private StudentDirectory $people) {}
+    public function __construct(private AuditTrail $audit, private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private StudentDirectory $people) {}
 
     /** @return list<array<string, mixed>> */
     public function ofTeacher(string $teacherId): array
@@ -85,6 +86,7 @@ final readonly class Timetable implements WeeklySchedule
             $this->refuseClash($id, $teacherId, $block);
             $row = [...$block, 'teacher_id' => $teacherId];
             $id === null ? DB::table('class_blocks')->insert([...$row, 'tenant_id' => $this->context->tenantId()]) : DB::table('class_blocks')->where('id', $id)->update($row);
+            $this->audit->note('schedule.changed', 'person', $teacherId);
         });
     }
 
@@ -93,6 +95,7 @@ final readonly class Timetable implements WeeklySchedule
     {
         $block = $this->editable($id)->first() ?? abort(404);
         DB::table('class_blocks')->where('id', $id)->delete();
+        $this->audit->note('schedule.changed', 'person', $block->teacher_id);
 
         return $block->teacher_id;
     }

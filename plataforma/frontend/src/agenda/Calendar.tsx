@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { courses } from '../courses/api';
 import { fromLocal, plainDay, toLocal } from '../dates';
 import type { Role } from '../institution/api';
+import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
@@ -58,6 +59,7 @@ export function Calendar({ role }: { role: Role }) {
   const shown =
     day === null ? cells.filter((d) => inMonth(d) && days.has(dayKey(d))).map(dayKey) : [day];
 
+  const edits = useMay('calendar.edit');
   return (
     <section className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -67,9 +69,11 @@ export function Calendar({ role }: { role: Role }) {
             {role === 'COORDINATOR' ? weekTexts.links : weekTexts.link}
           </Link>
         </div>
-        <Button onClick={() => setEditing('new')}>
-          <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.add}
-        </Button>
+        {edits && (
+          <Button onClick={() => setEditing('new')}>
+            <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.add}
+          </Button>
+        )}
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[24rem_1fr]">
@@ -157,7 +161,7 @@ export function Calendar({ role }: { role: Role }) {
                         <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
                           {days.get(k)?.map((e) => (
                             <EntryRow key={e.id} entry={e}>
-                              {e.event?.editable && (
+                              {edits && e.event?.editable && (
                                 <div className="flex flex-wrap gap-2">
                                   <Button look="plain" onClick={() => setEditing(e)}>
                                     {t.edit}

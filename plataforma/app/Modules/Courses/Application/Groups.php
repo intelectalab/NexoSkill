@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +13,7 @@ use Illuminate\Support\Str;
 /** Secciones de alumnos, como «4.º A 2027». Quien entra a una sección entra a sus cursos. */
 final readonly class Groups
 {
-    public function __construct(private TenantContext $context, private StudentDirectory $students, private Enrollments $enrollments) {}
+    public function __construct(private AuditTrail $audit, private TenantContext $context, private StudentDirectory $students, private Enrollments $enrollments) {}
 
     /** @return array<int, array<string, mixed>> */
     public function list(): array
@@ -33,6 +34,7 @@ final readonly class Groups
     {
         $id = (string) Str::uuid7();
         DB::table('groups')->insert(['id' => $id, 'tenant_id' => $this->context->tenantId(), 'name' => $name]);
+        $this->audit->note('group.created', 'group', $id, ['name' => $name]);
 
         return $id;
     }
@@ -40,12 +42,15 @@ final readonly class Groups
     public function rename(string $id, string $name): void
     {
         DB::table('groups')->where('id', $id)->update(['name' => $name]);
+        $this->audit->note('group.renamed', 'group', $id, ['name' => $name]);
     }
 
     /** Sus alumnos siguen en los cursos donde ya estaban. */
     public function delete(string $id): void
     {
+        $name = DB::table('groups')->where('id', $id)->value('name');
         DB::table('groups')->where('id', $id)->delete();
+        $this->audit->note('group.deleted', 'group', $id, ['name' => $name]);
     }
 
     /** @return array<int, array<string, mixed>> */

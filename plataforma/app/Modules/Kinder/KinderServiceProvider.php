@@ -22,9 +22,9 @@ final class KinderServiceProvider extends ServiceProvider
     {
         Route::prefix('api/v1/courses/{course}')->whereUuid('course')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
             Route::get('day', [KinderController::class, 'day']);
-            Route::put('day', [KinderController::class, 'save']);
+            Route::put('day', [KinderController::class, 'save'])->middleware('may:attendance.take');
             Route::get('areas', [KinderController::class, 'areas']);
-            Route::put('areas/{student}', [KinderController::class, 'assess'])->whereUuid('student');
+            Route::put('areas/{student}', [KinderController::class, 'assess'])->whereUuid('student')->middleware('may:attendance.take');
         });
     }
 }

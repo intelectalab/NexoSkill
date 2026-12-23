@@ -110,6 +110,10 @@ export const texts = {
     calendarDetail: 'Feriados, reuniones y fechas de toda la institución.',
     timetable: 'Horarios',
     timetableDetail: 'La semana de cada docente.',
+    roles: 'Roles y permisos',
+    rolesDetail: 'Qué puede hacer cada docente y cada administrador.',
+    audit: 'Auditoría',
+    auditDetail: 'Quién hizo qué, y cuándo.',
     campuses: 'Sedes',
     campusesDetail: 'Los locales de la institución.',
     messages: 'Mensajes',
@@ -242,6 +246,13 @@ export const texts = {
     COORDINATOR: ['Administradores', 'Nuevo administrador', 'administrador', 'administradores'],
     PARENT: ['Familias', 'Nueva familia', 'familia', 'familias'],
   } satisfies Record<Role, [tab: string, create: string, one: string, many: string]>,
+  /** Como se llaman los roles de fábrica: en una lista no hace falta repetirlos. */
+  roleNames: {
+    STUDENT: 'Alumno',
+    TEACHER: 'Docente',
+    COORDINATOR: 'Administrador',
+    PARENT: 'Apoderado',
+  } as Record<string, string>,
   people: {
     title: 'Personas',
     tabs: 'Tipo de persona',

@@ -41,10 +41,11 @@ final readonly class PersonFinder
 
     private function find(string $condition, string $value): ?Person
     {
-        /** @var object{id: string, first_name: string, last_name: string, email: string|null, base_role: string, status: string, password_hash: string|null, password_changed_at: string|null, needs_authorization: bool, two_factor_secret_enc: string|null}|null $row */
+        /** @var object{id: string, first_name: string, last_name: string, email: string|null, base_role: string, status: string, password_hash: string|null, password_changed_at: string|null, needs_authorization: bool, two_factor_secret_enc: string|null, role_name: string, restricted: bool, permissions: string}|null $row */
         $row = $this->context->elevate(fn () => DB::selectOne(
             "select u.id, u.first_name, u.last_name, u.email, r.base_role, u.status, c.password_hash, c.password_changed_at, c.two_factor_secret_enc,
-                    app.needs_authorization(u.id) as needs_authorization
+                    app.needs_authorization(u.id) as needs_authorization, r.name as role_name, r.restricted,
+                    (select coalesce(jsonb_agg(rp.permission_code), '[]') from role_permissions rp where rp.tenant_id = r.tenant_id and rp.role_id = r.id) as permissions
                from users u
                join learner_profiles p on p.tenant_id = u.tenant_id and p.user_id = u.id
                join user_roles x on x.tenant_id = u.tenant_id and x.user_id = u.id
@@ -54,9 +55,16 @@ final readonly class PersonFinder
             [$value],
         ));
 
-        return $row === null ? null : new Person(
+        if ($row === null) {
+            return null;
+        }
+        /** @var list<string> $permissions */
+        $permissions = json_decode($row->permissions, true, flags: JSON_THROW_ON_ERROR);
+
+        return new Person(
             $row->id, $row->first_name, $row->last_name, $row->email, Role::from($row->base_role), $row->status,
             $row->password_hash, hash('sha256', $row->id.'|'.$row->password_changed_at.$row->two_factor_secret_enc), $row->needs_authorization, $row->two_factor_secret_enc,
+            $row->role_name, $row->restricted ? $permissions : null,
         );
     }
 }

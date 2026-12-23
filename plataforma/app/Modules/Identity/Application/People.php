@@ -29,9 +29,10 @@ final readonly class People
      * Crea a todas o a ninguna. Quien tiene correo recibe su invitación; quien no, una clave temporal.
      *
      * @param  list<NewPerson>  $people
+     * @param  string|null  $roleId  un rol de la institución, de ese mismo tipo; sin él, el de fábrica
      * @return array{ids: list<string>, keys: array<string, string>} claves temporales, por persona
      */
-    public function create(array $people, Role $role): array
+    public function create(array $people, Role $role, ?string $roleId = null): array
     {
         if ($people === []) {
             return ['ids' => [], 'keys' => []];
@@ -42,9 +43,9 @@ final readonly class People
             $byId[(string) Str::uuid7()] = $person;
         }
 
-        return DB::transaction(function () use ($byId, $role): array {
+        return DB::transaction(function () use ($byId, $role, $roleId): array {
             $tenant = $this->context->tenantId();
-            $roleId = DB::table('roles')->where('base_role', $role->value)->where('is_system', true)->value('id');
+            $roleId ??= DB::table('roles')->where('base_role', $role->value)->where('is_system', true)->value('id');
 
             foreach (array_chunk($byId, 500, true) as $chunk) {
                 DB::table('users')->insert(array_map(fn (string $id, NewPerson $p): array => [

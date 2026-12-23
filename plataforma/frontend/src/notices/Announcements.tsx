@@ -7,6 +7,7 @@ import type { Role } from '../institution/api';
 import { card, PlainText, Tag } from '../participation/common';
 import { levelOfStudents } from '../theme/level';
 import { navigate } from '../router';
+import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
@@ -31,7 +32,7 @@ function One({
   onChange,
 }: {
   item: Announcement;
-  onRemove?: () => void;
+  onRemove?: (() => void) | undefined;
   onChange: (next: Announcement[]) => void;
 }) {
   const [asking, setAsking] = useState(false);
@@ -183,11 +184,12 @@ export function Announcements({ role }: { role: Role }) {
   const [list, error, setList] = useLoad((signal) => notices.announcements(signal), 'all');
   const [writing, setWriting] = useState(false);
   const [removing, setRemoving] = useState<Announcement | null>(null);
+  const sends = useMay('announcements.send');
   return (
     <section className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-4xl font-bold">{t.title}</h1>
-        {(role === 'TEACHER' || role === 'COORDINATOR') && (
+        {(role === 'TEACHER' || role === 'COORDINATOR') && sends && (
           <Button onClick={() => setWriting(true)}>
             <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
           </Button>
@@ -203,7 +205,12 @@ export function Announcements({ role }: { role: Role }) {
                 ...all.filter((a) => a.acked === false),
                 ...all.filter((a) => a.acked !== false),
               ].map((a) => (
-                <One key={a.id} item={a} onRemove={() => setRemoving(a)} onChange={setList} />
+                <One
+                  key={a.id}
+                  item={a}
+                  onRemove={sends ? () => setRemoving(a) : undefined}
+                  onChange={setList}
+                />
               ))}
             </>
           )

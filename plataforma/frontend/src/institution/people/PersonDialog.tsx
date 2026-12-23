@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { useMay } from '../../permissions';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { Notice } from '../../ui/Notice';
@@ -9,6 +10,7 @@ import { texts } from '../texts';
 import { Authorization } from './Authorization';
 import { Children } from './Children';
 import { PersonFields } from './PersonFields';
+import { RolePicker } from './RolePicker';
 
 const t = texts.person;
 
@@ -68,6 +70,7 @@ export function PersonDialog({
     changed(await api.changeStatus(person.id, action), null);
   });
 
+  const setsRoles = useMay('roles.manage');
   const suspended = person.status === 'SUSPENDED';
   const problem = details.message ?? access.message ?? phone.message ?? status.message;
 
@@ -98,6 +101,10 @@ export function PersonDialog({
             {t.save}
           </Button>
         </form>
+
+        {!isMe && setsRoles && (person.role === 'TEACHER' || person.role === 'COORDINATOR') && (
+          <RolePicker key={person.role_id} person={person} onChanged={changed} />
+        )}
 
         {!isMe && (
           <section className="border-line grid justify-items-start gap-3 border-t pt-5">

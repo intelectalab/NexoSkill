@@ -10,11 +10,12 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 
 import { Attendance } from '../agenda/Attendance';
 import { CourseCertificate } from '../certificates/CourseCertificate';
 import { asApiError } from '../http';
+import { type Permission, Permissions, allows } from '../permissions';
 import { hrefOf, navigate } from '../router';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
@@ -45,6 +46,17 @@ type Open =
   | { kind: 'pick'; section: string }
   | { kind: 'item'; section: string; type: ItemType; item: DraftItem | null }
   | { kind: 'delete-section' | 'delete-item'; id: string; title: string };
+
+/** Lo que hace falta para abrir cada pestaña. */
+const needs: Partial<Record<keyof typeof t.tabs, Permission>> = {
+  weights: 'grades.change',
+  grades: 'grades.change',
+  attendance: 'attendance.take',
+  day: 'attendance.take',
+  areas: 'attendance.take',
+  report: 'reports.view',
+  settings: 'courses.edit',
+};
 
 function IconButton({
   label,
@@ -80,6 +92,8 @@ export function CourseEditor({ id }: { id: string }) {
   const [open, setOpen] = useState<Open | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const permissions = useContext(Permissions);
+  const edits = allows(permissions, 'courses.edit');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -144,9 +158,11 @@ export function CourseEditor({ id }: { id: string }) {
               {course.has_changes ? t.changes : t.upToDate}
             </p>
           </div>
-          <Button onClick={publish.run} disabled={publish.busy || !course.has_changes}>
-            {t.publish}
-          </Button>
+          {edits && (
+            <Button onClick={publish.run} disabled={publish.busy || !course.has_changes}>
+              {t.publish}
+            </Button>
+          )}
         </div>
         <p role="status" className={notice ? 'text-ok font-semibold' : 'sr-only'}>
           {notice}
@@ -164,6 +180,10 @@ export function CourseEditor({ id }: { id: string }) {
       >
         {(Object.keys(t.tabs) as (keyof typeof t.tabs)[])
           .filter((key) => level === 'KINDER' || (key !== 'day' && key !== 'areas'))
+          .filter((key) => {
+            const need = needs[key];
+            return need === undefined || allows(permissions, need);
+          })
           .map((key) => (
             <Button
               key={key}
@@ -179,7 +199,7 @@ export function CourseEditor({ id }: { id: string }) {
 
       {tab === 'content' && (
         <div className="grid gap-6">
-          <p className="text-muted">{t.publishDetail}</p>
+          {edits && <p className="text-muted">{t.publishDetail}</p>}
           {course.sections.map((section, s) => (
             <section
               key={section.id}
@@ -187,34 +207,36 @@ export function CourseEditor({ id }: { id: string }) {
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-2xl font-bold break-words">{section.title}</h2>
-                <div className="flex flex-wrap">
-                  <IconButton
-                    label={`${t.renameSection}: ${section.title}`}
-                    icon={Pencil}
-                    onClick={() =>
-                      setOpen({ kind: 'section', id: section.id, title: section.title })
-                    }
-                  />
-                  <IconButton
-                    label={`${texts.up}: ${section.title}`}
-                    icon={ArrowUp}
-                    disabled={s === 0}
-                    onClick={() => change(courses.moveSection(section.id, 'up'))}
-                  />
-                  <IconButton
-                    label={`${texts.down}: ${section.title}`}
-                    icon={ArrowDown}
-                    disabled={s === course.sections.length - 1}
-                    onClick={() => change(courses.moveSection(section.id, 'down'))}
-                  />
-                  <IconButton
-                    label={`${t.deleteSection}: ${section.title}`}
-                    icon={Trash2}
-                    onClick={() =>
-                      setOpen({ kind: 'delete-section', id: section.id, title: section.title })
-                    }
-                  />
-                </div>
+                {edits && (
+                  <div className="flex flex-wrap">
+                    <IconButton
+                      label={`${t.renameSection}: ${section.title}`}
+                      icon={Pencil}
+                      onClick={() =>
+                        setOpen({ kind: 'section', id: section.id, title: section.title })
+                      }
+                    />
+                    <IconButton
+                      label={`${texts.up}: ${section.title}`}
+                      icon={ArrowUp}
+                      disabled={s === 0}
+                      onClick={() => change(courses.moveSection(section.id, 'up'))}
+                    />
+                    <IconButton
+                      label={`${texts.down}: ${section.title}`}
+                      icon={ArrowDown}
+                      disabled={s === course.sections.length - 1}
+                      onClick={() => change(courses.moveSection(section.id, 'down'))}
+                    />
+                    <IconButton
+                      label={`${t.deleteSection}: ${section.title}`}
+                      icon={Trash2}
+                      onClick={() =>
+                        setOpen({ kind: 'delete-section', id: section.id, title: section.title })
+                      }
+                    />
+                  </div>
+                )}
               </div>
               {section.items.length === 0 ? (
                 <p className="text-muted">{t.emptySection}</p>
@@ -276,54 +298,67 @@ export function CourseEditor({ id }: { id: string }) {
                                 onClick={() => navigate(`/cursos/${course.id}/${item.id}`)}
                               />
                             )}
-                          <IconButton
-                            label={`${texts.edit}: ${item.title}`}
-                            icon={Pencil}
-                            onClick={() =>
-                              setOpen({ kind: 'item', section: section.id, type: item.type, item })
-                            }
-                          />
-                          <IconButton
-                            label={`${texts.up}: ${item.title}`}
-                            icon={ArrowUp}
-                            disabled={i === 0}
-                            onClick={() => change(courses.moveItem(item.id, 'up'))}
-                          />
-                          <IconButton
-                            label={`${texts.down}: ${item.title}`}
-                            icon={ArrowDown}
-                            disabled={i === section.items.length - 1}
-                            onClick={() => change(courses.moveItem(item.id, 'down'))}
-                          />
-                          <IconButton
-                            label={`${t.deleteItem}: ${item.title}`}
-                            icon={Trash2}
-                            onClick={() =>
-                              setOpen({ kind: 'delete-item', id: item.id, title: item.title })
-                            }
-                          />
+                          {edits && (
+                            <>
+                              <IconButton
+                                label={`${texts.edit}: ${item.title}`}
+                                icon={Pencil}
+                                onClick={() =>
+                                  setOpen({
+                                    kind: 'item',
+                                    section: section.id,
+                                    type: item.type,
+                                    item,
+                                  })
+                                }
+                              />
+                              <IconButton
+                                label={`${texts.up}: ${item.title}`}
+                                icon={ArrowUp}
+                                disabled={i === 0}
+                                onClick={() => change(courses.moveItem(item.id, 'up'))}
+                              />
+                              <IconButton
+                                label={`${texts.down}: ${item.title}`}
+                                icon={ArrowDown}
+                                disabled={i === section.items.length - 1}
+                                onClick={() => change(courses.moveItem(item.id, 'down'))}
+                              />
+                              <IconButton
+                                label={`${t.deleteItem}: ${item.title}`}
+                                icon={Trash2}
+                                onClick={() =>
+                                  setOpen({ kind: 'delete-item', id: item.id, title: item.title })
+                                }
+                              />
+                            </>
+                          )}
                         </div>
                       </li>
                     );
                   })}
                 </ul>
               )}
-              <Button
-                look="plain"
-                className="justify-self-start"
-                onClick={() => setOpen({ kind: 'pick', section: section.id })}
-              >
-                <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.addItem}
-              </Button>
+              {edits && (
+                <Button
+                  look="plain"
+                  className="justify-self-start"
+                  onClick={() => setOpen({ kind: 'pick', section: section.id })}
+                >
+                  <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.addItem}
+                </Button>
+              )}
             </section>
           ))}
-          <Button
-            look="plain"
-            className="justify-self-start"
-            onClick={() => setOpen({ kind: 'section', id: null, title: '' })}
-          >
-            <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.addSection}
-          </Button>
+          {edits && (
+            <Button
+              look="plain"
+              className="justify-self-start"
+              onClick={() => setOpen({ kind: 'section', id: null, title: '' })}
+            >
+              <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.addSection}
+            </Button>
+          )}
         </div>
       )}
 

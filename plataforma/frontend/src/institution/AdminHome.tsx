@@ -2,6 +2,8 @@ import {
   CalendarDays,
   Clock,
   GraduationCap,
+  History,
+  KeyRound,
   MapPin,
   Megaphone,
   MessageCircle,
@@ -12,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { useMay } from '../permissions';
 import { reports } from '../reports/api';
 import { useLoad } from '../ui/useLoad';
 import { api, type Role } from './api';
@@ -21,13 +24,19 @@ import { Tile, Tiles } from './Tile';
 const t = texts.adminHome;
 
 export function AdminHome() {
+  const people = useMay('people.manage');
+  const institution = useMay('institution.manage');
+  const seesReports = useMay('reports.view');
+  const seesRoles = useMay('roles.manage');
+  const seesAudit = useMay('audit.view');
   const [follow, followError] = useLoad(
-    (signal) => reports.followUp('', 'CALL', 1, signal),
+    (signal) => (seesReports ? reports.followUp('', 'CALL', 1, signal) : Promise.resolve(null)),
     'call',
   );
   const [counts, setCounts] = useState<Partial<Record<Role, number>>>({});
 
   useEffect(() => {
+    if (!people) return;
     const controller = new AbortController();
     for (const role of ['STUDENT', 'TEACHER'] as const) {
       api.people(role, '', 1, controller.signal).then(
@@ -36,7 +45,7 @@ export function AdminHome() {
       );
     }
     return () => controller.abort();
-  }, []);
+  }, [people]);
 
   const count = (role: Role, [one, many]: readonly [string, string]) => {
     const n = counts[role];
@@ -47,26 +56,34 @@ export function AdminHome() {
     <section className="grid gap-6">
       <h1 className="text-4xl font-bold">{t.title}</h1>
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Tiles>
-          <Tile
-            icon={GraduationCap}
-            title={t.students}
-            detail={count('STUDENT', t.studentCount)}
-            path="/alumnos"
-          />
-          <Tile
-            icon={UsersRound}
-            title={t.teachers}
-            detail={count('TEACHER', t.teacherCount)}
-            path="/docentes"
-          />
-          <Tile
-            icon={TrendingUp}
-            title={t.followUp}
-            detail={follow === null ? (followError ?? texts.loading) : t.calling(follow.total)}
-            path="/avance"
-          />
-        </Tiles>
+        {(people || seesReports) && (
+          <Tiles>
+            {people && (
+              <>
+                <Tile
+                  icon={GraduationCap}
+                  title={t.students}
+                  detail={count('STUDENT', t.studentCount)}
+                  path="/alumnos"
+                />
+                <Tile
+                  icon={UsersRound}
+                  title={t.teachers}
+                  detail={count('TEACHER', t.teacherCount)}
+                  path="/docentes"
+                />
+              </>
+            )}
+            {seesReports && (
+              <Tile
+                icon={TrendingUp}
+                title={t.followUp}
+                detail={follow === null ? (followError ?? texts.loading) : t.calling(follow.total)}
+                path="/avance"
+              />
+            )}
+          </Tiles>
+        )}
         <Tiles>
           <Tile
             icon={Megaphone}
@@ -87,14 +104,24 @@ export function AdminHome() {
             path="/calendario"
           />
           <Tile icon={Clock} title={t.timetable} detail={t.timetableDetail} path="/horario" />
-          <Tile icon={MapPin} title={t.campuses} detail={t.campusesDetail} path="/sedes" />
-          <Tile
-            icon={Palette}
-            title={t.appearance}
-            detail={t.appearanceDetail}
-            path="/apariencia"
-          />
-          <Tile icon={Scale} title={t.scale} detail={t.scaleDetail} path="/cursos/escala" />
+          {institution && (
+            <>
+              <Tile icon={MapPin} title={t.campuses} detail={t.campusesDetail} path="/sedes" />
+              <Tile
+                icon={Palette}
+                title={t.appearance}
+                detail={t.appearanceDetail}
+                path="/apariencia"
+              />
+              <Tile icon={Scale} title={t.scale} detail={t.scaleDetail} path="/cursos/escala" />
+            </>
+          )}
+          {seesRoles && (
+            <Tile icon={KeyRound} title={t.roles} detail={t.rolesDetail} path="/roles" />
+          )}
+          {seesAudit && (
+            <Tile icon={History} title={t.audit} detail={t.auditDetail} path="/auditoria" />
+          )}
         </Tiles>
       </div>
     </section>

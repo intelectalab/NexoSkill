@@ -44,25 +44,25 @@ final class AssessmentServiceProvider extends ServiceProvider
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
                 Route::prefix('task-works/{work}')->whereUuid('work')->group(function (): void {
                     Route::get('/', [GradingController::class, 'work']);
-                    Route::post('grade', [GradingController::class, 'gradeWork']);
-                    Route::post('return', [GradingController::class, 'returnWork']);
+                    Route::post('grade', [GradingController::class, 'gradeWork'])->middleware('may:grades.change');
+                    Route::post('return', [GradingController::class, 'returnWork'])->middleware('may:grades.change');
                 });
                 Route::prefix('courses/{course}')->whereUuid('course')->group(function (): void {
                     Route::get('grades', [GradingController::class, 'book']);
-                    Route::put('grades/{student}/{item}', [GradingController::class, 'change'])->whereUuid(['student', 'item']);
+                    Route::put('grades/{student}/{item}', [GradingController::class, 'change'])->whereUuid(['student', 'item'])->middleware('may:grades.change');
                     Route::get('grades/{student}/{item}/history', [GradingController::class, 'history'])->whereUuid(['student', 'item']);
                     Route::get('weights', [GradingController::class, 'weights']);
-                    Route::put('weights', [GradingController::class, 'saveWeights']);
-                    Route::post('weights/preview', [GradingController::class, 'previewWeights']);
+                    Route::put('weights', [GradingController::class, 'saveWeights'])->middleware('may:grades.change');
+                    Route::post('weights/preview', [GradingController::class, 'previewWeights'])->middleware('may:grades.change');
                 });
                 Route::get('grade-scales', [ScaleController::class, 'index']);
             });
 
             Route::middleware('person:COORDINATOR')->group(function (): void {
-                Route::post('grade-scales', [ScaleController::class, 'store']);
-                Route::post('grade-scales/{scale}/default', [ScaleController::class, 'makeDefault'])->whereUuid('scale');
-                Route::delete('grade-scales/{scale}', [ScaleController::class, 'archive'])->whereUuid('scale');
-                Route::put('institution/substitute', [ScaleController::class, 'substitute']);
+                Route::post('grade-scales', [ScaleController::class, 'store'])->middleware('may:institution.manage');
+                Route::post('grade-scales/{scale}/default', [ScaleController::class, 'makeDefault'])->whereUuid('scale')->middleware('may:institution.manage');
+                Route::delete('grade-scales/{scale}', [ScaleController::class, 'archive'])->whereUuid('scale')->middleware('may:institution.manage');
+                Route::put('institution/substitute', [ScaleController::class, 'substitute'])->middleware('may:institution.manage');
             });
         });
     }

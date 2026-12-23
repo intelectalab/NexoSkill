@@ -59,10 +59,10 @@ final class NoticesServiceProvider extends ServiceProvider
             // Bajo learn/courses para que también llegue el niño que entró tocando un dibujo
             Route::get('learn/courses/spoken', [NoticeController::class, 'spoken'])->middleware('person:STUDENT');
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
-                Route::post('announcements', [NoticeController::class, 'announce'])->middleware('throttle:announcements');
+                Route::post('announcements', [NoticeController::class, 'announce'])->middleware('throttle:announcements')->middleware('may:announcements.send');
                 Route::get('announcements/{announcement}/missing', [NoticeController::class, 'missing'])->whereUuid('announcement');
-                Route::post('announcements/{announcement}/remind', [NoticeController::class, 'remind'])->whereUuid('announcement')->middleware('throttle:announcements');
-                Route::delete('announcements/{announcement}', [NoticeController::class, 'remove'])->whereUuid('announcement');
+                Route::post('announcements/{announcement}/remind', [NoticeController::class, 'remind'])->whereUuid('announcement')->middleware('throttle:announcements')->middleware('may:announcements.send');
+                Route::delete('announcements/{announcement}', [NoticeController::class, 'remove'])->whereUuid('announcement')->middleware('may:announcements.send');
             });
         });
     }

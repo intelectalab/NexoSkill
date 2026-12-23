@@ -25,7 +25,9 @@ export function Account({
   return (
     <Dialog title={`${me.first_name} ${me.last_name}`} onClose={onClose}>
       <div className="grid gap-6">
-        <p className="text-muted -mt-3 break-all">{me.email ?? t.roles[me.role]}</p>
+        <p className="text-muted -mt-3 break-all">
+          {[me.email, me.role_name ?? t.roles[me.role]].filter(Boolean).join(' · ')}
+        </p>
         <fieldset className="grid gap-2">
           <legend className="mb-2 font-semibold">{t.scheme}</legend>
           <div className="flex flex-wrap gap-2">

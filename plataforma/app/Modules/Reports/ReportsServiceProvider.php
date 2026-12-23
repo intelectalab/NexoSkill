@@ -14,9 +14,9 @@ final class ReportsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Route::prefix('api/v1')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
-            Route::get('follow-up', [ReportController::class, 'followUp']);
-            Route::get('courses/{course}/report', [ReportController::class, 'course'])->whereUuid('course');
-            Route::get('courses/{course}/report/{item}', [ReportController::class, 'item'])->whereUuid(['course', 'item']);
+            Route::get('follow-up', [ReportController::class, 'followUp'])->middleware('may:reports.view');
+            Route::get('courses/{course}/report', [ReportController::class, 'course'])->whereUuid('course')->middleware('may:reports.view');
+            Route::get('courses/{course}/report/{item}', [ReportController::class, 'item'])->whereUuid(['course', 'item'])->middleware('may:reports.view');
         });
     }
 }

@@ -29,32 +29,32 @@ final class AgendaServiceProvider extends ServiceProvider
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::middleware('person')->prefix('calendar')->group(function (): void {
                 Route::get('/', [CalendarController::class, 'index']);
-                Route::post('events', [CalendarController::class, 'store']);
-                Route::put('events/{event}', [CalendarController::class, 'update'])->whereUuid('event');
-                Route::delete('events/{event}', [CalendarController::class, 'destroy'])->whereUuid('event');
+                Route::post('events', [CalendarController::class, 'store'])->middleware('may:calendar.edit');
+                Route::put('events/{event}', [CalendarController::class, 'update'])->whereUuid('event')->middleware('may:calendar.edit');
+                Route::delete('events/{event}', [CalendarController::class, 'destroy'])->whereUuid('event')->middleware('may:calendar.edit');
             });
             Route::middleware('person:STUDENT,TEACHER,COORDINATOR')->get('schedule', [TimetableController::class, 'index']);
             Route::middleware('person:COORDINATOR')->get('schedule/teachers', [TimetableController::class, 'teachers']);
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
                 Route::get('schedule/courses', [TimetableController::class, 'courses']);
-                Route::post('schedule', [TimetableController::class, 'store']);
-                Route::put('schedule/{block}', [TimetableController::class, 'update'])->whereUuid('block');
-                Route::delete('schedule/{block}', [TimetableController::class, 'destroy'])->whereUuid('block');
+                Route::post('schedule', [TimetableController::class, 'store'])->middleware('may:calendar.edit');
+                Route::put('schedule/{block}', [TimetableController::class, 'update'])->whereUuid('block')->middleware('may:calendar.edit');
+                Route::delete('schedule/{block}', [TimetableController::class, 'destroy'])->whereUuid('block')->middleware('may:calendar.edit');
                 Route::get('campuses', [CampusController::class, 'index']);
             });
             Route::middleware('person:COORDINATOR')->prefix('campuses')->group(function (): void {
-                Route::post('/', [CampusController::class, 'store']);
-                Route::put('{campus}', [CampusController::class, 'update'])->whereUuid('campus');
-                Route::delete('{campus}', [CampusController::class, 'destroy'])->whereUuid('campus');
+                Route::post('/', [CampusController::class, 'store'])->middleware('may:institution.manage');
+                Route::put('{campus}', [CampusController::class, 'update'])->whereUuid('campus')->middleware('may:institution.manage');
+                Route::delete('{campus}', [CampusController::class, 'destroy'])->whereUuid('campus')->middleware('may:institution.manage');
             });
             Route::middleware('person:STUDENT')->get('learn/courses/{course}/attendance', [AttendanceController::class, 'mine'])->whereUuid('course');
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
                 Route::get('courses/{course}/attendance', [AttendanceController::class, 'index'])->whereUuid('course');
                 Route::get('courses/{course}/attendance/new', [AttendanceController::class, 'blank'])->whereUuid('course');
-                Route::put('courses/{course}/attendance', [AttendanceController::class, 'save'])->whereUuid('course');
+                Route::put('courses/{course}/attendance', [AttendanceController::class, 'save'])->whereUuid('course')->middleware('may:attendance.take');
                 Route::get('attendance/{sheet}', [AttendanceController::class, 'show'])->whereUuid('sheet');
-                Route::delete('attendance/{sheet}', [AttendanceController::class, 'destroy'])->whereUuid('sheet');
-                Route::post('attendance/{sheet}/excuses/{student}', [AttendanceController::class, 'decide'])->whereUuid(['sheet', 'student']);
+                Route::delete('attendance/{sheet}', [AttendanceController::class, 'destroy'])->whereUuid('sheet')->middleware('may:attendance.take');
+                Route::post('attendance/{sheet}/excuses/{student}', [AttendanceController::class, 'decide'])->whereUuid(['sheet', 'student'])->middleware('may:attendance.take');
             });
         });
     }

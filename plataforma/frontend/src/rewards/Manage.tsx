@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 
 import { asApiError } from '../http';
 import { card, Quiet, Tag } from '../participation/common';
+import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Loaded } from '../ui/Loaded';
@@ -88,6 +89,7 @@ function Row({
 }
 
 function Challenges({ data, onChange }: Props) {
+  const edits = useMay('rewards.manage');
   const [open, setOpen] = useState<'create' | Challenge | null>(null);
   const [removing, setRemoving] = useState<Challenge | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -106,7 +108,7 @@ function Challenges({ data, onChange }: Props) {
       <Top
         about={canCreate ? t.aboutChallenges : t.noTopics}
         action={t.createChallenge}
-        onCreate={canCreate ? () => setOpen('create') : undefined}
+        onCreate={canCreate && edits ? () => setOpen('create') : undefined}
       />
       {problem && <Notice>{problem}</Notice>}
       {data.challenges.length === 0 ? (
@@ -124,6 +126,7 @@ function Challenges({ data, onChange }: Props) {
                 </>
               }
               actions={
+                edits &&
                 c.mine && (
                   <>
                     <Quiet onClick={() => void publish(c)}>
@@ -177,6 +180,7 @@ function Challenges({ data, onChange }: Props) {
 }
 
 function Badges({ data, onChange }: Props) {
+  const edits = useMay('rewards.manage');
   const [open, setOpen] = useState<'create' | Badge | null>(null);
   const [removing, setRemoving] = useState<Badge | null>(null);
   const canCreate = data.admin || Object.keys(data.courses).length > 0;
@@ -185,7 +189,7 @@ function Badges({ data, onChange }: Props) {
       <Top
         about={t.aboutBadges}
         action={t.createBadge}
-        onCreate={canCreate ? () => setOpen('create') : undefined}
+        onCreate={canCreate && edits ? () => setOpen('create') : undefined}
       />
       {data.badges.length === 0 ? (
         <p className="text-lg">{t.noBadges}</p>
@@ -202,6 +206,7 @@ function Badges({ data, onChange }: Props) {
                 </>
               }
               actions={
+                edits &&
                 b.mine && (
                   <>
                     <Quiet onClick={() => setOpen(b)}>

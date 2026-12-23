@@ -49,47 +49,47 @@ final class CoursesServiceProvider extends ServiceProvider
 
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
                 Route::get('courses', [CourseController::class, 'index']);
-                Route::post('courses', [CourseController::class, 'store']);
+                Route::post('courses', [CourseController::class, 'store'])->middleware('may:courses.edit');
                 Route::get('course-people', [CourseController::class, 'people']);
                 Route::get('groups', [GroupController::class, 'index']);
 
                 Route::prefix('courses/{course}')->whereUuid('course')->group(function (): void {
                     Route::get('/', [CourseController::class, 'show']);
-                    Route::put('/', [CourseController::class, 'update']);
-                    Route::put('cover', [CourseController::class, 'cover']);
-                    Route::post('publish', [CourseController::class, 'publish']);
-                    Route::put('teachers', [CourseController::class, 'teachers']);
+                    Route::put('/', [CourseController::class, 'update'])->middleware('may:courses.edit');
+                    Route::put('cover', [CourseController::class, 'cover'])->middleware('may:courses.edit');
+                    Route::post('publish', [CourseController::class, 'publish'])->middleware('may:courses.edit');
+                    Route::put('teachers', [CourseController::class, 'teachers'])->middleware('may:courses.edit');
                     Route::get('files/{file}', [CourseController::class, 'fileLink'])->whereUuid('file');
-                    Route::post('sections', [ContentController::class, 'addSection']);
-                    Route::post('items', [ContentController::class, 'addItem']);
+                    Route::post('sections', [ContentController::class, 'addSection'])->middleware('may:courses.edit');
+                    Route::post('items', [ContentController::class, 'addItem'])->middleware('may:courses.edit');
                     Route::get('participants', [ParticipantController::class, 'index']);
-                    Route::post('participants', [ParticipantController::class, 'store']);
-                    Route::delete('participants/{student}', [ParticipantController::class, 'destroy'])->whereUuid('student');
-                    Route::post('groups', [ParticipantController::class, 'linkGroup']);
-                    Route::delete('groups/{group}', [ParticipantController::class, 'unlinkGroup'])->whereUuid('group');
+                    Route::post('participants', [ParticipantController::class, 'store'])->middleware('may:courses.enroll');
+                    Route::delete('participants/{student}', [ParticipantController::class, 'destroy'])->whereUuid('student')->middleware('may:courses.enroll');
+                    Route::post('groups', [ParticipantController::class, 'linkGroup'])->middleware('may:courses.enroll');
+                    Route::delete('groups/{group}', [ParticipantController::class, 'unlinkGroup'])->whereUuid('group')->middleware('may:courses.enroll');
                 });
 
                 Route::prefix('sections/{section}')->whereUuid('section')->group(function (): void {
-                    Route::put('/', [ContentController::class, 'updateSection']);
-                    Route::delete('/', [ContentController::class, 'deleteSection']);
-                    Route::post('move', [ContentController::class, 'moveSection']);
+                    Route::put('/', [ContentController::class, 'updateSection'])->middleware('may:courses.edit');
+                    Route::delete('/', [ContentController::class, 'deleteSection'])->middleware('may:courses.edit');
+                    Route::post('move', [ContentController::class, 'moveSection'])->middleware('may:courses.edit');
                 });
 
                 Route::prefix('items/{item}')->whereUuid('item')->group(function (): void {
-                    Route::put('/', [ContentController::class, 'updateItem']);
-                    Route::delete('/', [ContentController::class, 'deleteItem']);
-                    Route::post('move', [ContentController::class, 'moveItem']);
+                    Route::put('/', [ContentController::class, 'updateItem'])->middleware('may:courses.edit');
+                    Route::delete('/', [ContentController::class, 'deleteItem'])->middleware('may:courses.edit');
+                    Route::post('move', [ContentController::class, 'moveItem'])->middleware('may:courses.edit');
                 });
             });
 
             Route::middleware('person:COORDINATOR')->prefix('groups')->group(function (): void {
-                Route::post('/', [GroupController::class, 'store']);
+                Route::post('/', [GroupController::class, 'store'])->middleware('may:groups.manage');
                 Route::prefix('{group}')->whereUuid('group')->group(function (): void {
-                    Route::put('/', [GroupController::class, 'update']);
-                    Route::delete('/', [GroupController::class, 'destroy']);
+                    Route::put('/', [GroupController::class, 'update'])->middleware('may:groups.manage');
+                    Route::delete('/', [GroupController::class, 'destroy'])->middleware('may:groups.manage');
                     Route::get('members', [GroupController::class, 'members']);
-                    Route::post('members', [GroupController::class, 'addMembers']);
-                    Route::delete('members/{student}', [GroupController::class, 'removeMember'])->whereUuid('student');
+                    Route::post('members', [GroupController::class, 'addMembers'])->middleware('may:groups.manage');
+                    Route::delete('members/{student}', [GroupController::class, 'removeMember'])->whereUuid('student')->middleware('may:groups.manage');
                 });
             });
         });

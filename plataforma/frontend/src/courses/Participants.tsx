@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
+import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Notice } from '../ui/Notice';
@@ -24,6 +25,7 @@ export function Participants({ courseId }: { courseId: string }) {
   const [group, setGroup] = useState('');
   const [removing, setRemoving] = useState<Person | null>(null);
   const [version, setVersion] = useState(0);
+  const edits = useMay('courses.enroll');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -94,14 +96,16 @@ export function Participants({ courseId }: { courseId: string }) {
                       />
                     </span>
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setRemoving(s)}
-                    aria-label={t.remove(`${s.first_name} ${s.last_name}`)}
-                    className="hover:bg-soft grid size-11 place-items-center rounded-full"
-                  >
-                    <X aria-hidden="true" className="size-5" />
-                  </button>
+                  {edits && (
+                    <button
+                      type="button"
+                      onClick={() => setRemoving(s)}
+                      aria-label={t.remove(`${s.first_name} ${s.last_name}`)}
+                      className="hover:bg-soft grid size-11 place-items-center rounded-full"
+                    >
+                      <X aria-hidden="true" className="size-5" />
+                    </button>
+                  )}
                 </span>
               </li>
             ))}
@@ -109,97 +113,101 @@ export function Participants({ courseId }: { courseId: string }) {
         )}
       </section>
 
-      <aside className="grid content-start gap-6">
-        <section className="border-line bg-surface grid gap-4 rounded-2xl border p-4">
-          <h3 className="text-xl font-bold">{t.add}</h3>
-          <PersonPicker
-            role="STUDENT"
-            label={t.search}
-            exclude={enrolled}
-            action={t.addOne}
-            onPick={(p) => {
-              void courses.enroll(courseId, { student_ids: [p.id] }).then((r) => {
-                setResult(r);
-                refresh();
-              });
-            }}
-          />
-          <form onSubmit={add.onSubmit} className="grid gap-2" noValidate>
-            <label className="grid gap-1">
-              <span className="font-semibold">{t.paste}</span>
-              <textarea
-                value={list}
-                onChange={(e) => setList(e.target.value)}
-                rows={4}
-                className="border-muted bg-surface rounded-xl border px-4 py-3"
-              />
-            </label>
-            {(add.fields.list ?? add.message) && (
-              <p className="text-bad font-semibold">{add.fields.list ?? add.message}</p>
-            )}
-            <Button
-              type="submit"
-              look="plain"
-              disabled={add.busy || list.trim() === ''}
-              className="justify-self-start"
-            >
-              {t.addList}
-            </Button>
-          </form>
-        </section>
-
-        <section className="border-line bg-surface grid gap-3 rounded-2xl border p-4">
-          <h3 className="text-xl font-bold">{t.groups}</h3>
-          <p className="text-muted">{t.groupsHint}</p>
-          {data.groups.length > 0 && (
-            <ul className="flex flex-wrap gap-2">
-              {data.groups.map((g) => (
-                <li
-                  key={g.id}
-                  className="bg-soft flex items-center gap-1 rounded-full py-1 pr-1 pl-4 font-semibold"
-                >
-                  {g.name}
-                  <button
-                    type="button"
-                    aria-label={`${texts.remove}: ${g.name}`}
-                    className="hover:bg-surface grid size-9 place-items-center rounded-full"
-                    onClick={() => void courses.unlinkGroup(courseId, g.id).then(refresh)}
-                  >
-                    <X aria-hidden="true" className="size-4" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {data.groups.length > 0 && <p className="text-muted text-[15px]">{t.removeGroupNote}</p>}
-          {allGroups.length === 0 ? (
-            <p className="text-muted">{t.noGroups}</p>
-          ) : (
-            free.length > 0 && (
-              <form onSubmit={link.onSubmit} className="grid gap-2" noValidate>
-                <Select
-                  label={t.addGroup}
-                  options={{
-                    '': t.chooseGroup,
-                    ...Object.fromEntries(free.map((g) => [g.id, g.name])),
-                  }}
-                  value={group}
-                  onChange={(e) => setGroup(e.target.value)}
-                  error={link.fields.group_id}
+      {edits && (
+        <aside className="grid content-start gap-6">
+          <section className="border-line bg-surface grid gap-4 rounded-2xl border p-4">
+            <h3 className="text-xl font-bold">{t.add}</h3>
+            <PersonPicker
+              role="STUDENT"
+              label={t.search}
+              exclude={enrolled}
+              action={t.addOne}
+              onPick={(p) => {
+                void courses.enroll(courseId, { student_ids: [p.id] }).then((r) => {
+                  setResult(r);
+                  refresh();
+                });
+              }}
+            />
+            <form onSubmit={add.onSubmit} className="grid gap-2" noValidate>
+              <label className="grid gap-1">
+                <span className="font-semibold">{t.paste}</span>
+                <textarea
+                  value={list}
+                  onChange={(e) => setList(e.target.value)}
+                  rows={4}
+                  className="border-muted bg-surface rounded-xl border px-4 py-3"
                 />
-                <Button
-                  type="submit"
-                  look="plain"
-                  disabled={link.busy || group === ''}
-                  className="justify-self-start"
-                >
-                  {t.addGroup}
-                </Button>
-              </form>
-            )
-          )}
-        </section>
-      </aside>
+              </label>
+              {(add.fields.list ?? add.message) && (
+                <p className="text-bad font-semibold">{add.fields.list ?? add.message}</p>
+              )}
+              <Button
+                type="submit"
+                look="plain"
+                disabled={add.busy || list.trim() === ''}
+                className="justify-self-start"
+              >
+                {t.addList}
+              </Button>
+            </form>
+          </section>
+
+          <section className="border-line bg-surface grid gap-3 rounded-2xl border p-4">
+            <h3 className="text-xl font-bold">{t.groups}</h3>
+            <p className="text-muted">{t.groupsHint}</p>
+            {data.groups.length > 0 && (
+              <ul className="flex flex-wrap gap-2">
+                {data.groups.map((g) => (
+                  <li
+                    key={g.id}
+                    className="bg-soft flex items-center gap-1 rounded-full py-1 pr-1 pl-4 font-semibold"
+                  >
+                    {g.name}
+                    <button
+                      type="button"
+                      aria-label={`${texts.remove}: ${g.name}`}
+                      className="hover:bg-surface grid size-9 place-items-center rounded-full"
+                      onClick={() => void courses.unlinkGroup(courseId, g.id).then(refresh)}
+                    >
+                      <X aria-hidden="true" className="size-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {data.groups.length > 0 && (
+              <p className="text-muted text-[15px]">{t.removeGroupNote}</p>
+            )}
+            {allGroups.length === 0 ? (
+              <p className="text-muted">{t.noGroups}</p>
+            ) : (
+              free.length > 0 && (
+                <form onSubmit={link.onSubmit} className="grid gap-2" noValidate>
+                  <Select
+                    label={t.addGroup}
+                    options={{
+                      '': t.chooseGroup,
+                      ...Object.fromEntries(free.map((g) => [g.id, g.name])),
+                    }}
+                    value={group}
+                    onChange={(e) => setGroup(e.target.value)}
+                    error={link.fields.group_id}
+                  />
+                  <Button
+                    type="submit"
+                    look="plain"
+                    disabled={link.busy || group === ''}
+                    className="justify-self-start"
+                  >
+                    {t.addGroup}
+                  </Button>
+                </form>
+              )
+            )}
+          </section>
+        </aside>
+      )}
 
       {removing && (
         <Confirm

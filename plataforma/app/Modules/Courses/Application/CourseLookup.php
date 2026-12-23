@@ -61,6 +61,12 @@ final readonly class CourseLookup implements CourseDirectory
             ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->selectRaw("c.id, v.snapshot->'course'->>'title' as title")->orderBy('title')->pluck('title', 'id')->all();
     }
 
+    public function titles(array $courseIds): array
+    {
+        /** @var array<string, string> */
+        return DB::table('courses')->whereIn('id', $courseIds)->pluck('title', 'id')->all();
+    }
+
     public function items(array $itemIds): array
     {
         return DB::table('course_items')->whereIn('id', $itemIds)->get(['id', 'type', 'title'])

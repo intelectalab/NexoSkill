@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Notices\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Shared\Tenancy\TenantContext;
@@ -17,7 +18,7 @@ use stdClass;
 /** Los de toda la institución los escribe el administrador; los de un curso, quien lo dicta o el administrador. */
 final readonly class Announcements
 {
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Recipients $recipients, private StudentDirectory $people, private Notifier $notifier) {}
+    public function __construct(private AuditTrail $audit, private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Recipients $recipients, private StudentDirectory $people, private Notifier $notifier) {}
 
     /** @return list<array<string, mixed>> los más nuevos primero */
     public function list(): array
@@ -59,16 +60,18 @@ final readonly class Announcements
         $id = (string) Str::uuid();
         DB::table('announcements')->insert(['id' => $id, 'tenant_id' => $this->context->tenantId(), 'title' => $title, 'body' => $body, 'audience' => $audience, 'needs_ack' => $needsAck && in_array($audience, ['ALL', 'PARENTS'], true), 'spoken' => $spoken, 'course_id' => $courseId,
             'author_id' => $this->person->id(), 'by_email' => $email, 'expires_at' => $until === null ? null : Carbon::parse($until)]);
+        $this->audit->note('announcement.published', 'announcement', $id, ['name' => $title]);
         SendAnnouncement::dispatch((string) $this->context->tenantId(), $id)->afterCommit();
     }
 
     /** Lo retira también de los avisos de cada quien. Un correo que ya salió no se puede traer de vuelta. */
     public function remove(string $id): void
     {
-        $row = DB::table('announcements')->where('id', $id)->first(['author_id']) ?? abort(404);
+        $row = DB::table('announcements')->where('id', $id)->first(['author_id', 'title']) ?? abort(404);
         abort_unless($row->author_id === $this->person->id() || $this->person->isAdministrator(), 403, 'Este anuncio lo escribió otra persona.');
-        $this->context->elevate(fn () => DB::transaction(function () use ($id): void {
+        $this->context->elevate(fn () => DB::transaction(function () use ($id, $row): void {
             DB::table('announcements')->where('id', $id)->delete();
+            $this->audit->note('announcement.removed', 'announcement', $id, ['name' => $row->title]);
             DB::table('notifications')->whereRaw('starts_with(dedupe_key, ?)', [SendAnnouncement::key($id)])->delete();
         }));
     }

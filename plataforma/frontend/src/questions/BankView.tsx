@@ -2,6 +2,7 @@ import { Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
+import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
@@ -167,8 +168,9 @@ function Questions({
     };
   }, [bank.id, filter, attempt]);
 
+  const edits = useMay('bank.edit');
   const drafts =
-    filter.status === 'DRAFT'
+    edits && filter.status === 'DRAFT'
       ? (page?.data ?? [])
           .filter((q) => q.status === 'DRAFT' && q.can_change && !q.brought)
           .map((q) => q.id)
@@ -177,19 +179,21 @@ function Questions({
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap gap-3">
-        <Button onClick={() => setAsking({ kind: 'gallery' })}>
-          <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
-        </Button>
-        {courseId !== null && (
-          <Button look="plain" onClick={() => setAsking({ kind: 'bring' })}>
-            {t.bring}
+      {edits && (
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={() => setAsking({ kind: 'gallery' })}>
+            <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
           </Button>
-        )}
-        <Button look="plain" onClick={() => setAsking({ kind: 'import' })}>
-          <Upload aria-hidden="true" className="-ml-1 inline size-5" /> {texts.import.open}
-        </Button>
-      </div>
+          {courseId !== null && (
+            <Button look="plain" onClick={() => setAsking({ kind: 'bring' })}>
+              {t.bring}
+            </Button>
+          )}
+          <Button look="plain" onClick={() => setAsking({ kind: 'import' })}>
+            <Upload aria-hidden="true" className="-ml-1 inline size-5" /> {texts.import.open}
+          </Button>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Field
           label={t.search}
@@ -382,6 +386,7 @@ function Row({
   onAsk: (asking: Asking) => void;
   onChanged: () => void;
 }) {
+  const edits = useMay('bank.edit');
   const kind = kinds[q.kind];
   const restore = useSubmit(async () => {
     await questions.restore(q.id);
@@ -417,44 +422,46 @@ function Row({
           </span>
         </span>
       </button>
-      <span className="flex flex-wrap">
-        {q.brought ? (
-          <button
-            type="button"
-            className={small}
-            onClick={() => onAsk({ kind: 'take-out', question: q })}
-          >
-            {t.takeOut}
-          </button>
-        ) : (
-          q.can_change &&
-          (q.status === 'ARCHIVED' ? (
-            <button type="button" className={small} onClick={restore.run} disabled={restore.busy}>
-              {t.restore}
+      {edits && (
+        <span className="flex flex-wrap">
+          {q.brought ? (
+            <button
+              type="button"
+              className={small}
+              onClick={() => onAsk({ kind: 'take-out', question: q })}
+            >
+              {t.takeOut}
             </button>
           ) : (
-            <>
-              {ofCourse && (
+            q.can_change &&
+            (q.status === 'ARCHIVED' ? (
+              <button type="button" className={small} onClick={restore.run} disabled={restore.busy}>
+                {t.restore}
+              </button>
+            ) : (
+              <>
+                {ofCourse && (
+                  <button
+                    type="button"
+                    className={small}
+                    onClick={() => onAsk({ kind: 'general', question: q })}
+                  >
+                    {t.toGeneral}
+                  </button>
+                )}
                 <button
                   type="button"
                   className={small}
-                  onClick={() => onAsk({ kind: 'general', question: q })}
+                  aria-label={`${t.archive}: ${q.stem}`}
+                  onClick={() => onAsk({ kind: 'remove', question: q })}
                 >
-                  {t.toGeneral}
+                  {t.archive}
                 </button>
-              )}
-              <button
-                type="button"
-                className={small}
-                aria-label={`${t.archive}: ${q.stem}`}
-                onClick={() => onAsk({ kind: 'remove', question: q })}
-              >
-                {t.archive}
-              </button>
-            </>
-          ))
-        )}
-      </span>
+              </>
+            ))
+          )}
+        </span>
+      )}
       {restore.message && <Notice>{restore.message}</Notice>}
     </li>
   );

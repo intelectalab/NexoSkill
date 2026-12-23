@@ -65,7 +65,7 @@ final class QuestionsServiceProvider extends ServiceProvider
 
         Route::prefix('api/v1/answer-reviews/{attempt}')->whereUuid('attempt')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
             Route::get('/', [ReviewController::class, 'show']);
-            Route::post('/', [ReviewController::class, 'grade']);
+            Route::post('/', [ReviewController::class, 'grade'])->middleware('may:grades.change');
         });
 
         Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT,TEACHER'])->get('recordings/{file}', [AudioController::class, 'recording'])->whereUuid('file');
@@ -74,32 +74,32 @@ final class QuestionsServiceProvider extends ServiceProvider
             Route::get('bank', [BankController::class, 'general']);
             Route::prefix('courses/{course}/bank')->whereUuid('course')->group(function (): void {
                 Route::get('/', [BankController::class, 'course']);
-                Route::post('questions', [BankController::class, 'bring']);
-                Route::delete('questions/{question}', [BankController::class, 'takeOut'])->whereUuid('question');
+                Route::post('questions', [BankController::class, 'bring'])->middleware('may:bank.edit');
+                Route::delete('questions/{question}', [BankController::class, 'takeOut'])->whereUuid('question')->middleware('may:bank.edit');
             });
             Route::prefix('banks/{bank}')->whereUuid('bank')->group(function (): void {
-                Route::post('topics', [BankController::class, 'addTopic']);
+                Route::post('topics', [BankController::class, 'addTopic'])->middleware('may:bank.edit');
                 Route::get('questions', [QuestionController::class, 'index']);
-                Route::post('questions', [QuestionController::class, 'store']);
-                Route::post('import', [ImportController::class, 'store'])->middleware('throttle:uploads');
+                Route::post('questions', [QuestionController::class, 'store'])->middleware('may:bank.edit');
+                Route::post('import', [ImportController::class, 'store'])->middleware('throttle:uploads')->middleware('may:bank.edit');
             });
-            Route::put('topics/{topic}', [BankController::class, 'updateTopic'])->whereUuid('topic');
-            Route::delete('topics/{topic}', [BankController::class, 'deleteTopic'])->whereUuid('topic');
+            Route::put('topics/{topic}', [BankController::class, 'updateTopic'])->whereUuid('topic')->middleware('may:bank.edit');
+            Route::delete('topics/{topic}', [BankController::class, 'deleteTopic'])->whereUuid('topic')->middleware('may:bank.edit');
 
             Route::get('question-audio/{file}', [AudioController::class, 'question'])->whereUuid('file');
             Route::get('images', [ImageController::class, 'index']);
-            Route::post('images', [ImageController::class, 'store'])->middleware('throttle:uploads');
-            Route::put('images/{image}', [ImageController::class, 'update'])->whereUuid('image');
-            Route::delete('images/{image}', [ImageController::class, 'destroy'])->whereUuid('image');
+            Route::post('images', [ImageController::class, 'store'])->middleware('throttle:uploads')->middleware('may:bank.edit');
+            Route::put('images/{image}', [ImageController::class, 'update'])->whereUuid('image')->middleware('may:bank.edit');
+            Route::delete('images/{image}', [ImageController::class, 'destroy'])->whereUuid('image')->middleware('may:bank.edit');
             Route::get('questions/import/template', [ImportController::class, 'template']);
-            Route::post('questions/publish', [QuestionController::class, 'publishMany']);
+            Route::post('questions/publish', [QuestionController::class, 'publishMany'])->middleware('may:bank.edit');
             Route::post('questions/preview', [QuestionController::class, 'preview']);
             Route::prefix('questions/{question}')->whereUuid('question')->group(function (): void {
                 Route::get('/', [QuestionController::class, 'show']);
-                Route::put('/', [QuestionController::class, 'update']);
-                Route::delete('/', [QuestionController::class, 'destroy']);
-                Route::post('restore', [QuestionController::class, 'restore']);
-                Route::post('general', [QuestionController::class, 'makeGeneral']);
+                Route::put('/', [QuestionController::class, 'update'])->middleware('may:bank.edit');
+                Route::delete('/', [QuestionController::class, 'destroy'])->middleware('may:bank.edit');
+                Route::post('restore', [QuestionController::class, 'restore'])->middleware('may:bank.edit');
+                Route::post('general', [QuestionController::class, 'makeGeneral'])->middleware('may:bank.edit');
             });
         });
     }

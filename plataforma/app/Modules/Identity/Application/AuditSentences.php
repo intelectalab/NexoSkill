@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity\Application;
+
+/** Cada acción de la auditoría dicha en palabras. Empieza después del nombre de quien la hizo. */
+final class AuditSentences
+{
+    public const array GROUPS = ['access' => 'Ingreso', 'people' => 'Personas', 'courses' => 'Cursos', 'grades' => 'Notas y certificados', 'questions' => 'Preguntas y simulacros', 'institution' => 'Institución'];
+
+    /** @var array<string, array{string, string}> grupo y frase */
+    public const array ALL = [
+        'person.activated' => ['access', 'activó su cuenta'],
+        'person.password_reset' => ['access', 'eligió otra contraseña con un enlace'],
+        'person.password_changed' => ['access', 'cambió su contraseña'],
+        'person.phone_linked' => ['access', 'vinculó su teléfono'],
+        'person.access_renewed' => ['access', 'dio un acceso nuevo a {person}'],
+        'person.phone_forgotten' => ['access', 'quitó el teléfono de {person}, para que vincule otro'],
+        'classroom.opened' => ['access', 'abrió el ingreso con dibujos de un aula'],
+        'classroom.closed' => ['access', 'cerró el ingreso con dibujos de un aula'],
+
+        'person.created' => ['people', 'agregó a {person}'],
+        'person.updated' => ['people', 'cambió los datos de {person}'],
+        'person.suspended' => ['people', 'suspendió la cuenta de {person}'],
+        'person.reactivated' => ['people', 'reactivó la cuenta de {person}'],
+        'person.authorized' => ['people', 'registró la autorización del apoderado de {person}'],
+        'person.authorization_withdrawn' => ['people', 'retiró la autorización del apoderado de {person}'],
+        'person.role_changed' => ['people', 'dio a {person} el rol «{name}»'],
+        'family.linked' => ['people', 'agregó a {student} en la cuenta de {person}'],
+        'family.confirmed' => ['people', 'confirmó que {person} puede ver lo de {student}'],
+        'family.unlinked' => ['people', 'quitó a {student} de la cuenta de {person}'],
+        'role.created' => ['people', 'creó el rol «{name}»'],
+        'role.updated' => ['people', 'cambió el rol «{name}»'],
+        'role.deleted' => ['people', 'eliminó el rol «{name}»'],
+        'group.created' => ['people', 'creó la sección «{name}»'],
+        'group.renamed' => ['people', 'cambió el nombre de una sección a «{name}»'],
+        'group.deleted' => ['people', 'eliminó la sección «{name}»'],
+
+        'course.published' => ['courses', 'publicó el curso «{course}»'],
+        'course.enrolled' => ['courses', 'inscribió en «{course}» (alumnos: {students})'],
+        'course.unenrolled' => ['courses', 'retiró a {student} de «{course}»'],
+        'schedule.changed' => ['courses', 'cambió el horario de {person}'],
+        'announcement.published' => ['courses', 'publicó el anuncio «{name}»'],
+        'announcement.removed' => ['courses', 'retiró el anuncio «{name}»'],
+
+        'course.weights_changed' => ['grades', 'cambió cuánto vale cada nota en «{course}»'],
+        'grade.changed' => ['grades', 'cambió la nota de {person} en «{name}»'],
+        'certificate.revoked' => ['grades', 'anuló un certificado. Motivo: {reason}'],
+        'institution.grade_scale_changed' => ['grades', 'cambió la escala de notas'],
+        'institution.substitute_rule_changed' => ['grades', 'cambió la regla del sustitutorio'],
+
+        'question.published' => ['questions', 'publicó una pregunta'],
+        'question.archived' => ['questions', 'archivó una pregunta'],
+        'question.imported' => ['questions', 'importó preguntas al banco (cantidad: {count})'],
+        'mock.published' => ['questions', 'publicó el simulacro «{name}»'],
+        'mock.withdrawn' => ['questions', 'retiró el simulacro «{name}»'],
+
+        'campus.saved' => ['institution', 'guardó la sede «{name}»'],
+        'campus.deleted' => ['institution', 'eliminó la sede «{name}»'],
+        'institution.created' => ['institution', 'creó la institución'],
+        'institution.updated' => ['institution', 'cambió los datos de la institución'],
+        'institution.suspended' => ['institution', 'suspendió la institución'],
+        'institution.reactivated' => ['institution', 'reactivó la institución'],
+        'institution.administrator_invited' => ['institution', 'invitó a un administrador'],
+        'institution.administrator_phone_forgotten' => ['institution', 'quitó el teléfono de un administrador, para que vincule otro'],
+        'institution.appearance_changed' => ['institution', 'cambió la apariencia'],
+        'institution.setup_finished' => ['institution', 'terminó de crear el sitio'],
+        'institution.logo_changed' => ['institution', 'cambió el logo'],
+        'institution.logo_removed' => ['institution', 'quitó el logo'],
+        'institution.entrance_changed' => ['institution', 'cambió el mensaje de la entrada'],
+        'institution.entrance_photo_changed' => ['institution', 'cambió la foto de la entrada'],
+        'institution.entrance_photo_removed' => ['institution', 'quitó la foto de la entrada'],
+    ];
+
+    /** @return list<string> */
+    public static function actionsOf(string $group): array
+    {
+        return array_keys(array_filter(self::ALL, fn (array $a): bool => $a[0] === $group));
+    }
+
+    /** @param array<string, string> $values */
+    public static function say(string $action, array $values): string
+    {
+        $text = self::ALL[$action][1] ?? 'hizo un cambio';
+
+        return (string) preg_replace_callback('/\{(\w+)\}/', fn (array $m): string => $values[$m[1]] ?? '—', $text);
+    }
+}

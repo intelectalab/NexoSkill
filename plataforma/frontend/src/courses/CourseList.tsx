@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
 import { hrefOf, navigate } from '../router';
+import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
@@ -19,6 +20,7 @@ export function CourseList({ admin }: { admin: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const edits = useMay('courses.edit');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,7 +56,7 @@ export function CourseList({ admin }: { admin: boolean }) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <Button onClick={() => setCreating(true)}>{t.create}</Button>
+        {edits && <Button onClick={() => setCreating(true)}>{t.create}</Button>}
       </div>
       {error && (
         <div className="grid justify-items-start gap-3">

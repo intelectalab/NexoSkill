@@ -350,6 +350,7 @@ final readonly class SessionController
             'drawing' => $drawing,
             'id' => $person->id, 'first_name' => $person->firstName, 'last_name' => $person->lastName,
             'email' => $person->email, 'role' => $person->role->value, 'min_password' => $person->role->minPasswordLength(),
+            'role_name' => $person->roleName, 'permissions' => $person->permissions,
         ];
     }
 }

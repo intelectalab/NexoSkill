@@ -5,7 +5,7 @@ import { Bell } from '../notices/Bell';
 import { hrefOf, navigate } from '../router';
 import { NameTag } from '../ui/NameTag';
 import type { Institution, Me } from './api';
-import { type MenuItem, menus } from './menus';
+import { type MenuItem, menuOf } from './menus';
 import { texts } from './texts';
 
 const t = texts.shell;
@@ -63,7 +63,7 @@ export function Shell({
 }) {
   const [open, setOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
-  const items = menus[me.role];
+  const items = menuOf(me);
 
   useEffect(() => {
     if (open) drawer.current?.showModal();

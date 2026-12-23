@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Agenda\Http;
 
+use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
@@ -14,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 /** Los locales de la institución. Los ve quien arma un horario; los cambia el administrador. */
 final readonly class CampusController
 {
-    public function __construct(private TenantContext $context, private StudentDirectory $people) {}
+    public function __construct(private AuditTrail $audit, private TenantContext $context, private StudentDirectory $people) {}
 
     public function index(): JsonResponse
     {
@@ -23,7 +24,9 @@ final readonly class CampusController
 
     public function store(Request $request): JsonResponse
     {
-        DB::table('campuses')->insert([...$this->campus($request, null), 'tenant_id' => $this->context->tenantId()]);
+        $new = $this->campus($request, null);
+        DB::table('campuses')->insert([...$new, 'tenant_id' => $this->context->tenantId()]);
+        $this->audit->note('campus.saved', 'campus', null, ['name' => $new['name']]);
 
         return $this->all(201);
     }
@@ -31,7 +34,9 @@ final readonly class CampusController
     public function update(Request $request, string $campus): JsonResponse
     {
         abort_unless(DB::table('campuses')->where('id', $campus)->exists(), 404);
-        DB::table('campuses')->where('id', $campus)->update($this->campus($request, $campus));
+        $new = $this->campus($request, $campus);
+        DB::table('campuses')->where('id', $campus)->update($new);
+        $this->audit->note('campus.saved', 'campus', $campus, ['name' => $new['name']]);
 
         return $this->all();
     }
@@ -39,7 +44,9 @@ final readonly class CampusController
     /** Los horarios que la usaban se quedan, sin sede. */
     public function destroy(string $campus): JsonResponse
     {
-        abort_if(DB::table('campuses')->where('id', $campus)->delete() === 0, 404);
+        $name = DB::table('campuses')->where('id', $campus)->value('name') ?? abort(404);
+        DB::table('campuses')->where('id', $campus)->delete();
+        $this->audit->note('campus.deleted', 'campus', $campus, ['name' => $name]);
 
         return $this->all();
     }

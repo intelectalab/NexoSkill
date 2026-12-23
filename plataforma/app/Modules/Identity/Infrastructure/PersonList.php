@@ -46,7 +46,7 @@ final class PersonList
             ->join('user_roles as x', 'x.user_id', '=', 'u.id')
             ->join('roles as r', 'r.id', '=', 'x.role_id')
             ->leftJoin('consents as c', fn ($join) => $join->on('c.subject_user_id', '=', 'u.id')->where('c.purpose', 'MINOR_PROCESSING')->whereNull('c.revoked_at'))
-            ->select(['u.id', 'u.first_name', 'u.last_name', 'u.email', 'u.status', 'u.last_login_at', 'p.birth_date', 'p.student_code', 'r.base_role', 'c.guardian_name', 'c.guardian_relationship', 'c.guardian_document'])
+            ->select(['u.id', 'u.first_name', 'u.last_name', 'u.email', 'u.status', 'u.last_login_at', 'p.birth_date', 'p.student_code', 'r.base_role', 'r.id as role_id', 'r.name as role_name', 'c.guardian_name', 'c.guardian_relationship', 'c.guardian_document'])
             ->selectRaw('app.needs_authorization(u.id) as needs_authorization');
     }
 }

@@ -22,6 +22,7 @@ export const texts = {
   send: 'Enviar',
   cancel: 'Cancelar',
   change: 'Cambiar',
+  notAllowed: 'Tu rol permite leer los mensajes, pero no escribir.',
   closed: 'Esta conversación ya se cerró. Puedes leerla, pero no escribir.',
   privacy: 'Solo la leen ustedes. Lo que se envía no se puede borrar.',
 };

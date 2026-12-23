@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { day } from '../dates';
 import { asApiError } from '../http';
 import { Tag } from '../participation/common';
+import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Dialog } from '../ui/Dialog';
@@ -28,12 +29,13 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
   const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const edits = useMay('certificates.manage');
 
   return (
     <Loaded value={data} error={error}>
       {(shown) => (
         <div className="grid gap-8">
-          <Form courseId={courseId} data={shown} onSaved={setData} />
+          {edits && <Form courseId={courseId} data={shown} onSaved={setData} />}
           {problem && <Notice>{problem}</Notice>}
           <section className="grid gap-3">
             <h2 className="text-2xl font-bold">{t.issued(shown.issued.length)}</h2>
@@ -56,7 +58,7 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
                       )}
                     </div>
                     {c.state !== 'VALID' && <Tag warn>{texts.states[c.state]}</Tag>}
-                    {c.state !== 'REVOKED' && (
+                    {edits && c.state !== 'REVOKED' && (
                       <Button
                         look="plain"
                         aria-label={t.revokeTitle(c.student)}
@@ -93,7 +95,7 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
                             <p className="text-ok">{t.readyAgain}</p>
                           )}
                         </div>
-                        {w.revoked && last && w.missing.length === 0 && (
+                        {edits && w.revoked && last && w.missing.length === 0 && (
                           <Button
                             disabled={busy}
                             onClick={() => {

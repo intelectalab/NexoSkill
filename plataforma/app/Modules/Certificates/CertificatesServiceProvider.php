@@ -35,9 +35,9 @@ final class CertificatesServiceProvider extends ServiceProvider
             Route::middleware('person:STUDENT')->get('learn/certificates', [CertificateController::class, 'mine']);
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
                 Route::get('courses/{course}/certificates', [CertificateController::class, 'index'])->whereUuid('course');
-                Route::put('courses/{course}/certificates', [CertificateController::class, 'configure'])->whereUuid('course');
-                Route::post('issued-certificates/{certificate}/revoke', [CertificateController::class, 'revoke'])->whereUuid('certificate');
-                Route::post('issued-certificates/{certificate}/reissue', [CertificateController::class, 'reissue'])->whereUuid('certificate');
+                Route::put('courses/{course}/certificates', [CertificateController::class, 'configure'])->whereUuid('course')->middleware('may:certificates.manage');
+                Route::post('issued-certificates/{certificate}/revoke', [CertificateController::class, 'revoke'])->whereUuid('certificate')->middleware('may:certificates.manage');
+                Route::post('issued-certificates/{certificate}/reissue', [CertificateController::class, 'reissue'])->whereUuid('certificate')->middleware('may:certificates.manage');
             });
         });
     }

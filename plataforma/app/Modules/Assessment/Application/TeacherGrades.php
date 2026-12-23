@@ -6,6 +6,7 @@ namespace App\Modules\Assessment\Application;
 
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,7 +16,7 @@ use stdClass;
 /** El libro de notas de un curso. Quien llama ya comprobó con CourseDirectory que puede verlo. */
 final readonly class TeacherGrades
 {
-    public function __construct(private Gradebook $book, private Overrides $overrides, private CourseDirectory $courses, private StudentDirectory $students) {}
+    public function __construct(private AuditTrail $audit, private Gradebook $book, private Overrides $overrides, private CourseDirectory $courses, private StudentDirectory $students) {}
 
     /** @return array<string, mixed> */
     public function sheet(string $courseId): array
@@ -68,6 +69,7 @@ final readonly class TeacherGrades
                 throw ValidationException::withMessages(['grade' => 'Esta nota ya es la original.']);
             }
             $this->overrides->add($courseId, $itemId, $studentId, $percent, $cell['percent'], $reason);
+            $this->audit->note('grade.changed', 'person', $studentId, ['name' => array_column($rules['items'], 'title', 'id')[$itemId], 'course' => $courseId, 'item' => $itemId]);
             event(new GradeChanged($courseId, $studentId, $itemId, 'CHANGED'));
         });
     }

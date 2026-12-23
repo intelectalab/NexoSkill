@@ -31,6 +31,7 @@ import { MockRun } from '../mocks/MockRun';
 import { MyMocks } from '../mocks/MyMocks';
 import { Results as MockResults } from '../mocks/Results';
 import { MyRewards } from '../rewards/MyRewards';
+import { allows, Permissions } from '../permissions';
 import { navigate, usePath } from '../router';
 import { Account } from './Account';
 import { AdminHome } from './AdminHome';
@@ -38,7 +39,9 @@ import { type Institution, type Me, api } from './api';
 import { Appearance } from './Appearance';
 import { ChangePassword } from './ChangePassword';
 import { itemFor } from './menus';
+import { Audit } from './people/Audit';
 import { People } from './people/People';
+import { Roles } from './people/Roles';
 import { Shell } from './Shell';
 import { StudentHome } from './StudentHome';
 import { TeacherHome } from './TeacherHome';
@@ -56,21 +59,25 @@ export function Home({
   onLook: (changes: Partial<Institution>) => void;
 }) {
   const path = usePath();
-  const item = itemFor(me.role, path);
+  const item = itemFor(me, path);
   const [dialog, setDialog] = useState<'account' | 'password' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const signOut = () => void api.signOut().then(onLeave, onLeave);
 
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
   // Lo que no cabe en un menú se abre desde el inicio: «Anuncios», y para el administrador
-  // «Calendario», «Mensajes», «Horarios» y «Sedes».
+  // «Calendario», «Mensajes», «Horarios» , «Sedes», «Roles y permisos» y «Auditoría».
+  const may = (permission: Parameters<typeof allows>[1]) =>
+    me.role === 'COORDINATOR' && allows(me.permissions, permission);
   const inside =
     path === '/anuncios' ||
     (me.role === 'COORDINATOR' && /^\/mensajes(\/|$)/.test(path)) ||
     (me.role === 'PARENT' && path === '/agenda') ||
     (path === '/calendario' && me.role !== 'PARENT') ||
     path === '/horario' ||
-    (path === '/sedes' && me.role === 'COORDINATOR') ||
+    (path === '/sedes' && may('institution.manage')) ||
+    (path === '/roles' && may('roles.manage')) ||
+    (path === '/auditoria' && may('audit.view')) ||
     path.startsWith('/banco/nueva/') ||
     (path.startsWith(`${item.path}/`) &&
       [
@@ -102,7 +109,9 @@ export function Home({
       );
     if (path === '/horario')
       return me.role === 'COORDINATOR' ? <Timetables /> : <MyTimetable role={me.role} />;
-    if (path === '/sedes' && me.role === 'COORDINATOR') return <Campuses />;
+    if (path === '/sedes' && may('institution.manage')) return <Campuses />;
+    if (path === '/roles' && may('roles.manage')) return <Roles />;
+    if (path === '/auditoria' && may('audit.view')) return <Audit />;
     if (path === '/calendario') return <Calendar role={me.role} />;
     if (item.path === '/certificados') return <MyCertificates />;
     if (item.path === '/avance') return <FollowUp title={reportTexts.followUp.title} />;
@@ -115,7 +124,7 @@ export function Home({
         if (courseId) return <CourseView key={courseId} id={courseId} />;
         return <MyCourses />;
       }
-      if (courseId === 'escala' && me.role === 'COORDINATOR') return <ScalesPage />;
+      if (courseId === 'escala' && may('institution.manage')) return <ScalesPage />;
       if (courseId && itemId) return <StaffItem key={itemId} courseId={courseId} itemId={itemId} />;
       return courseId ? (
         <CourseEditor key={courseId} id={courseId} />
@@ -179,34 +188,36 @@ export function Home({
   })();
 
   return (
-    <Shell
-      institution={institution}
-      me={me}
-      current={item.path}
-      onAccount={() => setDialog('account')}
-    >
-      <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
-        {notice}
-      </p>
-      {page}
-      {dialog === 'account' && (
-        <Account
-          me={me}
-          onChangePassword={() => setDialog('password')}
-          onSignOut={signOut}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === 'password' && (
-        <ChangePassword
-          me={me}
-          onSaved={() => {
-            setDialog(null);
-            setNotice(texts.change.done);
-          }}
-          onClose={() => setDialog(null)}
-        />
-      )}
-    </Shell>
+    <Permissions value={me.permissions ?? null}>
+      <Shell
+        institution={institution}
+        me={me}
+        current={item.path}
+        onAccount={() => setDialog('account')}
+      >
+        <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
+          {notice}
+        </p>
+        {page}
+        {dialog === 'account' && (
+          <Account
+            me={me}
+            onChangePassword={() => setDialog('password')}
+            onSignOut={signOut}
+            onClose={() => setDialog(null)}
+          />
+        )}
+        {dialog === 'password' && (
+          <ChangePassword
+            me={me}
+            onSaved={() => {
+              setDialog(null);
+              setNotice(texts.change.done);
+            }}
+            onClose={() => setDialog(null)}
+          />
+        )}
+      </Shell>
+    </Permissions>
   );
 }

@@ -24,7 +24,8 @@ import {
   UsersRound,
 } from 'lucide-react';
 
-import type { Role } from './api';
+import { allows, type Permission } from '../permissions';
+import type { Me, Role } from './api';
 
 export interface MenuItem {
   path: string;
@@ -33,6 +34,22 @@ export interface MenuItem {
   /** Qué muestra, para el inicio. */
   about: string;
 }
+
+/** Lo que hace falta para que esa pantalla sirva de algo. */
+const needs: Partial<Record<Role, Record<string, Permission>>> = {
+  TEACHER: {
+    '/por-calificar': 'grades.change',
+    '/tipos': 'bank.edit',
+    '/alumnos': 'reports.view',
+  },
+  COORDINATOR: {
+    '/alumnos': 'people.manage',
+    '/docentes': 'people.manage',
+    '/secciones': 'groups.manage',
+    '/avance': 'reports.view',
+    '/apariencia': 'institution.manage',
+  },
+};
 
 const home = (about: string): MenuItem => ({ path: '/', label: 'Inicio', icon: Home, about });
 const calendar: MenuItem = {
@@ -205,9 +222,17 @@ export const menus: Record<Role, MenuItem[]> = {
   ],
 };
 
-/** Una dirección que no es del menú de ese rol lleva al inicio. */
-export function itemFor(role: Role, path: string): MenuItem {
-  const items = menus[role];
+/** El menú de alguien: el de su tipo de cuenta, sin lo que su rol no permite. */
+export function menuOf({ role, permissions }: Pick<Me, 'role' | 'permissions'>): MenuItem[] {
+  return menus[role].filter(({ path }) => {
+    const need = needs[role]?.[path];
+    return need === undefined || allows(permissions, need);
+  });
+}
+
+/** Una dirección que no es de su menú lleva al inicio. */
+export function itemFor(me: Pick<Me, 'role' | 'permissions'>, path: string): MenuItem {
+  const items = menuOf(me);
   return (
     items.find((item) => item.path === path) ??
     items.find((item) => item.path !== '/' && path.startsWith(`${item.path}/`)) ??

@@ -8,7 +8,9 @@ use App\Modules\Identity\Application\Families;
 use App\Modules\Identity\Application\ImportStudents;
 use App\Modules\Identity\Application\People;
 use App\Modules\Identity\Application\PersonRules;
+use App\Modules\Identity\Application\Roles;
 use App\Modules\Identity\Domain\Guardian;
+use App\Modules\Identity\Domain\Permission;
 use App\Modules\Identity\Domain\Role;
 use App\Modules\Identity\Infrastructure\PersonList;
 use App\Modules\Identity\Infrastructure\StudentSheet;
@@ -25,7 +27,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 /** Solo para el administrador de la institución. */
 final readonly class PeopleController
 {
-    public function __construct(private PersonList $list, private People $people, private Families $families) {}
+    public function __construct(private PersonList $list, private People $people, private Families $families, private Roles $roles) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -44,9 +46,11 @@ final readonly class PeopleController
     {
         $request->validate(['role' => ['required', Rule::enum(Role::class)]]);
         $role = Role::from($request->string('role')->value());
+        self::guard($request, $role->value);
+        $roleId = $this->chosenRole($request, $role);
         $person = PersonRules::toPerson(self::clean($request, $role));
 
-        ['ids' => [$id], 'keys' => $keys] = self::unique(fn (): array => $this->people->create([$person], $role));
+        ['ids' => [$id], 'keys' => $keys] = self::unique(fn (): array => $this->people->create([$person], $role, $roleId));
 
         return new JsonResponse(['data' => $this->shown($id), 'key' => $keys[$id] ?? null], 201);
     }
@@ -54,6 +58,7 @@ final readonly class PeopleController
     public function update(Request $request, string $person): JsonResponse
     {
         $role = Role::from($this->get($person)->base_role);
+        self::guard($request, $role->value, $person);
         $data = self::clean($request, $role);
         self::unique(fn () => $this->people->update($person, $role, $data));
 
@@ -67,23 +72,24 @@ final readonly class PeopleController
             return new JsonResponse(['code' => 'OWN_ACCOUNT', 'message' => 'No puedes suspender tu propia cuenta.'], 422);
         }
 
-        $this->get($person);
+        self::guard($request, $this->get($person)->base_role);
         $this->people->suspend($person);
 
         return new JsonResponse(['data' => $this->shown($person)]);
     }
 
-    public function reactivate(string $person): JsonResponse
+    public function reactivate(Request $request, string $person): JsonResponse
     {
-        $this->get($person);
+        self::guard($request, $this->get($person)->base_role);
         $this->people->reactivate($person);
 
         return new JsonResponse(['data' => $this->shown($person)]);
     }
 
-    public function renewAccess(string $person): JsonResponse
+    public function renewAccess(Request $request, string $person): JsonResponse
     {
         $row = $this->get($person);
+        self::guard($request, $row->base_role);
 
         if ($row->status === 'SUSPENDED') {
             return new JsonResponse(['code' => 'ACCOUNT_SUSPENDED', 'message' => 'Reactiva la cuenta primero.'], 422);
@@ -100,6 +106,7 @@ final readonly class PeopleController
     {
         $row = $this->get($person);
         abort_unless($row->base_role === Role::Administrator->value, 404);
+        self::guard($request, $row->base_role);
 
         // El propio no: bastaría una sesión abierta en un equipo ajeno para quitarle el segundo paso
         if ($person === Authenticate::person($request)->id) {
@@ -202,6 +209,32 @@ final readonly class PeopleController
         return new JsonResponse(['data' => $this->shown($person)]);
     }
 
+    public function changeRole(Request $request, string $person): JsonResponse
+    {
+        $this->get($person);
+        $this->roles->assign($person, $request->string('role_id')->value());
+
+        return new JsonResponse(['data' => $this->shown($person)]);
+    }
+
+    /** Quien puede agregar personas pero no dar roles no llega a las cuentas de administradores: con una podría darse todo. La suya sí la edita. */
+    private static function guard(Request $request, string $role, ?string $own = null): void
+    {
+        $me = Authenticate::person($request);
+        abort_if($role === Role::Administrator->value && $own !== $me->id && ! $me->may(Permission::Roles), 403, 'Tu rol no permite cambiar cuentas de administradores.');
+    }
+
+    private function chosenRole(Request $request, Role $role): ?string
+    {
+        if (! $request->filled('role_id')) {
+            return null;
+        }
+        abort_unless(Authenticate::person($request)->may(Permission::Roles), 403, 'Tu rol no permite elegir el rol de otras personas.');
+        $chosen = $this->roles->ofStaff($request->string('role_id')->value());
+
+        return $chosen->base_role === $role->value ? $chosen->id : throw ValidationException::withMessages(['role_id' => 'Ese rol es de otro tipo de cuenta.']);
+    }
+
     private function family(string $id): void
     {
         abort_unless($this->get($id)->base_role === Role::Parent->value, 404);
@@ -254,7 +287,7 @@ final readonly class PeopleController
     {
         return [
             'id' => $row->id, 'first_name' => $row->first_name, 'last_name' => $row->last_name, 'email' => $row->email,
-            'code' => $row->student_code, 'birth_date' => $row->birth_date, 'role' => $row->base_role, 'status' => $row->status,
+            'code' => $row->student_code, 'birth_date' => $row->birth_date, 'role' => $row->base_role, 'role_id' => $row->role_id, 'role_name' => $row->role_name, 'status' => $row->status,
             'needs_authorization' => $row->needs_authorization, 'last_login_at' => $row->last_login_at,
             'guardian' => $row->guardian_name === null ? null : ['name' => $row->guardian_name, 'relationship' => $row->guardian_relationship, 'document' => $row->guardian_document],
             'children' => $children,

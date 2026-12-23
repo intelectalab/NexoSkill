@@ -6,18 +6,23 @@ namespace App\Modules\Identity;
 
 use App\Modules\Identity\Application\AccessMail;
 use App\Modules\Identity\Application\Contracts\AdministratorInviter;
+use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Application\Families;
 use App\Modules\Identity\Application\InviteAdministrator;
 use App\Modules\Identity\Application\RequestPerson;
+use App\Modules\Identity\Http\AuditController;
 use App\Modules\Identity\Http\Authenticate;
 use App\Modules\Identity\Http\ClassroomController;
 use App\Modules\Identity\Http\InstitutionSession;
 use App\Modules\Identity\Http\PeopleController;
+use App\Modules\Identity\Http\RequirePermission;
+use App\Modules\Identity\Http\RoleController;
 use App\Modules\Identity\Http\SessionController;
 use App\Modules\Identity\Http\SignedInPerson;
+use App\Modules\Identity\Infrastructure\AuditLog;
 use App\Modules\Identity\Infrastructure\StudentQueries;
 use App\Shared\Outbox\DeliverOutbox;
 use App\Shared\Outbox\OutboxHandler;
@@ -35,6 +40,7 @@ final class IdentityServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(AdministratorInviter::class, InviteAdministrator::class);
+        $this->app->bind(AuditTrail::class, AuditLog::class);
         $this->app->bind(Guardianship::class, Families::class);
         $this->app->bind(StudentDirectory::class, StudentQueries::class);
         $this->app->bind(CurrentPerson::class, RequestPerson::class);
@@ -61,6 +67,7 @@ final class IdentityServiceProvider extends ServiceProvider
         });
         Route::middlewareGroup('institution', ['throttle:institution', ResolveInstitution::class, InstitutionSession::class, 'web']);
         Route::aliasMiddleware('person', Authenticate::class);
+        Route::aliasMiddleware('may', RequirePermission::class);
 
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::get('session', [SessionController::class, 'show']);
@@ -80,13 +87,24 @@ final class IdentityServiceProvider extends ServiceProvider
                 Route::get('/', [ClassroomController::class, 'index']);
                 Route::prefix('{classroom}')->whereUuid('classroom')->group(function (): void {
                     Route::get('/', [ClassroomController::class, 'show']);
-                    Route::put('drawings', [ClassroomController::class, 'draw']);
-                    Route::post('door', [ClassroomController::class, 'open']);
-                    Route::delete('door', [ClassroomController::class, 'close']);
+                    Route::put('drawings', [ClassroomController::class, 'draw'])->middleware('may:attendance.take');
+                    Route::post('door', [ClassroomController::class, 'open'])->middleware('may:attendance.take');
+                    Route::delete('door', [ClassroomController::class, 'close'])->middleware('may:attendance.take');
                 });
             });
 
-            Route::middleware(Authenticate::class.':COORDINATOR')->prefix('people')->group(function (): void {
+            Route::middleware(Authenticate::class.':COORDINATOR')->group(function (): void {
+                Route::middleware('may:audit.view')->get('audit', AuditController::class);
+                Route::middleware('may:roles.manage')->group(function (): void {
+                    Route::put('people/{person}/role', [PeopleController::class, 'changeRole'])->whereUuid('person');
+                    Route::get('roles', [RoleController::class, 'index']);
+                    Route::post('roles', [RoleController::class, 'store']);
+                    Route::put('roles/{role}', [RoleController::class, 'update'])->whereUuid('role');
+                    Route::delete('roles/{role}', [RoleController::class, 'destroy'])->whereUuid('role');
+                });
+            });
+
+            Route::middleware([Authenticate::class.':COORDINATOR', 'may:people.manage'])->prefix('people')->group(function (): void {
                 Route::get('/', [PeopleController::class, 'index']);
                 Route::post('/', [PeopleController::class, 'store']);
                 Route::post('import', [PeopleController::class, 'import'])->middleware('throttle:uploads');

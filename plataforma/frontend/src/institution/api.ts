@@ -1,4 +1,5 @@
 import { request } from '../http';
+import type { Permission } from '../permissions';
 import type { Level, SiteStyle } from '../theme/palette';
 import type { PhoneSetup } from '../ui/SecondStep';
 
@@ -36,6 +37,10 @@ export interface Me {
   last_name: string;
   email: string | null;
   role: Role;
+  /** El nombre de su rol en la institución. */
+  role_name?: string;
+  /** Null: su rol no tiene límites. */
+  permissions?: Permission[] | null;
   min_password: number;
   /** Ve la pantalla de los niños. */
   child?: boolean;
@@ -63,6 +68,8 @@ export interface Person {
   code: string | null;
   birth_date: string | null;
   role: Role;
+  role_id: string;
+  role_name: string;
   status: 'INVITED' | 'ACTIVE' | 'SUSPENDED';
   needs_authorization: boolean;
   guardian: { name: string; relationship: string; document: string } | null;
@@ -132,10 +139,14 @@ export const api = {
       `/people?${new URLSearchParams({ role, q, page: String(page), ...(pending ? { pending: '1' } : {}) }).toString()}`,
       { signal },
     ),
-  create: (role: Role, input: PersonInput) =>
-    request<{ data: Person; key: string | null }>('POST', '/people', { body: { role, ...input } }),
+  create: (role: Role, input: PersonInput, role_id?: string) =>
+    request<{ data: Person; key: string | null }>('POST', '/people', {
+      body: { role, ...input, ...(role_id ? { role_id } : {}) },
+    }),
   update: (id: string, input: PersonInput) =>
     request<Data<Person>>('PUT', `/people/${id}`, { body: input }).then(data),
+  changeRole: (id: string, role_id: string) =>
+    request<Data<Person>>('PUT', `/people/${id}/role`, { body: { role_id } }).then(data),
   changeStatus: (id: string, action: 'suspend' | 'reactivate') =>
     request<Data<Person>>('POST', `/people/${id}/${action}`).then(data),
   renewAccess: (id: string) =>

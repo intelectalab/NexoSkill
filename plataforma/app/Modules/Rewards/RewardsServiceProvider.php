@@ -36,15 +36,15 @@ final class RewardsServiceProvider extends ServiceProvider
 
         Route::prefix('api/v1')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
             Route::get('rewards/manage', [ManageController::class, 'show']);
-            Route::post('challenges', [ManageController::class, 'storeChallenge']);
+            Route::post('challenges', [ManageController::class, 'storeChallenge'])->middleware('may:rewards.manage');
             Route::prefix('challenges/{challenge}')->whereUuid('challenge')->group(function (): void {
-                Route::put('/', [ManageController::class, 'updateChallenge']);
-                Route::delete('/', [ManageController::class, 'removeChallenge']);
-                Route::post('publish', [ManageController::class, 'publishChallenge']);
+                Route::put('/', [ManageController::class, 'updateChallenge'])->middleware('may:rewards.manage');
+                Route::delete('/', [ManageController::class, 'removeChallenge'])->middleware('may:rewards.manage');
+                Route::post('publish', [ManageController::class, 'publishChallenge'])->middleware('may:rewards.manage');
             });
-            Route::post('badges', [ManageController::class, 'storeBadge']);
-            Route::put('badges/{badge}', [ManageController::class, 'updateBadge'])->whereUuid('badge');
-            Route::delete('badges/{badge}', [ManageController::class, 'removeBadge'])->whereUuid('badge');
+            Route::post('badges', [ManageController::class, 'storeBadge'])->middleware('may:rewards.manage');
+            Route::put('badges/{badge}', [ManageController::class, 'updateBadge'])->whereUuid('badge')->middleware('may:rewards.manage');
+            Route::delete('badges/{badge}', [ManageController::class, 'removeBadge'])->whereUuid('badge')->middleware('may:rewards.manage');
         });
     }
 }

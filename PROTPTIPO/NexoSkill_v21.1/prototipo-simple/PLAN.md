@@ -187,6 +187,13 @@ Quedan fuera: el límite de tiempo de juego en casa y asignar juegos distintos a
 
 Quedan fuera: horarios que cambian de una semana a otra y separar alumnos o cursos por sede.
 
+### S26 · Roles, permisos y auditoría
+**Hecho el 23/12/2026.** Cada rol del personal es de un tipo, docente o administrador, y tiene hasta 17 permisos que se marcan o se quitan. La institución puede limitar el rol «Docente» y crear otros, como «Auxiliar» o «Secretaría». El servidor comprueba el permiso en cada ruta, y las pantallas dejan de mostrar lo que ese rol no puede hacer. El rol «Administrador» siempre puede todo, nadie cambia su propio rol y solo quien da roles llega a las cuentas de administradores.
+
+La auditoría cuenta con frases quién hizo qué, y se busca por persona, por tema y por día. Nadie puede cambiarla ni borrarla.
+
+Quedan fuera: dar un permiso solo en algunos cursos y tener dos roles a la vez.
+
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.
 - **Cuentas y dominio:** servidor, dominio con acceso a su DNS y correo saliente.

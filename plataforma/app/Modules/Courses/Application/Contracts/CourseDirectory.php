@@ -44,6 +44,14 @@ interface CourseDirectory
     public function attended(string $studentId): array;
 
     /**
+     * Los nombres de esos cursos, como están en el borrador. Solo para quien ve todos.
+     *
+     * @param  list<string>  $courseIds
+     * @return array<string, string>
+     */
+    public function titles(array $courseIds): array;
+
+    /**
      * @param  list<string>  $itemIds
      * @return array<string, array{type: string, title: string}>
      */

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Modules\Notices\Mail\Notice;
 use App\Shared\Outbox\DeliverOutbox;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\Support\School;
 
@@ -241,7 +243,7 @@ it('un anuncio llega a quien le toca, y por correo solo si se pidió y la person
 it('de noche el aviso espera a la mañana solo en el correo, y retirado ya no sale', function (): void {
     $course = ($this->open)([[]], [$this->ana]);
     // Por venir: la base usa su propio reloj para saber qué ya toca enviar
-    $night = now()->addDays(2)->setTime(3, 0);
+    $night = Carbon::createFromTimestamp(time())->addDays(2)->setTime(3, 0);
     $this->travelTo($night);      // las 10 de la noche en Lima
     ($this->as)('docente');
     foreach (['Uno', 'Dos'] as $title) {
@@ -252,7 +254,7 @@ it('de noche el aviso espera a la mañana solo en el correo, y retirado ya no sa
     $this->school->call('DELETE', '/announcements/'.School::db()->table('announcements')->where('course_id', $course)->where('title', 'Dos')->value('id'));
 
     $this->travelTo($night->copy()->setTime(13, 1));
-    School::db()->table('outbox_events')->where('tenant_id', $this->school->tenant)->whereNull('dispatched_at')->update(['available_at' => now()->subDay()]);
+    School::db()->table('outbox_events')->where('tenant_id', $this->school->tenant)->whereNull('dispatched_at')->update(['available_at' => DB::raw("now() - interval '1 minute'")]);
     expect(School::db()->table('outbox_events')->where('tenant_id', $this->school->tenant)->count())->toBe(2);
     dispatch_sync(new DeliverOutbox);
     Mail::assertSent(Notice::class, 1);

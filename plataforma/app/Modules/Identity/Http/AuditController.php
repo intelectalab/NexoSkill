@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity\Http;
+
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Identity\Application\AuditSentences;
+use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use stdClass;
+
+/** Quién hizo qué, de lo más nuevo a lo más antiguo. Solo se lee: nadie puede cambiarla ni borrarla. */
+final readonly class AuditController
+{
+    public function __construct(private StudentDirectory $people, private CourseDirectory $courses) {}
+
+    public function __invoke(Request $request): JsonResponse
+    {
+        $request->validate(['group' => ['nullable', Rule::in(array_keys(AuditSentences::GROUPS))], 'q' => ['nullable', 'string', 'max:100'], 'day' => ['nullable', 'date_format:Y-m-d'], 'page' => ['nullable', 'integer', 'between:1,100000']]);
+        $query = DB::table('audit_events as a')->leftJoin('users as u', 'u.id', '=', 'a.actor_user_id');
+        if (($group = $request->string('group')->value()) !== '') {
+            $query->whereIn('a.action', AuditSentences::actionsOf($group));
+        }
+        if (($day = $request->string('day')->value()) !== '') {
+            $start = Carbon::parse($day);
+            $query->where('a.created_at', '>=', $start)->where('a.created_at', '<', $start->clone()->addDay());
+        }
+        foreach (array_slice(array_filter(explode(' ', $request->string('q')->squish()->value()), fn (string $w): bool => $w !== ''), 0, 6) as $word) {
+            $like = '%'.addcslashes($word, '%_\\').'%';
+            $query->where(fn (Builder $w) => $w->whereLike('u.first_name', $like)->orWhereLike('u.last_name', $like));
+        }
+        $page = $query->orderByDesc('a.created_at')->orderByDesc('a.id')->paginate(30, ['a.id', 'a.action', 'a.actor_user_id', 'a.platform_admin_id', 'a.subject_type', 'a.subject_id', 'a.changes_json', 'a.created_at', 'u.first_name', 'u.last_name']);
+
+        return new JsonResponse([
+            'data' => $this->told($page->items()), 'groups' => AuditSentences::GROUPS,
+            'meta' => ['total' => $page->total(), 'page' => $page->currentPage(), 'pages' => $page->lastPage()],
+        ]);
+    }
+
+    /**
+     * @param  array<int, stdClass>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function told(array $rows): array
+    {
+        $people = $courses = $changes = [];
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $change */
+            $change = $changes[$row->id] = (array) json_decode($row->changes_json, true, flags: JSON_THROW_ON_ERROR);
+            $row->subject_type === 'person' && $people[] = (string) $row->subject_id;
+            $row->subject_type === 'course' && $courses[] = (string) $row->subject_id;
+            is_string($change['student'] ?? null) && $people[] = $change['student'];
+        }
+        $names = array_map(fn (array $p): string => "{$p['first_name']} {$p['last_name']}", $this->people->describe(array_values(array_unique($people))));
+        $titles = $this->courses->titles(array_values(array_unique($courses)));
+
+        return array_map(function (stdClass $row) use ($names, $titles, $changes): array {
+            $values = array_map(strval(...), array_filter($changes[$row->id], is_scalar(...)));
+            $values['person'] = $names[$row->subject_id] ?? 'una persona';
+            $values['course'] = $titles[$row->subject_id] ?? 'un curso';
+            isset($values['student']) && $values['student'] = $names[$values['student']] ?? 'un alumno';
+
+            return [
+                'id' => $row->id, 'at' => $row->created_at,
+                'who' => $row->actor_user_id !== null ? "$row->first_name $row->last_name" : ($row->platform_admin_id !== null ? 'Equipo de NexoSkill' : 'El sistema'),
+                'what' => AuditSentences::say($row->action, $values),
+                'group' => AuditSentences::ALL[$row->action][0] ?? null,
+            ];
+        }, array_values($rows));
+    }
+}

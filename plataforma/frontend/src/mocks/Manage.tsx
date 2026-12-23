@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { when } from '../dates';
 import { asApiError } from '../http';
 import { card, Quiet, Tag } from '../participation/common';
+import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
@@ -99,6 +100,7 @@ function List({
       setProblem(fields.publish ?? message);
     }
   };
+  const edits = useMay('exams.manage');
   const canCreate = data.topics.length > 0;
   return (
     <>
@@ -107,7 +109,7 @@ function List({
           <h1 className="text-4xl font-bold">{texts.title}</h1>
           <p className="text-muted max-w-[60ch] text-lg">{canCreate ? t.about : t.noTopics}</p>
         </div>
-        {canCreate && (
+        {canCreate && edits && (
           <Button onClick={onCreate}>
             <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
           </Button>
@@ -134,28 +136,36 @@ function List({
                         {name}
                       </Link>
                     )}
-                    <Quiet
-                      onClick={() => void act(() => mocks.publish(m.id, m.status === 'DRAFT'))}
-                    >
-                      {m.status === 'DRAFT' ? t.publish : t.hide}
-                      {name}
-                    </Quiet>
-                    <Quiet onClick={() => onEdit(m)}>
-                      {t.edit}
-                      {name}
-                    </Quiet>
+                    {edits && (
+                      <>
+                        <Quiet
+                          onClick={() => void act(() => mocks.publish(m.id, m.status === 'DRAFT'))}
+                        >
+                          {m.status === 'DRAFT' ? t.publish : t.hide}
+                          {name}
+                        </Quiet>
+                        <Quiet onClick={() => onEdit(m)}>
+                          {t.edit}
+                          {name}
+                        </Quiet>
+                      </>
+                    )}
                     <Quiet onClick={() => setSeeing(m)}>
                       {t.sample}
                       {name}
                     </Quiet>
-                    <Quiet onClick={() => void act(() => mocks.duplicate(m.id))}>
-                      {t.duplicate}
-                      {name}
-                    </Quiet>
-                    <Quiet onClick={() => setRemoving(m)}>
-                      {t.remove}
-                      {name}
-                    </Quiet>
+                    {edits && (
+                      <>
+                        <Quiet onClick={() => void act(() => mocks.duplicate(m.id))}>
+                          {t.duplicate}
+                          {name}
+                        </Quiet>
+                        <Quiet onClick={() => setRemoving(m)}>
+                          {t.remove}
+                          {name}
+                        </Quiet>
+                      </>
+                    )}
                   </div>
                 )}
               </li>

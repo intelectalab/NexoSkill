@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../../http';
+import { useMay } from '../../permissions';
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
@@ -29,7 +30,13 @@ export function People({
   start: 'STUDENT' | 'TEACHER';
   onLeave: () => void;
 }) {
-  const roles: Role[] = start === 'STUDENT' ? ['STUDENT', 'PARENT'] : ['TEACHER', 'COORDINATOR'];
+  const seesAdmins = useMay('roles.manage');
+  const roles: Role[] =
+    start === 'STUDENT'
+      ? ['STUDENT', 'PARENT']
+      : seesAdmins
+        ? ['TEACHER', 'COORDINATOR']
+        : ['TEACHER'];
   const [role, setRole] = useState<Role>(start);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -159,7 +166,13 @@ export function People({
                   {person.last_name}, {person.first_name}
                 </h2>
                 <p className="text-muted break-all">
-                  {[person.code, person.email].filter(Boolean).join(' · ')}
+                  {[
+                    person.code,
+                    person.email,
+                    person.role_name !== texts.roleNames[person.role] && person.role_name,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
                 {person.role === 'PARENT' && (
                   <p className="break-words">

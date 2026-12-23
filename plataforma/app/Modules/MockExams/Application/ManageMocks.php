@@ -6,6 +6,7 @@ namespace App\Modules\MockExams\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
+use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\MockExams\Domain\Events\MockPublished;
@@ -27,7 +28,7 @@ use stdClass;
  */
 final readonly class ManageMocks
 {
-    public function __construct(
+    public function __construct(private AuditTrail $audit,
         private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private CourseStanding $standing,
         private StudentDirectory $people, private MockShelf $shelf, private MockBank $bank, private QuestionCatalog $questions,
     ) {}
@@ -84,11 +85,15 @@ final readonly class ManageMocks
     public function publish(string $id, bool $on): void
     {
         $this->announce(DB::transaction(function () use ($id, $on): ?stdClass {
-            $this->mine($id, lock: true);
+            $mock = $this->mine($id, lock: true);
             if ($on) {
-                return $this->turnOn($id);
+                $published = $this->turnOn($id);
+                $this->audit->note('mock.published', 'mock', $id, ['name' => $mock->title]);
+
+                return $published;
             }
             DB::table('mock_exams')->where('id', $id)->update(['status' => 'DRAFT']);
+            $this->audit->note('mock.withdrawn', 'mock', $id, ['name' => $mock->title]);
 
             return null;
         }));

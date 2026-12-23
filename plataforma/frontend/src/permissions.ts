@@ -1,0 +1,31 @@
+import { createContext, useContext } from 'react';
+
+/** Lo que un rol puede tener o no. El servidor lo comprueba siempre; aquí solo se deja de mostrar lo que no serviría. */
+export type Permission =
+  | 'courses.edit'
+  | 'courses.enroll'
+  | 'groups.manage'
+  | 'attendance.take'
+  | 'calendar.edit'
+  | 'bank.edit'
+  | 'exams.manage'
+  | 'grades.change'
+  | 'reports.view'
+  | 'certificates.manage'
+  | 'rewards.manage'
+  | 'announcements.send'
+  | 'messages.send'
+  | 'people.manage'
+  | 'roles.manage'
+  | 'institution.manage'
+  | 'audit.view';
+
+/** Null: su rol no tiene límites. */
+export const Permissions = createContext<Permission[] | null>(null);
+
+export const allows = (permissions: Permission[] | null | undefined, permission: Permission) =>
+  permissions == null || permissions.includes(permission);
+
+export function useMay(permission: Permission): boolean {
+  return allows(useContext(Permissions), permission);
+}

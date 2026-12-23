@@ -23,8 +23,8 @@ final class MessagesServiceProvider extends ServiceProvider
             Route::get('contacts', [MessageController::class, 'contacts']);
             Route::get('{thread}', [MessageController::class, 'show'])->whereUuid('thread');
             Route::middleware('throttle:messages')->group(function (): void {
-                Route::post('/', [MessageController::class, 'store']);
-                Route::post('{thread}', [MessageController::class, 'reply'])->whereUuid('thread');
+                Route::post('/', [MessageController::class, 'store'])->middleware('may:messages.send');
+                Route::post('{thread}', [MessageController::class, 'reply'])->whereUuid('thread')->middleware('may:messages.send');
             });
         });
     }

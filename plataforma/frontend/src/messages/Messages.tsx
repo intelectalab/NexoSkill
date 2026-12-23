@@ -5,6 +5,7 @@ import { when } from '../dates';
 import type { Role } from '../institution/api';
 import { card, PlainText, Tag } from '../participation/common';
 import { navigate } from '../router';
+import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
@@ -26,6 +27,7 @@ export function Messages({ role, threadId }: { role: Role; threadId: string | un
 }
 
 function All({ role }: { role: Role }) {
+  const writes = useMay('messages.send');
   const [list, error] = useLoad((signal) => messages.list(signal), 'all');
   const [writing, setWriting] = useState(false);
   return (
@@ -33,9 +35,11 @@ function All({ role }: { role: Role }) {
       <header className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-4xl font-bold">{t.title}</h1>
-          <Button onClick={() => setWriting(true)}>
-            <PenLine aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
-          </Button>
+          {writes && (
+            <Button onClick={() => setWriting(true)}>
+              <PenLine aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
+            </Button>
+          )}
         </div>
         <p className="text-muted text-lg">{t.about[role]}</p>
       </header>
@@ -79,6 +83,7 @@ function All({ role }: { role: Role }) {
 }
 
 function Conversation({ id, role }: { id: string; role: Role }) {
+  const writes = useMay('messages.send');
   const [thread, error, setThread] = useLoad((signal) => messages.open(id, signal), id);
   return (
     <section className="grid max-w-3xl gap-6">
@@ -98,10 +103,12 @@ function Conversation({ id, role }: { id: string; role: Role }) {
               </p>
             </header>
             <Said thread={open} />
-            {open.can_write ? (
+            {open.can_write && writes ? (
               <Reply id={id} onSent={setThread} />
             ) : (
-              <p className="bg-soft rounded-xl px-4 py-3">{t.closed}</p>
+              <p className="bg-soft rounded-xl px-4 py-3">
+                {open.can_write ? t.notAllowed : t.closed}
+              </p>
             )}
           </>
         )}

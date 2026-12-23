@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import type { Role } from '../institution/api';
+import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
@@ -85,6 +86,7 @@ export function Timetables() {
 }
 
 function Editable({ teacher }: { teacher: string | null }) {
+  const edits = useMay('calendar.edit');
   const [blocks, error, setBlocks] = useLoad(
     (signal) => timetable.week(teacher, signal),
     teacher ?? 'mine',
@@ -99,11 +101,13 @@ function Editable({ teacher }: { teacher: string | null }) {
             <p className="text-lg font-semibold">
               {t.hours(all.reduce((sum, b) => sum + minutes(b.ends) - minutes(b.starts), 0))}
             </p>
-            <Button onClick={() => setOpen(Math.min(6, weekdayOf(new Date())))}>
-              <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.add}
-            </Button>
+            {edits && (
+              <Button onClick={() => setOpen(Math.min(6, weekdayOf(new Date())))}>
+                <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.add}
+              </Button>
+            )}
           </div>
-          <Week blocks={all} onAdd={setOpen} onOpen={setOpen} />
+          {edits ? <Week blocks={all} onAdd={setOpen} onOpen={setOpen} /> : <Week blocks={all} />}
           {open !== null && (
             <BlockForm
               teacher={teacher}

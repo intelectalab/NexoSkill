@@ -20,7 +20,16 @@ final readonly class Person
         public bool $needsAuthorization,
         /** Cifrado. Null: todavía no vinculó su teléfono. */
         public ?string $phoneSecret,
+        public string $roleName = '',
+        /** @var list<string>|null null: su rol no tiene límites */
+        public ?array $permissions = null,
     ) {}
+
+    /** Un rol solo quita: lo que cada tipo de cuenta alcanza lo deciden las rutas. */
+    public function may(Permission $permission): bool
+    {
+        return $this->permissions === null || in_array($permission->value, $this->permissions, true);
+    }
 
     public function isSuspended(): bool
     {
