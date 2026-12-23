@@ -17,6 +17,7 @@ import { CourseCertificate } from '../certificates/CourseCertificate';
 import { asApiError } from '../http';
 import { type Permission, Permissions, allows } from '../permissions';
 import { hrefOf, navigate } from '../router';
+import { useFeature } from '../template';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
@@ -88,6 +89,7 @@ export function CourseEditor({ id }: { id: string }) {
   // Al guardar no vuelven los docentes, que solo vienen al abrir el curso
   const setCourse = (next: Draft) => setWhole((now) => ({ ...now, ...next }));
   const [error, setError] = useState<string | null>(null);
+  const certificates = useFeature('certificates');
   const [tab, setTab] = useState<keyof typeof t.tabs>('content');
   const [open, setOpen] = useState<Open | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -179,6 +181,7 @@ export function CourseEditor({ id }: { id: string }) {
         className="border-line flex flex-wrap gap-2 border-b pb-3"
       >
         {(Object.keys(t.tabs) as (keyof typeof t.tabs)[])
+          .filter((key) => key !== 'certificate' || certificates)
           .filter((key) => level === 'KINDER' || (key !== 'day' && key !== 'areas'))
           .filter((key) => {
             const need = needs[key];

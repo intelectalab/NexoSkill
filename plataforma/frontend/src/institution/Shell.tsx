@@ -65,7 +65,7 @@ export function Shell({
 }) {
   const [open, setOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
-  const items = menuOf(me);
+  const items = menuOf(me, institution.template);
   const path = usePath();
 
   useEffect(() => {

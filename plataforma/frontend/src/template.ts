@@ -1,0 +1,69 @@
+import { createContext, useContext } from 'react';
+
+/** Lo que una institución puede apagar. Apagarlo solo deja de mostrarlo. */
+export const FEATURES = [
+  'path',
+  'practice',
+  'rewards',
+  'mocks',
+  'grades',
+  'certificates',
+  'families',
+  'timetable',
+  'campuses',
+] as const;
+export type Feature = (typeof FEATURES)[number];
+
+/** Las partes del inicio del alumno. */
+export const BLOCKS = ['next', 'practice', 'today', 'soon', 'news'] as const;
+export type Block = (typeof BLOCKS)[number];
+
+export const WORDS = ['student', 'students', 'teacher', 'teachers', 'course', 'courses'] as const;
+export type Word = (typeof WORDS)[number];
+
+/** Con qué palabras, qué opciones y qué inicio trabaja una institución. */
+export interface Template {
+  words: Record<Word, string>;
+  off: Feature[];
+  home: Block[];
+  /** Cambió algo de lo que trae su tipo. */
+  custom: boolean;
+}
+
+export const PLAIN: Template = {
+  words: {
+    student: 'alumno',
+    students: 'alumnos',
+    teacher: 'docente',
+    teachers: 'docentes',
+    course: 'curso',
+    courses: 'cursos',
+  },
+  off: [],
+  home: [...BLOCKS],
+  custom: false,
+};
+
+const upper = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
+/** Cambia «alumno», «docente» y «curso» por las palabras de la institución. Solo para menús y títulos. */
+export function say({ words }: Template, text: string): string {
+  return text.replace(/\b(alumno|docente|curso)(s?)\b/gi, (found, base: string, plural: string) => {
+    const key = { alumno: 'student', docente: 'teacher', curso: 'course' }[base.toLowerCase()];
+    const word = words[`${key ?? ''}${plural ? 's' : ''}` as Word];
+    return /^[A-Z]/.test(found) ? upper(word) : word;
+  });
+}
+
+export const TemplateContext = createContext<Template>(PLAIN);
+
+export function useSay(): (text: string) => string {
+  const template = useContext(TemplateContext);
+  return (text) => say(template, text);
+}
+
+export const uses = (template: Template, feature: Feature) => !template.off.includes(feature);
+
+export function useFeature(feature: Feature): boolean {
+  return uses(useContext(TemplateContext), feature);
+}

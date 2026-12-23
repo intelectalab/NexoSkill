@@ -1,5 +1,6 @@
 import { request } from '../http';
 import type { Permission } from '../permissions';
+import type { Template } from '../template';
 import type { Level, SiteStyle } from '../theme/palette';
 import type { PhoneSetup } from '../ui/SecondStep';
 
@@ -21,6 +22,7 @@ export interface Institution {
   brand_color: string;
   level: Level;
   style?: SiteStyle;
+  template?: Template;
   /** Su administrador todavía no pasó por «Crea tu sitio». */
   needs_setup?: boolean;
   logo: string | null;

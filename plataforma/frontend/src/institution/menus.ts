@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 
 import { allows, type Permission } from '../permissions';
+import { type Feature, PLAIN, say, type Template, uses } from '../template';
 import type { Me, Role } from './api';
 
 export interface MenuItem {
@@ -49,6 +50,21 @@ const needs: Partial<Record<Role, Record<string, Permission>>> = {
     '/avance': 'reports.view',
     '/apariencia': 'institution.manage',
   },
+};
+
+/** De qué opción de la plantilla es cada pantalla. */
+const belongs: Partial<Record<Role, Record<string, Feature>>> = {
+  STUDENT: {
+    '/mi-ruta': 'path',
+    '/practicar': 'practice',
+    '/retos': 'rewards',
+    '/simulacros': 'mocks',
+    '/notas': 'grades',
+    '/certificados': 'certificates',
+  },
+  TEACHER: { '/retos': 'rewards', '/simulacros': 'mocks', '/mensajes': 'families' },
+  COORDINATOR: { '/retos': 'rewards', '/simulacros': 'mocks' },
+  PARENT: { '/horario': 'timetable' },
 };
 
 const home = (about: string): MenuItem => ({ path: '/', label: 'Inicio', icon: Home, about });
@@ -222,17 +238,32 @@ export const menus: Record<Role, MenuItem[]> = {
   ],
 };
 
-/** El menú de alguien: el de su tipo de cuenta, sin lo que su rol no permite. */
-export function menuOf({ role, permissions }: Pick<Me, 'role' | 'permissions'>): MenuItem[] {
-  return menus[role].filter(({ path }) => {
-    const need = needs[role]?.[path];
-    return need === undefined || allows(permissions, need);
-  });
+type Who = Pick<Me, 'role' | 'permissions'>;
+
+/** El menú de alguien: el de su tipo de cuenta, sin lo que su rol no permite ni lo que su institución apagó. */
+export function menuOf({ role, permissions }: Who, template: Template = PLAIN): MenuItem[] {
+  return menus[role]
+    .filter(({ path }) => {
+      const need = needs[role]?.[path];
+      const feature = belongs[role]?.[path];
+      return (
+        (need === undefined || allows(permissions, need)) &&
+        (feature === undefined || uses(template, feature))
+      );
+    })
+    .map((item) => ({
+      ...item,
+      label: say(template, item.label),
+      about: say(template, item.about),
+    }));
 }
 
-/** Una dirección que no es de su menú lleva al inicio. */
-export function itemFor(me: Pick<Me, 'role' | 'permissions'>, path: string): MenuItem {
-  const items = menuOf(me);
+/**
+ * Una dirección que no es de su menú lleva al inicio. Lo que la institución apagó no está en el menú,
+ * pero abre igual: puede venir de un aviso o de un correo.
+ */
+export function itemFor(me: Who, path: string, template: Template = PLAIN): MenuItem {
+  const items = menuOf(me, { ...template, off: [] });
   return (
     items.find((item) => item.path === path) ??
     items.find((item) => item.path !== '/' && path.startsWith(`${item.path}/`)) ??

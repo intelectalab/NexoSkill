@@ -38,6 +38,7 @@ import { Complaints } from '../support/Complaints';
 import { Desk } from '../support/Desk';
 import { Help } from '../support/Help';
 import { BOOK_PATH, texts as support } from '../support/texts';
+import { PLAIN, say, TemplateContext } from '../template';
 import { Account } from './Account';
 import { AdminHome } from './AdminHome';
 import { type Institution, type Me, api } from './api';
@@ -50,6 +51,7 @@ import { Roles } from './people/Roles';
 import { Shell } from './Shell';
 import { StudentHome } from './StudentHome';
 import { TeacherHome } from './TeacherHome';
+import { TemplatePage } from './TemplatePage';
 import { texts } from './texts';
 
 export function Home({
@@ -64,14 +66,15 @@ export function Home({
   onLook: (changes: Partial<Institution>) => void;
 }) {
   const path = usePath();
-  const item = itemFor(me, path);
+  const template = institution.template ?? PLAIN;
+  const item = itemFor(me, path, template);
   const [dialog, setDialog] = useState<'account' | 'password' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const signOut = () => void api.signOut().then(onLeave, onLeave);
 
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
   // Lo que no cabe en un menú se abre desde el inicio: «Anuncios», y para el administrador
-  // «Calendario», «Mensajes», «Horarios», «Sedes», «Roles y permisos», «Soporte», «Reclamaciones» y «Auditoría».
+  // «Calendario», «Mensajes», «Horarios», «Sedes», «Plantilla», «Roles y permisos», «Soporte», «Reclamaciones» y «Auditoría».
   // «Ayuda» está arriba, junto a los avisos.
   const may = (permission: Parameters<typeof allows>[1]) =>
     me.role === 'COORDINATOR' && allows(me.permissions, permission);
@@ -84,6 +87,7 @@ export function Home({
     (path === '/calendario' && me.role !== 'PARENT') ||
     path === '/horario' ||
     (path === '/sedes' && may('institution.manage')) ||
+    (path === '/plantilla' && may('institution.manage')) ||
     (path === '/roles' && may('roles.manage')) ||
     (path === '/auditoria' && may('audit.view')) ||
     path.startsWith('/banco/nueva/') ||
@@ -129,13 +133,15 @@ export function Home({
     if (path === '/horario')
       return me.role === 'COORDINATOR' ? <Timetables /> : <MyTimetable role={me.role} />;
     if (path === '/sedes' && may('institution.manage')) return <Campuses />;
+    if (path === '/plantilla' && may('institution.manage'))
+      return <TemplatePage institution={institution} onSaved={onLook} />;
     if (path === '/roles' && may('roles.manage')) return <Roles />;
     if (path === '/auditoria' && may('audit.view')) return <Audit />;
     if (path === '/calendario') return <Calendar role={me.role} />;
     if (item.path === '/certificados') return <MyCertificates />;
     if (item.path === '/avance') return <FollowUp title={reportTexts.followUp.title} />;
     if (item.path === '/alumnos' && me.role === 'TEACHER')
-      return <FollowUp title={reportTexts.followUp.mine} />;
+      return <FollowUp title={say(template, reportTexts.followUp.mine)} />;
     if (item.path === '/cursos') {
       if (me.role === 'STUDENT') {
         if (courseId && itemId)
@@ -208,35 +214,37 @@ export function Home({
 
   return (
     <Permissions value={me.permissions ?? null}>
-      <Shell
-        institution={institution}
-        me={me}
-        current={item.path}
-        onAccount={() => setDialog('account')}
-      >
-        <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
-          {notice}
-        </p>
-        {page}
-        {dialog === 'account' && (
-          <Account
-            me={me}
-            onChangePassword={() => setDialog('password')}
-            onSignOut={signOut}
-            onClose={() => setDialog(null)}
-          />
-        )}
-        {dialog === 'password' && (
-          <ChangePassword
-            me={me}
-            onSaved={() => {
-              setDialog(null);
-              setNotice(texts.change.done);
-            }}
-            onClose={() => setDialog(null)}
-          />
-        )}
-      </Shell>
+      <TemplateContext value={template}>
+        <Shell
+          institution={institution}
+          me={me}
+          current={item.path}
+          onAccount={() => setDialog('account')}
+        >
+          <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
+            {notice}
+          </p>
+          {page}
+          {dialog === 'account' && (
+            <Account
+              me={me}
+              onChangePassword={() => setDialog('password')}
+              onSignOut={signOut}
+              onClose={() => setDialog(null)}
+            />
+          )}
+          {dialog === 'password' && (
+            <ChangePassword
+              me={me}
+              onSaved={() => {
+                setDialog(null);
+                setNotice(texts.change.done);
+              }}
+              onClose={() => setDialog(null)}
+            />
+          )}
+        </Shell>
+      </TemplateContext>
     </Permissions>
   );
 }

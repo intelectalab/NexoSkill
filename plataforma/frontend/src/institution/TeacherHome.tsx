@@ -7,6 +7,7 @@ import { Classrooms } from '../kids/Classrooms';
 import { LatestAnnouncements } from '../notices/Announcements';
 import { useMay } from '../permissions';
 import { reports } from '../reports/api';
+import { useSay } from '../template';
 import { useLoad } from '../ui/useLoad';
 import { texts } from './texts';
 import { Tile, Tiles } from './Tile';
@@ -14,6 +15,7 @@ import { Tile, Tiles } from './Tile';
 const t = texts.teacherHome;
 
 export function TeacherHome({ name, about }: { name: string; about: string }) {
+  const word = useSay();
   const grades = useMay('grades.change');
   const seesReports = useMay('reports.view');
   const [queue, queueError] = useLoad((signal) => grading.queue(signal), 'queue');
@@ -43,7 +45,7 @@ export function TeacherHome({ name, about }: { name: string; about: string }) {
             <Tile
               icon={Users}
               title={t.call}
-              detail={say(follow?.total, followError, t.callCount)}
+              detail={word(say(follow?.total, followError, t.callCount))}
               path="/alumnos"
             />
           )}

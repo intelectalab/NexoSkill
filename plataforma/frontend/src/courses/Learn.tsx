@@ -10,6 +10,7 @@ import { Activity } from '../questions/Activity';
 import { SceneView } from '../questions/board/SceneView';
 import { onSent } from '../http';
 import { hrefOf, navigate } from '../router';
+import { useSay } from '../template';
 import { useCourseLevel } from '../theme/level';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
@@ -51,10 +52,11 @@ function Progress({ value }: { value: number }) {
 }
 
 export function MyCourses() {
+  const say = useSay();
   const [list, error] = useLoad((signal) => learn.list(signal), 'list');
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold">{t.title}</h1>
+      <h1 className="text-4xl font-bold">{say(t.title)}</h1>
       {error && <Notice>{error}</Notice>}
       {list === null ? (
         !error && <p role="status">{texts.loading}</p>
@@ -82,6 +84,7 @@ export function MyCourses() {
 }
 
 export function CourseView({ id }: { id: string }) {
+  const say = useSay();
   const [shown, error] = useLoad((signal) => learn.course(id, signal), id);
   useCourseLevel(id, shown?.level);
 
@@ -97,7 +100,7 @@ export function CourseView({ id }: { id: string }) {
         onClick={go('/cursos')}
         className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
       >
-        <ArrowLeft aria-hidden="true" className="size-5" /> {t.backAll}
+        <ArrowLeft aria-hidden="true" className="size-5" /> {say(t.backAll)}
       </a>
       <header className="grid gap-3">
         <h1 className="text-4xl font-bold break-words">{shown.title}</h1>

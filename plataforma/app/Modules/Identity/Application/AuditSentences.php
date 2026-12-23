@@ -70,6 +70,8 @@ final class AuditSentences
         'institution.setup_finished' => ['institution', 'terminó de crear el sitio'],
         'institution.logo_changed' => ['institution', 'cambió el logo'],
         'institution.logo_removed' => ['institution', 'quitó el logo'],
+        'institution.template_changed' => ['institution', 'cambió la plantilla'],
+        'institution.template_reset' => ['institution', 'volvió a la plantilla de su tipo'],
         'institution.entrance_changed' => ['institution', 'cambió el mensaje de la entrada'],
         'institution.entrance_photo_changed' => ['institution', 'cambió la foto de la entrada'],
         'institution.entrance_photo_removed' => ['institution', 'quitó la foto de la entrada'],

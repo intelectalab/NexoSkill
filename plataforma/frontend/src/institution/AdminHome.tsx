@@ -8,6 +8,7 @@ import {
   LifeBuoy,
   MapPin,
   Megaphone,
+  LayoutTemplate,
   MessageCircle,
   Palette,
   Scale,
@@ -20,14 +21,20 @@ import { useMay } from '../permissions';
 import { reports } from '../reports/api';
 import { institutionBook, institutionDesk } from '../support/api';
 import { texts as support } from '../support/texts';
+import { useFeature, useSay } from '../template';
 import { useLoad } from '../ui/useLoad';
 import { api, type Role } from './api';
+import { texts as templateTexts } from './templateTexts';
 import { texts } from './texts';
 import { Tile, Tiles } from './Tile';
 
 const t = texts.adminHome;
 
 export function AdminHome() {
+  const say = useSay();
+  const families = useFeature('families');
+  const timetable = useFeature('timetable');
+  const campuses = useFeature('campuses');
   const people = useMay('people.manage');
   const institution = useMay('institution.manage');
   const seesReports = useMay('reports.view');
@@ -62,7 +69,7 @@ export function AdminHome() {
 
   const count = (role: Role, [one, many]: readonly [string, string]) => {
     const n = counts[role];
-    return n === undefined ? texts.loading : `${String(n)} ${n === 1 ? one : many}`;
+    return n === undefined ? texts.loading : `${String(n)} ${say(n === 1 ? one : many)}`;
   };
 
   return (
@@ -75,13 +82,13 @@ export function AdminHome() {
               <>
                 <Tile
                   icon={GraduationCap}
-                  title={t.students}
+                  title={say(t.students)}
                   detail={count('STUDENT', t.studentCount)}
                   path="/alumnos"
                 />
                 <Tile
                   icon={UsersRound}
-                  title={t.teachers}
+                  title={say(t.teachers)}
                   detail={count('TEACHER', t.teacherCount)}
                   path="/docentes"
                 />
@@ -91,7 +98,9 @@ export function AdminHome() {
               <Tile
                 icon={TrendingUp}
                 title={t.followUp}
-                detail={follow === null ? (followError ?? texts.loading) : t.calling(follow.total)}
+                detail={
+                  follow === null ? (followError ?? texts.loading) : say(t.calling(follow.total))
+                }
                 path="/avance"
               />
             )}
@@ -117,25 +126,42 @@ export function AdminHome() {
           <Tile
             icon={Megaphone}
             title={t.announcements}
-            detail={t.announcementsDetail}
+            detail={say(t.announcementsDetail)}
             path="/anuncios"
           />
-          <Tile
-            icon={MessageCircle}
-            title={t.messages}
-            detail={t.messagesDetail}
-            path="/mensajes"
-          />
+          {families && (
+            <Tile
+              icon={MessageCircle}
+              title={t.messages}
+              detail={t.messagesDetail}
+              path="/mensajes"
+            />
+          )}
           <Tile
             icon={CalendarDays}
             title={t.calendar}
             detail={t.calendarDetail}
             path="/calendario"
           />
-          <Tile icon={Clock} title={t.timetable} detail={t.timetableDetail} path="/horario" />
+          {timetable && (
+            <Tile
+              icon={Clock}
+              title={t.timetable}
+              detail={say(t.timetableDetail)}
+              path="/horario"
+            />
+          )}
           {institution && (
             <>
-              <Tile icon={MapPin} title={t.campuses} detail={t.campusesDetail} path="/sedes" />
+              {campuses && (
+                <Tile icon={MapPin} title={t.campuses} detail={t.campusesDetail} path="/sedes" />
+              )}
+              <Tile
+                icon={LayoutTemplate}
+                title={templateTexts.title}
+                detail={say(templateTexts.tile)}
+                path="/plantilla"
+              />
               <Tile
                 icon={Palette}
                 title={t.appearance}
@@ -146,7 +172,7 @@ export function AdminHome() {
             </>
           )}
           {seesRoles && (
-            <Tile icon={KeyRound} title={t.roles} detail={t.rolesDetail} path="/roles" />
+            <Tile icon={KeyRound} title={t.roles} detail={say(t.rolesDetail)} path="/roles" />
           )}
           {seesAudit && (
             <Tile icon={History} title={t.audit} detail={t.auditDetail} path="/auditoria" />

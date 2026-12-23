@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, Check, Lock } from 'lucide-react';
 
 import { hrefOf, navigate } from '../router';
+import { useFeature } from '../template';
 import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
 import type { LearnCourse, LearnItem } from './api';
@@ -45,6 +46,7 @@ export function StepNav({
   onDone: ((then: LearnItem | null) => void) | null;
   busy: boolean;
 }) {
+  const certificates = useFeature('certificates');
   const { previous, next, nextSection, pending, section } = place;
   const path = (item: LearnItem) => `/cursos/${course.id}/${item.id}`;
   const sectionDone = done && pending.length === 0;
@@ -141,7 +143,7 @@ export function StepNav({
                 {t.resume(left.title)}
               </Button>
             )}
-            {courseDone && (
+            {courseDone && certificates && (
               <Button className="sm:ml-auto" onClick={() => navigate('/certificados')}>
                 {t.certificates}
               </Button>

@@ -1,4 +1,5 @@
 import { ArrowRight, Flame, Target } from 'lucide-react';
+import { type ReactNode, useContext } from 'react';
 
 import { ComingUp } from '../agenda/Soon';
 import { TodayBlocks } from '../agenda/Timetable';
@@ -6,6 +7,7 @@ import { learn } from '../courses/api';
 import { Cover } from '../courses/Cover';
 import { LatestAnnouncements } from '../notices/Announcements';
 import { practice } from '../practice/api';
+import { type Block, TemplateContext, uses } from '../template';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { useLoad } from '../ui/useLoad';
@@ -15,21 +17,15 @@ const t = texts.studentHome;
 
 /** Lo primero: con qué sigue en cada curso. Después, lo que tiene fecha. */
 export function StudentHome({ name, about }: { name: string; about: string }) {
+  const template = useContext(TemplateContext);
+  const { home } = template;
+  const practices = uses(template, 'practice');
   const [courses, error] = useLoad((signal) => learn.list(signal), 'courses');
   const [map] = useLoad((signal) => practice.map(signal), 'map');
   // Solo se resalta uno: con el que conviene empezar
   const first = courses?.find((c) => c.next)?.id;
-  return (
-    <div className="grid gap-10">
-      <header className="grid gap-2">
-        <h1 className="text-4xl font-bold break-words">{texts.home.hello(name)}</h1>
-        <p className="text-muted text-lg">{about}</p>
-        {map !== null && map.streak > 1 && (
-          <p className="text-warn flex items-center gap-2 font-semibold">
-            <Flame aria-hidden="true" className="size-5" /> {t.streak(map.streak)}
-          </p>
-        )}
-      </header>
+  const blocks: Record<Block, ReactNode> = {
+    next: (
       <section className="grid gap-3">
         <h2 className="text-2xl font-bold">{t.next}</h2>
         <Loaded value={courses} error={error}>
@@ -64,20 +60,43 @@ export function StudentHome({ name, about }: { name: string; about: string }) {
             )
           }
         </Loaded>
-        {map !== null && map.errors > 0 && (
-          <Link
-            to="/practicar/errores"
-            className="border-line bg-surface hover:border-brand-ink flex min-h-16 items-center gap-3 rounded-2xl border-2 px-5 py-3 font-semibold no-underline"
-          >
-            <Target aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
-            {t.errors(map.errors)}
-          </Link>
-        )}
       </section>
-      <TodayBlocks />
+    ),
+    practice: practices && map !== null && map.errors > 0 && (
+      <Link
+        to="/practicar/errores"
+        className="border-line bg-surface hover:border-brand-ink flex min-h-16 items-center gap-3 rounded-2xl border-2 px-5 py-3 font-semibold no-underline"
+      >
+        <Target aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
+        {t.errors(map.errors)}
+      </Link>
+    ),
+    today: <TodayBlocks />,
+    soon: <ComingUp />,
+    news: <LatestAnnouncements />,
+  };
+  const half = (block: Block | undefined) => block === 'soon' || block === 'news';
+  return (
+    <div className="grid gap-10">
+      <header className="grid gap-2">
+        <h1 className="text-4xl font-bold break-words">{texts.home.hello(name)}</h1>
+        <p className="text-muted text-lg">{about}</p>
+        {practices && map !== null && map.streak > 1 && (
+          <p className="text-warn flex items-center gap-2 font-semibold">
+            <Flame aria-hidden="true" className="size-5" /> {t.streak(map.streak)}
+          </p>
+        )}
+      </header>
       <div className="grid gap-10 lg:grid-cols-2">
-        <ComingUp />
-        <LatestAnnouncements />
+        {home.map((block, i) => (
+          <div
+            key={block}
+            // «Lo que viene» y «Anuncios» van uno al lado del otro cuando están seguidos
+            className={`min-w-0 empty:hidden ${half(block) && (half(home[i - 1]) || half(home[i + 1])) ? '' : 'lg:col-span-2'}`}
+          >
+            {blocks[block]}
+          </div>
+        ))}
       </div>
     </div>
   );

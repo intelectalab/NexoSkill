@@ -11,6 +11,7 @@ import { EntranceForm } from './EntranceForm';
 import { LogoField } from './LogoField';
 import { ColorPicker, LevelPicker, StylePicker } from './pickers';
 import { SitePreview } from './SitePreview';
+import { texts as templateTexts } from './templateTexts';
 import { texts } from './texts';
 
 const t = texts.appearance;
@@ -30,8 +31,12 @@ export function Appearance({
   const [saved, setSaved] = useState(false);
   const fromLogo = useLogoColors(institution.logo ?? null);
   const form = useSubmit(async () => {
-    await request('PUT', '/institution/appearance', { body: look });
-    onSaved(look);
+    const { data } = await request<{ data: Pick<Institution, 'template'> }>(
+      'PUT',
+      '/institution/appearance',
+      { body: look },
+    );
+    onSaved({ ...look, ...(data.template && { template: data.template }) });
     setSaved(true);
   });
   const set = (changes: Partial<typeof look>) => {
@@ -62,6 +67,11 @@ export function Appearance({
       <form onSubmit={form.onSubmit} className="grid gap-8" noValidate>
         {form.message && <Notice>{form.message}</Notice>}
         <LevelPicker value={look.level} onChange={(level) => set({ level })} />
+        {look.level !== institution.level && (
+          <p role="status" className="text-warn font-semibold">
+            {templateTexts.typeChanged}
+          </p>
+        )}
         <ColorPicker
           value={look.brand_color}
           onChange={(brand_color) => set({ brand_color })}

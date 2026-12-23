@@ -202,6 +202,16 @@ Quedan fuera: dar un permiso solo en algunos cursos y tener dos roles a la vez.
 
 Quedan fuera: adjuntar archivos a una consulta y descontar feriados del plazo. Falta que un abogado revise la hoja: no muestra el RUC ni la razón social, porque la plataforma no los guarda.
 
+### S28 · Plantillas por tipo de institución
+**Hecho el 23/12/2026.** Cada tipo (kinder, primaria, colegio, instituto o universidad, empresa) trae sus palabras, sus opciones y el inicio del alumno. Una empresa, por ejemplo, dice «colaboradores» e «instructores», y no muestra retos, familias ni horarios. En *Inicio › Plantilla* el administrador cambia:
+- **Las palabras** de los menús y los títulos.
+- **Nueve opciones** que se encienden o se apagan. Apagar una solo la quita de la vista: no borra nada, y un aviso anterior todavía la abre.
+- **El inicio del alumno:** qué partes ve y en qué orden.
+
+Al cambiar de tipo se empieza con la plantilla del nuevo. A las instituciones que ya existían no se les apaga nada.
+
+Quedan fuera: las plantillas de academia y de centro de capacitación, que venden cursos y van con el bloque 3; entrar con Google o Moodle, que va con el 4; y cambiar las palabras dentro de cada texto y de los correos.
+
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.
 - **Cuentas y dominio:** servidor, dominio con acceso a su DNS y correo saliente.

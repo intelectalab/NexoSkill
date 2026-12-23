@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Tenancy\Http;
 
 use App\Modules\Files\Application\Contracts\ImageStore;
+use App\Modules\Tenancy\Application\Template;
 use App\Shared\Tenancy\Level;
 use App\Shared\Tenancy\SiteStyle;
 use App\Shared\Tenancy\TenantContext;
@@ -45,7 +46,10 @@ final class AppearanceController
                 $this->audit($context, $request, 'institution.appearance_changed', $log);
             }
 
-            return [...$before, ...$changes];
+            // Si cambió de tipo, la base ya le puso la plantilla del nuevo.
+            $saved = [...$before, ...$changes];
+
+            return [...$saved, 'template' => Template::of((string) $saved['level'], DB::table('tenant_settings')->value('template_json'))];
         });
 
         return new JsonResponse(['data' => $saved]);

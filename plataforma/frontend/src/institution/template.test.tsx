@@ -1,0 +1,140 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { PLAIN, say, type Template } from '../template';
+import type { Institution } from './api';
+import { InstitutionPage } from './InstitutionPage';
+import { itemFor, menuOf } from './menus';
+import { TemplatePage } from './TemplatePage';
+
+const company: Template = {
+  words: {
+    student: 'colaborador',
+    students: 'colaboradores',
+    teacher: 'instructor',
+    teachers: 'instructores',
+    course: 'módulo',
+    courses: 'módulos',
+  },
+  off: ['path', 'rewards', 'grades', 'families', 'timetable'],
+  home: ['news', 'next'],
+  custom: true,
+};
+const uno: Institution = {
+  name: 'Uno',
+  brand_color: '#0b6f5a',
+  level: 'COMPANY',
+  logo: null,
+  template: company,
+};
+
+let sent: { key: string; body: unknown }[];
+let routes: Record<string, unknown>;
+
+beforeEach(() => {
+  sent = [];
+  routes = {};
+  history.replaceState(null, '', '/');
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+    const key = `${init.method ?? 'GET'} ${url.replace('/api/v1', '').split('?')[0] ?? ''}`;
+    sent.push({ key, body: typeof init.body === 'string' ? JSON.parse(init.body) : null });
+    return key in routes
+      ? Promise.resolve(new Response(JSON.stringify({ data: routes[key] })))
+      : Promise.reject(new Error(`Sin respuesta: ${key}`));
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it('cambia las palabras enteras y respeta la mayúscula', () => {
+  expect(say(company, 'Mis cursos')).toBe('Mis módulos');
+  expect(say(company, 'Docentes y alumnos, un curso')).toBe(
+    'Instructores y colaboradores, un módulo',
+  );
+  expect(say(company, 'Cursor y recursos')).toBe('Cursor y recursos');
+});
+
+it('lo apagado no está en el menú, pero un aviso todavía puede abrirlo', () => {
+  const student = { role: 'STUDENT', permissions: null } as const;
+  expect(menuOf(student, company).map((i) => i.label)).toEqual([
+    'Inicio',
+    'Mis módulos',
+    'Practicar',
+    'Simulacros',
+    'Calendario',
+    'Mis certificados',
+  ]);
+  expect(itemFor(student, '/notas/c1', company).path).toBe('/notas');
+  expect(itemFor(student, '/apariencia', company).path).toBe('/');
+  expect(menuOf(student)).toHaveLength(9);
+  expect(menuOf({ role: 'TEACHER', permissions: null }, company).map((i) => i.path)).not.toContain(
+    '/mensajes',
+  );
+});
+
+it('el alumno ve su inicio en el orden de la institución', async () => {
+  routes = {
+    'GET /institution': uno,
+    'GET /session': { id: 'yo', first_name: 'Ana', last_name: 'D', email: null, role: 'STUDENT' },
+    'GET /notices': { unread: 0, items: [] },
+    'GET /learn/courses': [],
+    'GET /announcements': [
+      { id: 'n', title: 'Simulacro de sismo', body: 'x', at: '2026-12-20T10:00:00Z', author: 'L' },
+    ],
+  };
+  render(<InstitutionPage />);
+  const next = await screen.findByRole('heading', { name: 'Sigue con esto' });
+  const news = await screen.findByRole('heading', { name: 'Últimos anuncios' });
+  expect(news.compareDocumentPosition(next)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(screen.getByRole('link', { name: 'Mis módulos' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Mis notas' })).not.toBeInTheDocument();
+  // Lo que no se muestra tampoco se pide
+  expect(sent.map((s) => s.key)).not.toContain('GET /timetable');
+});
+
+it('el administrador cambia palabras, opciones y orden, y ve cómo queda el menú', async () => {
+  const onSaved = vi.fn();
+  routes = { 'PUT /institution/template': { ...PLAIN, custom: true } };
+  render(<TemplatePage institution={{ ...uno, template: PLAIN }} onSaved={onSaved} />);
+  expect(screen.queryByRole('button', { name: 'Volver a la de su tipo' })).toBeNull();
+
+  const courses = screen.getByLabelText('Lo que llevan, en plural');
+  await userEvent.clear(courses);
+  await userEvent.type(courses, 'talleres');
+  await userEvent.click(screen.getByRole('checkbox', { name: /^Simulacros/ }));
+  const menu = screen.getByRole('heading', { name: 'Así queda su menú' }).parentElement as Element;
+  expect(within(menu as HTMLElement).getByText('Mis talleres')).toBeInTheDocument();
+  expect(within(menu as HTMLElement).queryByText('Simulacros')).toBeNull();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Subir «Anuncios»' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /^Horario de hoy/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar plantilla' }));
+
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(sent[0]?.body).toEqual({
+    words: { ...PLAIN.words, courses: 'talleres' },
+    off: ['mocks'],
+    home: ['next', 'practice', 'news', 'soon'],
+  });
+  expect(screen.getByRole('status')).toHaveTextContent('Listo');
+});
+
+it('volver a la de su tipo avisa antes', async () => {
+  const onSaved = vi.fn();
+  routes = { 'DELETE /institution/template': PLAIN };
+  render(<TemplatePage institution={uno} onSaved={onSaved} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Volver a la de su tipo' }));
+  expect(sent).toHaveLength(0);
+  await userEvent.click(screen.getByRole('button', { name: 'Volver' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ template: PLAIN }));
+  expect(screen.getByLabelText('Quien aprende')).toHaveValue('alumno');
+});

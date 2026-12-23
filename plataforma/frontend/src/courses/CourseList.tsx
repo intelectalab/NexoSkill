@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { asApiError } from '../http';
 import { hrefOf, navigate } from '../router';
 import { useMay } from '../permissions';
+import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
@@ -21,6 +22,7 @@ export function CourseList({ admin }: { admin: boolean }) {
   const [creating, setCreating] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const edits = useMay('courses.edit');
+  const say = useSay();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -46,7 +48,7 @@ export function CourseList({ admin }: { admin: boolean }) {
 
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold">{admin ? t.title : t.mine}</h1>
+      <h1 className="text-4xl font-bold">{say(admin ? t.title : t.mine)}</h1>
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1 basis-64">
           <Field

@@ -7,6 +7,7 @@ namespace App\Modules\Tenancy;
 use App\Modules\Tenancy\Http\AppearanceController;
 use App\Modules\Tenancy\Http\EntranceController;
 use App\Modules\Tenancy\Http\InstitutionController;
+use App\Modules\Tenancy\Http\TemplateController;
 use App\Shared\Tenancy\ResolveInstitution;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -22,6 +23,8 @@ final class TenancyModuleServiceProvider extends ServiceProvider
 
         Route::middleware(['institution', 'person:COORDINATOR', 'may:institution.manage'])->prefix('api/v1')->group(function (): void {
             Route::put('institution/appearance', AppearanceController::class);
+            Route::put('institution/template', [TemplateController::class, 'update']);
+            Route::delete('institution/template', [TemplateController::class, 'reset']);
             Route::post('institution/logo', [AppearanceController::class, 'logo'])->middleware('throttle:uploads');
             Route::delete('institution/logo', [AppearanceController::class, 'removeLogo']);
             Route::post('institution/setup', [AppearanceController::class, 'finishSetup']);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Tenancy\Http;
 
+use App\Modules\Tenancy\Application\Template;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -16,13 +17,14 @@ final class InstitutionController
         $institution = DB::table('tenants')
             ->join('tenant_settings', 'tenant_settings.tenant_id', '=', 'tenants.id')
             ->sole(['tenants.name', 'tenant_settings.brand_color', 'tenant_settings.logo_file_id', 'tenant_settings.level', 'tenant_settings.style', 'tenant_settings.setup_at',
-                'tenant_settings.login_title', 'tenant_settings.login_text', 'tenant_settings.login_photo_id']);
+                'tenant_settings.template_json', 'tenant_settings.login_title', 'tenant_settings.login_text', 'tenant_settings.login_photo_id']);
 
         return new JsonResponse(['data' => [
             'name' => $institution->name,
             'brand_color' => $institution->brand_color,
             'level' => $institution->level,
             'style' => $institution->style,
+            'template' => Template::of($institution->level, $institution->template_json),
             'needs_setup' => $institution->setup_at === null,
             'logo' => AppearanceController::logoUrl($institution->logo_file_id),
             'login_title' => $institution->login_title,

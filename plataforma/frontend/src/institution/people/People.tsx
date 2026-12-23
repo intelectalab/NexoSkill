@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { asApiError } from '../../http';
 import { useMay } from '../../permissions';
+import { useFeature, useSay } from '../../template';
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
@@ -31,9 +32,13 @@ export function People({
   onLeave: () => void;
 }) {
   const seesAdmins = useMay('roles.manage');
+  const families = useFeature('families');
+  const say = useSay();
   const roles: Role[] =
     start === 'STUDENT'
-      ? ['STUDENT', 'PARENT']
+      ? families
+        ? ['STUDENT', 'PARENT']
+        : ['STUDENT']
       : seesAdmins
         ? ['TEACHER', 'COORDINATOR']
         : ['TEACHER'];
@@ -79,7 +84,7 @@ export function People({
 
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold">{texts.roles[start][0]}</h1>
+      <h1 className="text-4xl font-bold">{say(texts.roles[start][0])}</h1>
       {roles.length > 1 && (
         <div role="group" aria-label={t.tabs} className="flex flex-wrap gap-2">
           {roles.map((value) => (
@@ -93,7 +98,7 @@ export function People({
                 setNotice(null);
               }}
             >
-              {texts.roles[value][0]}
+              {say(texts.roles[value][0])}
             </Button>
           ))}
         </div>
@@ -116,7 +121,7 @@ export function People({
             {t.import}
           </Button>
         )}
-        <Button onClick={() => setOpen({ kind: 'create' })}>{create}</Button>
+        <Button onClick={() => setOpen({ kind: 'create' })}>{say(create)}</Button>
       </div>
 
       {role === 'PARENT' && (

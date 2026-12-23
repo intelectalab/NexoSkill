@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import type { Role } from '../institution/api';
 import { useMay } from '../permissions';
+import { useFeature } from '../template';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
@@ -280,8 +281,9 @@ export function TodayBlocks({ student }: { student?: string }) {
     (signal) => (student ? timetable.ofChild(student, signal) : timetable.week(null, signal)),
     student ?? 'today',
   );
+  const shown = useFeature('timetable');
   const today = (blocks ?? []).filter((b) => b.weekday === weekdayOf(new Date()));
-  if (today.length === 0) return null;
+  if (!shown || today.length === 0) return null;
   return (
     <section className="grid gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-3">

@@ -55,14 +55,18 @@ export function Setup({
 
   const finish = useSubmit(async () => {
     const look = { brand_color: color, level, style };
-    await request('PUT', '/institution/appearance', { body: look });
+    const { data: saved } = await request<{ data: Pick<Institution, 'template'> }>(
+      'PUT',
+      '/institution/appearance',
+      { body: look },
+    );
     const { data } = await request<{ data: Pick<Institution, 'login_title' | 'login_text'> }>(
       'PUT',
       '/institution/entrance',
       { body: { login_title: title, login_text: institution.login_text ?? null } },
     );
     await request('POST', '/institution/setup');
-    onSaved({ ...look, ...data });
+    onSaved({ ...look, ...data, ...(saved.template && { template: saved.template }) });
     setReady(true);
   });
   const later = useSubmit(async () => {

@@ -5,6 +5,7 @@ import { courses } from '../courses/api';
 import { fromLocal, plainDay, toLocal } from '../dates';
 import type { Role } from '../institution/api';
 import { useMay } from '../permissions';
+import { useFeature } from '../template';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
@@ -60,14 +61,17 @@ export function Calendar({ role }: { role: Role }) {
     day === null ? cells.filter((d) => inMonth(d) && days.has(dayKey(d))).map(dayKey) : [day];
 
   const edits = useMay('calendar.edit');
+  const timetable = useFeature('timetable');
   return (
     <section className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid gap-1">
           <h1 className="text-4xl font-bold">{t.title}</h1>
-          <Link to="/horario" className="text-brand-ink justify-self-start font-semibold">
-            {role === 'COORDINATOR' ? weekTexts.links : weekTexts.link}
-          </Link>
+          {timetable && (
+            <Link to="/horario" className="text-brand-ink justify-self-start font-semibold">
+              {role === 'COORDINATOR' ? weekTexts.links : weekTexts.link}
+            </Link>
+          )}
         </div>
         {edits && (
           <Button onClick={() => setEditing('new')}>
