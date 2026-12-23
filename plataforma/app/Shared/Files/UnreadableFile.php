@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Identity\Infrastructure;
+namespace App\Shared\Files;
 
 use RuntimeException;
 
 /** Su mensaje está escrito para la persona que subió el archivo. */
-final class UnreadableSheet extends RuntimeException {}
+final class UnreadableFile extends RuntimeException {}

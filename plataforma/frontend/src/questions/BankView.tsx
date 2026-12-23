@@ -1,8 +1,9 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
 import { Button } from '../ui/Button';
+import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
@@ -19,6 +20,7 @@ import {
   questions,
   type Topic,
 } from './api';
+import { ImportQuestions } from './ImportQuestions';
 import { KindGallery } from './KindGallery';
 import { kinds } from './kinds';
 import { QuestionEditor } from './QuestionEditor';
@@ -47,6 +49,8 @@ export function BankView({
     startWith !== null && kinds[startWith] ? { id: null, kind: startWith } : null,
   );
   const [version, setVersion] = useState(0);
+  // Aquí y no en la lista: al volver de una pregunta se sigue donde estaba
+  const [filter, setFilter] = useState<Filter>({});
 
   if (bank === null) return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
 
@@ -89,7 +93,15 @@ export function BankView({
         ))}
       </div>
       {tab === 'questions' ? (
-        <Questions key={version} bank={bank} courseId={courseId} onOpen={setEditing} />
+        <Questions
+          key={version}
+          bank={bank}
+          courseId={courseId}
+          filter={filter}
+          onFilter={setFilter}
+          onOpen={setEditing}
+          onTopics={async () => setBank(await questions.bank(courseId))}
+        />
       ) : (
         <Topics bank={bank} onBank={setBank} />
       )}
@@ -99,24 +111,38 @@ export function BankView({
 
 type Asking =
   | { kind: 'remove' | 'take-out' | 'general'; question: QuestionRow }
-  | { kind: 'gallery' | 'bring' };
+  | { kind: 'gallery' | 'bring' | 'import' };
 
 function Questions({
   bank,
   courseId,
+  filter,
+  onFilter,
   onOpen,
+  onTopics,
 }: {
   bank: Bank;
   courseId: string | null;
+  filter: Filter;
+  onFilter: (filter: Filter) => void;
   onOpen: (editing: Editing) => void;
+  /** Una importación puede traer temas nuevos. */
+  onTopics: () => Promise<void>;
 }) {
-  const [filter, setFilter] = useState<Filter>({});
   const [page, setPage] = useState<QuestionPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
   const [attempt, setAttempt] = useState(0);
   const reload = () => setAttempt((n) => n + 1);
-  const change = (next: Filter) => setFilter({ ...filter, page: 1, ...next });
+  const change = (next: Filter) => onFilter({ ...filter, page: 1, ...next });
+  const [chosen, setChosen] = useState<string[]>([]);
+  const publish = useSubmit(async () => {
+    await questions.publishMany(chosen);
+    setChosen([]);
+    // La última página puede quedar vacía
+    change({});
+    reload();
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -126,6 +152,7 @@ function Questions({
           (next) => {
             setPage(next);
             setError(null);
+            setChosen([]);
           },
           (e: unknown) => {
             if (!controller.signal.aborted) setError(asApiError(e).message);
@@ -140,6 +167,12 @@ function Questions({
     };
   }, [bank.id, filter, attempt]);
 
+  const drafts =
+    filter.status === 'DRAFT'
+      ? (page?.data ?? [])
+          .filter((q) => q.status === 'DRAFT' && q.can_change && !q.brought)
+          .map((q) => q.id)
+      : [];
   const filtering = Object.entries(filter).some(([key, value]) => key !== 'page' && value);
 
   return (
@@ -153,6 +186,9 @@ function Questions({
             {t.bring}
           </Button>
         )}
+        <Button look="plain" onClick={() => setAsking({ kind: 'import' })}>
+          <Upload aria-hidden="true" className="-ml-1 inline size-5" /> {texts.import.open}
+        </Button>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Field
@@ -203,6 +239,23 @@ function Questions({
               : t.empty
             : t.count(page.meta.total)}
       </p>
+      {drafts.length > 0 && (
+        <div className="border-line bg-surface grid gap-3 rounded-2xl border p-4 sm:px-5">
+          <p>{texts.drafts.detail}</p>
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={publish.run} disabled={publish.busy || chosen.length === 0}>
+              {texts.drafts.publish(chosen.length)}
+            </Button>
+            <Button
+              look="plain"
+              onClick={() => setChosen(chosen.length === drafts.length ? [] : drafts)}
+            >
+              {chosen.length === drafts.length ? texts.drafts.none : texts.drafts.all}
+            </Button>
+          </div>
+          {publish.message && <Notice>{publish.message}</Notice>}
+        </div>
+      )}
       {page !== null && page.data.length > 0 && (
         <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
           {page.data.map((q) => (
@@ -210,6 +263,12 @@ function Questions({
               key={q.id}
               question={q}
               ofCourse={courseId !== null}
+              chosen={drafts.includes(q.id) ? chosen.includes(q.id) : null}
+              onChoose={() =>
+                setChosen(
+                  chosen.includes(q.id) ? chosen.filter((id) => id !== q.id) : [...chosen, q.id],
+                )
+              }
               onOpen={onOpen}
               onAsk={setAsking}
               onChanged={reload}
@@ -244,6 +303,20 @@ function Questions({
             {texts.cancel}
           </Button>
         </Dialog>
+      )}
+      {asking?.kind === 'import' && (
+        <ImportQuestions
+          bank={bank.id}
+          onSaved={() => {
+            void onTopics();
+            reload();
+          }}
+          onReview={() => {
+            setAsking(null);
+            change({ q: '', topic: '', kind: '', status: 'DRAFT' });
+          }}
+          onClose={() => setAsking(null)}
+        />
       )}
       {asking?.kind === 'bring' && courseId !== null && (
         <Bring
@@ -294,12 +367,17 @@ function Questions({
 function Row({
   question: q,
   ofCourse,
+  chosen,
+  onChoose,
   onOpen,
   onAsk,
   onChanged,
 }: {
   question: QuestionRow;
   ofCourse: boolean;
+  /** Null si no se puede elegir para publicarla. */
+  chosen: boolean | null;
+  onChoose: () => void;
   onOpen: (editing: Editing) => void;
   onAsk: (asking: Asking) => void;
   onChanged: () => void;
@@ -312,11 +390,16 @@ function Row({
   const small = 'text-brand-ink hover:bg-soft min-h-11 rounded-full px-4 font-semibold';
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 sm:px-5">
+      {chosen !== null && (
+        <Check checked={chosen} onChange={onChoose}>
+          <span className="sr-only">{texts.drafts.choose(q.stem)}</span>
+        </Check>
+      )}
       <button
         type="button"
         aria-label={t.open(q.stem)}
         onClick={() => onOpen({ id: q.id, kind: null })}
-        className="hover:bg-soft flex min-h-14 min-w-0 flex-1 basis-64 items-start gap-3 rounded-xl p-2 text-left"
+        className="hover:bg-soft flex min-h-14 min-w-0 flex-1 basis-52 items-start gap-3 rounded-xl p-2 text-left"
       >
         {kind && <kind.icon aria-hidden="true" className="text-brand-ink mt-0.5 size-6 shrink-0" />}
         <span className="min-w-0">

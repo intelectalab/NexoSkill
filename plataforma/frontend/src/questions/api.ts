@@ -140,6 +140,15 @@ export interface Filter {
   page?: number;
 }
 
+/** Lo que venía en un archivo de Moodle, Excel o CSV. Sin guardar, dice qué pasaría. */
+export interface Imported {
+  saved: boolean;
+  ready: { number: number; name: string; kind: string; topic: string; notes: string[] }[];
+  errors: { number: number; name: string; message: string }[];
+  repeated: number;
+  new_topics: string[];
+}
+
 type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
 
@@ -174,6 +183,16 @@ export const questions = {
     request<Data<Question>>('POST', `/banks/${bank}/questions`, { body }).then(data),
   update: (id: string, body: QuestionToSave) =>
     request<Data<Question>>('PUT', `/questions/${id}`, { body }).then(data),
+  publishMany: (question_ids: string[]) =>
+    request<undefined>('POST', '/questions/publish', { body: { question_ids } }),
+  import: (bank: string, file: File, level: string, unit: string, save: boolean) => {
+    const body = new FormData();
+    body.set('file', file);
+    body.set('level', level);
+    body.set('unit', unit);
+    if (save) body.set('save', '1');
+    return request<Data<Imported>>('POST', `/banks/${bank}/import`, { body }).then(data);
+  },
   remove: (id: string) => request<undefined>('DELETE', `/questions/${id}`),
   restore: (id: string) => request<undefined>('POST', `/questions/${id}/restore`),
   makeGeneral: (id: string, topic_id: string) =>

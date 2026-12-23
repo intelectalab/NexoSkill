@@ -59,6 +59,52 @@ export const texts = {
     page: (page: number, pages: number) => `Página ${String(page)} de ${String(pages)}`,
     open: (stem: string) => `Abrir: ${stem}`,
   },
+  drafts: {
+    detail: 'Revisa cada una. Las que estén bien se publican juntas.',
+    choose: (stem: string) => `Elegir: ${stem}`,
+    all: 'Elegir las de esta página',
+    none: 'No elegir ninguna',
+    publish: (n: number) =>
+      n === 0 ? 'Publicar las elegidas' : `Publicar ${plural(n, 'elegida', 'elegidas')}`,
+  },
+  import: {
+    open: 'Importar',
+    title: 'Importar preguntas',
+    detail:
+      'De Moodle, Excel o CSV. Entran como borrador: tus alumnos no las ven hasta que las publiques.',
+    moodle: 'En Moodle: Banco de preguntas, Exportar, «Formato Moodle XML».',
+    template: 'Descargar la plantilla de Excel',
+    file: 'Archivo',
+    fileHint: 'Hasta 500 preguntas y 20 MB. Las imágenes no se traen.',
+    unit: 'Materia o unidad',
+    unitHint: 'Para los temas nuevos que no la digan.',
+    level: 'Nivel de las que no lo digan',
+    check: 'Revisar el archivo',
+    checking: 'Revisando…',
+    found: (n: number) =>
+      n === 0
+        ? 'No hay preguntas para traer.'
+        : `Se pueden traer ${plural(n, 'pregunta', 'preguntas')}.`,
+    saved: (n: number) =>
+      n === 1
+        ? 'Se trajo 1 pregunta como borrador.'
+        : `Se trajeron ${String(n)} preguntas como borrador.`,
+    repeated: (n: number) =>
+      n === 1
+        ? '1 ya estaba en el banco y no se repite.'
+        : `${String(n)} ya estaban en el banco y no se repiten.`,
+    topics: (names: string) => `Temas nuevos: ${names}.`,
+    errors: (n: number) => (n === 1 ? '1 no se puede traer' : `${String(n)} no se pueden traer`),
+    notes: (n: number) =>
+      n === 1 ? '1 necesita un arreglo tuyo' : `${String(n)} necesitan un arreglo tuyo`,
+    save: (n: number) => `Traer ${plural(n, 'pregunta', 'preguntas')}`,
+    saving: 'Trayendo…',
+    other: 'Elegir otro archivo',
+    report: 'Descargar esta lista',
+    reportFile: 'importacion.csv',
+    reportColumns: ['Número', 'Pregunta', 'Qué revisar'],
+    review: 'Revisar los borradores',
+  },
   topics: {
     detail: 'Los temas ordenan las preguntas. Después, el alumno practica y ve su avance por tema.',
     create: 'Nuevo tema',

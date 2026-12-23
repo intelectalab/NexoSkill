@@ -189,6 +189,26 @@ final readonly class QuestionStore
         return $place;
     }
 
+    /**
+     * Publica varios borradores, o ninguno si uno no puede. Los que ya están publicados se quedan igual.
+     *
+     * @param  list<string>  $ids
+     */
+    public function publishMany(array $ids): void
+    {
+        DB::transaction(function () use ($ids): void {
+            sort($ids);   // en el mismo orden siempre: dos peticiones a la vez no se bloquean entre sí
+            foreach ($ids as $id) {
+                $place = $this->authorizeChange($id);
+                DB::table('questions')->where('id', $id)->lockForUpdate()->value('id');
+                if ($place->status === 'DRAFT') {
+                    $this->audio->check(self::decode($this->latest($id))['prompt'], true);
+                    $this->publish($id);
+                }
+            }
+        });
+    }
+
     /** Desde ahora los alumnos reciben la última versión, que ya no cambia. */
     private function publish(string $questionId): void
     {

@@ -159,6 +159,7 @@ Exámenes de práctica por áreas, con tiempo, puntaje a favor y en contra, resu
 - **Acepta:** 2 aciertos de 4 puntos, 3 errores de 0.25 y 1 en blanco dan 7.25; no se publica con un área sin preguntas suficientes, y dice cuál; al acabarse el tiempo entrega el servidor.
 
 ### S21 · Importar preguntas
+**Hecho el 22/12/2026.** Primero dice qué trae el archivo, qué no y por qué; recién entonces se acepta. Trae nueve tipos de Moodle y diez de la plantilla de Excel. Si se sube otra vez, no repite. Los borradores revisados se publican juntos. No trae imágenes ni fórmulas de Moodle: lo avisa en cada pregunta. Tampoco lee Word.
 Desde Moodle XML, CSV y Excel. Todo entra como borrador y una fila dañada no detiene a las demás.
 
 ### S22 · Los 17 tipos que faltan

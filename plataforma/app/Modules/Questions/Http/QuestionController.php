@@ -42,6 +42,16 @@ final readonly class QuestionController
         return new JsonResponse(['data' => $this->questions->show($id)], 201);
     }
 
+    public function publishMany(Request $request): JsonResponse
+    {
+        $request->validate(['question_ids' => ['required', 'array', 'list', 'max:100'], 'question_ids.*' => ['uuid', 'distinct']], ['question_ids.*' => 'Elige hasta 100 preguntas.']);
+        /** @var list<string> $ids */
+        $ids = $request->input('question_ids');
+        $this->questions->publishMany($ids);
+
+        return new JsonResponse(null, 204);
+    }
+
     public function show(string $question): JsonResponse
     {
         return new JsonResponse(['data' => $this->questions->show($question)]);

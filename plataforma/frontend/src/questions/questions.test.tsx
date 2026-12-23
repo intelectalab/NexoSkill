@@ -1203,6 +1203,61 @@ it('el docente crea una pregunta desde el ejemplo y ve los errores en su campo',
   expect(sent[1]).toMatchObject({ publish: false });
 });
 
+it('importa un archivo: primero dice qué trae, y luego se publican los borradores juntos', async () => {
+  const user = userEvent.setup();
+  const result = {
+    saved: false,
+    ready: [
+      { number: 2, name: 'Área', kind: 'single', topic: 'Geometría', notes: [] },
+      { number: 3, name: 'Fuerza', kind: 'match', topic: 'Física', notes: ['Lleva una imagen.'] },
+    ],
+    errors: [{ number: 4, name: 'Suma', message: 'No se trae este tipo: Calculada.' }],
+    repeated: 1,
+    new_topics: ['Mate · Geometría'],
+  };
+  routes = {
+    'GET /bank': () => json({ data: { id: 'b', course_id: null, topics: [topic] } }),
+    'GET /banks/b/questions': () => page(),
+    'POST /banks/b/import': () => json({ data: result }),
+    'POST /questions/publish': () => new Response(null, { status: 204 }),
+  };
+  render(<BankView />);
+  await user.click(await screen.findByRole('button', { name: 'Importar' }));
+  expect(screen.getByRole('button', { name: 'Revisar el archivo' })).toBeDisabled();
+  await user.upload(screen.getByLabelText('Archivo'), new File(['<quiz/>'], 'banco.xml'));
+  await user.type(screen.getByLabelText('Materia o unidad'), 'Mate');
+  await user.click(screen.getByRole('button', { name: 'Revisar el archivo' }));
+
+  expect(await screen.findByText('Se pueden traer 2 preguntas.')).toBeInTheDocument();
+  expect(screen.getByText('1 ya estaba en el banco y no se repite.')).toBeInTheDocument();
+  expect(screen.getByRole('list', { name: '1 no se puede traer' })).toHaveTextContent('Calculada');
+  expect(screen.getByRole('list', { name: '1 necesita un arreglo tuyo' })).toHaveTextContent(
+    '3. Fuerza',
+  );
+
+  routes['POST /banks/b/import'] = () => json({ data: { ...result, saved: true } });
+  routes['GET /banks/b/questions'] = () =>
+    page(
+      row('q1', { status: 'DRAFT' }),
+      row('q2', { status: 'DRAFT' }),
+      row('q3', { status: 'DRAFT', can_change: false }),
+    );
+  await user.click(screen.getByRole('button', { name: 'Traer 2 preguntas' }));
+  await user.click(await screen.findByRole('button', { name: 'Revisar los borradores' }));
+
+  const all = await screen.findByRole('button', { name: 'Elegir las de esta página' });
+  expect(calls.at(-1)?.url).toContain('status=DRAFT');
+  expect(screen.queryByRole('checkbox', { name: 'Elegir: Pregunta q3' })).toBeNull();
+  await user.click(all);
+  await user.click(screen.getByRole('checkbox', { name: 'Elegir: Pregunta q2' }));
+  await user.click(screen.getByRole('button', { name: 'Publicar 1 elegida' }));
+  await vi.waitFor(() =>
+    expect(calls.find((c) => c.key === 'POST /questions/publish')?.body).toEqual({
+      question_ids: ['q1'],
+    }),
+  );
+});
+
 it('una pregunta de otro docente se abre solo para verla', async () => {
   const user = userEvent.setup();
   routes = {

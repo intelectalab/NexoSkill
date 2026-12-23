@@ -22,6 +22,7 @@ use App\Modules\Questions\Application\RunPractice;
 use App\Modules\Questions\Http\AudioController;
 use App\Modules\Questions\Http\BankController;
 use App\Modules\Questions\Http\ImageController;
+use App\Modules\Questions\Http\ImportController;
 use App\Modules\Questions\Http\QuestionController;
 use App\Modules\Questions\Http\QuizController;
 use App\Modules\Questions\Http\ReviewController;
@@ -80,6 +81,7 @@ final class QuestionsServiceProvider extends ServiceProvider
                 Route::post('topics', [BankController::class, 'addTopic']);
                 Route::get('questions', [QuestionController::class, 'index']);
                 Route::post('questions', [QuestionController::class, 'store']);
+                Route::post('import', [ImportController::class, 'store'])->middleware('throttle:uploads');
             });
             Route::put('topics/{topic}', [BankController::class, 'updateTopic'])->whereUuid('topic');
             Route::delete('topics/{topic}', [BankController::class, 'deleteTopic'])->whereUuid('topic');
@@ -89,6 +91,8 @@ final class QuestionsServiceProvider extends ServiceProvider
             Route::post('images', [ImageController::class, 'store'])->middleware('throttle:uploads');
             Route::put('images/{image}', [ImageController::class, 'update'])->whereUuid('image');
             Route::delete('images/{image}', [ImageController::class, 'destroy'])->whereUuid('image');
+            Route::get('questions/import/template', [ImportController::class, 'template']);
+            Route::post('questions/publish', [QuestionController::class, 'publishMany']);
             Route::post('questions/preview', [QuestionController::class, 'preview']);
             Route::prefix('questions/{question}')->whereUuid('question')->group(function (): void {
                 Route::get('/', [QuestionController::class, 'show']);

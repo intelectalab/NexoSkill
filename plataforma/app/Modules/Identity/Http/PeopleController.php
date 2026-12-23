@@ -11,7 +11,7 @@ use App\Modules\Identity\Domain\Guardian;
 use App\Modules\Identity\Domain\Role;
 use App\Modules\Identity\Infrastructure\PersonList;
 use App\Modules\Identity\Infrastructure\StudentSheet;
-use App\Modules\Identity\Infrastructure\UnreadableSheet;
+use App\Shared\Files\UnreadableFile;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -157,7 +157,7 @@ final readonly class PeopleController
 
         try {
             return new JsonResponse(['data' => $import($file->getPathname(), mb_strtolower($file->getClientOriginalExtension()))]);
-        } catch (UnreadableSheet $e) {
+        } catch (UnreadableFile $e) {
             throw ValidationException::withMessages(['file' => $e->getMessage()]);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['file' => 'Alguien agregó a uno de estos alumnos al mismo tiempo. Sube la lista otra vez.']);
