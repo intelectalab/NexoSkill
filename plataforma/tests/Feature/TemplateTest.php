@@ -21,7 +21,19 @@ it('cada tipo trae su plantilla completa', function (string $level): void {
     expect(array_keys($template['words']))->toBe(Template::WORDS)->and($template['custom'])->toBeFalse()
         ->and(array_diff($template['off'], Template::FEATURES))->toBe([])
         ->and($template['home'])->not->toBeEmpty()->and(array_diff($template['home'], Template::BLOCKS))->toBe([]);
-})->with(['KINDER', 'PRIMARY', 'SCHOOL', 'HIGHER', 'COMPANY']);
+})->with(['KINDER', 'PRIMARY', 'SCHOOL', 'HIGHER', 'ACADEMY', 'CENTER', 'COMPANY']);
+
+it('solo la academia y el centro de capacitación empiezan vendiendo', function (string $level, bool $sells): void {
+    $this->school->asAdmin()->call('PUT', '/institution/appearance', ['brand_color' => '#0e7882', 'level' => $level])->assertOk();
+    $this->school->call('GET', '/institution')->assertJsonPath('data.template', Template::of($level, null));
+    $template = Template::of($level, null);
+    expect(in_array('sales', $template['off'], true))->toBe(! $sells)->and(in_array('shop', $template['home'], true))->toBe($sells);
+})->with([['KINDER', false], ['PRIMARY', false], ['HIGHER', false], ['ACADEMY', true], ['CENTER', true], ['COMPANY', false]]);
+
+it('una academia o un centro pueden dejar un curso en espera por una deuda', function (string $level): void {
+    $this->school->asAdmin()->call('PUT', '/institution/appearance', ['brand_color' => '#0e7882', 'level' => $level])->assertOk();
+    $this->school->call('PUT', '/sales/overdue', ['overdue' => 'KEEP_DONE'])->assertOk();
+})->with(['ACADEMY', 'CENTER']);
 
 it('el administrador la ajusta, todos la reciben y la otra institución sigue igual', function (): void {
     $other = new School($this);

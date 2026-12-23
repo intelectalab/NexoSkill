@@ -16,7 +16,10 @@ final class Template
     public const FEATURES = ['path', 'practice', 'rewards', 'mocks', 'grades', 'certificates', 'families', 'timetable', 'campuses', 'sales'];
 
     /** Lo que puede ver el alumno en su inicio. */
-    public const BLOCKS = ['next', 'practice', 'today', 'soon', 'news'];
+    public const BLOCKS = ['next', 'practice', 'today', 'soon', 'news', 'shop'];
+
+    /** Donde la institución matricula: sin cursos por comprar. */
+    private const USUAL_HOME = ['next', 'practice', 'today', 'soon', 'news'];
 
     /** Cada palabra, en singular y en plural. */
     public const WORDS = ['student', 'students', 'teacher', 'teachers', 'course', 'courses'];
@@ -27,8 +30,8 @@ final class Template
         /** @var array{words?: array<string, string>, off?: list<string>, home?: list<string>} $own */
         $own = $saved === null ? [] : json_decode($saved, true, 512, JSON_THROW_ON_ERROR);
         $base = self::base(Level::from($level));
-        // Vender empieza apagado en todos los tipos, y en kinder no se enciende: un niño no ve precios
-        $off = $own['off'] ?? [...$base['off'], 'sales'];
+        // En kinder no se vende aunque lo hayan encendido: un niño no ve precios
+        $off = $own['off'] ?? $base['off'];
         if ($level === Level::Kinder->value && ! in_array('sales', $off, true)) {
             $off[] = 'sales';
         }
@@ -45,11 +48,14 @@ final class Template
     private static function base(Level $level): array
     {
         [$people, $off, $home] = match ($level) {
-            Level::Kinder => [['niño', 'niños', 'docente', 'docentes'], ['path', 'practice', 'rewards', 'mocks', 'certificates'], self::BLOCKS],
-            Level::Primary => [['alumno', 'alumnos', 'docente', 'docentes'], ['mocks'], self::BLOCKS],
-            Level::School => [['alumno', 'alumnos', 'docente', 'docentes'], [], self::BLOCKS],
-            Level::Higher => [['estudiante', 'estudiantes', 'docente', 'docentes'], ['families'], ['next', 'soon', 'practice', 'today', 'news']],
-            Level::Company => [['colaborador', 'colaboradores', 'instructor', 'instructores'], ['path', 'rewards', 'grades', 'families', 'timetable'], ['next', 'soon', 'news', 'practice']],
+            Level::Kinder => [['niño', 'niños', 'docente', 'docentes'], ['path', 'practice', 'rewards', 'mocks', 'certificates', 'sales'], self::USUAL_HOME],
+            Level::Primary => [['alumno', 'alumnos', 'docente', 'docentes'], ['mocks', 'sales'], self::USUAL_HOME],
+            Level::School => [['alumno', 'alumnos', 'docente', 'docentes'], ['sales'], self::USUAL_HOME],
+            Level::Higher => [['estudiante', 'estudiantes', 'docente', 'docentes'], ['families', 'sales'], ['next', 'soon', 'practice', 'today', 'news']],
+            // Estas dos viven de vender: empiezan con la venta encendida y le muestran al alumno qué más puede llevar
+            Level::Academy => [['estudiante', 'estudiantes', 'docente', 'docentes'], ['grades', 'families', 'timetable'], ['next', 'practice', 'soon', 'news', 'shop']],
+            Level::Center => [['participante', 'participantes', 'instructor', 'instructores'], ['grades', 'families'], ['next', 'today', 'soon', 'news', 'shop']],
+            Level::Company => [['colaborador', 'colaboradores', 'instructor', 'instructores'], ['path', 'rewards', 'grades', 'families', 'timetable', 'sales'], ['next', 'soon', 'news', 'practice']],
         };
 
         return ['words' => array_combine(self::WORDS, [...$people, 'curso', 'cursos']), 'off' => $off, 'home' => $home];

@@ -79,6 +79,8 @@ export const texts = {
   studentHome: {
     next: 'Sigue con esto',
     noCourses: 'Todavía no estás en ningún curso. Cuando te matriculen, aparecerá aquí.',
+    pickOne: 'Todavía no estás en ningún curso. Elige uno y entras cuando se confirme tu pago.',
+    toShop: 'Ver los cursos en venta',
     finished: 'Curso terminado',
     waiting: 'Por ahora no hay nada abierto',
     progress: (n: number) => `${String(n)} % completado`,
@@ -138,6 +140,14 @@ export const texts = {
       title: 'Hoy toca aprender algo nuevo',
       text: 'Entra a tus cursos, juega con las actividades y gana estrellas.',
     },
+    ACADEMY: {
+      title: 'Aprende lo que necesitas, a tu ritmo',
+      text: 'Elige tus cursos, practica por niveles y mide tu avance con simulacros.',
+    },
+    CENTER: {
+      title: 'Capacítate y certifícate',
+      text: 'Cursos con instructor, evaluaciones y un certificado que cualquiera puede comprobar.',
+    },
     COMPANY: {
       title: 'Tu capacitación, a tu ritmo',
       text: 'Tus cursos, evaluaciones y certificados en un solo lugar.',
@@ -189,6 +199,10 @@ export const texts = {
     readyTitle: 'Tu sitio está listo',
     readyDetail:
       'Puedes cambiar todo cuando quieras, en Apariencia. Lo que sigue es sumar a tu gente.',
+    readyToSell:
+      'Puedes cambiar todo cuando quieras, en Apariencia. Lo que sigue es preparar lo que vendes.',
+    addCourses: 'Crear tus cursos',
+    setPrices: 'Ponerles precio',
     addTeachers: 'Agregar docentes',
     addStudents: 'Agregar alumnos',
     enter: 'Entrar a mi sitio',
@@ -216,7 +230,10 @@ export const texts = {
     levels: {
       KINDER: 'Para los más pequeños, de 3 a 5 años: dibujos, voz y botones grandes.',
       PRIMARY: 'Para niños de 6 a 11 años: letra grande, formas redondas y colores alegres.',
-      COMPANY: 'Para equipos y adultos: neutro, directo y compacto.',
+      ACADEMY:
+        'Para una academia que vende sus cursos: enérgica, con práctica y simulacros al frente.',
+      CENTER: 'Para un centro que vende cursos con certificado: claro y profesional, con horarios.',
+      COMPANY: 'Para capacitar a tu propio personal: neutro, directo y compacto.',
       SCHOOL: 'Para adolescentes, o para un colegio con varios grados: colorido y ordenado.',
       HIGHER:
         'Para jóvenes y adultos que estudian una carrera: sobrio, con más contenido a la vista.',

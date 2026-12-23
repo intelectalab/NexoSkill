@@ -41,6 +41,7 @@ export const texts = {
     today: 'Horario de hoy',
     soon: 'Lo que viene',
     news: 'Anuncios',
+    shop: 'Cursos por descubrir',
   } satisfies Record<Block, string>,
   up: (name: string) => `Subir «${name}»`,
   down: (name: string) => `Bajar «${name}»`,

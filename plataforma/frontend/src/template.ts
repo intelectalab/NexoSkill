@@ -16,7 +16,7 @@ export const FEATURES = [
 export type Feature = (typeof FEATURES)[number];
 
 /** Las partes del inicio del alumno. */
-export const BLOCKS = ['next', 'practice', 'today', 'soon', 'news'] as const;
+export const BLOCKS = ['next', 'practice', 'today', 'soon', 'news', 'shop'] as const;
 export type Block = (typeof BLOCKS)[number];
 
 export const WORDS = ['student', 'students', 'teacher', 'teachers', 'course', 'courses'] as const;
@@ -41,7 +41,7 @@ export const PLAIN: Template = {
     courses: 'cursos',
   },
   off: ['sales'],
-  home: [...BLOCKS],
+  home: ['next', 'practice', 'today', 'soon', 'news'],
   custom: false,
 };
 

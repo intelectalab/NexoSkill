@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { PLAIN } from '../template';
 import type { Institution } from './api';
 import { Setup } from './Setup';
 
@@ -55,7 +56,7 @@ afterEach(() => {
 
 it('se arma paso a paso, y sin logo también', async () => {
   start();
-  expect(screen.getAllByRole('radio')).toHaveLength(5);
+  expect(screen.getAllByRole('radio')).toHaveLength(7);
   await userEvent.click(screen.getByRole('radio', { name: /Primaria/ }));
   await press('Seguir');
   await press('Seguir sin logo');
@@ -91,4 +92,28 @@ it('se puede dejar para después', async () => {
   await press('Dejarlo para después');
   expect(onClose).toHaveBeenCalledOnce();
   expect(calls).toEqual([{ key: 'POST /institution/setup', body: null }]);
+});
+
+it('la que vende sigue con sus cursos y sus precios', async () => {
+  start();
+  const template = { ...PLAIN, words: { ...PLAIN.words, teachers: 'instructores' }, off: [] };
+  const plain = globalThis.fetch;
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+    url.endsWith('/appearance')
+      ? Promise.resolve(new Response(JSON.stringify({ data: { template } })))
+      : plain(url, init),
+  );
+  await userEvent.click(screen.getByRole('radio', { name: /Centro de capacitación/ }));
+  await press('Seguir');
+  await press('Seguir sin logo');
+  await press('Seguir');
+  await press('Seguir');
+  await press('Crear mi sitio');
+  await screen.findByRole('heading', { name: 'Tu sitio está listo' });
+  expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+    'Crear tus cursos',
+    'Ponerles precio',
+    'Agregar instructores',
+    'Agregar alumnos',
+  ]);
 });

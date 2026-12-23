@@ -11,5 +11,7 @@ enum Level: string
     case Primary = 'PRIMARY';
     case School = 'SCHOOL';
     case Higher = 'HIGHER';
+    case Academy = 'ACADEMY';
+    case Center = 'CENTER';
     case Company = 'COMPANY';
 }

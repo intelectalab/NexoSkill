@@ -204,6 +204,135 @@ function Higher() {
   );
 }
 
+function Academy() {
+  const marked = [1, 3, 0, 2, 1, 3];
+  return (
+    <>
+      <circle cx={250} cy={180} r={178} opacity={0.1} />
+      <Ground />
+      {/* La hoja de respuestas de un simulacro */}
+      <g transform="rotate(-4 220 190)">
+        <rect
+          x={92}
+          y={40}
+          width={250}
+          height={286}
+          rx={10}
+          className="fill-label-ink"
+          opacity={0.3}
+        />
+        <rect x={84} y={32} width={250} height={286} rx={10} className="fill-label" />
+        <path d="M94 32H324Q334 32 334 42V76H84V42Q84 32 94 32Z" className="fill-world-2" />
+        <path d="M106 55H214" className="stroke-label" strokeWidth={9} strokeLinecap="round" />
+        {marked.map((answer, row) => (
+          <g key={row}>
+            <path
+              d={`M106 ${String(104 + row * 36)}H128`}
+              className="stroke-label-ink"
+              strokeWidth={7}
+              strokeLinecap="round"
+              opacity={0.6}
+            />
+            {[0, 1, 2, 3].map((option) => (
+              <circle
+                key={option}
+                cx={166 + option * 42}
+                cy={104 + row * 36}
+                r={12}
+                className={
+                  option === answer ? 'fill-label-ink stroke-label-ink' : 'stroke-label-ink'
+                }
+                fill="none"
+                strokeWidth={3}
+              />
+            ))}
+          </g>
+        ))}
+      </g>
+      {/* El lápiz, en la última que marcó */}
+      <g transform="translate(300 268) rotate(30)">
+        <rect x={-10} y={-150} width={20} height={118} className="fill-spark" />
+        <rect x={-10} y={-172} width={20} height={22} rx={5} className="fill-world-1" />
+        <path d="M-10 -32H10L0 0Z" className="fill-label" />
+        <path d="M-4 -12H4L0 0Z" className="fill-label-ink" />
+      </g>
+      {/* El tiempo que queda */}
+      <g>
+        <rect x={462} y={104} width={24} height={26} className="fill-label" />
+        <rect x={450} y={92} width={48} height={16} rx={6} className="fill-label" />
+        <circle cx={474} cy={220} r={96} className="fill-label" />
+        <circle cx={474} cy={220} r={80} className="fill-label-ink" opacity={0.12} />
+        <path d="M474 220V140A80 80 0 0 1 543 260Z" className="fill-world-4" />
+        <path
+          d="M474 220V156M474 220L516 244"
+          className="stroke-label-ink"
+          strokeWidth={8}
+          strokeLinecap="round"
+        />
+        <circle cx={474} cy={220} r={9} className="fill-label-ink" />
+      </g>
+    </>
+  );
+}
+
+function Center() {
+  const people: [number, string][] = [
+    [84, 'fill-world-1'],
+    [214, 'fill-spark'],
+    [344, 'fill-world-5'],
+    [474, 'fill-world-4'],
+  ];
+  return (
+    <>
+      <circle cx={280} cy={150} r={172} opacity={0.1} />
+      <Ground y={300} />
+      {/* La clase, en la pantalla de la sala */}
+      <rect x={96} y={16} width={368} height={14} rx={7} className="fill-label-ink" />
+      <rect x={110} y={30} width={340} height={194} className="fill-label" />
+      <circle cx={186} cy={112} r={44} className="fill-world-2" />
+      <path d="M173 90L208 112L173 134Z" className="fill-label" />
+      <g className="stroke-label-ink" strokeLinecap="round">
+        <path d="M258 78H416" strokeWidth={10} />
+        <path d="M258 110H396M258 136H410" strokeWidth={6} opacity={0.35} />
+      </g>
+      <rect
+        x={134}
+        y={186}
+        width={292}
+        height={12}
+        rx={6}
+        className="fill-label-ink"
+        opacity={0.2}
+      />
+      <rect x={134} y={186} width={182} height={12} rx={6} className="fill-world-4" />
+      {/* Quienes la llevan, de espaldas */}
+      {people.map(([x, color]) => (
+        <g key={x}>
+          <path
+            d={`M${String(x - 54)} 350V318Q${String(x - 54)} 276 ${String(x)} 276T${String(x + 54)} 318V350Z`}
+            className={color}
+          />
+          <circle cx={x} cy={248} r={30} className="fill-label-ink" />
+        </g>
+      ))}
+      {/* El sello del certificado */}
+      <g>
+        <path d="M514 128L498 200L528 184L558 200L542 128Z" className="fill-world-1" />
+        <circle cx={528} cy={104} r={46} className="fill-spark" />
+        <circle cx={528} cy={104} r={33} className="fill-label" />
+        <path
+          d="M512 104L524 117L546 92"
+          className="stroke-label-ink"
+          strokeWidth={8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </g>
+    </>
+  );
+}
+
 function Company() {
   return (
     <>
@@ -329,6 +458,8 @@ const scenes: Record<SceneName, () => ReactNode> = {
   PRIMARY: Primary,
   SCHOOL: School,
   HIGHER: Higher,
+  ACADEMY: Academy,
+  CENTER: Center,
   COMPANY: Company,
   TEAM: Team,
 };

@@ -44,7 +44,7 @@ it('el administrador elige el nivel sin tocar el color, y repetirlo no deja otra
 
 it('elige entre todos los tipos de institución y los tres diseños', function (): void {
     $this->school->asAdmin();
-    foreach (['KINDER', 'PRIMARY', 'SCHOOL', 'HIGHER', 'COMPANY'] as $level) {
+    foreach (['KINDER', 'PRIMARY', 'SCHOOL', 'HIGHER', 'ACADEMY', 'CENTER', 'COMPANY'] as $level) {
         $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'level' => $level])->assertOk()->assertJsonPath('data.level', $level);
     }
     foreach (['CLEAN', 'FORMAL', 'COVER'] as $style) {

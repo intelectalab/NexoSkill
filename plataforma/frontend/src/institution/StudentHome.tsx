@@ -7,7 +7,8 @@ import { learn } from '../courses/api';
 import { Cover } from '../courses/Cover';
 import { LatestAnnouncements } from '../notices/Announcements';
 import { practice } from '../practice/api';
-import { type Block, TemplateContext, uses } from '../template';
+import { ShopBlock } from '../sales/ShopBlock';
+import { type Block, say, TemplateContext, uses } from '../template';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { useLoad } from '../ui/useLoad';
@@ -20,6 +21,7 @@ export function StudentHome({ name, about }: { name: string; about: string }) {
   const template = useContext(TemplateContext);
   const { home } = template;
   const practices = uses(template, 'practice');
+  const sells = uses(template, 'sales');
   const [courses, error] = useLoad((signal) => learn.list(signal), 'courses');
   const [map] = useLoad((signal) => practice.map(signal), 'map');
   // Solo se resalta uno: con el que conviene empezar
@@ -31,7 +33,19 @@ export function StudentHome({ name, about }: { name: string; about: string }) {
         <Loaded value={courses} error={error}>
           {(list) =>
             list.length === 0 ? (
-              <p className="text-muted text-lg">{t.noCourses}</p>
+              <div className="grid justify-items-start gap-2">
+                <p className="text-muted text-lg">
+                  {say(template, sells ? t.pickOne : t.noCourses)}
+                </p>
+                {sells && (
+                  <Link
+                    to="/catalogo"
+                    className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
+                  >
+                    {say(template, t.toShop)}
+                  </Link>
+                )}
+              </div>
             ) : (
               <ul className="higher:gap-2 higher:sm:grid-cols-1 grid gap-4 sm:grid-cols-2">
                 {list.map((c) => (
@@ -74,6 +88,7 @@ export function StudentHome({ name, about }: { name: string; about: string }) {
     today: <TodayBlocks />,
     soon: <ComingUp />,
     news: <LatestAnnouncements />,
+    shop: sells && <ShopBlock />,
   };
   const half = (block: Block | undefined) => block === 'soon' || block === 'news';
   return (

@@ -210,10 +210,10 @@ Quedan fuera: adjuntar archivos a una consulta y descontar feriados del plazo. F
 
 Al cambiar de tipo se empieza con la plantilla del nuevo. A las instituciones que ya existían no se les apaga nada.
 
-Quedan fuera: las plantillas de academia y de centro de capacitación, que venden cursos y van con el bloque 3; entrar con Google o Moodle, que va con el 4; y cambiar las palabras dentro de cada texto y de los correos.
+Quedan fuera: las plantillas de academia y de centro de capacitación, que venden cursos y se hicieron en S34; entrar con Google o Moodle, que va con el 4; y cambiar las palabras dentro de cada texto y de los correos.
 
 ## Bloque 3: ventas y pagos
-Sale del prototipo completo, en cinco paquetes: **S29** catálogo y ventas con pagos que la institución confirma, **S30** cupones, paquetes de cursos y cuotas, **S31** prospectos, web de ventas y blog, **S32** comprobantes electrónicos, y **S33** pago en línea con las plantillas de academia y centro de capacitación.
+Sale del prototipo completo, en seis paquetes: **S29** catálogo y ventas con pagos que la institución confirma, **S30** cupones, paquetes de cursos y cuotas, **S31** prospectos, web de ventas y blog, **S32** comprobantes electrónicos, **S33** pago en línea, y **S34** plantillas de academia y centro de capacitación, que se adelantó porque no espera a nadie.
 
 S32 y S33 esperan decisiones: quién emite los comprobantes ante SUNAT y qué pasarela de pago se contrata.
 
@@ -247,6 +247,17 @@ Quedan fuera: un cupón solo para un paquete, cuotas con fechas a elección y co
 - **Datos personales:** nadie escribe sin aceptar que usen sus datos, y se borran del todo cuando lo piden. Una institución no ve los prospectos de otra, ni NexoSkill los de ninguna.
 
 Quedan fuera: exportar los prospectos a Excel, comprar desde la página sin cuenta, la portada propia de cada curso en la página pública (sus imágenes piden una cuenta), y que un artículo compartido por WhatsApp muestre su imagen.
+
+### S34 · Academia y centro de capacitación
+**Hecho el 23/12/2026.** Dos tipos de institución más, los que venden cursos. Con ellos ya son siete.
+- **Empiezan vendiendo:** la venta viene encendida, y *Crea tu sitio* termina en crear los cursos y ponerles precio.
+- **Sus palabras:** la academia dice «estudiantes» y «docentes»; el centro, «participantes» e «instructores».
+- **Su aspecto:** cada uno con sus colores, su dibujo en el ingreso y su mensaje.
+- **El inicio del alumno** suma *Cursos por descubrir*, con lo que todavía no lleva y su precio. Quien no está en ningún curso va directo al catálogo. Las demás instituciones que venden pueden agregar esa parte en *Plantilla*.
+- **Una cuota vencida** puede dejar el curso en espera, si la institución lo elige.
+- El tipo «Empresa o capacitación» ahora se llama «Empresa»: es para el personal propio.
+
+Quedan fuera: planes por mes con cupos, el primer nivel gratis, crear la cuenta uno mismo, las rutas que propone la academia, e inscribir juntos a los trabajadores de una empresa cliente.
 
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.

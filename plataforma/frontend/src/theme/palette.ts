@@ -1,5 +1,5 @@
 /** Para quién es una institución o un curso: decide el aspecto que ve el alumno. */
-export type Level = 'KINDER' | 'PRIMARY' | 'SCHOOL' | 'HIGHER' | 'COMPANY';
+export type Level = 'KINDER' | 'PRIMARY' | 'SCHOOL' | 'HIGHER' | 'ACADEMY' | 'CENTER' | 'COMPANY';
 
 /** El diseño del sitio de una institución: cuaderno forrado, claro o formal. */
 export type SiteStyle = 'COVER' | 'CLEAN' | 'FORMAL';
@@ -112,6 +112,44 @@ export const levels: Record<Level, { light: Colors; dark: Colors }> = {
       ink: '#eef2fa',
       muted: '#b5c0d8',
       line: '#44516e',
+    },
+  },
+  ACADEMY: {
+    light: {
+      ...palette.light,
+      page: '#fffaf0',
+      soft: '#fdeccb',
+      ink: '#2a2140',
+      muted: '#5d5472',
+      line: '#e8d8b6',
+    },
+    dark: {
+      ...palette.dark,
+      page: '#1a1528',
+      surface: '#251e37',
+      soft: '#352b4c',
+      ink: '#f8f4ff',
+      muted: '#c6bcda',
+      line: '#5b4e7a',
+    },
+  },
+  CENTER: {
+    light: {
+      ...palette.light,
+      page: '#f1f8f8',
+      soft: '#dfeef0',
+      ink: '#12303a',
+      muted: '#476069',
+      line: '#bfd8dc',
+    },
+    dark: {
+      ...palette.dark,
+      page: '#0e1f26',
+      surface: '#162c35',
+      soft: '#214049',
+      ink: '#eef7f9',
+      muted: '#b0c8cf',
+      line: '#41626d',
     },
   },
   /** También es el del sitio principal. */

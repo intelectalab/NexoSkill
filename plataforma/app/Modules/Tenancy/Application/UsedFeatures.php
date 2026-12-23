@@ -19,7 +19,7 @@ final class UsedFeatures implements Features
 
     public function mayPause(): bool
     {
-        return in_array(DB::table('tenant_settings')->value('level'), [Level::Higher->value, Level::Company->value], true);
+        return in_array(DB::table('tenant_settings')->value('level'), [Level::Higher->value, Level::Academy->value, Level::Center->value, Level::Company->value], true);
     }
 
     public function showsWeb(): bool

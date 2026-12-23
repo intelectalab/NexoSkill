@@ -2,7 +2,17 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useState } from 'react';
 
 import { request } from '../http';
-import { type Block, BLOCKS, FEATURES, PLAIN, say, type Template, uses, WORDS } from '../template';
+import {
+  type Block,
+  BLOCKS,
+  FEATURES,
+  type Feature,
+  PLAIN,
+  say,
+  type Template,
+  uses,
+  WORDS,
+} from '../template';
 import { levelNames } from '../theme/levelNames';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
@@ -19,6 +29,13 @@ interface Row {
   block: Block;
   on: boolean;
 }
+
+/** La parte del inicio que solo se ve con esa opción encendida. */
+const needed: Partial<Record<Block, Feature>> = {
+  practice: 'practice',
+  today: 'timetable',
+  shop: 'sales',
+};
 
 /** Lo que se ve primero, en su orden; lo que no, al final. */
 const rowsOf = ({ home }: Template): Row[] => [
@@ -150,8 +167,7 @@ export function TemplatePage({
               <ul className="border-line bg-surface divide-line max-w-2xl divide-y rounded-2xl border">
                 {rows.map(({ block, on }, i) => {
                   const name = t.block[block];
-                  const needs =
-                    block === 'practice' ? 'practice' : block === 'today' ? 'timetable' : null;
+                  const needs = needed[block];
                   return (
                     <li key={block} className="flex items-start gap-2 py-2 pr-2 pl-4">
                       <div className="min-w-0 flex-1">

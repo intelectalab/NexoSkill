@@ -1,8 +1,9 @@
-import { ArrowLeft, GraduationCap, UsersRound } from 'lucide-react';
+import { ArrowLeft, BookOpen, GraduationCap, ShoppingBag, UsersRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { request } from '../http';
 import { hrefOf, navigate } from '../router';
+import { PLAIN, say, uses } from '../template';
 import { useLogoColors } from '../theme/fromLogo';
 import { levelNames } from '../theme/levelNames';
 import type { Level, SiteStyle } from '../theme/palette';
@@ -94,17 +95,27 @@ export function Setup({
     </h1>
   );
 
+  // Las que viven de vender empiezan por sus cursos y sus precios
+  const template = institution.template ?? PLAIN;
+  const sells = uses(template, 'sales');
+
   if (ready)
     return (
       <main className="mx-auto grid min-h-dvh max-w-3xl content-center gap-8 px-4 py-10">
         <div className="grid gap-2">
           {h1(t.readyTitle)}
-          <p className="text-muted text-lg">{t.readyDetail}</p>
+          <p className="text-muted text-lg">{sells ? t.readyToSell : t.readyDetail}</p>
         </div>
         {preview}
         <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
           {(
             [
+              ...(sells
+                ? ([
+                    [BookOpen, t.addCourses, '/cursos'],
+                    [ShoppingBag, t.setPrices, '/ventas/precios'],
+                  ] as const)
+                : []),
               [UsersRound, t.addTeachers, '/docentes'],
               [GraduationCap, t.addStudents, '/alumnos'],
             ] as const
@@ -120,7 +131,7 @@ export function Setup({
                 className="hover:bg-soft flex min-h-14 items-center gap-4 px-5 py-3 font-semibold no-underline"
               >
                 <Icon aria-hidden="true" className="size-6 shrink-0" />
-                {label}
+                {say(template, label)}
               </a>
             </li>
           ))}

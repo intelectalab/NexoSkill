@@ -5,5 +5,7 @@ export const levelNames: Record<Level, string> = {
   PRIMARY: 'Primaria',
   SCHOOL: 'Colegio o secundaria',
   HIGHER: 'Instituto o universidad',
-  COMPANY: 'Empresa o capacitación',
+  ACADEMY: 'Academia',
+  CENTER: 'Centro de capacitación',
+  COMPANY: 'Empresa',
 };

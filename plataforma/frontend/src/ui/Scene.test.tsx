@@ -20,8 +20,8 @@ const drawn = (level?: Level) => {
 
 it('cada tipo de institución tiene su dibujo, y el equipo el suyo', () => {
   const all = [undefined, ...(Object.keys(levelNames) as Level[])].map(drawn);
-  expect(all).toHaveLength(6);
-  expect(new Set(all).size).toBe(6);
+  expect(all).toHaveLength(8);
+  expect(new Set(all).size).toBe(8);
   expect(all).not.toContain('');
 });
 

@@ -178,6 +178,11 @@ export const texts = {
   price: 'Precio, en soles',
   priceOf: (course: string) => `Precio de «${course}», en soles`,
   offered: 'Se ofrece en el catálogo',
+  shopBlock: {
+    title: 'Cursos por descubrir',
+    see: 'Ver los cursos en venta',
+    all: (n: number) => `Ver los ${String(n)} que puedes llevar`,
+  },
   catalog: {
     title: 'Comprar cursos',
     about: 'Elige un curso, paga como indica tu institución y avísale. Entras cuando lo confirme.',

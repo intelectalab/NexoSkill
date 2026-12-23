@@ -138,3 +138,64 @@ it('volver a la de su tipo avisa antes', async () => {
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ template: PLAIN }));
   expect(screen.getByLabelText('Quien aprende')).toHaveValue('alumno');
 });
+
+const offer = (id: string, title: string, more = {}) => ({
+  id,
+  title,
+  summary: null,
+  cover: null,
+  sections: [],
+  price: '120.00',
+  parts: 1,
+  enrolled: false,
+  order: null,
+  ...more,
+});
+const academy: Template = { ...PLAIN, off: [], home: ['next', 'shop'] };
+const student = {
+  'GET /session': { id: 'yo', first_name: 'Ana', last_name: 'D', email: null, role: 'STUDENT' },
+  'GET /notices': { unread: 0, items: [] },
+  'GET /learn/courses': [],
+};
+
+it('en una academia el alumno sin cursos llega al catálogo y ve solo lo que no lleva', async () => {
+  routes = { ...student, 'GET /institution': { ...uno, level: 'ACADEMY', template: academy } };
+  const plain = globalThis.fetch;
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+    url.endsWith('/catalog')
+      ? Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: [
+                offer('a', 'Álgebra'),
+                offer('b', 'Física', { enrolled: true }),
+                offer('c', 'Química', { order: { id: 'o', status: 'REVIEW' } }),
+              ],
+              bundles: [offer('d', 'Ciencias completo', { courses: ['Física'] })],
+            }),
+          ),
+        )
+      : plain(url, init),
+  );
+  render(<InstitutionPage />);
+  const title = await screen.findByRole('heading', { name: 'Cursos por descubrir' });
+  const block = within(title.parentElement as HTMLElement);
+  expect(block.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    expect.stringContaining('Álgebra'),
+    expect.stringContaining('Ciencias completo'),
+  ]);
+  expect(await screen.findByText(/Elige uno y entras/)).toBeInTheDocument();
+  for (const link of screen.getAllByRole('link', { name: 'Ver los cursos en venta' }))
+    expect(link).toHaveAttribute('href', '/catalogo');
+});
+
+it('sin ventas no se ofrece nada, aunque esa parte esté en el inicio', async () => {
+  routes = {
+    ...student,
+    'GET /institution': { ...uno, level: 'ACADEMY', template: { ...academy, off: ['sales'] } },
+  };
+  render(<InstitutionPage />);
+  expect(await screen.findByText(/Cuando te matriculen/)).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Ver los cursos en venta' })).toBeNull();
+  expect(sent.map((s) => s.key)).not.toContain('GET /catalog');
+});
