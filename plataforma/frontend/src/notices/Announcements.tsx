@@ -1,10 +1,12 @@
-import { Plus } from 'lucide-react';
+import { Check as CheckIcon, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { courses } from '../courses/api';
 import { fromLocal, when } from '../dates';
 import type { Role } from '../institution/api';
 import { card, PlainText, Tag } from '../participation/common';
+import { levelOfStudents } from '../theme/level';
+import { navigate } from '../router';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
@@ -23,18 +25,58 @@ import { texts } from './texts';
 const t = texts.list;
 const f = texts.form;
 
-function One({ item, onRemove }: { item: Announcement; onRemove?: () => void }) {
+function One({
+  item,
+  onRemove,
+  onChange,
+}: {
+  item: Announcement;
+  onRemove?: () => void;
+  onChange: (next: Announcement[]) => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const ack = useSubmit(async () => onChange(await notices.acknowledge(item.id)));
+  const people = t.forCourse[item.audience];
   return (
     <article className={card}>
       <header className="grid gap-1">
         <h2 className="text-xl font-bold break-words">{item.title}</h2>
         <p className="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px]">
-          <Tag>{item.audience === 'COURSE' ? item.course : t.for[item.audience]}</Tag>
+          <Tag>
+            {item.course === null
+              ? t.for[item.audience]
+              : `${item.course}${people && ` · ${people}`}`}
+          </Tag>
           <span>{item.author}</span>
           <span>{when(item.at)}</span>
         </p>
       </header>
       <PlainText text={item.body} />
+      {item.mine && item.spoken && <p className="text-muted">{t.spoken(item.spoken)}</p>}
+      {ack.message && <Notice>{ack.message}</Notice>}
+      {item.acked === false && (
+        <Button className="justify-self-start" onClick={ack.run} disabled={ack.busy}>
+          {t.ack}
+          <span className="sr-only">: {item.title}</span>
+        </Button>
+      )}
+      {item.acked && (
+        <p className="text-ok flex items-center gap-2 font-semibold">
+          <CheckIcon aria-hidden="true" className="size-5" /> {t.acked}
+        </p>
+      )}
+      {item.acks && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="font-semibold">{t.acks(item.acks.done, item.acks.of)}</p>
+          {onRemove && item.acks.done < item.acks.of && (
+            <Button look="plain" onClick={() => setAsking(true)}>
+              {t.missing}
+              <span className="sr-only">: {item.title}</span>
+            </Button>
+          )}
+        </div>
+      )}
+      {asking && <Missing id={item.id} onClose={() => setAsking(false)} />}
       {item.mine && onRemove && (
         <div className="flex flex-wrap items-center gap-3">
           <Button look="plain" onClick={onRemove}>
@@ -48,9 +90,57 @@ function One({ item, onRemove }: { item: Announcement; onRemove?: () => void }) 
   );
 }
 
-/** Los tres últimos, para el inicio. */
+function Missing({ id, onClose }: { id: string; onClose: () => void }) {
+  const [list, error, setList] = useLoad((signal) => notices.missing(id, signal), id);
+  const [sent, setSent] = useState(false);
+  const remind = useSubmit(async () => {
+    setList(await notices.remind(id));
+    setSent(true);
+  });
+  return (
+    <Dialog title={t.missingTitle} onClose={onClose}>
+      <Loaded value={list} error={error}>
+        {(all) => (
+          <div className="grid gap-4">
+            {all.length === 0 ? (
+              <p>{t.nobodyMissing}</p>
+            ) : (
+              <ul className="divide-line divide-y">
+                {all.map((f) => (
+                  <li key={f.id} className="py-2">
+                    <p className="font-semibold break-words">{f.name}</p>
+                    <p className="text-muted text-[15px] break-words">
+                      {f.students || t.noStudents}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {remind.message && <Notice>{remind.message}</Notice>}
+            <p role="status" className={sent ? 'text-ok font-semibold' : 'sr-only'}>
+              {sent && t.reminded}
+            </p>
+            <div className="flex flex-wrap gap-3">
+              {all.length > 0 && !sent && (
+                <Button onClick={remind.run} disabled={remind.busy}>
+                  {t.remind}
+                </Button>
+              )}
+              <Button look="plain" onClick={onClose}>
+                {t.close}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Loaded>
+    </Dialog>
+  );
+}
+
+/** Los tres últimos, para el inicio. Los que esperan que la familia confirme van primero. */
 export function LatestAnnouncements() {
-  const [list, error] = useLoad((signal) => notices.announcements(signal), 'latest');
+  const [list, error, setList] = useLoad((signal) => notices.announcements(signal), 'latest');
+  const waiting = list?.filter((a) => a.acked === false) ?? [];
   return (
     <section className="grid content-start gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -65,14 +155,27 @@ export function LatestAnnouncements() {
             <p className="text-muted">{t.empty}</p>
           ) : (
             <>
-              {all.slice(0, 3).map((a) => (
-                <One key={a.id} item={a} />
+              {[...waiting, ...all.filter((a) => a.acked !== false)].slice(0, 3).map((a) => (
+                <One key={a.id} item={a} onChange={setList} />
               ))}
             </>
           )
         }
       </Loaded>
     </section>
+  );
+}
+
+/** Arriba del inicio de la familia: en un teléfono, los anuncios quedan muy abajo. */
+export function ToConfirm() {
+  const [list] = useLoad((signal) => notices.announcements(signal), 'waiting');
+  const n = list?.filter((a) => a.acked === false).length ?? 0;
+  if (n === 0) return null;
+  return (
+    <div className="bg-warn-soft flex flex-wrap items-center gap-3 rounded-2xl p-5">
+      <p className="text-warn min-w-0 flex-1 basis-60 text-lg font-semibold">{t.waiting(n)}</p>
+      <Button onClick={() => navigate('/anuncios')}>{t.goConfirm}</Button>
+    </div>
   );
 }
 
@@ -96,8 +199,11 @@ export function Announcements({ role }: { role: Role }) {
             <p className="text-muted text-lg">{t.empty}</p>
           ) : (
             <>
-              {all.map((a) => (
-                <One key={a.id} item={a} onRemove={() => setRemoving(a)} />
+              {[
+                ...all.filter((a) => a.acked === false),
+                ...all.filter((a) => a.acked !== false),
+              ].map((a) => (
+                <One key={a.id} item={a} onRemove={() => setRemoving(a)} onChange={setList} />
               ))}
             </>
           )
@@ -141,21 +247,30 @@ function Write({
   const [chosen, setChosen] = useState('');
   const [until, setUntil] = useState('');
   const [email, setEmail] = useState(false);
+  const [people, setPeople] = useState('STUDENTS');
+  const [ack, setAck] = useState(false);
+  const [spoken, setSpoken] = useState('');
   const options: Record<string, string> = {
     ...(admin ? f.groups : {}),
     ...Object.fromEntries((mine ?? []).map((c) => [c.id, c.title])),
   };
   const who = chosen || Object.keys(options)[0] || '';
+  const group = who in f.groups;
+  const audience = group ? who : people;
+  const families = audience === 'ALL' || audience === 'PARENTS';
+  const course = mine?.find((c) => c.id === who);
+  const children = (course?.level ?? levelOfStudents()) === 'KINDER' && audience !== 'TEACHERS';
   const form = useSubmit(async () => {
-    const group = who in f.groups;
     onDone(
       await notices.announce({
         title,
         body,
-        audience: group ? who : null,
+        audience,
         course_id: group ? null : who,
         until: fromLocal(until),
         email,
+        needs_ack: ack && families,
+        spoken: children ? spoken : null,
       }),
     );
   });
@@ -190,6 +305,29 @@ function Write({
             onChange={(e) => setChosen(e.target.value)}
             error={form.fields.course_id ?? form.fields.audience}
           />
+          {!group && (
+            <Select
+              label={f.inCourse}
+              options={f.people}
+              value={people}
+              onChange={(e) => setPeople(e.target.value)}
+            />
+          )}
+          {families && (
+            <Check checked={ack} onChange={(e) => setAck(e.target.checked)}>
+              {f.ack}
+            </Check>
+          )}
+          {children && (
+            <Field
+              label={f.spoken}
+              hint={f.spokenHint}
+              maxLength={80}
+              value={spoken}
+              onChange={(e) => setSpoken(e.target.value)}
+              error={form.fields.spoken}
+            />
+          )}
           <Field
             label={f.until}
             hint={f.untilHint}

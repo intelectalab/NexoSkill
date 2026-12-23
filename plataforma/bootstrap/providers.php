@@ -9,6 +9,8 @@ use App\Modules\Courses\CoursesServiceProvider;
 use App\Modules\Family\FamilyServiceProvider;
 use App\Modules\Files\FilesServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
+use App\Modules\Kinder\KinderServiceProvider;
+use App\Modules\Messages\MessagesServiceProvider;
 use App\Modules\MockExams\MockExamsServiceProvider;
 use App\Modules\Notices\NoticesServiceProvider;
 use App\Modules\Participation\ParticipationServiceProvider;
@@ -37,6 +39,8 @@ return [
     MockExamsServiceProvider::class,
     NoticesServiceProvider::class,
     AgendaServiceProvider::class,
+    KinderServiceProvider::class,
+    MessagesServiceProvider::class,
     FamilyServiceProvider::class,
     ReportsServiceProvider::class,
     TenancyModuleServiceProvider::class,

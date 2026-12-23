@@ -35,6 +35,7 @@ final class AgendaServiceProvider extends ServiceProvider
                 Route::put('courses/{course}/attendance', [AttendanceController::class, 'save'])->whereUuid('course');
                 Route::get('attendance/{sheet}', [AttendanceController::class, 'show'])->whereUuid('sheet');
                 Route::delete('attendance/{sheet}', [AttendanceController::class, 'destroy'])->whereUuid('sheet');
+                Route::post('attendance/{sheet}/excuses/{student}', [AttendanceController::class, 'decide'])->whereUuid(['sheet', 'student']);
             });
         });
     }

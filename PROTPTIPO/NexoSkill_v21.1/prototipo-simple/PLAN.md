@@ -173,6 +173,15 @@ Sale del prototipo completo, en seis paquetes: **S23** portal de familias, **S24
 **Hecho el 23/12/2026.** Una familia entra con su cuenta y mira a sus hijos: notas, avance, asistencia, tareas por entregar y anuncios. No puede cambiar nada. El administrador crea la cuenta en *Alumnos › Familias*, agrega a sus alumnos y confirma el parentesco; sin confirmar no se ve nada, y al quitarlo se deja de ver en el momento. Un hijo puede tener varias familias y una familia, varios hijos.
 Quedan fuera: cargar familias desde una lista, y usar el mismo correo para ser docente y apoderado en la misma institución.
 
+### S24 · Comunicados, mensajes y agenda del día
+**Hecho el 23/12/2026.**
+- **Anuncios con confirmación:** se escribe a las familias de un curso o de toda la institución y se pide que confirmen. Quien escribió ve cuántas confirmaron y quién falta, y puede enviar un recordatorio al día.
+- **Mensajes:** la familia habla con los docentes de su hijo y con la institución, siempre sobre un alumno. Lo que hablan una familia y un docente solo lo leen ellos.
+- **Faltas:** la familia manda el motivo y el docente lo acepta o no. Mientras tanto sigue siendo una falta.
+- **Kinder:** la agenda del día (comió, descansó, ánimo y una nota), los avances por área sin notas numéricas, y avisos cortos que se le leen al niño en voz alta.
+
+Quedan fuera: el límite de tiempo de juego en casa y asignar juegos distintos a cada niño.
+
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.
 - **Cuentas y dominio:** servidor, dominio con acceso a su DNS y correo saliente.

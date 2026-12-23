@@ -10,6 +10,7 @@ import { FamilyPages } from '../family/FamilyPages';
 import { CourseGrades, MyGradesList } from '../grades/MyGrades';
 import { ScalesPage } from '../grades/ScalesPage';
 import { OpenAnswers, TaskWork, ToGrade } from '../grades/ToGrade';
+import { Messages } from '../messages/Messages';
 import { Announcements } from '../notices/Announcements';
 import { StaffItem } from '../participation/SharedView';
 import { ErrorReview, Errors } from '../practice/Errors';
@@ -59,9 +60,11 @@ export function Home({
   const signOut = () => void api.signOut().then(onLeave, onLeave);
 
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
-  // «Anuncios» no está en ningún menú, ni «Calendario» en el del administrador: se llega desde el inicio.
+  // Lo que no cabe en un menú se abre desde el inicio: «Anuncios», y para el administrador «Calendario» y «Mensajes».
   const inside =
     path === '/anuncios' ||
+    (me.role === 'COORDINATOR' && /^\/mensajes(\/|$)/.test(path)) ||
+    (me.role === 'PARENT' && path === '/agenda') ||
     (path === '/calendario' && me.role !== 'PARENT') ||
     path.startsWith('/banco/nueva/') ||
     (path.startsWith(`${item.path}/`) &&
@@ -73,6 +76,7 @@ export function Home({
         '/practicar',
         '/retos',
         '/simulacros',
+        '/mensajes',
       ].includes(item.path));
   useEffect(() => {
     if (item.path !== path && !inside) navigate(item.path, { replace: true });
@@ -81,8 +85,16 @@ export function Home({
 
   const page = (() => {
     if (path === '/anuncios') return <Announcements role={me.role} />;
+    if (path.startsWith('/mensajes') && me.role !== 'STUDENT')
+      return <Messages role={me.role} threadId={courseId} />;
     if (me.role === 'PARENT')
-      return <FamilyPages name={me.first_name} page={item.path} courseId={courseId} />;
+      return (
+        <FamilyPages
+          name={me.first_name}
+          page={path === '/agenda' ? path : item.path}
+          courseId={courseId}
+        />
+      );
     if (path === '/calendario') return <Calendar role={me.role} />;
     if (item.path === '/certificados') return <MyCertificates />;
     if (item.path === '/avance') return <FollowUp title={reportTexts.followUp.title} />;

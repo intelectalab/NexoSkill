@@ -2,6 +2,7 @@ import {
   CalendarDays,
   GraduationCap,
   Megaphone,
+  MessageCircle,
   Palette,
   Scale,
   TrendingUp,
@@ -70,6 +71,12 @@ export function AdminHome() {
             title={t.announcements}
             detail={t.announcementsDetail}
             path="/anuncios"
+          />
+          <Tile
+            icon={MessageCircle}
+            title={t.messages}
+            detail={t.messagesDetail}
+            path="/mensajes"
           />
           <Tile
             icon={CalendarDays}

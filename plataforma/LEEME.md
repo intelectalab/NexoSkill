@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias**; **S10, cuestionarios, tareas y notas**; **S11, Practicar y Mi ruta**; **S12, participar, video y clases en vivo**; **S13, certificados, calendario, asistencia y paneles**; **S15, los tres niveles**; **S16, editor visual de láminas**; **S17, pantalla de kinder**; **S18, portadas y láminas de contenido**; **S19, insignias, retos e historial**; **S20, simulacros**; **S21, importar preguntas**; **S22, 17 tipos de ingeniería y salud** (ya están los 58), y **S23, portal de familias**. En parte: **S14, salida a producción**; cómo instalarla, respaldarla y vigilarla está en [PRODUCCION.md](PRODUCCION.md).
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias**; **S10, cuestionarios, tareas y notas**; **S11, Practicar y Mi ruta**; **S12, participar, video y clases en vivo**; **S13, certificados, calendario, asistencia y paneles**; **S15, los tres niveles**; **S16, editor visual de láminas**; **S17, pantalla de kinder**; **S18, portadas y láminas de contenido**; **S19, insignias, retos e historial**; **S20, simulacros**; **S21, importar preguntas**; **S22, 17 tipos de ingeniería y salud** (ya están los 58), **S23, portal de familias**, y **S24, comunicados, mensajes y agenda del día**. En parte: **S14, salida a producción**; cómo instalarla, respaldarla y vigilarla está en [PRODUCCION.md](PRODUCCION.md).
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -45,6 +45,8 @@ Un administrador entra siempre con su contraseña y con el código de su teléfo
 Quien no tiene correo ingresa con su código y una clave temporal que muestra la pantalla una sola vez. Un menor de 14 años no entra hasta que se registra la autorización de su apoderado.
 
 Las familias se crean en *Alumnos › Familias*. Cada una mira solo a los alumnos que el administrador le confirmó. En el código, una ruta con `person` a secas no deja entrar a una familia: tiene que nombrar `PARENT`.
+
+Los mensajes entre familias y docentes están en el módulo `Messages`; la agenda del día y los avances por área, en `Kinder`. Las pestañas de kinder solo salen en los cursos de ese nivel.
 
 Apagar sin perder datos: `docker compose down`.
 

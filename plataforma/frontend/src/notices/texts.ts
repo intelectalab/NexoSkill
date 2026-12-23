@@ -30,6 +30,26 @@ export const texts = {
       TEACHERS: 'Para docentes',
       PARENTS: 'Para familias',
     },
+    forCourse: { ALL: 'alumnos y familias', STUDENTS: '', TEACHERS: '', PARENTS: 'familias' },
+    ack: 'Enterado',
+    acked: 'Confirmaste que lo leíste',
+    acks: (done: number, of: number) =>
+      of === 0
+        ? 'Todavía no hay familias que confirmen'
+        : `${String(done)} de ${String(of)} ${of === 1 ? 'familia confirmó' : 'familias confirmaron'}`,
+    missing: 'Ver quién falta',
+    missingTitle: 'Falta que confirmen',
+    nobodyMissing: 'Todas las familias confirmaron.',
+    noStudents: 'Sin alumnos todavía',
+    remind: 'Enviar un recordatorio',
+    reminded: 'Recordatorio enviado. Cada familia recibe uno al día como máximo.',
+    close: 'Cerrar',
+    spoken: (text: string) => `A los niños se les lee: «${text}»`,
+    waiting: (n: number) =>
+      n === 1
+        ? 'Un anuncio espera que confirmes que lo leíste.'
+        : `${String(n)} anuncios esperan que confirmes que los leíste.`,
+    goConfirm: 'Leer y confirmar',
     latest: 'Últimos anuncios',
     more: 'Ver todos',
   },
@@ -43,6 +63,15 @@ export const texts = {
       TEACHERS: 'Todos los docentes',
       PARENTS: 'Todas las familias',
     },
+    inCourse: 'Quiénes del curso',
+    people: {
+      STUDENTS: 'Sus alumnos',
+      ALL: 'Sus alumnos y sus familias',
+      PARENTS: 'Solo sus familias',
+    },
+    ack: 'Pedir a las familias que confirmen que lo leyeron',
+    spoken: 'Para que lo escuche el niño (opcional)',
+    spokenHint: 'Una frase corta. Se lee en voz alta en su pantalla.',
     noCourses: 'Todavía no dictas ningún curso: no hay a quién escribirle.',
     until: 'Mostrar hasta',
     untilHint: 'Vacío: se queda hasta que lo retires.',

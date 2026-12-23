@@ -61,7 +61,7 @@ it('la familia no ve nada hasta que la institución confirma el vínculo, y deja
         $this->school->call('GET', $path)->assertOk();
     }
     // Un solo aviso a cada uno: ella ya puede mirar y él sabe quién lo mira
-    expect(School::db()->table('notifications')->where('template_code', 'FAMILY')->pluck('user_id')->sort()->values()->all())->toBe(collect([$this->rosa, $this->luis])->sort()->values()->all());
+    expect(School::db()->table('notifications')->where('tenant_id', $this->school->tenant)->where('template_code', 'FAMILY')->pluck('user_id')->sort()->values()->all())->toBe(collect([$this->rosa, $this->luis])->sort()->values()->all());
 
     ($this->as)('admin');
     $this->school->call('DELETE', "/people/{$this->rosa}/children/{$this->luis}")->assertOk()->assertJsonPath('data.children', []);
@@ -126,7 +126,7 @@ it('una familia solo llega a las rutas que la nombran', function (): void {
             continue;
         }
         if (str_contains($needs[count($needs) - 1], 'PARENT')) {
-            expect($route->uri())->toMatch('#^api/v1/(family|notices|announcements|me/)#');
+            expect($route->uri())->toMatch('#^api/v1/(family|notices|announcements|messages|me/)#');
             $open++;
 
             continue;
@@ -152,7 +152,7 @@ it('la familia ve las mismas notas, asistencia y tareas que el alumno', function
     ($this->as)('luis');
     $this->school->call('PUT', "/learn/courses/$course/tasks/{$this->items[0]}", ['text' => 'Mi trabajo', 'file_ids' => [], 'submit' => true])->assertOk();
     ($this->as)('docente');
-    $this->school->call('POST', '/task-works/'.School::db()->table('task_submissions')->where('course_id', $course)->value('id').'/grade', ['grade' => '16'])->assertOk();
+    $this->school->call('POST', '/task-works/'.School::db()->table('task_submissions')->where('tenant_id', $this->school->tenant)->where('course_id', $course)->value('id').'/grade', ['grade' => '16'])->assertOk();
     ($this->as)('luis');
     $his = $this->school->call('GET', "/learn/courses/$course/grades")->json('data');
     $days = $this->school->call('GET', "/learn/courses/$course/attendance")->json('data');

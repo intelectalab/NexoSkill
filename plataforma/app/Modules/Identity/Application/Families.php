@@ -95,6 +95,20 @@ final readonly class Families implements Guardianship
         return $this->confirmed($studentId)[0] ?? abort(404);
     }
 
+    public function familiesOf(?array $studentIds): array
+    {
+        return $this->context->elevate(function () use ($studentIds): array {
+            $families = [];
+            foreach (DB::table('guardian_links as g')->join('users as u', 'u.id', '=', 'g.guardian_user_id')->whereNotNull('g.verified_at')->where('u.status', '<>', 'SUSPENDED')
+                ->when($studentIds !== null, fn (Builder $q) => $q->whereIn('g.student_user_id', $studentIds ?? []))
+                ->orderBy('u.last_name')->orderBy('u.first_name')->get(['g.guardian_user_id', 'g.student_user_id']) as $row) {
+                $families[(string) $row->guardian_user_id][] = (string) $row->student_user_id;
+            }
+
+            return $families;
+        });
+    }
+
     /** @return list<array{id: string, first_name: string, last_name: string, relationship: string}> */
     private function confirmed(?string $studentId = null): array
     {

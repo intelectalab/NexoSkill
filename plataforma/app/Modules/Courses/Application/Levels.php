@@ -8,6 +8,7 @@ use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Shared\Tenancy\Level;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -47,5 +48,18 @@ final readonly class Levels implements ChildClassrooms
 
             return $levels->isEmpty() ? $kinder : $levels->every(fn (?string $level): bool => $level === null ? $kinder : $level === Level::Kinder->value);
         });
+    }
+
+    public function isKinderCourse(string $courseId): bool
+    {
+        return $this->kinderOf([$courseId]) !== [];
+    }
+
+    public function kinderOf(array $courseIds): array
+    {
+        $kinder = $this->isKinder(null);
+
+        /** @var list<string> */
+        return DB::table('courses')->whereIn('id', $courseIds)->where(fn (Builder $q) => $q->where('level', Level::Kinder->value)->when($kinder, fn (Builder $w) => $w->orWhereNull('level')))->pluck('id')->all();
     }
 }

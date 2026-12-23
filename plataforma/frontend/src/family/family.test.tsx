@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -29,6 +29,7 @@ const work = (title: string, state: string, at: string | null) => ({
 });
 const overview = {
   ...luis,
+  kinder: null as unknown,
   attendance: counts,
   courses: [course],
   pending: [
@@ -55,11 +56,47 @@ const detail = {
 
 let mine: { children: unknown[]; waiting: number };
 let role: string;
+let announced: unknown[];
+let sent: unknown[];
+const news = {
+  id: 'n1',
+  title: 'Paseo',
+  body: 'Traer gorra',
+  audience: 'PARENTS',
+  course: 'Sala Amarilla',
+  author: 'Marta',
+  at: '2026-12-20T10:00:00Z',
+  until: null,
+  mine: false,
+  spoken: null,
+  acks: null,
+  acked: false as boolean | null,
+};
+const thread = {
+  id: 't1',
+  student_id: 'l',
+  student: 'Luis Rojas',
+  with: 'Marta Quispe',
+  at: '2026-12-20T10:00:00Z',
+  unread: 1,
+};
+const said = (body: string, own: boolean) => ({
+  id: body,
+  mine: own,
+  author: 'Marta Quispe',
+  body,
+  at: '2026-12-20T10:00:00Z',
+});
 const asked: string[] = [];
 
 beforeEach(() => {
   asked.length = 0;
   role = 'PARENT';
+  announced = [];
+  sent = [];
+  overview.kinder = null;
+  // Como los navegadores nuevos
+  Element.prototype.scrollIntoView = () => Promise.resolve() as unknown as undefined;
   mine = { children: [luis, eva], waiting: 0 };
   sessionStorage.clear();
   history.replaceState(null, '', '/');
@@ -88,7 +125,7 @@ beforeEach(() => {
     'GET /institution': () => ({ name: 'Colegio Uno', brand_color: '#0b6f5a', level: 'SCHOOL' }),
     'GET /session': () => ({ id: 'yo', first_name: 'Rosa', last_name: 'D', email: null, role }),
     'GET /notices': () => ({ unread: 0, items: [] }),
-    'GET /announcements': () => [],
+    'GET /announcements': () => announced,
     'GET /family': () => mine,
     'GET /family/l': () => overview,
     'GET /family/e': () => ({ ...overview, ...eva, pending: [], courses: [] }),
@@ -104,9 +141,42 @@ beforeEach(() => {
           title: null,
           status: 'ABSENT',
           reason: null,
+          excuse: null,
         },
       ],
     }),
+    'POST /announcements/n1/ack': () => [{ ...news, acked: true }],
+    'POST /family/l/attendance/d/excuse': () => ({
+      total: counts,
+      courses: [],
+      days: [
+        {
+          id: 'd',
+          course: 'Arte',
+          date: '2026-12-15',
+          title: null,
+          status: 'ABSENT',
+          reason: null,
+          excuse: { status: 'PENDING', reason: 'Fiebre' },
+        },
+      ],
+    }),
+    'GET /messages': () => [{ ...thread, last: 'Hola', last_mine: false }],
+    'GET /messages/t1': () => ({
+      ...thread,
+      unread: 0,
+      can_write: true,
+      messages: [said('Hola', false)],
+    }),
+    'POST /messages/t1': () => ({
+      ...thread,
+      can_write: true,
+      messages: [said('Hola', false), said('Gracias', true)],
+    }),
+    'GET /messages/contacts': () => [
+      { student_id: 'l', student: 'Luis Rojas', person_id: null, person: '', detail: '' },
+    ],
+    'POST /messages': () => ({ ...thread, can_write: true, messages: [] }),
     'POST /people/r/children/l/confirm': () => ({
       ...rosa,
       children: [{ ...rosa.children[0], confirmed: true }],
@@ -115,6 +185,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
     const key = `${init.method ?? 'GET'} ${url.replace('/api/v1', '').split('?')[0] ?? ''}`;
     asked.push(key);
+    if (typeof init.body === 'string') sent.push(JSON.parse(init.body));
     if (key === 'GET /people')
       return Promise.resolve(
         json(
@@ -202,4 +273,74 @@ it('el administrador confirma a un alumno mayor de edad con la advertencia a la 
   ).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
   expect(await screen.findByText('Confirmado')).toBeInTheDocument();
+});
+
+it('un anuncio que pide confirmación va primero y se confirma con un toque', async () => {
+  announced = [{ ...news, id: 'otro', title: 'Feriado', acked: null }, news];
+  render(<InstitutionPage />);
+  expect(await screen.findByText(/Un anuncio espera que confirmes/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Leer y confirmar' }));
+  expect(await screen.findByText('Feriado')).toBeInTheDocument();
+  const titles = screen
+    .getAllByRole('heading', { level: 2 })
+    .map((h) => h.textContent)
+    .filter((title) => title === 'Paseo' || title === 'Feriado');
+  expect(titles).toEqual(['Paseo', 'Feriado']);
+  await userEvent.click(screen.getByRole('button', { name: /^Enterado/ }));
+  expect(await screen.findByText('Confirmaste que lo leíste')).toBeInTheDocument();
+  expect(screen.queryByText(/Un anuncio espera/)).not.toBeInTheDocument();
+});
+
+it('la familia manda el motivo de una falta y ve que está por responder', async () => {
+  history.replaceState(null, '', '/asistencia');
+  render(<InstitutionPage />);
+  await userEvent.click(await screen.findByRole('button', { name: /^Justificar la falta/ }));
+  await userEvent.type(screen.getByLabelText('Motivo'), 'Fiebre');
+  await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  expect(await screen.findByText(/Mandaste el motivo: Fiebre/)).toBeInTheDocument();
+  expect(sent).toEqual([{ reason: 'Fiebre' }]);
+  expect(screen.queryByRole('button', { name: /^Justificar/ })).not.toBeInTheDocument();
+});
+
+it('en kinder ve la agenda del día y los avances por área', async () => {
+  overview.kinder = {
+    days: [
+      {
+        course: 'Sala Amarilla',
+        day: '2026-12-18',
+        ate: 'SOME',
+        rested: false,
+        mood: 'CALM',
+        note: 'Pintó',
+      },
+    ],
+    areas: [
+      { course_id: 'c', course: 'Sala Amarilla', levels: { MATH: 'ACHIEVED' }, comment: 'Cuenta' },
+    ],
+  };
+  render(<InstitutionPage />);
+  expect(await screen.findByText('Pintó')).toBeInTheDocument();
+  expect(screen.getByText('No durmió')).toBeInTheDocument();
+  const menu = screen.getAllByRole('navigation', { name: 'Menú principal' })[0] as HTMLElement;
+  await userEvent.click(within(menu).getByRole('link', { name: 'Notas y avances' }));
+  expect(await screen.findByText('Logrado')).toBeInTheDocument();
+  expect(screen.getAllByText('Sin marcar')).toHaveLength(4);
+});
+
+it('lee y responde un mensaje, y empieza otro con la institución', async () => {
+  history.replaceState(null, '', '/mensajes');
+  render(<InstitutionPage />);
+  await userEvent.click(await screen.findByRole('link', { name: /Marta Quispe/ }));
+  await userEvent.type(await screen.findByLabelText('Mensaje'), 'Gracias');
+  await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  expect(await screen.findByText('Gracias')).toBeInTheDocument();
+  expect(screen.getByLabelText('Mensaje')).toHaveValue('');
+
+  await userEvent.click(screen.getByRole('link', { name: 'Todos los mensajes' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Escribir' }));
+  await userEvent.click(await screen.findByRole('button', { name: /La institución/ }));
+  await userEvent.type(screen.getByLabelText('Mensaje'), 'Una constancia');
+  await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  await waitFor(() => expect(location.pathname).toBe('/mensajes/t1'));
+  expect(sent.at(-1)).toEqual({ student_id: 'l', person_id: null, body: 'Una constancia' });
 });

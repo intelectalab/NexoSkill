@@ -224,6 +224,15 @@ describe('calendario', () => {
 it('la asistencia sugerida se revisa, y una falta justificada pide su motivo', async () => {
   const none = { PRESENT: 0, LATE: 0, ABSENT: 0, EXCUSED: 0, percent: null };
   const course = {
+    excuses: [
+      {
+        sheet_id: 's9',
+        student_id: 'a',
+        student: 'Ana Ríos',
+        date: '2026-12-18',
+        reason: 'Fiebre',
+      },
+    ],
     sheets: [],
     students: [
       { id: 'a1', name: 'Ana', counts: none },
@@ -325,10 +334,12 @@ describe('avisos y anuncios', () => {
       {
         title: 'Mañana',
         body: 'Traer regla',
-        audience: null,
+        audience: 'STUDENTS',
         course_id: 'c1',
         until: null,
         email: false,
+        needs_ack: false,
+        spoken: null,
       },
     ]);
   });

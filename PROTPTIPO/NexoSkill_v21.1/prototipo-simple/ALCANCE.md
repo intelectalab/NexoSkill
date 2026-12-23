@@ -9,11 +9,11 @@ Aprobado el 21/12/2026. **Manda sobre el resto del kit** en qué se construye. E
 | Rol | Menú |
 |---|---|
 | **Alumno** | Inicio · Mis cursos · Mi ruta · Practicar · Retos e insignias · Simulacros · Mis notas · Calendario · Mis certificados |
-| **Docente** | Inicio · Mis cursos · Por calificar · Banco de preguntas · Tipos de actividad · Retos e insignias · Simulacros · Mis alumnos · Calendario |
+| **Docente** | Inicio · Mis cursos · Por calificar · Banco de preguntas · Tipos de actividad · Retos e insignias · Simulacros · Mis alumnos · Mensajes · Calendario |
 | **Administrador** | Inicio · Cursos · Banco de preguntas · Retos e insignias · Simulacros · Alumnos · Docentes · Secciones · Avance y riesgo · Apariencia |
-| **Familia** | Inicio · Notas y avances · Asistencia · Tareas · Anuncios |
+| **Familia** | Inicio · Notas y avances · Asistencia · Tareas · Mensajes · Anuncios |
 
-La **familia** solo mira, y solo a los alumnos que el administrador le confirmó.
+La **familia** solo mira, y solo a los alumnos que el administrador le confirmó. Lo que sí hace: confirma los anuncios que lo piden, justifica faltas y habla con los docentes y con la institución. En kinder ve la agenda del día y los avances por área.
 
 ## Cursos, con detalle
 - **Contenido por secciones:** texto, archivo, video con preguntas, audio, enlace, página, carpeta, libro y láminas.

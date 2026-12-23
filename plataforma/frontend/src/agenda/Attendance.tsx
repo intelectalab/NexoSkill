@@ -10,7 +10,7 @@ import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { attendance, type Mark, type Sheet } from './api';
+import { attendance, type CourseAttendance, type Excuse, type Mark, type Sheet } from './api';
 import { texts } from './texts';
 
 const t = texts.attendance;
@@ -37,7 +37,7 @@ export function Attendance({ courseId }: { courseId: string }) {
     );
   return (
     <Loaded value={data} error={error}>
-      {({ sheets, students, classes }) =>
+      {({ sheets, students, classes, excuses }) =>
         students.length === 0 && sheets.length === 0 ? (
           <p className="text-muted text-lg">{t.noStudents}</p>
         ) : (
@@ -45,6 +45,7 @@ export function Attendance({ courseId }: { courseId: string }) {
             <Button className="justify-self-start" onClick={() => setOpen({ class: null })}>
               {t.take}
             </Button>
+            <Excuses all={excuses} onDone={setData} />
             {classes.length > 0 && (
               <section className="grid gap-3">
                 <h2 className="text-2xl font-bold">{t.pending}</h2>
@@ -120,6 +121,45 @@ export function Attendance({ courseId }: { courseId: string }) {
         )
       }
     </Loaded>
+  );
+}
+
+/** Lo que mandaron las familias. Hasta que el docente decida, sigue siendo una falta. */
+function Excuses({ all, onDone }: { all: Excuse[]; onDone: (next: CourseAttendance) => void }) {
+  const [problem, setProblem] = useState<string | null>(null);
+  if (all.length === 0) return null;
+  const decide = (e: Excuse, accept: boolean) => {
+    setProblem(null);
+    attendance
+      .decide(e, accept)
+      .then(onDone, (error: unknown) => setProblem(asApiError(error).message));
+  };
+  return (
+    <section className="grid gap-3">
+      <h2 className="text-2xl font-bold">{t.excuses}</h2>
+      {problem && <Notice>{problem}</Notice>}
+      <ul className={list}>
+        {all.map((e) => (
+          <li key={`${e.sheet_id}/${e.student_id}`} className={row}>
+            <div className="min-w-0 flex-1 basis-60">
+              <p className="font-semibold break-words">{e.student}</p>
+              <p className="text-muted text-[15px]">{t.excuseOn(plainDay(e.date))}</p>
+              <p className="break-words">{e.reason}</p>
+            </div>
+            <Button aria-label={`${t.accept}: ${e.student}`} onClick={() => decide(e, true)}>
+              {t.accept}
+            </Button>
+            <Button
+              look="plain"
+              aria-label={`${t.reject}: ${e.student}`}
+              onClick={() => decide(e, false)}
+            >
+              {t.reject}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

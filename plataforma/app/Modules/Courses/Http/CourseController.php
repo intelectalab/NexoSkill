@@ -36,13 +36,13 @@ final readonly class CourseController
             ->whereLike('courses.title', $like)
             ->leftJoin('course_versions as v', 'v.id', '=', 'courses.published_version_id')
             ->orderBy('courses.title')->limit(200)
-            ->get(['courses.id', 'courses.title', 'courses.summary', 'courses.cover', 'courses.draft_changed_at', 'v.published_at',
+            ->get(['courses.id', 'courses.title', 'courses.summary', 'courses.level', 'courses.cover', 'courses.draft_changed_at', 'v.published_at',
                 DB::raw("(select count(*) from enrollments e where e.course_id = courses.id and e.status = 'ACTIVE') as students")]);
 
         $covers = $scenes->linked($courses->whereNotNull('cover')->mapWithKeys(fn (object $c): array => [(string) $c->id => (array) json_decode($c->cover, true)])->all());
 
         return new JsonResponse(['data' => $courses->map(fn (object $c): array => [
-            'id' => $c->id, 'cover' => $covers[$c->id] ?? null, 'title' => $c->title, 'summary' => $c->summary, 'students' => (int) $c->students,
+            'id' => $c->id, 'cover' => $covers[$c->id] ?? null, 'title' => $c->title, 'summary' => $c->summary, 'level' => $c->level, 'students' => (int) $c->students,
             'published' => $c->published_at !== null, 'has_changes' => $c->published_at === null || $c->draft_changed_at > $c->published_at,
         ])->all()]);
     }

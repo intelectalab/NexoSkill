@@ -132,6 +132,7 @@ function Heading({
 
 function Worlds({ name, guard }: { name: string; guard: Guard }) {
   const [worlds, error] = useLoad((signal) => guard(learn.list(signal)), 'worlds');
+  const [news] = useLoad((signal) => guard(learn.spoken(signal)), 'news');
   const total = worlds?.reduce((sum, w) => sum + (w.stars?.got ?? 0), 0) ?? 0;
   const { hello, ask, empty, stars } = texts.home;
   const line = worlds?.length === 0 ? empty : ask;
@@ -150,6 +151,22 @@ function Worlds({ name, guard }: { name: string; guard: Guard }) {
               <span aria-hidden="true">{total}</span>
               <span className="sr-only">{stars(total)}</span>
             </p>
+          )}
+          {news && news.length > 0 && (
+            <section className="grid gap-3">
+              <h2 className="text-2xl font-bold">{texts.home.news}</h2>
+              <ul className="grid gap-3">
+                {news.map((n) => (
+                  <li
+                    key={n.id}
+                    className="bg-surface border-line flex items-center gap-4 rounded-2xl border-2 p-3 text-xl font-semibold"
+                  >
+                    <SayButton text={n.text} label={`${texts.listen}: ${n.text}`} />
+                    <span className="min-w-0 break-words">{n.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {list.map((w) => (

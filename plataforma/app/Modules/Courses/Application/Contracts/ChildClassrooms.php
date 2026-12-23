@@ -17,4 +17,14 @@ interface ChildClassrooms
 
     /** ¿Todo lo que tiene ese alumno es de kinder? */
     public function isChild(string $studentId): bool;
+
+    public function isKinderCourse(string $courseId): bool;
+
+    /**
+     * Cuáles de esos cursos son de kinder.
+     *
+     * @param  list<string>  $courseIds
+     * @return list<string>
+     */
+    public function kinderOf(array $courseIds): array;
 }

@@ -4,21 +4,28 @@ declare(strict_types=1);
 
 namespace App\Modules\Notices\Application;
 
+use App\Modules\Agenda\Domain\Events\ExcuseDecided;
+use App\Modules\Agenda\Domain\Events\ExcuseSent;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Domain\Events\GuardianConfirmed;
+use App\Modules\Kinder\Domain\Events\DaySent;
+use App\Modules\Messages\Domain\Events\MessageSent;
 use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /** Lo que le pasa a un alumno y vale la pena que sepa. El correo no lleva la nota: se ve al entrar. */
 final readonly class WhenToNotify
 {
-    public function __construct(private Notifier $notifier, private CourseDirectory $courses, private StudentDirectory $people) {}
+    public function __construct(private Notifier $notifier, private CourseDirectory $courses, private StudentDirectory $people, private Guardianship $families, private TenantContext $context) {}
 
     public function graded(GradeChanged|AnswersGraded $event): void
     {
@@ -48,6 +55,45 @@ final readonly class WhenToNotify
     {
         $this->notifier->send([$event->guardianId], 'FAMILY', "Ya puedes ver cómo va {$event->studentName}", 'La institución confirmó tu cuenta. Entra para ver sus notas, su asistencia y lo que tiene por entregar.', '/', 'family:'.Str::uuid());
         $this->notifier->send([$event->studentId], 'FAMILY', "{$event->guardianName} puede ver tu avance", 'La institución le dio acceso a tus notas, tu asistencia y lo que tienes por entregar. Si no es correcto, avísale a la institución.', '/', 'family:'.Str::uuid(), email: false);
+    }
+
+    /** El motivo no va en el correo: puede ser de salud. */
+    public function excuse(ExcuseSent $event): void
+    {
+        $teachers = $this->context->elevate(fn (): array => array_keys($this->courses->teachers([$event->courseId])));
+        $this->notifier->send($teachers, 'FAMILY', "Justificaron una falta de {$this->name($event->studentId)}", 'Su familia mandó el motivo de la falta del '.self::date($event->date).'. Ábrela en la asistencia del curso para aceptarla o no.',
+            "/cursos/{$event->courseId}", 'excuse:'.Str::uuid(), email: false);
+    }
+
+    public function excuseDecided(ExcuseDecided $event): void
+    {
+        $date = self::date($event->date);
+        $event->accepted
+            ? $this->notifier->send([$event->guardianId], 'FAMILY', "La falta del $date quedó justificada", "El docente de {$this->name($event->studentId)} aceptó el motivo.", '/asistencia', 'excuse:'.Str::uuid())
+            : $this->notifier->send([$event->guardianId], 'FAMILY', "La falta del $date sigue sin justificar", "El docente de {$this->name($event->studentId)} no aceptó el motivo. Puedes escribirle o mandar otro.", '/asistencia', 'excuse:'.Str::uuid());
+    }
+
+    public function day(DaySent $event): void
+    {
+        $this->notifier->send(array_keys($this->families->familiesOf($event->studentIds)), 'FAMILY', 'Ya está la agenda del '.self::date($event->day), 'Mira cómo comió, cómo descansó y qué cuenta su docente.', '/agenda', "day:{$event->courseId}:{$event->day}", email: false);
+    }
+
+    /** El correo no lleva el mensaje: se lee al entrar. */
+    public function message(MessageSent $event): void
+    {
+        $this->notifier->send($event->to, 'MESSAGE', "{$event->from} te escribió", "Es sobre {$event->studentName}. Entra para leerlo y responder.", "/mensajes/{$event->threadId}", "message:{$event->messageId}");
+    }
+
+    private function name(string $id): string
+    {
+        $p = $this->people->describe([$id])[$id] ?? null;
+
+        return $p === null ? '' : "{$p['first_name']} {$p['last_name']}";
+    }
+
+    private static function date(string $day): string
+    {
+        return Carbon::parse($day)->settings(['locale' => 'es'])->isoFormat('D [de] MMMM');
     }
 
     /** Ocultarlo y publicarlo otra vez no avisa de nuevo. */

@@ -64,6 +64,8 @@ export const texts = {
       bank: 'Banco',
       people: 'Participantes',
       attendance: 'Asistencia',
+      day: 'Agenda del día',
+      areas: 'Avances por área',
       certificate: 'Certificado',
       report: 'Informes',
       settings: 'Ajustes',

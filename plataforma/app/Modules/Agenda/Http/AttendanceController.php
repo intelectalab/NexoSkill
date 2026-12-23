@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Agenda\Http;
 
 use App\Modules\Agenda\Application\Attendance;
+use App\Modules\Agenda\Application\Excuses;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 final readonly class AttendanceController
 {
-    public function __construct(private Attendance $attendance, private CurrentPerson $person) {}
+    public function __construct(private Attendance $attendance, private CurrentPerson $person, private Excuses $excuses) {}
 
     public function index(string $course): JsonResponse
     {
@@ -48,6 +49,13 @@ final readonly class AttendanceController
     public function destroy(string $sheet): JsonResponse
     {
         return $this->index($this->attendance->remove($sheet));
+    }
+
+    public function decide(Request $request, string $sheet, string $student): JsonResponse
+    {
+        $request->validate(['accept' => ['required', 'boolean']]);
+
+        return $this->index($this->excuses->decide($sheet, $student, $request->boolean('accept')));
     }
 
     public function mine(string $course): JsonResponse

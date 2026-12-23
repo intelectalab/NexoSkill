@@ -30,11 +30,20 @@ export interface EventInput {
 export type Mark = 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED';
 /** «percent»: de las clases que le tocaban. Null si todavía no hay ninguna. */
 export type Counts = Record<Mark, number> & { percent: number | null };
+export interface Excuse {
+  sheet_id: string;
+  student_id: string;
+  student: string;
+  date: string;
+  reason: string;
+}
 export interface CourseAttendance {
   sheets: { id: string; date: string; title: string | null; counts: Counts }[];
   students: { id: string; name: string; counts: Counts }[];
   /** Clases en vivo que ya empezaron y no tienen lista. */
   classes: { item_id: string; title: string; at: string }[];
+  /** Motivos que mandaron las familias y esperan respuesta. */
+  excuses: Excuse[];
 }
 export interface Sheet {
   id: string | null;
@@ -99,6 +108,10 @@ export const attendance = {
       },
     }).then(data),
   remove: (id: string) => request<Data<CourseAttendance>>('DELETE', `/attendance/${id}`).then(data),
+  decide: (e: Excuse, accept: boolean) =>
+    request<Data<CourseAttendance>>('POST', `/attendance/${e.sheet_id}/excuses/${e.student_id}`, {
+      body: { accept },
+    }).then(data),
   mine: (course: string, signal: AbortSignal) =>
     request<Data<MyAttendance>>('GET', `/learn/courses/${course}/attendance`, { signal }).then(
       data,

@@ -19,4 +19,12 @@ interface Guardianship
      * @return array{id: string, first_name: string, last_name: string, relationship: string}
      */
     public function child(string $studentId): array;
+
+    /**
+     * Las familias confirmadas de esos alumnos, con su cuenta en uso. No comprueba quién pregunta.
+     *
+     * @param  list<string>|null  $studentIds  null: las de toda la institución
+     * @return array<string, list<string>> por familia, cuáles de esos alumnos son suyos
+     */
+    public function familiesOf(?array $studentIds): array;
 }

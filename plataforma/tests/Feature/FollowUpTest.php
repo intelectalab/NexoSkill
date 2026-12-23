@@ -202,7 +202,7 @@ it('un anuncio llega a quien le toca, y por correo solo si se pidió y la person
     ($this->as)('docente');
     $post = fn (array $more = []) => $this->school->call('POST', '/announcements', ['title' => 'Traigan calculadora', 'body' => "Mañana\nla usamos", 'email' => true, ...$more]);
     $post(['audience' => 'ALL'])->assertForbidden();
-    $post(['course_id' => $course])->assertCreated()->assertJsonPath('data.0.audience', 'COURSE');
+    $post(['course_id' => $course])->assertCreated()->assertJsonPath('data.0.audience', 'STUDENTS');
     foreach (['ana' => 1, 'beto' => 1, 'fuera' => 0, 'docente' => 0, 'ajeno' => 0] as $who => $n) {
         expect(($this->notices)($this->$who))->toHaveCount($n, $who);
     }

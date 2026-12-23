@@ -12,6 +12,7 @@ import {
   type LucideIcon,
   Map,
   Megaphone,
+  MessageCircle,
   Palette,
   Shapes,
   Target,
@@ -122,6 +123,12 @@ export const menus: Record<Role, MenuItem[]> = {
       icon: Users,
       about: 'El avance de los alumnos de tus cursos.',
     },
+    {
+      path: '/mensajes',
+      label: 'Mensajes',
+      icon: MessageCircle,
+      about: 'Lo que hablas con las familias.',
+    },
     calendar,
   ],
   COORDINATOR: [
@@ -176,6 +183,12 @@ export const menus: Record<Role, MenuItem[]> = {
     },
     { path: '/asistencia', label: 'Asistencia', icon: CalendarCheck, about: 'Día por día.' },
     { path: '/tareas', label: 'Tareas', icon: ClipboardList, about: 'Lo que tiene por entregar.' },
+    {
+      path: '/mensajes',
+      label: 'Mensajes',
+      icon: MessageCircle,
+      about: 'Habla con sus docentes y con la institución.',
+    },
     {
       path: '/anuncios',
       label: 'Anuncios',

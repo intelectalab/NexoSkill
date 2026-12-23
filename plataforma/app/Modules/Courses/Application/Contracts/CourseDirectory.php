@@ -59,6 +59,14 @@ interface CourseDirectory
     /** @return list<string> los alumnos que hoy están en el curso */
     public function students(string $courseId): array;
 
+    /**
+     * Quiénes dictan esos cursos.
+     *
+     * @param  list<string>  $courseIds
+     * @return array<string, list<string>> los cursos de cada docente
+     */
+    public function teachers(array $courseIds): array;
+
     /** Está en la portada o en una lámina de algún curso, en borrador o publicado. */
     public function showsImage(string $fileId): bool;
 

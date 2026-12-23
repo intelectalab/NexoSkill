@@ -90,6 +90,8 @@ export interface CourseSummary {
   id: string;
   title: string;
   summary: string | null;
+  /** Null: el de la institución. */
+  level?: Level | null;
   cover?: Scene | null;
   students: number;
   published: boolean;
@@ -264,6 +266,11 @@ export const groups = {
 };
 
 export const learn = {
+  /** Avisos cortos para los niños de kinder, que se les leen en voz alta. */
+  spoken: (signal: AbortSignal) =>
+    request<{ data: { id: string; text: string }[] }>('GET', '/learn/courses/spoken', {
+      signal,
+    }).then((r) => r.data),
   list: (signal: AbortSignal) =>
     request<
       Data<

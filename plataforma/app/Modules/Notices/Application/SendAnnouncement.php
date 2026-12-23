@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Notices\Application;
 
-use App\Modules\Courses\Application\Contracts\CourseDirectory;
-use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -24,21 +22,14 @@ final class SendAnnouncement implements ShouldQueue
         return "announcement:$id";
     }
 
-    public function handle(TenantContext $context, Notifier $notifier, CourseDirectory $courses, StudentDirectory $people): void
+    public function handle(TenantContext $context, Notifier $notifier, Recipients $recipients): void
     {
-        $context->runForTenant($this->tenantId, fn () => $context->elevate(function () use ($notifier, $courses, $people): void {
+        $context->runForTenant($this->tenantId, fn () => $context->elevate(function () use ($notifier, $recipients): void {
             $a = DB::table('announcements')->where('id', $this->id)->first();
             if ($a === null) {
                 return;
             }
-            $to = match (true) {
-                $a->course_id !== null => $courses->students($a->course_id),
-                $a->audience === 'STUDENTS' => $people->withRole('STUDENT'),
-                $a->audience === 'TEACHERS' => $people->withRole('TEACHER'),
-                $a->audience === 'PARENTS' => $people->withRole('PARENT'),
-                default => [...$people->withRole('STUDENT'), ...$people->withRole('TEACHER'), ...$people->withRole('PARENT')],
-            };
-            $notifier->send(array_values(array_diff($to, [$a->author_id])), 'ANNOUNCEMENT', $a->title, Str::limit($a->body, 600), '/anuncios', self::key($a->id), $a->by_email);
+            $notifier->send(array_values(array_diff($recipients->of($a->audience, $a->course_id), [$a->author_id])), 'ANNOUNCEMENT', $a->title, Str::limit($a->body, 600), '/anuncios', self::key($a->id), $a->by_email);
         }));
     }
 }

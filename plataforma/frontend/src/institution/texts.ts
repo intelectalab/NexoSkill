@@ -108,6 +108,8 @@ export const texts = {
           : `${String(n)} alumnos por llamar`,
     calendar: 'Calendario',
     calendarDetail: 'Feriados, reuniones y fechas de toda la institución.',
+    messages: 'Mensajes',
+    messagesDetail: 'Lo que las familias le escriben a la institución.',
     announcements: 'Anuncios',
     announcementsDetail: 'Escribe a toda la institución o a un curso.',
     title: 'Inicio',

@@ -2,7 +2,7 @@ import { request } from '../http';
 
 export interface NoticeItem {
   id: string;
-  kind: 'ANNOUNCEMENT' | 'GRADE' | 'CERTIFICATE' | 'BADGE' | 'MOCK' | 'FAMILY';
+  kind: 'ANNOUNCEMENT' | 'GRADE' | 'CERTIFICATE' | 'BADGE' | 'MOCK' | 'FAMILY' | 'MESSAGE';
   title: string;
   body: string;
   path: string;
@@ -14,7 +14,7 @@ export interface Inbox {
   items: NoticeItem[];
 }
 
-export type Audience = 'ALL' | 'STUDENTS' | 'TEACHERS' | 'PARENTS' | 'COURSE';
+export type Audience = 'ALL' | 'STUDENTS' | 'TEACHERS' | 'PARENTS';
 export interface Announcement {
   id: string;
   title: string;
@@ -26,6 +26,17 @@ export interface Announcement {
   until: string | null;
   /** Puede retirarlo. */
   mine: boolean;
+  /** Lo que se les lee en voz alta a los niños de kinder. */
+  spoken: string | null;
+  /** Cuántas familias confirmaron. Solo para quien puede retirarlo, y si lo pidió. */
+  acks: { done: number; of: number } | null;
+  /** Si esta familia ya confirmó. Null: no se le pide. */
+  acked: boolean | null;
+}
+export interface MissingFamily {
+  id: string;
+  name: string;
+  students: string;
 }
 export interface AnnouncementInput {
   title: string;
@@ -34,6 +45,8 @@ export interface AnnouncementInput {
   course_id: string | null;
   until: string | null;
   email: boolean;
+  needs_ack: boolean;
+  spoken: string | null;
 }
 export interface Preferences {
   email: boolean;
@@ -56,6 +69,12 @@ export const notices = {
     request<Data<Announcement[]>>('GET', '/announcements', signal ? { signal } : {}).then(data),
   announce: (body: AnnouncementInput) =>
     request<Data<Announcement[]>>('POST', '/announcements', { body }).then(data),
+  acknowledge: (id: string) =>
+    request<Data<Announcement[]>>('POST', `/announcements/${id}/ack`).then(data),
+  missing: (id: string, signal: AbortSignal) =>
+    request<Data<MissingFamily[]>>('GET', `/announcements/${id}/missing`, { signal }).then(data),
+  remind: (id: string) =>
+    request<Data<MissingFamily[]>>('POST', `/announcements/${id}/remind`).then(data),
   remove: (id: string) =>
     request<Data<Announcement[]>>('DELETE', `/announcements/${id}`).then(data),
 };

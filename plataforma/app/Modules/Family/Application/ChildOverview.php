@@ -8,6 +8,7 @@ use App\Modules\Agenda\Application\Contracts\StudentAttendance;
 use App\Modules\Assessment\Application\Contracts\StudentGrades;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
+use App\Modules\Kinder\Application\Contracts\ChildDays;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 
@@ -20,7 +21,7 @@ final readonly class ChildOverview
     /** Lo que se entrega, aunque no tenga fecha. Lo demás aparece como pendiente solo si cierra. */
     private const array WORK = ['TASK', 'QUIZ'];
 
-    public function __construct(private TenantContext $context, private CourseDirectory $courses, private CourseStanding $standing, private StudentGrades $grades, private StudentAttendance $attendance) {}
+    public function __construct(private TenantContext $context, private CourseDirectory $courses, private CourseStanding $standing, private StudentGrades $grades, private StudentAttendance $attendance, private ChildDays $kinder) {}
 
     /**
      * @param  array{id: string, first_name: string, last_name: string, relationship: string}  $child
@@ -37,7 +38,7 @@ final readonly class ChildOverview
                 $standing[$id] = $this->standing->of($id, $child['id'])[0] ?? null;
             }
 
-            return [...$child, 'attendance' => $attendance['total'], 'pending' => $this->pending($titles, $standing),
+            return [...$child, 'kinder' => $this->kinder->of($child['id'], $titles), 'attendance' => $attendance['total'], 'pending' => $this->pending($titles, $standing),
                 'courses' => array_map(fn (array $c): array => [
                     'id' => $c['id'], 'title' => $c['title'], 'graded' => $c['graded'], 'total' => $c['total'], 'final' => $c['final'],
                     'finished' => $standing[$c['id']]['finished'] ?? 0, 'required' => $standing[$c['id']]['required'] ?? 0, 'percent' => $standing[$c['id']]['percent'] ?? 0,

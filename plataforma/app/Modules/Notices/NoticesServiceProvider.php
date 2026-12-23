@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Notices;
 
+use App\Modules\Agenda\Domain\Events\ExcuseDecided;
+use App\Modules\Agenda\Domain\Events\ExcuseSent;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Identity\Domain\Events\GuardianConfirmed;
+use App\Modules\Kinder\Domain\Events\DaySent;
+use App\Modules\Messages\Domain\Events\MessageSent;
 use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Notices\Application\NoticeMail;
 use App\Modules\Notices\Application\WhenToNotify;
@@ -38,6 +42,11 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(MockPublished::class, [WhenToNotify::class, 'mock']);
         Event::listen(GuardianConfirmed::class, [WhenToNotify::class, 'guardian']);
 
+        Event::listen(ExcuseSent::class, [WhenToNotify::class, 'excuse']);
+        Event::listen(ExcuseDecided::class, [WhenToNotify::class, 'excuseDecided']);
+        Event::listen(DaySent::class, [WhenToNotify::class, 'day']);
+        Event::listen(MessageSent::class, [WhenToNotify::class, 'message']);
+
         RateLimiter::for('announcements', fn (Request $request): Limit => Limit::perMinute(10)->by('announcements|'.$request->session()->getId()));
 
         Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT,TEACHER,COORDINATOR,PARENT'])->group(function (): void {
@@ -46,8 +55,13 @@ final class NoticesServiceProvider extends ServiceProvider
             Route::get('me/notices', [NoticeController::class, 'preferences']);
             Route::put('me/notices', [NoticeController::class, 'prefer']);
             Route::get('announcements', [NoticeController::class, 'announcements']);
+            Route::post('announcements/{announcement}/ack', [NoticeController::class, 'acknowledge'])->whereUuid('announcement')->middleware('person:PARENT');
+            // Bajo learn/courses para que también llegue el niño que entró tocando un dibujo
+            Route::get('learn/courses/spoken', [NoticeController::class, 'spoken'])->middleware('person:STUDENT');
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
                 Route::post('announcements', [NoticeController::class, 'announce'])->middleware('throttle:announcements');
+                Route::get('announcements/{announcement}/missing', [NoticeController::class, 'missing'])->whereUuid('announcement');
+                Route::post('announcements/{announcement}/remind', [NoticeController::class, 'remind'])->whereUuid('announcement')->middleware('throttle:announcements');
                 Route::delete('announcements/{announcement}', [NoticeController::class, 'remove'])->whereUuid('announcement');
             });
         });

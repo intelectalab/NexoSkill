@@ -1,0 +1,27 @@
+export const texts = {
+  title: 'Mensajes',
+  about: {
+    PARENT: 'Habla con los docentes y con la institución.',
+    TEACHER: 'Habla con las familias de tus alumnos.',
+    COORDINATOR:
+      'Lo que las familias le escriben a la institución. Lo ven todos los administradores.',
+  } as Record<string, string>,
+  office: 'La institución',
+  officeDetail: 'La administración',
+  empty: 'Todavía no hay mensajes.',
+  create: 'Escribir',
+  to: { PARENT: 'A quién le escribes', other: 'Busca a la familia o al alumno' },
+  noContacts: { PARENT: 'Todavía no hay a quién escribirle.', other: 'Ninguna familia coincide.' },
+  more: 'Si no la ves, escribe más letras de su nombre.',
+  aboutStudent: (name: string) => `Sobre ${name}`,
+  familyOf: (name: string) => `Familia de ${name}`,
+  you: 'Tú',
+  unread: (n: number) => (n === 1 ? '1 sin leer' : `${String(n)} sin leer`),
+  back: 'Todos los mensajes',
+  message: 'Mensaje',
+  send: 'Enviar',
+  cancel: 'Cancelar',
+  change: 'Cambiar',
+  closed: 'Esta conversación ya se cerró. Puedes leerla, pero no escribir.',
+  privacy: 'Solo la leen ustedes. Lo que se envía no se puede borrar.',
+};

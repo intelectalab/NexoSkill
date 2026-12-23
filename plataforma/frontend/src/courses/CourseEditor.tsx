@@ -24,6 +24,8 @@ import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
 import { GradeBook } from '../grades/GradeBook';
 import { Weights } from '../grades/Weights';
+import { Areas } from '../kinder/Areas';
+import { DayAgenda } from '../kinder/DayAgenda';
 import { isShared } from '../participation/api';
 import { BankView } from '../questions/BankView';
 import { CourseReport } from '../reports/CourseReport';
@@ -160,17 +162,19 @@ export function CourseEditor({ id }: { id: string }) {
         aria-label={course.title}
         className="border-line flex flex-wrap gap-2 border-b pb-3"
       >
-        {(Object.keys(t.tabs) as (keyof typeof t.tabs)[]).map((key) => (
-          <Button
-            key={key}
-            role="tab"
-            aria-selected={tab === key}
-            look={tab === key ? 'main' : 'plain'}
-            onClick={() => setTab(key)}
-          >
-            {t.tabs[key]}
-          </Button>
-        ))}
+        {(Object.keys(t.tabs) as (keyof typeof t.tabs)[])
+          .filter((key) => level === 'KINDER' || (key !== 'day' && key !== 'areas'))
+          .map((key) => (
+            <Button
+              key={key}
+              role="tab"
+              aria-selected={tab === key}
+              look={tab === key ? 'main' : 'plain'}
+              onClick={() => setTab(key)}
+            >
+              {t.tabs[key]}
+            </Button>
+          ))}
       </div>
 
       {tab === 'content' && (
@@ -330,6 +334,8 @@ export function CourseEditor({ id }: { id: string }) {
       {tab === 'bank' && <BankView courseId={course.id} />}
       {tab === 'people' && <Participants courseId={course.id} />}
       {tab === 'attendance' && <Attendance courseId={course.id} />}
+      {tab === 'day' && <DayAgenda courseId={course.id} />}
+      {tab === 'areas' && <Areas courseId={course.id} />}
       {tab === 'certificate' && <CourseCertificate courseId={course.id} />}
       {tab === 'report' && <CourseReport courseId={course.id} />}
       {tab === 'settings' && <Settings course={course} onSaved={setCourse} />}

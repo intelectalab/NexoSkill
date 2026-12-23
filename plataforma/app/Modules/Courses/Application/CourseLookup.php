@@ -80,6 +80,16 @@ final readonly class CourseLookup implements CourseDirectory
         return DB::table('enrollments')->where('course_id', $courseId)->where('status', 'ACTIVE')->pluck('student_id')->all();
     }
 
+    public function teachers(array $courseIds): array
+    {
+        $teachers = [];
+        foreach (DB::table('course_teachers')->whereIn('course_id', $courseIds)->get(['user_id', 'course_id']) as $row) {
+            $teachers[(string) $row->user_id][] = (string) $row->course_id;
+        }
+
+        return $teachers;
+    }
+
     public function showsImage(string $fileId): bool
     {
         $like = "%$fileId%";

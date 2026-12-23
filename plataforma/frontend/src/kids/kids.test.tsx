@@ -75,6 +75,7 @@ beforeEach(() => {
     'GET /session/classroom': () => json({ data: faces }),
     'POST /session/drawing': () => json({ data: mateo }),
     'DELETE /session': () => new Response(null, { status: 204 }),
+    'GET /learn/courses/spoken': () => json([{ id: 'n', text: 'Mañana trae una hoja seca' }]),
     'GET /learn/courses': () =>
       json({
         data: [{ id: 'c1', title: 'Números', drawing: 'cat', world: 4, stars: { got: 2, of: 7 } }],

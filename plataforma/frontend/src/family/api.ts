@@ -2,6 +2,7 @@ import type { Counts, Mark } from '../agenda/api';
 import type { ItemType } from '../courses/api';
 import type { MyCourse, MyGrades } from '../grades/api';
 import { request } from '../http';
+import type { AreaLevels, DayNote } from '../kinder/api';
 import type { Relationship } from '../institution/api';
 
 export interface Child {
@@ -31,7 +32,20 @@ export interface ChildCourse extends MyCourse {
   required: number;
   percent: number;
 }
+export interface ChildDay extends Omit<DayNote, 'note'> {
+  course: string;
+  day: string;
+  note: string | null;
+}
+export interface ChildAreas {
+  course_id: string;
+  course: string;
+  levels: AreaLevels;
+  comment: string | null;
+}
 export interface Overview extends Child {
+  /** Null: no está en ningún curso de kinder. */
+  kinder: { days: ChildDay[]; areas: ChildAreas[] } | null;
   attendance: Counts;
   pending: PendingWork[];
   courses: ChildCourse[];
@@ -46,6 +60,8 @@ export interface ChildAttendance {
     title: string | null;
     status: Mark;
     reason: string | null;
+    /** Lo que mandó la familia, mientras siga siendo una falta. */
+    excuse: { status: 'PENDING' | 'ACCEPTED' | 'REJECTED'; reason: string } | null;
   }[];
 }
 export interface ChildCourseDetail {
@@ -68,6 +84,10 @@ export const family = {
   child: (id: string, signal: AbortSignal) => get<Overview>(`/${id}`, signal),
   attendance: (id: string, signal: AbortSignal) =>
     get<ChildAttendance>(`/${id}/attendance`, signal),
+  excuse: (id: string, sheet: string, reason: string) =>
+    request<{ data: ChildAttendance }>('POST', `/family/${id}/attendance/${sheet}/excuse`, {
+      body: { reason },
+    }).then(({ data }) => data),
   course: (id: string, course: string, signal: AbortSignal) =>
     get<ChildCourseDetail>(`/${id}/courses/${course}`, signal),
 };

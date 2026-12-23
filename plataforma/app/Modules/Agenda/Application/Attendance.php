@@ -23,7 +23,7 @@ final readonly class Attendance implements StudentAttendance
     /** Quien abre la sala después de estos minutos se sugiere como «tarde». */
     private const int LATE_AFTER = 10;
 
-    public function __construct(private TenantContext $context, private CourseDirectory $courses, private CourseStanding $standing, private LiveClasses $classes, private StudentDirectory $people) {}
+    public function __construct(private TenantContext $context, private CourseDirectory $courses, private CourseStanding $standing, private LiveClasses $classes, private StudentDirectory $people, private Excuses $excuses) {}
 
     /** @return array<string, mixed> las listas pasadas, cómo va cada alumno y las clases en vivo sin lista */
     public function ofCourse(string $courseId): array
@@ -39,6 +39,7 @@ final readonly class Attendance implements StudentAttendance
         return [
             'sheets' => array_values($sheets->map(fn (stdClass $s): array => ['id' => $s->id, 'date' => $s->held_on, 'title' => $s->title, 'counts' => self::count($bySheet->get($s->id, new Collection))])->all()),
             'students' => $this->named($this->courses->students($courseId), fn (string $id): array => ['counts' => self::count($byStudent->get($id, new Collection))]),
+            'excuses' => $this->excuses->waiting($courseId),
             'classes' => array_values(array_map(fn (array $c): array => ['item_id' => $c['item_id'], 'title' => $items[$c['item_id']]['title'], 'at' => $c['starts_at']],
                 array_filter($this->classes->of([$courseId]), fn (array $c): bool => ! $c['cancelled'] && isset($items[$c['item_id']]) && ! $taken->has($c['item_id']) && Carbon::parse($c['starts_at'])->isPast()))),
         ];
@@ -129,15 +130,29 @@ final readonly class Attendance implements StudentAttendance
 
     public function of(string $studentId, array $courseIds): array
     {
-        $rows = DB::table('attendance_marks as m')->join('attendance_sheets as s', 's.id', '=', 'm.sheet_id')->where('m.student_id', $studentId)->whereIn('m.course_id', $courseIds)
-            ->orderByDesc('s.held_on')->orderByDesc('s.created_at')->get(['s.id', 'm.course_id', 's.held_on', 's.title', 'm.status', 'm.reason']);
+        $rows = DB::table('attendance_marks as m')->join('attendance_sheets as s', 's.id', '=', 'm.sheet_id')
+            ->leftJoin('absence_excuses as e', fn ($j) => $j->on('e.sheet_id', '=', 'm.sheet_id')->on('e.student_id', '=', 'm.student_id'))->where('m.student_id', $studentId)->whereIn('m.course_id', $courseIds)
+            ->orderByDesc('s.held_on')->orderByDesc('s.created_at')->get(['s.id', 'm.course_id', 's.held_on', 's.title', 'm.status', 'm.reason', 'e.status as excuse', 'e.reason as why']);
         $courses = [];
         foreach ($rows->groupBy('course_id') as $id => $marks) {
             $courses[(string) $id] = self::count($marks);
         }
 
         return ['total' => self::count($rows), 'courses' => $courses, 'days' => array_values($rows->map(fn (stdClass $r): array => [
-            'id' => $r->id, 'course_id' => $r->course_id, 'date' => $r->held_on, 'title' => $r->title, 'status' => $r->status, 'reason' => $r->reason])->all())];
+            'id' => $r->id, 'course_id' => $r->course_id, 'date' => $r->held_on, 'title' => $r->title, 'status' => $r->status, 'reason' => $r->reason,
+            'excuse' => $r->excuse === null || $r->status !== 'ABSENT' ? null : ['status' => $r->excuse, 'reason' => $r->why]])->all())];
+    }
+
+    public function excuse(string $guardianId, string $studentId, string $sheetId, string $reason): void
+    {
+        $this->excuses->send($guardianId, $studentId, $sheetId, $reason);
+    }
+
+    public function absent(string $courseId, string $date): array
+    {
+        /** @var list<string> */
+        return DB::table('attendance_marks as m')->join('attendance_sheets as s', 's.id', '=', 'm.sheet_id')->where('s.course_id', $courseId)->where('s.held_on', $date)
+            ->groupBy('m.student_id')->havingRaw("bool_and(m.status in ('ABSENT','EXCUSED'))")->pluck('m.student_id')->all();
     }
 
     /**

@@ -6,13 +6,28 @@ import { icons } from '../courses/icons';
 import { texts as courseTexts } from '../courses/texts';
 import { plainDay } from '../dates';
 import { CourseMarks } from '../grades/MyGrades';
-import { LatestAnnouncements } from '../notices/Announcements';
+import { AreaList } from '../kinder/Areas';
+import { texts as kinderTexts } from '../kinder/texts';
+import { LatestAnnouncements, ToConfirm } from '../notices/Announcements';
 import { navigate } from '../router';
 import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
+import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
-import { type Child, type Family, family, type Overview, type PendingWork } from './api';
+import { useSubmit } from '../ui/useSubmit';
+import {
+  type Child,
+  type ChildAreas,
+  type ChildAttendance,
+  type ChildDay,
+  type Family,
+  family,
+  type Overview,
+  type PendingWork,
+} from './api';
 import { texts } from './texts';
 
 const list = 'border-line bg-surface divide-line divide-y rounded-2xl border';
@@ -157,6 +172,8 @@ function WithOverview({
         <Title who={who}>{texts.progress.title}</Title>
       ) : page === '/tareas' ? (
         <Title who={who}>{texts.work.title}</Title>
+      ) : page === '/agenda' ? (
+        <Title who={who}>{kinderTexts.family.day}</Title>
       ) : (
         <header className="grid gap-1">
           <p className="text-muted text-lg">{texts.hello(name)}</p>
@@ -164,10 +181,16 @@ function WithOverview({
           <p className="text-muted">{texts.about[child.relationship]}</p>
         </header>
       )}
+      {page === '/' && <ToConfirm />}
       <Loaded value={data} error={error}>
         {(o) =>
           page === '/avances' ? (
-            <Courses courses={o.courses} />
+            <>
+              {o.kinder && <KinderAreas areas={o.kinder.areas} />}
+              <Courses courses={o.courses} />
+            </>
+          ) : page === '/agenda' ? (
+            <Days days={o.kinder?.days ?? []} />
           ) : page === '/tareas' ? (
             <AllWork pending={o.pending} />
           ) : (
@@ -236,6 +259,19 @@ function Summary({ overview: o }: { overview: Overview }) {
           detail={t.progressDetail(o.courses.length)}
         />
       </ul>
+      {o.kinder && (
+        <section className="grid gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 className="text-2xl font-bold">{kinderTexts.family.dayOf}</h2>
+            {o.kinder.days.length > 1 && (
+              <Link to="/agenda" className="text-brand-ink font-semibold">
+                {kinderTexts.family.all}
+              </Link>
+            )}
+          </div>
+          <Days days={o.kinder.days.slice(0, 1)} />
+        </section>
+      )}
       <div className="grid gap-10 lg:grid-cols-2">
         <section className="grid content-start gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -255,6 +291,62 @@ function Summary({ overview: o }: { overview: Overview }) {
         <LatestAnnouncements />
       </div>
     </>
+  );
+}
+
+function Days({ days }: { days: ChildDay[] }) {
+  const { labels, ate, rested, mood, family: t } = kinderTexts;
+  if (days.length === 0) return <p className="text-muted text-lg">{t.empty}</p>;
+  return (
+    <ul className="grid gap-4">
+      {days.map((d) => (
+        <li
+          key={`${d.course}/${d.day}`}
+          className="border-line bg-surface grid gap-3 rounded-2xl border p-5"
+        >
+          <div>
+            <h3 className="text-xl font-bold">{plainDay(d.day)}</h3>
+            <p className="text-muted">{d.course}</p>
+          </div>
+          <dl className="grid grid-cols-3 gap-3">
+            {[
+              [labels.ate, ate[d.ate]],
+              [labels.rested, d.rested ? rested.yes : rested.no],
+              [labels.mood, mood[d.mood]],
+            ].map(([label, value]) => (
+              <div key={label} className="bg-soft rounded-xl px-3 py-2">
+                <dt className="text-[15px]">{label}</dt>
+                <dd className="font-bold">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {d.note && <p className="break-words whitespace-pre-wrap">{d.note}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function KinderAreas({ areas }: { areas: ChildAreas[] }) {
+  const t = kinderTexts.family;
+  return (
+    <section className="grid gap-3">
+      <h2 className="text-2xl font-bold">{t.areas}</h2>
+      <p>{t.noMarks}</p>
+      {areas.length === 0 && <p className="text-muted">{t.noAreas}</p>}
+      {areas.map((a) => (
+        <div key={a.course_id} className="grid gap-3">
+          {areas.length > 1 && <h3 className="text-lg font-bold break-words">{a.course}</h3>}
+          <AreaList levels={a.levels} />
+          {a.comment && (
+            <div className="border-line bg-surface grid gap-1 rounded-2xl border p-5">
+              <h3 className="font-bold">{t.comment}</h3>
+              <p className="break-words whitespace-pre-wrap">{a.comment}</p>
+            </div>
+          )}
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -403,7 +495,8 @@ const STEP = 30;
 function AttendancePage({ id, who }: { id: string; who: string }) {
   const t = texts.attendance;
   const marks = agendaTexts.attendance;
-  const [data, error] = useLoad((signal) => family.attendance(id, signal), id);
+  const [data, error, setData] = useLoad((signal) => family.attendance(id, signal), id);
+  const [excusing, setExcusing] = useState<ChildAttendance['days'][number] | null>(null);
   const [shown, setShown] = useState(STEP);
   return (
     <section className="grid gap-8">
@@ -452,6 +545,12 @@ function AttendancePage({ id, who }: { id: string; who: string }) {
                           {d.course}
                           {d.title && ` · ${d.title}`}
                         </p>
+                        {d.excuse?.status === 'PENDING' && (
+                          <p className="break-words">{t.sent(d.excuse.reason)}</p>
+                        )}
+                        {d.excuse?.status === 'REJECTED' && (
+                          <p className="text-warn font-semibold">{t.rejected}</p>
+                        )}
                       </div>
                       <p
                         className={`font-semibold break-words ${d.status === 'ABSENT' ? 'text-warn' : ''}`}
@@ -459,6 +558,15 @@ function AttendancePage({ id, who }: { id: string; who: string }) {
                         {marks.marks[d.status]}
                         {d.reason && `: ${d.reason}`}
                       </p>
+                      {d.status === 'ABSENT' && d.excuse?.status !== 'PENDING' && (
+                        <Button
+                          look="plain"
+                          aria-label={t.excuseTitle(plainDay(d.date))}
+                          onClick={() => setExcusing(d)}
+                        >
+                          {t.excuse}
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -476,6 +584,56 @@ function AttendancePage({ id, who }: { id: string; who: string }) {
           )
         }
       </Loaded>
+      {excusing && (
+        <ExcuseForm
+          id={id}
+          day={excusing}
+          onDone={(next) => {
+            setData(next);
+            setExcusing(null);
+          }}
+          onClose={() => setExcusing(null)}
+        />
+      )}
     </section>
+  );
+}
+
+function ExcuseForm({
+  id,
+  day,
+  onDone,
+  onClose,
+}: {
+  id: string;
+  day: ChildAttendance['days'][number];
+  onDone: (next: ChildAttendance) => void;
+  onClose: () => void;
+}) {
+  const t = texts.attendance;
+  const [reason, setReason] = useState('');
+  const form = useSubmit(async () => onDone(await family.excuse(id, day.id, reason)));
+  return (
+    <Dialog title={t.excuseTitle(plainDay(day.date))} onClose={onClose}>
+      <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
+        {form.message && <Notice>{form.message}</Notice>}
+        <Field
+          label={t.reason}
+          hint={t.excuseHint}
+          maxLength={200}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          error={form.fields.reason}
+        />
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={form.busy}>
+            {t.send}
+          </Button>
+          <Button look="plain" onClick={onClose}>
+            {t.cancel}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

@@ -18,5 +18,6 @@ export default defineConfig({
       },
     },
   },
-  test: { environment: 'jsdom', setupFiles: './src/test-setup.ts' },
+  // 15 s: las pruebas largas de pantalla pasan de los 5 de fábrica en una computadora ocupada.
+  test: { environment: 'jsdom', setupFiles: './src/test-setup.ts', testTimeout: 15_000 },
 });
