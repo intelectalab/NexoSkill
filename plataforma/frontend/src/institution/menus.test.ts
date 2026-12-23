@@ -13,6 +13,7 @@ it.skipIf(scope === null).each([
   ['STUDENT', 'Alumno'],
   ['TEACHER', 'Docente'],
   ['COORDINATOR', 'Administrador'],
+  ['PARENT', 'Familia'],
 ] as const)('el menú de %s es el de ALCANCE.md', (role, name) => {
   const row = new RegExp(`\\| \\*\\*${name}\\*\\* \\| (.+) \\|`).exec(scope ?? '')?.[1];
   expect(menus[role].map((item) => item.label)).toEqual(row?.split(' · '));

@@ -12,10 +12,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Exige sesión y, si se indica, un rol: «Authenticate::class.':COORDINATOR'». Desde aquí la base sabe quién es. */
+/**
+ * Exige sesión y, si se indica, un rol: «Authenticate::class.':COORDINATOR'». Desde aquí la base sabe quién es.
+ * Sin roles entran los de la institución: una familia, solo a las rutas que la nombran.
+ */
 final readonly class Authenticate
 {
     public function __construct(private SignedInPerson $signedIn, private TenantContext $context) {}
+
+    private const array INSTITUTION = ['STUDENT', 'TEACHER', 'COORDINATOR'];
 
     /** Cada cuánto se anota que alguien sigue aquí: una escritura por petición sería demasiado. */
     private const int SEEN_EVERY = 900;
@@ -29,7 +34,7 @@ final readonly class Authenticate
             return new JsonResponse(['code' => 'UNAUTHENTICATED', 'message' => 'Ingresa de nuevo.'], 401);
         }
 
-        if ($roles !== [] && ! in_array($person->role->value, $roles, true)) {
+        if (! in_array($person->role->value, $roles === [] ? self::INSTITUTION : $roles, true)) {
             return new JsonResponse(['code' => 'FORBIDDEN', 'message' => 'Tu cuenta no tiene acceso a esta parte.'], 403);
         }
 

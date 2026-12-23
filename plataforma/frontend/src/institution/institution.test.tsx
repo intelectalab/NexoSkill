@@ -29,6 +29,7 @@ const luis = {
   status: 'INVITED',
   needs_authorization: true,
   guardian: null,
+  children: [],
 };
 const page = (...data: unknown[]) =>
   json({ data, meta: { total: data.length, page: 1, pages: 1 } });

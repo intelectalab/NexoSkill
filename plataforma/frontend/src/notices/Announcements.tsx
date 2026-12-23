@@ -84,7 +84,7 @@ export function Announcements({ role }: { role: Role }) {
     <section className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-4xl font-bold">{t.title}</h1>
-        {role !== 'STUDENT' && (
+        {(role === 'TEACHER' || role === 'COORDINATOR') && (
           <Button onClick={() => setWriting(true)}>
             <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
           </Button>

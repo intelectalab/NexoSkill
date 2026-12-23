@@ -6,6 +6,7 @@ use App\Modules\Agenda\AgendaServiceProvider;
 use App\Modules\Assessment\AssessmentServiceProvider;
 use App\Modules\Certificates\CertificatesServiceProvider;
 use App\Modules\Courses\CoursesServiceProvider;
+use App\Modules\Family\FamilyServiceProvider;
 use App\Modules\Files\FilesServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\MockExams\MockExamsServiceProvider;
@@ -36,6 +37,7 @@ return [
     MockExamsServiceProvider::class,
     NoticesServiceProvider::class,
     AgendaServiceProvider::class,
+    FamilyServiceProvider::class,
     ReportsServiceProvider::class,
     TenancyModuleServiceProvider::class,
 ];

@@ -35,7 +35,8 @@ final class SendAnnouncement implements ShouldQueue
                 $a->course_id !== null => $courses->students($a->course_id),
                 $a->audience === 'STUDENTS' => $people->withRole('STUDENT'),
                 $a->audience === 'TEACHERS' => $people->withRole('TEACHER'),
-                default => [...$people->withRole('STUDENT'), ...$people->withRole('TEACHER')],
+                $a->audience === 'PARENTS' => $people->withRole('PARENT'),
+                default => [...$people->withRole('STUDENT'), ...$people->withRole('TEACHER'), ...$people->withRole('PARENT')],
             };
             $notifier->send(array_values(array_diff($to, [$a->author_id])), 'ANNOUNCEMENT', $a->title, Str::limit($a->body, 600), '/anuncios', self::key($a->id), $a->by_email);
         }));

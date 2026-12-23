@@ -4,7 +4,7 @@ import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { Notice } from '../../ui/Notice';
 import { useSubmit } from '../../ui/useSubmit';
-import { type AccessKey, api, type Role } from '../api';
+import { type AccessKey, api, type Person, type Role } from '../api';
 import { texts } from '../texts';
 import { PersonFields } from './PersonFields';
 
@@ -16,7 +16,7 @@ export function CreatePerson({
   onClose,
 }: {
   role: Role;
-  onSaved: (message: string | null, access: AccessKey | null) => void;
+  onSaved: (message: string | null, access: AccessKey | null, person: Person) => void;
   onClose: () => void;
 }) {
   const [input, setInput] = useState({
@@ -34,7 +34,7 @@ export function CreatePerson({
       : person.email !== null
         ? t.invited(person.email)
         : null;
-    onSaved(message, key === null ? null : { name, code: person.code, key });
+    onSaved(message, key === null ? null : { name, code: person.code, key }, person);
   });
 
   return (

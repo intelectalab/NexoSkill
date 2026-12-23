@@ -3,12 +3,15 @@ import {
   BadgeCheck,
   BookOpen,
   CalendarDays,
+  CalendarCheck,
   ClipboardCheck,
+  ClipboardList,
   GraduationCap,
   Home,
   Library,
   type LucideIcon,
   Map,
+  Megaphone,
   Palette,
   Shapes,
   Target,
@@ -37,7 +40,7 @@ const calendar: MenuItem = {
   about: 'Clases, entregas y evaluaciones del mes.',
 };
 
-/** Los tres menús de ALCANCE.md, en su orden. Una opción nueva primero busca dentro de qué pantalla va. */
+/** Los cuatro menús de ALCANCE.md, en su orden. Una opción nueva primero busca dentro de qué pantalla va. */
 export const menus: Record<Role, MenuItem[]> = {
   STUDENT: [
     home('Lo que te toca hoy y tu avance.'),
@@ -162,6 +165,23 @@ export const menus: Record<Role, MenuItem[]> = {
       about: 'Quién avanza y quién necesita ayuda.',
     },
     { path: '/apariencia', label: 'Apariencia', icon: Palette, about: '' },
+  ],
+  PARENT: [
+    home('Cómo va y qué tiene por entregar.'),
+    {
+      path: '/avances',
+      label: 'Notas y avances',
+      icon: TrendingUp,
+      about: 'Sus notas y lo que terminó de cada curso.',
+    },
+    { path: '/asistencia', label: 'Asistencia', icon: CalendarCheck, about: 'Día por día.' },
+    { path: '/tareas', label: 'Tareas', icon: ClipboardList, about: 'Lo que tiene por entregar.' },
+    {
+      path: '/anuncios',
+      label: 'Anuncios',
+      icon: Megaphone,
+      about: 'Lo que avisa la institución.',
+    },
   ],
 };
 

@@ -1,9 +1,10 @@
 import { ArrowLeft, ChevronRight } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
-import { mine } from './api';
+import { mine, type MyGrades } from './api';
 import { texts } from './texts';
 
 const t = texts.mine;
@@ -45,7 +46,6 @@ export function MyGradesList() {
 
 export function CourseGrades({ id }: { id: string }) {
   const [shown, error] = useLoad((signal) => mine.course(id, signal), id);
-  const { needed } = shown ?? {};
   return (
     <section className="grid gap-6">
       <Link
@@ -60,60 +60,89 @@ export function CourseGrades({ id }: { id: string }) {
       ) : (
         <>
           <h1 className="text-4xl font-bold break-words">{shown.title}</h1>
-          {shown.items.length === 0 ? (
-            <p className="text-muted text-lg">{t.none}</p>
-          ) : (
-            <>
-              <section className="border-line bg-surface grid gap-2 rounded-2xl border p-5 sm:p-8">
-                <h2 className="font-semibold">{shown.zero ? t.averageZero : t.average}</h2>
-                <p className="text-4xl font-bold tabular-nums">{shown.final?.shown ?? t.noFinal}</p>
-                {shown.final && (
-                  <p className={`font-semibold ${shown.final.passes ? 'text-ok' : 'text-bad'}`}>
-                    {shown.final.passes ? t.passing : t.failing}
-                  </p>
-                )}
-                <p className="text-muted">{t.pass(shown.pass)}</p>
-                {needed?.state === 'NEEDS' && needed.grade && <p>{t.needs(needed.grade)}</p>}
-                {needed?.state === 'SURE' && <p>{t.sure}</p>}
-                {needed?.state === 'IMPOSSIBLE' && <p>{t.impossible}</p>}
-              </section>
-              <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
-                {shown.items.map((item) => (
-                  <li key={item.id}>
-                    <Link
-                      to={`/cursos/${id}/${item.id}`}
-                      className="hover:bg-soft flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-4 no-underline"
-                    >
-                      <span className="min-w-0 flex-1 basis-52">
-                        <span className="block font-semibold break-words">{item.title}</span>
-                        <span className="text-muted block text-[15px]">
-                          {texts.kinds[item.type]}
-                          {item.group && ` · ${item.group}`} ·{' '}
-                          {item.substitute
-                            ? t.substitute
-                            : item.share > 0
-                              ? t.share(item.share)
-                              : t.noShare}
-                        </span>
-                        {item.note && <span className="block font-semibold">{t[item.note]}</span>}
-                      </span>
-                      <span
-                        className={
-                          item.grade === null
-                            ? 'text-muted'
-                            : `text-xl font-bold tabular-nums ${item.note ? 'text-muted line-through' : ''}`
-                        }
-                      >
-                        {item.grade ?? t.states[item.state]}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+          <CourseMarks shown={shown} />
         </>
       )}
     </section>
+  );
+}
+
+/** Su promedio y cada evaluación. La familia lo ve igual que el alumno, sin entrar a la actividad. */
+export function CourseMarks({ shown, theirs = false }: { shown: MyGrades; theirs?: boolean }) {
+  const v = theirs ? { ...t, ...texts.theirs } : t;
+  const { needed } = shown;
+  return (
+    <>
+      {shown.items.length === 0 ? (
+        <p className="text-muted text-lg">{v.none}</p>
+      ) : (
+        <>
+          <section className="border-line bg-surface grid gap-2 rounded-2xl border p-5 sm:p-8">
+            <h2 className="font-semibold">{shown.zero ? v.averageZero : v.average}</h2>
+            <p className="text-4xl font-bold tabular-nums">{shown.final?.shown ?? v.noFinal}</p>
+            {shown.final && (
+              <p className={`font-semibold ${shown.final.passes ? 'text-ok' : 'text-bad'}`}>
+                {shown.final.passes ? v.passing : v.failing}
+              </p>
+            )}
+            <p className="text-muted">{v.pass(shown.pass)}</p>
+            {needed.state === 'NEEDS' && needed.grade && <p>{v.needs(needed.grade)}</p>}
+            {needed.state === 'SURE' && <p>{v.sure}</p>}
+            {needed.state === 'IMPOSSIBLE' && <p>{v.impossible}</p>}
+          </section>
+          <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+            {shown.items.map((item) => (
+              <li key={item.id}>
+                <Row
+                  to={theirs ? null : `/cursos/${shown.id}/${item.id}`}
+                  className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-4 no-underline"
+                >
+                  <span className="min-w-0 flex-1 basis-52">
+                    <span className="block font-semibold break-words">{item.title}</span>
+                    <span className="text-muted block text-[15px]">
+                      {texts.kinds[item.type]}
+                      {item.group && ` · ${item.group}`} ·{' '}
+                      {item.substitute
+                        ? v.substitute
+                        : item.share > 0
+                          ? v.share(item.share)
+                          : v.noShare}
+                    </span>
+                    {item.note && <span className="block font-semibold">{v[item.note]}</span>}
+                  </span>
+                  <span
+                    className={
+                      item.grade === null
+                        ? 'text-muted'
+                        : `text-xl font-bold tabular-nums ${item.note ? 'text-muted line-through' : ''}`
+                    }
+                  >
+                    {item.grade ?? t.states[item.state]}
+                  </span>
+                </Row>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+function Row({
+  to,
+  className,
+  children,
+}: {
+  to: string | null;
+  className: string;
+  children: ReactNode;
+}) {
+  return to === null ? (
+    <div className={className}>{children}</div>
+  ) : (
+    <Link to={to} className={`hover:bg-soft ${className}`}>
+      {children}
+    </Link>
   );
 }

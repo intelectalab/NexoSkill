@@ -166,6 +166,13 @@ Desde Moodle XML, CSV y Excel. Todo entra como borrador y una fila dañada no de
 **Hecho el 22/12/2026.** Son dos grupos nuevos, «Cálculo e ingeniería» (12) y «Salud» (3), y dos tipos más en «Matemática y ciencias». Todos tienen formulario, ejemplo y corrección en el servidor, y se responden también sin arrastrar. El trazo del corazón y su sonido los genera la plataforma: sirven para aprender lo básico y no salen de pacientes. Las vigas son solo las apoyadas en sus dos extremos con cargas en un punto.
 Los de una sola especialidad que el alcance anterior dejó fuera.
 
+## Bloque 2: familias y gestión
+Sale del prototipo completo, en seis paquetes: **S23** portal de familias, **S24** comunicados, mensajes y agenda del día, **S25** horarios y sedes, **S26** roles, permisos y auditoría, **S27** soporte y reclamaciones, y **S28** plantillas por tipo de institución.
+
+### S23 · Portal de familias
+**Hecho el 23/12/2026.** Una familia entra con su cuenta y mira a sus hijos: notas, avance, asistencia, tareas por entregar y anuncios. No puede cambiar nada. El administrador crea la cuenta en *Alumnos › Familias*, agrega a sus alumnos y confirma el parentesco; sin confirmar no se ve nada, y al quitarlo se deja de ver en el momento. Un hijo puede tener varias familias y una familia, varios hijos.
+Quedan fuera: cargar familias desde una lista, y usar el mismo correo para ser docente y apoderado en la misma institución.
+
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.
 - **Cuentas y dominio:** servidor, dominio con acceso a su DNS y correo saliente.

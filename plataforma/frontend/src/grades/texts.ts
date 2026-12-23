@@ -196,6 +196,17 @@ export const texts = {
       DONE: '',
     } satisfies Record<CellState, string>,
   },
+  /** Lo mismo, dicho a su familia. */
+  theirs: {
+    average: 'Su promedio hasta ahora',
+    averageZero: 'Su promedio, contando lo pendiente como cero',
+    passing: 'Va aprobando',
+    needs: (grade: string) => `Para aprobar necesita al menos ${grade} en todo lo que falta.`,
+    sure: 'Ya aseguró el curso, aunque falten evaluaciones.',
+    impossible: 'Lo que falta no alcanza para aprobar. Conviene hablar con su docente.',
+    substitute: 'Sustitutorio: reemplaza otra nota si le conviene',
+    DROPPED: 'No cuenta: es de sus notas más bajas',
+  },
   queue: {
     title: 'Por calificar',
     detail: 'De todos tus cursos, primero lo que espera hace más tiempo.',

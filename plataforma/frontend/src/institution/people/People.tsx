@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { asApiError } from '../../http';
 import { Button } from '../../ui/Button';
+import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Notice } from '../../ui/Notice';
 import { type AccessKey, api, type Me, type Person, type PersonPage, type Role } from '../api';
@@ -15,10 +16,10 @@ const t = texts.people;
 
 type Open =
   | { kind: 'create' | 'import' }
-  | { kind: 'person'; person: Person }
+  | { kind: 'person'; person: Person; isNew?: boolean }
   | { kind: 'key'; access: AccessKey };
 
-/** «Alumnos» muestra solo alumnos; «Docentes» también a los administradores, que suelen ser docentes. */
+/** «Alumnos» muestra también a sus familias; «Docentes» también a los administradores, que suelen ser docentes. */
 export function People({
   me,
   start,
@@ -28,10 +29,11 @@ export function People({
   start: 'STUDENT' | 'TEACHER';
   onLeave: () => void;
 }) {
-  const roles: Role[] = start === 'STUDENT' ? ['STUDENT'] : ['TEACHER', 'COORDINATOR'];
+  const roles: Role[] = start === 'STUDENT' ? ['STUDENT', 'PARENT'] : ['TEACHER', 'COORDINATOR'];
   const [role, setRole] = useState<Role>(start);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [pending, setPending] = useState(false);
   const [version, setVersion] = useState(0);
   const [result, setResult] = useState<{ role: Role; page: PersonPage } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export function People({
   useEffect(() => {
     const controller = new AbortController();
     const load = () => {
-      api.people(role, query, page, controller.signal).then(
+      api.people(role, query, page, controller.signal, role === 'PARENT' && pending).then(
         (next) => {
           setResult({ role, page: next });
           setError(null);
@@ -61,7 +63,7 @@ export function People({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [role, query, page, version, onLeave]);
+  }, [role, query, page, pending, version, onLeave]);
 
   const refresh = () => setVersion((n) => n + 1);
   const close = () => setOpen(null);
@@ -92,7 +94,7 @@ export function People({
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1 basis-64">
           <Field
-            label={t.search}
+            label={role === 'PARENT' ? t.searchFamily : t.search}
             type="search"
             value={query}
             maxLength={100}
@@ -109,6 +111,18 @@ export function People({
         )}
         <Button onClick={() => setOpen({ kind: 'create' })}>{create}</Button>
       </div>
+
+      {role === 'PARENT' && (
+        <Check
+          checked={pending}
+          onChange={(e) => {
+            setPending(e.target.checked);
+            setPage(1);
+          }}
+        >
+          {t.onlyToConfirm}
+        </Check>
+      )}
 
       <p role="status" className={notice ? 'text-ok font-semibold' : 'sr-only'}>
         {notice}
@@ -127,7 +141,9 @@ export function People({
           : list.meta.total > 0
             ? `${String(list.meta.total)} ${list.meta.total === 1 ? one : many}`
             : query === ''
-              ? t.empty
+              ? pending && role === 'PARENT'
+                ? t.noneToConfirm
+                : t.empty
               : t.noResults}
       </p>
 
@@ -145,6 +161,11 @@ export function People({
                 <p className="text-muted break-all">
                   {[person.code, person.email].filter(Boolean).join(' · ')}
                 </p>
+                {person.role === 'PARENT' && (
+                  <p className="break-words">
+                    {person.children.map((c) => c.name).join(' · ') || t.noChildren}
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge person={person} />
@@ -176,9 +197,17 @@ export function People({
       {open?.kind === 'create' && (
         <CreatePerson
           role={role}
-          onSaved={(message, access) => {
-            setNotice(message);
-            setOpen(access ? { kind: 'key', access } : null);
+          onSaved={(message, access, person) => {
+            // Una cuenta de familia sin alumnos no muestra nada: se agregan enseguida
+            const family = person.role === 'PARENT';
+            setNotice(family ? null : message);
+            setOpen(
+              access
+                ? { kind: 'key', access }
+                : family
+                  ? { kind: 'person', person, isNew: true }
+                  : null,
+            );
             refresh();
           }}
           onClose={close}
@@ -187,6 +216,7 @@ export function People({
       {open?.kind === 'person' && (
         <PersonDialog
           person={open.person}
+          isNew={open.isNew === true}
           isMe={open.person.id === me.id}
           onChanged={refresh}
           onKey={(access) => setOpen({ kind: 'key', access })}
@@ -205,8 +235,10 @@ function StatusBadge({ person }: { person: Person }) {
       ? [t.status.SUSPENDED, 'bg-bad-soft text-bad']
       : person.needs_authorization
         ? [t.needsAuthorization, 'bg-bad-soft text-bad']
-        : person.status === 'ACTIVE'
-          ? [t.status.ACTIVE, 'bg-ok-soft text-ok']
-          : [t.status.INVITED, 'bg-soft text-ink'];
+        : person.children.some((c) => !c.confirmed)
+          ? [t.toConfirm, 'bg-warn-soft text-warn']
+          : person.status === 'ACTIVE'
+            ? [t.status.ACTIVE, 'bg-ok-soft text-ok']
+            : [t.status.INVITED, 'bg-soft text-ink'];
   return <span className={`rounded-full px-3 py-1 font-semibold ${look}`}>{text}</span>;
 }

@@ -7,6 +7,7 @@ namespace App\Modules\Notices;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
+use App\Modules\Identity\Domain\Events\GuardianConfirmed;
 use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Notices\Application\NoticeMail;
 use App\Modules\Notices\Application\WhenToNotify;
@@ -35,10 +36,11 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen([CertificateIssued::class, CertificateRevoked::class], [WhenToNotify::class, 'certificate']);
         Event::listen(BadgeEarned::class, [WhenToNotify::class, 'badge']);
         Event::listen(MockPublished::class, [WhenToNotify::class, 'mock']);
+        Event::listen(GuardianConfirmed::class, [WhenToNotify::class, 'guardian']);
 
         RateLimiter::for('announcements', fn (Request $request): Limit => Limit::perMinute(10)->by('announcements|'.$request->session()->getId()));
 
-        Route::prefix('api/v1')->middleware(['institution', 'person'])->group(function (): void {
+        Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT,TEACHER,COORDINATOR,PARENT'])->group(function (): void {
             Route::get('notices', [NoticeController::class, 'inbox']);
             Route::post('notices/read', [NoticeController::class, 'read']);
             Route::get('me/notices', [NoticeController::class, 'preferences']);

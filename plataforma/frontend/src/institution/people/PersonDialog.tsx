@@ -7,6 +7,7 @@ import { useSubmit } from '../../ui/useSubmit';
 import { type AccessKey, api, type Person } from '../api';
 import { texts } from '../texts';
 import { Authorization } from './Authorization';
+import { Children } from './Children';
 import { PersonFields } from './PersonFields';
 
 const t = texts.person;
@@ -14,19 +15,24 @@ const t = texts.person;
 /** Todo lo de una persona en un solo lugar: datos, autorización y acceso. */
 export function PersonDialog({
   person: initial,
+  isNew = false,
   isMe,
   onChanged,
   onKey,
   onClose,
 }: {
   person: Person;
+  /** Se acaba de crear: falta agregar a sus alumnos. */
+  isNew?: boolean;
   isMe: boolean;
   onChanged: () => void;
   onKey: (access: AccessKey) => void;
   onClose: () => void;
 }) {
   const [person, setPerson] = useState(initial);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(
+    isNew ? texts.family.created(initial.email ?? '') : null,
+  );
   const [input, setInput] = useState({
     first_name: initial.first_name,
     last_name: initial.last_name,
@@ -75,6 +81,10 @@ export function PersonDialog({
 
         {person.role === 'STUDENT' && (person.needs_authorization || person.guardian) && (
           <Authorization person={person} onChanged={(next) => changed(next, null)} />
+        )}
+
+        {person.role === 'PARENT' && (
+          <Children person={person} onChanged={(next) => changed(next, null)} />
         )}
 
         <form onSubmit={details.onSubmit} className="grid gap-5" noValidate>

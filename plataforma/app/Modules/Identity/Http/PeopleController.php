@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Http;
 
+use App\Modules\Identity\Application\Families;
 use App\Modules\Identity\Application\ImportStudents;
 use App\Modules\Identity\Application\People;
 use App\Modules\Identity\Application\PersonRules;
@@ -24,15 +25,17 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 /** Solo para el administrador de la institución. */
 final readonly class PeopleController
 {
-    public function __construct(private PersonList $list, private People $people) {}
+    public function __construct(private PersonList $list, private People $people, private Families $families) {}
 
     public function index(Request $request): JsonResponse
     {
-        $request->validate(['role' => ['required', Rule::enum(Role::class)], 'q' => ['nullable', 'string', 'max:100']]);
-        $page = $this->list->search(Role::from($request->string('role')->value()), $request->string('q')->squish()->value());
+        $request->validate(['role' => ['required', Rule::enum(Role::class)], 'q' => ['nullable', 'string', 'max:100'], 'pending' => ['nullable', 'boolean']]);
+        $role = Role::from($request->string('role')->value());
+        $page = $this->list->search($role, $request->string('q')->squish()->value(), $role === Role::Parent && $request->boolean('pending'));
+        $children = $role === Role::Parent ? $this->families->of(array_column($page->items(), 'id')) : [];
 
         return new JsonResponse([
-            'data' => array_map(self::present(...), $page->items()),
+            'data' => array_map(fn (stdClass $row): array => self::present($row, $children[$row->id] ?? []), $page->items()),
             'meta' => ['total' => $page->total(), 'page' => $page->currentPage(), 'pages' => $page->lastPage()],
         ]);
     }
@@ -45,7 +48,7 @@ final readonly class PeopleController
 
         ['ids' => [$id], 'keys' => $keys] = self::unique(fn (): array => $this->people->create([$person], $role));
 
-        return new JsonResponse(['data' => self::present($this->get($id)), 'key' => $keys[$id] ?? null], 201);
+        return new JsonResponse(['data' => $this->shown($id), 'key' => $keys[$id] ?? null], 201);
     }
 
     public function update(Request $request, string $person): JsonResponse
@@ -54,7 +57,7 @@ final readonly class PeopleController
         $data = self::clean($request, $role);
         self::unique(fn () => $this->people->update($person, $role, $data));
 
-        return new JsonResponse(['data' => self::present($this->get($person))]);
+        return new JsonResponse(['data' => $this->shown($person)]);
     }
 
     public function suspend(Request $request, string $person): JsonResponse
@@ -67,7 +70,7 @@ final readonly class PeopleController
         $this->get($person);
         $this->people->suspend($person);
 
-        return new JsonResponse(['data' => self::present($this->get($person))]);
+        return new JsonResponse(['data' => $this->shown($person)]);
     }
 
     public function reactivate(string $person): JsonResponse
@@ -75,7 +78,7 @@ final readonly class PeopleController
         $this->get($person);
         $this->people->reactivate($person);
 
-        return new JsonResponse(['data' => self::present($this->get($person))]);
+        return new JsonResponse(['data' => $this->shown($person)]);
     }
 
     public function renewAccess(string $person): JsonResponse
@@ -135,7 +138,7 @@ final readonly class PeopleController
             $request->string('guardian_document')->value(),
         ));
 
-        return new JsonResponse(['data' => self::present($this->get($person))]);
+        return new JsonResponse(['data' => $this->shown($person)]);
     }
 
     public function withdrawAuthorization(string $person): JsonResponse
@@ -143,7 +146,7 @@ final readonly class PeopleController
         $this->get($person);
         $this->people->withdrawAuthorization($person);
 
-        return new JsonResponse(['data' => self::present($this->get($person))]);
+        return new JsonResponse(['data' => $this->shown($person)]);
     }
 
     public function import(Request $request, ImportStudents $import): JsonResponse
@@ -170,6 +173,38 @@ final readonly class PeopleController
         $sheet->template($path);
 
         return response()->download($path, 'plantilla-alumnos.xlsx')->deleteFileAfterSend();
+    }
+
+    /** El vínculo queda por confirmar: hasta entonces la familia no ve nada del alumno. */
+    public function addChild(Request $request, string $person): JsonResponse
+    {
+        $this->family($person);
+        $request->validate(['student_id' => ['required', 'uuid'], 'relationship' => ['required', Rule::in(Guardian::RELATIONSHIPS)]],
+            ['student_id.*' => 'Elige al alumno.', 'relationship.*' => 'Elige el parentesco.']);
+        $this->families->link($person, $request->string('student_id')->value(), $request->string('relationship')->value());
+
+        return new JsonResponse(['data' => $this->shown($person)], 201);
+    }
+
+    public function confirmChild(string $person, string $student): JsonResponse
+    {
+        $this->family($person);
+        $this->families->confirm($person, $student);
+
+        return new JsonResponse(['data' => $this->shown($person)]);
+    }
+
+    public function removeChild(string $person, string $student): JsonResponse
+    {
+        $this->family($person);
+        $this->families->unlink($person, $student);
+
+        return new JsonResponse(['data' => $this->shown($person)]);
+    }
+
+    private function family(string $id): void
+    {
+        abort_unless($this->get($id)->base_role === Role::Parent->value, 404);
     }
 
     /** Una persona de otra institución no existe aquí: la base no la muestra. */
@@ -204,13 +239,25 @@ final readonly class PeopleController
     }
 
     /** @return array<string, mixed> */
-    private static function present(stdClass $row): array
+    private function shown(string $id): array
+    {
+        $row = $this->get($id);
+
+        return self::present($row, $row->base_role === Role::Parent->value ? $this->families->of([$id])[$id] ?? [] : []);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $children
+     * @return array<string, mixed>
+     */
+    private static function present(stdClass $row, array $children): array
     {
         return [
             'id' => $row->id, 'first_name' => $row->first_name, 'last_name' => $row->last_name, 'email' => $row->email,
             'code' => $row->student_code, 'birth_date' => $row->birth_date, 'role' => $row->base_role, 'status' => $row->status,
             'needs_authorization' => $row->needs_authorization, 'last_login_at' => $row->last_login_at,
             'guardian' => $row->guardian_name === null ? null : ['name' => $row->guardian_name, 'relationship' => $row->guardian_relationship, 'document' => $row->guardian_document],
+            'children' => $children,
         ];
     }
 }

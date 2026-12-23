@@ -9,6 +9,7 @@ use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Identity\Domain\Events\GuardianConfirmed;
 use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
@@ -40,6 +41,13 @@ final readonly class WhenToNotify
     public function badge(BadgeEarned $event): void
     {
         $this->notifier->send([$event->studentId], 'BADGE', "Ganaste la insignia «{$event->name}»", 'Mírala junto con las demás en tus insignias.', '/retos/insignias', "badge:{$event->badgeId}", email: false);
+    }
+
+    /** A la familia, que ya puede mirar; al alumno, quién lo mira. */
+    public function guardian(GuardianConfirmed $event): void
+    {
+        $this->notifier->send([$event->guardianId], 'FAMILY', "Ya puedes ver cómo va {$event->studentName}", 'La institución confirmó tu cuenta. Entra para ver sus notas, su asistencia y lo que tiene por entregar.', '/', 'family:'.Str::uuid());
+        $this->notifier->send([$event->studentId], 'FAMILY', "{$event->guardianName} puede ver tu avance", 'La institución le dio acceso a tus notas, tu asistencia y lo que tienes por entregar. Si no es correcto, avísale a la institución.', '/', 'family:'.Str::uuid(), email: false);
     }
 
     /** Ocultarlo y publicarlo otra vez no avisa de nuevo. */

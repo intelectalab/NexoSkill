@@ -225,9 +225,9 @@ it('un alumno no se autoriza, no cambia su edad ni su código, y no revive una a
     expectDenied(fn () => (clone $own)->update(['revoked_at' => null]));
 });
 
-it('toda institución nace con sus tres roles, y nadie tiene dos', function (): void {
+it('toda institución nace con sus cuatro roles, y nadie tiene dos', function (): void {
     enter($this->a, 'admin');
-    expect(DB::table('roles')->where('is_system', true)->orderBy('name')->pluck('base_role')->all())->toBe(['COORDINATOR', 'STUDENT', 'TEACHER']);
+    expect(DB::table('roles')->where('is_system', true)->orderBy('name')->pluck('base_role')->all())->toBe(['COORDINATOR', 'STUDENT', 'PARENT', 'TEACHER']);
     expectDenied(fn () => DB::table('user_roles')->insert(['tenant_id' => $this->a->id['tenant'], 'user_id' => $this->a->id['ana'], 'role_id' => $this->a->id['rol_admin']]) ? 1 : 0);
 });
 

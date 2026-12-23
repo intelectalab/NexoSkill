@@ -2,7 +2,7 @@ import { request } from '../http';
 
 export interface NoticeItem {
   id: string;
-  kind: 'ANNOUNCEMENT' | 'GRADE' | 'CERTIFICATE' | 'BADGE' | 'MOCK';
+  kind: 'ANNOUNCEMENT' | 'GRADE' | 'CERTIFICATE' | 'BADGE' | 'MOCK' | 'FAMILY';
   title: string;
   body: string;
   path: string;
@@ -14,7 +14,7 @@ export interface Inbox {
   items: NoticeItem[];
 }
 
-export type Audience = 'ALL' | 'STUDENTS' | 'TEACHERS' | 'COURSE';
+export type Audience = 'ALL' | 'STUDENTS' | 'TEACHERS' | 'PARENTS' | 'COURSE';
 export interface Announcement {
   id: string;
   title: string;

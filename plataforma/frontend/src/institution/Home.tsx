@@ -6,6 +6,7 @@ import { CourseEditor } from '../courses/CourseEditor';
 import { CourseList } from '../courses/CourseList';
 import { Groups } from '../courses/Groups';
 import { CourseView, ItemView, MyCourses } from '../courses/Learn';
+import { FamilyPages } from '../family/FamilyPages';
 import { CourseGrades, MyGradesList } from '../grades/MyGrades';
 import { ScalesPage } from '../grades/ScalesPage';
 import { OpenAnswers, TaskWork, ToGrade } from '../grades/ToGrade';
@@ -61,12 +62,18 @@ export function Home({
   // «Anuncios» no está en ningún menú, ni «Calendario» en el del administrador: se llega desde el inicio.
   const inside =
     path === '/anuncios' ||
-    path === '/calendario' ||
+    (path === '/calendario' && me.role !== 'PARENT') ||
     path.startsWith('/banco/nueva/') ||
     (path.startsWith(`${item.path}/`) &&
-      ['/cursos', '/notas', '/por-calificar', '/practicar', '/retos', '/simulacros'].includes(
-        item.path,
-      ));
+      [
+        '/cursos',
+        '/notas',
+        '/avances',
+        '/por-calificar',
+        '/practicar',
+        '/retos',
+        '/simulacros',
+      ].includes(item.path));
   useEffect(() => {
     if (item.path !== path && !inside) navigate(item.path, { replace: true });
   }, [item.path, path, inside]);
@@ -74,6 +81,8 @@ export function Home({
 
   const page = (() => {
     if (path === '/anuncios') return <Announcements role={me.role} />;
+    if (me.role === 'PARENT')
+      return <FamilyPages name={me.first_name} page={item.path} courseId={courseId} />;
     if (path === '/calendario') return <Calendar role={me.role} />;
     if (item.path === '/certificados') return <MyCertificates />;
     if (item.path === '/avance') return <FollowUp title={reportTexts.followUp.title} />;

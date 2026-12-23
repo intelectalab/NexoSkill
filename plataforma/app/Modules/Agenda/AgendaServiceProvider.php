@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Agenda;
 
+use App\Modules\Agenda\Application\Attendance;
+use App\Modules\Agenda\Application\Contracts\StudentAttendance;
 use App\Modules\Agenda\Http\AttendanceController;
 use App\Modules\Agenda\Http\CalendarController;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +14,11 @@ use Illuminate\Support\ServiceProvider;
 /** El calendario y la asistencia. */
 final class AgendaServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(StudentAttendance::class, Attendance::class);
+    }
+
     public function boot(): void
     {
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {

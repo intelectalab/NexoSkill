@@ -207,6 +207,7 @@ export function Calendar({ role }: { role: Role }) {
 
 const allowed: Record<Role, EventAudience[]> = {
   STUDENT: ['PERSONAL'],
+  PARENT: [],
   TEACHER: ['PERSONAL', 'COURSE'],
   COORDINATOR: ['ALL', 'STAFF', 'COURSE', 'PERSONAL'],
 };

@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace App\Modules\Assessment\Application;
 
+use App\Modules\Assessment\Application\Contracts\StudentGrades;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 
 /**
- * Mis notas: solo las de quien pregunta.
+ * Mis notas: solo las de ese alumno.
  *
  * @phpstan-import-type Rules from Gradebook
  */
-final readonly class LearnerGrades
+final readonly class LearnerGrades implements StudentGrades
 {
     public function __construct(private Gradebook $book, private CourseDirectory $courses) {}
 
-    /** @return list<array<string, mixed>> */
     public function list(string $studentId): array
     {
         $list = [];
@@ -34,7 +34,6 @@ final readonly class LearnerGrades
         return $list;
     }
 
-    /** @return array<string, mixed> */
     public function course(string $studentId, string $courseId): array
     {
         $title = $this->courses->attended($studentId)[$courseId] ?? abort(404);

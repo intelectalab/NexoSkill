@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Agenda\Application;
 
+use App\Modules\Agenda\Application\Contracts\StudentAttendance;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -17,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 use stdClass;
 
 /** La asistencia de un curso. La confirma el docente: haber abierto la sala solo le adelanta el trabajo. */
-final readonly class Attendance
+final readonly class Attendance implements StudentAttendance
 {
     /** Quien abre la sala después de estos minutos se sugiere como «tarde». */
     private const int LATE_AFTER = 10;
@@ -124,6 +125,19 @@ final readonly class Attendance
             ->orderByDesc('s.held_on')->orderByDesc('s.created_at')->get(['s.id', 's.held_on', 's.title', 'm.status', 'm.reason']);
 
         return ['counts' => self::count($rows), 'days' => array_values($rows->map(fn (stdClass $r): array => ['id' => $r->id, 'date' => $r->held_on, 'title' => $r->title, 'status' => $r->status, 'reason' => $r->reason])->all())];
+    }
+
+    public function of(string $studentId, array $courseIds): array
+    {
+        $rows = DB::table('attendance_marks as m')->join('attendance_sheets as s', 's.id', '=', 'm.sheet_id')->where('m.student_id', $studentId)->whereIn('m.course_id', $courseIds)
+            ->orderByDesc('s.held_on')->orderByDesc('s.created_at')->get(['s.id', 'm.course_id', 's.held_on', 's.title', 'm.status', 'm.reason']);
+        $courses = [];
+        foreach ($rows->groupBy('course_id') as $id => $marks) {
+            $courses[(string) $id] = self::count($marks);
+        }
+
+        return ['total' => self::count($rows), 'courses' => $courses, 'days' => array_values($rows->map(fn (stdClass $r): array => [
+            'id' => $r->id, 'course_id' => $r->course_id, 'date' => $r->held_on, 'title' => $r->title, 'status' => $r->status, 'reason' => $r->reason])->all())];
     }
 
     /**

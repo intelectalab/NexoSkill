@@ -2,7 +2,18 @@ import { request } from '../http';
 import type { Level, SiteStyle } from '../theme/palette';
 import type { PhoneSetup } from '../ui/SecondStep';
 
-export type Role = 'STUDENT' | 'TEACHER' | 'COORDINATOR';
+export type Role = 'STUDENT' | 'TEACHER' | 'COORDINATOR' | 'PARENT';
+export type Relationship = 'MADRE' | 'PADRE' | 'TUTOR';
+
+/** Un alumno en la cuenta de su familia. Sin confirmar, la familia no lo ve. */
+export interface Child {
+  id: string;
+  name: string;
+  relationship: Relationship;
+  confirmed: boolean;
+  /** Es mayor de edad: hace falta que esté de acuerdo. */
+  adult: boolean;
+}
 
 export interface Institution {
   name: string;
@@ -55,6 +66,8 @@ export interface Person {
   status: 'INVITED' | 'ACTIVE' | 'SUSPENDED';
   needs_authorization: boolean;
   guardian: { name: string; relationship: string; document: string } | null;
+  /** Solo en la cuenta de una familia. */
+  children: Child[];
 }
 
 export interface PersonInput {
@@ -113,10 +126,10 @@ export const api = {
   changePassword: (current: string, password: string) =>
     request<Data<Me>>('PUT', '/me/password', { body: { current, password } }).then(data),
 
-  people: (role: Role, q: string, page: number, signal: AbortSignal) =>
+  people: (role: Role, q: string, page: number, signal: AbortSignal, pending = false) =>
     request<PersonPage>(
       'GET',
-      `/people?${new URLSearchParams({ role, q, page: String(page) }).toString()}`,
+      `/people?${new URLSearchParams({ role, q, page: String(page), ...(pending ? { pending: '1' } : {}) }).toString()}`,
       { signal },
     ),
   create: (role: Role, input: PersonInput) =>
@@ -132,6 +145,14 @@ export const api = {
     request<Data<Person>>('PUT', `/people/${id}/authorization`, { body: input }).then(data),
   withdrawAuthorization: (id: string) =>
     request<Data<Person>>('DELETE', `/people/${id}/authorization`).then(data),
+  addChild: (id: string, student_id: string, relationship: string) =>
+    request<Data<Person>>('POST', `/people/${id}/children`, {
+      body: { student_id, relationship },
+    }).then(data),
+  confirmChild: (id: string, student: string) =>
+    request<Data<Person>>('POST', `/people/${id}/children/${student}/confirm`).then(data),
+  removeChild: (id: string, student: string) =>
+    request<Data<Person>>('DELETE', `/people/${id}/children/${student}`).then(data),
   importStudents: (file: File, signed: boolean) => {
     const body = new FormData();
     body.set('file', file);

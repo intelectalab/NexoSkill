@@ -1,0 +1,70 @@
+import type { Counts } from '../agenda/api';
+import { when } from '../dates';
+import type { PendingWork } from './api';
+
+const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
+
+export const texts = {
+  hello: (name: string) => `Hola, ${name}`,
+  waitingTitle: 'Falta un paso de la institución',
+  waiting:
+    'Tu cuenta ya funciona. La institución todavía tiene que confirmar de quién eres familia: te avisaremos apenas lo haga.',
+  nobody:
+    'La institución todavía no agregó a ningún alumno en tu cuenta. Escríbele para que lo haga.',
+  oneMore: (n: number) =>
+    n === 1
+      ? 'La institución tiene un alumno más por confirmar en tu cuenta.'
+      : `La institución tiene ${String(n)} alumnos más por confirmar en tu cuenta.`,
+  pick: 'A quién quieres ver',
+  about: { MADRE: 'Eres su madre', PADRE: 'Eres su padre', TUTOR: 'Tienes su tutoría' },
+  home: {
+    attendance: 'Asistencia',
+    attendanceNone: 'Sin listas todavía',
+    pending: 'Por entregar',
+    pendingCount: (n: number) => (n === 0 ? 'Nada' : String(n)),
+    pendingDetail: (late: number) =>
+      late === 0 ? 'Dentro del plazo' : plural(late, 'fuera de plazo', 'fuera de plazo'),
+    upToDate: 'Está al día',
+    progress: 'Avance',
+    progressDetail: (n: number) => `En ${plural(n, 'curso', 'cursos')}`,
+    next: 'Lo que tiene por entregar',
+    all: 'Ver todo',
+  },
+  attended: (c: Counts) =>
+    c.percent === null
+      ? 'Sus faltas están justificadas.'
+      : `Asistió a ${String(c.PRESENT + c.LATE)} de ${plural(c.PRESENT + c.LATE + c.ABSENT, 'clase', 'clases')}`,
+  progress: {
+    title: 'Notas y avances',
+    empty: 'Todavía no está en ningún curso.',
+    finished: (n: number, total: number) =>
+      total === 0 ? 'Sin actividades obligatorias' : `Terminó ${String(n)} de ${String(total)}`,
+    done: 'Lo que hizo en el curso',
+    isDone: 'Terminado',
+    notDone: 'Sin terminar',
+    optional: 'opcional',
+    marks: 'Sus notas',
+    noMarks: 'Este curso no lleva notas.',
+  },
+  attendance: {
+    title: 'Asistencia',
+    empty: 'Todavía no pasaron lista en sus cursos.',
+    byCourse: 'Por curso',
+    days: 'Día por día',
+    more: 'Ver días anteriores',
+  },
+  work: {
+    title: 'Tareas',
+    detail: 'Desde aquí solo miras. La entrega la hace el alumno con su cuenta.',
+    empty: 'Está al día: no tiene nada por entregar.',
+    closed: 'Cerró sin que lo terminara',
+    at: (w: PendingWork) =>
+      w.at === null
+        ? 'Sin fecha'
+        : w.state === 'OPEN'
+          ? `Hasta el ${when(w.at)}`
+          : w.state === 'LATE'
+            ? `Venció el ${when(w.at)}`
+            : `Cerró el ${when(w.at)}`,
+  },
+};

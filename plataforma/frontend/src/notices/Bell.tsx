@@ -6,6 +6,7 @@ import {
   Medal,
   Timer,
   Megaphone,
+  Users,
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -24,6 +25,7 @@ const icons: Record<NoticeItem['kind'], LucideIcon> = {
   CERTIFICATE: Award,
   BADGE: Medal,
   MOCK: Timer,
+  FAMILY: Users,
 };
 
 /** Se actualiza al cambiar de pantalla: no hace falta tener la página preguntando todo el tiempo. */

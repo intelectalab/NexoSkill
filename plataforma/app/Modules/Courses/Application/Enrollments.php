@@ -32,7 +32,7 @@ final readonly class Enrollments
                 $added += DB::table('enrollments')->where('course_id', $courseId)->whereIn('student_id', $chunk)
                     ->where('status', 'CANCELLED')->update(['status' => 'ACTIVE', 'enrolled_at' => now()]);
                 $added += DB::table('enrollments')->insertOrIgnore(array_map(fn (string $id): array => [
-                    'tenant_id' => $tenant, 'course_id' => $courseId, 'student_id' => $id,
+                    'tenant_id' => $tenant, 'course_id' => $courseId, 'student_id' => $id, 'enrolled_at' => now(),
                 ], $chunk));
             }
 

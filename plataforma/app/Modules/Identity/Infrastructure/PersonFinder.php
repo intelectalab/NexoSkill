@@ -48,7 +48,7 @@ final readonly class PersonFinder
                from users u
                join learner_profiles p on p.tenant_id = u.tenant_id and p.user_id = u.id
                join user_roles x on x.tenant_id = u.tenant_id and x.user_id = u.id
-               join roles r on r.tenant_id = x.tenant_id and r.id = x.role_id and r.base_role <> 'PARENT'
+               join roles r on r.tenant_id = x.tenant_id and r.id = x.role_id
                left join user_credentials c on c.tenant_id = u.tenant_id and c.user_id = u.id
               where $condition",
             [$value],

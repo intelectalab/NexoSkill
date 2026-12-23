@@ -47,7 +47,7 @@ final readonly class NoticeController
     public function announce(Request $request): JsonResponse
     {
         $request->validate([
-            'title' => ['required', 'string', 'max:160'], 'body' => ['required', 'string', 'max:4000'], 'course_id' => ['nullable', 'uuid'], 'audience' => ['required_without:course_id', 'nullable', 'in:ALL,STUDENTS,TEACHERS'],
+            'title' => ['required', 'string', 'max:160'], 'body' => ['required', 'string', 'max:4000'], 'course_id' => ['nullable', 'uuid'], 'audience' => ['required_without:course_id', 'nullable', 'in:ALL,STUDENTS,TEACHERS,PARENTS'],
             'until' => ['nullable', 'date', 'after:now'], 'email' => ['required', 'boolean'],
         ], ['title.*' => 'Escribe un título, en hasta 160 letras.', 'body.*' => 'Escribe el anuncio, en hasta 4000 letras.', 'course_id.*' => 'Elige un curso.', 'audience.*' => 'Elige para quién es.', 'until.*' => 'Elige una fecha que todavía no pase.']);
         $this->announcements->publish(trim($request->string('title')->value()), trim($request->string('body')->value()), $request->string('audience')->value() ?: 'ALL', $request->string('course_id')->value() ?: null,

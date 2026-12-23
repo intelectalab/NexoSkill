@@ -41,7 +41,7 @@ it('solo el administrador gestiona personas', function (string $role): void {
         ['POST', "/people/$id/suspend"], ['POST', "/people/$id/reactivate"], ['POST', "/people/$id/access"], ['PUT', "/people/$id/authorization"], ['DELETE', "/people/$id/authorization"]] as [$method, $path]) {
         $this->school->call($method, $path, student(['role' => 'COORDINATOR']))->assertForbidden();
     }
-})->with(['STUDENT', 'TEACHER']);
+})->with(['STUDENT', 'TEACHER', 'PARENT']);
 
 it('invita por correo y la persona activa su cuenta', function (string $role): void {
     $this->school->asAdmin();
@@ -54,7 +54,7 @@ it('invita por correo y la persona activa su cuenta', function (string $role): v
     expect($this->school->status($id))->toBe('ACTIVE')->and($this->school->audit($id))->toBe(['person.created', 'person.activated']);
     // Un administrador además vincula su teléfono
     ($role === 'COORDINATOR' ? $this->school->code($response->json('data.setup.secret')) : $response)->assertOk()->assertJsonPath('data.role', $role);
-})->with(['STUDENT', 'TEACHER', 'COORDINATOR']);
+})->with(['STUDENT', 'TEACHER', 'COORDINATOR', 'PARENT']);
 
 it('a un alumno sin correo le da una clave temporal, y se le puede dar otra', function (): void {
     $this->school->asAdmin();
@@ -105,7 +105,7 @@ it('rechaza datos que no sirven', function (array $changes, string $field): void
     'fecha futura' => [['birth_date' => '2090-01-01'], 'birth_date'],
     'apoderado incompleto' => [['guardian_name' => 'Rosa'], 'guardian_document'],
     'rol inventado' => [['role' => 'SYSTEM'], 'role'],
-    'rol apoderado' => [['role' => 'PARENT'], 'role'],
+    'familia sin correo' => [['role' => 'PARENT', 'email' => null, 'code' => 'F-100'], 'email'],
 ]);
 
 it('no repite correo ni código dentro de la institución, y sí en otra', function (): void {

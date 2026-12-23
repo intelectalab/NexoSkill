@@ -7,7 +7,9 @@ namespace App\Modules\Identity;
 use App\Modules\Identity\Application\AccessMail;
 use App\Modules\Identity\Application\Contracts\AdministratorInviter;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Identity\Application\Families;
 use App\Modules\Identity\Application\InviteAdministrator;
 use App\Modules\Identity\Application\RequestPerson;
 use App\Modules\Identity\Http\Authenticate;
@@ -33,6 +35,7 @@ final class IdentityServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(AdministratorInviter::class, InviteAdministrator::class);
+        $this->app->bind(Guardianship::class, Families::class);
         $this->app->bind(StudentDirectory::class, StudentQueries::class);
         $this->app->bind(CurrentPerson::class, RequestPerson::class);
         $this->app->tag(AccessMail::class, OutboxHandler::TAG);
@@ -71,7 +74,7 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::post('password/link', [SessionController::class, 'checkLink']);
             Route::post('password', [SessionController::class, 'choosePassword']);
 
-            Route::middleware(Authenticate::class)->put('me/password', [SessionController::class, 'changePassword']);
+            Route::middleware(Authenticate::class.':STUDENT,TEACHER,COORDINATOR,PARENT')->put('me/password', [SessionController::class, 'changePassword']);
 
             Route::middleware(Authenticate::class.':TEACHER,COORDINATOR')->prefix('classrooms')->group(function (): void {
                 Route::get('/', [ClassroomController::class, 'index']);
@@ -95,6 +98,9 @@ final class IdentityServiceProvider extends ServiceProvider
                     Route::post('reactivate', [PeopleController::class, 'reactivate']);
                     Route::post('access', [PeopleController::class, 'renewAccess']);
                     Route::delete('phone', [PeopleController::class, 'forgetPhone']);
+                    Route::post('children', [PeopleController::class, 'addChild']);
+                    Route::post('children/{student}/confirm', [PeopleController::class, 'confirmChild'])->whereUuid('student');
+                    Route::delete('children/{student}', [PeopleController::class, 'removeChild'])->whereUuid('student');
                     Route::put('authorization', [PeopleController::class, 'authorizeMinor']);
                     Route::delete('authorization', [PeopleController::class, 'withdrawAuthorization']);
                 });
