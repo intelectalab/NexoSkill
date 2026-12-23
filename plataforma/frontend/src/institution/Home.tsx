@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 
 import { Calendar } from '../agenda/Calendar';
+import { Campuses } from '../agenda/Campuses';
+import { MyTimetable, Timetables } from '../agenda/Timetable';
 import { MyCertificates } from '../certificates/MyCertificates';
 import { CourseEditor } from '../courses/CourseEditor';
 import { CourseList } from '../courses/CourseList';
@@ -60,12 +62,15 @@ export function Home({
   const signOut = () => void api.signOut().then(onLeave, onLeave);
 
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
-  // Lo que no cabe en un menú se abre desde el inicio: «Anuncios», y para el administrador «Calendario» y «Mensajes».
+  // Lo que no cabe en un menú se abre desde el inicio: «Anuncios», y para el administrador
+  // «Calendario», «Mensajes», «Horarios» y «Sedes».
   const inside =
     path === '/anuncios' ||
     (me.role === 'COORDINATOR' && /^\/mensajes(\/|$)/.test(path)) ||
     (me.role === 'PARENT' && path === '/agenda') ||
     (path === '/calendario' && me.role !== 'PARENT') ||
+    path === '/horario' ||
+    (path === '/sedes' && me.role === 'COORDINATOR') ||
     path.startsWith('/banco/nueva/') ||
     (path.startsWith(`${item.path}/`) &&
       [
@@ -95,6 +100,9 @@ export function Home({
           courseId={courseId}
         />
       );
+    if (path === '/horario')
+      return me.role === 'COORDINATOR' ? <Timetables /> : <MyTimetable role={me.role} />;
+    if (path === '/sedes' && me.role === 'COORDINATOR') return <Campuses />;
     if (path === '/calendario') return <Calendar role={me.role} />;
     if (item.path === '/certificados') return <MyCertificates />;
     if (item.path === '/avance') return <FollowUp title={reportTexts.followUp.title} />;

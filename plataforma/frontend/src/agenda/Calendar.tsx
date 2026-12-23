@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
+import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
@@ -16,6 +17,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { agenda, type Entry, type EventAudience } from './api';
 import { byDay, dayKey, weeksOf } from './days';
 import { EntryRow } from './EntryRow';
+import { texts as weekTexts } from './scheduleTexts';
 import { texts } from './texts';
 
 const t = texts.calendar;
@@ -59,7 +61,12 @@ export function Calendar({ role }: { role: Role }) {
   return (
     <section className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <div className="grid gap-1">
+          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <Link to="/horario" className="text-brand-ink justify-self-start font-semibold">
+            {role === 'COORDINATOR' ? weekTexts.links : weekTexts.link}
+          </Link>
+        </div>
         <Button onClick={() => setEditing('new')}>
           <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.add}
         </Button>

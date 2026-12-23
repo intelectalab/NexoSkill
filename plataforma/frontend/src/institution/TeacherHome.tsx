@@ -1,6 +1,7 @@
 import { ClipboardCheck, Users } from 'lucide-react';
 
 import { ComingUp } from '../agenda/Soon';
+import { TodayBlocks } from '../agenda/Timetable';
 import { grading } from '../grades/api';
 import { Classrooms } from '../kids/Classrooms';
 import { LatestAnnouncements } from '../notices/Announcements';
@@ -40,6 +41,7 @@ export function TeacherHome({ name, about }: { name: string; about: string }) {
         />
       </Tiles>
       <Classrooms />
+      <TodayBlocks />
       <div className="grid gap-10 lg:grid-cols-2">
         <ComingUp />
         <LatestAnnouncements />

@@ -1,6 +1,7 @@
 import { ArrowRight, Flame, Target } from 'lucide-react';
 
 import { ComingUp } from '../agenda/Soon';
+import { TodayBlocks } from '../agenda/Timetable';
 import { learn } from '../courses/api';
 import { Cover } from '../courses/Cover';
 import { LatestAnnouncements } from '../notices/Announcements';
@@ -73,6 +74,7 @@ export function StudentHome({ name, about }: { name: string; about: string }) {
           </Link>
         )}
       </section>
+      <TodayBlocks />
       <div className="grid gap-10 lg:grid-cols-2">
         <ComingUp />
         <LatestAnnouncements />

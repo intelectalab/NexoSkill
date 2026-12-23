@@ -182,6 +182,11 @@ Quedan fuera: cargar familias desde una lista, y usar el mismo correo para ser d
 
 Quedan fuera: el límite de tiempo de juego en casa y asignar juegos distintos a cada niño.
 
+### S25 · Horarios y sedes
+**Hecho el 23/12/2026.** El administrador arma la semana de cada docente y el docente puede cambiar la suya. Un bloque es de un curso o de otra cosa, como una reunión, y puede llevar sede y aula. No se guarda si el docente ya está ocupado a esa hora o si el aula la usa otro. Los alumnos y sus familias ven el horario de sus cursos, y todos ven en el inicio lo que toca hoy. Las sedes tienen dirección, responsable y cuántas personas entran; una cerrada no se elige para horarios nuevos.
+
+Quedan fuera: horarios que cambian de una semana a otra y separar alumnos o cursos por sede.
+
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.
 - **Cuentas y dominio:** servidor, dominio con acceso a su DNS y correo saliente.

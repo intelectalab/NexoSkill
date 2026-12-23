@@ -1,6 +1,8 @@
 import {
   CalendarDays,
+  Clock,
   GraduationCap,
+  MapPin,
   Megaphone,
   MessageCircle,
   Palette,
@@ -84,6 +86,8 @@ export function AdminHome() {
             detail={t.calendarDetail}
             path="/calendario"
           />
+          <Tile icon={Clock} title={t.timetable} detail={t.timetableDetail} path="/horario" />
+          <Tile icon={MapPin} title={t.campuses} detail={t.campusesDetail} path="/sedes" />
           <Tile
             icon={Palette}
             title={t.appearance}

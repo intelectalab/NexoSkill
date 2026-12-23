@@ -47,10 +47,10 @@ final readonly class CourseLookup implements CourseDirectory
         )->pluck('question_id')->all());
     }
 
-    public function taught(): array
+    public function taught(?string $teacherId = null): array
     {
         /** @var array<string, string> */
-        return DB::table('course_teachers as t')->join('courses as c', 'c.id', '=', 't.course_id')->where('t.user_id', $this->access->person()->id())
+        return DB::table('course_teachers as t')->join('courses as c', 'c.id', '=', 't.course_id')->where('t.user_id', $teacherId ?? $this->access->person()->id())
             ->orderBy('c.title')->pluck('c.title', 'c.id')->all();
     }
 

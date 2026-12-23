@@ -30,11 +30,11 @@ interface CourseDirectory
     public function quizQuestions(): array;
 
     /**
-     * Los cursos que dicta quien hace la petición.
+     * Los cursos que dicta una persona. Sin decir quién, quien hace la petición.
      *
      * @return array<string, string> título por curso
      */
-    public function taught(): array;
+    public function taught(?string $teacherId = null): array;
 
     /**
      * Los cursos publicados en los que está ese alumno.

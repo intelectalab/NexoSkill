@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Family\Http;
 
 use App\Modules\Agenda\Application\Contracts\StudentAttendance;
+use App\Modules\Agenda\Application\Contracts\WeeklySchedule;
 use App\Modules\Family\Application\ChildOverview;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\Guardianship;
@@ -37,6 +38,11 @@ final readonly class FamilyController
         $this->absences->excuse($this->person->id(), $this->family->child($student)['id'], $sheet, trim($request->string('reason')->value()));
 
         return $this->attendance($student);
+    }
+
+    public function schedule(string $student, WeeklySchedule $schedule): JsonResponse
+    {
+        return new JsonResponse(['data' => $schedule->ofStudent($this->family->child($student)['id'])]);
     }
 
     public function course(string $student, string $course): JsonResponse

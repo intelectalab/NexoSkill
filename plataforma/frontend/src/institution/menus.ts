@@ -6,6 +6,7 @@ import {
   CalendarCheck,
   ClipboardCheck,
   ClipboardList,
+  Clock,
   GraduationCap,
   Home,
   Library,
@@ -182,6 +183,12 @@ export const menus: Record<Role, MenuItem[]> = {
       about: 'Sus notas y lo que terminó de cada curso.',
     },
     { path: '/asistencia', label: 'Asistencia', icon: CalendarCheck, about: 'Día por día.' },
+    {
+      path: '/horario',
+      label: 'Horario',
+      icon: Clock,
+      about: 'Sus clases de la semana.',
+    },
     { path: '/tareas', label: 'Tareas', icon: ClipboardList, about: 'Lo que tiene por entregar.' },
     {
       path: '/mensajes',

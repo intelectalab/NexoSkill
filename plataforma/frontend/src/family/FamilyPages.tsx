@@ -1,7 +1,10 @@
 import { ArrowLeft, Check, ChevronRight, Circle } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
+import { timetable } from '../agenda/schedule';
+import { texts as weekTexts } from '../agenda/scheduleTexts';
 import { texts as agendaTexts } from '../agenda/texts';
+import { ReadOnly, TodayBlocks } from '../agenda/Timetable';
 import { icons } from '../courses/icons';
 import { texts as courseTexts } from '../courses/texts';
 import { plainDay } from '../dates';
@@ -140,9 +143,22 @@ function Screen({
 }) {
   const who = `${child.first_name} ${child.last_name}`;
   if (page === '/asistencia') return <AttendancePage id={child.id} who={who} />;
+  if (page === '/horario') return <TimetablePage id={child.id} who={who} />;
   if (page === '/avances' && courseId)
     return <CoursePage key={courseId} id={child.id} who={who} courseId={courseId} />;
   return <WithOverview name={name} child={child} who={who} page={page} />;
+}
+
+function TimetablePage({ id, who }: { id: string; who: string }) {
+  const [blocks, error] = useLoad((signal) => timetable.ofChild(id, signal), id);
+  return (
+    <section className="grid gap-6">
+      <Title who={who}>{weekTexts.child}</Title>
+      <Loaded value={blocks} error={error}>
+        {(all) => <ReadOnly blocks={all} />}
+      </Loaded>
+    </section>
+  );
 }
 
 function Title({ who, children }: { who: string; children: string }) {
@@ -259,6 +275,7 @@ function Summary({ overview: o }: { overview: Overview }) {
           detail={t.progressDetail(o.courses.length)}
         />
       </ul>
+      <TodayBlocks student={o.id} />
       {o.kinder && (
         <section className="grid gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
