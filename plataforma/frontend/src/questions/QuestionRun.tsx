@@ -2,6 +2,7 @@ import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 
 import { ChildContext } from '../theme/child';
 import { Button } from '../ui/Button';
+import { Tick } from '../ui/Pen';
 import type { ActivityQuestion, Played, Result } from './api';
 import { Player } from './Player';
 import { type Stage, StageContext } from './stage';
@@ -75,6 +76,7 @@ export function QuestionRun({
           {questions.map((q, i) => {
             const state = q.result?.state ?? 'NONE';
             const status = child && state === 'WRONG' ? 'PARTIAL' : state;
+            const marked = !child && (state === 'CORRECT' || state === 'WRONG');
             return (
               <li key={q.id}>
                 <button
@@ -82,9 +84,14 @@ export function QuestionRun({
                   aria-current={i === at ? 'step' : undefined}
                   aria-label={`${t.question(i + 1, total)}, ${t.states[status]}`}
                   onClick={() => setAt(i)}
-                  className={`aria-[current=step]:outline-brand-ink grid size-11 place-items-center rounded-full border-2 font-bold tabular-nums aria-[current=step]:outline-3 aria-[current=step]:outline-offset-2 ${dots[status]}`}
+                  className={`aria-[current=step]:outline-brand-ink relative grid size-11 place-items-center border-2 font-bold tabular-nums aria-[current=step]:outline-3 aria-[current=step]:outline-offset-2 ${child ? 'rounded-full' : 'rounded-lg'} ${dots[marked ? 'NONE' : status]}`}
                 >
                   {i + 1}
+                  {marked && (
+                    <span className="absolute -top-2 -right-1.5">
+                      <Tick wrong={state === 'WRONG'} className="size-5" />
+                    </span>
+                  )}
                 </button>
               </li>
             );

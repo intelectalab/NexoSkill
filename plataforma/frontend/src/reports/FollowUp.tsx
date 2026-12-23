@@ -27,15 +27,15 @@ function Counters({
 }) {
   const labels = t.filters(data.limits.days, data.limits.progress);
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <ul className="border-line grid grid-cols-2 border-y sm:grid-cols-5">
       {(Object.keys(labels) as Filter[]).map((key) => (
         <li key={key} className="last:col-span-2 sm:last:col-span-1">
           <button
             type="button"
             aria-pressed={filter === key}
             onClick={() => onFilter(key)}
-            className={`bg-surface grid h-full w-full content-start gap-1 rounded-2xl border-2 p-4 text-left ${
-              filter === key ? 'border-brand-ink' : 'border-line hover:border-brand-ink'
+            className={`hover:bg-soft grid h-full w-full content-start gap-1 border-b-4 px-3 py-4 text-left ${
+              filter === key ? 'border-brand-ink bg-surface' : 'border-transparent'
             }`}
           >
             <span className="text-3xl leading-none font-bold tabular-nums">{data.counts[key]}</span>{' '}

@@ -22,7 +22,7 @@
   /* Los títulos, más angostos y gruesos: caben en una línea aunque el nombre sea largo */
   --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
   /* La letra que se enseña a escribir en el Perú: solo para lo que anota el lapicero */
-  --font-pen: 'Playwrite PE Variable', cursive;
+  --font-pen: 'Playwrite PE Variable', 'Sofia Sans Variable', sans-serif;
   /* En las láminas, igual en todos los niveles: así nada se mueve de su sitio */
   --font-board: 'Baloo 2 Variable', system-ui, sans-serif;
 

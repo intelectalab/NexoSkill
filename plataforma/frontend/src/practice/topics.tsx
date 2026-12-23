@@ -58,8 +58,8 @@ export function UnitBox({
 }) {
   const done = unit.topics.filter((t) => t.state === 'MASTERED').length;
   return (
-    <details open={open} className="border-line bg-surface rounded-2xl border">
-      <summary className="hover:bg-soft min-h-14 cursor-pointer rounded-2xl px-5 py-4">
+    <details open={open} className="border-line border-t last:border-b">
+      <summary className="hover:bg-soft min-h-14 cursor-pointer px-2 py-4">
         <span className="text-lg font-bold break-words">{unit.title}</span>{' '}
         <span className="text-muted tabular-nums">
           · {texts.mastered(done, unit.topics.length)}

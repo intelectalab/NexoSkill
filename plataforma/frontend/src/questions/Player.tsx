@@ -8,6 +8,7 @@ import { texts as kidsTexts } from '../kids/texts';
 import { ChildContext } from '../theme/child';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
+import { Tick } from '../ui/Pen';
 import { plain } from '../ui/plain';
 import { RichText } from '../ui/RichText';
 import type { Board, Played, Prompt, Result, Review } from './api';
@@ -238,12 +239,22 @@ export function Closed({
     ink,
   } = looks[child && result.state === 'WRONG' ? 'PARTIAL' : result.state];
   const sent = result.state === 'SENT';
+  // El lapicero marca lo que ya se corrigió; a un niño no se le tacha nada
+  const marked = !child && !sent;
   const hasModel =
     view.Solution !== undefined && (!sent || Boolean((result.solution as { text?: string }).text));
   return (
-    <div className={`grid gap-3 rounded-2xl p-5 ${box}`}>
-      <p className={`flex items-center gap-2 text-xl font-bold ${ink}`}>
-        <Icon aria-hidden="true" className="size-7 shrink-0" />
+    <div
+      className={`grid gap-3 ${marked ? 'border-line border-t pt-4' : `rounded-2xl p-5 ${box}`}`}
+    >
+      <p
+        className={`flex items-center gap-3 text-xl ${marked ? 'font-pen text-pen leading-loose' : `font-bold ${ink}`}`}
+      >
+        {!marked ? (
+          <Icon aria-hidden="true" className="size-7 shrink-0" />
+        ) : (
+          result.state !== 'PARTIAL' && <Tick wrong={result.state === 'WRONG'} />
+        )}
         {(child ? kidsTexts.answers : t.states)[result.state]}
         {!child && result.state === 'PARTIAL' && ` · ${t.partial(percent(result.fraction ?? 0))}`}
       </p>

@@ -219,7 +219,7 @@ export function Home({
         return <Appearance institution={institution} onSaved={onLook} />;
     }
     return me.role === 'TEACHER' ? (
-      <TeacherHome name={me.first_name} about={item.about} />
+      <TeacherHome name={me.first_name} />
     ) : (
       <StudentHome
         name={me.first_name}

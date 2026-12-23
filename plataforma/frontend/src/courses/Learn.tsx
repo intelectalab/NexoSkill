@@ -19,7 +19,7 @@ import { RichText } from '../ui/RichText';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { learn, type LearnCourse, type OpenItem } from './api';
-import { Cover } from './Cover';
+import { CourseRow } from './CourseRow';
 import { icons } from './icons';
 import { countOf, placeOf, resumeAt, started } from './steps';
 import { StepNav, StepsBar } from './StepNav';
@@ -39,7 +39,7 @@ function Progress({ value }: { value: number }) {
     <div className="grid gap-1">
       <span className="text-muted text-[15px] tabular-nums">{t.progress(value)}</span>
       <span
-        className="bg-soft block h-2.5 overflow-hidden rounded-full"
+        className="bg-line block h-1.5 overflow-hidden"
         role="progressbar"
         aria-valuenow={value}
         aria-valuemin={0}
@@ -64,20 +64,19 @@ export function MyCourses() {
       ) : list.length === 0 ? (
         <p className="text-muted text-lg">{t.empty}</p>
       ) : (
-        <ul className="higher:gap-2 higher:sm:grid-cols-1 grid gap-4 sm:grid-cols-2">
+        <ul className="divide-line border-line divide-y border-y">
           {list.map((c) => (
-            <li key={c.id}>
-              <a
-                href={hrefOf(`/cursos/${c.id}`)}
-                onClick={go(`/cursos/${c.id}`)}
-                className="border-line bg-surface hover:border-brand-ink grid h-full content-start gap-3 rounded-2xl border-2 p-5 no-underline"
-              >
-                <Cover id={c.id} title={c.title} cover={c.cover} />
-                {c.summary && <span className="text-muted">{c.summary}</span>}
-                <Progress value={c.progress} />
-                {c.on_hold && <span className="text-warn font-semibold">{t.onHoldShort}</span>}
-              </a>
-            </li>
+            <CourseRow
+              key={c.id}
+              course={c}
+              end={
+                <span className="sm:w-44">
+                  <Progress value={c.progress} />
+                </span>
+              }
+            >
+              {c.on_hold && <span className="text-warn font-semibold">{t.onHoldShort}</span>}
+            </CourseRow>
           ))}
         </ul>
       )}
@@ -96,7 +95,7 @@ export function CourseView({ id }: { id: string }) {
   const resume = resumeAt(shown);
 
   return (
-    <section className="grid gap-6">
+    <section className="grid gap-8">
       <a
         href={hrefOf('/cursos')}
         onClick={go('/cursos')}
@@ -132,16 +131,19 @@ export function CourseView({ id }: { id: string }) {
       </header>
       <MyAttendance courseId={id} />
       {shown.sections.map((section) => (
-        <section key={section.id} className="grid gap-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <section
+          key={section.id}
+          className="border-line grid gap-x-10 gap-y-3 border-t pt-5 lg:grid-cols-[14rem_1fr]"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 lg:grid lg:content-start">
             <h2 className="text-2xl font-bold break-words">{section.title}</h2>
             <SectionCount section={section} />
           </div>
-          <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+          <ul className="divide-line min-w-0 divide-y">
             {section.items.map((item) => {
               if (item.type === 'LABEL') {
                 return item.text === null ? null : (
-                  <li key={item.id} className="px-5 py-4">
+                  <li key={item.id} className="px-3 py-4">
                     <RichText text={item.text} />
                   </li>
                 );
@@ -171,15 +173,16 @@ export function CourseView({ id }: { id: string }) {
                   )}
                 </>
               );
+              const here = item.id === resume?.id;
               return (
-                <li key={item.id}>
+                <li key={item.id} aria-current={here ? 'step' : undefined}>
                   {item.lock ? (
-                    <div className="flex items-center gap-4 px-5 py-4">{body}</div>
+                    <div className="flex min-h-16 items-center gap-4 px-3 py-3">{body}</div>
                   ) : (
                     <a
                       href={hrefOf(`/cursos/${id}/${item.id}`)}
                       onClick={go(`/cursos/${id}/${item.id}`)}
-                      className="hover:bg-soft flex min-h-16 items-center gap-4 px-5 py-4 no-underline"
+                      className={`hover:bg-soft flex min-h-16 items-center gap-4 px-3 py-3 no-underline ${here ? 'bg-surface border-brand-ink border-l-6' : ''}`}
                     >
                       {body}
                     </a>

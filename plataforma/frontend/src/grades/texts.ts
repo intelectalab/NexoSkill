@@ -267,6 +267,7 @@ export const texts = {
     changed: 'cambiada a mano',
     REPLACED: 'reemplazada',
     DROPPED: 'no cuenta',
+    low: 'desaprobado',
     cell: (student: string, item: string, grade: string) => `${student}, ${item}: ${grade}`,
     change: 'Cambiar nota',
     grade: 'Nota nueva',

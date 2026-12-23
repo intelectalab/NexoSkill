@@ -8,6 +8,7 @@ import { size } from '../courses/texts';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { PenScore, TeacherNote } from '../ui/Pen';
 import { RichText } from '../ui/RichText';
 import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
@@ -108,16 +109,16 @@ export function Task({ courseId, itemId }: { courseId: string; itemId: string })
           {work.grade !== null && (
             <div>
               <p className="font-semibold">{t.grade}</p>
-              <p className="text-4xl font-bold tabular-nums">{work.grade}</p>
+              <PenScore>{work.grade}</PenScore>
               {work.without_penalty && (
                 <p className="text-muted">{t.without(work.without_penalty)}</p>
               )}
             </div>
           )}
           {work.feedback && (
-            <div className="bg-soft rounded-xl p-4">
+            <div>
               <p className="font-semibold">{t.feedback}</p>
-              <p className="break-words whitespace-pre-wrap">{work.feedback}</p>
+              <TeacherNote text={work.feedback} />
             </div>
           )}
           {work.status === 'GRADED' && shown.criteria.length > 0 && (

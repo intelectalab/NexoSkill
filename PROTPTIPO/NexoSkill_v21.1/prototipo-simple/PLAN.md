@@ -276,7 +276,13 @@ Quedan fuera: planes por mes con cupos, el primer nivel gratis, crear la cuenta 
 - **Inicio del alumno:** la fecha, su horario junto a lo que sigue, sus cursos como cuadernos en una repisa y lo que tiene fecha. Si está en clase, le ofrece seguir ese curso. Respeta el orden que puso la institución.
 - **En todas las pantallas:** letra nueva, menú sin íconos y, en colegio, esquinas casi rectas.
 
-Falta pasar el mismo criterio a cursos, práctica y las pantallas del docente.
+**Segunda parte hecha el mismo día:** cursos, práctica y docente.
+- **Cursos:** la lista es de renglones con su cuaderno. Dentro del curso, las secciones van a un lado y lo que sigue queda señalado.
+- **Al responder:** el lapicero rojo pone el visto o la equis en la pregunta y en su número, y escribe el resultado, la nota y el comentario del docente. A los niños de kinder no se les tacha nada.
+- **Notas:** el promedio que no aprueba va encerrado, para el alumno y en el registro del docente. En el registro, también cada nota.
+- **Docente:** su inicio muestra el horario junto a las entregas que esperan nota. Al calificar, el trabajo queda a un lado y la nota al otro.
+
+Falta revisar con el mismo criterio el armado de cursos, el banco de preguntas y las pantallas del administrador.
 
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.

@@ -108,7 +108,15 @@ export function Today({
   );
 }
 
-function Hours({ blocks, courses, now }: { blocks: Block[]; courses: HomeCourse[]; now: Date }) {
+export function Hours({
+  blocks,
+  courses,
+  now,
+}: {
+  blocks: Block[];
+  courses: HomeCourse[];
+  now: Date;
+}) {
   const list = useRef<HTMLOListElement>(null);
   // En el teléfono las horas van en fila: que se vea la de ahora
   useLayoutEffect(() => {

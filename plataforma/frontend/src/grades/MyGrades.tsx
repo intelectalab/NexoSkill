@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
+import { Ring } from '../ui/Pen';
 import { useLoad } from '../ui/useLoad';
 import { mine, type MyGrades } from './api';
 import { texts } from './texts';
@@ -18,12 +19,12 @@ export function MyGradesList() {
       {list === null && !error && <p role="status">{texts.loading}</p>}
       {list?.length === 0 && <p className="text-muted text-lg">{t.empty}</p>}
       {list !== null && list.length > 0 && (
-        <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+        <ul className="border-line divide-line divide-y border-y">
           {list.map((c) => (
             <li key={c.id}>
               <Link
                 to={`/notas/${c.id}`}
-                className="hover:bg-soft flex min-h-20 items-center gap-4 px-5 py-4 no-underline"
+                className="hover:bg-soft flex min-h-16 items-center gap-5 px-2 py-3 no-underline"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-xl font-bold break-words">{c.title}</span>
@@ -32,7 +33,9 @@ export function MyGradesList() {
                   </span>
                 </span>
                 {c.final && (
-                  <span className="shrink-0 text-xl font-bold tabular-nums">{c.final.shown}</span>
+                  <span className="shrink-0 text-xl font-bold tabular-nums">
+                    {c.final.passes ? c.final.shown : <Ring>{c.final.shown}</Ring>}
+                  </span>
                 )}
                 <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
               </Link>
@@ -77,25 +80,31 @@ export function CourseMarks({ shown, theirs = false }: { shown: MyGrades; theirs
         <p className="text-muted text-lg">{v.none}</p>
       ) : (
         <>
-          <section className="border-line bg-surface grid gap-2 rounded-2xl border p-5 sm:p-8">
+          <section className="grid gap-2">
             <h2 className="font-semibold">{shown.zero ? v.averageZero : v.average}</h2>
-            <p className="text-4xl font-bold tabular-nums">{shown.final?.shown ?? v.noFinal}</p>
+            <p className="font-display py-1 text-5xl leading-none font-bold tabular-nums">
+              {shown.final && !shown.final.passes ? (
+                <span className="mx-[0.6em] my-[0.35em] inline-block">
+                  <Ring>{shown.final.shown}</Ring>
+                </span>
+              ) : (
+                (shown.final?.shown ?? v.noFinal)
+              )}
+            </p>
             {shown.final && (
-              <p className={`font-semibold ${shown.final.passes ? 'text-ok' : 'text-bad'}`}>
-                {shown.final.passes ? v.passing : v.failing}
-              </p>
+              <p className="font-semibold">{shown.final.passes ? v.passing : v.failing}</p>
             )}
             <p className="text-muted">{v.pass(shown.pass)}</p>
             {needed.state === 'NEEDS' && needed.grade && <p>{v.needs(needed.grade)}</p>}
             {needed.state === 'SURE' && <p>{v.sure}</p>}
             {needed.state === 'IMPOSSIBLE' && <p>{v.impossible}</p>}
           </section>
-          <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+          <ul className="border-line divide-line divide-y border-y">
             {shown.items.map((item) => (
               <li key={item.id}>
                 <Row
                   to={theirs ? null : `/cursos/${shown.id}/${item.id}`}
-                  className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-4 no-underline"
+                  className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 py-3 no-underline"
                 >
                   <span className="min-w-0 flex-1 basis-52">
                     <span className="block font-semibold break-words">{item.title}</span>

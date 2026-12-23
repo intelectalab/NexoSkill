@@ -1,5 +1,6 @@
 import { CircleCheck, CircleDashed } from 'lucide-react';
 
+import { PenScore, TeacherNote } from '../ui/Pen';
 import type { Review } from '../questions/api';
 import { texts } from './texts';
 
@@ -8,10 +9,10 @@ const t = texts.review;
 /** La calificación de una respuesta abierta, con su comentario. */
 export function ReviewNote({ review }: { review: Review }) {
   return (
-    <section className="border-brand-ink grid gap-3 rounded-2xl border-2 p-5">
+    <section className="border-line grid gap-3 border-t pt-4">
       <p className="font-semibold">{t.title}</p>
-      <p className="text-2xl font-bold tabular-nums">{t.points(review.points, review.max)}</p>
-      {review.comment && <p className="whitespace-pre-wrap break-words">{review.comment}</p>}
+      <PenScore>{t.points(review.points, review.max)}</PenScore>
+      {review.comment && <TeacherNote text={review.comment} />}
       <ul className="grid gap-1">
         {review.criteria.map((c) => (
           <Met key={c.id} met={c.met} text={c.text} />

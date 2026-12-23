@@ -37,11 +37,13 @@ export function MyPath() {
       {current && (
         <section
           aria-label={t.here}
-          className="border-brand-ink bg-surface flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 p-5 sm:p-6"
+          className="border-line bg-surface flex flex-wrap items-center justify-between gap-6 rounded-2xl border p-6 sm:p-8"
         >
           <div>
-            <p className="text-brand-ink font-semibold">{t.here}</p>
-            <p className="text-2xl font-bold break-words">{current.title}</p>
+            <p>{t.here}</p>
+            <p className="font-display text-4xl leading-tight font-bold break-words">
+              {current.title}
+            </p>
             <p className="text-muted">{current.unit}</p>
           </div>
           <Button disabled={busy} onClick={() => start(current.id, current.next)}>
@@ -59,7 +61,7 @@ export function MyPath() {
               unit={unit}
               open={mine.length <= FEW || unit.topics.some((topic) => topic.id === current?.id)}
             >
-              <ol className="grid gap-6 p-5 pt-2 md:grid-cols-3 md:gap-8">
+              <ol className="grid gap-6 px-2 pt-2 pb-6 md:grid-cols-3 md:gap-8">
                 {unit.topics.map((topic, i) => (
                   <Step
                     key={topic.id}

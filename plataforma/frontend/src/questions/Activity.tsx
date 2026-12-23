@@ -1,4 +1,3 @@
-import { PartyPopper } from 'lucide-react';
 import { useState } from 'react';
 
 import { scanned } from '../files';
@@ -7,6 +6,7 @@ import { useSay } from '../kids/say';
 import { texts as kidsTexts } from '../kids/texts';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
+import { PenScore } from '../ui/Pen';
 import { useSubmit } from '../ui/useSubmit';
 import { activity, type ActivityQuestion, type ActivityState } from './api';
 import { QuestionRun } from './QuestionRun';
@@ -137,12 +137,11 @@ function Done({
   if (onBack) return <Won state={state} again={again} onBack={onBack} />;
   return (
     <>
-      <PartyPopper aria-hidden="true" className="text-brand-ink size-10" />
       <h2 className="text-3xl font-bold">{t.done}</h2>
       {state.percent === null ? (
         <p className="text-lg">{t.pending}</p>
       ) : (
-        <p className="text-ok text-4xl font-bold tabular-nums">{t.percent(state.percent)}</p>
+        <PenScore>{t.percent(state.percent)}</PenScore>
       )}
       <p className="text-muted">{t.attempt(state.attempt)}</p>
       {again.message && <Notice>{again.message}</Notice>}

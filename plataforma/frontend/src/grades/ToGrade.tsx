@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, ClipboardList, ListChecks, Volume2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { when } from '../dates';
@@ -11,13 +11,15 @@ import { Field } from '../ui/Field';
 import { Formula } from '../ui/Formula';
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
+import { PenScore, TeacherNote } from '../ui/Pen';
 import { RichText } from '../ui/RichText';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type AnswerReview, grading, type Pending, type Work } from './api';
+import { type AnswerReview, grading, type Work } from './api';
 import { GradeInput } from './GradeInput';
+import { nameOf, pathOf } from './pending';
 import { Met } from './ReviewNote';
 import { FileLine } from './Task';
 import { texts } from './texts';
@@ -25,10 +27,6 @@ import { texts } from './texts';
 const q = texts.queue;
 const t = texts.work;
 const card = 'border-line bg-surface grid gap-5 rounded-2xl border p-5 sm:p-8';
-const nameOf = (p: { first_name: string; last_name: string } | null) =>
-  p === null ? '' : `${p.first_name} ${p.last_name}`;
-const pathOf = (p: Pending) =>
-  `/por-calificar/${p.kind === 'TASK' ? 'tarea' : 'respuestas'}/${p.id}`;
 
 /** Sigue con lo próximo que espera; si no queda nada, vuelve a la lista. */
 const goOn = async (done: string) => {
@@ -64,20 +62,19 @@ export function ToGrade() {
               />
             )}
           </div>
-          <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+          <ul className="border-line divide-line divide-y border-y">
             {shown.map((p) => {
-              const Icon = p.kind === 'TASK' ? ClipboardList : ListChecks;
               return (
                 <li key={p.id}>
                   <Link
                     to={pathOf(p)}
-                    className="hover:bg-soft flex min-h-16 items-center gap-4 px-5 py-4 no-underline"
+                    className="hover:bg-soft flex min-h-16 items-center gap-4 px-2 py-3 no-underline"
                   >
-                    <Icon aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold break-words">
-                        {nameOf(p.student)} · {p.title}
+                      <span className="block text-lg leading-snug font-bold break-words">
+                        {nameOf(p.student)}
                       </span>
+                      <span className="block break-words">{p.title}</span>
                       <span className="text-muted block text-[15px]">
                         {p.course.title} · {when(p.at)}
                         {p.answers !== null && ` · ${q.answers(p.answers)}`}
@@ -123,54 +120,60 @@ export function TaskWork({ id }: { id: string }) {
               <p className="text-lg">{work.title}</p>
               <p className="text-muted">{t.handed(when(work.submitted_at))}</p>
             </header>,
-            <details key="i" className="border-line rounded-2xl border p-5">
+            <details key="i" className="border-line border-y py-3">
               <summary className="min-h-11 cursor-pointer font-semibold">{t.instructions}</summary>
               <RichText text={work.instructions} />
             </details>,
-            <section key="w" className={card}>
-              {work.text ? (
-                <p className="text-lg break-words whitespace-pre-wrap">{work.text}</p>
-              ) : (
-                work.files.length === 0 && <p className="text-muted">{t.empty}</p>
-              )}
-              {work.files.length > 0 && (
-                <ul className="grid gap-3">
-                  {work.files.map((f) => (
-                    <FileLine key={f.id} file={f} />
-                  ))}
-                </ul>
-              )}
-              {work.files
-                .filter((f) => f.mime.startsWith('image/') && f.url)
-                .map((f) => (
-                  <img
-                    key={f.id}
-                    src={f.url}
-                    alt={f.name}
-                    className="border-line w-full rounded-xl border"
-                  />
-                ))}
-            </section>,
-            work.status === 'SUBMITTED' ? (
-              <GradeForm key="g" work={work} onReturned={setWork} />
-            ) : (
-              <section key="d" className={card}>
-                <p className="text-2xl font-bold">
-                  {work.status === 'GRADED' ? t.graded(work.final ?? '') : t.returned}
-                </p>
-                {work.feedback && <p className="whitespace-pre-wrap">{work.feedback}</p>}
-                {work.status === 'GRADED' && (
-                  <>
-                    <ul className="grid gap-1">
-                      {work.criteria.map((c, i) => (
-                        <Met key={c} text={c} met={work.met.includes(i)} />
-                      ))}
-                    </ul>
-                    <p className="text-muted">{t.changeIn}</p>
-                  </>
+            <div key="w" className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
+              <section className={card}>
+                {work.text ? (
+                  <p className="text-lg break-words whitespace-pre-wrap">{work.text}</p>
+                ) : (
+                  work.files.length === 0 && <p className="text-muted">{t.empty}</p>
                 )}
+                {work.files.length > 0 && (
+                  <ul className="grid gap-3">
+                    {work.files.map((f) => (
+                      <FileLine key={f.id} file={f} />
+                    ))}
+                  </ul>
+                )}
+                {work.files
+                  .filter((f) => f.mime.startsWith('image/') && f.url)
+                  .map((f) => (
+                    <img
+                      key={f.id}
+                      src={f.url}
+                      alt={f.name}
+                      className="border-line w-full rounded-xl border"
+                    />
+                  ))}
               </section>
-            ),
+              <div className="lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto">
+                {work.status === 'SUBMITTED' ? (
+                  <GradeForm work={work} onReturned={setWork} />
+                ) : (
+                  <section className={card}>
+                    {work.status === 'GRADED' ? (
+                      <PenScore>{t.graded(work.final ?? '')}</PenScore>
+                    ) : (
+                      <p className="text-xl font-bold">{t.returned}</p>
+                    )}
+                    {work.feedback && <TeacherNote text={work.feedback} />}
+                    {work.status === 'GRADED' && (
+                      <>
+                        <ul className="grid gap-1">
+                          {work.criteria.map((c, i) => (
+                            <Met key={c} text={c} met={work.met.includes(i)} />
+                          ))}
+                        </ul>
+                        <p className="text-muted">{t.changeIn}</p>
+                      </>
+                    )}
+                  </section>
+                )}
+              </div>
+            </div>,
           ]}
     </section>
   );
@@ -285,66 +288,70 @@ function AnswersForm({ review }: { review: AnswerReview }) {
         const row = rows[i];
         if (!row) return null;
         return (
-          <section key={a.id} className={card}>
-            <div className="text-lg">
-              <RichText text={a.prompt.stem} />
+          <section key={a.id} className={`${card} items-start lg:grid-cols-[3fr_2fr] lg:gap-8`}>
+            <div className="grid min-w-0 gap-5">
+              <div className="text-lg">
+                <RichText text={a.prompt.stem} />
+              </div>
+              <div className="bg-soft grid gap-2 rounded-xl p-4">
+                <p className="font-semibold">{t.answer}</p>
+                <Given response={a.response} />
+              </div>
+              {a.model && (
+                <details>
+                  <summary className="min-h-11 cursor-pointer font-semibold">{t.model}</summary>
+                  <RichText text={a.model} />
+                </details>
+              )}
             </div>
-            <div className="bg-soft grid gap-2 rounded-xl p-4">
-              <p className="font-semibold">{t.answer}</p>
-              <Given response={a.response} />
+            <div className="grid min-w-0 gap-5">
+              {a.criteria.length === 0 ? (
+                <CriteriaList criteria={[]} />
+              ) : (
+                <fieldset>
+                  <legend className="mb-2 font-semibold">{t.met}</legend>
+                  {a.criteria.map((c) => (
+                    <Check
+                      key={c.id}
+                      checked={row.met.includes(c.id)}
+                      onChange={(e) => {
+                        const met = e.target.checked
+                          ? [...row.met, c.id]
+                          : row.met.filter((x) => x !== c.id);
+                        // Propone la suma; el docente puede escribir otro puntaje
+                        const points = a.criteria
+                          .filter((x) => met.includes(x.id))
+                          .reduce((sum, x) => sum + x.points, 0);
+                        set(i, { met, points });
+                      }}
+                    >
+                      {t.criterion(c.text, c.points)}
+                    </Check>
+                  ))}
+                </fieldset>
+              )}
+              <Field
+                label={t.points(a.max)}
+                type="number"
+                min={0}
+                max={a.max}
+                step="any"
+                className="max-w-40 text-xl font-semibold tabular-nums"
+                value={row.points}
+                onChange={(e) =>
+                  set(i, { points: e.target.value === '' ? '' : Number(e.target.value) })
+                }
+                error={save.fields[`answers.${String(i)}.points`] ?? save.fields[`points.${a.id}`]}
+              />
+              <TextArea
+                label={t.feedback}
+                rows={3}
+                maxLength={2000}
+                value={row.comment}
+                onChange={(e) => set(i, { comment: e.target.value })}
+                error={save.fields[`answers.${String(i)}.comment`]}
+              />
             </div>
-            {a.model && (
-              <details>
-                <summary className="min-h-11 cursor-pointer font-semibold">{t.model}</summary>
-                <RichText text={a.model} />
-              </details>
-            )}
-            {a.criteria.length === 0 ? (
-              <CriteriaList criteria={[]} />
-            ) : (
-              <fieldset>
-                <legend className="mb-2 font-semibold">{t.met}</legend>
-                {a.criteria.map((c) => (
-                  <Check
-                    key={c.id}
-                    checked={row.met.includes(c.id)}
-                    onChange={(e) => {
-                      const met = e.target.checked
-                        ? [...row.met, c.id]
-                        : row.met.filter((x) => x !== c.id);
-                      // Propone la suma; el docente puede escribir otro puntaje
-                      const points = a.criteria
-                        .filter((x) => met.includes(x.id))
-                        .reduce((sum, x) => sum + x.points, 0);
-                      set(i, { met, points });
-                    }}
-                  >
-                    {t.criterion(c.text, c.points)}
-                  </Check>
-                ))}
-              </fieldset>
-            )}
-            <Field
-              label={t.points(a.max)}
-              type="number"
-              min={0}
-              max={a.max}
-              step="any"
-              className="max-w-40 text-xl font-semibold tabular-nums"
-              value={row.points}
-              onChange={(e) =>
-                set(i, { points: e.target.value === '' ? '' : Number(e.target.value) })
-              }
-              error={save.fields[`answers.${String(i)}.points`] ?? save.fields[`points.${a.id}`]}
-            />
-            <TextArea
-              label={t.feedback}
-              rows={3}
-              maxLength={2000}
-              value={row.comment}
-              onChange={(e) => set(i, { comment: e.target.value })}
-              error={save.fields[`answers.${String(i)}.comment`]}
-            />
           </section>
         );
       })}

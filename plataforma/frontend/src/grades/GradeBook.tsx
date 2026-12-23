@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { when } from '../dates';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { Ring } from '../ui/Pen';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Book, type Cell, grading } from './api';
@@ -79,7 +80,10 @@ export function GradeBook({ courseId }: { courseId: string }) {
                   {s.final === null ? (
                     '—'
                   ) : (
-                    <span className={s.final.passes ? 'text-ok' : 'text-bad'}>{s.final.shown}</span>
+                    <Mark low={!s.final.passes}>
+                      {s.final.shown}
+                      {!s.final.passes && <span className="sr-only">, {t.low}</span>}
+                    </Mark>
                   )}
                 </td>
                 {book.items.map((i) => {
@@ -87,6 +91,7 @@ export function GradeBook({ courseId }: { courseId: string }) {
                   if (!c) return <td key={i.id} />;
                   const shown = c.shown ?? t.states[c.state];
                   const note = s.notes[i.id];
+                  const low = c.shown !== null && !c.passes && !note;
                   return (
                     <td key={i.id} className="border-line border-b px-1 py-1">
                       <button
@@ -98,13 +103,15 @@ export function GradeBook({ courseId }: { courseId: string }) {
                         aria-label={t.cell(
                           `${s.first_name} ${s.last_name}`,
                           i.title,
-                          [shown, c.changed && t.changed, note && t[note]]
+                          [shown, low && t.low, c.changed && t.changed, note && t[note]]
                             .filter(Boolean)
                             .join(', '),
                         )}
                         className="hover:bg-soft min-h-11 w-full rounded-lg px-2 py-1 text-left tabular-nums"
                       >
-                        <span className={note ? 'text-muted line-through' : ''}>{shown}</span>
+                        <span className={note ? 'text-muted line-through' : ''}>
+                          <Mark low={low}>{shown}</Mark>
+                        </span>
                         {(c.changed || note) && (
                           <span className="text-muted block text-[15px]">
                             {note ? t[note] : t.changed}
@@ -136,6 +143,11 @@ export function GradeBook({ courseId }: { courseId: string }) {
       )}
     </div>
   );
+}
+
+/** La nota que no aprueba va encerrada, como en el registro de papel. */
+function Mark({ low, children }: { low: boolean; children: ReactNode }) {
+  return low ? <Ring>{children}</Ring> : children;
 }
 
 function ChangeGrade({

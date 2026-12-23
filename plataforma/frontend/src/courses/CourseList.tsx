@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
-import { hrefOf, navigate } from '../router';
+import { navigate } from '../router';
 import { useMay } from '../permissions';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
@@ -10,7 +10,7 @@ import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
 import { type CourseSummary, courses } from './api';
-import { Cover } from './Cover';
+import { CourseRow } from './CourseRow';
 import { texts } from './texts';
 
 const t = texts.list;
@@ -74,29 +74,26 @@ export function CourseList({ admin }: { admin: boolean }) {
           : list.length === 0 && (query ? t.noResults : admin ? t.empty : t.emptyTeacher)}
       </p>
       {list !== null && list.length > 0 && (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="divide-line border-line divide-y border-y">
           {list.map((course) => (
-            <li key={course.id}>
-              <a
-                href={hrefOf(`/cursos/${course.id}`)}
-                onClick={(event) => {
-                  event.preventDefault();
-                  navigate(`/cursos/${course.id}`);
-                }}
-                className="border-line bg-surface hover:border-brand-ink grid h-full content-start gap-2 rounded-2xl border-2 p-5 no-underline"
-              >
-                <Cover id={course.id} title={course.title} cover={course.cover} />
-                {course.summary && <span className="text-muted">{course.summary}</span>}
-                <span className="text-muted flex flex-wrap gap-x-3">
-                  <span>{t.students(course.students)}</span>
+            <CourseRow
+              key={course.id}
+              course={course}
+              end={
+                <span className="flex flex-wrap gap-x-4 sm:grid sm:justify-items-end">
+                  <span className="tabular-nums">{t.students(course.students)}</span>
                   <span
-                    className={course.published && !course.has_changes ? 'text-ok' : 'text-warn'}
+                    className={
+                      course.published && !course.has_changes
+                        ? 'text-muted'
+                        : 'text-warn font-semibold'
+                    }
                   >
                     {!course.published ? t.draft : course.has_changes ? t.changes : t.published}
                   </span>
                 </span>
-              </a>
-            </li>
+              }
+            />
           ))}
         </ul>
       )}

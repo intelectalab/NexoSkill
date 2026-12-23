@@ -1,10 +1,11 @@
-import { ArrowLeft, PartyPopper } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 
 import { QuestionRun } from '../questions/QuestionRun';
 import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
+import { PenScore } from '../ui/Pen';
 import { RichText } from '../ui/RichText';
 import { useLoad } from '../ui/useLoad';
 import { practice, type PracticeOutcome, type PracticeSession } from './api';
@@ -53,9 +54,9 @@ function Run({
         {level !== null && <p className="text-muted text-lg">{texts.level(level)}</p>}
       </header>
       {topic?.concept && (
-        <details className="border-line bg-surface rounded-2xl border">
-          <summary className="min-h-12 cursor-pointer px-5 py-3 font-semibold">{t.concept}</summary>
-          <div className="px-5 pb-5">
+        <details className="border-line border-y">
+          <summary className="min-h-12 cursor-pointer px-2 py-3 font-semibold">{t.concept}</summary>
+          <div className="px-2 pb-5">
             <RichText text={topic.concept} />
           </div>
         </details>
@@ -105,11 +106,10 @@ function Done({ session, onReview }: { session: PracticeSession; onReview: () =>
   const up = state === 'MASTERED' ? harder : null;
   return (
     <>
-      <PartyPopper aria-hidden="true" className="text-brand-ink size-10" />
       <h2 className="text-3xl font-bold">{t.done}</h2>
-      <p className="text-2xl font-bold tabular-nums">
+      <PenScore>
         {t.right(questions.filter((q) => q.result?.state === 'CORRECT').length, questions.length)}
-      </p>
+      </PenScore>
       {level !== null && state !== null && <p className="text-lg">{t.level(level, state)}</p>}
       {message && <Notice>{message}</Notice>}
       <div className="flex flex-wrap items-center gap-3">

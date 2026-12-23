@@ -1,4 +1,4 @@
-import { CalendarCheck, ChevronRight, Flame, History, RotateCcw } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
 import { Field } from '../ui/Field';
@@ -46,30 +46,28 @@ export function Practice() {
       {map === null && !error && <p role="status">{texts.loading}</p>}
       {map !== null && (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <p className="border-line bg-surface flex items-center gap-3 rounded-2xl border px-4 py-3 font-semibold sm:px-5 sm:py-4">
-              <Flame aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
-              {map.streak > 0 ? t.streak(map.streak) : t.noStreak}
-            </p>
-            <p className="border-line bg-surface flex items-center gap-3 rounded-2xl border px-4 py-3 font-semibold sm:px-5 sm:py-4">
-              <CalendarCheck aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
-              {t.today(map.today)}
+          <div className="border-line divide-line divide-y border-y">
+            <p className="flex flex-wrap gap-x-8 gap-y-1 py-3 text-lg">
+              <span className={map.streak > 0 ? 'font-bold' : 'text-muted'}>
+                {map.streak > 0 ? t.streak(map.streak) : t.noStreak}
+              </span>
+              <span>{t.today(map.today)}</span>
             </p>
             <Link
               to="/practicar/errores"
-              className={`hover:border-brand-ink col-span-2 flex items-center sm:col-span-1 gap-3 rounded-2xl border px-4 py-3 font-semibold sm:px-5 sm:py-4 no-underline ${map.errors > 0 ? 'border-warn bg-warn-soft' : 'border-line bg-surface'}`}
+              className={`hover:bg-soft flex min-h-14 items-center gap-3 py-2 text-lg no-underline ${map.errors > 0 ? 'text-warn font-bold' : 'text-muted'}`}
             >
-              <RotateCcw aria-hidden="true" className="text-warn size-6 shrink-0" />
               <span className="flex-1">{map.errors > 0 ? t.errors(map.errors) : t.noErrors}</span>
               <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
             </Link>
+            <Link
+              to="/practicar/historial"
+              className="hover:bg-soft flex min-h-14 items-center gap-3 py-2 text-lg no-underline"
+            >
+              <span className="flex-1">{t.history}</span>
+              <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
+            </Link>
           </div>
-          <Link
-            to="/practicar/historial"
-            className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
-          >
-            <History aria-hidden="true" className="size-5" /> {t.history}
-          </Link>
           {all.length === 0 && <p className="text-muted text-lg">{t.empty}</p>}
           {all.length > FEW && (
             <Field
@@ -141,7 +139,7 @@ function Row({
   const { icon: Icon, ink } = looks[topic.state];
   const action = added ? t.remove : t.add;
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
+    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-2 py-4">
       <div className="min-w-0 flex-1 basis-56">
         <h3 className="text-lg font-semibold break-words">{topic.title}</h3>
         <p className={`flex items-center gap-2 font-semibold ${ink}`}>

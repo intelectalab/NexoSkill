@@ -1,9 +1,19 @@
 import type { ReactNode } from 'react';
 
 /** El lapicero rojo del docente. Aparece solo cuando algo se corrige: nunca de adorno. */
-export function Tick({ wrong = false }: { wrong?: boolean }) {
+export function Tick({
+  wrong = false,
+  className = 'size-9',
+}: {
+  wrong?: boolean;
+  className?: string;
+}) {
   return (
-    <svg viewBox="0 0 40 40" aria-hidden="true" className="size-9 overflow-visible">
+    <svg
+      viewBox="0 0 40 40"
+      aria-hidden="true"
+      className={`shrink-0 overflow-visible ${className}`}
+    >
       <path
         pathLength={1}
         className="pen-stroke"
@@ -22,7 +32,7 @@ export function Ring({ children }: { children: ReactNode }) {
         viewBox="0 0 100 60"
         preserveAspectRatio="none"
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-2.5 -inset-y-1.5 h-[calc(100%+0.75rem)] w-[calc(100%+1.25rem)] overflow-visible"
+        className="pointer-events-none absolute -inset-x-[0.6em] -inset-y-[0.35em] h-[calc(100%+0.7em)] w-[calc(100%+1.2em)] overflow-visible"
       >
         <path
           vectorEffect="non-scaling-stroke"
@@ -36,4 +46,25 @@ export function Ring({ children }: { children: ReactNode }) {
 
 export function PenNote({ children }: { children: ReactNode }) {
   return <p className="font-pen text-pen text-lg leading-loose">{children}</p>;
+}
+
+/** La nota, como la escribe el docente arriba de la hoja. */
+export function PenScore({ children }: { children: ReactNode }) {
+  return (
+    <p className="font-pen text-pen text-4xl leading-relaxed break-words sm:text-5xl sm:leading-relaxed">
+      {children}
+    </p>
+  );
+}
+
+/** Lo que escribió el docente. Si es largo va con la letra de siempre, que se lee mejor. */
+const SHORT = 160;
+export function TeacherNote({ text }: { text: string }) {
+  return (
+    <p
+      className={`break-words whitespace-pre-wrap ${text.length > SHORT ? '' : 'font-pen text-pen text-lg leading-loose'}`}
+    >
+      {text}
+    </p>
+  );
 }
