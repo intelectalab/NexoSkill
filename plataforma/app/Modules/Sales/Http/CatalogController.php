@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Http;
 
 use App\Modules\Courses\Application\Contracts\ChildClassrooms;
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Sales\Application\Offers;
 use App\Modules\Sales\Application\Orders;
@@ -19,21 +20,42 @@ final readonly class CatalogController
     /** Con estos se puede avisar un pago; en efectivo o con tarjeta lo registra la institución. */
     private const array REMOTE = ['YAPE', 'PLIN', 'TRANSFER', 'DEPOSIT'];
 
-    public function __construct(private Offers $offers, private Orders $orders, private Features $features, ChildClassrooms $classrooms, CurrentPerson $person)
+    public function __construct(private Offers $offers, private Orders $orders, private Features $features, private CourseDirectory $courses, private CurrentPerson $person, ChildClassrooms $classrooms)
     {
         abort_if($classrooms->isChild($person->id()), 404);
     }
 
     public function index(): JsonResponse
     {
-        return new JsonResponse(['data' => $this->features->sells() ? $this->offers->catalog() : []]);
+        return new JsonResponse($this->features->sells() ? $this->offers->catalog($this->courses->attended($this->person->id()), $this->orders->openByProduct()) : ['data' => [], 'bundles' => []]);
     }
 
-    public function buy(string $course): JsonResponse
+    public function buy(Request $request, string $course): JsonResponse
+    {
+        return $this->order($request, $course, false);
+    }
+
+    public function buyBundle(Request $request, string $bundle): JsonResponse
+    {
+        return $this->order($request, $bundle, true);
+    }
+
+    /** Cuánto queda con un cupón, antes de pedir nada. */
+    public function quote(Request $request): JsonResponse
     {
         abort_unless($this->features->sells(), 404);
+        $request->validate(['id' => ['required', 'uuid'], 'bundle' => ['required', 'boolean'], 'coupon' => ['required', 'string', 'max:20']], ['coupon.*' => 'Escribe el código del cupón.']);
 
-        return new JsonResponse(['data' => $this->orders->find($this->orders->buy($course))], 201);
+        return new JsonResponse(['data' => $this->orders->quote($request->string('id')->value(), $request->boolean('bundle'), $request->string('coupon')->trim()->value())]);
+    }
+
+    private function order(Request $request, string $id, bool $isBundle): JsonResponse
+    {
+        abort_unless($this->features->sells(), 404);
+        $request->validate(['parts' => ['nullable', 'integer', 'between:1,12'], 'coupon' => ['nullable', 'string', 'max:20']], ['parts.*' => 'Elige en cuántas cuotas.', 'coupon.*' => 'Ese cupón no existe.']);
+        $order = $this->orders->buy($id, $isBundle, $request->integer('parts', 1) ?: 1, $request->string('coupon')->trim()->value());
+
+        return new JsonResponse(['data' => $this->orders->find($order)], 201);
     }
 
     public function purchases(): JsonResponse

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { when } from '../dates';
+import { plainDay, when } from '../dates';
 import { card, Tag } from '../participation/common';
 import { Pager, Tabs } from '../support/Tabs';
 import { useSay } from '../template';
@@ -14,30 +14,37 @@ import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type Filter, money, type SaleOrder, sales } from './api';
+import { type Filter, money, nameOf, type SaleOrder, sales } from './api';
 import { Prices } from './Prices';
+import { Bundles, Coupons } from './Products';
 import { Register } from './Register';
 import { methods, texts as t } from './texts';
 
 /** Lo que vende la institución: los pagos por confirmar, y a cuánto y cómo se paga. */
-export function Sales({ tab }: { tab: 'orders' | 'prices' }) {
+const tabs = {
+  orders: ['/ventas', Orders],
+  prices: ['/ventas/precios', Prices],
+  bundles: ['/ventas/paquetes', Bundles],
+  coupons: ['/ventas/cupones', Coupons],
+} as const;
+type Tab = keyof typeof tabs;
+
+export function Sales({ part }: { part: string | undefined }) {
   const say = useSay();
+  const names = Object.keys(tabs) as Tab[];
+  const tab = names.find((name) => tabs[name][0] === `/ventas/${part ?? ''}`) ?? 'orders';
+  const Page = tabs[tab][1];
   return (
     <section className="grid gap-6">
       <header className="grid gap-2">
         <h1 className="text-4xl font-bold">{t.title}</h1>
         <p className="text-muted text-lg">{say(t.about)}</p>
       </header>
-      <nav aria-label={t.parts} className="border-line flex flex-wrap gap-x-6 border-b-2">
-        {(
-          [
-            ['/ventas', 'orders'],
-            ['/ventas/precios', 'prices'],
-          ] as const
-        ).map(([to, name]) => (
+      <nav aria-label={t.sections} className="border-line flex flex-wrap gap-x-6 border-b-2">
+        {names.map((name) => (
           <Link
             key={name}
-            to={to}
+            to={tabs[name][0]}
             aria-current={tab === name ? 'page' : undefined}
             className="aria-[current=page]:border-brand-ink -mb-0.5 flex min-h-11 items-center border-b-4 border-transparent font-semibold no-underline"
           >
@@ -45,7 +52,7 @@ export function Sales({ tab }: { tab: 'orders' | 'prices' }) {
           </Link>
         ))}
       </nav>
-      {tab === 'orders' ? <Orders /> : <Prices />}
+      <Page />
     </section>
   );
 }
@@ -80,11 +87,16 @@ function Orders() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         {shown && (
-          <p className="grid gap-1">
-            <span className="text-muted">{t.month}</span>
-            <span className="text-3xl font-bold">{money(shown.month.total)}</span>
-            <span>{t.monthCount(shown.month.count)}</span>
-          </p>
+          <div className="flex flex-wrap gap-x-12 gap-y-4">
+            <Total label={t.month} amount={shown.month.total}>
+              {t.monthCount(shown.month.count)}
+            </Total>
+            {shown.late.count > 0 && (
+              <Total label={t.late} amount={shown.late.total}>
+                {t.lateCount(shown.late.count)}
+              </Total>
+            )}
+          </div>
         )}
         <Button onClick={() => setRegistering(true)}>{t.register}</Button>
       </div>
@@ -143,13 +155,23 @@ function Orders() {
         <Register
           onDone={(order) => {
             setRegistering(false);
-            setDone(say(t.registered(order.who, order.items[0]?.title ?? '')));
+            setDone(say(t.registered(order.who, nameOf(order))));
             again();
           }}
           onClose={() => setRegistering(false)}
         />
       )}
     </>
+  );
+}
+
+function Total({ label, amount, children }: { label: string; amount: string; children: string }) {
+  return (
+    <p className="grid gap-1">
+      <span className="text-muted">{label}</span>
+      <span className="text-3xl font-bold">{money(amount)}</span>
+      <span>{children}</span>
+    </p>
   );
 }
 
@@ -161,16 +183,32 @@ function Row({ order, onAsk }: { order: SaleOrder; onAsk: (action: Action) => vo
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 flex-1 basis-56 gap-1">
           <h2 className="text-xl font-bold break-words">{order.who}</h2>
-          <p className="break-words">{order.items.map((i) => i.title).join(', ')}</p>
+          <p className="break-words">{nameOf(order)}</p>
+          {order.bundle && (
+            <p className="text-muted break-words">
+              {t.includes(order.items.map((i) => i.title).join(', '))}
+            </p>
+          )}
+          {order.parts > 1 && order.due_on && (
+            <p>
+              {t.part(order.part, order.parts)}
+              {status === 'PENDING' && `, ${t.due(plainDay(order.due_on), order.late)}`}
+            </p>
+          )}
           <p className="text-muted">
             {t.number(order.number)} · {when(order.paid_at ?? order.at)}
           </p>
           {method && <p className="break-words">{t.operation(methods[method], order.reference)}</p>}
+          {order.coupon && Number(order.discount) > 0 && (
+            <p>{t.discount(order.coupon, money(order.discount))}</p>
+          )}
           {reason && <p className="break-words">{t.reason(reason)}</p>}
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
           <span className="text-xl font-bold">{money(order.total)}</span>
-          <Tag warn={status === 'REVIEW'}>{t.status[status]}</Tag>
+          <Tag warn={status === 'REVIEW' || order.late}>
+            {order.late ? t.expired : t.status[status]}
+          </Tag>
         </div>
       </div>
       {(status === 'PENDING' || status === 'REVIEW' || status === 'PAID') && (
@@ -238,7 +276,9 @@ function Ask({
     reject: [t.rejectTitle, t.rejectDetail(order.who), t.rejectYes],
     annul: [
       t.annulTitle(order.number),
-      order.status === 'PAID' ? t.annulPaid : t.annulOpen,
+      [order.parts > 1 ? t.annulPlan : '', order.status === 'PAID' ? t.annulPaid : t.annulOpen]
+        .filter(Boolean)
+        .join(' '),
       t.annulYes,
     ],
   }[action] as [string, string, string];

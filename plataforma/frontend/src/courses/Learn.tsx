@@ -13,6 +13,7 @@ import { hrefOf, navigate } from '../router';
 import { useSay } from '../template';
 import { useCourseLevel } from '../theme/level';
 import { Button } from '../ui/Button';
+import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { RichText } from '../ui/RichText';
 import { useLoad } from '../ui/useLoad';
@@ -74,6 +75,7 @@ export function MyCourses() {
                 <Cover id={c.id} title={c.title} cover={c.cover} />
                 {c.summary && <span className="text-muted">{c.summary}</span>}
                 <Progress value={c.progress} />
+                {c.on_hold && <span className="text-warn font-semibold">{t.onHoldShort}</span>}
               </a>
             </li>
           ))}
@@ -108,6 +110,17 @@ export function CourseView({ id }: { id: string }) {
         <div className="max-w-md">
           <Progress value={shown.progress} />
         </div>
+        {shown.on_hold && (
+          <div className="bg-warn-soft text-warn grid justify-items-start gap-1 rounded-2xl p-5">
+            <p>{say(t.onHold)}</p>
+            <Link
+              to="/catalogo/compras"
+              className="inline-flex min-h-11 items-center font-semibold"
+            >
+              {t.pay}
+            </Link>
+          </div>
+        )}
         {resume && (
           <Button
             className="max-w-full justify-self-start py-2 text-left break-words"

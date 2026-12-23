@@ -228,6 +228,16 @@ S32 y S33 esperan decisiones: quién emite los comprobantes ante SUNAT y qué pa
 
 Quedan fuera: adjuntar la foto de la constancia, vender varios cursos en una orden y comprar sin tener cuenta (van con S30 y S31), y que la familia compre por su hijo.
 
+### S30 · Cupones, paquetes y cuotas
+**Hecho el 23/12/2026.**
+- **Paquetes:** varios cursos a un solo precio. Al confirmar el pago, quien compra entra a todos. Si se anula, sale solo de los que le dio esa compra.
+- **Cupones:** porcentaje de descuento, para todo o para un curso, con fechas y límite de usos. Una compra anulada devuelve el uso, y dos personas a la vez no pasan el límite.
+- **Cuotas:** hasta 12, una por mes. Se entra con la primera. Cada cuota se avisa y se confirma como cualquier pago; lo que sobra del reparto va en la última.
+- **Avisos:** uno 3 días antes de que venza y otro cuando ya venció, cada día a las 9:00.
+- **Cuota vencida:** la institución elige si no se corta nada (así empieza), si conserva lo que terminó o si el curso entero espera. Hay 3 días de gracia, un pago avisado no cuenta como deuda y un examen que ya empezó se termina. En kinder, primaria y colegio nunca se corta.
+
+Quedan fuera: un cupón solo para un paquete, cuotas con fechas a elección y con interés, y adjuntar la foto de la constancia.
+
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.
 - **Cuentas y dominio:** servidor, dominio con acceso a su DNS y correo saliente.

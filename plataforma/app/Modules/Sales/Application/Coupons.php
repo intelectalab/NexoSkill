@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sales\Application;
+
+use App\Modules\Identity\Application\Contracts\AuditTrail;
+use App\Modules\Sales\Domain\Money;
+use App\Modules\Sales\Domain\Product;
+use App\Modules\Sales\Domain\Terms;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use stdClass;
+
+/** Los cupones de descuento. Una orden anulada devuelve el uso. */
+final readonly class Coupons
+{
+    public function __construct(private TenantContext $context, private Calendar $calendar, private AuditTrail $audit) {}
+
+    /** @return list<array<string, mixed>> */
+    public function all(): array
+    {
+        $used = $this->used();
+
+        return array_values(DB::table('sales_coupons')->orderByDesc('created_at')->orderBy('code')->get()->map(fn (stdClass $c): array => [
+            'id' => $c->id, 'code' => $c->code, 'percent' => $c->percent_off, 'course_id' => $c->course_id, 'max_uses' => $c->max_uses, 'used' => $used[$c->id] ?? 0,
+            'starts_on' => $c->starts_on, 'ends_on' => $c->ends_on, 'active' => $c->is_active, 'expired' => $c->ends_on < $this->calendar->today(),
+        ])->all());
+    }
+
+    /** @param array{code: string, percent_off: int, course_id: string|null, max_uses: int, starts_on: string, ends_on: string, is_active: bool} $coupon */
+    public function save(?string $id, array $coupon): void
+    {
+        if (DB::table('sales_coupons')->where('code', $coupon['code'])->when($id !== null, fn ($q) => $q->where('id', '<>', $id))->exists()) {
+            throw ValidationException::withMessages(['code' => 'Ya existe un cupón con ese código.']);
+        }
+        DB::transaction(function () use ($id, $coupon): void {
+            if ($id === null) {
+                DB::table('sales_coupons')->insert([...$coupon, 'id' => $new = (string) Str::uuid(), 'tenant_id' => $this->context->tenantId()]);
+            } else {
+                abort_if(DB::table('sales_coupons')->where('id', $id)->update($coupon) === 0, 404);
+            }
+            $this->audit->note('sale.coupon_saved', 'sale', $id ?? $new, ['name' => $coupon['code'], 'percent' => $coupon['percent_off']]);
+        });
+    }
+
+    /**
+     * El precio con el cupón aplicado. Para que dos compras a la vez no pasen el límite, quien llama ya cerró el paso.
+     *
+     * @throws ValidationException en el campo «coupon»
+     */
+    public function apply(Product $product, int $parts, string $code): Terms
+    {
+        if ($code === '') {
+            return new Terms($product->price, $parts);
+        }
+        $today = $this->calendar->today();
+        $coupon = DB::table('sales_coupons')->where('code', mb_strtoupper($code))->first();
+        $problem = match (true) {
+            $coupon === null || ! $coupon->is_active => 'Ese cupón no existe.',
+            $coupon->starts_on > $today => 'Ese cupón todavía no empieza.',
+            $coupon->ends_on < $today => 'Ese cupón ya venció.',
+            $coupon->course_id !== null && ($product->isBundle || $coupon->course_id !== $product->id) => 'Ese cupón es para otro curso.',
+            ($this->used($coupon->id)[$coupon->id] ?? 0) >= $coupon->max_uses => 'Ese cupón ya se agotó.',
+            default => null,
+        };
+        if ($coupon === null || $problem !== null) {
+            throw ValidationException::withMessages(['coupon' => $problem]);
+        }
+        $discount = Money::percent($product->price, $coupon->percent_off);
+
+        return new Terms($product->price - $discount, $parts, $discount, $coupon->id, $coupon->code);
+    }
+
+    /** @return array<string, int> una compra en cuotas cuenta una vez */
+    private function used(?string $id = null): array
+    {
+        return DB::table('sales_orders')->whereNotNull('coupon_id')->when($id !== null, fn ($q) => $q->where('coupon_id', $id))->whereNotIn('status', ['CANCELLED', 'REFUNDED'])
+            ->groupBy('coupon_id')->selectRaw('coupon_id, count(distinct coalesce(plan_id, id)) as uses')->pluck('uses', 'coupon_id')->map(fn (mixed $n): int => is_numeric($n) ? (int) $n : 0)->all();
+    }
+}

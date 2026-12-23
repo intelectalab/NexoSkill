@@ -7,10 +7,12 @@ import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type Offer, sales } from './api';
+import { type Offer, type Offers, type Overdue, sales } from './api';
+import { partsOptions } from './Products';
 import { texts as t } from './texts';
 
 /** Cómo le pagan a la institución y cuánto cuesta cada curso. */
@@ -19,7 +21,7 @@ export function Prices() {
   const [offers, error] = useLoad(sales.offers, 'offers');
   return (
     <Loaded value={offers} error={error}>
-      {({ data, instructions }) => (
+      {({ data, instructions, overdue, may_pause }) => (
         <div className="grid max-w-3xl gap-8">
           <HowToPay instructions={instructions} />
           <section className="grid gap-3">
@@ -37,6 +39,7 @@ export function Prices() {
               </ul>
             )}
           </section>
+          <WhenLate overdue={overdue} mayPause={may_pause} />
         </div>
       )}
     </Loaded>
@@ -76,7 +79,56 @@ function HowToPay({ instructions }: { instructions: string | null }) {
         }}
       />
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={form.busy}>
+        <Button type="submit" disabled={form.busy} aria-label={`${t.save}: ${t.howToPay}`}>
+          {t.save}
+        </Button>
+        <Saved on={saved} />
+      </div>
+    </form>
+  );
+}
+
+/** Qué se corta, si algo se corta, cuando vence una cuota. */
+function WhenLate({ overdue, mayPause }: { overdue: Overdue; mayPause: boolean }) {
+  const [chosen, setChosen] = useState<Overdue>(overdue);
+  const [saved, setSaved] = useState(false);
+  const form = useSubmit(async () => {
+    const next: Offers = await sales.overdue(chosen);
+    setChosen(next.overdue);
+    setSaved(true);
+  });
+  if (!mayPause)
+    return (
+      <section className="grid gap-2">
+        <h2 className="text-2xl font-bold">{t.overdue}</h2>
+        <p>{t.overdueNever}</p>
+      </section>
+    );
+  return (
+    <form onSubmit={form.onSubmit} noValidate className={card}>
+      <h2 className="text-2xl font-bold">{t.overdue}</h2>
+      <p className="text-muted">{t.overdueHint}</p>
+      {form.message && <Notice>{form.message}</Notice>}
+      <fieldset className="grid gap-1">
+        <legend className="sr-only">{t.overdue}</legend>
+        {(Object.keys(t.overdueOptions) as Overdue[]).map((option) => (
+          <label key={option} className="flex min-h-11 items-center gap-3">
+            <input
+              type="radio"
+              name="overdue"
+              className="accent-brand size-6 shrink-0"
+              checked={chosen === option}
+              onChange={() => {
+                setChosen(option);
+                setSaved(false);
+              }}
+            />
+            <span>{t.overdueOptions[option]}</span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-4">
+        <Button type="submit" disabled={form.busy} aria-label={`${t.save}: ${t.overdue}`}>
           {t.save}
         </Button>
         <Saved on={saved} />
@@ -87,10 +139,11 @@ function HowToPay({ instructions }: { instructions: string | null }) {
 
 function Price({ offer }: { offer: Offer }) {
   const [price, setPrice] = useState(offer.price ?? '');
+  const [parts, setParts] = useState(offer.parts);
   const [listed, setListed] = useState(offer.price === null || offer.listed);
   const [saved, setSaved] = useState(false);
   const form = useSubmit(async () => {
-    await sales.price(offer.id, price, listed);
+    await sales.price(offer.id, { price, parts, listed });
     setSaved(true);
   });
   return (
@@ -112,6 +165,17 @@ function Price({ offer }: { offer: Offer }) {
             }}
           />
         </div>
+        <Select
+          label={t.maxParts}
+          aria-label={`${t.maxParts}: ${offer.title}`}
+          options={partsOptions}
+          value={parts}
+          error={form.fields.parts}
+          onChange={(e) => {
+            setParts(Number(e.target.value));
+            setSaved(false);
+          }}
+        />
         <Check
           checked={listed}
           onChange={(e) => {

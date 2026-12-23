@@ -24,6 +24,9 @@ interface QuizResults
      */
     public function hasAttempts(array $itemIds): bool;
 
+    /** Empezó un cuestionario y todavía no lo entrega. */
+    public function inProgress(string $studentId, string $itemId): bool;
+
     /**
      * Intentos con respuestas abiertas por calificar, del más antiguo al más nuevo.
      *

@@ -9,4 +9,7 @@ interface Features
 {
     /** Las demás solo dejan de mostrarse; vender, además, se cierra. */
     public function sells(): bool;
+
+    /** Un curso puede quedar en espera por una deuda. En kínder, primaria y colegio, nunca. */
+    public function mayPause(): bool;
 }

@@ -19,7 +19,7 @@ beforeEach(function (): void {
     $this->course = function (string $title, ?string $price = '120.50', bool $listed = true): string {
         $id = $this->school->call('POST', '/courses', ['title' => $title])->assertCreated()->json('data.id');
         $section = $this->school->call('POST', "/courses/$id/sections", ['title' => 'Unidad 1'])->json('data.sections.0.id');
-        $this->school->call('POST', "/courses/$id/sections/$section/items", ['type' => 'TEXT', 'title' => 'Bienvenida', 'text' => 'Contenido reservado']);
+        $this->school->call('POST', "/courses/$id/items", ['section_id' => $section, 'type' => 'LINK', 'title' => 'Bienvenida', 'url' => 'https://ejemplo.test/reservado'])->assertCreated();
         $this->school->call('POST', "/courses/$id/publish")->assertOk();
         $price === null || $this->school->call('PUT', "/sales/offers/$id", ['price' => $price, 'listed' => $listed])->assertOk();
 
@@ -40,8 +40,8 @@ it('quien compra entra al curso solo cuando la institución confirma el pago', f
     $this->school->call('PUT', '/sales/instructions', ['instructions' => 'Yape al 999 888 777'])->assertOk()->assertJsonPath('instructions', 'Yape al 999 888 777');
 
     ($this->as)('luis');
-    $catalog = $this->school->call('GET', '/catalog')->assertOk()->assertJsonPath('data.0.price', '120.50')->assertJsonPath('data.0.enrolled', false);
-    expect($catalog->getContent())->not->toContain('Contenido reservado')->not->toContain('Bienvenida');
+    $catalog = $this->school->call('GET', '/catalog')->assertOk()->assertJsonPath('data.0.price', '120.50')->assertJsonPath('data.0.enrolled', false)->assertJsonPath('data.0.sections', [['title' => 'Unidad 1', 'items' => 1]]);
+    expect($catalog->getContent())->toContain('Unidad 1')->not->toContain('reservado')->not->toContain('Bienvenida');
     $order = ($this->buy)($course);
     // Pedirlo otra vez no abre otra orden
     expect(($this->buy)($course))->toBe($order)->and(($this->inside)('luis', $course))->toBeFalse();
@@ -116,7 +116,7 @@ it('al anular una venta pagada sale del curso y su avance se guarda', function (
 it('anular no saca a quien ya estaba en el curso por otro motivo', function (): void {
     $course = ($this->course)('Álgebra');
     $this->school->call('POST', "/courses/$course/participants", ['student_ids' => [$this->eva]])->assertOk();
-    $order = $this->school->call('POST', '/sales', ['student_id' => $this->eva, 'course_id' => $course, 'amount' => '80', 'method' => 'CASH'])->assertCreated()->json('data.id');
+    $order = $this->school->call('POST', '/sales', ['student_id' => $this->eva, 'product_id' => $course, 'bundle' => false, 'amount' => '80', 'method' => 'CASH'])->assertCreated()->json('data.id');
     $this->school->call('POST', "/sales/$order/annul", ['reason' => 'Se registró por error.'])->assertOk();
     expect(($this->inside)('eva', $course))->toBeTrue();
 });
@@ -126,14 +126,14 @@ it('una venta cobrada en persona se registra y reemplaza lo que había pedido', 
     ($this->as)('luis');
     $asked = ($this->buy)($course);
     ($this->as)('admin');
-    $sale = $this->school->call('POST', '/sales', ['student_id' => $this->luis, 'course_id' => $course, 'amount' => '100', 'method' => 'CASH', 'reference' => ''])->assertCreated()
+    $sale = $this->school->call('POST', '/sales', ['student_id' => $this->luis, 'product_id' => $course, 'bundle' => false, 'amount' => '100', 'method' => 'CASH', 'reference' => ''])->assertCreated()
         ->assertJsonPath('data.total', '100.00')->assertJsonPath('data.status', 'PAID')->assertJsonPath('data.who', 'Luis Prueba')->assertJsonPath('data.number', 2)->json('data.id');
     expect(($this->inside)('luis', $course))->toBeTrue();
     $this->school->call('GET', '/sales?status=CANCELLED')->assertJsonPath('data.0.id', $asked);
     $this->school->call('GET', '/sales?status=PAID&q=luis')->assertJsonPath('data.0.id', $sale);
     $this->school->call('GET', '/sales?status=PAID&q=eva')->assertJsonCount(0, 'data');
     $this->school->call('GET', '/sales?status=PAID&q=2')->assertJsonCount(1, 'data');
-    $this->school->call('POST', '/sales', ['student_id' => $this->docente, 'course_id' => $course, 'amount' => '100', 'method' => 'CASH'])->assertJsonValidationErrorFor('student_id');
+    $this->school->call('POST', '/sales', ['student_id' => $this->docente, 'product_id' => $course, 'bundle' => false, 'amount' => '100', 'method' => 'CASH'])->assertJsonValidationErrorFor('student_id');
 });
 
 it('cambiar el precio no cambia las órdenes ya hechas', function (): void {
@@ -197,18 +197,18 @@ it('quien compra puede arrepentirse antes de pagar', function (): void {
 
 it('rechaza lo que no sirve', function (array $change, string $error): void {
     $course = ($this->course)('Álgebra');
-    $this->school->call('POST', '/sales', ['student_id' => $this->luis, 'course_id' => $course, 'amount' => '100', 'method' => 'CASH', ...$change])->assertJsonValidationErrorFor($error);
-})->with([[['amount' => '0'], 'amount'], [['amount' => '10.555'], 'amount'], [['amount' => '1e3'], 'amount'], [['method' => 'BITCOIN'], 'method'], [['course_id' => '01900000-0000-7000-8000-000000000009'], 'course_id'], [['student_id' => ''], 'student_id']]);
+    $this->school->call('POST', '/sales', ['student_id' => $this->luis, 'product_id' => $course, 'bundle' => false, 'amount' => '100', 'method' => 'CASH', ...$change])->assertJsonValidationErrorFor($error);
+})->with([[['amount' => '0'], 'amount'], [['amount' => '10.555'], 'amount'], [['amount' => '1e3'], 'amount'], [['method' => 'BITCOIN'], 'method'], [['product_id' => '01900000-0000-7000-8000-000000000009'], 'product_id'], [['student_id' => ''], 'student_id']]);
 
 it('la base no deja borrar una venta ni cambiar su monto', function (string $sql): void {
     $course = ($this->course)('Álgebra');
-    $this->school->call('POST', '/sales', ['student_id' => $this->luis, 'course_id' => $course, 'amount' => '100', 'method' => 'CASH'])->assertCreated();
+    $this->school->call('POST', '/sales', ['student_id' => $this->luis, 'product_id' => $course, 'bundle' => false, 'amount' => '100', 'method' => 'CASH'])->assertCreated();
     expect(fn () => DB::statement($sql))->toThrow(QueryException::class);
 })->with(['delete from sales_orders', 'update sales_orders set total = 1', 'update sales_order_items set price = 1']);
 
 it('lo que se hace con las ventas queda en la auditoría, en palabras', function (): void {
     $course = ($this->course)('Álgebra');
-    $this->school->call('POST', '/sales', ['student_id' => $this->luis, 'course_id' => $course, 'amount' => '100', 'method' => 'CASH'])->assertCreated();
+    $this->school->call('POST', '/sales', ['student_id' => $this->luis, 'product_id' => $course, 'bundle' => false, 'amount' => '100', 'method' => 'CASH'])->assertCreated();
     $said = $this->school->call('GET', '/audit?group=sales')->assertOk()->getContent();
     expect(json_decode($said, true)['data'])->toHaveCount(2)->and($said)->toContain('120.50')->toContain('Luis Prueba');
 });

@@ -59,6 +59,11 @@ final readonly class ReadQuizResults implements QuizResults
         return DB::table('submissions')->whereIn('assessment_id', $itemIds)->exists();
     }
 
+    public function inProgress(string $studentId, string $itemId): bool
+    {
+        return DB::table('submissions')->where('user_id', $studentId)->where('course_item_id', $itemId)->where('mode', 'QUIZ')->where('status', 'IN_PROGRESS')->exists();
+    }
+
     public function toReview(array $courseIds): array
     {
         return array_values(DB::table('manual_reviews as r')->join('submission_items as i', 'i.id', '=', 'r.submission_item_id')->join('submissions as s', 's.id', '=', 'i.submission_id')

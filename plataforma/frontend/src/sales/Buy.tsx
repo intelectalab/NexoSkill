@@ -1,0 +1,95 @@
+import { useState } from 'react';
+
+import { navigate } from '../router';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { Field } from '../ui/Field';
+import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
+import { useSubmit } from '../ui/useSubmit';
+import { eachPart, money, type Quote, shop } from './api';
+import { texts } from './texts';
+
+const t = texts.catalog;
+
+export interface Buying {
+  id: string;
+  title: string;
+  price: string;
+  parts: number;
+  bundle: boolean;
+}
+
+/** Antes de pedirlo: con qué cupón y en cuántas cuotas. */
+export function Buy({ item, onClose }: { item: Buying; onClose: () => void }) {
+  const [code, setCode] = useState('');
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [parts, setParts] = useState(1);
+  const total = quote?.total ?? item.price;
+  const check = useSubmit(async () => setQuote(await shop.quote(item.id, item.bundle, code)));
+  const form = useSubmit(async () => {
+    await shop.buy(item.id, item.bundle, { parts, coupon: code.trim() });
+    navigate('/catalogo/compras');
+  });
+  const [each, last] = eachPart(total, parts);
+  const problem = form.message ?? check.message ?? form.fields.course;
+  return (
+    <Dialog title={t.buyTitle(item.title)} onClose={onClose}>
+      <form onSubmit={form.onSubmit} noValidate className="grid gap-5">
+        {problem && <Notice>{problem}</Notice>}
+        <Field
+          label={t.coupon}
+          value={code}
+          maxLength={20}
+          autoComplete="off"
+          autoCapitalize="characters"
+          error={form.fields.coupon ?? check.fields.coupon}
+          onChange={(e) => {
+            setCode(e.target.value);
+            setQuote(null);
+          }}
+          suffix={
+            <Button look="plain" disabled={check.busy || code.trim() === ''} onClick={check.run}>
+              {t.apply}
+            </Button>
+          }
+        />
+        {item.parts > 1 && (
+          <Select
+            label={t.howMany}
+            options={Object.fromEntries(
+              Array.from({ length: item.parts }, (_, i) => i + 1).map((n) => [
+                n,
+                n === 1 ? t.once : t.partsOf(n, money(eachPart(total, n)[0])),
+              ]),
+            )}
+            value={parts}
+            error={form.fields.parts}
+            onChange={(e) => setParts(Number(e.target.value))}
+          />
+        )}
+        <div role="status" className="grid gap-1">
+          {quote && <p className="text-ok font-semibold">{t.applied(money(quote.discount))}</p>}
+          <p className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="font-semibold">{t.total}</span>
+            <span className="text-2xl font-bold">{money(total)}</span>
+          </p>
+          {parts > 1 && (
+            <p>
+              {t.monthly} {each !== last && t.lastPart(money(last))}
+            </p>
+          )}
+        </div>
+        <p className="text-muted">{t.notYet}</p>
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={form.busy}>
+            {t.buyYes}
+          </Button>
+          <Button look="plain" onClick={onClose}>
+            {texts.cancel}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

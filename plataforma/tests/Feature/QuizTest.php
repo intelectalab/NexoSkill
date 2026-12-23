@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Questions\Application\CloseQuizzes;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\Client\ConnectionException;
@@ -69,6 +70,35 @@ it('se responde, se guarda sin corregir y se corrige al entregar', function (): 
         ->and($done['questions'][2]['result']['explanation'])->toBe(EXPLANATION);
     expect($this->school->call('GET', "/learn/courses/{$quiz[0]}")->json('data.progress'))->toBe(100);
     ($this->save)($attempt['id'], $attempt['questions'][1]['id'], ['value' => '3.5'])->assertConflict();
+});
+
+it('un curso en espera por una deuda no interrumpe el examen que ya empezó', function (): void {
+    $quiz = ($this->quiz)([($this->make)('single')], ['attempts' => 2]);
+    $path = "/learn/courses/{$quiz[0]}/quizzes/{$quiz[1]}";
+    // Antes de la primera petición: cada ruta guarda su controlador
+    $holds = new class implements SeatHolds
+    {
+        /** @var array<string, self::ALL> */
+        public array $courses = [];
+
+        public function of(string $studentId): array
+        {
+            return $this->courses;
+        }
+    };
+    app()->instance(SeatHolds::class, $holds);
+    ($this->as)('ana');
+    $attempt = ($this->start)($quiz);
+    $holds->courses = [$quiz[0] => SeatHolds::ALL];
+
+    $this->school->call('GET', "/learn/courses/{$quiz[0]}/items/{$quiz[1]}")->assertOk();
+    $this->school->call('GET', $path)->assertOk();
+    ($this->save)($attempt['id'], $attempt['questions'][0]['id'], ['selected' => ($this->right)($attempt['questions'][0])])->assertOk();
+    $this->school->call('POST', "/quiz-attempts/{$attempt['id']}/finish")->assertNoContent();
+    // Terminado, ya no empieza otro. Y a quien no lo había empezado no se le abre
+    $this->school->call('POST', "$path/attempts")->assertStatus(423);
+    ($this->as)('beto');
+    $this->school->call('GET', $path)->assertStatus(423);
 });
 
 it('recargar retoma el mismo intento con lo que ya respondió y el tiempo que de verdad queda', function (): void {

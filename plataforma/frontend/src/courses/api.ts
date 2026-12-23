@@ -132,7 +132,11 @@ export interface WorldLook {
   stars?: StarCount;
 }
 
-export type Lock = { reason: 'OPENS' | 'CLOSED'; at: string } | { reason: 'AFTER'; item: string };
+export type Lock =
+  | { reason: 'OPENS' | 'CLOSED'; at: string }
+  | { reason: 'AFTER'; item: string }
+  /** Hay una cuota vencida. */
+  | { reason: 'PAYMENT' };
 
 export interface LearnItem {
   id: string;
@@ -147,6 +151,8 @@ export interface LearnItem {
 }
 
 export interface LearnCourse extends WorldLook {
+  /** Hay una cuota vencida: algo espera hasta que la pague. */
+  on_hold?: boolean;
   id: string;
   title: string;
   summary: string | null;
@@ -280,6 +286,8 @@ export const learn = {
           summary: string | null;
           cover?: Scene | null;
           progress: number;
+          /** Hay una cuota vencida. */
+          on_hold?: boolean;
           /** Lo primero que le falta y ya se abre. */
           next: { id: string; title: string; type: ItemType } | null;
         })[]

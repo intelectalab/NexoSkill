@@ -4,45 +4,109 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Application;
 
-use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseSeats;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
-use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Modules\Sales\Domain\Money;
+use App\Modules\Sales\Domain\Product;
+use App\Modules\Tenancy\Application\Contracts\Features;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use stdClass;
 
-/** A cuánto se vende cada curso y a dónde se paga. */
+/** Lo que se vende: cursos y paquetes, a cuánto y cómo se paga. */
 final readonly class Offers
 {
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseSeats $seats, private CourseDirectory $courses, private Orders $orders, private AuditTrail $audit) {}
+    public function __construct(private TenantContext $context, private CourseSeats $seats, private Features $features, private AuditTrail $audit) {}
 
-    /** @return list<array<string, mixed>> lo que ve quien puede comprar */
-    public function catalog(): array
+    /**
+     * Lo que ve quien puede comprar.
+     *
+     * @param  array<string, string>  $inside  los cursos donde ya está
+     * @param  array<string, array{id: string, status: string}>  $orders  lo que ya pidió
+     * @return array{data: list<array<string, mixed>>, bundles: list<array<string, mixed>>}
+     */
+    public function catalog(array $inside, array $orders): array
     {
-        /** @var array<string, string> $prices */
-        $prices = DB::table('course_offers')->where('listed', true)->pluck('price', 'course_id')->all();
-        $brochure = $prices === [] ? [] : $this->context->elevate(fn (): array => $this->seats->brochure(array_keys($prices)));
-        $inside = $this->courses->attended($this->person->id());
-        $orders = $this->orders->openByCourse();
+        $offers = DB::table('course_offers')->where('listed', true)->get(['course_id', 'price', 'max_parts'])->keyBy('course_id');
+        $bundles = array_values(array_filter($this->bundles(), fn (array $b): bool => $b['listed'] && $b['ready']));
+        /** @var list<string> $ids */
+        $ids = $offers->keys()->all();
+        $brochure = $ids === [] ? [] : $this->context->elevate(fn (): array => $this->seats->brochure($ids));
 
-        return array_values(array_map(fn (array $c): array => [...$c, 'price' => $prices[$c['id']], 'enrolled' => isset($inside[$c['id']]), 'order' => $orders[$c['id']] ?? null], $brochure));
+        return [
+            'data' => array_values(array_map(fn (array $c): array => [...$c, 'price' => $offers[$c['id']]->price, 'parts' => $offers[$c['id']]->max_parts, 'enrolled' => isset($inside[$c['id']]), 'order' => $orders[$c['id']] ?? null], $brochure)),
+            'bundles' => array_map(fn (array $b): array => ['id' => $b['id'], 'title' => $b['title'], 'summary' => $b['summary'], 'price' => $b['price'], 'parts' => $b['parts'], 'courses' => array_column($b['courses'], 'title'),
+                'enrolled' => array_diff_key(array_column($b['courses'], 'title', 'id'), $inside) === [], 'order' => $orders[$b['id']] ?? null], $bundles),
+        ];
     }
 
-    /** @return list<array<string, mixed>> todos los cursos publicados, tengan precio o no */
+    /** Lo que se ofrece en el catálogo, con su precio. */
+    public function listed(string $id, bool $isBundle): ?Product
+    {
+        $row = DB::table($isBundle ? 'course_bundles' : 'course_offers')->where($isBundle ? 'id' : 'course_id', $id)->where('listed', true)->first(['price', 'max_parts']);
+        $product = $row === null ? null : $this->any($id, $isBundle);
+
+        return $row === null || $product === null ? null : new Product($id, $isBundle, $product->title, $product->courses, Money::cents((string) $row->price), (int) $row->max_parts);
+    }
+
+    /** Lo mismo aunque no esté en el catálogo: la institución vende también lo que no ofrece. */
+    public function any(string $id, bool $isBundle): ?Product
+    {
+        $title = $isBundle ? DB::table('course_bundles')->where('id', $id)->value('title') : null;
+        /** @var list<string> $ids */
+        $ids = $isBundle ? DB::table('course_bundle_items')->where('bundle_id', $id)->pluck('course_id')->all() : [$id];
+        $courses = array_map(fn (array $c): string => $c['title'], $this->context->elevate(fn (): array => $this->seats->brochure($ids)));
+
+        // A un paquete no le puede faltar un curso: quien paga recibe todo
+        return $courses === [] || count($courses) < count($ids) || ($isBundle && ! is_string($title)) ? null : new Product($id, $isBundle, is_string($title) ? $title : (string) reset($courses), $courses);
+    }
+
+    /** @return array<string, mixed> lo que la institución puede vender y cómo */
     public function all(): array
     {
-        $offers = DB::table('course_offers')->get(['course_id', 'price', 'listed'])->keyBy('course_id');
+        $offers = DB::table('course_offers')->get()->keyBy('course_id');
+        $settings = DB::table('sales_settings')->first(['instructions', 'overdue']);
 
-        return array_values(array_map(fn (array $c): array => ['id' => $c['id'], 'title' => $c['title'], 'price' => $offers->get($c['id'])?->price, 'listed' => (bool) $offers->get($c['id'])?->listed], $this->seats->brochure()));
+        return [
+            'data' => array_values(array_map(fn (array $c): array => ['id' => $c['id'], 'title' => $c['title'], 'price' => $offers->get($c['id'])?->price, 'parts' => $offers->get($c['id'])->max_parts ?? 1, 'listed' => (bool) $offers->get($c['id'])?->listed], $this->seats->brochure())),
+            'bundles' => $this->bundles(),
+            'instructions' => $settings?->instructions,
+            'overdue' => $settings->overdue ?? 'NO_CUT',
+            'may_pause' => $this->features->mayPause(),
+        ];
     }
 
     /** Las órdenes ya hechas conservan su monto. */
-    public function save(string $courseId, string $price, bool $listed): void
+    public function save(string $courseId, string $price, int $parts, bool $listed): void
     {
         $course = $this->seats->brochure([$courseId])[$courseId] ?? abort(404);
-        DB::transaction(function () use ($course, $price, $listed): void {
-            DB::table('course_offers')->upsert([['tenant_id' => $this->context->tenantId(), 'course_id' => $course['id'], 'price' => $price, 'listed' => $listed]], ['tenant_id', 'course_id'], ['price', 'listed']);
+        DB::transaction(function () use ($course, $price, $parts, $listed): void {
+            DB::table('course_offers')->upsert([['tenant_id' => $this->context->tenantId(), 'course_id' => $course['id'], 'price' => $price, 'max_parts' => $parts, 'listed' => $listed]], ['tenant_id', 'course_id'], ['price', 'max_parts', 'listed']);
             $this->audit->note('sale.price_changed', 'course', $course['id'], ['name' => $course['title'], 'price' => $price, 'listed' => $listed]);
+        });
+    }
+
+    /** @param array{title: string, summary: string|null, price: string, max_parts: int, listed: bool} $bundle
+     * @param  list<string>  $courseIds
+     */
+    public function saveBundle(?string $id, array $bundle, array $courseIds): void
+    {
+        if (count($this->seats->brochure($courseIds)) < count($courseIds)) {
+            throw ValidationException::withMessages(['courses' => 'Elige cursos publicados.']);
+        }
+        DB::transaction(function () use ($id, $bundle, $courseIds): void {
+            $tenant = $this->context->tenantId();
+            $key = $id ?? (string) Str::uuid();
+            if ($id === null) {
+                DB::table('course_bundles')->insert([...$bundle, 'id' => $key, 'tenant_id' => $tenant]);
+            } else {
+                abort_if(DB::table('course_bundles')->where('id', $id)->update($bundle) === 0, 404);
+                DB::table('course_bundle_items')->where('bundle_id', $id)->delete();
+            }
+            DB::table('course_bundle_items')->insert(array_map(fn (string $course): array => ['tenant_id' => $tenant, 'bundle_id' => $key, 'course_id' => $course], $courseIds));
+            $this->audit->note('sale.bundle_saved', 'bundle', $key, ['name' => $bundle['title'], 'price' => $bundle['price']]);
         });
     }
 
@@ -55,9 +119,42 @@ final readonly class Offers
 
     public function explain(string $instructions): void
     {
-        DB::transaction(function () use ($instructions): void {
-            DB::table('sales_settings')->upsert([['tenant_id' => $this->context->tenantId(), 'instructions' => $instructions]], ['tenant_id'], ['instructions']);
-            $this->audit->note('sale.instructions_changed', 'institution', $this->context->tenantId());
+        $this->set(['instructions' => $instructions], 'sale.instructions_changed');
+    }
+
+    public function onOverdue(string $policy): void
+    {
+        if ($policy !== 'NO_CUT' && ! $this->features->mayPause()) {
+            throw ValidationException::withMessages(['overdue' => 'En kínder, primaria y colegio no se corta el acceso por una deuda.']);
+        }
+        $this->set(['overdue' => $policy], 'sale.overdue_changed');
+    }
+
+    /** @param array<string, string> $values */
+    private function set(array $values, string $action): void
+    {
+        DB::transaction(function () use ($values, $action): void {
+            DB::table('sales_settings')->upsert([['tenant_id' => $this->context->tenantId(), ...$values]], ['tenant_id'], array_keys($values));
+            $this->audit->note($action, 'institution', $this->context->tenantId());
         });
+    }
+
+    /** @return list<array{id: string, title: string, summary: string|null, price: string, parts: int, listed: bool, ready: bool, courses: list<array{id: string, title: string}>}> ready: todos sus cursos están publicados */
+    private function bundles(): array
+    {
+        $items = DB::table('course_bundle_items')->get(['bundle_id', 'course_id'])->groupBy('bundle_id');
+        /** @var list<string> $ids */
+        $ids = $items->flatten()->pluck('course_id')->unique()->values()->all();
+        $titles = $ids === [] ? [] : array_map(fn (array $c): string => $c['title'], $this->context->elevate(fn (): array => $this->seats->brochure($ids)));
+
+        return array_values(DB::table('course_bundles')->orderBy('title')->get()->map(function (stdClass $b) use ($items, $titles): array {
+            $own = ($items->get($b->id) ?? collect())->pluck('course_id')->map(strval(...))->all();
+            $courses = array_intersect_key($titles, array_flip($own));
+
+            return ['id' => (string) $b->id, 'title' => (string) $b->title, 'summary' => $b->summary, 'price' => (string) $b->price, 'parts' => (int) $b->max_parts, 'listed' => (bool) $b->listed,
+                // Si se borró un curso y queda uno solo, ya no es un paquete
+                'ready' => count($courses) === count($own) && count($own) > 1,
+                'courses' => array_map(fn (string $id, string $title): array => ['id' => $id, 'title' => $title], array_keys($courses), array_values($courses))];
+        })->all());
     }
 }

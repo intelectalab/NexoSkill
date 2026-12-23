@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sales\Application;
+
+use App\Modules\Courses\Application\Contracts\SeatHolds;
+use App\Modules\Tenancy\Application\Contracts\Features;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Lo que queda en espera por una cuota vencida, según lo que eligió la institución. Se mira en el momento:
+ * al confirmarse el pago, se abre. Un pago ya avisado no se cuenta como deuda.
+ */
+final readonly class OverduePayments implements SeatHolds
+{
+    /** Días que se esperan después del vencimiento. */
+    public const int GRACE = 3;
+
+    public function __construct(private TenantContext $context, private Features $features, private Calendar $calendar) {}
+
+    public function of(string $studentId): array
+    {
+        return $this->context->elevate(function () use ($studentId): array {
+            $policy = DB::table('sales_settings')->value('overdue');
+            if (! in_array($policy, ['KEEP_DONE', 'CLOSE_COURSE'], true) || ! $this->features->mayPause()) {
+                return [];
+            }
+            $late = DB::table('sales_orders')->where('student_id', $studentId)->where('status', 'PENDING')->where('due_on', '<', $this->calendar->today(-self::GRACE))->select('plan_id');
+            // Solo los cursos a los que entró con esa compra
+            $courses = DB::table('sales_orders as o')->join('sales_order_items as i', 'i.order_id', '=', 'o.id')->where('o.student_id', $studentId)->whereIn('o.plan_id', $late)->where('i.enrolled', true)->whereNotNull('i.course_id')->pluck('i.course_id');
+
+            /** @var list<string> $ids */
+            $ids = $courses->all();
+
+            return array_fill_keys($ids, $policy === 'CLOSE_COURSE' ? self::ALL : self::NEW);
+        });
+    }
+}

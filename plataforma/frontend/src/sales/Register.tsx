@@ -10,7 +10,7 @@ import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type SaleOrder, sales } from './api';
+import { eachPart, money, type SaleOrder, sales } from './api';
 import { methods, texts as t } from './texts';
 
 /** Una venta que se cobró fuera de la plataforma. */
@@ -23,10 +23,27 @@ export function Register({
 }) {
   const say = useSay();
   const [offers, error] = useLoad(sales.offers, 'offers');
+  const bundles = offers?.bundles.filter((b) => b.ready) ?? [];
   const [buyer, setBuyer] = useState<Person | null>(null);
-  const [draft, setDraft] = useState({ course_id: '', amount: '', method: '', reference: '' });
+  const [draft, setDraft] = useState({
+    product: '',
+    amount: '',
+    parts: 1,
+    method: '',
+    reference: '',
+  });
   const form = useSubmit(async () =>
-    onDone(await sales.register({ ...draft, student_id: buyer?.id ?? '' })),
+    onDone(
+      await sales.register({
+        student_id: buyer?.id ?? '',
+        product_id: draft.product,
+        bundle: bundles.some((b) => b.id === draft.product),
+        amount: draft.amount,
+        parts: draft.parts,
+        method: draft.method,
+        reference: draft.reference,
+      }),
+    ),
   );
   const change = (next: Partial<typeof draft>) => setDraft((now) => ({ ...now, ...next }));
   const problem = form.message ?? error;
@@ -64,16 +81,19 @@ export function Register({
           </div>
         )}
         <Select
-          label={say(t.course)}
+          label={t.product}
           options={{
-            '': say(t.chooseCourse),
+            '': say(t.chooseProduct),
             ...Object.fromEntries((offers?.data ?? []).map((c) => [c.id, c.title])),
+            ...Object.fromEntries(bundles.map((b) => [b.id, t.bundleName(b.title)])),
           }}
-          value={draft.course_id}
-          error={form.fields.course_id}
+          value={draft.product}
+          error={form.fields.product_id}
           onChange={(e) => {
-            const price = offers?.data.find((c) => c.id === e.target.value)?.price;
-            change({ course_id: e.target.value, ...(price ? { amount: price } : {}) });
+            const price = [...(offers?.data ?? []), ...bundles].find(
+              (p) => p.id === e.target.value,
+            )?.price;
+            change({ product: e.target.value, ...(price ? { amount: price } : {}) });
           }}
         />
         <Field
@@ -84,6 +104,18 @@ export function Register({
           error={form.fields.amount}
           onChange={(e) => change({ amount: e.target.value })}
         />
+        <Select
+          label={t.parts}
+          options={Object.fromEntries(
+            Array.from({ length: 12 }, (_, i) => [i + 1, t.partsOption(i + 1)]),
+          )}
+          value={draft.parts}
+          error={form.fields.parts}
+          onChange={(e) => change({ parts: Number(e.target.value) })}
+        />
+        {draft.parts > 1 && Number(draft.amount) > 0 && (
+          <p>{t.firstPart(money(eachPart(draft.amount, draft.parts)[0]))}</p>
+        )}
         <Select
           label={t.method}
           options={{ '': t.chooseMethod, ...methods }}

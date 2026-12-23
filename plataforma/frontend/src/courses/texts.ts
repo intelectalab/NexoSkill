@@ -209,6 +209,10 @@ export const texts = {
     progress: (n: number) => `${String(n)} % completado`,
     back: 'Volver al curso',
     backAll: 'Mis cursos',
+    onHold:
+      'Tienes una cuota vencida. Lo que falta de este curso se abre cuando se confirme tu pago. Tu avance está guardado.',
+    onHoldShort: 'En espera por una cuota vencida',
+    pay: 'Ver mis compras',
     done: 'Terminado',
     markDone: 'Marcar como terminado',
     steps: 'Pasos del curso',
@@ -230,6 +234,7 @@ export const texts = {
     certificates: 'Ver mis certificados',
     locked: (lock: Lock) => {
       if (lock.reason === 'AFTER') return `Primero termina «${lock.item}»`;
+      if (lock.reason === 'PAYMENT') return 'Se abre cuando pagues la cuota vencida';
       return lock.reason === 'OPENS' ? `Se abre el ${when(lock.at)}` : `Cerró el ${when(lock.at)}`;
     },
     download: 'Descargar',

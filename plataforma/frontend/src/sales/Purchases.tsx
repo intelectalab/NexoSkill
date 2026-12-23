@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 
-import { when } from '../dates';
+import { plainDay, when } from '../dates';
 import { card, PlainText, Tag } from '../participation/common';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
@@ -14,7 +14,7 @@ import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type Method, type Mine, money, type Order, shop } from './api';
+import { type Method, type Mine, money, nameOf, type Order, shop } from './api';
 import { methods, remote, texts } from './texts';
 
 const t = texts.mine;
@@ -46,9 +46,9 @@ export function Purchases() {
             </div>
           ) : (
             <ul className="grid gap-4">
-              {data.map((order) => (
-                <li key={order.id}>
-                  <Purchase order={order} instructions={instructions} onChange={setMine} />
+              {plansOf(data).map((orders) => (
+                <li key={orders[0].id}>
+                  <Purchase orders={orders} instructions={instructions} onChange={setMine} />
                 </li>
               ))}
             </ul>
@@ -59,33 +59,61 @@ export function Purchases() {
   );
 }
 
+/** Las cuotas de una misma compra van juntas, en su orden. */
+function plansOf(orders: Order[]): [Order, ...Order[]][] {
+  const plans = new Map<string, [Order, ...Order[]]>();
+  for (const order of orders) {
+    const key = order.plan_id ?? order.id;
+    const plan = plans.get(key);
+    if (plan) plan.push(order);
+    else plans.set(key, [order]);
+  }
+  return [...plans.values()].map((plan) => plan.sort((a, b) => a.part - b.part));
+}
+
 function Purchase({
-  order,
+  orders,
   instructions,
   onChange,
 }: {
-  order: Order;
+  orders: [Order, ...Order[]];
   instructions: string | null;
   onChange: (next: Mine) => void;
 }) {
   const say = useSay();
   const [open, setOpen] = useState<'report' | 'cancel' | null>(null);
-  const course = order.items[0];
+  // La que toca: la primera sin pagar o, si no queda ninguna, la última
+  const order =
+    orders.find((o) => o.status === 'REVIEW' || o.status === 'PENDING') ??
+    orders.at(-1) ??
+    orders[0];
+  const inside = orders.some((o) => o.status === 'PAID');
+  const [first] = order.items;
   const { status, reason } = order;
   return (
     <article className={card}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 flex-1 basis-56 gap-1">
-          <h2 className="text-xl font-bold break-words">
-            {order.items.map((i) => i.title).join(', ')}
-          </h2>
+          <h2 className="text-xl font-bold break-words">{nameOf(order)}</h2>
+          {order.bundle && (
+            <p className="break-words">
+              {texts.includes(order.items.map((i) => i.title).join(', '))}
+            </p>
+          )}
           <p className="text-muted">
             {texts.number(order.number)} · {when(order.at)}
           </p>
+          {order.parts > 1 && order.due_on && (
+            <p>
+              {texts.part(order.part, order.parts)}
+              {status === 'PENDING' && `, ${texts.due(plainDay(order.due_on), order.late)}`}
+            </p>
+          )}
+          {orders[0].coupon && <p>{texts.discount(orders[0].coupon, money(orders[0].discount))}</p>}
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
           <span className="text-xl font-bold">{money(order.total)}</span>
-          <Tag warn={status === 'PENDING'}>{t.status[status]}</Tag>
+          <Tag warn={status === 'PENDING'}>{order.late ? texts.expired : t.status[status]}</Tag>
         </div>
       </header>
       {status === 'PENDING' && (
@@ -97,9 +125,11 @@ function Purchase({
           </div>
           <div className="flex flex-wrap gap-3">
             <Button onClick={() => setOpen('report')}>{t.report}</Button>
-            <Button look="plain" onClick={() => setOpen('cancel')}>
-              {t.cancel}
-            </Button>
+            {!inside && (
+              <Button look="plain" onClick={() => setOpen('cancel')}>
+                {t.cancel}
+              </Button>
+            )}
           </div>
         </>
       )}
@@ -113,12 +143,32 @@ function Purchase({
           </Button>
         </>
       )}
-      {status === 'PAID' && course?.course_id && (
+      {orders.length > 1 && (
+        <details>
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+            {t.installments}
+          </summary>
+          <ul className="grid gap-2 pb-2">
+            {orders.map((o) => (
+              <li key={o.id} className="flex flex-wrap justify-between gap-x-4">
+                <span>
+                  {texts.part(o.part, o.parts)}
+                  {o.due_on && `, ${plainDay(o.due_on)}`}
+                </span>
+                <span>
+                  {money(o.total)} · {o.late ? texts.expired : t.status[o.status]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {inside && first && (
         <Link
-          to={`/cursos/${course.course_id}`}
+          to={order.bundle || first.course_id === null ? '/cursos' : `/cursos/${first.course_id}`}
           className="text-brand-ink inline-flex min-h-11 items-center justify-self-start font-semibold"
         >
-          {say(t.enter)}
+          {say(order.bundle ? t.enterMany : t.enter)}
         </Link>
       )}
       {(status === 'CANCELLED' || status === 'REFUNDED') && reason && (

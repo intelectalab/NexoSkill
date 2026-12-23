@@ -61,6 +61,9 @@ final class AuditSentences
         'sale.rejected' => ['sales', 'no aceptó el pago de la orden {name}. Motivo: {reason}'],
         'sale.annulled' => ['sales', 'anuló la orden {name}. Motivo: {reason}'],
         'sale.price_changed' => ['sales', 'puso el curso «{name}» a S/ {price}'],
+        'sale.bundle_saved' => ['sales', 'guardó el paquete «{name}» a S/ {price}'],
+        'sale.coupon_saved' => ['sales', 'guardó el cupón {name}, de {percent} %'],
+        'sale.overdue_changed' => ['sales', 'cambió qué pasa cuando vence una cuota'],
         'sale.instructions_changed' => ['sales', 'cambió a dónde se paga'],
 
         'support.closed' => ['institution', 'cerró la consulta «{name}»'],

@@ -135,8 +135,7 @@ export function Home({
           link={`${location.origin}${hrefOf(BOOK_PATH)}`}
         />
       );
-    if (path.startsWith('/ventas') && may('sales.manage'))
-      return <Sales tab={courseId === 'precios' ? 'prices' : 'orders'} />;
+    if (path.startsWith('/ventas') && may('sales.manage')) return <Sales part={courseId} />;
     if (path === '/horario')
       return me.role === 'COORDINATOR' ? <Timetables /> : <MyTimetable role={me.role} />;
     if (path === '/sedes' && may('institution.manage')) return <Campuses />;

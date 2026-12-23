@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { InstitutionPage } from '../institution/InstitutionPage';
 import { PLAIN, type Template } from '../template';
-import { money } from './api';
+import { eachPart, money } from './api';
 
 const selling: Template = { ...PLAIN, off: [] };
 const order = (more = {}) => ({
@@ -17,6 +17,14 @@ const order = (more = {}) => ({
   reason: null,
   at: '2026-12-23 15:00:00+00',
   paid_at: null,
+  bundle: null,
+  coupon: null,
+  discount: '0.00',
+  plan_id: null,
+  part: 1,
+  parts: 1,
+  due_on: null,
+  late: false,
   items: [{ course_id: 'c1', title: 'Álgebra', price: '1250.50' }],
   ...more,
 });
@@ -30,6 +38,7 @@ const page = (data: unknown[], waiting = data.length) => ({
   data,
   waiting,
   month: { total: '300.00', count: 2 },
+  late: { total: '66.66', count: 1 },
   meta: { total: data.length, page: 1, pages: 1 },
 });
 const course = (more = {}) => ({
@@ -39,10 +48,13 @@ const course = (more = {}) => ({
   cover: null,
   sections: [{ title: 'Unidad 1', items: 3 }],
   price: '1250.50',
+  parts: 1,
   enrolled: false,
   order: null,
   ...more,
 });
+
+const rest = { bundles: [], instructions: null, overdue: 'NO_CUT', may_pause: true };
 
 let routes: Record<string, unknown>;
 let sent: { key: string; body: unknown }[];
@@ -95,6 +107,7 @@ it('escribe los montos en soles', () => {
 it('el alumno pide un curso y pasa a ver cómo pagarlo', async () => {
   routes['GET /catalog'] = {
     data: [course(), course({ id: 'c2', title: 'Física', enrolled: true })],
+    bundles: [],
   };
   routes['POST /catalog/c1'] = { data: order() };
   routes['GET /purchases'] = { data: [order()], instructions: 'Yape al 999 888 777' };
@@ -102,6 +115,7 @@ it('el alumno pide un curso y pasa a ver cómo pagarlo', async () => {
   expect(await screen.findByText('Ya estás en este curso')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Comprar: Álgebra' }));
   expect(screen.getByRole('dialog')).toHaveTextContent('Todavía no se cobra nada');
+  expect(screen.queryByLabelText('Cómo quieres pagar')).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Crear mi orden' }));
   expect(await screen.findByText('Yape al 999 888 777')).toBeVisible();
   expect(location.pathname).toBe('/catalogo/compras');
@@ -172,8 +186,8 @@ it('si el número ya pagó otra orden, lo dice', async () => {
 it('registra una venta cobrada en persona, con el precio del curso', async () => {
   routes['GET /sales'] = page([]);
   routes['GET /sales/offers'] = {
-    data: [{ id: 'c1', title: 'Álgebra', price: '120.50', listed: true }],
-    instructions: null,
+    data: [{ id: 'c1', title: 'Álgebra', price: '120.50', parts: 1, listed: true }],
+    ...rest,
   };
   routes['GET /course-people'] = {
     data: [{ id: 'luis', first_name: 'Luis', last_name: 'Quispe', email: null, code: 'A1' }],
@@ -184,14 +198,16 @@ it('registra una venta cobrada en persona, con el precio del curso', async () =>
   const dialog = within(screen.getByRole('dialog'));
   await userEvent.type(dialog.getByLabelText('Quién compra'), 'luis');
   await userEvent.click(await dialog.findByRole('button', { name: /^Elegir: Luis/ }));
-  await userEvent.selectOptions(dialog.getByLabelText('Curso'), 'Álgebra');
-  expect(dialog.getByLabelText('Cuánto pagó, en soles')).toHaveValue('120.50');
+  await userEvent.selectOptions(dialog.getByLabelText('Qué compra'), 'Álgebra');
+  expect(dialog.getByLabelText('Precio total, en soles')).toHaveValue('120.50');
   await userEvent.selectOptions(dialog.getByLabelText('Cómo pagó'), 'Efectivo');
   await userEvent.click(dialog.getByRole('button', { name: 'Registrar venta' }));
   expect(await screen.findByText('Listo. Luis Quispe ya está en «Álgebra».')).toBeVisible();
   expect(body('POST /sales')).toEqual({
     student_id: 'luis',
-    course_id: 'c1',
+    product_id: 'c1',
+    bundle: false,
+    parts: 1,
     amount: '120.50',
     method: 'CASH',
     reference: '',
@@ -200,18 +216,24 @@ it('registra una venta cobrada en persona, con el precio del curso', async () =>
 
 it('pone el precio de un curso y cómo se paga', async () => {
   const offers = {
-    data: [{ id: 'c1', title: 'Álgebra', price: null, listed: false }],
-    instructions: null,
+    data: [{ id: 'c1', title: 'Álgebra', price: null, parts: 1, listed: false }],
+    ...rest,
   };
   routes['GET /sales/offers'] = offers;
   routes['PUT /sales/offers/c1'] = offers;
   routes['PUT /sales/instructions'] = offers;
   open('COORDINATOR', '/ventas/precios');
   await userEvent.type(await screen.findByLabelText('Instrucciones para pagar'), 'Yape al 999');
-  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar: Cómo te pagan' }));
   await userEvent.type(screen.getByLabelText(/^Precio de «Álgebra»/), '80');
+  await userEvent.selectOptions(
+    screen.getByLabelText('Se puede pagar en: Álgebra'),
+    'Hasta 3 cuotas',
+  );
   await userEvent.click(screen.getByRole('button', { name: 'Guardar: Álgebra' }));
-  await waitFor(() => expect(body('PUT /sales/offers/c1')).toEqual({ price: '80', listed: true }));
+  await waitFor(() =>
+    expect(body('PUT /sales/offers/c1')).toEqual({ price: '80', parts: 3, listed: true }),
+  );
   expect(body('PUT /sales/instructions')).toEqual({ instructions: 'Yape al 999' });
 });
 
@@ -219,4 +241,159 @@ it('quien no tiene el permiso no entra a Ventas', async () => {
   open('COORDINATOR', '/ventas', selling, ['courses.edit']);
   await waitFor(() => expect(location.pathname).toBe('/'));
   expect(sent.some((s) => s.key.startsWith('GET /sales'))).toBe(false);
+});
+
+it('reparte las cuotas como el servidor', () => {
+  expect(eachPart('100.00', 3)).toEqual(['33.33', '33.34']);
+  expect(eachPart('0.29', 1)).toEqual(['0.29', '0.29']);
+});
+
+it('compra un paquete en cuotas, con un cupón', async () => {
+  routes['GET /catalog'] = {
+    data: [],
+    bundles: [
+      {
+        id: 'b1',
+        title: 'Todo ciencias',
+        summary: null,
+        price: '200.00',
+        parts: 3,
+        courses: ['Álgebra', 'Física'],
+        enrolled: false,
+        order: null,
+      },
+    ],
+  };
+  routes['POST /catalog/quote'] = {
+    data: { price: '200.00', discount: '100.00', total: '100.00' },
+  };
+  routes['POST /catalog/bundles/b1'] = { data: order() };
+  routes['GET /purchases'] = { data: [], instructions: null };
+  open('STUDENT', '/catalogo');
+  await userEvent.click(await screen.findByRole('button', { name: 'Comprar: Todo ciencias' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.type(dialog.getByLabelText(/^Cupón/), 'mitad');
+  await userEvent.click(dialog.getByRole('button', { name: 'Aplicar' }));
+  expect(await dialog.findByText(/Descuento: S/)).toHaveTextContent('100.00');
+  await userEvent.selectOptions(dialog.getByLabelText('Cómo quieres pagar'), '3');
+  expect(dialog.getByText(/La última es de/)).toHaveTextContent('33.34');
+  await userEvent.click(dialog.getByRole('button', { name: 'Crear mi orden' }));
+  await waitFor(() => expect(location.pathname).toBe('/catalogo/compras'));
+  expect(body('POST /catalog/bundles/b1')).toEqual({ parts: 3, coupon: 'mitad' });
+});
+
+it('sus cuotas van juntas y se paga la que toca', async () => {
+  const part = (n: number, more = {}) =>
+    order({
+      id: `o${String(n)}`,
+      number: n,
+      plan_id: 'p1',
+      part: n,
+      parts: 3,
+      total: '33.33',
+      due_on: `2027-0${String(n)}-28`,
+      ...more,
+    });
+  routes['GET /purchases'] = {
+    data: [part(3), part(2, { late: true }), part(1, { status: 'PAID', method: 'CASH' })],
+    instructions: 'Yape',
+  };
+  open('STUDENT', '/catalogo/compras');
+  expect(await screen.findByText(/^Cuota 2 de 3, venció el/)).toBeVisible();
+  expect(screen.getAllByRole('button', { name: 'Ya pagué' })).toHaveLength(1);
+  // Con una cuota pagada ya está dentro, y no se arrepiente solo
+  expect(screen.getByText('Entrar al curso')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Ya no lo quiero' })).toBeNull();
+});
+
+it('crea un paquete y un cupón', async () => {
+  const offers = {
+    ...rest,
+    data: [
+      { id: 'c1', title: 'Álgebra', price: '80.00', parts: 1, listed: true },
+      { id: 'c2', title: 'Física', price: null, parts: 1, listed: false },
+    ],
+  };
+  routes['GET /sales/offers'] = offers;
+  routes['POST /sales/bundles'] = offers;
+  routes['GET /sales/coupons'] = { data: [] };
+  routes['POST /sales/coupons'] = { data: [] };
+  open('COORDINATOR', '/ventas/paquetes');
+  await screen.findByText('Todavía no hay paquetes.');
+  await userEvent.click(screen.getByRole('button', { name: 'Crear un paquete' }));
+  await userEvent.type(screen.getByLabelText('Nombre'), 'Ciencias');
+  await userEvent.click(screen.getByLabelText('Álgebra'));
+  await userEvent.click(screen.getByLabelText('Física'));
+  await userEvent.type(screen.getByLabelText('Precio, en soles'), '150');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() =>
+    expect(body('POST /sales/bundles')).toEqual({
+      title: 'Ciencias',
+      summary: '',
+      price: '150',
+      parts: 1,
+      listed: true,
+      courses: ['c1', 'c2'],
+    }),
+  );
+
+  await userEvent.click(screen.getByRole('link', { name: 'Cupones' }));
+  await screen.findByText('Todavía no hay cupones.');
+  await userEvent.click(screen.getByRole('button', { name: 'Crear un cupón' }));
+  await userEvent.type(screen.getByLabelText('Código'), 'VERANO');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() =>
+    expect(body('POST /sales/coupons')).toMatchObject({
+      code: 'VERANO',
+      percent: '10',
+      course_id: '',
+      max_uses: '50',
+      active: true,
+    }),
+  );
+});
+
+it('en un colegio no ofrece cortar el acceso por una deuda', async () => {
+  routes['GET /sales/offers'] = { ...rest, data: [], may_pause: false };
+  open('COORDINATOR', '/ventas/precios');
+  expect(await screen.findByText(/no se corta el acceso por una deuda/)).toBeVisible();
+  expect(screen.queryByRole('radio')).toBeNull();
+});
+
+it('el curso en espera dice por qué y lleva a pagar', async () => {
+  routes['GET /learn/courses/c1'] = {
+    data: {
+      id: 'c1',
+      title: 'Álgebra',
+      summary: null,
+      level: null,
+      progress: 50,
+      on_hold: true,
+      sections: [
+        {
+          id: 's1',
+          title: 'Unidad 1',
+          items: [
+            {
+              id: 'i1',
+              type: 'LINK',
+              title: 'Dos',
+              required: true,
+              completion: 'VIEW',
+              done: false,
+              lock: { reason: 'PAYMENT' },
+              text: null,
+            },
+          ],
+        },
+      ],
+    },
+  };
+  open('STUDENT', '/cursos/c1');
+  expect(await screen.findByText(/Tienes una cuota vencida/)).toBeVisible();
+  expect(screen.getByText('Se abre cuando pagues la cuota vencida')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Ver mis compras' })).toHaveAttribute(
+    'href',
+    '/catalogo/compras',
+  );
 });

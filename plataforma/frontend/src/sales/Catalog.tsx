@@ -1,25 +1,25 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { Cover } from '../courses/Cover';
 import { Tag } from '../participation/common';
-import { navigate } from '../router';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
-import { Confirm } from '../ui/Confirm';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { useLoad } from '../ui/useLoad';
-import { type CatalogCourse, money, shop } from './api';
+import { type CatalogBundle, type CatalogCourse, eachPart, money, shop } from './api';
+import { Buy, type Buying } from './Buy';
 import { texts } from './texts';
 
 const t = texts.catalog;
 const link = 'text-brand-ink inline-flex min-h-11 items-center font-semibold';
+const box = 'border-line bg-surface grid content-start gap-3 rounded-2xl border-2 p-5';
 
 /** Lo que el alumno puede comprar. */
 export function Catalog() {
   const say = useSay();
-  const [list, error] = useLoad(shop.catalog, 'catalog');
-  const [buying, setBuying] = useState<CatalogCourse | null>(null);
+  const [shown, error] = useLoad(shop.catalog, 'catalog');
+  const [buying, setBuying] = useState<Buying | null>(null);
   return (
     <section className="grid gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -31,78 +31,111 @@ export function Catalog() {
           {t.purchases}
         </Link>
       </header>
-      <Loaded value={list} error={error}>
-        {(courses) =>
-          courses.length === 0 ? (
-            <p className="text-lg">{say(t.empty)}</p>
-          ) : (
-            <ul className="grid gap-4 sm:grid-cols-2">
-              {courses.map((course) => (
-                <li
-                  key={course.id}
-                  className="border-line bg-surface grid content-start gap-3 rounded-2xl border-2 p-5"
-                >
-                  <Cover id={course.id} title={course.title} cover={course.cover} />
-                  {course.summary && <p className="text-muted break-words">{course.summary}</p>}
-                  {course.sections.length > 0 && (
-                    <details>
-                      <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
-                        {t.content}
-                      </summary>
-                      <ul className="grid gap-2 pb-2">
-                        {course.sections.map((section, i) => (
-                          <li key={i} className="flex justify-between gap-4">
-                            <span className="min-w-0 break-words">{section.title}</span>
-                            <span className="text-muted shrink-0">{t.count(section.items)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                  <Offer course={course} onBuy={() => setBuying(course)} />
-                </li>
-              ))}
-            </ul>
-          )
-        }
+      <Loaded value={shown} error={error}>
+        {({ data, bundles }) => (
+          <>
+            {data.length + bundles.length === 0 && <p className="text-lg">{say(t.empty)}</p>}
+            {bundles.length > 0 && (
+              <Group title={t.bundles}>
+                {bundles.map((bundle) => (
+                  <li key={bundle.id} className={box}>
+                    <h3 className="font-display text-xl font-bold break-words">{bundle.title}</h3>
+                    {bundle.summary && <p className="text-muted break-words">{bundle.summary}</p>}
+                    <ul className="grid list-disc gap-1 pl-5">
+                      {bundle.courses.map((course) => (
+                        <li key={course} className="break-words">
+                          {course}
+                        </li>
+                      ))}
+                    </ul>
+                    <Offer item={bundle} bundle onBuy={setBuying} />
+                  </li>
+                ))}
+              </Group>
+            )}
+            {data.length > 0 && (
+              <Group title={bundles.length > 0 ? say(t.single) : null}>
+                {data.map((course) => (
+                  <li key={course.id} className={box}>
+                    <Cover id={course.id} title={course.title} cover={course.cover} />
+                    {course.summary && <p className="text-muted break-words">{course.summary}</p>}
+                    {course.sections.length > 0 && (
+                      <details>
+                        <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+                          {t.content}
+                        </summary>
+                        <ul className="grid gap-2 pb-2">
+                          {course.sections.map((section, i) => (
+                            <li key={i} className="flex justify-between gap-4">
+                              <span className="min-w-0 break-words">{section.title}</span>
+                              <span className="text-muted shrink-0">{t.count(section.items)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                    <Offer item={course} bundle={false} onBuy={setBuying} />
+                  </li>
+                ))}
+              </Group>
+            )}
+          </>
+        )}
       </Loaded>
-      {buying && (
-        <Confirm
-          title={t.buyTitle(buying.title)}
-          detail={t.buyDetail(money(buying.price))}
-          action={t.buyYes}
-          onConfirm={async () => {
-            await shop.buy(buying.id);
-            navigate('/catalogo/compras');
-          }}
-          onClose={() => setBuying(null)}
-        />
-      )}
+      {buying && <Buy item={buying} onClose={() => setBuying(null)} />}
     </section>
   );
 }
 
-function Offer({ course, onBuy }: { course: CatalogCourse; onBuy: () => void }) {
+function Group({ title, children }: { title: string | null; children: ReactNode }) {
+  return (
+    <section className="grid gap-3">
+      {title && <h2 className="text-2xl font-bold">{title}</h2>}
+      <ul className="grid gap-4 sm:grid-cols-2">{children}</ul>
+    </section>
+  );
+}
+
+function Offer({
+  item,
+  bundle,
+  onBuy,
+}: {
+  item: CatalogCourse | CatalogBundle;
+  bundle: boolean;
+  onBuy: (item: Buying) => void;
+}) {
   const say = useSay();
-  if (course.enrolled)
+  // Con cuotas por pagar se sigue viendo cómo pagarlas, aunque ya esté dentro
+  if (item.enrolled && item.order === null)
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tag>{say(t.inside)}</Tag>
-        <Link to={`/cursos/${course.id}`} className={link}>
+        <Tag>{say(bundle ? t.inBundle : t.inside)}</Tag>
+        <Link to={bundle ? '/cursos' : `/cursos/${item.id}`} className={link}>
           {t.enter}
         </Link>
       </div>
     );
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-2xl font-bold">{money(course.price)}</span>
-      {course.order === null ? (
-        <Button aria-label={`${t.buy}: ${course.title}`} onClick={onBuy}>
+      <span className="grid">
+        <span className="text-2xl font-bold">{money(item.price)}</span>
+        {item.parts > 1 && (
+          <span>{t.upTo(item.parts, money(eachPart(item.price, item.parts)[0]))}</span>
+        )}
+      </span>
+      {item.order === null ? (
+        <Button
+          aria-label={`${t.buy}: ${item.title}`}
+          onClick={() =>
+            onBuy({ id: item.id, title: item.title, price: item.price, parts: item.parts, bundle })
+          }
+        >
           {t.buy}
         </Button>
       ) : (
         <Link to="/catalogo/compras" className={link}>
-          {course.order.status === 'REVIEW' ? t.review : t.pay}
+          {item.order.status === 'REVIEW' ? t.review : t.pay}
         </Link>
       )}
     </div>

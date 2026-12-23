@@ -18,6 +18,7 @@ use App\Modules\Messages\Domain\Events\MessageSent;
 use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
+use App\Modules\Sales\Domain\Events\InstallmentDue;
 use App\Modules\Sales\Domain\Events\OrderMoved;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
 use App\Modules\Support\Domain\Events\QuestionAnswered;
@@ -114,11 +115,19 @@ final readonly class WhenToNotify
             return;
         }
         [$title, $body, $path] = match ($event->to) {
-            'PAID' => ["Ya puedes entrar a «{$event->title}»", "La institución confirmó tu pago de la orden {$event->number}.", '/cursos'],
+            'PAID' => $event->part > 1 ? ["Confirmaron tu pago de «{$event->title}»", "Es la orden {$event->number}.", '/catalogo/compras'] : ["Ya puedes entrar a «{$event->title}»", "La institución confirmó tu pago de la orden {$event->number}.", '/cursos'],
             'REJECTED' => ["No encontramos tu pago de «{$event->title}»", "Motivo: {$event->reason} Revisa el número de operación y envíalo otra vez.", '/catalogo/compras'],
             default => ["Se anuló tu compra de «{$event->title}»", "Motivo: {$event->reason}", '/catalogo/compras'],
         };
         $this->notifier->send([$event->studentId], 'SALE', $title, $body, $path, $key);
+    }
+
+    /** Una vez antes de que venza y otra si ya venció. */
+    public function installment(InstallmentDue $event): void
+    {
+        $day = self::date($event->dueOn);
+        $what = "la cuota {$event->part} de {$event->parts} de «{$event->title}»";
+        $this->notifier->send([$event->studentId], 'SALE', $event->late ? "Venció $what" : "Pronto vence $what", $event->late ? "Venció el $day. Si ya la pagaste, avísalo en «Mis compras»." : "Vence el $day. En «Mis compras» ves cómo pagarla.", '/catalogo/compras', "installment:{$event->orderId}:".($event->late ? 'late' : 'soon'));
     }
 
     private function name(string $id): string

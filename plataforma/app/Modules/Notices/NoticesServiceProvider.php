@@ -18,6 +18,7 @@ use App\Modules\Notices\Application\WhenToNotify;
 use App\Modules\Notices\Http\NoticeController;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
+use App\Modules\Sales\Domain\Events\InstallmentDue;
 use App\Modules\Sales\Domain\Events\OrderMoved;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
 use App\Modules\Support\Domain\Events\QuestionAnswered;
@@ -52,6 +53,7 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(QuestionAsked::class, [WhenToNotify::class, 'asked']);
         Event::listen(QuestionAnswered::class, [WhenToNotify::class, 'answered']);
         Event::listen(ComplaintFiled::class, [WhenToNotify::class, 'complaint']);
+        Event::listen(InstallmentDue::class, [WhenToNotify::class, 'installment']);
         Event::listen(OrderMoved::class, [WhenToNotify::class, 'sale']);
         Event::listen(MessageSent::class, [WhenToNotify::class, 'message']);
 
