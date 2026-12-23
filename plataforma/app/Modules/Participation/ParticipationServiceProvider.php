@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\Participation;
 
 use App\Modules\Participation\Application\ClassSchedule;
+use App\Modules\Participation\Application\Contracts\ForumActivity;
 use App\Modules\Participation\Application\Contracts\LiveClasses;
 use App\Modules\Participation\Application\Contracts\SharedItems;
+use App\Modules\Participation\Application\ForumPosts;
 use App\Modules\Participation\Application\ItemSetup;
 use App\Modules\Participation\Http\ForumController;
 use App\Modules\Participation\Http\GlossaryController;
@@ -24,6 +26,7 @@ final class ParticipationServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(SharedItems::class, ItemSetup::class);
+        $this->app->bind(ForumActivity::class, ForumPosts::class);
         $this->app->bind(LiveClasses::class, ClassSchedule::class);
     }
 

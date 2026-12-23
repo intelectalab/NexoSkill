@@ -13,6 +13,7 @@ import {
   Shapes,
   Target,
   TrendingUp,
+  Trophy,
   Users,
   UsersRound,
 } from 'lucide-react';
@@ -57,6 +58,12 @@ export const menus: Record<Role, MenuItem[]> = {
       icon: Target,
       about: 'Ejercicios por tema, en cinco niveles.',
     },
+    {
+      path: '/retos',
+      label: 'Retos e insignias',
+      icon: Trophy,
+      about: 'Tus puntos, los retos con premio y lo que ganaste.',
+    },
     { path: '/notas', label: 'Mis notas', icon: BadgeCheck, about: 'Tus notas de cada curso.' },
     calendar,
     {
@@ -88,6 +95,12 @@ export const menus: Record<Role, MenuItem[]> = {
       about: 'Los 41 tipos, para probarlos y crear los tuyos.',
     },
     {
+      path: '/retos',
+      label: 'Retos e insignias',
+      icon: Trophy,
+      about: 'Lo que tus alumnos ganan al aprender.',
+    },
+    {
       path: '/alumnos',
       label: 'Mis alumnos',
       icon: Users,
@@ -108,6 +121,12 @@ export const menus: Record<Role, MenuItem[]> = {
       label: 'Banco de preguntas',
       icon: Library,
       about: 'El banco general, que comparten los cursos.',
+    },
+    {
+      path: '/retos',
+      label: 'Retos e insignias',
+      icon: Trophy,
+      about: 'Lo que los alumnos ganan al aprender.',
     },
     { path: '/alumnos', label: 'Alumnos', icon: GraduationCap, about: '' },
     { path: '/docentes', label: 'Docentes', icon: UsersRound, about: '' },

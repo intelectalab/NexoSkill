@@ -19,6 +19,7 @@ final class PracticeServiceProvider extends ServiceProvider
             Route::delete('topics/{topic}', [PracticeController::class, 'remove'])->whereUuid('topic');
             Route::get('errors', [PracticeController::class, 'errors']);
             Route::get('errors/{question}', [PracticeController::class, 'error'])->whereUuid('question');
+            Route::get('history', [PracticeController::class, 'history']);
             Route::post('sessions', [PracticeController::class, 'start']);
             Route::post('errors/sessions', [PracticeController::class, 'drill']);
             Route::get('sessions/{practice}', [PracticeController::class, 'show'])->whereUuid('practice');

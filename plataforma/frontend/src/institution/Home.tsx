@@ -12,6 +12,7 @@ import { OpenAnswers, TaskWork, ToGrade } from '../grades/ToGrade';
 import { Announcements } from '../notices/Announcements';
 import { StaffItem } from '../participation/SharedView';
 import { ErrorReview, Errors } from '../practice/Errors';
+import { History } from '../practice/History';
 import { MyPath } from '../practice/MyPath';
 import { Practice } from '../practice/Practice';
 import { Session } from '../practice/Session';
@@ -19,6 +20,9 @@ import { BankView } from '../questions/BankView';
 import { TypesPage } from '../questions/TypesPage';
 import { FollowUp } from '../reports/FollowUp';
 import { texts as reportTexts } from '../reports/texts';
+import { ChallengeRun } from '../rewards/ChallengeRun';
+import { Manage } from '../rewards/Manage';
+import { MyRewards } from '../rewards/MyRewards';
 import { navigate, usePath } from '../router';
 import { Account } from './Account';
 import { AdminHome } from './AdminHome';
@@ -56,7 +60,7 @@ export function Home({
     path === '/calendario' ||
     path.startsWith('/banco/nueva/') ||
     (path.startsWith(`${item.path}/`) &&
-      ['/cursos', '/notas', '/por-calificar', '/practicar'].includes(item.path));
+      ['/cursos', '/notas', '/por-calificar', '/practicar', '/retos'].includes(item.path));
   useEffect(() => {
     if (item.path !== path && !inside) navigate(item.path, { replace: true });
   }, [item.path, path, inside]);
@@ -94,7 +98,14 @@ export function Home({
     if (item.path === '/practicar') {
       if (courseId === 'errores')
         return itemId ? <ErrorReview key={itemId} id={itemId} /> : <Errors />;
+      if (courseId === 'historial') return <History />;
       return courseId ? <Session key={courseId} id={courseId} /> : <Practice />;
+    }
+    if (item.path === '/retos') {
+      if (me.role === 'STUDENT' && courseId === 'intento' && itemId)
+        return <ChallengeRun key={itemId} id={itemId} />;
+      const tab = courseId === 'insignias' ? 'badges' : 'challenges';
+      return me.role === 'STUDENT' ? <MyRewards tab={tab} /> : <Manage tab={tab} />;
     }
     if (item.path === '/por-calificar') {
       if (courseId === 'tarea' && itemId) return <TaskWork key={itemId} id={itemId} />;

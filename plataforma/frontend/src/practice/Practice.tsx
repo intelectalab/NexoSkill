@@ -1,4 +1,4 @@
-import { CalendarCheck, ChevronRight, Flame, RotateCcw } from 'lucide-react';
+import { CalendarCheck, ChevronRight, Flame, History, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 
 import { Field } from '../ui/Field';
@@ -64,6 +64,12 @@ export function Practice() {
               <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
             </Link>
           </div>
+          <Link
+            to="/practicar/historial"
+            className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
+          >
+            <History aria-hidden="true" className="size-5" /> {t.history}
+          </Link>
           {all.length === 0 && <p className="text-muted text-lg">{t.empty}</p>}
           {all.length > FEW && (
             <Field

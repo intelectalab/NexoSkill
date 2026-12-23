@@ -111,6 +111,10 @@ final class World
         $this->add('assessments', 'examen', ['bank_id' => $this->id['banco'], 'title' => 'Examen', 'mode' => 'EXAM', 'complexity_level' => 1, 'status' => 'PUBLISHED']);
         $this->add('assessment_items', null, ['assessment_id' => $this->id['examen'], 'position' => 1, 'question_id' => $this->id['pregunta']]);
 
+        $this->add('badges', 'insignia', ['name' => 'Fracciones', 'drawing' => 'medal', 'color' => 1]);
+        $this->add('challenges', 'reto', ['title' => 'Reto', 'level' => 1, 'question_count' => 3, 'goal_percent' => 80, 'points' => 50, 'badge_id' => $this->id['insignia'], 'created_by' => $this->id['docente']]);
+        $this->add('challenge_skills', null, ['challenge_id' => $this->id['reto'], 'skill_id' => $this->id['tema']]);
+
         foreach (['ana', 'beto'] as $student) {
             $user = ['user_id' => $this->id[$student]];
             $this->add('submissions', "intento_$student", [...$user, 'mode' => 'EXAM', 'assessment_id' => $this->id['examen'], 'status' => 'FINISHED', 'finished_at' => now(), 'grade_percent' => 70]);
@@ -122,6 +126,8 @@ final class World
             $this->add('skill_mastery', null, [...$user, 'skill_id' => $this->id['tema'], 'level' => 1]);
             $this->add('student_path_items', null, [...$user, 'skill_id' => $this->id['tema']]);
             $this->add('error_notebook_entries', null, [...$user, 'question_id' => $this->id['pregunta'], 'last_wrong_item_id' => $this->id["item_$student"]]);
+            $this->add('user_badges', null, [...$user, 'badge_id' => $this->id['insignia']]);
+            $this->add('reward_points', null, [...$user, 'source' => 'CHALLENGE', 'source_key' => $this->id['reto'], 'points' => 50]);
             $this->add('daily_activity', null, [...$user, 'activity_date' => '2026-12-21']);
         }
     }

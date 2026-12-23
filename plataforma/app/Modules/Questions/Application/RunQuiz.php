@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Questions\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseProgress;
+use App\Modules\Courses\Domain\Events\WorkFinished;
 use App\Modules\Files\Application\Contracts\AudioStore;
 use App\Modules\Questions\Domain\AttemptPolicy;
 use App\Shared\Tenancy\TenantContext;
@@ -252,7 +253,7 @@ final readonly class RunQuiz
     private function grade(string $attemptId): void
     {
         $this->asServer(function () use ($attemptId): void {
-            $attempt = DB::table('submissions')->where('id', $attemptId)->lockForUpdate()->first(['user_id', 'status']);
+            $attempt = DB::table('submissions')->where('id', $attemptId)->lockForUpdate()->first(['user_id', 'status', 'course_id']);
             if ($attempt === null || $attempt->status !== 'IN_REVIEW') {
                 return;
             }
@@ -279,6 +280,10 @@ final readonly class RunQuiz
                 $this->attempts->write($item, $attempt->user_id, $checked, collect(), (string) Str::uuid7(), hash('sha256', $item->draft_json));
             }
             $this->attempts->settle($attemptId);
+            // Recién ahora hay nota: lo que dependía de ella se vuelve a mirar
+            if (DB::table('submissions')->where('id', $attemptId)->value('status') === 'FINISHED') {
+                event(new WorkFinished($attempt->course_id, $attempt->user_id));
+            }
         });
     }
 

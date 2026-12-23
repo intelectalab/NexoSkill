@@ -34,6 +34,7 @@ export const texts = {
     today: (n: number) => `Hoy: ${plural(n, 'pregunta', 'preguntas')}`,
     errors: (n: number) => plural(n, 'error por repasar', 'errores por repasar'),
     noErrors: 'Nada por repasar',
+    history: 'Ver tus últimas prácticas',
     empty: 'Todavía no hay temas para practicar. Aparecen cuando tus docentes publican preguntas.',
     search: 'Buscar tema',
     noResults: 'Ningún tema coincide.',
@@ -65,6 +66,13 @@ export const texts = {
     review: 'Revisar mis respuestas',
     path: 'Ver mi ruta',
     errors: 'Ver mis errores',
+  },
+  history: {
+    title: 'Tus últimas prácticas',
+    empty: 'Todavía no practicaste. Aquí verás cómo te fue en las últimas 20.',
+    unfinished: 'a medias',
+    again: 'Otra vez',
+    resume: 'Seguir',
   },
   errors: {
     title: 'Errores por repasar',

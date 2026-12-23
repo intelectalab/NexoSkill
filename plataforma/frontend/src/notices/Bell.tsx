@@ -1,4 +1,11 @@
-import { Award, Bell as BellIcon, ClipboardCheck, type LucideIcon, Megaphone } from 'lucide-react';
+import {
+  Award,
+  Bell as BellIcon,
+  ClipboardCheck,
+  type LucideIcon,
+  Medal,
+  Megaphone,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import { when } from '../dates';
@@ -14,6 +21,7 @@ const icons: Record<NoticeItem['kind'], LucideIcon> = {
   ANNOUNCEMENT: Megaphone,
   GRADE: ClipboardCheck,
   CERTIFICATE: Award,
+  BADGE: Medal,
 };
 
 /** Se actualiza al cambiar de pantalla: no hace falta tener la página preguntando todo el tiempo. */

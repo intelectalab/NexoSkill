@@ -145,6 +145,23 @@ La portada es el doble de ancha que alta y se ve al publicar; sin ella queda el 
 - **Acepta:** se arman desde un teléfono de 360 px y solo con el teclado; un problema al guardar abre la lámina que lo tiene; una foto usada en un curso no se puede borrar de la biblioteca; ninguna lámina se toca ni se califica.
 - **Columnas:** `courses.cover`
 
+## Igualar el prototipo completo
+Pedido el 22/12/2026. El orden de los bloques está en `ALCANCE.md`; aquí se detalla el que está en curso.
+
+### S19 · Insignias, puntos, retos e historial
+**Hecho el 22/12/2026.** Todo en una sola opción del menú, *Retos e insignias*. En un reto hay una sola oportunidad por pregunta, y no cambia lo que el alumno domina ni sus notas. Las insignias de un curso las crea quien lo dicta; las de toda la institución, el administrador.
+Insignias que se entregan solas al cumplir una condición, retos con meta y premio, puntos que muestran el avance e historial de las prácticas.
+- **Acepta:** un reto logrado tres veces paga una sola vez; con tiempo, manda el reloj del servidor; borrar un reto o una insignia conserva lo ganado; los puntos no bajan al fallar después.
+
+### S20 · Simulacros
+Exámenes de práctica por áreas, con tiempo, puntaje a favor y en contra, resultado por área y puesto.
+
+### S21 · Importar preguntas
+Desde Moodle XML, CSV y Excel. Todo entra como borrador y una fila dañada no detiene a las demás.
+
+### S22 · Los 17 tipos que faltan
+Los de una sola especialidad que el alcance anterior dejó fuera.
+
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.
 - **Cuentas y dominio:** servidor, dominio con acceso a su DNS y correo saliente.

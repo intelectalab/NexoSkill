@@ -11,6 +11,7 @@ use App\Modules\Notices\Application\NoticeMail;
 use App\Modules\Notices\Application\WhenToNotify;
 use App\Modules\Notices\Http\NoticeController;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
+use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use App\Shared\Outbox\OutboxHandler;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -31,6 +32,7 @@ final class NoticesServiceProvider extends ServiceProvider
     {
         Event::listen([GradeChanged::class, AnswersGraded::class], [WhenToNotify::class, 'graded']);
         Event::listen([CertificateIssued::class, CertificateRevoked::class], [WhenToNotify::class, 'certificate']);
+        Event::listen(BadgeEarned::class, [WhenToNotify::class, 'badge']);
 
         RateLimiter::for('announcements', fn (Request $request): Limit => Limit::perMinute(10)->by('announcements|'.$request->session()->getId()));
 

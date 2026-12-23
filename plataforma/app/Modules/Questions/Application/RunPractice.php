@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application;
 
-use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
-use App\Modules\Questions\Domain\KindCatalog;
 use App\Shared\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Database\Query\Builder;
@@ -19,12 +17,14 @@ final readonly class RunPractice implements PracticeBank
 {
     private const int SIZE = 5;
 
-    public function __construct(private TenantContext $context, private CourseDirectory $courses, private Attempts $attempts) {}
+    private const int HISTORY = 20;
+
+    public function __construct(private TenantContext $context, private PracticeQuestions $bank, private Attempts $attempts) {}
 
     public function topics(array $courseIds): array
     {
         return $this->asServer(function () use ($courseIds): array {
-            $levels = $this->bank($courseIds)->distinct()->get(['t.id', 'q.complexity_level'])->groupBy('id');
+            $levels = $this->bank->query($courseIds)->distinct()->get(['t.id', 'q.complexity_level'])->groupBy('id');
             $ids = $levels->keys()->all();
             $before = DB::table('skill_prerequisites')->whereIn('skill_id', $ids)->get(['skill_id', 'prerequisite_skill_id'])->groupBy('skill_id');
             // Una del banco general que el docente trajo a su curso trae su tema
@@ -49,7 +49,7 @@ final readonly class RunPractice implements PracticeBank
 
     public function usable(array $questionIds, array $courseIds): array
     {
-        return $this->asServer(fn (): array => $this->bank($courseIds)->whereIn('q.id', $questionIds)
+        return $this->asServer(fn (): array => $this->bank->query($courseIds)->whereIn('q.id', $questionIds)
             ->get(['q.id', 'q.skill_id', 't.title', 'q.complexity_level', DB::raw("v.prompt_json->>'stem' as stem")])
             ->mapWithKeys(fn (stdClass $q): array => [$q->id => ['id' => $q->id, 'topic_id' => $q->skill_id, 'topic' => $q->title, 'level' => $q->complexity_level, 'stem' => $q->stem]])->all());
     }
@@ -63,7 +63,7 @@ final readonly class RunPractice implements PracticeBank
             }
             $last = DB::table('submission_items as i')->join('question_versions as v', 'v.id', '=', 'i.question_version_id')
                 ->where('i.user_id', $studentId)->whereNotNull('i.answered_at')->groupBy('v.question_id')->selectRaw('v.question_id, max(i.answered_at) as at');
-            $chosen = $this->bank($courseIds)->where('q.skill_id', $topicId)->where('q.complexity_level', $level)->leftJoinSub($last, 'l', 'l.question_id', '=', 'q.id')
+            $chosen = $this->bank->query($courseIds)->where('q.skill_id', $topicId)->where('q.complexity_level', $level)->leftJoinSub($last, 'l', 'l.question_id', '=', 'q.id')
                 ->get(['q.id', 'v.id as version_id', 'v.max_points', 'l.at'])
                 ->shuffle()->sortBy(fn (stdClass $q): array => [in_array($q->id, $pending, true) ? 0 : 1, $q->at ?? ''])->take(self::SIZE);
 
@@ -116,19 +116,13 @@ final readonly class RunPractice implements PracticeBank
         });
     }
 
-    /**
-     * Las preguntas que se pueden practicar: publicadas, que se corrigen solas y que no sirven para evaluar.
-     *
-     * @param  list<string>  $courseIds
-     */
-    private function bank(array $courseIds): Builder
+    public function history(string $studentId): array
     {
-        return DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
-            ->join('question_versions as v', 'v.id', '=', 'q.current_version_id')
-            ->where('q.status', 'PUBLISHED')->where('t.status', 'ACTIVE')->where('q.exam_only', false)
-            ->whereIn('v.kind', KindCatalog::practicable())
-            ->whereNotIn('q.id', $this->courses->quizQuestions())
-            ->where(fn (Builder $w) => $w->whereNull('b.course_id')->orWhereIn('b.course_id', $courseIds));
+        return $this->asServer(fn (): array => array_values(DB::table('submissions as p')->leftJoin('skills as t', 't.id', '=', 'p.skill_id')->join('submission_items as i', 'i.submission_id', '=', 'p.id')
+            ->where('p.user_id', $studentId)->whereIn('p.mode', ['PRACTICE', 'ERROR_DRILL'])->groupBy('p.id', 't.title')->havingRaw('count(i.answered_at) > 0')
+            ->orderByDesc('p.started_at')->orderByDesc('p.id')->limit(self::HISTORY)
+            ->selectRaw('p.id, p.skill_id, t.title, p.level, p.status, coalesce(p.finished_at, p.started_at) as at, count(*) as total, count(*) filter (where i.is_correct) as hits')->get()
+            ->map(fn (stdClass $p): array => ['id' => $p->id, 'topic_id' => $p->skill_id, 'topic' => $p->title, 'level' => $p->level, 'finished' => $p->status !== 'IN_PROGRESS', 'at' => $p->at, 'right' => (int) $p->hits, 'total' => (int) $p->total])->all()));
     }
 
     /**

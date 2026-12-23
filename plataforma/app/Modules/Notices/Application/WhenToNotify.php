@@ -9,6 +9,7 @@ use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
+use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use Illuminate\Support\Str;
 
 /** Lo que le pasa a un alumno y vale la pena que sepa. El correo no lleva la nota: se ve al entrar. */
@@ -32,5 +33,10 @@ final readonly class WhenToNotify
         $event instanceof CertificateIssued
             ? $this->notifier->send([$event->studentId], 'CERTIFICATE', "Terminaste «{$event->courseTitle}»", 'Tu certificado ya está listo. Puedes verlo y descargarlo.', "/certificado/{$event->code}", "certificate:{$event->code}")
             : $this->notifier->send([$event->studentId], 'CERTIFICATE', "Se anuló tu certificado de «{$event->courseTitle}»", "Motivo: {$event->reason}", '/certificados', "revoked:{$event->code}");
+    }
+
+    public function badge(BadgeEarned $event): void
+    {
+        $this->notifier->send([$event->studentId], 'BADGE', "Ganaste la insignia «{$event->name}»", 'Mírala junto con las demás en tus insignias.', '/retos/insignias', "badge:{$event->badgeId}", email: false);
     }
 }

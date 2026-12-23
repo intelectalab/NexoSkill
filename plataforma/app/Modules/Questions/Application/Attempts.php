@@ -78,9 +78,10 @@ final readonly class Attempts
      *
      * @param  stdClass  $attempt  id y status, ya bloqueado
      * @param  array<array-key, mixed>  $response
+     * @param  bool  $once  sin pista ni segunda oportunidad, como en un reto
      * @return array{result: array<string, mixed>, try: int, closed: bool, repeated: bool}
      */
-    public function respond(stdClass $attempt, stdClass $item, string $studentId, string $key, array $response): array
+    public function respond(stdClass $attempt, stdClass $item, string $studentId, string $key, array $response, bool $once = false): array
     {
         $hash = hash('sha256', json_encode($response, JSON_THROW_ON_ERROR));
         $before = DB::table('submission_answers')->where('submission_item_id', $item->id)->orderBy('attempt_number')->get(['attempt_number', 'idempotency_key', 'request_hash', 'response_body', 'points_obtained']);
@@ -99,7 +100,7 @@ final readonly class Attempts
         }
 
         $try = $before->count() + 1;
-        $checked = $this->judge->check(self::version($item), $response, $try);
+        $checked = $this->judge->check(self::version($item), $response, $once ? PHP_INT_MAX : $try);
         if (isset($checked['response']['recording'])) {
             $this->audio->checkRecording($checked['response']['recording'], $studentId);
         }

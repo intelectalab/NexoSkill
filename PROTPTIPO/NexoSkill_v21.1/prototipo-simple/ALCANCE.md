@@ -1,6 +1,6 @@
 # NexoSkill · Alcance de la versión simple
 
-**La idea:** una plataforma para aprender de forma visual. Cursos detallados, muchas maneras de practicar y un camino que muestra el avance. Más simple que un sistema de gestión: no vende, no factura y no lleva la administración de una institución.
+**La idea:** una plataforma para aprender de forma visual. Cursos detallados, muchas maneras de practicar y un camino que muestra el avance. Primero se construyó la parte de aprender y enseñar; ahora se suma el resto del prototipo completo.
 
 Aprobado el 21/12/2026. **Manda sobre el resto del kit** en qué se construye. El kit queda como referencia de cómo hacerlo.
 
@@ -8,9 +8,9 @@ Aprobado el 21/12/2026. **Manda sobre el resto del kit** en qué se construye. E
 
 | Rol | Menú |
 |---|---|
-| **Alumno** | Inicio · Mis cursos · Mi ruta · Practicar · Mis notas · Calendario · Mis certificados |
-| **Docente** | Inicio · Mis cursos · Por calificar · Banco de preguntas · Tipos de actividad · Mis alumnos · Calendario |
-| **Administrador** | Inicio · Cursos · Banco de preguntas · Alumnos · Docentes · Secciones · Avance y riesgo · Apariencia |
+| **Alumno** | Inicio · Mis cursos · Mi ruta · Practicar · Retos e insignias · Mis notas · Calendario · Mis certificados |
+| **Docente** | Inicio · Mis cursos · Por calificar · Banco de preguntas · Tipos de actividad · Retos e insignias · Mis alumnos · Calendario |
+| **Administrador** | Inicio · Cursos · Banco de preguntas · Retos e insignias · Alumnos · Docentes · Secciones · Avance y riesgo · Apariencia |
 
 ## Cursos, con detalle
 - **Contenido por secciones:** texto, archivo, video con preguntas, audio, enlace, página, carpeta, libro y láminas.
@@ -43,22 +43,23 @@ El alumno que solo tiene cursos de kinder ve **otra pantalla, sin menú**: sus m
 
 El **editor visual** arma láminas interactivas con plantillas, fondos, dibujos propios, textos y fotos. Cada cosa adorna, es correcta, no lo es, se arrastra o recibe. Con el mismo editor se hacen la **portada** de un curso y las **láminas** de contenido, que solo se miran. Es un editor simple, no un programa de diseño.
 
-## Qué queda fuera
-- Web de ventas, blog, CRM, cobros, cuotas, cupones y comprobantes.
-- Soporte, reclamos, sedes, horarios, auditoría e integraciones en pantalla.
-- Portal de familias y plantillas por tipo de institución.
-- Creación con IA y créditos.
-- SCORM y conexión con Moodle.
-- 17 tipos de una sola especialidad, como leer un electrocardiograma o dibujar superficies en 3D.
+## Lo que se suma del prototipo completo
+El 22/12/2026 se pidió que la plataforma tenga **las mismas funciones que el prototipo completo** (`../prototipo/`). Lo que antes quedaba fuera entra ahora, por bloques y en este orden:
 
-Nada de esto se borra: sigue en `../prototipo/` y en `../docs/`.
+1. **Aprender y evaluar:** insignias, puntos, retos, historial de práctica, simulacros, importar preguntas y los 17 tipos que faltan.
+2. **Familias y gestión:** portal de familias, comunicados, mensajes, horarios, sedes, roles y permisos, soporte, reclamaciones, auditoría y plantillas por tipo de institución.
+3. **Ventas y pagos:** catálogo, paquetes, cuotas, cupones, comprobantes, prospectos, web de ventas y blog.
+4. **IA y conexiones:** crear con IA, créditos, SCORM y Moodle.
+
+Mientras un bloque no esté hecho, sus opciones no aparecen en los menús.
 
 ## Decidido
 - **Varias instituciones** (21/12/2026). Cada una con sus alumnos, cursos, colores y dirección, separados de las demás. NexoSkill las crea y suspende desde una pantalla mínima propia.
 - **Tres niveles y editor visual** (22/12/2026). Kinder deja de estar fuera. Su contenido lo revisa una docente de inicial antes de publicarse.
+- **Mismas funciones que el prototipo completo** (22/12/2026). Reemplaza la decisión de dejar fuera lo comercial y administrativo.
 
 El orden de trabajo está en [PLAN.md](PLAN.md).
 
 ## Por decidir
-1. **¿Se cobra dentro de la plataforma?** Aquí se asume que no.
+1. **¿Con qué pasarela de pago y qué emisor de comprobantes?** Hace falta saberlo antes del bloque 3.
 2. **¿Qué materias van primero?** Definen qué contenido de ejemplo y qué tipos se pulen antes.

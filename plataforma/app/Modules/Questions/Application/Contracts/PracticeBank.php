@@ -55,4 +55,11 @@ interface PracticeBank
 
     /** @return array<string, mixed> una pregunta que ya respondió, con su respuesta y la correcta */
     public function answered(string $studentId, string $questionItemId): array;
+
+    /**
+     * Sus últimas prácticas, de la más nueva a la más antigua. Las que abrió y no respondió no cuentan.
+     *
+     * @return list<array{id: string, topic_id: string|null, topic: string|null, level: int|null, finished: bool, at: string, right: int, total: int}>
+     */
+    public function history(string $studentId): array;
 }

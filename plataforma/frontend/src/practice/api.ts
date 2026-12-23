@@ -60,6 +60,18 @@ export interface PendingError {
   streak: number;
 }
 
+export interface PastPractice {
+  id: string;
+  /** Null si repasó errores. */
+  topic_id: string | null;
+  topic: string | null;
+  level: Level | null;
+  finished: boolean;
+  at: string;
+  right: number;
+  total: number;
+}
+
 const get = <T>(path: string, signal?: AbortSignal) =>
   request<{ data: T }>('GET', `/practice${path}`, signal ? { signal } : {}).then((r) => r.data);
 const send = <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) =>
@@ -75,6 +87,7 @@ export const practice = {
   open: (id: string, signal?: AbortSignal) => get<PracticeSession>(`/sessions/${id}`, signal),
   answer: (id: string, question: string, key: string, response: unknown) =>
     send<PracticeOutcome>('POST', `/sessions/${id}/questions/${question}`, { key, response }),
+  history: (signal?: AbortSignal) => get<PastPractice[]>('/history', signal),
   errors: (signal?: AbortSignal) => get<PendingError[]>('/errors', signal),
   error: (id: string, signal?: AbortSignal) => get<ActivityQuestion>(`/errors/${id}`, signal),
 };

@@ -6,6 +6,7 @@ namespace App\Modules\Practice\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Practice\Domain\Answer;
+use App\Modules\Practice\Domain\Events\LevelMastered;
 use App\Modules\Practice\Domain\LevelState;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Shared\Tenancy\TenantContext;
@@ -86,6 +87,9 @@ final readonly class Practice
         $now = DB::table('skill_mastery')->where($key)->lockForUpdate()->sole(['state', 'clean_streak', 'answers_count']);
         $next = (new LevelState($now->state, $now->clean_streak))->after($answer);
         DB::table('skill_mastery')->where($key)->update(['state' => $next->state, 'clean_streak' => $next->streak, 'answers_count' => $now->answers_count + 1, 'last_answered_at' => now()]);
+        if ($next->state === 'MASTERED' && $now->state !== 'MASTERED') {
+            event(new LevelMastered($studentId, $topicId, $level));
+        }
     }
 
     /** El día es el de la institución, no el del servidor. */

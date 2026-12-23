@@ -9,6 +9,7 @@ use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Practice\Application\ErrorNotebook;
 use App\Modules\Practice\Application\LearningMap;
 use App\Modules\Practice\Application\Practice;
+use App\Modules\Questions\Application\Contracts\PracticeBank;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -60,6 +61,11 @@ final readonly class PracticeController
         $response = $request->input('response');
 
         return new JsonResponse(['data' => $this->practice->answer($this->person->id(), $practice, $question, $request->string('key')->value(), $response)]);
+    }
+
+    public function history(PracticeBank $bank): JsonResponse
+    {
+        return new JsonResponse(['data' => $bank->history($this->person->id())]);
     }
 
     public function errors(CourseDirectory $courses): JsonResponse

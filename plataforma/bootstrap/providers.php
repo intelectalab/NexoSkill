@@ -14,6 +14,7 @@ use App\Modules\Platform\PlatformServiceProvider;
 use App\Modules\Practice\PracticeServiceProvider;
 use App\Modules\Questions\QuestionsServiceProvider;
 use App\Modules\Reports\ReportsServiceProvider;
+use App\Modules\Rewards\RewardsServiceProvider;
 use App\Modules\Tenancy\TenancyModuleServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Shared\Tenancy\TenancyServiceProvider;
@@ -30,6 +31,7 @@ return [
     QuestionsServiceProvider::class,
     PracticeServiceProvider::class,
     CertificatesServiceProvider::class,
+    RewardsServiceProvider::class,
     NoticesServiceProvider::class,
     AgendaServiceProvider::class,
     ReportsServiceProvider::class,
