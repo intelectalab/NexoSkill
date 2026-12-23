@@ -5,6 +5,7 @@ import { day } from '../dates';
 import { asApiError } from '../http';
 import { card, Tag } from '../participation/common';
 import { navigate } from '../router';
+import { Bar } from '../ui/Bar';
 import { Button } from '../ui/Button';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
@@ -138,19 +139,7 @@ function Badge({ item: b }: { item: MyBadge }) {
         </p>
       ) : (
         <div className="grid gap-1">
-          <span
-            role="progressbar"
-            aria-label={b.name}
-            aria-valuemin={0}
-            aria-valuemax={b.goal}
-            aria-valuenow={b.value}
-            className="bg-soft block h-3 overflow-hidden rounded-full"
-          >
-            <span
-              className="bg-brand block h-full"
-              style={{ width: `${String((100 * b.value) / b.goal)}%` }}
-            />
-          </span>
+          <Bar label={b.name} value={b.value} max={b.goal} />
           <p className="text-muted tabular-nums">
             {texts.badges.progress(b.value, b.goal, b.rule)}
           </p>

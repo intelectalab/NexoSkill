@@ -7,6 +7,7 @@ namespace App\Modules\Agenda\Application;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Modules\MockExams\Application\Contracts\MockDates;
 use App\Modules\Participation\Application\Contracts\LiveClasses;
 use App\Shared\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class Calendar
 {
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private CourseStanding $standing, private LiveClasses $classes) {}
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private CourseStanding $standing, private LiveClasses $classes, private MockDates $mocks) {}
 
     /** @return list<array<string, mixed>> por hora */
     public function between(CarbonImmutable $from, CarbonImmutable $to): array
@@ -53,6 +54,13 @@ final readonly class Calendar
             if (isset($items[$class['item_id']])) {
                 $add('CLASS', $class['starts_at'], $class['item_id'], $items[$class['item_id']]['title'], $class['course_id'],
                     ['minutes' => $class['minutes'], 'cancelled' => $class['cancelled'], 'path' => "/cursos/{$class['course_id']}/{$class['item_id']}", 'done' => isset($done[$class['item_id']])]);
+            }
+        }
+        foreach ($this->mocks->dated() as $mock) {
+            foreach (['OPENS' => $mock['opens_at'], 'CLOSES' => $mock['closes_at']] as $kind => $at) {
+                if ($at !== null) {
+                    $add($kind, $at, $mock['id'], $mock['title'], isset($courses[$mock['course_id']]) ? $mock['course_id'] : null, ['path' => '/simulacros', 'done' => $mock['done']]);
+                }
             }
         }
         $me = $this->person->id();

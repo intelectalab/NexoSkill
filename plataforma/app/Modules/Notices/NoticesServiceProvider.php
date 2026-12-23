@@ -7,6 +7,7 @@ namespace App\Modules\Notices;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
+use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Notices\Application\NoticeMail;
 use App\Modules\Notices\Application\WhenToNotify;
 use App\Modules\Notices\Http\NoticeController;
@@ -33,6 +34,7 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen([GradeChanged::class, AnswersGraded::class], [WhenToNotify::class, 'graded']);
         Event::listen([CertificateIssued::class, CertificateRevoked::class], [WhenToNotify::class, 'certificate']);
         Event::listen(BadgeEarned::class, [WhenToNotify::class, 'badge']);
+        Event::listen(MockPublished::class, [WhenToNotify::class, 'mock']);
 
         RateLimiter::for('announcements', fn (Request $request): Limit => Limit::perMinute(10)->by('announcements|'.$request->session()->getId()));
 

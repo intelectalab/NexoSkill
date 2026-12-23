@@ -218,6 +218,7 @@ docker compose restart horizon programador
 - `app/Modules/Participation`: foro, muro, elección, encuesta, glosario, video y clases en vivo.
 - `app/Modules/Certificates`: cuándo se da un certificado, su anulación y su página pública.
 - `app/Modules/Rewards`: puntos, retos con premio e insignias que se entregan solas.
+- `app/Modules/MockExams`: simulacros por áreas, con su puntaje y su puesto. El intento usa el motor de los cuestionarios.
 - `app/Modules/Agenda`: calendario y asistencia.
 - `app/Modules/Notices`: avisos, anuncios y sus correos.
 - `app/Modules/Reports`: *Avance y riesgo* y el informe de cada curso.

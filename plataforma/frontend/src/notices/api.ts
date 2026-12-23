@@ -2,7 +2,7 @@ import { request } from '../http';
 
 export interface NoticeItem {
   id: string;
-  kind: 'ANNOUNCEMENT' | 'GRADE' | 'CERTIFICATE' | 'BADGE';
+  kind: 'ANNOUNCEMENT' | 'GRADE' | 'CERTIFICATE' | 'BADGE' | 'MOCK';
   title: string;
   body: string;
   path: string;

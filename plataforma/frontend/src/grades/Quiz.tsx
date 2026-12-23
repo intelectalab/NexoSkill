@@ -166,13 +166,16 @@ function Cover({
   );
 }
 
-function Running({
+/** El intento en marcha: lo usan un cuestionario y un simulacro. */
+export function Running({
   attempt,
   renew,
   onDone,
+  words = t,
 }: {
   attempt: QuizAttempt;
   renew: (question: string) => Promise<string>;
+  words?: Pick<typeof t, 'confirm' | 'missing'>;
   onDone: () => Promise<void>;
 }) {
   const [left, sync] = useCountdown(attempt.seconds_left);
@@ -398,11 +401,11 @@ function Running({
       )}
       {asking && !up && (
         <Confirm
-          title={t.confirm}
+          title={words.confirm}
           detail={
             blank + incomplete === 0
               ? t.allDone
-              : [blank > 0 && t.missing(blank), incomplete > 0 && t.unfinished(incomplete)]
+              : [blank > 0 && words.missing(blank), incomplete > 0 && t.unfinished(incomplete)]
                   .filter(Boolean)
                   .join(' ')
           }
@@ -467,7 +470,7 @@ function Finished({ attempt }: { attempt: QuizAttempt }) {
   );
 }
 
-function Seen({
+export function Seen({
   question,
   total,
   shown,

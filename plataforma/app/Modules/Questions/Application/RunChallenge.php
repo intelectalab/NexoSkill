@@ -23,16 +23,7 @@ final readonly class RunChallenge implements ChallengeBank
 
     public function topics(?array $courseIds): array
     {
-        return $this->asServer(function () use ($courseIds): array {
-            $counts = $this->bank->query($courseIds)->groupBy('t.id', 'q.complexity_level')->selectRaw('t.id, q.complexity_level as level, count(*) as n')->get()->groupBy('id');
-
-            return DB::table('skills as t')->join('question_banks as b', 'b.id', '=', 't.bank_id')->whereIn('t.id', $counts->keys()->all())
-                ->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('t.title')->get(['t.id', 't.unit_title', 't.title', 'b.course_id'])
-                ->mapWithKeys(fn (stdClass $t): array => [$t->id => [
-                    'id' => $t->id, 'unit' => $t->unit_title, 'title' => $t->title, 'course_id' => $t->course_id,
-                    'counts' => $counts->get($t->id)?->pluck('n', 'level')->map(fn (mixed $n): int => (int) $n)->all() ?? [],
-                ]])->all();
-        });
+        return $this->asServer(fn (): array => $this->bank->topics($courseIds));
     }
 
     public function start(string $studentId, string $challengeId, array $topicIds, int $level, array $courseIds, int $size, ?int $minutes): string

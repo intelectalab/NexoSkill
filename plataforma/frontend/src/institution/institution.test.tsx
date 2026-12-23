@@ -242,6 +242,7 @@ it('cada rol ve su menú, en el orden del alcance, y una dirección ajena lleva 
     'Mi ruta',
     'Practicar',
     'Retos e insignias',
+    'Simulacros',
     'Mis notas',
     'Calendario',
     'Mis certificados',

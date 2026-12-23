@@ -69,7 +69,7 @@ final readonly class Attempts
     {
         DB::table('submission_items')->insert(array_map(fn (stdClass $v, int $i): array => [
             'id' => (string) Str::uuid7(), 'tenant_id' => $this->context->tenantId(), 'submission_id' => $attemptId, 'user_id' => $studentId, 'position' => $after + $i + 1,
-            'question_version_id' => $v->version_id, 'seed' => random_int(1, PHP_INT_MAX), 'max_points' => $v->max_points,
+            'question_version_id' => $v->version_id, 'seed' => random_int(1, PHP_INT_MAX), 'max_points' => $v->max_points, 'area_code' => $v->area_code ?? null,
         ], $rows, array_keys($rows)));
     }
 
@@ -190,12 +190,13 @@ final readonly class Attempts
         }
 
         $max = (float) $items->sum('max_points');
+        // Con descuento por error, un simulacro puede quedar bajo cero: el puntaje se guarda tal cual y la nota, en cero
         $obtained = (float) $items->sum('points_obtained');
         // Con una respuesta abierta todavía no hay nota: falta el docente
         $pending = $items->contains(fn (stdClass $i): bool => $i->points_obtained === null);
         DB::table('submissions')->where('id', $attemptId)->update([
             'status' => $pending ? 'IN_REVIEW' : 'FINISHED', 'end_reason' => $attempt->end_reason ?? 'SUBMITTED', 'finished_at' => $attempt->finished_at ?? now(),
-            'points_obtained' => $obtained, 'points_max' => $max, 'grade_percent' => $pending ? null : round(100 * $obtained / $max, 2),
+            'points_obtained' => $obtained, 'points_max' => $max, 'grade_percent' => $pending ? null : max(0, round(100 * $obtained / $max, 2)),
         ]);
     }
 

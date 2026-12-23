@@ -28,6 +28,7 @@ export function QuestionPicker({
   max = 20,
   label = t.label,
   games = true,
+  without = [],
 }: {
   /** Null: solo del banco general. */
   courseId: string | null;
@@ -38,6 +39,8 @@ export function QuestionPicker({
   label?: string;
   /** Un cuestionario no los admite: dicen al momento si acertó. */
   games?: boolean;
+  /** Otros tipos que no sirven ahí. */
+  without?: readonly string[];
 }) {
   const [source, setSource] = useState<keyof typeof t.sources>(
     courseId === null ? 'general' : 'course',
@@ -77,7 +80,10 @@ export function QuestionPicker({
     'hover:bg-surface grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-30';
   const free =
     found?.filter(
-      (q) => !picked.some((p) => p.id === q.id) && (games || kinds[q.kind]?.Play === undefined),
+      (q) =>
+        !picked.some((p) => p.id === q.id) &&
+        (games || kinds[q.kind]?.Play === undefined) &&
+        !without.includes(q.kind),
     ) ?? [];
 
   return (

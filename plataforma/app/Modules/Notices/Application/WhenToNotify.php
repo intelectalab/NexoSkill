@@ -8,6 +8,8 @@ use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use Illuminate\Support\Str;
@@ -15,7 +17,7 @@ use Illuminate\Support\Str;
 /** Lo que le pasa a un alumno y vale la pena que sepa. El correo no lleva la nota: se ve al entrar. */
 final readonly class WhenToNotify
 {
-    public function __construct(private Notifier $notifier, private CourseDirectory $courses) {}
+    public function __construct(private Notifier $notifier, private CourseDirectory $courses, private StudentDirectory $people) {}
 
     public function graded(GradeChanged|AnswersGraded $event): void
     {
@@ -38,5 +40,12 @@ final readonly class WhenToNotify
     public function badge(BadgeEarned $event): void
     {
         $this->notifier->send([$event->studentId], 'BADGE', "Ganaste la insignia «{$event->name}»", 'Mírala junto con las demás en tus insignias.', '/retos/insignias', "badge:{$event->badgeId}", email: false);
+    }
+
+    /** Ocultarlo y publicarlo otra vez no avisa de nuevo. */
+    public function mock(MockPublished $event): void
+    {
+        $this->notifier->send($event->courseId === null ? $this->people->withRole('STUDENT') : $this->courses->students($event->courseId), 'MOCK', "Nuevo simulacro: «{$event->title}»",
+            $event->open ? 'Ya lo puedes rendir.' : 'Mira cuándo empieza y qué áreas trae.', '/simulacros', "mock:{$event->mockId}", email: false);
     }
 }

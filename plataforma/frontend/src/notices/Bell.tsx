@@ -4,6 +4,7 @@ import {
   ClipboardCheck,
   type LucideIcon,
   Medal,
+  Timer,
   Megaphone,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -22,6 +23,7 @@ const icons: Record<NoticeItem['kind'], LucideIcon> = {
   GRADE: ClipboardCheck,
   CERTIFICATE: Award,
   BADGE: Medal,
+  MOCK: Timer,
 };
 
 /** Se actualiza al cambiar de pantalla: no hace falta tener la página preguntando todo el tiempo. */

@@ -72,6 +72,13 @@ final readonly class QuestionList implements QuestionCatalog
             ->mapWithKeys(fn (object $q): array => [$q->id => ['id' => $q->id, 'kind' => $q->kind, 'stem' => $q->stem]])->all();
     }
 
+    public function describe(array $ids): array
+    {
+        return $ids === [] ? [] : DB::table('questions as q')->join('question_versions as v', 'v.id', '=', 'q.current_version_id')->whereIn('q.id', $ids)
+            ->get(['q.id', 'v.kind', DB::raw("v.prompt_json->>'stem' as stem")])
+            ->mapWithKeys(fn (object $q): array => [$q->id => ['id' => $q->id, 'kind' => $q->kind, 'stem' => $q->stem]])->all();
+    }
+
     public function bring(string $courseId, array $ids): void
     {
         $this->courses->authorize($courseId);

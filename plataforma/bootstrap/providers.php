@@ -8,6 +8,7 @@ use App\Modules\Certificates\CertificatesServiceProvider;
 use App\Modules\Courses\CoursesServiceProvider;
 use App\Modules\Files\FilesServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
+use App\Modules\MockExams\MockExamsServiceProvider;
 use App\Modules\Notices\NoticesServiceProvider;
 use App\Modules\Participation\ParticipationServiceProvider;
 use App\Modules\Platform\PlatformServiceProvider;
@@ -32,6 +33,7 @@ return [
     PracticeServiceProvider::class,
     CertificatesServiceProvider::class,
     RewardsServiceProvider::class,
+    MockExamsServiceProvider::class,
     NoticesServiceProvider::class,
     AgendaServiceProvider::class,
     ReportsServiceProvider::class,

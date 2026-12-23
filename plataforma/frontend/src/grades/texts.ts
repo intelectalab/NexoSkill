@@ -102,7 +102,7 @@ export const texts = {
     previous: 'Anterior',
     next: 'Siguiente',
     finish: 'Terminar y entregar',
-    confirm: '¿Entregar el cuestionario?',
+    confirm: '¿Entregar el cuestionario?' as string,
     allDone: 'Respondiste todas las preguntas. Después de entregar ya no se cambian.',
     missing: (n: number) =>
       n === 1

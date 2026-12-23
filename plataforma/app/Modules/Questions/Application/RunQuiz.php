@@ -35,6 +35,9 @@ final readonly class RunQuiz
 
     private const int MAX_DRAFT = 65536;
 
+    /** Un simulacro se rinde igual: cambian sus preguntas, su puntaje y su resultado (RunMock). */
+    private const array MODES = ['QUIZ', 'MOCK'];
+
     public function __construct(private TenantContext $context, private Judge $judge, private Attempts $attempts, private QuestionAudio $audio, private AudioStore $audios, private CourseProgress $progress) {}
 
     /**
@@ -135,7 +138,6 @@ final readonly class RunQuiz
             $attempts = $this->all($studentId, $itemId);
             $attempt = $attempts->firstWhere('id', $attemptId);
             abort_if($attempt === null, 404);
-            $running = $attempt->status === 'IN_PROGRESS';
             // Con otro intento abierto podría copiarlas. Y después del cierre todavía se reciben respuestas unos segundos
             $free = ! $attempts->contains('status', 'IN_PROGRESS');
             $closed = $closesAt !== null && self::isPast(Carbon::parse($closesAt)->addSeconds(self::TOLERANCE + 1)->toIso8601String());
@@ -146,26 +148,37 @@ final readonly class RunQuiz
                 default => false,
             };
 
-            $items = $this->attempts->items($attemptId);
-            $ids = $items->pluck('id')->all();
-            $results = $running ? collect() : DB::table('submission_answers')->whereIn('submission_item_id', $ids)->get(['submission_item_id', 'response_json', 'response_body'])->keyBy('submission_item_id');
-            $reviews = $running ? [] : $this->attempts->reviews($ids);
-            // Una respuesta abierta calificada se ve siempre: ahí está el comentario del docente
-            $visible = $items->filter(fn (stdClass $i): bool => $running || $shown || isset($reviews[$i->id]));
-
-            return [
-                'id' => $attempt->id, 'number' => $attempt->attempt_number, 'running' => $running, 'reason' => $attempt->end_reason, 'answers_shown' => $shown,
-                'answers' => $config['answers'] ?? 'NEVER',
-                'percent' => $attempt->grade_percent === null ? null : (float) $attempt->grade_percent,
-                'seconds_left' => $running && $attempt->expires_at !== null ? self::secondsLeft($attempt->expires_at) : null,
-                'total' => $items->count(),
-                'questions' => array_values($visible->map(fn (stdClass $item): array => [
-                    'id' => $item->id, 'kind' => $item->kind, 'points' => (float) $item->max_points, 'position' => $items->search($item) + 1,
-                    'prompt' => $this->attempts->prompt($item, $studentId),
-                    ...($running ? $this->draftOf($item, $studentId) : $this->resultOf($item, $results->get($item->id), $reviews[$item->id] ?? null, $shown, $studentId)),
-                ])->all()),
-            ];
+            return ['answers' => $config['answers'] ?? 'NEVER', ...$this->paper($attempt, $studentId, $shown)];
         });
+    }
+
+    /**
+     * Las preguntas de un intento, para seguir respondiendo o para revisarlas. Quien llama ya tiene permiso de servidor.
+     *
+     * @param  bool  $shown  si ya se pueden ver las respuestas correctas
+     * @return array<string, mixed>
+     */
+    public function paper(stdClass $attempt, string $studentId, bool $shown): array
+    {
+        $running = $attempt->status === 'IN_PROGRESS';
+        $items = $this->attempts->items($attempt->id);
+        $ids = $items->pluck('id')->all();
+        $results = $running ? collect() : DB::table('submission_answers')->whereIn('submission_item_id', $ids)->get(['submission_item_id', 'response_json', 'response_body'])->keyBy('submission_item_id');
+        $reviews = $running ? [] : $this->attempts->reviews($ids);
+        // Una respuesta abierta calificada se ve siempre: ahí está el comentario del docente
+        $visible = $items->filter(fn (stdClass $i): bool => $running || $shown || isset($reviews[$i->id]));
+
+        return [
+            'id' => $attempt->id, 'number' => $attempt->attempt_number, 'running' => $running, 'reason' => $attempt->end_reason, 'answers_shown' => $shown,
+            'percent' => $attempt->grade_percent === null ? null : (float) $attempt->grade_percent,
+            'seconds_left' => $running && $attempt->expires_at !== null ? self::secondsLeft($attempt->expires_at) : null,
+            'total' => $items->count(),
+            'questions' => array_values($visible->map(fn (stdClass $item): array => [
+                'id' => $item->id, 'kind' => $item->kind, 'points' => (float) $item->max_points, 'position' => $items->search($item) + 1,
+                'prompt' => $this->attempts->prompt($item, $studentId),
+                ...($running ? $this->draftOf($item, $studentId) : $this->resultOf($item, $results->get($item->id), $reviews[$item->id] ?? null, $shown, $studentId)),
+            ])->all()),
+        ];
     }
 
     /**
@@ -237,7 +250,7 @@ final readonly class RunQuiz
     private function close(string $attemptId, bool $onlyLate = false): void
     {
         $this->asServer(function () use ($attemptId, $onlyLate): void {
-            $attempt = DB::table('submissions')->where('id', $attemptId)->where('mode', 'QUIZ')->lockForUpdate()->first(['id', 'user_id', 'status', 'expires_at', 'course_id', 'course_item_id']);
+            $attempt = DB::table('submissions')->where('id', $attemptId)->whereIn('mode', self::MODES)->lockForUpdate()->first(['id', 'user_id', 'status', 'expires_at', 'course_id', 'course_item_id']);
             // Quien llega segundo encuentra el intento ya cerrado
             if ($attempt === null || $attempt->status !== 'IN_PROGRESS' || ($onlyLate && ! self::isLate($attempt))) {
                 return;
@@ -246,14 +259,16 @@ final readonly class RunQuiz
             DB::table('submissions')->where('id', $attemptId)->update([
                 'status' => 'IN_REVIEW', 'end_reason' => $onTime ? 'SUBMITTED' : 'TIME', 'finished_at' => $onTime ? now() : $attempt->expires_at,
             ]);
-            $this->progress->complete($attempt->user_id, $attempt->course_id, $attempt->course_item_id);
+            if ($attempt->course_item_id !== null) {
+                $this->progress->complete($attempt->user_id, $attempt->course_id, $attempt->course_item_id);
+            }
         });
     }
 
     private function grade(string $attemptId): void
     {
         $this->asServer(function () use ($attemptId): void {
-            $attempt = DB::table('submissions')->where('id', $attemptId)->lockForUpdate()->first(['user_id', 'status', 'course_id']);
+            $attempt = DB::table('submissions')->where('id', $attemptId)->lockForUpdate()->first(['user_id', 'status', 'course_id', 'penalty']);
             if ($attempt === null || $attempt->status !== 'IN_REVIEW') {
                 return;
             }
@@ -279,9 +294,13 @@ final readonly class RunQuiz
                 }
                 $this->attempts->write($item, $attempt->user_id, $checked, collect(), (string) Str::uuid7(), hash('sha256', $item->draft_json));
             }
+            if ((float) $attempt->penalty > 0) {
+                // Solo lo respondido y fallado por completo resta. En blanco, nunca
+                DB::table('submission_items')->where('submission_id', $attemptId)->whereNotNull('answered_at')->where('points_obtained', 0)->update(['points_obtained' => -(float) $attempt->penalty]);
+            }
             $this->attempts->settle($attemptId);
             // Recién ahora hay nota: lo que dependía de ella se vuelve a mirar
-            if (DB::table('submissions')->where('id', $attemptId)->value('status') === 'FINISHED') {
+            if ($attempt->course_id !== null && DB::table('submissions')->where('id', $attemptId)->value('status') === 'FINISHED') {
                 event(new WorkFinished($attempt->course_id, $attempt->user_id));
             }
         });
@@ -333,7 +352,7 @@ final readonly class RunQuiz
 
     private function locked(string $studentId, string $attemptId): stdClass
     {
-        return DB::table('submissions')->where('id', $attemptId)->where('user_id', $studentId)->where('mode', 'QUIZ')->lockForUpdate()->first(['id', 'status', 'expires_at']) ?? abort(404);
+        return DB::table('submissions')->where('id', $attemptId)->where('user_id', $studentId)->whereIn('mode', self::MODES)->lockForUpdate()->first(['id', 'status', 'expires_at']) ?? abort(404);
     }
 
     private static function isLate(stdClass $attempt): bool

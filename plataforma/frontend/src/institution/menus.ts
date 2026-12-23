@@ -12,6 +12,7 @@ import {
   Palette,
   Shapes,
   Target,
+  Timer,
   TrendingUp,
   Trophy,
   Users,
@@ -64,6 +65,12 @@ export const menus: Record<Role, MenuItem[]> = {
       icon: Trophy,
       about: 'Tus puntos, los retos con premio y lo que ganaste.',
     },
+    {
+      path: '/simulacros',
+      label: 'Simulacros',
+      icon: Timer,
+      about: 'Exámenes de práctica con el tiempo y el puntaje de uno real.',
+    },
     { path: '/notas', label: 'Mis notas', icon: BadgeCheck, about: 'Tus notas de cada curso.' },
     calendar,
     {
@@ -101,6 +108,12 @@ export const menus: Record<Role, MenuItem[]> = {
       about: 'Lo que tus alumnos ganan al aprender.',
     },
     {
+      path: '/simulacros',
+      label: 'Simulacros',
+      icon: Timer,
+      about: 'Exámenes de práctica por áreas, para tus alumnos.',
+    },
+    {
       path: '/alumnos',
       label: 'Mis alumnos',
       icon: Users,
@@ -127,6 +140,12 @@ export const menus: Record<Role, MenuItem[]> = {
       label: 'Retos e insignias',
       icon: Trophy,
       about: 'Lo que los alumnos ganan al aprender.',
+    },
+    {
+      path: '/simulacros',
+      label: 'Simulacros',
+      icon: Timer,
+      about: 'Exámenes de práctica por áreas, para los alumnos.',
     },
     { path: '/alumnos', label: 'Alumnos', icon: GraduationCap, about: '' },
     { path: '/docentes', label: 'Docentes', icon: UsersRound, about: '' },

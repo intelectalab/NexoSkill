@@ -8,6 +8,7 @@ use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Questions\Domain\KindCatalog;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 /** Las preguntas que se pueden practicar: publicadas, que se corrigen solas y que no sirven para evaluar. */
 final readonly class PracticeQuestions
@@ -15,15 +16,34 @@ final readonly class PracticeQuestions
     public function __construct(private CourseDirectory $courses) {}
 
     /**
+     * Cuántas hay, por tema y nivel.
+     *
+     * @param  list<string>|null  $courseIds
+     * @return array<string, array{id: string, unit: string, title: string, course_id: string|null, counts: array<int, int>}>
+     */
+    public function topics(?array $courseIds, bool $exam = false): array
+    {
+        $counts = $this->query($courseIds, $exam)->groupBy('t.id', 'q.complexity_level')->selectRaw('t.id, q.complexity_level as level, count(*) as n')->get()->groupBy('id');
+
+        return DB::table('skills as t')->join('question_banks as b', 'b.id', '=', 't.bank_id')->whereIn('t.id', $counts->keys()->all())
+            ->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('t.title')->get(['t.id', 't.unit_title', 't.title', 'b.course_id'])
+            ->mapWithKeys(fn (stdClass $t): array => [$t->id => [
+                'id' => $t->id, 'unit' => $t->unit_title, 'title' => $t->title, 'course_id' => $t->course_id,
+                'counts' => $counts->get($t->id)?->pluck('n', 'level')->map(fn (mixed $n): int => (int) $n)->all() ?? [],
+            ]])->all();
+    }
+
+    /**
      * Las del banco general y las de esos cursos.
      *
      * @param  list<string>|null  $courseIds  null: las de todos los cursos
+     * @param  bool  $exam  para un simulacro: también las reservadas para evaluar
      */
-    public function query(?array $courseIds): Builder
+    public function query(?array $courseIds, bool $exam = false): Builder
     {
         return DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
             ->join('question_versions as v', 'v.id', '=', 'q.current_version_id')
-            ->where('q.status', 'PUBLISHED')->where('t.status', 'ACTIVE')->where('q.exam_only', false)
+            ->where('q.status', 'PUBLISHED')->where('t.status', 'ACTIVE')->when(! $exam, fn (Builder $q) => $q->where('q.exam_only', false))
             ->whereIn('v.kind', KindCatalog::practicable())
             ->whereNotIn('q.id', $this->courses->quizQuestions())
             ->when($courseIds !== null, fn (Builder $q) => $q->where(fn (Builder $w) => $w->whereNull('b.course_id')->orWhereIn('b.course_id', $courseIds)));

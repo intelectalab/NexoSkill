@@ -16,6 +16,14 @@ interface QuestionCatalog
     public function usable(string $courseId, array $ids): array;
 
     /**
+     * Estén o no publicadas, para mostrar lo que ya se había elegido.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, array{id: string, kind: string, stem: string}>
+     */
+    public function describe(array $ids): array;
+
+    /**
      * Las del banco general quedan también en el banco del curso, como referencia: no se copian.
      *
      * @param  list<string>  $ids

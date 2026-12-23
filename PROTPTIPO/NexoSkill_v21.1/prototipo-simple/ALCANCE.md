@@ -8,9 +8,9 @@ Aprobado el 21/12/2026. **Manda sobre el resto del kit** en qué se construye. E
 
 | Rol | Menú |
 |---|---|
-| **Alumno** | Inicio · Mis cursos · Mi ruta · Practicar · Retos e insignias · Mis notas · Calendario · Mis certificados |
-| **Docente** | Inicio · Mis cursos · Por calificar · Banco de preguntas · Tipos de actividad · Retos e insignias · Mis alumnos · Calendario |
-| **Administrador** | Inicio · Cursos · Banco de preguntas · Retos e insignias · Alumnos · Docentes · Secciones · Avance y riesgo · Apariencia |
+| **Alumno** | Inicio · Mis cursos · Mi ruta · Practicar · Retos e insignias · Simulacros · Mis notas · Calendario · Mis certificados |
+| **Docente** | Inicio · Mis cursos · Por calificar · Banco de preguntas · Tipos de actividad · Retos e insignias · Simulacros · Mis alumnos · Calendario |
+| **Administrador** | Inicio · Cursos · Banco de preguntas · Retos e insignias · Simulacros · Alumnos · Docentes · Secciones · Avance y riesgo · Apariencia |
 
 ## Cursos, con detalle
 - **Contenido por secciones:** texto, archivo, video con preguntas, audio, enlace, página, carpeta, libro y láminas.

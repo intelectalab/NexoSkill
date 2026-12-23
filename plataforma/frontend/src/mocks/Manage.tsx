@@ -1,0 +1,210 @@
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
+
+import { when } from '../dates';
+import { asApiError } from '../http';
+import { card, Quiet, Tag } from '../participation/common';
+import { Button } from '../ui/Button';
+import { Confirm } from '../ui/Confirm';
+import { Dialog } from '../ui/Dialog';
+import { Link } from '../ui/Link';
+import { Loaded } from '../ui/Loaded';
+import { Notice } from '../ui/Notice';
+import { useLoad } from '../ui/useLoad';
+import { type Managed, type Mock, type MockDraft, mocks } from './api';
+import { MockForm } from './MockForm';
+import { Sample } from './Sample';
+import { draftFrom, type Template } from './templates';
+import { texts } from './texts';
+
+const t = texts.manage;
+
+/** Los simulacros, para el docente y el administrador. */
+export function Manage() {
+  const [data, error, setData] = useLoad((signal) => mocks.manage(signal), 'manage');
+  const [editing, setEditing] = useState<{ mock: Mock | null; draft: MockDraft } | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const open = (next: typeof editing) => {
+    setChoosing(false);
+    setEditing(next);
+    window.scrollTo(0, 0);
+  };
+  return (
+    <section className="grid gap-6">
+      <Loaded value={data} error={error}>
+        {(now) =>
+          editing ? (
+            <MockForm
+              data={now}
+              mock={editing.mock}
+              start={editing.draft}
+              onSaved={(next) => {
+                setData(next);
+                open(null);
+              }}
+              onClose={() => open(null)}
+            />
+          ) : (
+            <List
+              data={now}
+              onChange={setData}
+              onCreate={() => setChoosing(true)}
+              onEdit={(mock) => open({ mock, draft: mock })}
+            />
+          )
+        }
+      </Loaded>
+      {choosing && data && (
+        <Dialog wide title={texts.start_with} onClose={() => setChoosing(false)}>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {(Object.keys(texts.templates) as Template[]).map((key) => (
+              <li key={key} className="grid">
+                <button
+                  type="button"
+                  onClick={() => open({ mock: null, draft: draftFrom(key, data) })}
+                  className="border-line hover:bg-soft grid content-start gap-1 rounded-2xl border-2 p-4 text-left"
+                >
+                  <b className="text-lg">{texts.templates[key][0]}</b>
+                  <span className="text-muted">{texts.templates[key][1]}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Dialog>
+      )}
+    </section>
+  );
+}
+
+function List({
+  data,
+  onChange,
+  onCreate,
+  onEdit,
+}: {
+  data: Managed;
+  onChange: (next: Managed) => void;
+  onCreate: () => void;
+  onEdit: (mock: Mock) => void;
+}) {
+  const [removing, setRemoving] = useState<Mock | null>(null);
+  const [seeing, setSeeing] = useState<Mock | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const act = async (work: () => Promise<Managed>) => {
+    setProblem(null);
+    try {
+      onChange(await work());
+    } catch (e) {
+      const { fields, message } = asApiError(e);
+      setProblem(fields.publish ?? message);
+    }
+  };
+  const canCreate = data.topics.length > 0;
+  return (
+    <>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="grid flex-1 basis-72 gap-1">
+          <h1 className="text-4xl font-bold">{texts.title}</h1>
+          <p className="text-muted max-w-[60ch] text-lg">{canCreate ? t.about : t.noTopics}</p>
+        </div>
+        {canCreate && (
+          <Button onClick={onCreate}>
+            <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
+          </Button>
+        )}
+      </header>
+      {problem && <Notice>{problem}</Notice>}
+      {data.mocks.length === 0 ? (
+        canCreate && <p className="text-lg">{t.empty}</p>
+      ) : (
+        <ul className="grid gap-4 lg:grid-cols-2">
+          {data.mocks.map((m) => {
+            const name = <span className="sr-only">{t.of(m.title)}</span>;
+            return (
+              <li key={m.id} className={`${card} content-between`}>
+                <Facts mock={m} />
+                {m.mine && (
+                  <div className="-mx-3 flex flex-wrap">
+                    {m.taken > 0 && (
+                      <Link
+                        to={`/simulacros/resultados/${m.id}`}
+                        className="text-brand-ink hover:bg-soft inline-flex min-h-11 items-center rounded-full px-3 font-semibold no-underline"
+                      >
+                        {t.results}
+                        {name}
+                      </Link>
+                    )}
+                    <Quiet
+                      onClick={() => void act(() => mocks.publish(m.id, m.status === 'DRAFT'))}
+                    >
+                      {m.status === 'DRAFT' ? t.publish : t.hide}
+                      {name}
+                    </Quiet>
+                    <Quiet onClick={() => onEdit(m)}>
+                      {t.edit}
+                      {name}
+                    </Quiet>
+                    <Quiet onClick={() => setSeeing(m)}>
+                      {t.sample}
+                      {name}
+                    </Quiet>
+                    <Quiet onClick={() => void act(() => mocks.duplicate(m.id))}>
+                      {t.duplicate}
+                      {name}
+                    </Quiet>
+                    <Quiet onClick={() => setRemoving(m)}>
+                      {t.remove}
+                      {name}
+                    </Quiet>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {seeing && <Sample mock={seeing} onClose={() => setSeeing(null)} />}
+      {removing && (
+        <Confirm
+          title={t.removeTitle(removing.title)}
+          detail={t.removeDetail}
+          action={t.remove}
+          onConfirm={async () => onChange(await mocks.remove(removing.id))}
+          onClose={() => setRemoving(null)}
+        />
+      )}
+    </>
+  );
+}
+
+function Facts({ mock: m }: { mock: Mock }) {
+  const now = new Date();
+  const total = m.areas.reduce((sum, a) => sum + Number(a.count), 0);
+  const max = m.areas.reduce((sum, a) => sum + Number(a.count) * Number(a.points), 0);
+  return (
+    <div className="grid gap-2">
+      <h2 className="text-xl font-bold break-words">{m.title}</h2>
+      <p className="flex flex-wrap gap-2">
+        <Tag>{m.course ?? t.everyone}</Tag>
+        {m.status === 'DRAFT' ? (
+          <Tag warn>{t.draft}</Tag>
+        ) : m.closes_at && new Date(m.closes_at) <= now ? (
+          <Tag>{t.closed}</Tag>
+        ) : (
+          m.opens_at && new Date(m.opens_at) > now && <Tag>{t.soon}</Tag>
+        )}
+      </p>
+      <p className="font-semibold">{texts.facts(total, Number(m.minutes), max)}</p>
+      <p className="text-muted">
+        {m.areas.map((a) => texts.area(a.name, Number(a.count))).join(' · ')}
+      </p>
+      {(m.opens_at || m.closes_at) && (
+        <p>
+          {m.opens_at && `${texts.opens(when(m.opens_at))} `}
+          {m.closes_at && texts.closes(when(m.closes_at))}
+        </p>
+      )}
+      {m.status === 'PUBLISHED' && <p className="text-muted">{t.taken(m.taken)}</p>}
+    </div>
+  );
+}

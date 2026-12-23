@@ -154,7 +154,9 @@ Insignias que se entregan solas al cumplir una condición, retos con meta y prem
 - **Acepta:** un reto logrado tres veces paga una sola vez; con tiempo, manda el reloj del servidor; borrar un reto o una insignia conserva lo ganado; los puntos no bajan al fallar después.
 
 ### S20 · Simulacros
+**Hecho el 22/12/2026.** Se arma desde una plantilla, para todos los alumnos o para los de un curso. Las preguntas salen al azar por tema y nivel, o elegidas una por una. El alumno ve solo su puesto, nunca los nombres ni puntajes de otros. Con intentos, las áreas ya no cambian: se duplica. Quedan para después los exámenes oficiales con el reglamento de cada universidad, que necesitan su fuente, y vender un simulacro (bloque de ventas).
 Exámenes de práctica por áreas, con tiempo, puntaje a favor y en contra, resultado por área y puesto.
+- **Acepta:** 2 aciertos de 4 puntos, 3 errores de 0.25 y 1 en blanco dan 7.25; no se publica con un área sin preguntas suficientes, y dice cuál; al acabarse el tiempo entrega el servidor.
 
 ### S21 · Importar preguntas
 Desde Moodle XML, CSV y Excel. Todo entra como borrador y una fila dañada no detiene a las demás.
