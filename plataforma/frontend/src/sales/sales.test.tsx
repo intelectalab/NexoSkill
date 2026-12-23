@@ -397,3 +397,45 @@ it('el curso en espera dice por qué y lleva a pagar', async () => {
     '/catalogo/compras',
   );
 });
+
+it('un prospecto pasa de etapa y queda en su historial', async () => {
+  const lead = {
+    id: 'l1',
+    name: 'Rocío Paz',
+    email: null,
+    phone: '999 888 777',
+    interest: 'Álgebra',
+    size: null,
+    message: '¿Hay clases los sábados?',
+    source: 'WEB',
+    stage: 'NEW',
+    next_step: null,
+    next_on: null,
+    late: false,
+    consented: true,
+    at: '2027-01-10T12:00:00+00:00',
+  };
+  routes['GET /sales/leads'] = {
+    data: [lead],
+    counts: { NEW: 1, TALKING: 0, PROPOSAL: 0, WON: 0, LOST: 0 },
+    meta: { total: 1, page: 1, pages: 1 },
+  };
+  routes['GET /sales/leads/l1'] = { data: { ...lead, notes: [] } };
+  routes['PUT /sales/leads/l1'] = {
+    data: {
+      ...lead,
+      stage: 'TALKING',
+      notes: [{ author: 'Ana', body: 'Pasó a conversación.', at: lead.at }],
+    },
+  };
+  open('COORDINATOR', '/ventas/prospectos');
+  await userEvent.click(await screen.findByRole('button', { name: 'Abrir: Rocío Paz' }));
+  expect(await screen.findByRole('link', { name: 'Escribir por WhatsApp' })).toHaveAttribute(
+    'href',
+    'https://wa.me/51999888777',
+  );
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Etapa' }), 'TALKING');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  expect(await screen.findByText('Pasó a conversación.')).toBeVisible();
+  expect(body('PUT /sales/leads/l1')).toEqual({ stage: 'TALKING', next_step: '', next_on: '' });
+});

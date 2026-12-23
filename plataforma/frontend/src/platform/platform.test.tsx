@@ -17,6 +17,11 @@ const school = {
   brand_color: '#0b6f5a',
   contact_email: null,
   contact_phone: null,
+  plans: [],
+  questions: [],
+  quotes: [],
+  form: false,
+  posts: [],
 };
 const list = (...data: unknown[]) =>
   json({ data, meta: { total: data.length, page: 1, pages: 1 } });
@@ -153,6 +158,11 @@ it('el administrador general cambia la portada y ve cómo queda', async () => {
     features: [{ title: 'Uno', text: null }],
     contact_email: null,
     contact_phone: null,
+    plans: [],
+    questions: [],
+    quotes: [],
+    form: false,
+    posts: [],
     image: null,
     institutions: [],
   };

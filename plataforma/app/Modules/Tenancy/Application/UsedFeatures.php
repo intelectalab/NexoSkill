@@ -21,4 +21,14 @@ final class UsedFeatures implements Features
     {
         return in_array(DB::table('tenant_settings')->value('level'), [Level::Higher->value, Level::Company->value], true);
     }
+
+    public function showsWeb(): bool
+    {
+        return (bool) DB::table('tenant_settings')->value('web_open') && $this->sells();
+    }
+
+    public function openWeb(bool $open): void
+    {
+        DB::table('tenant_settings')->update(['web_open' => $open]);
+    }
 }

@@ -8,7 +8,9 @@ use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Sales\Application\OverduePayments;
 use App\Modules\Sales\Application\RemindInstallments;
 use App\Modules\Sales\Http\CatalogController;
+use App\Modules\Sales\Http\LeadController;
 use App\Modules\Sales\Http\SalesController;
+use App\Modules\Sales\Http\WebController;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
@@ -27,9 +29,17 @@ final class SalesServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RemindInstallments)->dailyAt('09:00')->timezone('America/Lima'));
+        // Sin cuenta: ni para llenar la lista ni para insistir con los datos de otra persona
+        RateLimiter::for('leads', fn (Request $request): array => [
+            Limit::perHour(20)->by('leads|'.$request->ip()),
+            Limit::perDay(5)->by('leads|'.mb_strtolower($request->string('email')->trim()->value() ?: $request->string('phone')->trim()->value() ?: (string) $request->ip())),
+        ]);
         RateLimiter::for('purchases', fn (Request $request): Limit => Limit::perMinute(20)->by('purchases|'.$request->session()->getId()));
 
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
+            Route::get('web', [WebController::class, 'show']);
+            Route::post('web/leads', [WebController::class, 'store'])->middleware('throttle:leads');
+
             Route::middleware('person:STUDENT')->group(function (): void {
                 Route::get('catalog', [CatalogController::class, 'index']);
                 Route::post('catalog/quote', [CatalogController::class, 'quote'])->middleware('throttle:purchases');
@@ -52,6 +62,16 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::get('coupons', [SalesController::class, 'coupons']);
                 Route::post('coupons', [SalesController::class, 'coupon']);
                 Route::put('coupons/{coupon}', [SalesController::class, 'coupon'])->whereUuid('coupon');
+                Route::get('web', [LeadController::class, 'web']);
+                Route::put('web', [LeadController::class, 'openWeb']);
+                Route::get('leads', [LeadController::class, 'index']);
+                Route::post('leads', [LeadController::class, 'store']);
+                Route::prefix('leads/{lead}')->whereUuid('lead')->group(function (): void {
+                    Route::get('/', [LeadController::class, 'show']);
+                    Route::put('/', [LeadController::class, 'update']);
+                    Route::delete('/', [LeadController::class, 'destroy']);
+                    Route::post('notes', [LeadController::class, 'note']);
+                });
                 Route::prefix('{order}')->whereUuid('order')->group(function (): void {
                     Route::post('confirm', [SalesController::class, 'confirm']);
                     Route::post('reject', [SalesController::class, 'reject']);

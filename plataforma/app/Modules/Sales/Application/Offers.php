@@ -27,13 +27,13 @@ final readonly class Offers
      * @param  array<string, array{id: string, status: string}>  $orders  lo que ya pidió
      * @return array{data: list<array<string, mixed>>, bundles: list<array<string, mixed>>}
      */
-    public function catalog(array $inside, array $orders): array
+    public function catalog(array $inside, array $orders, bool $covers = true): array
     {
         $offers = DB::table('course_offers')->where('listed', true)->get(['course_id', 'price', 'max_parts'])->keyBy('course_id');
         $bundles = array_values(array_filter($this->bundles(), fn (array $b): bool => $b['listed'] && $b['ready']));
         /** @var list<string> $ids */
         $ids = $offers->keys()->all();
-        $brochure = $ids === [] ? [] : $this->context->elevate(fn (): array => $this->seats->brochure($ids));
+        $brochure = $ids === [] ? [] : $this->context->elevate(fn (): array => $this->seats->brochure($ids, $covers));
 
         return [
             'data' => array_values(array_map(fn (array $c): array => [...$c, 'price' => $offers[$c['id']]->price, 'parts' => $offers[$c['id']]->max_parts, 'enrolled' => isset($inside[$c['id']]), 'order' => $orders[$c['id']] ?? null], $brochure)),

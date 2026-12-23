@@ -238,6 +238,16 @@ Quedan fuera: adjuntar la foto de la constancia, vender varios cursos en una ord
 
 Quedan fuera: un cupón solo para un paquete, cuotas con fechas a elección y con interés, y adjuntar la foto de la constancia.
 
+### S31 · Prospectos, web de ventas y blog
+**Hecho el 23/12/2026.**
+- **Página de cursos de cada institución**, en `/cursos-y-precios`: cualquiera la abre sin cuenta, ve cursos y paquetes con su precio y pide información. Viene cerrada; se publica en *Ventas › Página de cursos*, con presentación y WhatsApp. Si la institución deja de vender, se cierra sola.
+- **Prospectos de la institución**, en *Ventas › Prospectos*: llegan de esa página o se agregan a mano. Cada uno tiene etapa, próxima acción con fecha, notas e historial. A quien toca escribir primero sale primero. Al llegar uno, la administración recibe un aviso.
+- **Portada de NexoSkill:** planes, preguntas frecuentes, opiniones y el formulario *Pide una demostración*. Cada parte aparece solo si el equipo la escribe: no se inventan precios ni opiniones.
+- **Prospectos de NexoSkill y blog**, en el panel del equipo. Un artículo puede quedar en borrador, programado o publicado, con vista previa e imagen.
+- **Datos personales:** nadie escribe sin aceptar que usen sus datos, y se borran del todo cuando lo piden. Una institución no ve los prospectos de otra, ni NexoSkill los de ninguna.
+
+Quedan fuera: exportar los prospectos a Excel, comprar desde la página sin cuenta, la portada propia de cada curso en la página pública (sus imágenes piden una cuenta), y que un artículo compartido por WhatsApp muestre su imagen.
+
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.
 - **Cuentas y dominio:** servidor, dominio con acceso a su DNS y correo saliente.

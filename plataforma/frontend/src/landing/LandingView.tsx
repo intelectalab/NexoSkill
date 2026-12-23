@@ -1,9 +1,13 @@
 import { ChevronRight, Mail, Phone } from 'lucide-react';
 import { useState } from 'react';
 
+import { askNexoSkill } from '../leads/api';
+import { AskForm } from '../leads/AskForm';
+import { texts as leads } from '../leads/texts';
 import { hrefOf } from '../router';
 import { levelNames } from '../theme/levelNames';
 import type { Door, Landing } from './api';
+import { PostCards } from './BlogPage';
 import { DoorMark } from './DoorMark';
 import { Finder } from './Finder';
 import { BOOK_PATH } from '../support/texts';
@@ -19,6 +23,7 @@ const ON_SIDE = 'rounded-button min-h-12 px-6 font-semibold';
 
 /** El tamaño depende del sitio que tenga y no de la pantalla: así también sirve de vista previa. */
 export function LandingView({ landing }: { landing: Landing }) {
+  const { plans, questions, quotes, form } = landing;
   const { title, subtitle, notice, features, contact_email: email, contact_phone: phone } = landing;
   const [finding, setFinding] = useState(false);
   const signIn = () => setFinding(true);
@@ -37,8 +42,18 @@ export function LandingView({ landing }: { landing: Landing }) {
                 {texts.more}
               </a>
             )}
-            {contact && (
-              <a href="#contacto" className={LINK}>
+            {plans.length > 0 && (
+              <a href="#planes" className={LINK}>
+                {texts.plans}
+              </a>
+            )}
+            {landing.posts.length > 0 && (
+              <a href="/blog" className={LINK}>
+                {texts.blog.title}
+              </a>
+            )}
+            {(contact !== null || form) && (
+              <a href={form ? '#escribe' : '#contacto'} className={LINK}>
                 {texts.contact}
               </a>
             )}
@@ -107,6 +122,87 @@ export function LandingView({ landing }: { landing: Landing }) {
                 </li>
               ))}
             </ul>
+          </section>
+        )}
+
+        {plans.length > 0 && (
+          <section id="planes" className="grid scroll-mt-24 gap-6">
+            <h2 className="text-3xl font-bold">{texts.plans}</h2>
+            <ul className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
+              {plans.map((plan, i) => (
+                <li
+                  key={i}
+                  className="border-line bg-surface grid content-start gap-3 rounded-2xl border p-6"
+                >
+                  <h3 className="text-xl font-bold break-words">{plan.title}</h3>
+                  <p className="text-2xl font-bold break-words">{plan.price}</p>
+                  {plan.text && <p className="break-words whitespace-pre-line">{plan.text}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {quotes.length > 0 && (
+          <section className="grid gap-6">
+            <h2 className="text-3xl font-bold text-balance">{texts.quotes}</h2>
+            <ul className="grid gap-6 @2xl:grid-cols-2">
+              {quotes.map((quote, i) => (
+                <li key={i}>
+                  <figure className="grid gap-2">
+                    <blockquote className="text-lg break-words">«{quote.text}»</blockquote>
+                    <figcaption className="text-muted break-words">{quote.title}</figcaption>
+                  </figure>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {questions.length > 0 && (
+          <section className="grid gap-4">
+            <h2 className="text-3xl font-bold">{texts.questions}</h2>
+            <div className="border-line divide-line max-w-3xl divide-y border-y">
+              {questions.map((question, i) => (
+                <details key={i}>
+                  <summary className="min-h-14 cursor-pointer py-4 text-lg font-semibold break-words">
+                    {question.title}
+                  </summary>
+                  <p className="max-w-prose pb-5 break-words whitespace-pre-line">
+                    {question.text}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {landing.posts.length > 0 && (
+          <section className="grid gap-6">
+            <h2 className="text-3xl font-bold">{texts.latest}</h2>
+            <PostCards posts={landing.posts} under="h3" />
+            <a
+              href="/blog"
+              className="flex min-h-11 items-center justify-self-start font-semibold underline"
+            >
+              {texts.blog.all}
+            </a>
+          </section>
+        )}
+
+        {form && (
+          <section id="escribe" className="grid max-w-xl scroll-mt-24 gap-5">
+            <div className="grid gap-2">
+              <h2 className="text-3xl font-bold">{texts.form}</h2>
+              <p className="text-muted">{texts.formDetail}</p>
+            </div>
+            <AskForm
+              labels={{
+                interest: leads.words.platform.interest,
+                size: leads.words.platform.size,
+              }}
+              send={askNexoSkill}
+            />
           </section>
         )}
 

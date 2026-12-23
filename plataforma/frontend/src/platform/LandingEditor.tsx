@@ -5,6 +5,7 @@ import type { Feature, Landing, LandingContent } from '../landing/api';
 import { LandingView } from '../landing/LandingView';
 import { landingUrl } from '../place';
 import { Button } from '../ui/Button';
+import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
@@ -50,6 +51,10 @@ const contentOf = (landing: Landing): LandingContent => ({
   features: landing.features,
   contact_email: landing.contact_email,
   contact_phone: landing.contact_phone,
+  plans: landing.plans,
+  questions: landing.questions,
+  quotes: landing.quotes,
+  form: landing.form,
 });
 
 function Form({
@@ -172,7 +177,38 @@ function Form({
               onChange={(e) => set({ contact_phone: e.target.value })}
               error={form.fields.contact_phone}
             />
+            <Check checked={draft.form} onChange={(e) => set({ form: e.target.checked })}>
+              {t.form}
+            </Check>
           </fieldset>
+
+          <Rows
+            words={t.plans}
+            list={draft.plans}
+            max={4}
+            name="plans"
+            errors={form.fields}
+            blank={{ title: '', price: '', text: '' }}
+            onChange={(plans) => set({ plans })}
+          />
+          <Rows
+            words={t.questions}
+            list={draft.questions}
+            max={12}
+            name="questions"
+            errors={form.fields}
+            blank={{ title: '', text: '' }}
+            onChange={(questions) => set({ questions })}
+          />
+          <Rows
+            words={t.quotes}
+            list={draft.quotes}
+            max={6}
+            name="quotes"
+            errors={form.fields}
+            blank={{ title: '', text: '' }}
+            onChange={(quotes) => set({ quotes })}
+          />
 
           {form.message && <Notice>{form.message}</Notice>}
           {Object.keys(form.fields).length > 0 && <Notice>{t.review}</Notice>}
@@ -201,6 +237,85 @@ function Form({
         </div>
       </figure>
     </div>
+  );
+}
+
+/** Una lista de la portada: planes, preguntas u opiniones. */
+function Rows<T extends Feature & { price?: string }>({
+  words,
+  list,
+  max,
+  name,
+  errors,
+  blank,
+  onChange,
+}: {
+  words: { title: string; hint: string; one: string; name: string; text: string; add: string };
+  list: T[];
+  max: number;
+  name: 'plans' | 'questions' | 'quotes';
+  errors: Record<string, string>;
+  blank: T;
+  onChange: (next: T[]) => void;
+}) {
+  const put = (index: number, changes: Partial<T>) =>
+    onChange(list.map((row, i) => (i === index ? { ...row, ...changes } : row)));
+  const label = (what: string, i: number) => `${words.one} ${String(i + 1)}: ${what}`;
+  const error = (i: number, field: string) => errors[`${name}.${String(i)}.${field}`];
+  return (
+    <fieldset className="border-line grid gap-4 border-t pt-5">
+      <legend className="sr-only">{words.title}</legend>
+      <div>
+        <h2 className="text-xl font-bold">{words.title}</h2>
+        <p className="text-muted">{words.hint}</p>
+      </div>
+      {list.map((row, i) => (
+        <div key={i} className="border-line grid gap-3 rounded-2xl border p-4">
+          <Field
+            label={label(words.name, i)}
+            value={row.title}
+            maxLength={160}
+            error={error(i, 'title')}
+            onChange={(e) => put(i, { title: e.target.value } as Partial<T>)}
+          />
+          {row.price !== undefined && (
+            <Field
+              label={label(t.planPrice, i)}
+              hint={t.planPriceHint}
+              value={row.price}
+              maxLength={60}
+              error={error(i, 'price')}
+              onChange={(e) => put(i, { price: e.target.value } as Partial<T>)}
+            />
+          )}
+          <TextArea
+            label={label(words.text, i)}
+            value={row.text ?? ''}
+            maxLength={name === 'questions' ? 800 : 400}
+            rows={3}
+            error={error(i, 'text')}
+            onChange={(e) => put(i, { text: e.target.value } as Partial<T>)}
+          />
+          <Button
+            look="plain"
+            className="justify-self-start"
+            aria-label={`${t.remove}: ${words.one} ${String(i + 1)}`}
+            onClick={() => onChange(list.filter((_, j) => j !== i))}
+          >
+            {t.remove}
+          </Button>
+        </div>
+      ))}
+      {list.length < max && (
+        <Button
+          look="plain"
+          className="justify-self-start"
+          onClick={() => onChange([...list, blank])}
+        >
+          {words.add}
+        </Button>
+      )}
+    </fieldset>
   );
 }
 

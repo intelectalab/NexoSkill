@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 
 import { plainDay, when } from '../dates';
+import { institutionLeads } from '../leads/api';
+import { Leads } from '../leads/Leads';
 import { card, Tag } from '../participation/common';
 import { Pager, Tabs } from '../support/Tabs';
 import { useSay } from '../template';
@@ -16,6 +18,7 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Filter, money, nameOf, type SaleOrder, sales } from './api';
 import { Prices } from './Prices';
+import { WebSettings } from './WebSettings';
 import { Bundles, Coupons } from './Products';
 import { Register } from './Register';
 import { methods, texts as t } from './texts';
@@ -26,6 +29,8 @@ const tabs = {
   prices: ['/ventas/precios', Prices],
   bundles: ['/ventas/paquetes', Bundles],
   coupons: ['/ventas/cupones', Coupons],
+  leads: ['/ventas/prospectos', () => <Leads api={institutionLeads} whose="institution" />],
+  site: ['/ventas/pagina', WebSettings],
 } as const;
 type Tab = keyof typeof tabs;
 

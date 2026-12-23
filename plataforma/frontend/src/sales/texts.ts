@@ -8,6 +8,9 @@ export const remote = {
 } as const;
 export const methods: Record<Method, string> = { ...remote, CASH: 'Efectivo', CARD: 'Tarjeta' };
 
+/** La página de cursos, para quien no tiene cuenta. */
+export const WEB_PATH = '/cursos-y-precios';
+
 export const texts = {
   title: 'Ventas',
   about: 'Confirma los pagos que te avisan. Al confirmar, quien compró entra al curso.',
@@ -22,6 +25,29 @@ export const texts = {
   prices: 'Precios y cómo pagar',
   bundles: 'Paquetes',
   coupons: 'Cupones',
+  leads: 'Prospectos',
+  site: 'Página de cursos',
+  web: {
+    title: 'Tu página de cursos',
+    about:
+      'Cualquiera la abre sin cuenta: ve los cursos y paquetes de tu catálogo con su precio, y puede pedir información. Lo que escriban llega a Prospectos.',
+    open: 'Publicar la página',
+    address: 'Su dirección, para compartirla:',
+    intro: 'Presentación (opcional)',
+    introHint: 'Quiénes son, cómo son las clases y cuándo empiezan.',
+    whatsapp: 'WhatsApp para consultas (opcional)',
+    whatsappHint: 'Con el código del país, por ejemplo 51 999 888 777.',
+    link: 'Ver cursos y precios',
+    page: {
+      title: 'Cursos y precios',
+      signIn: 'Ya tengo cuenta',
+      ask: 'Pedir información',
+      whatsapp: 'Escribir por WhatsApp',
+      want: 'Me interesa',
+      askAbout: (title: string) => `Me interesa «${title}»`,
+      empty: 'Pronto publicaremos nuestros cursos. Escríbenos y te avisamos.',
+    },
+  },
   month: 'Cobrado en los últimos 30 días',
   late: 'Cuotas vencidas',
   lateCount: (n: number) => (n === 1 ? '1 persona' : `${String(n)} personas`),

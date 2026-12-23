@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Tenancy\Http;
 
+use App\Modules\Tenancy\Application\Contracts\Features;
 use App\Modules\Tenancy\Application\Template;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 /** Lo que ve cualquiera que abre la dirección, antes de ingresar. */
 final class InstitutionController
 {
-    public function __invoke(): JsonResponse
+    public function __invoke(Features $features): JsonResponse
     {
         // Sin filtro por institución: la base solo muestra la de esta petición.
         $institution = DB::table('tenants')
@@ -29,6 +30,7 @@ final class InstitutionController
             'logo' => AppearanceController::logoUrl($institution->logo_file_id),
             'login_title' => $institution->login_title,
             'login_text' => $institution->login_text,
+            'web' => $features->showsWeb(),
             'photo' => EntranceController::photoUrl($institution->login_photo_id),
         ]]);
     }

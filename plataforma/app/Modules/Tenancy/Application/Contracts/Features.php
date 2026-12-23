@@ -12,4 +12,9 @@ interface Features
 
     /** Un curso puede quedar en espera por una deuda. En kínder, primaria y colegio, nunca. */
     public function mayPause(): bool;
+
+    /** Cualquiera puede abrir su página de cursos y precios. */
+    public function showsWeb(): bool;
+
+    public function openWeb(bool $open): void;
 }

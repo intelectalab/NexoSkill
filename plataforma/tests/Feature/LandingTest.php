@@ -55,6 +55,13 @@ it('solo el equipo de NexoSkill la cambia', function (): void {
     $this->putJson(LANDING_ADMIN, [...$this->content, 'features' => []])->assertOk()->assertJsonPath('data.features', []);
 });
 
+it('planes, preguntas y opiniones aparecen solo si el equipo los escribe', function (): void {
+    $this->getJson(LANDING)->assertJsonPath('data.plans', [])->assertJsonPath('data.quotes', [])->assertJsonPath('data.form', false);
+    ($this->enter)();
+    $this->putJson(LANDING_ADMIN, [...$this->content, 'form' => true, 'plans' => [['title' => 'Básico', 'price' => 'S/ 99 al mes', 'otra' => 'x']], 'questions' => [['title' => '¿Hay prueba?', 'text' => 'Sí.']]])->assertOk();
+    $this->getJson(LANDING)->assertJsonPath('data.plans.0.title', 'Básico')->assertJsonPath('data.plans.0.price', 'S/ 99 al mes')->assertJsonPath('data.plans.0.text', null)->assertJsonMissingPath('data.plans.0.otra')->assertJsonPath('data.questions.0.text', 'Sí.')->assertJsonPath('data.form', true);
+});
+
 it('explica qué falta', function (array $changes, string $field): void {
     ($this->enter)();
     $this->putJson(LANDING_ADMIN, [...$this->content, ...$changes])->assertJsonValidationErrorFor($field);
@@ -63,6 +70,8 @@ it('explica qué falta', function (array $changes, string $field): void {
     'correo' => [['contact_email' => 'x'], 'contact_email'],
     'teléfono' => [['contact_phone' => 'javascript:1'], 'contact_phone'],
     'bloque sin título' => [['features' => [['title' => '', 'text' => 'x']]], 'features.0.title'],
+    'plan sin precio' => [['plans' => [['title' => 'Básico', 'price' => '']]], 'plans.0.price'],
+    'opinión sin autor' => [['quotes' => [['title' => '', 'text' => 'Muy bien']]], 'quotes.0.title'],
     'muchos bloques' => [['features' => array_fill(0, 7, ['title' => 'a', 'text' => 'b'])], 'features'],
 ]);
 

@@ -8,6 +8,7 @@ use App\Modules\Files\Application\Contracts\ImageStore;
 use App\Modules\Platform\Domain\Landing;
 use App\Modules\Platform\Infrastructure\LandingStore;
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
+use App\Modules\Platform\Infrastructure\PostStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -17,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** La portada: la ve cualquiera y la cambia solo el equipo de NexoSkill. */
 final readonly class LandingController
 {
-    public function __construct(private LandingStore $store) {}
+    public function __construct(private LandingStore $store, private PostStore $posts) {}
 
     public function show(): JsonResponse
     {
@@ -28,6 +29,7 @@ final readonly class LandingController
             // Cambia con cada imagen nueva: el navegador no muestra una guardada de antes
             'image' => $image === null ? null : '/api/v1/landing/image?v='.basename($image, '.webp'),
             'institutions' => $this->store->institutions(),
+            'posts' => $this->posts->published(3),
         ]]);
     }
 
@@ -51,6 +53,17 @@ final readonly class LandingController
             'features' => ['present', 'list', 'max:'.Landing::MAX_FEATURES],
             'features.*.title' => ['required', 'string', 'max:60'],
             'features.*.text' => ['nullable', 'string', 'max:240'],
+            'plans' => ['sometimes', 'list', 'max:'.Landing::MAX_PLANS],
+            'plans.*.title' => ['required', 'string', 'max:60'],
+            'plans.*.price' => ['required', 'string', 'max:60'],
+            'plans.*.text' => ['nullable', 'string', 'max:400'],
+            'questions' => ['sometimes', 'list', 'max:'.Landing::MAX_QUESTIONS],
+            'questions.*.title' => ['required', 'string', 'max:160'],
+            'questions.*.text' => ['required', 'string', 'max:800'],
+            'quotes' => ['sometimes', 'list', 'max:'.Landing::MAX_QUOTES],
+            'quotes.*.title' => ['required', 'string', 'max:120'],
+            'quotes.*.text' => ['required', 'string', 'max:400'],
+            'form' => ['sometimes', 'boolean'],
             'contact_email' => ['nullable', 'string', 'email', 'max:254'],
             'contact_phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9 +()-]+$/D'],
         ], [
@@ -63,6 +76,13 @@ final readonly class LandingController
             'features.*.title.*' => 'Admite hasta 60 letras.',
             'features.*.text.*' => 'Admite hasta 240 letras.',
             'features.*' => 'Admite hasta '.Landing::MAX_FEATURES.' bloques.',
+            'plans.*.title.*' => 'Escribe el nombre del plan, en hasta 60 letras.',
+            'plans.*.price.*' => 'Escribe el precio, en hasta 60 letras.',
+            'plans.*.text.*' => 'Admite hasta 400 letras.',
+            'questions.*.title.*' => 'Escribe la pregunta, en hasta 160 letras.',
+            'questions.*.text.*' => 'Escribe la respuesta, en hasta 800 letras.',
+            'quotes.*.title.*' => 'Escribe quién lo dice, en hasta 120 letras.',
+            'quotes.*.text.*' => 'Escribe la opinión, en hasta 400 letras.',
             'contact_email.*' => 'Escribe un correo válido.',
             'contact_phone.*' => 'Escribe un teléfono válido, de hasta 20 números.',
         ]);
@@ -70,6 +90,12 @@ final readonly class LandingController
         /** @var list<array{title: string, text?: string|null}> $features */
         $features = $clean['features'];
         $content = ['features' => array_map(fn (array $f): array => ['title' => $f['title'], 'text' => $f['text'] ?? null], $features)];
+        foreach (['plans' => ['title', 'price', 'text'], 'questions' => ['title', 'text'], 'quotes' => ['title', 'text']] as $list => $fields) {
+            /** @var list<array<string, string|null>> $rows */
+            $rows = $clean[$list] ?? [];
+            $content[$list] = array_map(fn (array $row): array => array_combine($fields, array_map(fn (string $f): ?string => $row[$f] ?? null, $fields)), $rows);
+        }
+        $content['form'] = $request->boolean('form');
         foreach (array_keys(Landing::DEFAULT) as $key) {
             $content[$key] ??= $clean[$key] ?? null;
         }

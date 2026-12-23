@@ -7,6 +7,8 @@ it.each([
   ['san-martin.nexoskill.test', '/cursos', 'institution', ''],
   ['nexoskill.test', '/', 'landing', ''],
   ['nexoskill.test', '/estado', 'status', ''],
+  ['nexoskill.test', '/blog', 'blog', ''],
+  ['nexoskill.test', '/blog/como-empezar', 'blog', ''],
   ['nexoskill.test', '/admin', 'platform', '/admin'],
   ['nexoskill.test', '/san-martin', 'institution', '/san-martin'],
   ['nexoskill.test', '/san-martin/cursos/1', 'institution', '/san-martin'],

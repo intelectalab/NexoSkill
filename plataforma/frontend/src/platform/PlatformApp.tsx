@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { platformLeads } from '../leads/api';
+import { Leads } from '../leads/Leads';
+import { texts as leads } from '../leads/texts';
 import { landingUrl } from '../place';
 import { usePath } from '../router';
 import { platformBook, platformDesk } from '../support/api';
@@ -13,6 +16,7 @@ import { Header } from './Header';
 import { Institutions } from './Institutions';
 import { LandingEditor } from './LandingEditor';
 import { Login } from './Login';
+import { Posts } from './Posts';
 import { texts } from './texts';
 
 type State = { kind: 'loading' | 'error' | 'out' } | { kind: 'in'; admin: Admin };
@@ -39,6 +43,14 @@ export function PlatformApp() {
 
   const page = () => {
     if (path === '/portada') return <LandingEditor onLeave={leave} />;
+    if (path === '/blog') return <Posts />;
+    if (path === '/prospectos')
+      return (
+        <main className="mx-auto grid max-w-4xl gap-6 px-4 py-8">
+          <h1 className="text-3xl font-bold">{leads.title}</h1>
+          <Leads api={platformLeads} whose="platform" />
+        </main>
+      );
     if (/^\/soporte(\/|$)/.test(path))
       return (
         <main className="mx-auto max-w-4xl px-4 py-8">

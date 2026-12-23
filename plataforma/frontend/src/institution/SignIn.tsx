@@ -1,7 +1,8 @@
-import { BookText, Building2, UserRound } from 'lucide-react';
+import { BookText, Building2, ShoppingBag, UserRound } from 'lucide-react';
 import { useState } from 'react';
 
 import { landingUrl } from '../place';
+import { texts as sale, WEB_PATH } from '../sales/texts';
 import { BOOK_PATH, texts as support } from '../support/texts';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -71,6 +72,15 @@ export function SignIn({
       </form>
       <div className="border-line mt-2 grid gap-1 border-t pt-5">
         <p className="text-muted">{t.noAccount}</p>
+        {institution.web && (
+          <Link
+            to={WEB_PATH}
+            className="flex min-h-11 items-center gap-2 justify-self-start font-semibold underline"
+          >
+            <ShoppingBag aria-hidden="true" className="size-5 shrink-0" />
+            {sale.web.link}
+          </Link>
+        )}
         <a
           href={landingUrl()}
           className="flex min-h-11 items-center gap-2 justify-self-start font-semibold underline"

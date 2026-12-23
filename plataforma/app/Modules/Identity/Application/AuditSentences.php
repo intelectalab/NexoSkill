@@ -64,6 +64,9 @@ final class AuditSentences
         'sale.bundle_saved' => ['sales', 'guardó el paquete «{name}» a S/ {price}'],
         'sale.coupon_saved' => ['sales', 'guardó el cupón {name}, de {percent} %'],
         'sale.overdue_changed' => ['sales', 'cambió qué pasa cuando vence una cuota'],
+        'sale.web_opened' => ['sales', 'publicó la página de cursos y precios'],
+        'sale.web_closed' => ['sales', 'cerró la página de cursos y precios'],
+        'sale.lead_deleted' => ['sales', 'borró los datos de un prospecto'],
         'sale.instructions_changed' => ['sales', 'cambió a dónde se paga'],
 
         'support.closed' => ['institution', 'cerró la consulta «{name}»'],

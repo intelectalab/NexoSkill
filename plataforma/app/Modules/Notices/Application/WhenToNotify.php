@@ -19,6 +19,7 @@ use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use App\Modules\Sales\Domain\Events\InstallmentDue;
+use App\Modules\Sales\Domain\Events\LeadArrived;
 use App\Modules\Sales\Domain\Events\OrderMoved;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
 use App\Modules\Support\Domain\Events\QuestionAnswered;
@@ -120,6 +121,13 @@ final readonly class WhenToNotify
             default => ["Se anuló tu compra de «{$event->title}»", "Motivo: {$event->reason}", '/catalogo/compras'],
         };
         $this->notifier->send([$event->studentId], 'SALE', $title, $body, $path, $key);
+    }
+
+    /** Alguien dejó sus datos en la página de cursos. */
+    public function lead(LeadArrived $event): void
+    {
+        $admins = $this->context->elevate(fn (): array => $this->people->administratorsWho('sales.manage'));
+        $this->notifier->send($admins, 'SALE', "{$event->name} quiere información", $event->interest === null ? 'Dejó sus datos en tu página de cursos.' : "Le interesa «{$event->interest}».", '/ventas/prospectos', "lead:{$event->leadId}");
     }
 
     /** Una vez antes de que venza y otra si ya venció. */

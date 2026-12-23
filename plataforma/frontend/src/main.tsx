@@ -7,6 +7,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { InstitutionPage } from './institution/InstitutionPage';
+import { BlogPage } from './landing/BlogPage';
 import { LandingPage } from './landing/LandingPage';
 import { mainDomain, placeFor } from './place';
 import { PlatformApp } from './platform/PlatformApp';
@@ -29,6 +30,7 @@ const pages = {
   institution: InstitutionPage,
   status: StatusPage,
   book: PlatformBookPage,
+  blog: BlogPage,
 };
 const { place, base } = placeFor(location.hostname, location.pathname, mainDomain());
 setBase(base);

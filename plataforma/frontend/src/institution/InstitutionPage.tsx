@@ -9,6 +9,8 @@ import { texts as kidsTexts } from '../kids/texts';
 import { landingUrl } from '../place';
 import { currentPath, hrefOf, navigate, usePath } from '../router';
 import { fileToInstitution } from '../support/api';
+import { WEB_PATH } from '../sales/texts';
+import { WebPage } from '../sales/WebPage';
 import { BookPage } from '../support/Book';
 import { BOOK_PATH, texts as supportTexts } from '../support/texts';
 import { applyBrand, applyNeutral } from '../theme/brand';
@@ -172,6 +174,8 @@ export function InstitutionPage() {
         signedIn={view.kind === 'home' && view.me.role === 'STUDENT'}
       />
     );
+
+  if (path === WEB_PATH && institution.web) return <WebPage institution={institution} />;
 
   if (path === BOOK_PATH)
     return (

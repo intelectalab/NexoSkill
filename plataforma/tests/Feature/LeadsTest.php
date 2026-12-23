@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Platform\Infrastructure\PlatformAdmin;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Tests\Support\School;
+
+const SITE = 'http://nexoskill.test/api/v1/landing';
+const TEAM = 'http://admin.nexoskill.test/api/v1/platform';
+
+beforeEach(function (): void {
+    Mail::fake();
+    $this->school = new School($this);
+    School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['level' => 'HIGHER']);
+    School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['template_json' => '{"off":[]}']);
+    $this->admin = $this->school->person('COORDINATOR', 'admin@ejemplo.test');
+    $this->luis = $this->school->person(email: 'luis@ejemplo.test');
+    $this->as = fn (string $who) => $this->school->call('DELETE', '/session') && $this->school->signIn("$who@ejemplo.test")->assertOk();
+    $this->out = fn () => $this->school->call('DELETE', '/session');
+    $this->open = fn (array $change = []) => $this->school->call('PUT', '/sales/web', ['open' => true, 'intro' => 'Clases en vivo.', 'whatsapp' => '+51 999-888-777', ...$change]);
+    $this->lead = ['name' => 'Rocío Paz', 'email' => 'Rocio@Ejemplo.test', 'phone' => '', 'message' => '¿Hay clases los sábados?', 'consent' => true];
+    $this->team = function (): void {
+        $admin = new PlatformAdmin(['email' => Str::lower(Str::random(8)).'@nexoskill.test', 'full_name' => 'Equipo Uno', 'password_hash' => 'clave-de-prueba']);
+        $admin->save();
+        $this->actingAs($admin, 'platform')->withSession([PlatformAdmin::STAMP => $admin->refresh()->stamp()]);
+    };
+    ($this->as)('admin');
+});
+
+it('la página de cursos se ve solo encendida, y no trae nada de adentro', function (): void {
+    $course = $this->school->call('POST', '/courses', ['title' => 'Álgebra'])->json('data.id');
+    $section = $this->school->call('POST', "/courses/$course/sections", ['title' => 'Unidad 1'])->json('data.sections.0.id');
+    $this->school->call('POST', "/courses/$course/items", ['section_id' => $section, 'type' => 'LINK', 'title' => 'Bienvenida', 'url' => 'https://ejemplo.test/reservado'])->assertCreated();
+    $this->school->call('POST', "/courses/$course/publish")->assertOk();
+    $this->school->call('PUT', "/sales/offers/$course", ['price' => '80', 'parts' => 2, 'listed' => true])->assertOk();
+    ($this->out)();
+    $this->school->call('GET', '/web')->assertNotFound();
+    $this->school->call('POST', '/web/leads', $this->lead)->assertNotFound();
+    $this->school->call('GET', '/institution')->assertJsonPath('data.web', false);
+
+    ($this->as)('admin');
+    ($this->open)(['whatsapp' => 'escríbeme'])->assertJsonValidationErrorFor('whatsapp');
+    ($this->open)()->assertOk()->assertJsonPath('data', ['open' => true, 'intro' => 'Clases en vivo.', 'whatsapp' => '51999888777']);
+    ($this->out)();
+    $page = $this->school->call('GET', '/web')->assertOk()->assertJsonPath('data.courses.0.title', 'Álgebra')->assertJsonPath('data.courses.0.price', '80.00')->assertJsonPath('data.courses.0.parts', 2);
+    expect($page->getContent())->not->toContain('reservado')->not->toContain('Bienvenida')->not->toContain('enrolled');
+    $this->school->call('GET', '/institution')->assertJsonPath('data.web', true);
+
+    $this->school->call('POST', '/web/leads', [...$this->lead, 'product_id' => $course, 'interest' => 'Otra cosa'])->assertNoContent();
+    ($this->as)('admin');
+    $this->school->call('GET', '/sales/leads')->assertJsonPath('data.0.interest', 'Álgebra')->assertJsonPath('data.0.email', 'rocio@ejemplo.test')->assertJsonPath('data.0.consented', true)->assertJsonPath('counts.NEW', 1);
+    $told = json_decode((string) School::db()->table('notifications')->where('user_id', $this->admin)->where('dedupe_key', 'like', 'lead:%')->value('payload'), true);
+    expect($told['title'])->toBe('Rocío Paz quiere información')->and($told['body'])->toBe('Le interesa «Álgebra».');
+    // Si deja de vender, la página se cierra sola
+    School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['template_json' => '{"off":["sales"]}']);
+    $this->school->call('GET', '/web')->assertNotFound();
+});
+
+it('pide un modo de responder y permiso para escribir', function (array $change, string $field): void {
+    ($this->open)()->assertOk();
+    ($this->out)();
+    $this->school->call('POST', '/web/leads', [...$this->lead, ...$change])->assertJsonValidationErrorFor($field);
+})->with([[['email' => ''], 'email'], [['consent' => false], 'consent'], [['name' => ' '], 'name'], [['phone' => 'javascript:1'], 'phone']]);
+
+it('nadie llena la lista con el mismo correo', function (): void {
+    ($this->open)()->assertOk();
+    ($this->out)();
+    foreach (range(1, 5) as $_) {
+        $this->school->call('POST', '/web/leads', $this->lead)->assertNoContent();
+    }
+    $this->school->call('POST', '/web/leads', $this->lead)->assertTooManyRequests();
+});
+
+it('un prospecto se sigue hasta que se matricula, y se puede borrar', function (): void {
+    $id = $this->school->call('POST', '/sales/leads', ['name' => 'Tomás', 'phone' => '999 111 222', 'interest' => 'Física'])->assertCreated()->assertJsonPath('data.source', 'MANUAL')->assertJsonPath('data.consented', false)->json('data.id');
+    $this->school->call('PUT', "/sales/leads/$id", ['stage' => 'TALKING', 'next_step' => 'Llamar'])->assertJsonValidationErrorFor('next_on');
+    $this->school->call('PUT', "/sales/leads/$id", ['stage' => 'TALKING', 'next_step' => 'Llamar', 'next_on' => '2020-01-01'])->assertOk()->assertJsonPath('data.late', true)->assertJsonPath('data.notes.0.body', 'Pasó de «Nuevo» a «En conversación».');
+    $this->school->call('POST', "/sales/leads/$id/notes", ['body' => 'Prefiere los sábados'])->assertOk()->assertJsonPath('data.notes.0.body', 'Prefiere los sábados')->assertJsonCount(2, 'data.notes');
+    $this->school->call('GET', '/sales/leads?stage=TALKING&q=999')->assertJsonCount(1, 'data');
+    $this->school->call('GET', '/sales/leads?stage=TALKING&q=%25')->assertJsonCount(0, 'data');
+    $this->school->call('PUT', "/sales/leads/$id", ['stage' => 'WON', 'next_step' => 'Llamar', 'next_on' => '2020-01-01'])->assertJsonPath('data.next_step', null);
+
+    ($this->as)('luis');
+    $this->school->call('GET', '/sales/leads')->assertForbidden();
+    ($this->as)('admin');
+    $this->school->call('DELETE', "/sales/leads/$id")->assertNoContent();
+    $this->school->call('GET', "/sales/leads/$id")->assertNotFound();
+    expect(School::db()->table('sales_leads_notes')->where('lead_id', $id)->count())->toBe(0);
+});
+
+it('una institución no ve los prospectos de otra', function (): void {
+    $id = $this->school->call('POST', '/sales/leads', ['name' => 'Tomás', 'phone' => '999'])->json('data.id');
+    $other = new School($this);
+    $other->person('COORDINATOR', 'admin@ejemplo.test');
+    $other->signIn('admin@ejemplo.test')->assertOk();
+    $other->call('GET', '/sales/leads')->assertJsonCount(0, 'data');
+    $other->call('GET', "/sales/leads/$id")->assertNotFound();
+});
+
+it('quien se interesa por NexoSkill escribe desde la portada y lo atiende el equipo', function (): void {
+    $this->getJson(TEAM.'/leads')->assertUnauthorized();
+    $this->postJson(SITE.'/leads', ['name' => 'Ana', 'email' => $email = Str::lower(Str::random(9)).'@ejemplo.test', 'interest' => 'Colegio Los Cipreses', 'size' => 420, 'consent' => true])->assertNoContent();
+    ($this->team)();
+    $lead = $this->getJson(TEAM."/leads?q=$email")->assertOk()->assertJsonPath('data.0.size', 420)->json('data.0');
+    $this->putJson(TEAM."/leads/{$lead['id']}", ['stage' => 'PROPOSAL'])->assertOk()->assertJsonPath('data.notes.0.author', 'Equipo Uno');
+    $this->deleteJson(TEAM."/leads/{$lead['id']}")->assertNoContent();
+});
+
+it('un artículo se ve desde su fecha, y un borrador no', function (): void {
+    Storage::fake(config()->string('filesystems.files_disk'));
+    DB::connection('pgsql_platform')->table('platform_posts')->delete();
+    $post = ['title' => 'Cómo empezar', 'slug' => 'como-empezar', 'summary' => 'Tres pasos.', 'category' => 'Guías', 'body' => "## Uno\n\nTexto", 'published_at' => null];
+    $this->postJson(TEAM.'/posts', $post)->assertUnauthorized();
+    ($this->team)();
+    $id = $this->postJson(TEAM.'/posts', $post)->assertCreated()->json('id');
+    $this->postJson(TEAM.'/posts', $post)->assertJsonValidationErrorFor('slug');
+    $this->postJson(TEAM.'/posts', [...$post, 'slug' => 'Con Espacio'])->assertJsonValidationErrorFor('slug');
+    $this->getJson(SITE.'/posts/como-empezar')->assertNotFound();
+
+    $this->putJson(TEAM."/posts/$id", [...$post, 'published_at' => now()->addDay()->toIso8601String()])->assertOk();
+    $this->getJson(SITE.'/posts')->assertJsonCount(0, 'data');
+    $this->travel(2)->days();
+    $this->getJson(SITE.'/posts')->assertJsonPath('data.0.title', 'Cómo empezar')->assertJsonMissingPath('data.0.body');
+    $this->getJson(SITE.'/posts/como-empezar')->assertJsonPath('data.body', "## Uno\n\nTexto");
+    $this->getJson(SITE)->assertJsonPath('data.posts.0.slug', 'como-empezar');
+
+    $image = $this->postJson(TEAM."/posts/$id/image", ['image' => UploadedFile::fake()->image('x.png', 900, 500)])->assertOk()->json('data.0.image');
+    $this->get("http://nexoskill.test$image")->assertOk()->assertHeader('Content-Type', 'image/webp');
+    $this->deleteJson(TEAM."/posts/$id")->assertOk()->assertJsonPath('data', []);
+    $this->get("http://nexoskill.test$image")->assertNotFound();
+});

@@ -9,6 +9,12 @@ final class Landing
 {
     public const int MAX_FEATURES = 6;
 
+    public const int MAX_PLANS = 4;
+
+    public const int MAX_QUESTIONS = 12;
+
+    public const int MAX_QUOTES = 6;
+
     public const array DEFAULT = [
         'title' => 'Tus clases, en un solo lugar',
         'subtitle' => 'Entra a tus cursos, resuelve actividades y mira cómo avanzas. Elige tu institución para empezar.',
@@ -21,5 +27,10 @@ final class Landing
         ],
         'contact_email' => null,
         'contact_phone' => null,
+        // Vacíos no se muestran: los precios y las opiniones los escribe el equipo
+        'plans' => [],
+        'questions' => [],
+        'quotes' => [],
+        'form' => false,
     ];
 }

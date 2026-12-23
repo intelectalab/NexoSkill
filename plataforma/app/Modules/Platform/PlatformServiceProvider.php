@@ -12,7 +12,9 @@ use App\Modules\Platform\Http\ComplaintController;
 use App\Modules\Platform\Http\EnsurePlatformAdmin;
 use App\Modules\Platform\Http\InstitutionController;
 use App\Modules\Platform\Http\LandingController;
+use App\Modules\Platform\Http\LeadController;
 use App\Modules\Platform\Http\PlatformSession;
+use App\Modules\Platform\Http\PostController;
 use App\Modules\Platform\Http\SessionController;
 use App\Modules\Platform\Http\StatusController;
 use App\Modules\Platform\Http\SupportController;
@@ -68,6 +70,10 @@ final class PlatformServiceProvider extends ServiceProvider
         Route::middleware('throttle:900,1')->prefix('api/v1/landing')->group(function (): void {
             Route::get('', [LandingController::class, 'show']);
             Route::get('image', [LandingController::class, 'image']);
+            Route::post('leads', [LeadController::class, 'ask'])->middleware('throttle:leads');
+            Route::get('posts', [PostController::class, 'index']);
+            Route::get('posts/images/{name}', [PostController::class, 'image'])->whereUuid('name');
+            Route::get('posts/{slug}', [PostController::class, 'show'])->where('slug', '[a-z0-9-]{1,80}');
             Route::post('complaints', [ComplaintController::class, 'store'])->middleware('throttle:complaints');
         });
 
@@ -97,6 +103,18 @@ final class PlatformServiceProvider extends ServiceProvider
                     Route::post('support/{ticket}', [SupportController::class, 'answer'])->whereUuid('ticket');
                     Route::put('support/{ticket}', [SupportController::class, 'prioritize'])->whereUuid('ticket');
                     Route::post('support/{ticket}/close', [SupportController::class, 'close'])->whereUuid('ticket');
+                    Route::get('leads', [LeadController::class, 'index']);
+                    Route::post('leads', [LeadController::class, 'store']);
+                    Route::get('leads/{lead}', [LeadController::class, 'show'])->whereUuid('lead');
+                    Route::put('leads/{lead}', [LeadController::class, 'update'])->whereUuid('lead');
+                    Route::delete('leads/{lead}', [LeadController::class, 'destroy'])->whereUuid('lead');
+                    Route::post('leads/{lead}/notes', [LeadController::class, 'note'])->whereUuid('lead');
+                    Route::get('posts', [PostController::class, 'all']);
+                    Route::post('posts', [PostController::class, 'save']);
+                    Route::put('posts/{post}', [PostController::class, 'save'])->whereUuid('post');
+                    Route::delete('posts/{post}', [PostController::class, 'destroy'])->whereUuid('post');
+                    Route::post('posts/{post}/image', [PostController::class, 'storeImage'])->whereUuid('post');
+                    Route::delete('posts/{post}/image', [PostController::class, 'removeImage'])->whereUuid('post');
                     Route::get('complaints', [ComplaintController::class, 'index']);
                     Route::post('complaints/{complaint}/answer', [ComplaintController::class, 'answer'])->whereUuid('complaint');
                 });

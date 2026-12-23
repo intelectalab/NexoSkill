@@ -1,0 +1,139 @@
+import { ArrowLeft } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+import { Cover } from '../courses/Cover';
+import type { Institution } from '../institution/api';
+import { askInstitution } from '../leads/api';
+import { AskForm } from '../leads/AskForm';
+import { hrefOf } from '../router';
+import { useSay } from '../template';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { Loaded } from '../ui/Loaded';
+import { NameTag } from '../ui/NameTag';
+import { useLoad } from '../ui/useLoad';
+import { eachPart, money, shop, type WebBundle, type WebCourse } from './api';
+import { texts } from './texts';
+
+const t = texts.web.page;
+const box = 'border-line bg-surface grid content-start gap-3 rounded-2xl border-2 p-5';
+interface Asking {
+  title: string;
+  product: { id: string; bundle: boolean } | null;
+}
+
+/** Los cursos y sus precios, para quien todavía no tiene cuenta. */
+export function WebPage({ institution }: { institution: Institution }) {
+  const say = useSay();
+  const [page, error] = useLoad(shop.web, 'web');
+  const [asking, setAsking] = useState<Asking | null>(null);
+  useEffect(() => {
+    document.title = `${say(t.title)} · ${institution.name}`;
+  }, [say, institution.name]);
+  const ask = (item: WebCourse | WebBundle, bundle: boolean) =>
+    setAsking({ title: t.askAbout(item.title), product: { id: item.id, bundle } });
+  return (
+    <main className="mx-auto grid max-w-5xl gap-8 px-4 py-8 sm:py-12">
+      <a href={hrefOf('/')} className="flex min-h-11 items-center gap-2 justify-self-start">
+        <ArrowLeft aria-hidden="true" className="size-5" /> {t.signIn}
+      </a>
+      <div className="justify-self-start">
+        <NameTag title={institution.name} logo={institution.logo} />
+      </div>
+      <Loaded value={page} error={error}>
+        {({ intro, whatsapp, courses, bundles }) => (
+          <>
+            <header className="grid gap-4">
+              <h1 className="text-4xl font-bold text-balance">{say(t.title)}</h1>
+              {intro && <p className="max-w-prose text-lg whitespace-pre-line">{intro}</p>}
+              <div className="flex flex-wrap items-center gap-4">
+                <Button onClick={() => setAsking({ title: t.ask, product: null })}>{t.ask}</Button>
+                {whatsapp && (
+                  <a
+                    href={`https://wa.me/${whatsapp}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex min-h-11 items-center font-semibold underline"
+                  >
+                    {t.whatsapp}
+                  </a>
+                )}
+              </div>
+            </header>
+            {courses.length + bundles.length === 0 && <p className="text-lg">{say(t.empty)}</p>}
+            {bundles.length > 0 && (
+              <section className="grid gap-3">
+                <h2 className="text-2xl font-bold">{texts.catalog.bundles}</h2>
+                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {bundles.map((bundle) => (
+                    <li key={bundle.id} className={box}>
+                      <h3 className="font-display text-xl font-bold break-words">{bundle.title}</h3>
+                      {bundle.summary && <p className="text-muted break-words">{bundle.summary}</p>}
+                      <ul className="grid list-disc gap-1 pl-5">
+                        {bundle.courses.map((course) => (
+                          <li key={course} className="break-words">
+                            {course}
+                          </li>
+                        ))}
+                      </ul>
+                      <Price item={bundle} onAsk={() => ask(bundle, true)} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {courses.length > 0 && (
+              <section className="grid gap-3">
+                {bundles.length > 0 && (
+                  <h2 className="text-2xl font-bold">{say(texts.catalog.single)}</h2>
+                )}
+                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {courses.map((course) => (
+                    <li key={course.id} className={box}>
+                      <Cover id={course.id} title={course.title} />
+                      {course.summary && <p className="text-muted break-words">{course.summary}</p>}
+                      {course.sections.length > 0 && (
+                        <details>
+                          <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+                            {texts.catalog.content}
+                          </summary>
+                          <ul className="grid gap-2 pb-2">
+                            {course.sections.map((section, i) => (
+                              <li key={i} className="break-words">
+                                {section.title}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                      <Price item={course} onAsk={() => ask(course, false)} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </Loaded>
+      {asking && (
+        <Dialog title={asking.title} onClose={() => setAsking(null)}>
+          <AskForm send={(lead) => askInstitution(lead, asking.product)} />
+        </Dialog>
+      )}
+    </main>
+  );
+}
+
+function Price({ item, onAsk }: { item: WebCourse | WebBundle; onAsk: () => void }) {
+  return (
+    <div className="grid justify-items-start gap-2 self-end">
+      <span className="text-2xl font-bold">{money(item.price)}</span>
+      {item.parts > 1 && (
+        <span>{texts.catalog.upTo(item.parts, money(eachPart(item.price, item.parts)[0]))}</span>
+      )}
+      <Button look="plain" aria-label={`${t.want}: ${item.title}`} onClick={onAsk}>
+        {t.want}
+      </Button>
+    </div>
+  );
+}

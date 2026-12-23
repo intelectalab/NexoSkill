@@ -30,6 +30,8 @@ export interface Institution {
   login_title?: string | null;
   login_text?: string | null;
   photo?: string | null;
+  /** Cualquiera puede ver sus cursos y precios. */
+  web?: boolean;
 }
 
 /** Quien ingresó. */

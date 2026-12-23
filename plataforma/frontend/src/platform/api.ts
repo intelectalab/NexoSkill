@@ -1,5 +1,5 @@
 import { request } from '../http';
-import { fetchLanding, type Landing, type LandingContent } from '../landing/api';
+import { fetchLanding, type Landing, type LandingContent, type Post } from '../landing/api';
 import type { Level } from '../theme/palette';
 import type { PhoneSetup } from '../ui/SecondStep';
 
@@ -31,6 +31,8 @@ export interface InstitutionInput {
   contact_email: string;
   contact_phone: string;
 }
+
+export type PostInput = Omit<Post, 'id' | 'image'>;
 
 export interface InstitutionList {
   data: Institution[];
@@ -65,6 +67,23 @@ export const api = {
   },
   removeLandingImage: () =>
     request<{ data: Landing }>('DELETE', '/platform/landing/image').then(({ data }) => data),
+  posts: (signal: AbortSignal) =>
+    request<{ data: Post[] }>('GET', '/platform/posts', { signal }).then(({ data }) => data),
+  savePost: (id: string | null, body: PostInput) =>
+    request<{ data: Post[]; id: string }>(
+      id ? 'PUT' : 'POST',
+      `/platform/posts${id ? `/${id}` : ''}`,
+      { body },
+    ),
+  savePostImage: (id: string, file: File | null) => {
+    const path = `/platform/posts/${id}/image`;
+    if (!file) return request<{ data: Post[] }>('DELETE', path).then(({ data }) => data);
+    const body = new FormData();
+    body.set('image', file);
+    return request<{ data: Post[] }>('POST', path, { body }).then(({ data }) => data);
+  },
+  removePost: (id: string) =>
+    request<{ data: Post[] }>('DELETE', `/platform/posts/${id}`).then(({ data }) => data),
   logout: () => request<undefined>('DELETE', '/platform/session'),
   institutions: (q: string, page: number, signal: AbortSignal) =>
     request<InstitutionList>(

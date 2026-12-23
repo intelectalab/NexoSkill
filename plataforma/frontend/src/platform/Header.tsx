@@ -1,3 +1,4 @@
+import { texts as leads } from '../leads/texts';
 import { hrefOf, navigate, usePath } from '../router';
 import { texts as support } from '../support/texts';
 import { type Admin, api } from './api';
@@ -6,6 +7,8 @@ import { texts } from './texts';
 const pages = [
   ['/', texts.list.title],
   ['/portada', texts.landing.title],
+  ['/blog', texts.blog.title],
+  ['/prospectos', leads.title],
   ['/soporte', support.desk.title],
   ['/reclamaciones', support.complaints.title],
 ] as const;
