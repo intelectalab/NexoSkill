@@ -1,8 +1,10 @@
-import { Menu, UserRound, X } from 'lucide-react';
+import { CircleHelp, Menu, UserRound, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Bell } from '../notices/Bell';
-import { hrefOf, navigate } from '../router';
+import { hrefOf, navigate, usePath } from '../router';
+import { texts as support } from '../support/texts';
+import { Link } from '../ui/Link';
 import { NameTag } from '../ui/NameTag';
 import type { Institution, Me } from './api';
 import { type MenuItem, menuOf } from './menus';
@@ -64,6 +66,7 @@ export function Shell({
   const [open, setOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const items = menuOf(me);
+  const path = usePath();
 
   useEffect(() => {
     if (open) drawer.current?.showModal();
@@ -127,7 +130,15 @@ export function Shell({
             </button>
             <p className="truncate font-semibold lg:hidden">{institution.name}</p>
           </div>
-          <div className="flex min-w-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
+            <Link
+              to="/ayuda"
+              aria-current={path.startsWith('/ayuda') ? 'page' : undefined}
+              className="hover:bg-soft grid size-12 shrink-0 place-items-center rounded-full"
+            >
+              <CircleHelp aria-hidden="true" className="size-6" />
+              <span className="sr-only">{support.help.title}</span>
+            </Link>
             <Bell />
             <button
               type="button"

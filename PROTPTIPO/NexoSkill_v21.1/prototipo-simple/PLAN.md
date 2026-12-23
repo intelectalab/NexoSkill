@@ -188,11 +188,19 @@ Quedan fuera: el límite de tiempo de juego en casa y asignar juegos distintos a
 Quedan fuera: horarios que cambian de una semana a otra y separar alumnos o cursos por sede.
 
 ### S26 · Roles, permisos y auditoría
-**Hecho el 23/12/2026.** Cada rol del personal es de un tipo, docente o administrador, y tiene hasta 17 permisos que se marcan o se quitan. La institución puede limitar el rol «Docente» y crear otros, como «Auxiliar» o «Secretaría». El servidor comprueba el permiso en cada ruta, y las pantallas dejan de mostrar lo que ese rol no puede hacer. El rol «Administrador» siempre puede todo, nadie cambia su propio rol y solo quien da roles llega a las cuentas de administradores.
+**Hecho el 23/12/2026.** Cada rol del personal es de un tipo, docente o administrador, y tiene hasta 18 permisos que se marcan o se quitan. La institución puede limitar el rol «Docente» y crear otros, como «Auxiliar» o «Secretaría». El servidor comprueba el permiso en cada ruta, y las pantallas dejan de mostrar lo que ese rol no puede hacer. El rol «Administrador» siempre puede todo, nadie cambia su propio rol y solo quien da roles llega a las cuentas de administradores.
 
 La auditoría cuenta con frases quién hizo qué, y se busca por persona, por tema y por día. Nadie puede cambiarla ni borrarla.
 
 Quedan fuera: dar un permiso solo en algunos cursos y tener dos roles a la vez.
+
+### S27 · Soporte y reclamaciones
+**Hecho el 23/12/2026.**
+- **Ayuda:** cada persona la abre arriba, junto a los avisos. Trae las preguntas frecuentes de su tipo de cuenta y sus consultas. Alumnos, docentes y familias le preguntan a su institución; el administrador, al equipo de NexoSkill.
+- **Soporte:** la institución responde, pone prioridad y cierra. Quien preguntó recibe un aviso y puede seguir escribiendo. El equipo de NexoSkill atiende las de las instituciones en `/admin`, y no puede leer las que se hacen dentro de cada una.
+- **Libro de Reclamaciones:** cada institución tiene el suyo en `/libro-de-reclamaciones`, enlazado en el ingreso, y NexoSkill el propio en el sitio principal. Se escribe sin cuenta. Cada hoja lleva un número por año y una fecha límite de 15 días hábiles, y llega una copia por correo. Se responde una sola vez, y ni la hoja ni la respuesta se pueden cambiar o borrar.
+
+Quedan fuera: adjuntar archivos a una consulta y descontar feriados del plazo. Falta que un abogado revise la hoja: no muestra el RUC ni la razón social, porque la plataforma no los guarda.
 
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.

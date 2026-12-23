@@ -6,6 +6,7 @@ import { levelNames } from '../theme/levelNames';
 import type { Door, Landing } from './api';
 import { DoorMark } from './DoorMark';
 import { Finder } from './Finder';
+import { BOOK_PATH } from '../support/texts';
 import { texts } from './texts';
 
 /** Las demás se buscan. */
@@ -136,9 +137,14 @@ export function LandingView({ landing }: { landing: Landing }) {
               )}
             </address>
           )}
-          <a href="/admin" className="text-muted flex min-h-11 items-center underline">
-            {texts.team}
-          </a>
+          <div className="flex flex-wrap gap-x-8 gap-y-2">
+            <a href={BOOK_PATH} className="text-muted flex min-h-11 items-center underline">
+              {texts.book}
+            </a>
+            <a href="/admin" className="text-muted flex min-h-11 items-center underline">
+              {texts.team}
+            </a>
+          </div>
         </footer>
       </div>
     </div>

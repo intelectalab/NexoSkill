@@ -1,5 +1,5 @@
-/** Qué se abre según la dirección: la portada, el equipo de NexoSkill, una institución o la pantalla de estado. */
-export type Place = 'landing' | 'platform' | 'institution' | 'status';
+/** Qué se abre según la dirección: la portada, el equipo de NexoSkill, una institución, la pantalla de estado o el Libro de Reclamaciones de NexoSkill. */
+export type Place = 'landing' | 'platform' | 'institution' | 'status' | 'book';
 
 /**
  * Una institución abre en colegio.dominio y también en dominio/colegio.
@@ -13,8 +13,9 @@ export function placeFor(
   if (host === domain) {
     const slug = /^\/([a-z0-9-]{3,63})(?:\/|$)/.exec(path)?.[1];
     if (slug === undefined) return { place: 'landing', base: '' };
-    // Ninguna institución puede llamarse «estado»: está reservado
+    // Ninguna institución puede llamarse así: están reservados
     if (slug === 'estado') return { place: 'status', base: '' };
+    if (slug === 'libro-de-reclamaciones') return { place: 'book', base: '' };
     return { place: slug === 'admin' ? 'platform' : 'institution', base: `/${slug}` };
   }
   if (host === `admin.${domain}`) return { place: 'platform', base: '' };

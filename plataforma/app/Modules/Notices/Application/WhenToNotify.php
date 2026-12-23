@@ -18,6 +18,9 @@ use App\Modules\Messages\Domain\Events\MessageSent;
 use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
+use App\Modules\Support\Domain\Events\ComplaintFiled;
+use App\Modules\Support\Domain\Events\QuestionAnswered;
+use App\Modules\Support\Domain\Events\QuestionAsked;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -82,6 +85,22 @@ final readonly class WhenToNotify
     public function message(MessageSent $event): void
     {
         $this->notifier->send($event->to, 'MESSAGE', "{$event->from} te escribió", "Es sobre {$event->studentName}. Entra para leerlo y responder.", "/mensajes/{$event->threadId}", "message:{$event->messageId}");
+    }
+
+    public function asked(QuestionAsked $event): void
+    {
+        $this->notifier->send($this->people->administratorsWho('support.manage'), 'SUPPORT', "{$event->from} hizo una consulta", $event->subject, "/soporte/{$event->ticketId}", 'support:'.Str::uuid(), email: false);
+    }
+
+    /** El correo no lleva la respuesta: se lee al entrar. */
+    public function answered(QuestionAnswered $event): void
+    {
+        $this->notifier->send([$event->authorId], 'SUPPORT', 'Respondieron tu consulta', "«{$event->subject}». Entra para leer la respuesta.", "/ayuda/{$event->ticketId}", 'support:'.Str::uuid());
+    }
+
+    public function complaint(ComplaintFiled $event): void
+    {
+        $this->notifier->send($this->people->administratorsWho('support.manage'), 'COMPLAINT', "Llegó la reclamación {$event->code}", 'Respóndela a más tardar el '.self::date($event->dueOn).'.', '/reclamaciones', "complaint:{$event->code}");
     }
 
     private function name(string $id): string

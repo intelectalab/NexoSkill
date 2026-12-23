@@ -126,7 +126,7 @@ it('una familia solo llega a las rutas que la nombran', function (): void {
             continue;
         }
         if (str_contains($needs[count($needs) - 1], 'PARENT')) {
-            expect($route->uri())->toMatch('#^api/v1/(family|notices|announcements|messages|me/)#');
+            expect($route->uri())->toMatch('#^api/v1/(family|notices|announcements|messages|me/|support(?!/desk))#');
             $open++;
 
             continue;

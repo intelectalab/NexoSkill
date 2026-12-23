@@ -18,6 +18,9 @@ use App\Modules\Notices\Application\WhenToNotify;
 use App\Modules\Notices\Http\NoticeController;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
+use App\Modules\Support\Domain\Events\ComplaintFiled;
+use App\Modules\Support\Domain\Events\QuestionAnswered;
+use App\Modules\Support\Domain\Events\QuestionAsked;
 use App\Shared\Outbox\OutboxHandler;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -45,6 +48,9 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(ExcuseSent::class, [WhenToNotify::class, 'excuse']);
         Event::listen(ExcuseDecided::class, [WhenToNotify::class, 'excuseDecided']);
         Event::listen(DaySent::class, [WhenToNotify::class, 'day']);
+        Event::listen(QuestionAsked::class, [WhenToNotify::class, 'asked']);
+        Event::listen(QuestionAnswered::class, [WhenToNotify::class, 'answered']);
+        Event::listen(ComplaintFiled::class, [WhenToNotify::class, 'complaint']);
         Event::listen(MessageSent::class, [WhenToNotify::class, 'message']);
 
         RateLimiter::for('announcements', fn (Request $request): Limit => Limit::perMinute(10)->by('announcements|'.$request->session()->getId()));

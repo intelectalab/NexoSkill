@@ -12,6 +12,7 @@ import { mainDomain, placeFor } from './place';
 import { PlatformApp } from './platform/PlatformApp';
 import { setBase } from './router';
 import { StatusPage } from './status/StatusPage';
+import { PlatformBookPage } from './support/Book';
 import { applyNeutral } from './theme/brand';
 import { applyScheme } from './theme/scheme';
 
@@ -27,6 +28,7 @@ const pages = {
   platform: PlatformApp,
   institution: InstitutionPage,
   status: StatusPage,
+  book: PlatformBookPage,
 };
 const { place, base } = placeFor(location.hostname, location.pathname, mainDomain());
 setBase(base);

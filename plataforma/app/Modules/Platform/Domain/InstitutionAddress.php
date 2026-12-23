@@ -11,6 +11,6 @@ final class InstitutionAddress
 
     public const array RESERVED = [
         'www', 'app', 'api', 'admin', 'demo', 'blog', 'mail', 'correo', 'soporte', 'ayuda', 'pagos', 'status',
-        'estado', 'aulas', 'nexoskill', 'cuenta', 'cdn', 'static', 'assets',
+        'estado', 'aulas', 'nexoskill', 'cuenta', 'cdn', 'static', 'assets', 'libro-de-reclamaciones',
     ];
 }

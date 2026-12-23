@@ -1,9 +1,9 @@
 import { ArrowLeft, ChevronRight, PenLine } from 'lucide-react';
-import { useDeferredValue, useEffect, useRef, useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 
 import { when } from '../dates';
 import type { Role } from '../institution/api';
-import { card, PlainText, Tag } from '../participation/common';
+import { card, Tag } from '../participation/common';
 import { navigate } from '../router';
 import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
@@ -16,6 +16,7 @@ import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Contact, messages, type OpenThread, type Thread } from './api';
+import { Said } from './Said';
 import { texts as t } from './texts';
 
 const MAX = 2000;
@@ -102,7 +103,7 @@ function Conversation({ id, role }: { id: string; role: Role }) {
                 {role === 'PARENT' ? t.aboutStudent(open.student) : t.familyOf(open.student)}
               </p>
             </header>
-            <Said thread={open} />
+            <Said messages={open.messages} you={t.you} />
             {open.can_write && writes ? (
               <Reply id={id} onSent={setThread} />
             ) : (
@@ -114,35 +115,6 @@ function Conversation({ id, role }: { id: string; role: Role }) {
         )}
       </Loaded>
     </section>
-  );
-}
-
-function Said({ thread }: { thread: OpenThread }) {
-  const end = useRef<HTMLLIElement>(null);
-  const count = thread.messages.length;
-  // Se abre en lo último que se dijo
-  useEffect(() => {
-    // Entre llaves: hay navegadores que devuelven una promesa, y React la tomaría por limpieza
-    end.current?.scrollIntoView({ block: 'center' });
-  }, [count]);
-  return (
-    <ul className="grid gap-3">
-      {thread.messages.map((m, i) => (
-        <li
-          key={m.id}
-          ref={i === count - 1 ? end : undefined}
-          className={`grid max-w-[85%] gap-1 rounded-2xl px-4 py-3 ${
-            m.mine ? 'bg-soft justify-self-end' : 'border-line bg-surface justify-self-start border'
-          }`}
-        >
-          <p className="text-muted flex flex-wrap gap-x-2 text-[15px]">
-            <span className="text-ink font-semibold break-words">{m.mine ? t.you : m.author}</span>
-            <span>{when(m.at)}</span>
-          </p>
-          <PlainText text={m.body} />
-        </li>
-      ))}
-    </ul>
   );
 }
 

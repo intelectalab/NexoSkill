@@ -33,6 +33,9 @@ interface StudentDirectory
     /** @return list<string> las personas con ese rol que no están suspendidas */
     public function withRole(string $role): array;
 
+    /** @return list<string> los administradores cuyo rol permite eso y que no están suspendidos */
+    public function administratorsWho(string $permission): array;
+
     /**
      * Quienes pueden recibir un correo: con su cuenta en uso y, si son menores, con autorización.
      *

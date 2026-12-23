@@ -8,12 +8,14 @@ use App\Modules\Platform\Application\CheckServices;
 use App\Modules\Platform\Console\SavePlatformAdmin;
 use App\Modules\Platform\Console\WatchPlatform;
 use App\Modules\Platform\Http\AddressController;
+use App\Modules\Platform\Http\ComplaintController;
 use App\Modules\Platform\Http\EnsurePlatformAdmin;
 use App\Modules\Platform\Http\InstitutionController;
 use App\Modules\Platform\Http\LandingController;
 use App\Modules\Platform\Http\PlatformSession;
 use App\Modules\Platform\Http\SessionController;
 use App\Modules\Platform\Http\StatusController;
+use App\Modules\Platform\Http\SupportController;
 use App\Modules\Platform\Infrastructure\DatabaseProbe;
 use App\Modules\Platform\Infrastructure\HttpProbe;
 use App\Modules\Platform\Infrastructure\Incidents;
@@ -66,6 +68,7 @@ final class PlatformServiceProvider extends ServiceProvider
         Route::middleware('throttle:900,1')->prefix('api/v1/landing')->group(function (): void {
             Route::get('', [LandingController::class, 'show']);
             Route::get('image', [LandingController::class, 'image']);
+            Route::post('complaints', [ComplaintController::class, 'store'])->middleware('throttle:complaints');
         });
 
         Route::get('internal/address', AddressController::class);
@@ -89,6 +92,13 @@ final class PlatformServiceProvider extends ServiceProvider
                     Route::post('institutions/{institution}/reactivate', [InstitutionController::class, 'reactivate'])->whereUuid('institution');
                     Route::post('institutions/{institution}/administrators', [InstitutionController::class, 'inviteAdministrator'])->whereUuid('institution');
                     Route::post('institutions/{institution}/administrators/phone', [InstitutionController::class, 'forgetAdministratorPhone'])->whereUuid('institution');
+                    Route::get('support', [SupportController::class, 'index']);
+                    Route::get('support/{ticket}', [SupportController::class, 'show'])->whereUuid('ticket');
+                    Route::post('support/{ticket}', [SupportController::class, 'answer'])->whereUuid('ticket');
+                    Route::put('support/{ticket}', [SupportController::class, 'prioritize'])->whereUuid('ticket');
+                    Route::post('support/{ticket}/close', [SupportController::class, 'close'])->whereUuid('ticket');
+                    Route::get('complaints', [ComplaintController::class, 'index']);
+                    Route::post('complaints/{complaint}/answer', [ComplaintController::class, 'answer'])->whereUuid('complaint');
                 });
             });
     }

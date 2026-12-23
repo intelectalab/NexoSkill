@@ -1,9 +1,11 @@
 import {
+  BookText,
   CalendarDays,
   Clock,
   GraduationCap,
   History,
   KeyRound,
+  LifeBuoy,
   MapPin,
   Megaphone,
   MessageCircle,
@@ -16,6 +18,8 @@ import { useEffect, useState } from 'react';
 
 import { useMay } from '../permissions';
 import { reports } from '../reports/api';
+import { institutionBook, institutionDesk } from '../support/api';
+import { texts as support } from '../support/texts';
 import { useLoad } from '../ui/useLoad';
 import { api, type Role } from './api';
 import { texts } from './texts';
@@ -28,11 +32,20 @@ export function AdminHome() {
   const institution = useMay('institution.manage');
   const seesReports = useMay('reports.view');
   const seesRoles = useMay('roles.manage');
+  const attends = useMay('support.manage');
   const seesAudit = useMay('audit.view');
   const [follow, followError] = useLoad(
     (signal) => (seesReports ? reports.followUp('', 'CALL', 1, signal) : Promise.resolve(null)),
     'call',
   );
+  const [waiting] = useLoad(async (signal) => {
+    if (!attends) return null;
+    const [desk, book] = await Promise.all([
+      institutionDesk.list('OPEN', 1, signal),
+      institutionBook.list(false, 1, signal),
+    ]);
+    return { support: desk.waiting, complaints: book.waiting };
+  }, 'waiting');
   const [counts, setCounts] = useState<Partial<Record<Role, number>>>({});
 
   useEffect(() => {
@@ -56,7 +69,7 @@ export function AdminHome() {
     <section className="grid gap-6">
       <h1 className="text-4xl font-bold">{t.title}</h1>
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        {(people || seesReports) && (
+        {(people || seesReports || attends) && (
           <Tiles>
             {people && (
               <>
@@ -81,6 +94,22 @@ export function AdminHome() {
                 detail={follow === null ? (followError ?? texts.loading) : t.calling(follow.total)}
                 path="/avance"
               />
+            )}
+            {attends && (
+              <>
+                <Tile
+                  icon={LifeBuoy}
+                  title={support.desk.title}
+                  detail={waiting ? t.waiting(waiting.support) : texts.loading}
+                  path="/soporte"
+                />
+                <Tile
+                  icon={BookText}
+                  title={support.complaints.title}
+                  detail={waiting ? t.unanswered(waiting.complaints) : texts.loading}
+                  path="/reclamaciones"
+                />
+              </>
             )}
           </Tiles>
         )}

@@ -56,6 +56,8 @@ final class AuditSentences
         'mock.published' => ['questions', 'publicó el simulacro «{name}»'],
         'mock.withdrawn' => ['questions', 'retiró el simulacro «{name}»'],
 
+        'support.closed' => ['institution', 'cerró la consulta «{name}»'],
+        'complaint.answered' => ['institution', 'respondió la reclamación {name}'],
         'campus.saved' => ['institution', 'guardó la sede «{name}»'],
         'campus.deleted' => ['institution', 'eliminó la sede «{name}»'],
         'institution.created' => ['institution', 'creó la institución'],

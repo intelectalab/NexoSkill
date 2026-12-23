@@ -20,5 +20,6 @@ export const texts = {
     close: 'Cerrar',
   },
   contact: 'Contacto',
+  book: 'Libro de Reclamaciones',
   team: 'Equipo de NexoSkill',
 };

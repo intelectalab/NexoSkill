@@ -32,7 +32,12 @@ import { MyMocks } from '../mocks/MyMocks';
 import { Results as MockResults } from '../mocks/Results';
 import { MyRewards } from '../rewards/MyRewards';
 import { allows, Permissions } from '../permissions';
-import { navigate, usePath } from '../router';
+import { hrefOf, navigate, usePath } from '../router';
+import { institutionBook, institutionDesk } from '../support/api';
+import { Complaints } from '../support/Complaints';
+import { Desk } from '../support/Desk';
+import { Help } from '../support/Help';
+import { BOOK_PATH, texts as support } from '../support/texts';
 import { Account } from './Account';
 import { AdminHome } from './AdminHome';
 import { type Institution, type Me, api } from './api';
@@ -66,11 +71,14 @@ export function Home({
 
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
   // Lo que no cabe en un menú se abre desde el inicio: «Anuncios», y para el administrador
-  // «Calendario», «Mensajes», «Horarios» , «Sedes», «Roles y permisos» y «Auditoría».
+  // «Calendario», «Mensajes», «Horarios», «Sedes», «Roles y permisos», «Soporte», «Reclamaciones» y «Auditoría».
+  // «Ayuda» está arriba, junto a los avisos.
   const may = (permission: Parameters<typeof allows>[1]) =>
     me.role === 'COORDINATOR' && allows(me.permissions, permission);
   const inside =
     path === '/anuncios' ||
+    /^\/ayuda(\/|$)/.test(path) ||
+    (/^\/(soporte(\/|$)|reclamaciones$)/.test(path) && may('support.manage')) ||
     (me.role === 'COORDINATOR' && /^\/mensajes(\/|$)/.test(path)) ||
     (me.role === 'PARENT' && path === '/agenda') ||
     (path === '/calendario' && me.role !== 'PARENT') ||
@@ -96,6 +104,7 @@ export function Home({
   const [, , courseId, itemId] = path.split('/');
 
   const page = (() => {
+    if (path.startsWith('/ayuda')) return <Help role={me.role} ticketId={courseId} />;
     if (path === '/anuncios') return <Announcements role={me.role} />;
     if (path.startsWith('/mensajes') && me.role !== 'STUDENT')
       return <Messages role={me.role} threadId={courseId} />;
@@ -105,6 +114,16 @@ export function Home({
           name={me.first_name}
           page={path === '/agenda' ? path : item.path}
           courseId={courseId}
+        />
+      );
+    if (path.startsWith('/soporte') && may('support.manage'))
+      return <Desk api={institutionDesk} about={support.desk.institution} ticketId={courseId} />;
+    if (path === '/reclamaciones' && may('support.manage'))
+      return (
+        <Complaints
+          api={institutionBook}
+          about={support.complaints.institution}
+          link={`${location.origin}${hrefOf(BOOK_PATH)}`}
         />
       );
     if (path === '/horario')

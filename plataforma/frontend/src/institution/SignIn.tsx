@@ -1,10 +1,12 @@
-import { Building2, UserRound } from 'lucide-react';
+import { BookText, Building2, UserRound } from 'lucide-react';
 import { useState } from 'react';
 
 import { landingUrl } from '../place';
+import { BOOK_PATH, texts as support } from '../support/texts';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Field } from '../ui/Field';
+import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { PasswordField } from '../ui/PasswordField';
 import { useSubmit } from '../ui/useSubmit';
@@ -76,6 +78,13 @@ export function SignIn({
           <Building2 aria-hidden="true" className="size-5 shrink-0" />
           {t.other}
         </a>
+        <Link
+          to={BOOK_PATH}
+          className="flex min-h-11 items-center gap-2 justify-self-start font-semibold underline"
+        >
+          <BookText aria-hidden="true" className="size-5 shrink-0" />
+          {support.book.title}
+        </Link>
       </div>
     </Card>
   );

@@ -99,6 +99,9 @@ export const texts = {
       n === 0 ? 'Nadie por ahora' : n === 1 ? '1 alumno' : `${String(n)} alumnos`,
   },
   adminHome: {
+    waiting: (n: number) =>
+      n === 0 ? 'Nadie espera respuesta' : `Esperan respuesta: ${String(n)}`,
+    unanswered: (n: number) => (n === 0 ? 'Nada por responder' : `Por responder: ${String(n)}`),
     followUp: 'Avance y riesgo',
     calling: (n: number) =>
       n === 0

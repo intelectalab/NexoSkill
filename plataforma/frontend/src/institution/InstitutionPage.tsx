@@ -8,6 +8,9 @@ import { KidsHome } from '../kids/KidsHome';
 import { texts as kidsTexts } from '../kids/texts';
 import { landingUrl } from '../place';
 import { currentPath, hrefOf, navigate, usePath } from '../router';
+import { fileToInstitution } from '../support/api';
+import { BookPage } from '../support/Book';
+import { BOOK_PATH, texts as supportTexts } from '../support/texts';
 import { applyBrand, applyNeutral } from '../theme/brand';
 import { applyLevel } from '../theme/level';
 import { Button } from '../ui/Button';
@@ -167,6 +170,17 @@ export function InstitutionPage() {
         code={code}
         logo={institution.logo}
         signedIn={view.kind === 'home' && view.me.role === 'STUDENT'}
+      />
+    );
+
+  if (path === BOOK_PATH)
+    return (
+      <BookPage
+        owner={institution.name}
+        logo={institution.logo}
+        about={supportTexts.book.institution(institution.name)}
+        home={hrefOf('/')}
+        send={fileToInstitution}
       />
     );
 

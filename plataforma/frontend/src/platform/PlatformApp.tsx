@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { landingUrl } from '../place';
 import { usePath } from '../router';
+import { platformBook, platformDesk } from '../support/api';
+import { Complaints } from '../support/Complaints';
+import { Desk } from '../support/Desk';
+import { BOOK_PATH, texts as support } from '../support/texts';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { type Admin, api } from './api';
@@ -32,11 +37,36 @@ export function PlatformApp() {
     };
   }, [attempt]);
 
+  const page = () => {
+    if (path === '/portada') return <LandingEditor onLeave={leave} />;
+    if (/^\/soporte(\/|$)/.test(path))
+      return (
+        <main className="mx-auto max-w-4xl px-4 py-8">
+          <Desk
+            api={platformDesk}
+            about={support.desk.platform}
+            ticketId={path.split('/')[2] || undefined}
+          />
+        </main>
+      );
+    if (path === '/reclamaciones')
+      return (
+        <main className="mx-auto max-w-4xl px-4 py-8">
+          <Complaints
+            api={platformBook}
+            about={support.complaints.platform}
+            link={`${landingUrl()}${BOOK_PATH.slice(1)}`}
+          />
+        </main>
+      );
+    return <Institutions onLeave={leave} />;
+  };
+
   if (state.kind === 'in')
     return (
       <>
         <Header admin={state.admin} onLeave={leave} />
-        {path === '/portada' ? <LandingEditor onLeave={leave} /> : <Institutions onLeave={leave} />}
+        {page()}
       </>
     );
   if (state.kind === 'out') return <Login onEnter={(admin) => setState({ kind: 'in', admin })} />;

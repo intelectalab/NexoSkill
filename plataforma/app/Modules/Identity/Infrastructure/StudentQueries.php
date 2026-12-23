@@ -100,6 +100,13 @@ final readonly class StudentQueries implements StudentDirectory
         return $this->context->elevate(fn (): array => $this->people($role)->where('u.status', '<>', 'SUSPENDED')->pluck('u.id')->all());
     }
 
+    public function administratorsWho(string $permission): array
+    {
+        /** @var list<string> */
+        return $this->context->elevate(fn (): array => $this->people('COORDINATOR')->where('u.status', '<>', 'SUSPENDED')
+            ->whereRaw('(not r.restricted or exists (select 1 from role_permissions rp where rp.tenant_id = r.tenant_id and rp.role_id = r.id and rp.permission_code = ?))', [$permission])->pluck('u.id')->all());
+    }
+
     public function reachable(array $ids): array
     {
         return $this->context->elevate(function () use ($ids): array {
