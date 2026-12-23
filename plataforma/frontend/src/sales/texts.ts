@@ -1,4 +1,4 @@
-import type { Filter, Method, OrderStatus, Overdue } from './api';
+import type { ByHand, Filter, Method, OrderStatus, Overdue } from './api';
 
 export const remote = {
   YAPE: 'Yape',
@@ -6,7 +6,12 @@ export const remote = {
   TRANSFER: 'Transferencia',
   DEPOSIT: 'Depósito',
 } as const;
-export const methods: Record<Method, string> = { ...remote, CASH: 'Efectivo', CARD: 'Tarjeta' };
+export const byHand: Record<ByHand, string> = { ...remote, CASH: 'Efectivo', CARD: 'Tarjeta' };
+export const methods: Record<Method, string> = { ...byHand, ONLINE: 'Pago en línea' };
+
+/** Estas dos se abren cargando la página entera: solo ellas dejan entrar al formulario de Culqi (docker/prod/Caddyfile). */
+export const payPath = (order: string) => `/catalogo/pagar/${order}`;
+export const TEST_PAY_PATH = '/ventas/prueba-de-pago';
 
 /** La página de cursos, para quien no tiene cuenta. */
 export const WEB_PATH = '/cursos-y-precios';
@@ -100,6 +105,8 @@ export const texts = {
   annulPlan: 'Se anula la compra entera, con todas sus cuotas.',
   annulPaid:
     'Sale del curso y su avance se guarda. Devolver el dinero lo haces tú, por fuera de la plataforma.',
+  annulOnline:
+    'Sale del curso y su avance se guarda. Se pagó en línea: devuelve el dinero desde tu CulqiPanel.',
   annulOpen: 'Quien compró recibirá el motivo. Podrá pedir el curso otra vez.',
   annulYes: 'Anular orden',
   why: 'Motivo',
@@ -185,7 +192,7 @@ export const texts = {
   },
   catalog: {
     title: 'Comprar cursos',
-    about: 'Elige un curso, paga como indica tu institución y avísale. Entras cuando lo confirme.',
+    about: 'Elige un curso y crea tu orden. En «Mis compras» ves cómo pagarla.',
     purchases: 'Mis compras',
     empty: 'Por ahora no hay cursos en venta.',
     inside: 'Ya estás en este curso',
@@ -212,6 +219,59 @@ export const texts = {
     buyTitle: (course: string) => `Comprar «${course}»`,
     buyYes: 'Crear mi orden',
   },
+  checking: 'Pago en línea por comprobar',
+  checkingHelp:
+    'Se cortó la respuesta de un pago en línea. La plataforma lo averigua sola cada 5 minutos. Si sigue así después de 15, busca el pago en tu CulqiPanel antes de confirmar o anular.',
+  online: {
+    title: 'Pago en línea con Culqi',
+    about:
+      'Quien compra paga con tarjeta o Yape sin salir de la plataforma y entra al curso en el momento. El dinero va directo a tu cuenta de Culqi, que cobra su comisión. NexoSkill no lo toca.',
+    where:
+      'Necesitas una cuenta en Culqi. Las llaves están en tu CulqiPanel, en Desarrollo, API Keys.',
+    publicKey: 'Llave pública',
+    publicHint: 'Empieza con pk_live_ o, si es de prueba, con pk_test_.',
+    secretKey: 'Llave privada',
+    secretHint: 'Empieza con sk_live_ o sk_test_. Se guarda cifrada y no se vuelve a mostrar.',
+    connect: 'Conectar',
+    live: 'Conectado',
+    trial: 'En prueba',
+    liveNow: 'Quien compra ya puede pagar con tarjeta o Yape.',
+    trialNow:
+      'Son llaves de prueba: tus alumnos todavía no ven el pago en línea. Haz un pago de prueba y, si sale bien, cambia a las llaves reales.',
+    secretEnds: (last: string) => `Llave privada terminada en ${last}`,
+    test: 'Hacer un pago de prueba',
+    change: 'Cambiar las llaves',
+    off: 'Desconectar',
+    offTitle: '¿Desconectar Culqi?',
+    offDetail:
+      'Nadie podrá pagar en línea hasta que lo conectes otra vez. Las ventas ya pagadas no cambian.',
+  },
+  pay: {
+    title: 'Pagar en línea',
+    testTitle: 'Pago de prueba',
+    testAbout:
+      'No se cobra nada. Usa la tarjeta de prueba 4111 1111 1111 1111, con vencimiento 09/30 y CVV 123.',
+    secure: 'Escribes tu tarjeta o tu código de Yape en el formulario de Culqi. Aquí no se guarda.',
+    pay: (amount: string) => `Pagar ${amount}`,
+    loading: 'Abriendo el formulario…',
+    charging: 'Haciendo el pago. No cierres esta página.',
+    asking: 'Tu banco quiere comprobar que eres tú. Sigue lo que te pide.',
+    paid: 'Pago hecho',
+    paidDetail: 'Ya puedes entrar.',
+    testPaid: 'Funciona. No se cobró nada.',
+    testNext: 'Ahora cambia a las llaves reales para que tus alumnos puedan pagar.',
+    unknown: 'Todavía no sabemos si se cobró',
+    unknownDetail:
+      'Se cortó la conexión con Culqi. No pagues otra vez: lo estamos averiguando y en unos 15 minutos lo verás en «Mis compras».',
+    testUnknown: 'Culqi no respondió. Intenta otra vez en unos minutos.',
+    noForm: 'No se pudo abrir el formulario de Culqi. Revisa tu conexión y vuelve a intentar.',
+    notYou: 'Tu banco no pudo comprobar que eres tú, y no se cobró nada. Intenta otra vez.',
+    failed: 'No se pudo hacer el pago y no se cobró nada. Intenta otra vez.',
+    enter: 'Entrar al curso',
+    enterMany: 'Ir a mis cursos',
+    purchases: 'Mis compras',
+    prices: 'Volver a Precios y cómo pagar',
+  },
   mine: {
     title: 'Mis compras',
     back: 'Comprar cursos',
@@ -224,6 +284,12 @@ export const texts = {
       CANCELLED: 'Anulada',
       REFUNDED: 'Anulada',
     } satisfies Record<OrderStatus, string>,
+    payOnline: 'Pagar con tarjeta o Yape',
+    payOnlineHint: 'Entras al curso en el momento.',
+    otherWay: 'O paga de otra forma',
+    checking: 'Comprobando tu pago',
+    checkingDetail:
+      'Se cortó la respuesta de tu pago en línea. No pagues otra vez: en unos 15 minutos sabremos si se cobró.',
     howToPay: 'Cómo pagar',
     askThem: 'Tu institución todavía no escribió cómo se paga. Pregúntale antes de pagar.',
     report: 'Ya pagué',

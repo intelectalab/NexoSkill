@@ -40,6 +40,8 @@ return [
     // Servicios internos: solo se alcanzan desde la red del servidor.
     'clamav' => ['host' => env('CLAMAV_HOST', 'antivirus'), 'port' => (int) env('CLAMAV_PORT', 3310)],
     'math' => ['url' => env('MATH_URL', 'http://math:8000'), 'token' => env('MATH_TOKEN', '')],
+    // Las llaves no van aquí: cada institución conecta su cuenta
+    'culqi' => ['url' => env('CULQI_URL', 'https://api.culqi.com')],
     // A quién se le escribe cuando algo falla. Vacío: solo queda en el registro.
     'alerts' => ['email' => env('ALERTS_EMAIL', ''), 'disk_percent' => (int) env('ALERTS_DISK_PERCENT', 15)],
     // La fecha de este archivo dice cuándo terminó bien el último respaldo

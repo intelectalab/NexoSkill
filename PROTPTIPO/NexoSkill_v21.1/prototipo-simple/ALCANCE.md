@@ -62,9 +62,10 @@ Mientras un bloque no esté hecho, sus opciones no aparecen en los menús.
 - **Varias instituciones** (21/12/2026). Cada una con sus alumnos, cursos, colores y dirección, separados de las demás. NexoSkill las crea y suspende desde una pantalla mínima propia.
 - **Tres niveles y editor visual** (22/12/2026). Kinder deja de estar fuera. Su contenido lo revisa una docente de inicial antes de publicarse.
 - **Mismas funciones que el prototipo completo** (22/12/2026). Reemplaza la decisión de dejar fuera lo comercial y administrativo.
+- **Pago en línea con Culqi** (23/12/2026). Cada institución cobra con su propia cuenta.
 
 El orden de trabajo está en [PLAN.md](PLAN.md).
 
 ## Por decidir
-1. **¿Con qué pasarela de pago y qué emisor de comprobantes?** Hace falta saberlo antes del bloque 3.
+1. **¿Qué emisor de comprobantes?** Hace falta saberlo antes de S32.
 2. **¿Qué materias van primero?** Definen qué contenido de ejemplo y qué tipos se pulen antes.

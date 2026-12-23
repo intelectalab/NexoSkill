@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace App\Modules\Sales;
 
 use App\Modules\Courses\Application\Contracts\SeatHolds;
+use App\Modules\Sales\Application\CheckOnlinePayments;
 use App\Modules\Sales\Application\OverduePayments;
 use App\Modules\Sales\Application\RemindInstallments;
+use App\Modules\Sales\Domain\OnlineGateway;
 use App\Modules\Sales\Http\CatalogController;
 use App\Modules\Sales\Http\LeadController;
+use App\Modules\Sales\Http\OnlineController;
 use App\Modules\Sales\Http\SalesController;
 use App\Modules\Sales\Http\WebController;
+use App\Modules\Sales\Infrastructure\Culqi;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
@@ -24,11 +28,13 @@ final class SalesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(SeatHolds::class, OverduePayments::class);
+        $this->app->bind(OnlineGateway::class, Culqi::class);
     }
 
     public function boot(): void
     {
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RemindInstallments)->dailyAt('09:00')->timezone('America/Lima'));
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new CheckOnlinePayments)->everyFiveMinutes());
         // Sin cuenta: ni para llenar la lista ni para insistir con los datos de otra persona
         RateLimiter::for('leads', fn (Request $request): array => [
             Limit::perHour(20)->by('leads|'.$request->ip()),
@@ -47,6 +53,8 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::post('catalog/{course}', [CatalogController::class, 'buy'])->whereUuid('course')->middleware('throttle:purchases');
                 Route::get('purchases', [CatalogController::class, 'purchases']);
                 Route::post('purchases/{order}/payment', [CatalogController::class, 'report'])->whereUuid('order')->middleware('throttle:purchases');
+                Route::get('purchases/{order}/online', [OnlineController::class, 'form'])->whereUuid('order');
+                Route::post('purchases/{order}/online', [OnlineController::class, 'pay'])->whereUuid('order');
                 Route::post('purchases/{order}/cancel', [CatalogController::class, 'cancel'])->whereUuid('order');
             });
 
@@ -56,6 +64,10 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::get('offers', [SalesController::class, 'offers']);
                 Route::put('offers/{course}', [SalesController::class, 'price'])->whereUuid('course');
                 Route::put('instructions', [SalesController::class, 'explain']);
+                Route::get('online', [OnlineController::class, 'show']);
+                Route::put('online', [OnlineController::class, 'connect']);
+                Route::delete('online', [OnlineController::class, 'disconnect']);
+                Route::post('online/test', [OnlineController::class, 'test']);
                 Route::put('overdue', [SalesController::class, 'onOverdue']);
                 Route::post('bundles', [SalesController::class, 'bundle']);
                 Route::put('bundles/{bundle}', [SalesController::class, 'bundle'])->whereUuid('bundle');

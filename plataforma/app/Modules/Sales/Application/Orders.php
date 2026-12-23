@@ -27,6 +27,9 @@ use stdClass;
  */
 final readonly class Orders
 {
+    /** Minutos que se espera antes de dar por perdida la respuesta de un pago en línea. */
+    public const int ONLINE_WAIT = 15;
+
     public function __construct(private TenantContext $context, private CurrentPerson $person, private StudentDirectory $people, private CourseDirectory $courses, private CourseSeats $seats, private AuditTrail $audit, private Offers $offers, private Coupons $coupons, private Calendar $calendar) {}
 
     /** Pedir algo del catálogo. Si ya lo pidió y no lo pagó, es la misma orden, salvo que ahora la quiera de otra forma. */
@@ -46,7 +49,7 @@ final readonly class Orders
             $open = $this->openOrder($student, $product);
             if ($open !== null) {
                 // Con algo ya pagado o avisado no se cambia de forma: las cuotas que debe siguen
-                if ($this->plan($open)->whereIn('status', ['REVIEW', 'PAID'])->exists() || ((int) $open->parts === $parts && ($coupon === '' || $open->coupon_code === mb_strtoupper($coupon)))) {
+                if ($this->plan($open)->whereIn('status', ['REVIEW', 'PAID'])->exists() || $this->isCharging($open) || ((int) $open->parts === $parts && ($coupon === '' || $open->coupon_code === mb_strtoupper($coupon)))) {
                     return (string) $open->id;
                 }
                 $this->close($open, 'CANCELLED', null);
@@ -106,10 +109,11 @@ final readonly class Orders
                 if ($this->plan($open)->where('status', 'PAID')->exists()) {
                     throw ValidationException::withMessages(['product_id' => 'Ya lo está pagando en cuotas. Confirma la cuota que sigue, o anula esa venta.']);
                 }
+                $this->notCharging($open);
                 $this->close($open, 'CANCELLED', 'Se registró la venta en la institución.');
             }
             $id = $this->create($studentId, $this->person->id(), $product, new Terms(Money::cents($amount), $parts));
-            $this->pay($this->locked($id, ['PENDING']), $method, $reference);
+            $this->pay($this->locked($id, ['PENDING']), $method, $reference, $this->person->id());
             $this->audit->note('sale.registered', 'sale', $id, ['name' => $product->title, 'student' => $studentId]);
 
             return $id;
@@ -122,7 +126,7 @@ final readonly class Orders
         DB::transaction(function () use ($id, $method, $reference): void {
             $order = $this->locked($id, ['PENDING', 'REVIEW']);
             $how = $method ?? $order->method ?? throw ValidationException::withMessages(['method' => 'Elige cómo pagó.']);
-            $this->pay($order, $how, $method === null ? $order->reference : $reference);
+            $this->pay($order, $how, $method === null ? $order->reference : $reference, $this->person->id());
             $this->audit->note('sale.confirmed', 'sale', $id, ['name' => "N.º {$order->number}"]);
         });
     }
@@ -154,6 +158,36 @@ final readonly class Orders
             $this->audit->note('sale.annulled', 'sale', $id, ['name' => "N.º {$order->number}", 'reason' => $reason]);
             $this->tell($order, $paid ? 'REFUNDED' : 'CANCELLED', $reason);
         });
+    }
+
+    /** @return array{student_id: string, number: int, total: string, title: string, course_id: string|null} una orden suya que falta pagar */
+    public function payable(string $id): array
+    {
+        $this->own($id);
+        $order = DB::table('sales_orders')->where('id', $id)->where('status', 'PENDING')->first() ?? throw ValidationException::withMessages(['order' => 'Esta orden ya no se puede pagar. Mira en tus compras cómo quedó.']);
+        $items = DB::table('sales_order_items')->where('order_id', $id)->orderBy('title')->pluck('title', 'course_id');
+
+        return ['student_id' => (string) $order->student_id, 'number' => (int) $order->number, 'total' => (string) $order->total, 'title' => (string) ($order->bundle_title ?? $items->implode(', ')), 'course_id' => $order->bundle_title === null ? ((string) $items->keys()->first() ?: null) : null];
+    }
+
+    /** Aparta la orden para cobrarla en línea: nadie más la paga ni la anula mientras tanto. */
+    public function hold(string $id): void
+    {
+        $this->locked($id, ['PENDING']);
+    }
+
+    /** La pasarela cobró. Si mientras tanto la orden se cerró, la institución tiene que saber que hay dinero por devolver. */
+    public function paidOnline(string $id, string $chargeId): void
+    {
+        $this->lock();
+        $order = DB::table('sales_orders')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
+        $isOpen = in_array($order->status, ['PENDING', 'REVIEW'], true);
+        if ($isOpen) {
+            $this->pay($order, 'ONLINE', $chargeId, null);
+        } else {
+            $this->tell($order, 'EXTRA', $chargeId);
+        }
+        $this->audit->note($isOpen ? 'sale.paid_online' : 'sale.paid_twice', 'sale', $id, ['name' => "N.º {$order->number}", 'charge' => $chargeId]);
     }
 
     /** @return list<array<string, mixed>> */
@@ -209,11 +243,12 @@ final readonly class Orders
         return $this->shown([DB::table('sales_orders')->where('id', $id)->first() ?? abort(404)], names: $this->person->isAdministrator())[0];
     }
 
-    private function pay(stdClass $order, string $method, ?string $reference): void
+    /** @param string|null $by quién lo confirmó; nadie, si se pagó en línea */
+    private function pay(stdClass $order, string $method, ?string $reference, ?string $by): void
     {
         try {
             // En su propio punto de retorno: si el número está repetido, lo demás de la transacción sigue en pie
-            DB::transaction(fn () => DB::table('sales_orders')->where('id', $order->id)->update(['status' => 'PAID', 'method' => $method, 'reference' => $reference, 'reason' => null, 'paid_at' => now(), 'confirmed_by' => $this->person->id()]));
+            DB::transaction(fn () => DB::table('sales_orders')->where('id', $order->id)->update(['status' => 'PAID', 'method' => $method, 'reference' => $reference, 'reason' => null, 'paid_at' => now(), 'confirmed_by' => $by]));
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['reference' => 'Ese número de operación ya pagó otra orden.']);
         }
@@ -222,7 +257,7 @@ final readonly class Orders
                 DB::table('sales_order_items')->where('id', $item->id)->update(['enrolled' => true]);
             }
         }
-        $this->tell($order, 'PAID');
+        $this->tell($order, 'PAID', online: $by === null);
     }
 
     /** Una orden, o una por cuota: la primera se paga hoy y las demás, cada mes. */
@@ -285,6 +320,19 @@ final readonly class Orders
         DB::select('select pg_advisory_xact_lock(hashtext(?))', ["sales{$this->context->tenantId()}"]);
     }
 
+    private function isCharging(stdClass $order, bool $recent = false): bool
+    {
+        return DB::table('online_payments')->whereIn('order_id', $this->plan($order)->select('id'))->where('status', 'SENT')->when($recent, fn (Builder $q) => $q->where('created_at', '>', now()->subMinutes(self::ONLINE_WAIT)))->exists();
+    }
+
+    /** Quien compra espera a que se sepa si se cobró. La institución, solo un rato: si la pasarela no responde, puede decidir. */
+    private function notCharging(stdClass $order): void
+    {
+        if ($this->isCharging($order, recent: $this->context->userId() !== $order->student_id)) {
+            throw ValidationException::withMessages(['order' => 'Hay un pago en línea de esta compra que se está comprobando. Espera unos minutos.']);
+        }
+    }
+
     private function own(string $id): void
     {
         abort_unless(DB::table('sales_orders')->where('id', $id)->where('student_id', $this->person->id())->exists(), 404);
@@ -293,21 +341,23 @@ final readonly class Orders
     /** @param list<string> $from en qué estados se puede hacer */
     private function locked(string $id, array $from): stdClass
     {
+        $this->lock();
         $order = DB::table('sales_orders')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
         if (! in_array($order->status, $from, true)) {
             throw ValidationException::withMessages(['order' => 'Esta orden ya cambió. Vuelve a abrir la página para verla como está.']);
         }
+        $this->notCharging($order);
 
         return $order;
     }
 
-    /** @param 'REVIEW'|'PAID'|'REJECTED'|'CANCELLED'|'REFUNDED' $to */
-    private function tell(stdClass $order, string $to, ?string $reason = null): void
+    /** @param 'REVIEW'|'PAID'|'REJECTED'|'CANCELLED'|'REFUNDED'|'EXTRA' $to */
+    private function tell(stdClass $order, string $to, ?string $reason = null, bool $online = false): void
     {
         $title = $order->bundle_title ?? implode(', ', DB::table('sales_order_items')->where('order_id', $order->id)->orderBy('title')->pluck('title')->all());
         // Al entrar o al anular importa la compra, no la cuota
         $title .= $order->parts > 1 && ! in_array($to, ['CANCELLED', 'REFUNDED'], true) && ($to !== 'PAID' || $order->part > 1) ? " (cuota {$order->part} de {$order->parts})" : '';
-        DB::afterCommit(fn () => event(new OrderMoved($order->id, $order->student_id, $to, $title, $order->number, $reason, $order->part)));
+        DB::afterCommit(fn () => event(new OrderMoved($order->id, $order->student_id, $to, $title, $order->number, $reason, $order->part, $online)));
     }
 
     /**
@@ -320,13 +370,15 @@ final readonly class Orders
         $people = $names ? $this->people->describe(array_values(array_unique(array_column($rows, 'student_id')))) : [];
 
         $today = $this->calendar->today();
+        $charging = DB::table('online_payments')->whereIn('order_id', array_column($rows, 'id'))->where('status', 'SENT')->pluck('order_id')->flip();
 
-        return array_map(function (stdClass $o) use ($items, $people, $names, $today): array {
+        return array_map(function (stdClass $o) use ($items, $people, $names, $today, $charging): array {
             $p = $people[$o->student_id] ?? null;
 
             return [
                 'id' => $o->id, 'number' => $o->number, 'total' => $o->total, 'status' => $o->status, 'method' => $o->method, 'reference' => $o->reference, 'reason' => $o->reason, 'at' => $o->created_at, 'paid_at' => $o->paid_at,
                 'bundle' => $o->bundle_title, 'coupon' => $o->coupon_code, 'discount' => $o->discount, 'plan_id' => $o->plan_id, 'part' => $o->part, 'parts' => $o->parts, 'due_on' => $o->due_on, 'late' => $o->status === 'PENDING' && $o->due_on !== null && $o->due_on < $today,
+                'checking' => $o->status === 'PENDING' && $charging->has($o->id),
                 'items' => array_map(fn (stdClass $i): array => ['course_id' => $i->course_id, 'title' => $i->title, 'price' => $i->price], array_values(($items->get($o->id) ?? collect())->all())),
                 ...($names ? ['who' => $p === null ? '' : "{$p['first_name']} {$p['last_name']}"] : []),
             ];

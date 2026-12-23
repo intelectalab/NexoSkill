@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { plainDay, when } from '../dates';
 import { card, PlainText, Tag } from '../participation/common';
+import { hrefOf } from '../router';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
@@ -14,8 +15,8 @@ import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type Method, type Mine, money, nameOf, type Order, shop } from './api';
-import { methods, remote, texts } from './texts';
+import { type Method, type Mine, money, type MyOrder, nameOf, type Order, shop } from './api';
+import { methods, payPath, remote, texts } from './texts';
 
 const t = texts.mine;
 
@@ -60,8 +61,8 @@ export function Purchases() {
 }
 
 /** Las cuotas de una misma compra van juntas, en su orden. */
-function plansOf(orders: Order[]): [Order, ...Order[]][] {
-  const plans = new Map<string, [Order, ...Order[]]>();
+function plansOf(orders: MyOrder[]): [MyOrder, ...MyOrder[]][] {
+  const plans = new Map<string, [MyOrder, ...MyOrder[]]>();
   for (const order of orders) {
     const key = order.plan_id ?? order.id;
     const plan = plans.get(key);
@@ -76,7 +77,7 @@ function Purchase({
   instructions,
   onChange,
 }: {
-  orders: [Order, ...Order[]];
+  orders: [MyOrder, ...MyOrder[]];
   instructions: string | null;
   onChange: (next: Mine) => void;
 }) {
@@ -113,18 +114,35 @@ function Purchase({
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
           <span className="text-xl font-bold">{money(order.total)}</span>
-          <Tag warn={status === 'PENDING'}>{order.late ? texts.expired : t.status[status]}</Tag>
+          <Tag warn={status === 'PENDING'}>
+            {order.checking ? t.checking : order.late ? texts.expired : t.status[status]}
+          </Tag>
         </div>
       </header>
-      {status === 'PENDING' && (
+      {order.checking && <p>{t.checkingDetail}</p>}
+      {status === 'PENDING' && !order.checking && (
         <>
           {reason && <Notice>{t.rejected(reason)}</Notice>}
+          {order.online && (
+            <div className="grid justify-items-start gap-2">
+              {/* Sin Link: la página de pago se carga entera */}
+              <a
+                href={hrefOf(payPath(order.id))}
+                className="rounded-button bg-brand text-on-brand inline-flex min-h-12 items-center px-6 font-semibold no-underline hover:brightness-110"
+              >
+                {t.payOnline}
+              </a>
+              <p className="text-muted">{say(t.payOnlineHint)}</p>
+            </div>
+          )}
           <div className="bg-soft grid gap-1 rounded-xl p-4">
-            <h3 className="font-bold">{t.howToPay}</h3>
+            <h3 className="font-bold">{order.online ? t.otherWay : t.howToPay}</h3>
             {instructions === null ? <p>{t.askThem}</p> : <PlainText text={instructions} />}
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button onClick={() => setOpen('report')}>{t.report}</Button>
+            <Button look={order.online ? 'plain' : 'main'} onClick={() => setOpen('report')}>
+              {t.report}
+            </Button>
             {!inside && (
               <Button look="plain" onClick={() => setOpen('cancel')}>
                 {t.cancel}

@@ -12,6 +12,7 @@ import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Offer, type Offers, type Overdue, sales } from './api';
+import { Online } from './Online';
 import { partsOptions } from './Products';
 import { texts as t } from './texts';
 
@@ -24,6 +25,7 @@ export function Prices() {
       {({ data, instructions, overdue, may_pause }) => (
         <div className="grid max-w-3xl gap-8">
           <HowToPay instructions={instructions} />
+          <Online />
           <section className="grid gap-3">
             <h2 className="text-2xl font-bold">{say(t.coursePrices)}</h2>
             <p className="text-muted">{say(t.coursePricesHint)}</p>

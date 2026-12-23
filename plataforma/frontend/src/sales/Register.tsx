@@ -11,7 +11,7 @@ import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { eachPart, money, type SaleOrder, sales } from './api';
-import { methods, texts as t } from './texts';
+import { byHand, texts as t } from './texts';
 
 /** Una venta que se cobró fuera de la plataforma. */
 export function Register({
@@ -118,7 +118,7 @@ export function Register({
         )}
         <Select
           label={t.method}
-          options={{ '': t.chooseMethod, ...methods }}
+          options={{ '': t.chooseMethod, ...byHand }}
           value={draft.method}
           error={form.fields.method}
           onChange={(e) => change({ method: e.target.value })}

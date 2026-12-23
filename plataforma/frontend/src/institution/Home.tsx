@@ -32,8 +32,10 @@ import { MyMocks } from '../mocks/MyMocks';
 import { Results as MockResults } from '../mocks/Results';
 import { MyRewards } from '../rewards/MyRewards';
 import { Catalog } from '../sales/Catalog';
+import { Pay, TestPay } from '../sales/Pay';
 import { Purchases } from '../sales/Purchases';
 import { Sales } from '../sales/Sales';
+import { TEST_PAY_PATH } from '../sales/texts';
 import { allows, Permissions } from '../permissions';
 import { hrefOf, navigate, usePath } from '../router';
 import { institutionBook, institutionDesk } from '../support/api';
@@ -135,6 +137,7 @@ export function Home({
           link={`${location.origin}${hrefOf(BOOK_PATH)}`}
         />
       );
+    if (path === TEST_PAY_PATH && may('sales.manage')) return <TestPay />;
     if (path.startsWith('/ventas') && may('sales.manage')) return <Sales part={courseId} />;
     if (path === '/horario')
       return me.role === 'COORDINATOR' ? <Timetables /> : <MyTimetable role={me.role} />;
@@ -144,7 +147,10 @@ export function Home({
     if (path === '/roles' && may('roles.manage')) return <Roles />;
     if (path === '/auditoria' && may('audit.view')) return <Audit />;
     if (path === '/calendario') return <Calendar role={me.role} />;
-    if (item.path === '/catalogo') return courseId === 'compras' ? <Purchases /> : <Catalog />;
+    if (item.path === '/catalogo') {
+      if (courseId === 'pagar' && itemId) return <Pay key={itemId} id={itemId} />;
+      return courseId === 'compras' ? <Purchases /> : <Catalog />;
+    }
     if (item.path === '/certificados') return <MyCertificates />;
     if (item.path === '/avance') return <FollowUp title={reportTexts.followUp.title} />;
     if (item.path === '/alumnos' && me.role === 'TEACHER')

@@ -21,7 +21,7 @@ import { Prices } from './Prices';
 import { WebSettings } from './WebSettings';
 import { Bundles, Coupons } from './Products';
 import { Register } from './Register';
-import { methods, texts as t } from './texts';
+import { byHand, methods, texts as t } from './texts';
 
 /** Lo que vende la institución: los pagos por confirmar, y a cuánto y cómo se paga. */
 const tabs = {
@@ -208,11 +208,12 @@ function Row({ order, onAsk }: { order: SaleOrder; onAsk: (action: Action) => vo
             <p>{t.discount(order.coupon, money(order.discount))}</p>
           )}
           {reason && <p className="break-words">{t.reason(reason)}</p>}
+          {order.checking && <p>{t.checkingHelp}</p>}
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
           <span className="text-xl font-bold">{money(order.total)}</span>
-          <Tag warn={status === 'REVIEW' || order.late}>
-            {order.late ? t.expired : t.status[status]}
+          <Tag warn={status === 'REVIEW' || order.late || order.checking}>
+            {order.checking ? t.checking : order.late ? t.expired : t.status[status]}
           </Tag>
         </div>
       </div>
@@ -281,7 +282,14 @@ function Ask({
     reject: [t.rejectTitle, t.rejectDetail(order.who), t.rejectYes],
     annul: [
       t.annulTitle(order.number),
-      [order.parts > 1 ? t.annulPlan : '', order.status === 'PAID' ? t.annulPaid : t.annulOpen]
+      [
+        order.parts > 1 ? t.annulPlan : '',
+        order.status !== 'PAID'
+          ? t.annulOpen
+          : order.method === 'ONLINE'
+            ? t.annulOnline
+            : t.annulPaid,
+      ]
         .filter(Boolean)
         .join(' '),
       t.annulYes,
@@ -309,7 +317,7 @@ function Ask({
           <>
             <Select
               label={t.method}
-              options={{ '': t.chooseMethod, ...methods }}
+              options={{ '': t.chooseMethod, ...byHand }}
               value={method}
               error={form.fields.method}
               onChange={(e) => setMethod(e.target.value)}

@@ -67,6 +67,11 @@ final class AuditSentences
         'sale.web_opened' => ['sales', 'publicó la página de cursos y precios'],
         'sale.web_closed' => ['sales', 'cerró la página de cursos y precios'],
         'sale.lead_deleted' => ['sales', 'borró los datos de un prospecto'],
+        'sale.paid_online' => ['sales', 'pagó en línea la orden {name}'],
+        'sale.paid_twice' => ['sales', 'pagó en línea la orden {name}, que ya estaba cerrada'],
+        'sale.online_connected' => ['sales', 'conectó Culqi para cobrar en línea'],
+        'sale.online_tested' => ['sales', 'conectó Culqi con llaves de prueba'],
+        'sale.online_disconnected' => ['sales', 'desconectó Culqi: ya no se cobra en línea'],
         'sale.instructions_changed' => ['sales', 'cambió a dónde se paga'],
 
         'support.closed' => ['institution', 'cerró la consulta «{name}»'],

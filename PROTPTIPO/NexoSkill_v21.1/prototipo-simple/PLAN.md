@@ -215,7 +215,7 @@ Quedan fuera: las plantillas de academia y de centro de capacitación, que vende
 ## Bloque 3: ventas y pagos
 Sale del prototipo completo, en seis paquetes: **S29** catálogo y ventas con pagos que la institución confirma, **S30** cupones, paquetes de cursos y cuotas, **S31** prospectos, web de ventas y blog, **S32** comprobantes electrónicos, **S33** pago en línea, y **S34** plantillas de academia y centro de capacitación, que se adelantó porque no espera a nadie.
 
-S32 y S33 esperan decisiones: quién emite los comprobantes ante SUNAT y qué pasarela de pago se contrata.
+S32 espera una decisión: quién emite los comprobantes ante SUNAT. La pasarela de S33 es Culqi.
 
 ### S29 · Catálogo y ventas
 **Hecho el 23/12/2026.** La institución vende sus cursos y cobra por sus propios medios: Yape, Plin, transferencia, depósito, efectivo o tarjeta.
@@ -247,6 +247,17 @@ Quedan fuera: un cupón solo para un paquete, cuotas con fechas a elección y co
 - **Datos personales:** nadie escribe sin aceptar que usen sus datos, y se borran del todo cuando lo piden. Una institución no ve los prospectos de otra, ni NexoSkill los de ninguna.
 
 Quedan fuera: exportar los prospectos a Excel, comprar desde la página sin cuenta, la portada propia de cada curso en la página pública (sus imágenes piden una cuenta), y que un artículo compartido por WhatsApp muestre su imagen.
+
+### S33 · Pago en línea con Culqi
+**Hecho el 23/12/2026.** Falta un cobro con una cuenta de Culqi: hasta ahora se probó con respuestas simuladas, según su documentación, y con su formulario verdadero.
+- **Cada institución conecta su propia cuenta** en *Ventas › Precios y cómo pagar*. El dinero va directo a ella: NexoSkill no lo toca. La llave privada se guarda cifrada y no se vuelve a mostrar, ni a quien la escribió.
+- **El alumno** paga con tarjeta o Yape en *Mis compras* y entra al curso en el momento. También sirve para cada cuota. Pagar por fuera y avisar sigue como antes.
+- **La tarjeta nunca pasa por NexoSkill:** se escribe en el formulario de Culqi. Si el banco quiere comprobar quién paga, lo hace ahí mismo.
+- **Llaves de prueba:** sirven para hacer un pago de prueba y comprobar la conexión. Con ellas ningún alumno puede pagar, para que nadie entre con una tarjeta de mentira.
+- **No se cobra dos veces.** Si se corta la respuesta, la orden espera y la plataforma le pregunta a Culqi cada 5 minutos. A los 15 minutos, si no se cobró, se puede pagar otra vez.
+- **Límites:** de S/ 3 a S/ 9,999 por pago, y hasta 6 intentos por minuto y 20 por hora por persona.
+
+Quedan fuera: devolver el dinero desde la plataforma (se hace en el CulqiPanel), PagoEfectivo y Cuotéalo, guardar la tarjeta para la cuota siguiente, y enterarse de una devolución o un reclamo hecho en Culqi.
 
 ### S34 · Academia y centro de capacitación
 **Hecho el 23/12/2026.** Dos tipos de institución más, los que venden cursos. Con ellos ya son siete.

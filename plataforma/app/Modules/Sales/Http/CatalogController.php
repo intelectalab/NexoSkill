@@ -8,6 +8,7 @@ use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Sales\Application\Offers;
+use App\Modules\Sales\Application\OnlinePayments;
 use App\Modules\Sales\Application\Orders;
 use App\Modules\Tenancy\Application\Contracts\Features;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,7 @@ final readonly class CatalogController
     /** Con estos se puede avisar un pago; en efectivo o con tarjeta lo registra la institución. */
     private const array REMOTE = ['YAPE', 'PLIN', 'TRANSFER', 'DEPOSIT'];
 
-    public function __construct(private Offers $offers, private Orders $orders, private Features $features, private CourseDirectory $courses, private CurrentPerson $person, ChildClassrooms $classrooms)
+    public function __construct(private Offers $offers, private Orders $orders, private Features $features, private CourseDirectory $courses, private CurrentPerson $person, private OnlinePayments $online, ChildClassrooms $classrooms)
     {
         abort_if($classrooms->isChild($person->id()), 404);
     }
@@ -60,7 +61,10 @@ final readonly class CatalogController
 
     public function purchases(): JsonResponse
     {
-        return new JsonResponse(['data' => $this->orders->mine(), 'instructions' => $this->offers->instructions()]);
+        $isOpen = $this->online->isOpen();
+        $orders = array_map(fn (array $o): array => [...$o, 'online' => $isOpen && $o['status'] === 'PENDING' && ! $o['checking'] && OnlinePayments::covers((string) $o['total'])], $this->orders->mine());
+
+        return new JsonResponse(['data' => $orders, 'instructions' => $this->offers->instructions()]);
     }
 
     public function report(Request $request, string $order): JsonResponse

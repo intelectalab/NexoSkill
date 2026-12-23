@@ -115,8 +115,14 @@ final readonly class WhenToNotify
 
             return;
         }
+        if ($event->to === 'EXTRA') {
+            $this->notifier->send($this->context->elevate(fn (): array => $this->people->administratorsWho('sales.manage')), 'SALE', "Llegó un pago en línea de la orden {$event->number}, que ya estaba cerrada", "Es de «{$event->title}». Búscalo en tu CulqiPanel con el número {$event->reason} y devuélvelo si no corresponde.", '/ventas', $key);
+
+            return;
+        }
         [$title, $body, $path] = match ($event->to) {
-            'PAID' => $event->part > 1 ? ["Confirmaron tu pago de «{$event->title}»", "Es la orden {$event->number}.", '/catalogo/compras'] : ["Ya puedes entrar a «{$event->title}»", "La institución confirmó tu pago de la orden {$event->number}.", '/cursos'],
+            'PAID' => $event->part > 1 ? [$event->online ? "Recibimos tu pago de «{$event->title}»" : "Confirmaron tu pago de «{$event->title}»", "Es la orden {$event->number}.", '/catalogo/compras']
+                : ["Ya puedes entrar a «{$event->title}»", $event->online ? "Tu pago en línea de la orden {$event->number} se hizo bien." : "La institución confirmó tu pago de la orden {$event->number}.", '/cursos'],
             'REJECTED' => ["No encontramos tu pago de «{$event->title}»", "Motivo: {$event->reason} Revisa el número de operación y envíalo otra vez.", '/catalogo/compras'],
             default => ["Se anuló tu compra de «{$event->title}»", "Motivo: {$event->reason}", '/catalogo/compras'],
         };

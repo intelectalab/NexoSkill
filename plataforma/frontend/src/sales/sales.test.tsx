@@ -25,6 +25,7 @@ const order = (more = {}) => ({
   parts: 1,
   due_on: null,
   late: false,
+  checking: false,
   items: [{ course_id: 'c1', title: 'Álgebra', price: '1250.50' }],
   ...more,
 });

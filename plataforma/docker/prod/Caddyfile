@@ -85,6 +85,17 @@ http://127.0.0.1:8081 {
 		file_server
 	}
 
+	# Pagar en línea: las únicas dos páginas donde corre el programa de Culqi, y se abren cargándolas enteras.
+	# Pone estilos propios, y la comprobación abre la página del banco de cada tarjeta, que puede ser cualquiera
+	@pagar path_regexp ^(/[a-z0-9-]+)?/(catalogo/pagar/[0-9a-f-]{36}|ventas/prueba-de-pago)$
+	handle @pagar {
+		root * /srv
+		rewrite * /index.html
+		header Cache-Control "no-cache"
+		header Content-Security-Policy "default-src 'none'; script-src 'self' https://js.culqi.com https://3ds.culqi.com https://*.online-metrix.net https://m.vnforapps.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https://*.culqi.com https://*.online-metrix.net; frame-src https:; manifest-src 'self'; base-uri 'none'; form-action 'self' https:; frame-ancestors 'none'"
+		file_server
+	}
+
 	handle {
 		root * /srv
 		try_files {path} /index.html

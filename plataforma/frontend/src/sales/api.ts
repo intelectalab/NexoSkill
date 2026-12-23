@@ -2,7 +2,9 @@ import type { Scene } from '../questions/board/draft';
 import { request } from '../http';
 
 export type OrderStatus = 'PENDING' | 'REVIEW' | 'PAID' | 'CANCELLED' | 'REFUNDED';
-export type Method = 'YAPE' | 'PLIN' | 'TRANSFER' | 'DEPOSIT' | 'CASH' | 'CARD';
+/** Los que elige una persona. ONLINE lo pone la plataforma al cobrar. */
+export type ByHand = 'YAPE' | 'PLIN' | 'TRANSFER' | 'DEPOSIT' | 'CASH' | 'CARD';
+export type Method = ByHand | 'ONLINE';
 /** Cómo se filtran: lo anulado y lo devuelto van juntos. */
 export type Filter = Exclude<OrderStatus, 'REFUNDED'>;
 
@@ -27,9 +29,45 @@ export interface Order {
   /** AAAA-MM-DD */
   due_on: string | null;
   late: boolean;
+  /** Hay un pago en línea del que todavía no se sabe si se cobró. */
+  checking: boolean;
   items: { course_id: string | null; title: string; price: string }[];
 }
 export type SaleOrder = Order & { who: string };
+/** online: ahora mismo se puede pagar con tarjeta o Yape. */
+export type MyOrder = Order & { online: boolean };
+
+/** Lo que necesita el formulario de Culqi. */
+export interface PayForm {
+  public_key: string;
+  cents: number;
+  total: string;
+  title: string;
+  number: number;
+  course_id: string | null;
+  email: string;
+  first_name: string;
+  last_name: string;
+}
+/** Lo que dio el formulario en lugar de la tarjeta. */
+export interface PaySource {
+  source: string;
+  email: string;
+  device: string | null;
+  challenge?: Record<string, string | null>;
+}
+export interface PayResult {
+  /** CHALLENGE: el banco quiere comprobar quién paga. UNKNOWN: se cortó y puede haberse cobrado. */
+  status: 'PAID' | 'CHALLENGE' | 'FAILED' | 'UNKNOWN';
+  message: string | null;
+}
+/** La cuenta de Culqi de la institución. La llave privada nunca vuelve al navegador. */
+export interface Connection {
+  public_key: string;
+  secret_last: string;
+  live: boolean;
+  connected_at: string;
+}
 
 interface ForSale {
   id: string;
@@ -112,7 +150,7 @@ export interface Coupon extends Omit<CouponInput, 'percent' | 'course_id' | 'max
 }
 export type Overdue = 'NO_CUT' | 'KEEP_DONE' | 'CLOSE_COURSE';
 export interface Mine {
-  data: Order[];
+  data: MyOrder[];
   instructions: string | null;
 }
 export interface Offers {
@@ -148,6 +186,10 @@ export const shop = {
   report: (id: string, method: Method, reference: string) =>
     request<Mine>('POST', `/purchases/${id}/payment`, { body: { method, reference } }),
   cancel: (id: string) => request<Mine>('POST', `/purchases/${id}/cancel`),
+  payForm: (id: string, signal: AbortSignal) =>
+    request<Data<PayForm>>('GET', `/purchases/${id}/online`, { signal }).then(data),
+  pay: (id: string, body: PaySource) =>
+    request<Data<PayResult>>('POST', `/purchases/${id}/online`, { body }).then(data),
 };
 
 export const sales = {
@@ -187,6 +229,13 @@ export const sales = {
     request<Data<Coupon[]>>(id ? 'PUT' : 'POST', `/sales/coupons${id ? `/${id}` : ''}`, {
       body,
     }).then(data),
+  online: (signal: AbortSignal) =>
+    request<Data<Connection | null>>('GET', '/sales/online', { signal }),
+  connect: (body: { public_key: string; secret_key: string }) =>
+    request<Data<Connection | null>>('PUT', '/sales/online', { body }),
+  disconnect: () => request<Data<Connection | null>>('DELETE', '/sales/online'),
+  testPay: (body: PaySource) =>
+    request<Data<PayResult>>('POST', '/sales/online/test', { body }).then(data),
   explain: (instructions: string) =>
     request<Offers>('PUT', '/sales/instructions', { body: { instructions } }),
 };

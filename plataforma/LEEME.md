@@ -1,6 +1,6 @@
 # NexoSkill · Plataforma
 
-El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias**; **S10, cuestionarios, tareas y notas**; **S11, Practicar y Mi ruta**; **S12, participar, video y clases en vivo**; **S13, certificados, calendario, asistencia y paneles**; **S15, los tres niveles**; **S16, editor visual de láminas**; **S17, pantalla de kinder**; **S18, portadas y láminas de contenido**; **S19, insignias, retos e historial**; **S20, simulacros**; **S21, importar preguntas**; **S22, 17 tipos de ingeniería y salud** (ya están los 58), **S23, portal de familias**, **S24, comunicados, mensajes y agenda del día**, **S25, horarios y sedes**, **S26, roles, permisos y auditoría**, **S27, soporte y reclamaciones**, **S28, plantillas por tipo de institución**; **S29, catálogo y ventas**; **S30, cupones, paquetes y cuotas**, y **S31, prospectos, web de ventas y blog**. En parte: **S14, salida a producción**; cómo instalarla, respaldarla y vigilarla está en [PRODUCCION.md](PRODUCCION.md).
+El producto real. Se construye por los paquetes de [PLAN.md](../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/PLAN.md). Hecho: **S01, proyecto nuevo**; **S02, base de datos e instituciones**; **S03, personas e ingreso**; **S04, aspecto y navegación**; **S05, cursos, contenido y matrículas**; **S06, preguntas y los 9 tipos básicos**; **S07, 12 tipos de lectura, idiomas y juegos**; **S08, 9 tipos para explorar y decidir, con la biblioteca de imágenes**; **S09, 10 tipos de matemática y ciencias**; **S10, cuestionarios, tareas y notas**; **S11, Practicar y Mi ruta**; **S12, participar, video y clases en vivo**; **S13, certificados, calendario, asistencia y paneles**; **S15, los tres niveles**; **S16, editor visual de láminas**; **S17, pantalla de kinder**; **S18, portadas y láminas de contenido**; **S19, insignias, retos e historial**; **S20, simulacros**; **S21, importar preguntas**; **S22, 17 tipos de ingeniería y salud** (ya están los 58), **S23, portal de familias**, **S24, comunicados, mensajes y agenda del día**, **S25, horarios y sedes**, **S26, roles, permisos y auditoría**, **S27, soporte y reclamaciones**, **S28, plantillas por tipo de institución**; **S29, catálogo y ventas**; **S30, cupones, paquetes y cuotas**; **S31, prospectos, web de ventas y blog**; **S33, pago en línea con Culqi**, y **S34, academia y centro de capacitación**. En parte: **S14, salida a producción**; cómo instalarla, respaldarla y vigilarla está en [PRODUCCION.md](PRODUCCION.md).
 
 ## Encender
 Solo hace falta Docker Desktop. Desde esta carpeta:
@@ -196,6 +196,15 @@ Notas:
 - `FollowUp` arma una sola lista de personas; cada cifra cuenta esa misma lista. Si agregas una cifra, sácala de ahí.
 - Llama la atención quien pasa 10 días sin entrar, avanza menos de 35 % o tiene promedio desaprobado. Los primeros 10 días desde su matrícula no cuentan.
 - Un docente ve solo a los alumnos de sus cursos; el administrador, a todos.
+
+## Pago en línea
+Cada institución conecta su cuenta de Culqi en *Ventas › Precios y cómo pagar*. No hay llaves en `.env`.
+
+- La pasarela es una clase, `Sales/Infrastructure/Culqi.php`. Otra se agrega cumpliendo `Sales/Domain/OnlineGateway.php`.
+- Todo cobro se escribe en `online_payments` antes de pedirlo. Si no llega la respuesta queda en `SENT`, y la tarea `CheckOnlinePayments` averigua cada 5 minutos si se cobró. Nunca se repite un cobro solo.
+- Las llaves `test` solo hacen el pago de prueba de la institución: no pagan órdenes.
+- El programa de Culqi corre únicamente en `/catalogo/pagar/…` y `/ventas/prueba-de-pago`. Esas dos páginas tienen su propia política de seguridad en `docker/prod/Caddyfile`, así que se abren y se dejan con un enlace común (`<a>`), nunca con `Link` ni `navigate`.
+- Para probar sin una cuenta de Culqi, pon en `CULQI_URL` la dirección de un servidor tuyo que responda como su API. En producción no se define.
 
 ## Correos y tareas en segundo plano
 Un correo se anota en `outbox_events` dentro de la misma transacción que lo causa (`Outbox::add`) y sale después. Si falla, se reintenta hasta 8 veces.
