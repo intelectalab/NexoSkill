@@ -62,9 +62,9 @@ export function Glossary({ courseId, itemId }: { courseId: string; itemId: strin
             onChange={(e) => setQuery(e.target.value)}
           />
           {found.length === 0 && <p className="text-muted">{t.noResults}</p>}
-          <dl className="border-line bg-surface divide-line divide-y rounded-2xl border empty:hidden">
+          <dl className="divide-line border-line divide-y border-y empty:hidden">
             {found.map((e) => (
-              <div key={e.id} className="grid gap-1 px-5 py-4">
+              <div key={e.id} className="grid gap-1 px-2 py-4">
                 <dt className="flex flex-wrap items-center gap-2 text-xl font-bold break-words">
                   {e.term}
                   {e.pending && <Tag warn>{texts.pending}</Tag>}

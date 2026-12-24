@@ -46,48 +46,42 @@ export function Groups() {
       ) : list.length === 0 ? (
         <p className="text-muted">{t.empty}</p>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="divide-line border-line divide-y border-y">
           {list.map((g) => (
             <li
               key={g.id}
-              className="border-line bg-surface grid content-start gap-3 rounded-2xl border p-5"
+              className="grid items-center gap-x-8 gap-y-2 py-4 sm:grid-cols-[1fr_1fr_auto]"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h2 className="text-xl font-bold break-words">{g.name}</h2>
-                  <p className="text-muted">{t.members(g.members)}</p>
-                </div>
-                <div className="flex shrink-0">
-                  <button
-                    type="button"
-                    aria-label={`${t.rename}: ${g.name}`}
-                    onClick={() => setOpen({ kind: 'name', group: g })}
-                    className="hover:bg-soft grid size-11 place-items-center rounded-full"
-                  >
-                    <Pencil aria-hidden="true" className="size-5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`${t.delete}: ${g.name}`}
-                    onClick={() => setOpen({ kind: 'delete', group: g })}
-                    className="hover:bg-soft grid size-11 place-items-center rounded-full"
-                  >
-                    <Trash2 aria-hidden="true" className="size-5" />
-                  </button>
-                </div>
+              <div className="min-w-0">
+                <h2 className="text-xl font-bold break-words">{g.name}</h2>
+                <p className="text-muted">{t.members(g.members)}</p>
               </div>
-              <p className="text-muted text-[15px]">
+              <p className="text-muted break-words">
                 {g.courses.length === 0
                   ? t.noCourses
                   : `${t.courses} ${g.courses.map((c) => c.title).join(', ')}`}
               </p>
-              <Button
-                look="plain"
-                className="justify-self-start"
-                onClick={() => setOpen({ kind: 'members', group: g })}
-              >
-                <Users aria-hidden="true" className="-ml-1 inline size-5" /> {t.manage}
-              </Button>
+              <div className="flex flex-wrap items-center gap-1">
+                <Button look="plain" onClick={() => setOpen({ kind: 'members', group: g })}>
+                  <Users aria-hidden="true" className="-ml-1 inline size-5" /> {t.manage}
+                </Button>
+                <button
+                  type="button"
+                  aria-label={`${t.rename}: ${g.name}`}
+                  onClick={() => setOpen({ kind: 'name', group: g })}
+                  className="hover:bg-soft grid size-11 place-items-center rounded-full"
+                >
+                  <Pencil aria-hidden="true" className="size-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`${t.delete}: ${g.name}`}
+                  onClick={() => setOpen({ kind: 'delete', group: g })}
+                  className="hover:bg-soft grid size-11 place-items-center rounded-full"
+                >
+                  <Trash2 aria-hidden="true" className="size-5" />
+                </button>
+              </div>
             </li>
           ))}
         </ul>

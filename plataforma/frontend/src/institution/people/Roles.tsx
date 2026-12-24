@@ -46,11 +46,11 @@ export function Roles() {
       </p>
       <Loaded value={page} error={error}>
         {({ data, permissions }) => (
-          <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+          <ul className="divide-line border-line divide-y border-y">
             {data.map((role) => {
               const of = forKind(permissions, role.base_role).length;
               return (
-                <li key={role.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4">
+                <li key={role.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 px-2 py-4">
                   <div className="min-w-0 flex-1 basis-60">
                     <h2 className="text-lg font-bold break-words">{role.name}</h2>
                     <p className="text-muted">

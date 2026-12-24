@@ -29,9 +29,9 @@ export function Areas({ courseId }: { courseId: string }) {
           all.length === 0 ? (
             <p className="text-muted text-lg">{t.empty}</p>
           ) : (
-            <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+            <ul className="divide-line border-line divide-y border-y">
               {all.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                <li key={c.id} className="flex flex-wrap items-center gap-3 px-2 py-3">
                   <div className="min-w-0 flex-1 basis-48">
                     <p className="font-semibold break-words">{c.name}</p>
                     <p className="text-muted text-[15px]">
@@ -118,12 +118,12 @@ function Assess({
 /** Los niveles de un niño, para su familia. */
 export function AreaList({ levels }: { levels: AreaLevels }) {
   return (
-    <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+    <ul className="divide-line border-line divide-y border-y">
       {areas.map((area) => {
         const level = levels[area];
         const step = level === undefined ? 0 : level === 'START' ? 1 : level === 'PROCESS' ? 2 : 3;
         return (
-          <li key={area} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
+          <li key={area} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-2 py-4">
             <p className="min-w-0 flex-1 basis-40 text-lg font-semibold">{texts.areas[area]}</p>
             <span aria-hidden="true" className="flex gap-1.5">
               {[1, 2, 3].map((n) => (

@@ -113,16 +113,14 @@ export const texts = {
       n === 0 ? 'Nadie por ahora' : n === 1 ? '1 alumno' : `${String(n)} alumnos`,
   },
   adminHome: {
-    waiting: (n: number) =>
-      n === 0 ? 'Nadie espera respuesta' : `Esperan respuesta: ${String(n)}`,
-    unanswered: (n: number) => (n === 0 ? 'Nada por responder' : `Por responder: ${String(n)}`),
+    pending: 'Esto espera tu respuesta',
+    clear: 'Nada espera tu respuesta',
+    toCall: (n: number) => (n === 1 ? 'alumno por llamar' : 'alumnos por llamar'),
+    toConfirm: (n: number) => (n === 1 ? 'pago por confirmar' : 'pagos por confirmar'),
+    toAnswer: (n: number) => (n === 1 ? 'consulta por responder' : 'consultas por responder'),
+    complaints: (n: number) => (n === 1 ? 'reclamo por responder' : 'reclamos por responder'),
+    groups: { people: 'Personas', days: 'Día a día', institution: 'Institución' },
     followUp: 'Avance y riesgo',
-    calling: (n: number) =>
-      n === 0
-        ? 'Nadie por llamar'
-        : n === 1
-          ? '1 alumno por llamar'
-          : `${String(n)} alumnos por llamar`,
     calendar: 'Calendario',
     calendarDetail: 'Feriados, reuniones y fechas de toda la institución.',
     timetable: 'Horarios',
@@ -137,7 +135,6 @@ export const texts = {
     messagesDetail: 'Lo que las familias le escriben a la institución.',
     announcements: 'Anuncios',
     announcementsDetail: 'Escribe a toda la institución o a un curso.',
-    title: 'Inicio',
     students: 'Alumnos',
     studentCount: ['alumno', 'alumnos'],
     teachers: 'Docentes',

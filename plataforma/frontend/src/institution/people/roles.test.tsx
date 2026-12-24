@@ -155,10 +155,27 @@ it('un administrador con límites no llega a los roles aunque escriba la direcci
     'GET /people': () => json({ data: [], meta: { total: 0, page: 1, pages: 1 } }),
   };
   signedIn('COORDINATOR', ['people.manage'], '/roles');
-  expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Personas' })).toBeVisible();
+  expect(location.pathname).toBe('/');
+  expect(screen.queryByRole('region', { name: 'Esto espera tu respuesta' })).toBeNull();
   expect(screen.queryByText('Roles y permisos')).toBeNull();
   expect(screen.queryByText('Sedes')).toBeNull();
   expect(calls.some((c) => c.key === 'GET /roles' || c.key === 'GET /follow-up')).toBe(false);
+});
+
+it('el inicio del administrador cuenta lo que espera respuesta y lleva ahí', async () => {
+  const meta = { total: 0, page: 1, pages: 1 };
+  routes = {
+    'GET /support/desk': () => json({ data: [], waiting: 3, meta }),
+    'GET /complaints': () => json({ data: [], waiting: 1, meta }),
+  };
+  signedIn('COORDINATOR', ['support.manage'], '/');
+  const waiting = within(await screen.findByRole('region', { name: 'Esto espera tu respuesta' }));
+  const desk = (await waiting.findByText('consultas por responder')).closest('a');
+  expect(desk).toHaveTextContent('3');
+  expect(desk).toHaveAttribute('href', expect.stringContaining('/soporte'));
+  expect(waiting.getByText('reclamo por responder')).toBeInTheDocument();
+  expect(screen.queryByText('Alumnos')).toBeNull();
 });
 
 it('la auditoría se lee y se filtra', async () => {

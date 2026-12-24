@@ -63,12 +63,12 @@ function Topics({ room, base }: { room: Room; base: string }) {
       {shown.topics.length === 0 ? (
         <p className="text-muted text-lg">{shown.open ? t.empty : t.emptyClosed}</p>
       ) : (
-        <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+        <ul className="divide-line border-line divide-y border-y">
           {shown.topics.map((x) => (
             <li key={x.id}>
               <Link
                 to={`${base}/${x.id}`}
-                className="hover:bg-soft grid min-h-16 gap-1 px-5 py-4 no-underline"
+                className="hover:bg-soft grid min-h-16 gap-1 px-2 py-4 no-underline"
               >
                 <span className="flex flex-wrap items-center gap-2">
                   {x.pinned && <Pin aria-label={t.pinned} className="text-brand-ink size-5" />}

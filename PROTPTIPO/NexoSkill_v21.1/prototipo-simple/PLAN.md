@@ -282,7 +282,11 @@ Quedan fuera: planes por mes con cupos, el primer nivel gratis, crear la cuenta 
 - **Notas:** el promedio que no aprueba va encerrado, para el alumno y en el registro del docente. En el registro, también cada nota.
 - **Docente:** su inicio muestra el horario junto a las entregas que esperan nota. Al calificar, el trabajo queda a un lado y la nota al otro.
 
-Falta revisar con el mismo criterio el armado de cursos, el banco de preguntas y las pantallas del administrador.
+**Tercera parte hecha el mismo día:** armado de cursos, banco de preguntas y administrador.
+- **Inicio del administrador:** primero lo que espera respuesta, contado: alumnos por llamar, pagos por confirmar, consultas y reclamos. Después, lo que puede cambiar, en tres asuntos.
+- **Armar un curso:** se ve con la misma forma que verá el alumno, con las secciones a un lado. Tocar un renglón lo abre para editarlo.
+- **Banco de preguntas:** renglones con el nivel y el estado en su propia columna. Lo que está en borrador resalta.
+- **En todas esas pantallas:** pestañas subrayadas en una sola fila, que en el teléfono se desliza, y listas en vez de tarjetas. El blog también.
 
 ## Lo que no hace programación
 - **Contenido:** preguntas y cursos iniciales, con permiso de uso y revisados por un docente de la materia.

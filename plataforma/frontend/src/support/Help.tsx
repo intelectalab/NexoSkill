@@ -48,12 +48,12 @@ function All({ role }: { role: Role }) {
           all.length > 0 && (
             <section className="grid gap-3">
               <h2 className="text-2xl font-bold">{t.mine}</h2>
-              <ul className="border-line bg-surface divide-line divide-y overflow-hidden rounded-2xl border">
+              <ul className="divide-line border-line divide-y border-y">
                 {all.map((q) => (
                   <li key={q.id}>
                     <Link
                       to={`/ayuda/${q.id}`}
-                      className="hover:bg-soft flex min-h-16 items-center gap-4 px-5 py-3 no-underline"
+                      className="hover:bg-soft flex min-h-16 items-center gap-4 px-2 py-3 no-underline"
                     >
                       <span className="grid min-w-0 flex-1 gap-1">
                         <span className="text-lg font-bold break-words">{q.subject}</span>
@@ -75,10 +75,10 @@ function All({ role }: { role: Role }) {
       </Loaded>
       <section className="grid gap-3">
         <h2 className="text-2xl font-bold">{t.questions}</h2>
-        <div className="border-line bg-surface divide-line divide-y rounded-2xl border">
+        <div className="divide-line border-line divide-y border-y">
           {questions[role].map(([question, answer]) => (
             <details key={question} className="group">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-3 text-lg font-semibold [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-2 py-3 text-lg font-semibold [&::-webkit-details-marker]:hidden">
                 <span className="flex-1">{question}</span>
                 <ChevronRight
                   aria-hidden="true"

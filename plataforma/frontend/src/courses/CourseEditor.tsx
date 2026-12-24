@@ -23,6 +23,7 @@ import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { tabLook, tabRow } from '../ui/tab';
 import { useSubmit } from '../ui/useSubmit';
 import { GradeBook } from '../grades/GradeBook';
 import { Weights } from '../grades/Weights';
@@ -77,7 +78,7 @@ function IconButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="hover:bg-soft grid size-11 place-items-center rounded-full disabled:opacity-30"
+      className="text-muted hover:bg-soft hover:text-ink grid size-11 place-items-center rounded-full disabled:opacity-30"
     >
       <Icon aria-hidden="true" className="size-5" />
     </button>
@@ -150,14 +151,18 @@ export function CourseEditor({ id }: { id: string }) {
         <ArrowLeft aria-hidden="true" className="size-5" /> {t.back}
       </a>
       <header className="grid gap-3">
-        <h1 className="text-4xl font-bold break-words">{course.title}</h1>
-        <div className="border-line bg-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
-          <div>
-            <p className="font-semibold">
-              {course.version === null ? t.neverPublished : t.published(course.version)}
-            </p>
-            <p className={course.has_changes ? 'text-warn font-semibold' : 'text-muted'}>
-              {course.has_changes ? t.changes : t.upToDate}
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <div className="grid flex-1 basis-72 gap-1">
+            <h1 className="text-4xl font-bold break-words">{course.title}</h1>
+            <p className="flex flex-wrap gap-x-4">
+              <span className={course.version === null ? 'text-warn font-semibold' : 'text-muted'}>
+                {course.version === null ? t.neverPublished : t.published(course.version)}
+              </span>
+              {course.version !== null && (
+                <span className={course.has_changes ? 'text-warn font-semibold' : 'text-muted'}>
+                  {course.has_changes ? t.changes : t.upToDate}
+                </span>
+              )}
             </p>
           </div>
           {edits && (
@@ -175,11 +180,7 @@ export function CourseEditor({ id }: { id: string }) {
         {error && <Notice>{error}</Notice>}
       </header>
 
-      <div
-        role="tablist"
-        aria-label={course.title}
-        className="border-line flex flex-wrap gap-2 border-b pb-3"
-      >
+      <div role="tablist" aria-label={course.title} className={tabRow}>
         {(Object.keys(t.tabs) as (keyof typeof t.tabs)[])
           .filter((key) => key !== 'certificate' || certificates)
           .filter((key) => level === 'KINDER' || (key !== 'day' && key !== 'areas'))
@@ -188,30 +189,34 @@ export function CourseEditor({ id }: { id: string }) {
             return need === undefined || allows(permissions, need);
           })
           .map((key) => (
-            <Button
+            <button
               key={key}
+              type="button"
               role="tab"
               aria-selected={tab === key}
-              look={tab === key ? 'main' : 'plain'}
-              onClick={() => setTab(key)}
+              className={tabLook(tab === key)}
+              onClick={(e) => {
+                setTab(key);
+                e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' });
+              }}
             >
               {t.tabs[key]}
-            </Button>
+            </button>
           ))}
       </div>
 
       {tab === 'content' && (
-        <div className="grid gap-6">
+        <div className="grid gap-8">
           {edits && <p className="text-muted">{t.publishDetail}</p>}
           {course.sections.map((section, s) => (
             <section
               key={section.id}
-              className="border-line bg-surface grid gap-3 rounded-2xl border p-4 sm:p-5"
+              className="border-line grid gap-x-10 gap-y-2 border-t pt-5 lg:grid-cols-[14rem_1fr]"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 lg:grid lg:content-start">
                 <h2 className="text-2xl font-bold break-words">{section.title}</h2>
                 {edits && (
-                  <div className="flex flex-wrap">
+                  <div className="-ml-3 flex flex-wrap">
                     <IconButton
                       label={`${t.renameSection}: ${section.title}`}
                       icon={Pencil}
@@ -241,116 +246,114 @@ export function CourseEditor({ id }: { id: string }) {
                   </div>
                 )}
               </div>
-              {section.items.length === 0 ? (
-                <p className="text-muted">{t.emptySection}</p>
-              ) : (
-                <ul className="divide-line divide-y">
-                  {section.items.map((item, i) => {
-                    const Icon = icons[item.type];
-                    const notes = [
-                      !item.rule.visible && t.hidden,
-                      item.type !== 'LABEL' && !item.rule.required && t.optional,
-                      item.rule.opens_at && t.opens(item.rule.opens_at),
-                      item.rule.closes_at && t.closes(item.rule.closes_at),
-                      item.rule.after &&
-                        titles[item.rule.after] &&
-                        t.after(titles[item.rule.after] ?? ''),
-                    ].filter(Boolean);
-                    const waiting = item.shared?.waiting ?? 0;
-                    return (
-                      <li
-                        key={item.id}
-                        className="flex flex-wrap items-center justify-between gap-2 py-3"
-                      >
-                        <div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
-                          <Icon
-                            aria-hidden="true"
-                            className="text-brand-ink mt-1 size-5 shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <p className="font-semibold break-words">{item.title}</p>
-                            <p className="text-muted text-[15px]">
-                              {texts.types[item.type][0]}
-                              {notes.map((note) => (
-                                <span
-                                  key={String(note)}
-                                  className="ml-2 inline-flex items-center gap-1"
+              <div className="grid content-start gap-2">
+                {section.items.length === 0 ? (
+                  <p className="text-muted px-3 py-3">{t.emptySection}</p>
+                ) : (
+                  <ul className="divide-line divide-y">
+                    {section.items.map((item, i) => {
+                      const Icon = icons[item.type];
+                      const notes = [
+                        !item.rule.visible && t.hidden,
+                        item.type !== 'LABEL' && !item.rule.required && t.optional,
+                        item.rule.opens_at && t.opens(item.rule.opens_at),
+                        item.rule.closes_at && t.closes(item.rule.closes_at),
+                        item.rule.after &&
+                          titles[item.rule.after] &&
+                          t.after(titles[item.rule.after] ?? ''),
+                      ].filter((note) => typeof note === 'string');
+                      const edit = () =>
+                        setOpen({ kind: 'item', section: section.id, type: item.type, item });
+                      const waiting = item.shared?.waiting ?? 0;
+                      return (
+                        <li
+                          key={item.id}
+                          className="hover:bg-soft flex flex-wrap items-center justify-between gap-x-2 py-1"
+                        >
+                          <div className="relative flex min-h-14 min-w-0 flex-1 basis-56 items-center gap-4 px-3 py-2">
+                            <Icon aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
+                            <div className="min-w-0">
+                              {edits ? (
+                                // El renglón entero abre el elemento
+                                <button
+                                  type="button"
+                                  aria-label={`${texts.edit}: ${item.title}`}
+                                  onClick={edit}
+                                  className="text-left font-semibold break-words after:absolute after:inset-0 hover:underline"
                                 >
-                                  ·{' '}
-                                  {note === t.hidden ? (
-                                    <EyeOff aria-hidden="true" className="size-4" />
-                                  ) : note !== t.optional ? (
-                                    <Lock aria-hidden="true" className="size-4" />
-                                  ) : null}
-                                  {note}
-                                </span>
-                              ))}
-                            </p>
-                            {waiting > 0 && (
-                              <p className="text-warn font-semibold">{t.waiting(waiting)}</p>
+                                  {item.title}
+                                </button>
+                              ) : (
+                                <p className="font-semibold break-words">{item.title}</p>
+                              )}
+                              <p className="text-muted flex flex-wrap gap-x-4 text-[15px]">
+                                <span>{texts.types[item.type][0]}</span>
+                                {notes.map((note) => (
+                                  <span key={note} className="inline-flex items-center gap-1">
+                                    {note === t.hidden ? (
+                                      <EyeOff aria-hidden="true" className="size-4" />
+                                    ) : note !== t.optional ? (
+                                      <Lock aria-hidden="true" className="size-4" />
+                                    ) : null}
+                                    {note}
+                                  </span>
+                                ))}
+                              </p>
+                              {waiting > 0 && (
+                                <p className="text-warn font-semibold">{t.waiting(waiting)}</p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap">
+                            {isShared(item.type) &&
+                              item.type !== 'VIDEO' &&
+                              course.version !== null && (
+                                <IconButton
+                                  label={`${t.see}: ${item.title}`}
+                                  icon={Eye}
+                                  onClick={() => navigate(`/cursos/${course.id}/${item.id}`)}
+                                />
+                              )}
+                            {edits && (
+                              <>
+                                <IconButton
+                                  label={`${texts.up}: ${item.title}`}
+                                  icon={ArrowUp}
+                                  disabled={i === 0}
+                                  onClick={() => change(courses.moveItem(item.id, 'up'))}
+                                />
+                                <IconButton
+                                  label={`${texts.down}: ${item.title}`}
+                                  icon={ArrowDown}
+                                  disabled={i === section.items.length - 1}
+                                  onClick={() => change(courses.moveItem(item.id, 'down'))}
+                                />
+                                <IconButton
+                                  label={`${t.deleteItem}: ${item.title}`}
+                                  icon={Trash2}
+                                  onClick={() =>
+                                    setOpen({ kind: 'delete-item', id: item.id, title: item.title })
+                                  }
+                                />
+                              </>
                             )}
                           </div>
-                        </div>
-                        <div className="flex flex-wrap">
-                          {isShared(item.type) &&
-                            item.type !== 'VIDEO' &&
-                            course.version !== null && (
-                              <IconButton
-                                label={`${t.see}: ${item.title}`}
-                                icon={Eye}
-                                onClick={() => navigate(`/cursos/${course.id}/${item.id}`)}
-                              />
-                            )}
-                          {edits && (
-                            <>
-                              <IconButton
-                                label={`${texts.edit}: ${item.title}`}
-                                icon={Pencil}
-                                onClick={() =>
-                                  setOpen({
-                                    kind: 'item',
-                                    section: section.id,
-                                    type: item.type,
-                                    item,
-                                  })
-                                }
-                              />
-                              <IconButton
-                                label={`${texts.up}: ${item.title}`}
-                                icon={ArrowUp}
-                                disabled={i === 0}
-                                onClick={() => change(courses.moveItem(item.id, 'up'))}
-                              />
-                              <IconButton
-                                label={`${texts.down}: ${item.title}`}
-                                icon={ArrowDown}
-                                disabled={i === section.items.length - 1}
-                                onClick={() => change(courses.moveItem(item.id, 'down'))}
-                              />
-                              <IconButton
-                                label={`${t.deleteItem}: ${item.title}`}
-                                icon={Trash2}
-                                onClick={() =>
-                                  setOpen({ kind: 'delete-item', id: item.id, title: item.title })
-                                }
-                              />
-                            </>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              {edits && (
-                <Button
-                  look="plain"
-                  className="justify-self-start"
-                  onClick={() => setOpen({ kind: 'pick', section: section.id })}
-                >
-                  <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.addItem}
-                </Button>
-              )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {edits && (
+                  <button
+                    type="button"
+                    aria-label={`${t.addItem}: ${section.title}`}
+                    className="text-brand-ink hover:bg-soft flex min-h-12 items-center gap-4 px-3 text-left font-semibold"
+                    onClick={() => setOpen({ kind: 'pick', section: section.id })}
+                  >
+                    <Plus aria-hidden="true" className="size-6 shrink-0" /> {t.addItem}
+                  </button>
+                )}
+              </div>
             </section>
           ))}
           {edits && (
@@ -392,13 +395,13 @@ export function CourseEditor({ id }: { id: string }) {
         />
       )}
       {open?.kind === 'pick' && (
-        <Dialog title={t.addItemTitle} onClose={() => setOpen(null)}>
+        <Dialog title={t.addItemTitle} onClose={() => setOpen(null)} wide>
           <div className="grid gap-5">
             {level === 'KINDER' && <p className="text-muted">{t.kinderItems}</p>}
             {families.map(([family, types]) => (
               <section key={family} className="grid gap-2">
                 <h3 className="text-lg font-bold">{family}</h3>
-                <ul className="grid gap-2">
+                <ul className="grid gap-x-6 sm:grid-cols-2">
                   {types.map((type) => {
                     const Icon = icons[type];
                     return (
@@ -408,7 +411,7 @@ export function CourseEditor({ id }: { id: string }) {
                           onClick={() =>
                             setOpen({ kind: 'item', section: open.section, type, item: null })
                           }
-                          className="border-line hover:border-brand-ink flex min-h-14 w-full items-center gap-3 rounded-xl border-2 px-4 py-2 text-left"
+                          className="border-line hover:bg-soft flex h-full min-h-14 w-full items-start gap-3 border-t px-2 py-3 text-left"
                         >
                           <Icon aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
                           <span>

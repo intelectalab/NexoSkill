@@ -60,9 +60,9 @@ export function Audit() {
               {meta.total > 0 ? t.count(meta.total) : filtering ? t.noResults : t.empty}
             </p>
             {data.length > 0 && (
-              <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+              <ul className="divide-line border-line divide-y border-y">
                 {data.map((e) => (
-                  <li key={e.id} className="grid gap-x-6 px-5 py-3 sm:grid-cols-[13rem_1fr]">
+                  <li key={e.id} className="grid gap-x-6 px-2 py-3 sm:grid-cols-[13rem_1fr]">
                     <time dateTime={e.at} className="text-muted tabular-nums">
                       {when(e.at)}
                     </time>

@@ -45,13 +45,13 @@ export function StatusPage() {
       </header>
 
       {state.kind === 'ready' && (
-        <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+        <ul className="divide-line border-line divide-y border-y">
           {state.status.services.map((service) => {
             const [name, detail] = texts.services[service.code] ?? [service.code, ''];
             return (
               <li
                 key={service.code}
-                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-4"
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-2 py-4"
               >
                 <div className="min-w-0">
                   <h2 className="text-lg font-semibold">{name}</h2>

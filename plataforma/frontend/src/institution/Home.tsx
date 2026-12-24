@@ -210,7 +210,7 @@ export function Home({
     if (item.path === '/tipos') return <TypesPage />;
     if (me.role === 'COORDINATOR' && item.path === '/secciones') return <Groups />;
     if (me.role === 'COORDINATOR') {
-      if (item.path === '/') return <AdminHome />;
+      if (item.path === '/') return <AdminHome name={me.first_name} />;
       if (item.path === '/alumnos')
         return <People key="s" me={me} start="STUDENT" onLeave={onLeave} />;
       if (item.path === '/docentes')

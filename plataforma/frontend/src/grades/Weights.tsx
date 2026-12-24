@@ -153,20 +153,19 @@ function WeightsForm({
 
       <fieldset className="grid gap-3">
         <legend className="mb-2 text-2xl font-bold">{t.items}</legend>
-        <ul className="grid gap-3">
+        <ul className="divide-line border-line divide-y border-y">
           {value.items.map((item, i) => {
             const set = (next: Partial<typeof item>) =>
               change({ items: replaceAt(value.items, i, { ...item, ...next }) });
             const at = (name: string) => fields[`items.${String(i)}.${name}`];
             return (
-              <li
-                key={item.id}
-                className="border-line bg-surface grid gap-3 rounded-2xl border p-4 sm:p-5"
-              >
+              <li key={item.id} className="grid gap-3 py-5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="min-w-0 font-semibold break-words">
+                  <p className="min-w-0 text-lg font-semibold break-words">
                     {item.title}{' '}
-                    <span className="text-muted font-normal">· {texts.kinds[item.type]}</span>
+                    <span className="text-muted ml-2 text-[15px] font-normal">
+                      {texts.kinds[item.type]}
+                    </span>
                   </p>
                   {!item.substitute && (
                     <p className="font-semibold tabular-nums">

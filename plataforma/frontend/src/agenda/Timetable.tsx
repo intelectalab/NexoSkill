@@ -292,9 +292,9 @@ export function TodayBlocks({ student }: { student?: string }) {
           {t.today.more}
         </Link>
       </div>
-      <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+      <ul className="divide-line border-line divide-y border-y">
         {today.map((b) => (
-          <li key={b.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 py-4">
+          <li key={b.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-2 py-4">
             <span className="font-semibold tabular-nums">{t.range(b.starts, b.ends)}</span>
             <span className="min-w-0 flex-1 basis-40 font-bold break-words">{b.name}</span>
             <span className="text-muted break-words">

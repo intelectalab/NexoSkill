@@ -49,12 +49,12 @@ function All({ role }: { role: Role }) {
           all.length === 0 ? (
             <p className="text-lg">{t.empty}</p>
           ) : (
-            <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+            <ul className="divide-line border-line divide-y border-y">
               {all.map((m) => (
                 <li key={m.id}>
                   <Link
                     to={`/mensajes/${m.id}`}
-                    className="hover:bg-soft flex min-h-20 items-center gap-4 px-5 py-4 no-underline"
+                    className="hover:bg-soft flex min-h-20 items-center gap-4 px-2 py-4 no-underline"
                   >
                     <span className="grid min-w-0 flex-1 gap-0.5">
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">

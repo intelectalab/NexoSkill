@@ -36,30 +36,33 @@ export function Campuses() {
           all.length === 0 ? (
             <p className="text-muted text-lg">{t.empty}</p>
           ) : (
-            <ul className="grid gap-4 sm:grid-cols-2">
+            <ul className="divide-line border-line divide-y border-y">
               {all.map((c) => (
                 <li
                   key={c.id}
-                  className="border-line bg-surface grid content-start gap-2 rounded-2xl border p-5"
+                  className="grid items-center gap-x-8 gap-y-2 py-4 sm:grid-cols-[1fr_1fr_auto]"
                 >
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <h2 className="text-xl font-bold break-words">{c.name}</h2>
-                    {!c.open && (
-                      <span className="bg-warn-soft text-warn rounded-full px-3 py-0.5 text-[15px] font-semibold">
-                        {t.closed}
-                      </span>
-                    )}
+                  <div className="grid gap-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <h2 className="text-xl font-bold break-words">{c.name}</h2>
+                      {!c.open && (
+                        <span className="bg-warn-soft text-warn rounded-full px-3 py-0.5 text-[15px] font-semibold">
+                          {t.closed}
+                        </span>
+                      )}
+                    </div>
+                    {c.address && <p className="break-words">{c.address}</p>}
                   </div>
-                  {c.address && <p className="break-words">{c.address}</p>}
-                  <p className="text-muted">
-                    {t.manager}: {c.manager?.name ?? t.nobody}
-                  </p>
-                  <p className="text-muted">
-                    {[c.capacity !== null && t.holds(c.capacity), t.uses(c.blocks)]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                  <div className="mt-1 flex flex-wrap gap-3">
+                  <div className="text-muted">
+                    <p>
+                      {t.manager}: {c.manager?.name ?? t.nobody}
+                    </p>
+                    <p className="flex flex-wrap gap-x-4">
+                      {c.capacity !== null && <span>{t.holds(c.capacity)}</span>}
+                      <span>{t.uses(c.blocks)}</span>
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
                     <Button
                       look="plain"
                       aria-label={`${t.change}: ${c.name}`}

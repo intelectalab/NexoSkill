@@ -100,7 +100,7 @@ it('el docente agrega un enlace y ve que hay cambios sin publicar', async () => 
     await screen.findByText('Todavía no se publicó: los alumnos no lo ven.'),
   ).toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole('button', { name: /Agregar$/ }));
+  await userEvent.click(screen.getByRole('button', { name: /^Agregar: / }));
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Enlace/ }));
   const form = within(screen.getByRole('dialog'));
   await userEvent.type(form.getByLabelText('Título'), 'Video');

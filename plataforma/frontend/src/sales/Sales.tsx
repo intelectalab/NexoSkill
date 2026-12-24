@@ -14,6 +14,7 @@ import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
+import { tabLook, tabRow } from '../ui/tab';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Filter, money, nameOf, type SaleOrder, sales } from './api';
@@ -45,13 +46,13 @@ export function Sales({ part }: { part: string | undefined }) {
         <h1 className="text-4xl font-bold">{t.title}</h1>
         <p className="text-muted text-lg">{say(t.about)}</p>
       </header>
-      <nav aria-label={t.sections} className="border-line flex flex-wrap gap-x-6 border-b-2">
+      <nav aria-label={t.sections} className={tabRow}>
         {names.map((name) => (
           <Link
             key={name}
             to={tabs[name][0]}
             aria-current={tab === name ? 'page' : undefined}
-            className="aria-[current=page]:border-brand-ink -mb-0.5 flex min-h-11 items-center border-b-4 border-transparent font-semibold no-underline"
+            className={`${tabLook(tab === name)} flex items-center no-underline`}
           >
             {t[name]}
           </Link>

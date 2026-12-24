@@ -44,31 +44,33 @@ export function TypesPage() {
       {groups.map((group) => (
         <section key={group.name} className="grid gap-3">
           <h2 className="text-2xl font-bold">{group.name}</h2>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-x-10 lg:grid-cols-2">
             {Object.entries(group.kinds).map(([code, kind]) => (
               <li
                 key={code}
-                className="border-line bg-surface grid content-between gap-4 rounded-2xl border p-5"
+                className="border-line flex flex-wrap items-center gap-x-4 gap-y-2 border-t py-4"
               >
-                <div className="grid gap-1">
-                  <kind.icon aria-hidden="true" className="text-brand-ink size-8" />
+                <kind.icon aria-hidden="true" className="text-brand-ink size-8 shrink-0" />
+                <div className="flex-1 basis-48">
                   <h3 className="text-xl font-bold">{kind.name}</h3>
                   <p className="text-muted">{kind.detail}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button
+                    look="plain"
                     aria-label={`${t.try}: ${kind.name}`}
                     onClick={() => void tryOut(code, kind)}
                   >
                     {t.try}
                   </Button>
-                  <Button
-                    look="plain"
+                  <button
+                    type="button"
+                    className="text-brand-ink min-h-12 px-2 font-semibold hover:underline"
                     aria-label={`${t.use}: ${kind.name}`}
                     onClick={() => navigate(`/banco/nueva/${code}`)}
                   >
                     {t.use}
-                  </Button>
+                  </button>
                 </div>
               </li>
             ))}

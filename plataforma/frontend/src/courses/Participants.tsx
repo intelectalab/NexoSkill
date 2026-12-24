@@ -69,11 +69,11 @@ export function Participants({ courseId }: { courseId: string }) {
         {data.students.length === 0 ? (
           <p className="text-muted">{t.empty}</p>
         ) : (
-          <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+          <ul className="divide-line border-line divide-y border-y">
             {data.students.map((s) => (
               <li
                 key={s.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-2 px-2 py-3"
               >
                 <span className="min-w-0 flex-1 basis-48">
                   <span className="block font-semibold break-words">
@@ -115,7 +115,7 @@ export function Participants({ courseId }: { courseId: string }) {
 
       {edits && (
         <aside className="grid content-start gap-6">
-          <section className="border-line bg-surface grid gap-4 rounded-2xl border p-4">
+          <section className="border-line grid gap-4 border-t pt-4">
             <h3 className="text-xl font-bold">{t.add}</h3>
             <PersonPicker
               role="STUDENT"
@@ -153,7 +153,7 @@ export function Participants({ courseId }: { courseId: string }) {
             </form>
           </section>
 
-          <section className="border-line bg-surface grid gap-3 rounded-2xl border p-4">
+          <section className="border-line grid gap-3 border-t pt-4">
             <h3 className="text-xl font-bold">{t.groups}</h3>
             <p className="text-muted">{t.groupsHint}</p>
             {data.groups.length > 0 && (

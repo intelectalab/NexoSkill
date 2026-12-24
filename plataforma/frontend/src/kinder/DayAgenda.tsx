@@ -57,9 +57,9 @@ export function DayAgenda({ courseId }: { courseId: string }) {
             <p className="text-lg">{t.empty}</p>
           ) : (
             <>
-              <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+              <ul className="divide-line border-line divide-y border-y">
                 {s.students.map((c) => (
-                  <li key={c.id} className="grid gap-3 px-4 py-4 sm:px-5">
+                  <li key={c.id} className="grid gap-3 px-2 py-4">
                     <h3 className="text-lg font-bold break-words">{c.name}</h3>
                     <div className="flex flex-wrap gap-x-8 gap-y-3">
                       <Choice

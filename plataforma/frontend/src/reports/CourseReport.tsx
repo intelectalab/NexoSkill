@@ -46,13 +46,13 @@ function Reach({ courseId, report }: { courseId: string; report: Data }) {
       {report.items.length === 0 ? (
         <p className="text-muted">{t.noItems}</p>
       ) : (
-        <ol className="border-line bg-surface divide-line divide-y rounded-2xl border">
+        <ol className="divide-line border-line divide-y border-y">
           {report.items.map((item) => (
             <li key={item.id}>
               <button
                 type="button"
                 onClick={() => setOpen({ id: item.id, title: item.title })}
-                className="hover:bg-soft grid w-full gap-2 px-5 py-3 text-left"
+                className="hover:bg-soft grid w-full gap-2 px-2 py-3 text-left"
               >
                 <span className="flex flex-wrap items-baseline justify-between gap-x-4">
                   <span className="font-semibold break-words">{item.title}</span>

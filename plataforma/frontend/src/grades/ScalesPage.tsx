@@ -44,7 +44,7 @@ export function ScalesPage() {
         !error && <p role="status">{texts.loading}</p>
       ) : (
         <>
-          <ul className="grid gap-3">
+          <ul className="divide-line border-line divide-y border-y">
             {data.scales.map((s) => (
               <Row key={s.id} scale={s} onChange={setData} onArchive={() => setOpen(s)} />
             ))}
@@ -113,7 +113,7 @@ function Row({
 }) {
   const use = useSubmit(async () => onChange(await scales.makeDefault(s.id)));
   return (
-    <li className="border-line bg-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-5">
+    <li className="flex flex-wrap items-center justify-between gap-3 py-4">
       <div className="min-w-0">
         <p className="text-xl font-bold break-words">{s.name}</p>
         <p className="text-muted">

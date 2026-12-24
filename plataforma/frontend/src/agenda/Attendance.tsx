@@ -14,8 +14,8 @@ import { attendance, type CourseAttendance, type Excuse, type Mark, type Sheet }
 import { texts } from './texts';
 
 const t = texts.attendance;
-const list = 'border-line bg-surface divide-line divide-y rounded-2xl border';
-const row = 'flex flex-wrap items-center gap-3 px-5 py-3';
+const list = 'divide-line border-line divide-y border-y';
+const row = 'flex flex-wrap items-center gap-3 px-2 py-3';
 
 type Open = { sheet: string } | { class: string | null };
 
@@ -238,7 +238,7 @@ function TakeAttendance({
             )}
             <ul className={list}>
               {s.students.map((p) => (
-                <li key={p.id} className="grid gap-2 px-4 py-3 sm:px-5">
+                <li key={p.id} className="grid gap-2 px-2 py-3">
                   <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <legend className="contents">
                       <span className="min-w-0 flex-1 basis-48 font-semibold break-words">

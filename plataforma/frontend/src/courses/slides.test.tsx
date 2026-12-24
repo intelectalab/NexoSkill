@@ -97,7 +97,7 @@ it('el docente arma varias láminas, y si una falla se abre esa', async () => {
   routes['POST /courses/c1/items'] = () =>
     json({ message: 'x', errors: { 'slides.0.elements': ['Está vacía.'] } }, 422);
   render(<CourseEditor id="c1" />);
-  await userEvent.click(await screen.findByRole('button', { name: /Agregar$/ }));
+  await userEvent.click(await screen.findByRole('button', { name: /^Agregar: / }));
   await userEvent.click(button(/^Láminas/));
   await userEvent.type(screen.getByLabelText('Título'), 'Mira');
 

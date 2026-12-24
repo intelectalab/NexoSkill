@@ -394,13 +394,13 @@ function Content({
     case 'FOLDER': {
       const list = content.file ? [content.file] : (content.files ?? []);
       return (
-        <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+        <ul className="divide-line border-line divide-y border-y">
           {list.map((file) => (
             <li key={file.id}>
               <a
                 href={file.url}
                 download={file.name}
-                className="hover:bg-soft flex min-h-16 items-center gap-4 px-5 py-3 no-underline"
+                className="hover:bg-soft flex min-h-16 items-center gap-4 px-2 py-3 no-underline"
               >
                 <Download aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
                 <span className="min-w-0 flex-1">

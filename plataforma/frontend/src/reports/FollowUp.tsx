@@ -49,7 +49,7 @@ function Counters({
 
 function Person({ person: p, single }: { person: FollowedPerson; single: boolean }) {
   return (
-    <li className="grid gap-2 px-5 py-4">
+    <li className="grid gap-2 px-2 py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-lg font-semibold break-words">{p.name}</p>
         <p className={p.reasons.includes('AWAY') ? 'text-warn font-semibold' : 'text-muted'}>
@@ -152,7 +152,7 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                   <p role="status" className="font-semibold">
                     {texts.students(shown.total)}
                   </p>
-                  <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+                  <ul className="divide-line border-line divide-y border-y">
                     {shown.people.map((p) => (
                       <Person key={p.id} person={p} single={course !== ''} />
                     ))}
@@ -182,7 +182,7 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
               {showCourses && courseId === undefined && shown.courses.length > 1 && (
                 <section className="grid gap-3">
                   <h2 className="text-2xl font-bold">{t.byCourse}</h2>
-                  <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+                  <ul className="divide-line border-line divide-y border-y">
                     {shown.courses.map((c) => (
                       <li key={c.id}>
                         <button
@@ -191,7 +191,7 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                             pick(c.id);
                             window.scrollTo(0, 0);
                           }}
-                          className="hover:bg-soft flex min-h-16 w-full items-center gap-4 px-5 py-3 text-left"
+                          className="hover:bg-soft flex min-h-16 w-full items-center gap-4 px-2 py-3 text-left"
                         >
                           <span className="min-w-0 flex-1">
                             <span className="block font-semibold break-words">{c.title}</span>

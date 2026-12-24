@@ -164,12 +164,12 @@ export function TemplatePage({
           ) : (
             <>
               <p className="text-muted">{t.homeHint}</p>
-              <ul className="border-line bg-surface divide-line max-w-2xl divide-y rounded-2xl border">
+              <ul className="divide-line border-line max-w-2xl divide-y border-y">
                 {rows.map(({ block, on }, i) => {
                   const name = t.block[block];
                   const needs = needed[block];
                   return (
-                    <li key={block} className="flex items-start gap-2 py-2 pr-2 pl-4">
+                    <li key={block} className="flex items-start gap-2 py-2">
                       <div className="min-w-0 flex-1">
                         <Check
                           checked={on}

@@ -42,9 +42,9 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
             {shown.issued.length === 0 ? (
               <p className="text-muted">{t.noneIssued}</p>
             ) : (
-              <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+              <ul className="divide-line border-line divide-y border-y">
                 {shown.issued.map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                  <li key={c.id} className="flex flex-wrap items-center gap-3 px-2 py-3">
                     <div className="min-w-0 flex-1 basis-60">
                       <Link to={`/certificado/${c.code}`} className="font-semibold break-words">
                         {c.student}
@@ -78,13 +78,13 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
               {shown.waiting.length === 0 ? (
                 <p className="text-muted">{t.noneWaiting}</p>
               ) : (
-                <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+                <ul className="divide-line border-line divide-y border-y">
                   {shown.waiting.map((w) => {
                     const last = shown.issued.find((c) => c.student_id === w.student_id);
                     return (
                       <li
                         key={w.student_id}
-                        className="flex flex-wrap items-center gap-3 px-5 py-3"
+                        className="flex flex-wrap items-center gap-3 px-2 py-3"
                       >
                         <div className="min-w-0 flex-1 basis-60">
                           <p className="font-semibold break-words">{w.name}</p>

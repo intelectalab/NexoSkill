@@ -162,7 +162,7 @@ export function Calendar({ role }: { role: Role }) {
                         {k === today && ` · ${t.today}`}
                       </h3>
                       {days.has(k) ? (
-                        <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+                        <ul className="divide-line border-line divide-y border-y">
                           {days.get(k)?.map((e) => (
                             <EntryRow key={e.id} entry={e}>
                               {edits && e.event?.editable && (

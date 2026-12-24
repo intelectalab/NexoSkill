@@ -31,11 +31,11 @@ export function History() {
           all.length === 0 ? (
             <p className="text-muted text-lg">{t.empty}</p>
           ) : (
-            <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+            <ul className="divide-line border-line divide-y border-y">
               {all.map((p) => (
                 <li
                   key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4"
+                  className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-2 py-4"
                 >
                   <div className="min-w-0 flex-1 basis-56">
                     <Link

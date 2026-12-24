@@ -64,9 +64,9 @@ export function MyCertificates() {
             {pending.length > 0 && (
               <section className="grid gap-3">
                 <h2 className="text-2xl font-bold">{t.pending}</h2>
-                <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+                <ul className="divide-line border-line divide-y border-y">
                   {pending.map((p) => (
-                    <li key={p.course_id} className="grid gap-1 px-5 py-4">
+                    <li key={p.course_id} className="grid gap-1 px-2 py-4">
                       <Link
                         to={`/cursos/${p.course_id}`}
                         className="text-lg font-semibold break-words"

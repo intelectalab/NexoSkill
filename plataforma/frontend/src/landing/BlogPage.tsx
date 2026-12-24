@@ -55,27 +55,27 @@ function List() {
 export function PostCards({ posts, under = 'h2' }: { posts: PostCard[]; under?: 'h2' | 'h3' }) {
   const Heading = under;
   return (
-    <ul className="grid gap-6 @2xl:grid-cols-2 @4xl:grid-cols-3">
+    <ul className="divide-line border-line divide-y border-y">
       {posts.map((post) => (
         <li
           key={post.id}
-          className="border-line bg-surface grid content-start overflow-hidden rounded-2xl border"
+          className="grid items-start gap-x-8 gap-y-4 py-6 @2xl:grid-cols-[1fr_16rem]"
         >
           {post.image && (
             <img
               src={hrefOf(post.image)}
               alt=""
               loading="lazy"
-              className="aspect-video w-full object-cover"
+              className="aspect-video w-full object-cover @2xl:order-last"
             />
           )}
-          <div className="grid gap-2 p-5">
-            <p className="text-muted">
-              {post.category}
-              {post.published_at && ` · ${day(post.published_at)}`}
+          <div className="grid max-w-prose gap-2">
+            <p className="text-muted flex flex-wrap gap-x-4">
+              <span>{post.category}</span>
+              {post.published_at && <span>{day(post.published_at)}</span>}
             </p>
-            <Heading className="text-xl font-bold break-words">
-              <a href={`/blog/${post.slug}`} className="underline">
+            <Heading className="text-2xl leading-tight font-bold break-words">
+              <a href={`/blog/${post.slug}`} className="no-underline hover:underline">
                 {post.title}
               </a>
             </Heading>

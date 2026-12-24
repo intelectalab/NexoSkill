@@ -19,11 +19,11 @@ export function ShopBlock() {
   return (
     <section className="grid gap-3">
       <h2 className="text-2xl font-bold">{say(t.title)}</h2>
-      <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+      <ul className="divide-line border-line divide-y border-y">
         {items.slice(0, SHOWN).map((item) => (
           <li
             key={item.id}
-            className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-3"
+            className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-2 py-3"
           >
             <span className="grid min-w-0 flex-1 basis-56">
               <span className="font-semibold break-words">{item.title}</span>

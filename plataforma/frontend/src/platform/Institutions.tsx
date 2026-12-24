@@ -99,13 +99,13 @@ export function Institutions({ onLeave }: { onLeave: () => void }) {
       </p>
 
       {result !== null && result.data.length > 0 && (
-        <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+        <ul className="divide-line border-line divide-y border-y">
           {result.data.map((institution) => {
             const active = institution.status === 'ACTIVE';
             return (
               <li
                 key={institution.id}
-                className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4"
+                className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-2 py-4"
               >
                 <div className="flex min-w-0 flex-1 basis-64 items-center gap-4">
                   <span

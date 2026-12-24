@@ -11,6 +11,7 @@ import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { WithFormulas } from '../ui/RichText';
 import { Select } from '../ui/Select';
+import { tabLook, tabRow } from '../ui/tab';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import {
@@ -79,7 +80,7 @@ export function BankView({
         {courseId === null && <h1 className="text-4xl font-bold">{t.title}</h1>}
         <p className="text-muted">{courseId === null ? t.general : t.course}</p>
       </header>
-      <div role="tablist" aria-label={t.title} className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label={t.title} className={tabRow}>
         {(Object.keys(t.tabs) as (keyof typeof t.tabs)[]).map((key) => (
           <button
             key={key}
@@ -87,7 +88,7 @@ export function BankView({
             role="tab"
             aria-selected={tab === key}
             onClick={() => setTab(key)}
-            className={`min-h-12 border-b-4 px-4 font-semibold ${tab === key ? 'border-brand-ink text-brand-ink' : 'text-muted border-transparent'}`}
+            className={tabLook(tab === key)}
           >
             {t.tabs[key]}
           </button>
@@ -244,7 +245,7 @@ function Questions({
             : t.count(page.meta.total)}
       </p>
       {drafts.length > 0 && (
-        <div className="border-line bg-surface grid gap-3 rounded-2xl border p-4 sm:px-5">
+        <div className="border-brand-ink bg-surface grid gap-3 border-l-6 p-4 sm:px-5">
           <p>{texts.drafts.detail}</p>
           <div className="flex flex-wrap gap-3">
             <Button onClick={publish.run} disabled={publish.busy || chosen.length === 0}>
@@ -261,7 +262,7 @@ function Questions({
         </div>
       )}
       {page !== null && page.data.length > 0 && (
-        <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+        <ul className="divide-line border-line divide-y border-y">
           {page.data.map((q) => (
             <Row
               key={q.id}
@@ -392,9 +393,9 @@ function Row({
     await questions.restore(q.id);
     onChanged();
   });
-  const small = 'text-brand-ink hover:bg-soft min-h-11 rounded-full px-4 font-semibold';
+  const small = 'text-brand-ink min-h-11 px-2 font-semibold hover:underline';
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 sm:px-5">
+    <li className="hover:bg-soft flex flex-wrap items-center gap-x-4 px-2">
       {chosen !== null && (
         <Check checked={chosen} onChange={onChoose}>
           <span className="sr-only">{texts.drafts.choose(q.stem)}</span>
@@ -404,21 +405,29 @@ function Row({
         type="button"
         aria-label={t.open(q.stem)}
         onClick={() => onOpen({ id: q.id, kind: null })}
-        className="hover:bg-soft flex min-h-14 min-w-0 flex-1 basis-52 items-start gap-3 rounded-xl p-2 text-left"
+        className="group flex min-h-16 min-w-0 flex-1 basis-60 items-center gap-4 py-3 text-left"
       >
-        {kind && <kind.icon aria-hidden="true" className="text-brand-ink mt-0.5 size-6 shrink-0" />}
-        <span className="min-w-0">
-          <span className="line-clamp-2 font-semibold break-words">
-            <WithFormulas text={q.stem} />
+        {kind && <kind.icon aria-hidden="true" className="text-brand-ink size-6 shrink-0" />}
+        <span className="grid min-w-0 flex-1 gap-x-8 gap-y-1 sm:grid-cols-[1fr_9rem] sm:items-center">
+          <span className="grid gap-0.5">
+            <span className="line-clamp-2 text-lg leading-snug font-semibold break-words group-hover:underline">
+              <WithFormulas text={q.stem} />
+            </span>
+            <span className="text-muted flex flex-wrap gap-x-4 text-[15px]">
+              <span>{kind?.name}</span>
+              <span>{q.topic}</span>
+              {q.brought && <span>{t.brought}</span>}
+            </span>
           </span>
-          <span className="text-muted block text-[15px]">
-            {kind?.name} · {q.topic} · {t.level(q.level)}
-            {q.brought && ` · ${t.brought}`}
-          </span>
-          <span
-            className={`block text-[15px] font-semibold ${q.has_changes ? 'text-warn' : q.status === 'PUBLISHED' ? 'text-ok' : 'text-muted'}`}
-          >
-            {q.has_changes ? t.changes : texts.status[q.status]}
+          <span className="flex flex-wrap gap-x-4 text-[15px] sm:grid">
+            <span>{t.level(q.level)}</span>
+            <span
+              className={
+                q.has_changes || q.status === 'DRAFT' ? 'text-warn font-semibold' : 'text-muted'
+              }
+            >
+              {q.has_changes ? t.changes : texts.status[q.status]}
+            </span>
           </span>
         </span>
       </button>
@@ -593,7 +602,8 @@ function Topics({ bank, onBank }: { bank: Bank; onBank: (bank: Bank) => void }) 
   const [removing, setRemoving] = useState<Topic | null>(null);
   const units = [...new Set(bank.topics.map((x) => x.unit))];
   const names = Object.fromEntries(bank.topics.map((x) => [x.id, x.title]));
-  const icon = 'hover:bg-soft grid size-11 place-items-center rounded-full disabled:opacity-30';
+  const icon =
+    'text-muted hover:text-ink hover:bg-soft grid size-11 place-items-center rounded-full disabled:opacity-30';
   return (
     <div className="grid gap-5">
       <p className="text-muted">{texts.topics.detail}</p>
@@ -602,19 +612,25 @@ function Topics({ bank, onBank }: { bank: Bank; onBank: (bank: Bank) => void }) 
       </Button>
       {units.length === 0 && <p className="text-muted">{texts.topics.empty}</p>}
       {units.map((unit) => (
-        <section key={unit} className="grid gap-2">
-          <h2 className="text-xl font-bold break-words">{unit}</h2>
-          <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+        <section
+          key={unit}
+          className="border-line grid gap-x-10 gap-y-2 border-t pt-4 lg:grid-cols-[14rem_1fr]"
+        >
+          <h2 className="text-2xl font-bold break-words">{unit}</h2>
+          <ul className="divide-line divide-y">
             {bank.topics
               .filter((x) => x.unit === unit)
               .map((topic) => (
-                <li key={topic.id} className="flex items-center gap-2 px-5 py-3">
+                <li key={topic.id} className="flex items-center gap-2 py-2 lg:first:pt-0">
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold break-words">{topic.title}</p>
-                    <p className="text-muted text-[15px]">
-                      {t.count(topic.questions)}
-                      {topic.before.length > 0 &&
-                        ` · ${texts.topics.beforeList(topic.before.map((id) => names[id]).join(', '))}`}
+                    <p className="text-muted flex flex-wrap gap-x-4 text-[15px]">
+                      <span>{t.count(topic.questions)}</span>
+                      {topic.before.length > 0 && (
+                        <span>
+                          {texts.topics.beforeList(topic.before.map((id) => names[id]).join(', '))}
+                        </span>
+                      )}
                     </p>
                   </div>
                   {topic.can_change && (

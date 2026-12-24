@@ -44,12 +44,12 @@ export function Errors() {
           <Button className="justify-self-start" disabled={busy} onClick={drill}>
             {t.start(Math.min(list.length, SIZE))}
           </Button>
-          <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+          <ul className="divide-line border-line divide-y border-y">
             {list.map((e) => (
               <li key={e.id}>
                 <Link
                   to={`/practicar/errores/${e.id}`}
-                  className="hover:bg-soft flex min-h-16 items-center gap-4 px-5 py-4 no-underline"
+                  className="hover:bg-soft flex min-h-16 items-center gap-4 px-2 py-4 no-underline"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 font-semibold break-words">

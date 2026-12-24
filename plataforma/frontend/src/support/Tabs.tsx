@@ -1,4 +1,5 @@
 import { Button } from '../ui/Button';
+import { tabLook, tabRow } from '../ui/tab';
 import { texts } from './texts';
 
 /** Qué parte de la lista se ve. */
@@ -17,14 +18,14 @@ export function Tabs<K extends string>({
   onChange: (next: K) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+    <div role="group" aria-label={label} className={tabRow}>
       {(Object.keys(options) as K[]).map((key, i) => (
         <button
           key={key}
           type="button"
           aria-pressed={key === value}
           onClick={() => onChange(key)}
-          className="border-line aria-pressed:bg-brand aria-pressed:text-on-brand aria-pressed:border-brand not-aria-pressed:hover:bg-soft rounded-button min-h-11 border-2 px-4 font-semibold"
+          className={tabLook(key === value)}
         >
           {options[key]}
           {i === 0 && count !== undefined && count > 0 && ` (${String(count)})`}

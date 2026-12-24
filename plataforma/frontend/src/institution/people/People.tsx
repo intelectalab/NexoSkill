@@ -7,6 +7,7 @@ import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Notice } from '../../ui/Notice';
+import { tabLook, tabRow } from '../../ui/tab';
 import { type AccessKey, api, type Me, type Person, type PersonPage, type Role } from '../api';
 import { texts } from '../texts';
 import { AccessKeyDialog } from './AccessKeyDialog';
@@ -86,11 +87,12 @@ export function People({
     <section className="grid gap-6">
       <h1 className="text-4xl font-bold">{say(texts.roles[start][0])}</h1>
       {roles.length > 1 && (
-        <div role="group" aria-label={t.tabs} className="flex flex-wrap gap-2">
+        <div role="group" aria-label={t.tabs} className={tabRow}>
           {roles.map((value) => (
-            <Button
+            <button
               key={value}
-              look={value === role ? 'main' : 'plain'}
+              type="button"
+              className={tabLook(value === role)}
               aria-pressed={value === role}
               onClick={() => {
                 setRole(value);
@@ -99,7 +101,7 @@ export function People({
               }}
             >
               {say(texts.roles[value][0])}
-            </Button>
+            </button>
           ))}
         </div>
       )}
@@ -160,11 +162,11 @@ export function People({
       </p>
 
       {list !== null && list.data.length > 0 && (
-        <ul className="border-line bg-surface divide-line divide-y rounded-2xl border">
+        <ul className="divide-line border-line divide-y border-y">
           {list.data.map((person) => (
             <li
               key={person.id}
-              className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3"
+              className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-2 py-3"
             >
               <div className="min-w-0 flex-1 basis-56">
                 <h2 className="text-lg font-semibold break-words">
@@ -250,13 +252,13 @@ export function People({
 function StatusBadge({ person }: { person: Person }) {
   const [text, look] =
     person.status === 'SUSPENDED'
-      ? [t.status.SUSPENDED, 'bg-bad-soft text-bad']
+      ? [t.status.SUSPENDED, 'bg-bad-soft text-bad font-semibold']
       : person.needs_authorization
-        ? [t.needsAuthorization, 'bg-bad-soft text-bad']
+        ? [t.needsAuthorization, 'bg-bad-soft text-bad font-semibold']
         : person.children.some((c) => !c.confirmed)
-          ? [t.toConfirm, 'bg-warn-soft text-warn']
+          ? [t.toConfirm, 'bg-warn-soft text-warn font-semibold']
           : person.status === 'ACTIVE'
-            ? [t.status.ACTIVE, 'bg-ok-soft text-ok']
-            : [t.status.INVITED, 'bg-soft text-ink'];
-  return <span className={`rounded-full px-3 py-1 font-semibold ${look}`}>{text}</span>;
+            ? [t.status.ACTIVE, 'text-muted font-normal']
+            : [t.status.INVITED, 'bg-soft text-ink font-semibold'];
+  return <span className={`rounded-full px-3 py-1 ${look}`}>{text}</span>;
 }
