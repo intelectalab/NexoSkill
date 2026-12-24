@@ -77,7 +77,7 @@ const calendar: MenuItem = {
   about: 'Clases, entregas y evaluaciones del mes.',
 };
 
-/** Los cuatro menús de ALCANCE.md, en su orden. Una opción nueva primero busca dentro de qué pantalla va. */
+/** Los cuatro menús aprobados, en su orden. Una opción nueva primero busca dentro de qué pantalla va. */
 export const menus: Record<Role, MenuItem[]> = {
   STUDENT: [
     home('Lo que te toca hoy y tu avance.'),

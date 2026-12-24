@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -73,18 +71,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const SCOPE = '../../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/ALCANCE.md';
-const scope = existsSync(SCOPE) ? readFileSync(SCOPE, 'utf8') : null;
-
-it.skipIf(scope === null)(
-  'la página de tipos muestra los grupos y las cantidades de ALCANCE.md',
-  () => {
-    for (const group of groups) {
-      const row = new RegExp(`\\| \\*\\*${group.name}\\*\\* \\| (.+) \\|`).exec(scope ?? '')?.[1];
-      expect(Object.keys(group.kinds).length, group.name).toBe(row?.split(' · ').length);
-    }
-  },
-);
+it('la página de tipos muestra los grupos y las cantidades aprobadas', () => {
+  expect(groups.map((group) => [group.name, Object.keys(group.kinds).length])).toEqual([
+    ['Para cualquier curso', 9],
+    ['Lectura e idiomas', 5],
+    ['Juegos', 7],
+    ['Explorar y decidir', 10],
+    ['Matemática y ciencias', 12],
+    ['Cálculo e ingeniería', 12],
+    ['Salud', 3],
+  ]);
+});
 
 const picture = (id: string): Image => ({
   id,

@@ -37,7 +37,7 @@ import { timeFunction } from './wave';
 import { wordSearch } from './wordSearch';
 import { essay, numeric, shortText } from './written';
 
-/** Los grupos de ALCANCE.md, con sus 58 tipos. */
+/** Los grupos, con sus 58 tipos. */
 export const groups: { name: string; kinds: Record<string, AnyKind> }[] = [
   {
     name: 'Para cualquier curso',

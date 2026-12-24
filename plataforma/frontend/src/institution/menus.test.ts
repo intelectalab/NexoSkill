@@ -1,21 +1,23 @@
-import { existsSync, readFileSync } from 'node:fs';
-
 import { expect, it } from 'vitest';
 
 import { menus } from './menus';
 
-// La tabla «Quién entra» de ALCANCE.md manda sobre los menús. El archivo está en el repositorio,
-// fuera de esta carpeta: corre en GitHub y en tu equipo, no dentro del contenedor «web».
-const SCOPE = '../../PROTPTIPO/NexoSkill_v21.1/prototipo-simple/ALCANCE.md';
-const scope = existsSync(SCOPE) ? readFileSync(SCOPE, 'utf8') : null;
-
-it.skipIf(scope === null).each([
-  ['STUDENT', 'Alumno'],
-  ['TEACHER', 'Docente'],
-  ['COORDINATOR', 'Administrador'],
-  ['PARENT', 'Familia'],
-] as const)('el menú de %s es el de ALCANCE.md', (role, name) => {
-  const row = new RegExp(`\\| \\*\\*${name}\\*\\* \\| (.+) \\|`).exec(scope ?? '')?.[1];
-  expect(menus[role].map((item) => item.label)).toEqual(row?.split(' · '));
+// Lo aprobado para cada rol. Si un menú cambia, se cambia aquí a propósito.
+it.each([
+  [
+    'STUDENT',
+    'Inicio · Mis cursos · Mi ruta · Practicar · Retos e insignias · Simulacros · Mis notas · Calendario · Mis certificados · Comprar cursos',
+  ],
+  [
+    'TEACHER',
+    'Inicio · Mis cursos · Por calificar · Banco de preguntas · Tipos de actividad · Retos e insignias · Simulacros · Mis alumnos · Mensajes · Calendario',
+  ],
+  [
+    'COORDINATOR',
+    'Inicio · Cursos · Banco de preguntas · Retos e insignias · Simulacros · Alumnos · Docentes · Secciones · Avance y riesgo · Apariencia',
+  ],
+  ['PARENT', 'Inicio · Notas y avances · Asistencia · Horario · Tareas · Mensajes · Anuncios'],
+] as const)('el menú de %s es el aprobado', (role, approved) => {
+  expect(menus[role].map((item) => item.label)).toEqual(approved.split(' · '));
   expect(menus[role].length).toBeLessThanOrEqual(10);
 });

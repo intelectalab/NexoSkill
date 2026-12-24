@@ -1,4 +1,0 @@
-F=('math.js','ideas.js','gen.js','mas.js','mas2.js','estudio.js','tipos.js','tipos2.js','ing.js','ing2.js','ing3.js','circ.js','circ2.js','marca.js','exam.js','tarea.js','kids.js','inst.js','video.js','tourv.js','ivid.js','notas.js','campus.js','campus2.js','web.js','foto.js','landing.js','panel.js','gest.js','plant.js','jardin.js','academia.js','curso.js','portal.js','auto.js','crm.js','simu.js','kin.js','cred.js','comp.js','recur.js','rutap.js','app.js')
-r=lambda f:open(f,encoding='utf-8').read()
-h=r('head.html');j=''.join(r(f) for f in F);ml='<style>'+r('ml.css')+'</style>\n<script>/* MathLive 0.111.4, licencia MIT, (c) Arno Gourdol */'+r('ml.js')+'</script>\n'
-open('index.html','w',encoding='utf-8',newline='\n').write(h+ml+'<script>{\n'+j+'}</script>\n</body>\n</html>\n');open('test.html','w',encoding='utf-8',newline='\n').write(h+ml+'<script>\n'+j+'</script>\n</body>\n</html>\n')
