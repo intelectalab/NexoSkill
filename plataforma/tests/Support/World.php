@@ -59,6 +59,8 @@ final class World
         $this->add('course_versions', 'version_curso', ['course_id' => $this->id['curso'], 'number' => 1, 'snapshot' => '{}', 'published_by' => $this->id['docente']]);
         $this->add('course_version_files', null, ['version_id' => $this->id['version_curso'], 'course_id' => $this->id['curso'], 'item_id' => $this->id['libro'], 'file_id' => $this->id['archivo']]);
         $this->add('enrollment_progress', null, ['enrollment_id' => $this->id['matricula'], 'course_id' => $this->id['curso'], 'user_id' => $this->id['ana'], 'item_id' => $this->id['libro']]);
+        $this->add('learning_paths', 'ruta', ['name' => 'Ciencias']);
+        $this->add('learning_path_courses', null, ['path_id' => $this->id['ruta'], 'course_id' => $this->id['curso'], 'position' => 1]);
         $this->add('groups', 'grupo', ['name' => '4.º A']);
         $this->add('group_members', null, ['group_id' => $this->id['grupo'], 'user_id' => $this->id['ana']]);
         $this->add('classroom_doors', null, ['group_id' => $this->id['grupo'], 'opened_by' => $this->id['docente'], 'token_hash' => hash('sha256', Str::random()), 'token_expires_at' => now()->addMinute(), 'closes_at' => now()->addHour()]);
@@ -128,6 +130,7 @@ final class World
             $this->add('submission_answers', null, [...$user, 'submission_item_id' => $this->id["item_$student"], 'attempt_number' => 1, 'response_json' => '{}', 'is_correct' => true, 'points_obtained' => 1, 'idempotency_key' => (string) Str::uuid(), 'request_hash' => 'x', 'response_body' => '{}']);
             $this->add('game_states', null, ['submission_item_id' => $this->id["item_$student"], 'state_json' => '{}']);
             $this->add('manual_reviews', null, [...$user, 'submission_item_id' => $this->id["item_$student"], 'criteria_json' => '[]']);
+            $this->add('learner_path_choices', null, [...$user, 'path_id' => $this->id['ruta']]);
             $this->add('skill_mastery', null, [...$user, 'skill_id' => $this->id['tema'], 'level' => 1]);
             $this->add('student_path_items', null, [...$user, 'skill_id' => $this->id['tema']]);
             $this->add('error_notebook_entries', null, [...$user, 'question_id' => $this->id['pregunta'], 'last_wrong_item_id' => $this->id["item_$student"]]);

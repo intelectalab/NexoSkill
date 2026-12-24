@@ -21,6 +21,7 @@ use App\Modules\Courses\Http\CourseController;
 use App\Modules\Courses\Http\GroupController;
 use App\Modules\Courses\Http\LearnController;
 use App\Modules\Courses\Http\ParticipantController;
+use App\Modules\Courses\Http\PathController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -48,6 +49,19 @@ final class CoursesServiceProvider extends ServiceProvider
                 Route::post('{course}/items/{item}/questions/{question}', [LearnController::class, 'answer'])->whereUuid(['course', 'item', 'question']);
                 Route::post('{course}/items/{item}/questions/{question}/moves', [LearnController::class, 'move'])->whereUuid(['course', 'item', 'question']);
                 Route::post('{course}/items/{item}/questions/{question}/recording', [LearnController::class, 'record'])->whereUuid(['course', 'item', 'question'])->middleware('throttle:uploads');
+            });
+
+            Route::middleware('person:STUDENT')->prefix('learn/paths')->group(function (): void {
+                Route::get('/', [PathController::class, 'mine']);
+                Route::delete('following', [PathController::class, 'unfollow']);
+                Route::put('{path}/following', [PathController::class, 'follow'])->whereUuid('path');
+            });
+
+            Route::middleware(['person:COORDINATOR', 'may:courses.edit'])->prefix('paths')->group(function (): void {
+                Route::get('/', [PathController::class, 'index']);
+                Route::post('/', [PathController::class, 'save']);
+                Route::put('{path}', [PathController::class, 'save'])->whereUuid('path');
+                Route::delete('{path}', [PathController::class, 'destroy'])->whereUuid('path');
             });
 
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {

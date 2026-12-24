@@ -40,6 +40,8 @@ final class AuditSentences
         'course.published' => ['courses', 'publicó el curso «{course}»'],
         'course.enrolled' => ['courses', 'inscribió en «{course}» (alumnos: {students})'],
         'course.unenrolled' => ['courses', 'retiró a {student} de «{course}»'],
+        'path.saved' => ['courses', 'guardó la ruta «{name}»'],
+        'path.deleted' => ['courses', 'eliminó la ruta «{name}»'],
         'schedule.changed' => ['courses', 'cambió el horario de {person}'],
         'announcement.published' => ['courses', 'publicó el anuncio «{name}»'],
         'announcement.removed' => ['courses', 'retiró el anuncio «{name}»'],

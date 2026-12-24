@@ -29,11 +29,16 @@ export const todays = (blocks: Block[], now: Date) =>
     .filter((b) => b.weekday === weekdayOf(now))
     .sort((a, b) => minutes(a.starts) - minutes(b.starts));
 
-/** Con qué sigue: lo de la clase que está ahora o, si no, lo primero que le falta. */
-export function toFollow(courses: HomeCourse[], blocks: Block[], now: Date) {
+/** Con qué sigue: lo de la clase que está ahora; si no, el curso que le toca en su ruta o lo primero que le falta. */
+export function toFollow(
+  courses: HomeCourse[],
+  blocks: Block[],
+  now: Date,
+  inPath: string | null = null,
+) {
   const open = courses.filter((c) => c.next !== null);
   const here = blocks.find((b) => running(b, now))?.course_id;
-  return open.find((c) => c.id === here) ?? open[0] ?? null;
+  return open.find((c) => c.id === here) ?? open.find((c) => c.id === inPath) ?? open[0] ?? null;
 }
 
 /** El día del alumno en una hoja: su horario y lo que sigue. */
@@ -42,14 +47,17 @@ export function Today({
   blocks,
   now,
   sells,
+  inPath,
 }: {
   courses: HomeCourse[];
   blocks: Block[];
   now: Date;
   sells: boolean;
+  /** El curso que le toca en la ruta que sigue. */
+  inPath: string | null;
 }) {
   const template = useContext(TemplateContext);
-  const course = toFollow(courses, blocks, now);
+  const course = toFollow(courses, blocks, now, inPath);
   const none = courses.length === 0;
   const done = !none && courses.every((c) => c.progress === 100);
   return (

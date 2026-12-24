@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { Cover } from '../courses/Cover';
 import { navigate } from '../router';
 import { Tag } from '../participation/common';
+import { PathsLink } from '../courses/MyPaths';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
@@ -40,9 +41,12 @@ export function Catalog() {
           <h1 className="text-4xl font-bold">{say(t.title)}</h1>
           <p className="text-muted max-w-prose text-lg">{say(t.about)}</p>
         </div>
-        <Link to="/catalogo/compras" className={link}>
-          {t.purchases}
-        </Link>
+        <div className="flex flex-wrap gap-x-6">
+          <PathsLink />
+          <Link to="/catalogo/compras" className={link}>
+            {t.purchases}
+          </Link>
+        </div>
       </header>
       <Loaded value={shown} error={error}>
         {({ data, bundles, plans, subscription }) => (

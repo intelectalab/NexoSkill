@@ -7,11 +7,14 @@ import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
+import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
 import { type CourseSummary, courses } from './api';
 import { CourseRow } from './CourseRow';
+import { texts as pathTexts } from './pathTexts';
 import { texts } from './texts';
+import { levelOfStudents } from '../theme/level';
 
 const t = texts.list;
 
@@ -48,7 +51,17 @@ export function CourseList({ admin }: { admin: boolean }) {
 
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold">{say(admin ? t.title : t.mine)}</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-4xl font-bold">{say(admin ? t.title : t.mine)}</h1>
+        {admin && edits && levelOfStudents() !== 'KINDER' && (
+          <Link
+            to="/cursos/rutas"
+            className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
+          >
+            {pathTexts.link}
+          </Link>
+        )}
+      </div>
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1 basis-64">
           <Field

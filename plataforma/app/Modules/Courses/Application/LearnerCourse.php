@@ -51,6 +51,33 @@ final readonly class LearnerCourse implements CourseItems
     }
 
     /**
+     * Cómo va en esos cursos. Lo que terminó sigue terminado aunque ya no esté en el curso; probarlo no es terminarlo.
+     *
+     * @param  list<string>  $courseIds
+     * @return array<string, array{state: 'DONE'|'IN'|'TRIAL', progress: int}>
+     */
+    public function standing(string $studentId, array $courseIds): array
+    {
+        $standing = [];
+        $rows = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
+            ->where('e.student_id', $studentId)->whereIn('c.id', $courseIds)->get(['c.id', 'e.id as enrollment_id', 'e.status', 'e.free_sections', 'v.snapshot']);
+        foreach ($rows as $row) {
+            $progress = self::progress($this->seen($row), $this->completed($row->enrollment_id));
+            $state = match (true) {
+                $row->status === 'TRIAL' => 'TRIAL',
+                $progress === 100 => 'DONE',
+                $row->status === 'ACTIVE' => 'IN',
+                default => null,
+            };
+            if ($state !== null) {
+                $standing[(string) $row->id] = ['state' => $state, 'progress' => $progress];
+            }
+        }
+
+        return $standing;
+    }
+
+    /**
      * Lo publicado, sin lo que un niño no debe ver. Al publicar ya no se acepta; esto cubre lo publicado antes de que el curso fuera de kinder.
      *
      * @return array<string, mixed>

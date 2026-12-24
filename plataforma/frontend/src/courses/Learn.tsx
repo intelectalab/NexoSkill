@@ -21,6 +21,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { learn, type LearnCourse, type OpenItem } from './api';
 import { CourseRow } from './CourseRow';
 import { icons } from './icons';
+import { PathsLink } from './MyPaths';
 import { countOf, placeOf, resumeAt, started } from './steps';
 import { StepNav, StepsBar } from './StepNav';
 import { size, texts } from './texts';
@@ -57,7 +58,10 @@ export function MyCourses() {
   const [list, error] = useLoad((signal) => learn.list(signal), 'list');
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold">{say(t.title)}</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-4xl font-bold">{say(t.title)}</h1>
+        <PathsLink />
+      </div>
       {error && <Notice>{error}</Notice>}
       {list === null ? (
         !error && <p role="status">{texts.loading}</p>

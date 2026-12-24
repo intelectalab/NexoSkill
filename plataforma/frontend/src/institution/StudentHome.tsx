@@ -5,6 +5,8 @@ import { timetable } from '../agenda/schedule';
 import { ComingUp } from '../agenda/Soon';
 import { TodayBlocks } from '../agenda/Timetable';
 import { learn } from '../courses/api';
+import { PathLine } from '../courses/MyPaths';
+import { myPaths, stepNow } from '../courses/pathsApi';
 import { today as todayName } from '../dates';
 import { LatestAnnouncements } from '../notices/Announcements';
 import { practice } from '../practice/api';
@@ -45,6 +47,9 @@ export function StudentHome({ name, notebooks }: { name: string; notebooks: bool
   const scheduled = uses(template, 'timetable') && home.includes('today');
   const [courses, error] = useLoad((signal) => learn.list(signal), 'courses');
   const [map] = useLoad((signal) => practice.map(signal), 'map');
+  const [routes] = useLoad(myPaths.all, 'paths');
+  const mine = routes?.find((p) => p.following);
+  const inPath = (mine && stepNow(mine)?.id) ?? null;
   const [week] = useLoad(
     (signal) => (scheduled ? timetable.week(null, signal) : Promise.resolve([])),
     'week',
@@ -53,7 +58,16 @@ export function StudentHome({ name, notebooks }: { name: string; notebooks: bool
     next: (
       <Loaded value={courses} error={error}>
         {(list) => (
-          <Today courses={list} blocks={todays(week ?? [], now)} now={now} sells={sells} />
+          <div className="grid gap-4">
+            <Today
+              courses={list}
+              blocks={todays(week ?? [], now)}
+              now={now}
+              sells={sells}
+              inPath={inPath}
+            />
+            <PathLine list={routes} starting={list.length === 0} />
+          </div>
         )}
       </Loaded>
     ),

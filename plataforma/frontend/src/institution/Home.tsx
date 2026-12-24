@@ -26,6 +26,8 @@ import { FollowUp } from '../reports/FollowUp';
 import { texts as reportTexts } from '../reports/texts';
 import { ChallengeRun } from '../rewards/ChallengeRun';
 import { Manage } from '../rewards/Manage';
+import { MyPaths } from '../courses/MyPaths';
+import { Paths } from '../courses/Paths';
 import { Manage as ManageMocks } from '../mocks/Manage';
 import { MockRun } from '../mocks/MockRun';
 import { MyMocks } from '../mocks/MyMocks';
@@ -157,11 +159,13 @@ export function Home({
       return <FollowUp title={say(template, reportTexts.followUp.mine)} />;
     if (item.path === '/cursos') {
       if (me.role === 'STUDENT') {
+        if (courseId === 'rutas') return <MyPaths />;
         if (courseId && itemId)
           return <ItemView key={itemId} courseId={courseId} itemId={itemId} />;
         if (courseId) return <CourseView key={courseId} id={courseId} />;
         return <MyCourses />;
       }
+      if (courseId === 'rutas' && may('courses.edit')) return <Paths />;
       if (courseId === 'escala' && may('institution.manage')) return <ScalesPage />;
       if (courseId && itemId) return <StaffItem key={itemId} courseId={courseId} itemId={itemId} />;
       return courseId ? (
