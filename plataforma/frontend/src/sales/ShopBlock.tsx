@@ -12,7 +12,8 @@ export function ShopBlock() {
   const say = useSay();
   const [catalog] = useLoad(shop.catalog, 'catalog');
   if (catalog === null) return null;
-  const items = [...catalog.data, ...catalog.bundles].filter(
+  // Lo que está probando ya sale entre sus cursos
+  const items = [...catalog.data.filter(({ trial }) => !trial), ...catalog.bundles].filter(
     ({ enrolled, order }) => !enrolled && order === null,
   );
   if (items.length === 0) return null;

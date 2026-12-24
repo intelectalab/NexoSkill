@@ -20,6 +20,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use stdClass;
 
 /**
  * El curso como lo ve el alumno: la versión publicada, sin lo oculto, con lo que aún no se abre
@@ -34,15 +35,15 @@ final readonly class LearnerCourse implements CourseItems
     {
         $rows = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')
             ->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
-            ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->orderBy('c.title')
-            ->get(['c.id', 'e.id as enrollment_id', 'v.snapshot']);
+            ->where('e.student_id', $studentId)->whereIn('e.status', ['ACTIVE', 'TRIAL'])->orderBy('c.title')
+            ->get(['c.id', 'e.id as enrollment_id', 'e.status', 'e.free_sections', 'v.snapshot']);
 
         $holds = $rows->isEmpty() ? [] : $this->holds->of($studentId);
         $courses = $rows->map(function (object $row) use ($studentId, $holds): array {
-            $snapshot = $this->forStudent($row->snapshot);
+            $snapshot = $this->seen($row);
             $done = $this->completed($row->enrollment_id);
 
-            return [...self::world($snapshot, $this->stars($studentId, $snapshot, $done)), 'id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'level' => self::level($snapshot), 'cover' => $snapshot['course']['cover'] ?? null, 'progress' => self::progress($snapshot, $done), 'next' => self::next($snapshot, $done, $holds[$row->id] ?? null), 'on_hold' => isset($holds[$row->id])];
+            return [...self::world($snapshot, $this->stars($studentId, $snapshot, $done)), 'id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'level' => self::level($snapshot), 'cover' => $snapshot['course']['cover'] ?? null, 'progress' => self::progress($snapshot, $done), 'next' => self::next($snapshot, $done, $holds[$row->id] ?? null), 'on_hold' => isset($holds[$row->id]), 'on_trial' => $row->status === 'TRIAL'];
         })->values()->all();
 
         /** @var array<int, array<string, mixed>> */
@@ -64,6 +65,54 @@ final readonly class LearnerCourse implements CourseItems
         }
 
         return $snapshot;
+    }
+
+    /**
+     * Lo que ve según su matrícula. A quien solo lo prueba se le cierra lo que viene después de las secciones gratis.
+     *
+     * @return array<string, mixed>
+     */
+    private function seen(stdClass $enrollment): array
+    {
+        $snapshot = $this->forStudent($enrollment->snapshot);
+
+        return $enrollment->status === 'TRIAL' ? self::sample($snapshot, (int) $enrollment->free_sections) : $snapshot;
+    }
+
+    /**
+     * Las tareas, los cuestionarios y lo que se hace con el grupo no se prueban: los lleva un docente.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @return array<string, mixed>
+     */
+    private static function sample(array $snapshot, int $freeSections): array
+    {
+        $left = self::free($snapshot, $freeSections);
+        foreach ($snapshot['sections'] as $i => $section) {
+            foreach ($section['items'] as $n => $item) {
+                $type = ItemType::from($item['type']);
+                $snapshot['sections'][$i]['items'][$n]['for_sale'] = $left === 0 || ($type->isActivity() && $type !== ItemType::Video);
+            }
+            $left -= $left > 0 && self::hasContent($section) ? 1 : 0;
+        }
+
+        return $snapshot;
+    }
+
+    /**
+     * Cuántas secciones se abren gratis: nunca todas, aunque el curso se haya vuelto a publicar con menos.
+     *
+     * @param  array<string, mixed>  $snapshot
+     */
+    public static function free(array $snapshot, int $wanted): int
+    {
+        return max(0, min($wanted, count(array_filter($snapshot['sections'], self::hasContent(...))) - 1));
+    }
+
+    /** @param array<string, mixed> $section */
+    private static function hasContent(array $section): bool
+    {
+        return array_filter($section['items'], fn (array $i): bool => ! $i['hidden'] && ItemType::from($i['type'])->counts()) !== [];
     }
 
     /**
@@ -122,7 +171,7 @@ final readonly class LearnerCourse implements CourseItems
     /** @return array<string, mixed> */
     public function show(string $studentId, string $courseId): array
     {
-        [$enrollmentId, $snapshot] = $this->enrolled($studentId, $courseId);
+        [$enrollmentId, $snapshot, $onTrial] = $this->enrolled($studentId, $courseId);
         $done = $this->completed($enrollmentId);
         $titles = self::titles($snapshot);
         $stars = $this->stars($studentId, $snapshot, $done);
@@ -136,6 +185,7 @@ final readonly class LearnerCourse implements CourseItems
             'level' => self::level($snapshot),
             'progress' => self::progress($snapshot, $done),
             'on_hold' => $hold !== null,
+            'on_trial' => $onTrial,
             'sections' => array_values(array_filter(array_map(fn (array $section): array => [
                 'id' => $section['id'],
                 'title' => $section['title'],
@@ -317,16 +367,16 @@ final readonly class LearnerCourse implements CourseItems
         return [$enrollmentId, $snapshot, $item];
     }
 
-    /** @return array{string, array<string, mixed>} */
+    /** @return array{string, array<string, mixed>, bool} matrícula, foto y si solo lo está probando */
     private function enrolled(string $studentId, string $courseId): array
     {
         $row = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')
             ->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
-            ->where('e.student_id', $studentId)->where('e.course_id', $courseId)->where('e.status', 'ACTIVE')
-            ->first(['e.id', 'v.snapshot']);
+            ->where('e.student_id', $studentId)->where('e.course_id', $courseId)->whereIn('e.status', ['ACTIVE', 'TRIAL'])
+            ->first(['e.id', 'e.status', 'e.free_sections', 'v.snapshot']);
         abort_if($row === null, 404);
 
-        return [$row->id, $this->forStudent($row->snapshot)];
+        return [$row->id, $this->seen($row), $row->status === 'TRIAL'];
     }
 
     /** @return array<string, true> */
@@ -346,6 +396,9 @@ final readonly class LearnerCourse implements CourseItems
      */
     private static function lock(array $snapshot, array $item, array $done, array $titles, ?string $hold): ?array
     {
+        if ($item['for_sale'] ?? false) {
+            return ['reason' => 'TRIAL'];
+        }
         if ($hold === SeatHolds::ALL || ($hold === SeatHolds::NEW && ! isset($done[$item['id']]))) {
             return ['reason' => 'PAYMENT'];
         }

@@ -136,7 +136,9 @@ export type Lock =
   | { reason: 'OPENS' | 'CLOSED'; at: string }
   | { reason: 'AFTER'; item: string }
   /** Hay una cuota vencida. */
-  | { reason: 'PAYMENT' };
+  | { reason: 'PAYMENT' }
+  /** Solo lo está probando: se abre al comprarlo. */
+  | { reason: 'TRIAL' };
 
 export interface LearnItem {
   id: string;
@@ -153,6 +155,8 @@ export interface LearnItem {
 export interface LearnCourse extends WorldLook {
   /** Hay una cuota vencida: algo espera hasta que la pague. */
   on_hold?: boolean;
+  /** Lo está probando: solo se abre el comienzo. */
+  on_trial?: boolean;
   id: string;
   title: string;
   summary: string | null;
@@ -288,6 +292,7 @@ export const learn = {
           progress: number;
           /** Hay una cuota vencida. */
           on_hold?: boolean;
+          on_trial?: boolean;
           /** Lo primero que le falta y ya se abre. */
           next: { id: string; title: string; type: ItemType } | null;
         })[]

@@ -19,7 +19,7 @@ final readonly class SalesController
     private const array PRICE = ['required', 'numeric', 'decimal:0,2', 'between:1,99999'];
 
     private const array TEXTS = ['method.*' => 'Elige cómo pagó.', 'reference.*' => 'Admite hasta 40 letras y números.', 'reason.*' => 'Escribe el motivo, en hasta 300 letras.', 'amount.*' => 'Escribe el monto en números, por ejemplo 120.50.',
-        'price.*' => 'Escribe el precio en números, por ejemplo 120.50.', 'instructions.*' => 'Escribe a dónde se paga, en hasta 1000 letras.', 'student_id.*' => 'Elige a quien compra.', 'product_id.*' => 'Elige qué compra.', 'parts.*' => 'De 1 a 12 cuotas.', 'title.*' => 'Escribe un nombre, en hasta 120 letras.', 'summary.*' => 'Admite hasta 500 letras.', 'courses.*' => 'Elige al menos dos cursos.',
+        'price.*' => 'Escribe el precio en números, por ejemplo 120.50.', 'instructions.*' => 'Escribe a dónde se paga, en hasta 1000 letras.', 'student_id.*' => 'Elige a quien compra.', 'product_id.*' => 'Elige qué compra.', 'parts.*' => 'De 1 a 12 cuotas.', 'free.*' => 'De 0 a 3 secciones.', 'title.*' => 'Escribe un nombre, en hasta 120 letras.', 'summary.*' => 'Admite hasta 500 letras.', 'courses.*' => 'Elige al menos dos cursos.',
         'code.*' => 'De 3 a 20 letras y números, sin espacios.', 'percent.*' => 'De 1 a 90.', 'max_uses.*' => 'Escribe cuántas veces se puede usar.', 'starts_on.*' => 'Elige desde qué día.', 'ends_on.*' => 'Elige hasta qué día, después del primero.', 'overdue.*' => 'Elige qué pasa.'];
 
     private const array PARTS = ['nullable', 'integer', 'between:1,12'];
@@ -70,8 +70,8 @@ final readonly class SalesController
 
     public function price(Request $request, string $course): JsonResponse
     {
-        $request->validate(['price' => self::PRICE, 'parts' => self::PARTS, 'listed' => ['required', 'boolean']], self::TEXTS);
-        $this->offers->save($course, $request->string('price')->value(), $request->integer('parts', 1) ?: 1, $request->boolean('listed'));
+        $request->validate(['price' => self::PRICE, 'parts' => self::PARTS, 'listed' => ['required', 'boolean'], 'free' => ['nullable', 'integer', 'between:0,3']], self::TEXTS);
+        $this->offers->save($course, $request->string('price')->value(), $request->integer('parts', 1) ?: 1, $request->boolean('listed'), $request->integer('free'));
 
         return $this->offers();
     }

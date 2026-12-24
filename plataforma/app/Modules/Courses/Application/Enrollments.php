@@ -32,9 +32,9 @@ final readonly class Enrollments implements CourseSeats
             $added = 0;
 
             foreach (array_chunk(array_values(array_unique($studentIds)), 500) as $chunk) {
-                // Quien estaba y salió, vuelve; quien está, se queda como está
+                // Quien estaba y salió, vuelve; quien lo probaba, entra del todo; quien está, se queda como está
                 $added += DB::table('enrollments')->where('course_id', $courseId)->whereIn('student_id', $chunk)
-                    ->where('status', 'CANCELLED')->update(['status' => 'ACTIVE', 'enrolled_at' => now()]);
+                    ->whereIn('status', ['CANCELLED', 'TRIAL'])->update(['status' => 'ACTIVE', 'enrolled_at' => now()]);
                 $added += DB::table('enrollments')->insertOrIgnore(array_map(fn (string $id): array => [
                     'tenant_id' => $tenant, 'course_id' => $courseId, 'student_id' => $id, 'enrolled_at' => now(),
                 ], $chunk));
@@ -84,6 +84,25 @@ final readonly class Enrollments implements CourseSeats
     public function unlinkGroup(string $courseId, string $groupId): void
     {
         DB::table('course_groups')->where('course_id', $courseId)->where('group_id', $groupId)->delete();
+    }
+
+    public function letTry(string $courseId, string $studentId, int $freeSections): void
+    {
+        $trial = ['status' => 'TRIAL', 'free_sections' => $freeSections, 'enrolled_at' => now()];
+        if (DB::table('enrollments')->where('course_id', $courseId)->where('student_id', $studentId)->where('status', 'CANCELLED')->update($trial) === 0) {
+            DB::table('enrollments')->insertOrIgnore([...$trial, 'tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'student_id' => $studentId]);
+        }
+    }
+
+    public function tried(string $studentId): array
+    {
+        /** @var list<string> */
+        return DB::table('enrollments')->where('student_id', $studentId)->where('status', 'TRIAL')->pluck('course_id')->all();
+    }
+
+    public function trying(): array
+    {
+        return DB::table('enrollments')->where('status', 'TRIAL')->groupBy('course_id')->selectRaw('course_id, count(*) as people')->pluck('people', 'course_id')->map(fn (mixed $n): int => is_numeric($n) ? (int) $n : 0)->all();
     }
 
     /** Sale del curso; su avance se guarda por si vuelve. */

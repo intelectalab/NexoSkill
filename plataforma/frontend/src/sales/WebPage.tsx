@@ -106,6 +106,7 @@ export function WebPage({ institution }: { institution: Institution }) {
                           </ul>
                         </details>
                       )}
+                      {course.free > 0 && <p>{texts.catalog.free(course.free)}</p>}
                       <Price item={course} onAsk={() => ask(course, false)} />
                     </li>
                   ))}

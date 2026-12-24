@@ -76,6 +76,7 @@ export function MyCourses() {
               }
             >
               {c.on_hold && <span className="text-warn font-semibold">{t.onHoldShort}</span>}
+              {c.on_trial && <span className="font-semibold">{say(t.onTrialShort)}</span>}
             </CourseRow>
           ))}
         </ul>
@@ -120,6 +121,17 @@ export function CourseView({ id }: { id: string }) {
             </Link>
           </div>
         )}
+        {shown.on_trial && (
+          <div className="bg-soft grid justify-items-start gap-1 rounded-2xl p-5">
+            <p>{say(t.onTrial)}</p>
+            <Link
+              to="/catalogo"
+              className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
+            >
+              {say(t.buy)}
+            </Link>
+          </div>
+        )}
         {resume && (
           <Button
             className="max-w-full justify-self-start py-2 text-left break-words"
@@ -129,7 +141,7 @@ export function CourseView({ id }: { id: string }) {
           </Button>
         )}
       </header>
-      <MyAttendance courseId={id} />
+      {!shown.on_trial && <MyAttendance courseId={id} />}
       {shown.sections.map((section) => (
         <section
           key={section.id}

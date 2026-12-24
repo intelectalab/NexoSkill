@@ -26,7 +26,7 @@ final readonly class WebController
         return new JsonResponse(['data' => $this->context->elevate(function (): array {
             $settings = DB::table('sales_settings')->first(['web_intro', 'web_whatsapp']);
             $catalog = $this->offers->catalog([], [], covers: false);
-            $clean = fn (array $offer): array => array_diff_key($offer, ['enrolled' => 0, 'order' => 0]);
+            $clean = fn (array $offer): array => array_diff_key($offer, ['enrolled' => 0, 'order' => 0, 'trial' => 0]);
 
             return ['intro' => $settings?->web_intro, 'whatsapp' => $settings?->web_whatsapp, 'courses' => array_map($clean, $catalog['data']), 'bundles' => array_map($clean, $catalog['bundles'])];
         })]);

@@ -37,7 +37,7 @@ export const texts = {
     next: 'Sigue este',
     locked: (lock: Lock) => {
       if (lock.reason === 'AFTER') return `Primero termina: ${lock.item}`;
-      if (lock.reason === 'PAYMENT') return 'Este todavía no se abre';
+      if (lock.reason === 'PAYMENT' || lock.reason === 'TRIAL') return 'Este todavía no se abre';
       return lock.reason === 'OPENS' ? `Se abre el ${day(lock.at)}` : 'Este ya cerró';
     },
   },

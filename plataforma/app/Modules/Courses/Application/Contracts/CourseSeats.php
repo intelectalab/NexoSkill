@@ -15,6 +15,15 @@ interface CourseSeats
      */
     public function enroll(string $courseId, array $studentIds, string $how): int;
 
+    /** Abre solo las primeras secciones, sin contarlo como alumno. A quien ya está dentro o ya prueba no le cambia nada. */
+    public function letTry(string $courseId, string $studentId, int $freeSections): void;
+
+    /** @return list<string> los cursos que esa persona está probando */
+    public function tried(string $studentId): array;
+
+    /** @return array<string, int> cuántas personas prueban hoy cada curso */
+    public function trying(): array;
+
     /** Sale del curso; su avance se guarda por si vuelve. */
     public function remove(string $courseId, string $studentId): void;
 

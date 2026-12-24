@@ -48,6 +48,8 @@ const course = (more = {}) => ({
   summary: null,
   cover: null,
   sections: [{ title: 'Unidad 1', items: 3 }],
+  free: 0,
+  trial: false,
   price: '1250.50',
   parts: 1,
   enrolled: false,
@@ -217,7 +219,18 @@ it('registra una venta cobrada en persona, con el precio del curso', async () =>
 
 it('pone el precio de un curso y cómo se paga', async () => {
   const offers = {
-    data: [{ id: 'c1', title: 'Álgebra', price: null, parts: 1, listed: false }],
+    data: [
+      {
+        id: 'c1',
+        title: 'Álgebra',
+        price: null,
+        parts: 1,
+        listed: false,
+        free: 0,
+        sections: 3,
+        trying: 2,
+      },
+    ],
     ...rest,
   };
   routes['GET /sales/offers'] = offers;
@@ -231,9 +244,14 @@ it('pone el precio de un curso y cómo se paga', async () => {
     screen.getByLabelText('Se puede pagar en: Álgebra'),
     'Hasta 3 cuotas',
   );
+  expect(screen.getByText('2 personas lo están probando')).toBeVisible();
+  await userEvent.selectOptions(
+    screen.getByLabelText('Se puede probar gratis: Álgebra'),
+    'Las 2 primeras secciones',
+  );
   await userEvent.click(screen.getByRole('button', { name: 'Guardar: Álgebra' }));
   await waitFor(() =>
-    expect(body('PUT /sales/offers/c1')).toEqual({ price: '80', parts: 3, listed: true }),
+    expect(body('PUT /sales/offers/c1')).toEqual({ price: '80', parts: 3, listed: true, free: 2 }),
   );
   expect(body('PUT /sales/instructions')).toEqual({ instructions: 'Yape al 999' });
 });
@@ -396,6 +414,61 @@ it('el curso en espera dice por qué y lleva a pagar', async () => {
   expect(screen.getByRole('link', { name: 'Ver mis compras' })).toHaveAttribute(
     'href',
     '/catalogo/compras',
+  );
+});
+
+it('prueba gratis un curso desde el catálogo y ve qué se abre al comprarlo', async () => {
+  routes['GET /catalog'] = {
+    data: [
+      course({ free: 1 }),
+      course({ id: 'c2', title: 'Física', free: 2, trial: true }),
+      course({ id: 'c3', title: 'Química', free: 1, enrolled: true }),
+    ],
+    bundles: [],
+  };
+  routes['POST /catalog/c1/trial'] = new Response(null, { status: 204 });
+  routes['GET /learn/courses/c1'] = {
+    data: {
+      id: 'c1',
+      title: 'Álgebra',
+      summary: null,
+      level: null,
+      progress: 0,
+      on_trial: true,
+      sections: [
+        {
+          id: 's2',
+          title: 'Unidad 2',
+          items: [
+            {
+              id: 'i2',
+              type: 'LINK',
+              title: 'Dos',
+              required: true,
+              completion: 'VIEW',
+              done: false,
+              lock: { reason: 'TRIAL' },
+              text: null,
+            },
+          ],
+        },
+      ],
+    },
+  };
+  open('STUDENT', '/catalogo');
+  expect(await screen.findByText('La primera sección es gratis')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Seguir probando: Física' })).toHaveAttribute(
+    'href',
+    '/cursos/c2',
+  );
+  expect(screen.getAllByRole('button', { name: /^Probar gratis/ })).toHaveLength(1);
+  await userEvent.click(screen.getByRole('button', { name: 'Probar gratis: Álgebra' }));
+  expect(await screen.findByText(/Estás probando este curso gratis/)).toBeVisible();
+  expect(location.pathname).toBe('/cursos/c1');
+  expect(screen.getByText('Se abre al comprar el curso')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Comprar el curso' })).toHaveAttribute(
+    'href',
+    '/catalogo',
   );
 });
 

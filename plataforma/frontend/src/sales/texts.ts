@@ -185,6 +185,14 @@ export const texts = {
   price: 'Precio, en soles',
   priceOf: (course: string) => `Precio de «${course}», en soles`,
   offered: 'Se ofrece en el catálogo',
+  free: 'Se puede probar gratis',
+  freeOption: (n: number) =>
+    n === 0 ? 'No' : n === 1 ? 'La primera sección' : `Las ${String(n)} primeras secciones`,
+  freeHint:
+    'En la parte gratis se abren las lecturas, los videos y las actividades. Las tareas, los cuestionarios y los foros se abren al comprar.',
+  freeNeeds: 'Para dejar probar gratis este curso, necesita dos secciones con contenido.',
+  trying: (n: number) =>
+    n === 1 ? '1 persona lo está probando' : `${String(n)} personas lo están probando`,
   shopBlock: {
     title: 'Cursos por descubrir',
     see: 'Ver los cursos en venta',
@@ -198,6 +206,10 @@ export const texts = {
     inside: 'Ya estás en este curso',
     enter: 'Entrar',
     buy: 'Comprar',
+    tryOut: 'Probar gratis',
+    keepTrying: 'Seguir probando',
+    free: (n: number) =>
+      n === 1 ? 'La primera sección es gratis' : `Las ${String(n)} primeras secciones son gratis`,
     pay: 'Ver cómo pagar',
     review: 'Estamos confirmando tu pago',
     content: 'Qué trae',

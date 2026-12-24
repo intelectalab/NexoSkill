@@ -51,6 +51,7 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::post('catalog/quote', [CatalogController::class, 'quote'])->middleware('throttle:purchases');
                 Route::post('catalog/bundles/{bundle}', [CatalogController::class, 'buyBundle'])->whereUuid('bundle')->middleware('throttle:purchases');
                 Route::post('catalog/{course}', [CatalogController::class, 'buy'])->whereUuid('course')->middleware('throttle:purchases');
+                Route::post('catalog/{course}/trial', [CatalogController::class, 'tryOut'])->whereUuid('course')->middleware('throttle:purchases');
                 Route::get('purchases', [CatalogController::class, 'purchases']);
                 Route::post('purchases/{order}/payment', [CatalogController::class, 'report'])->whereUuid('order')->middleware('throttle:purchases');
                 Route::get('purchases/{order}/online', [OnlineController::class, 'form'])->whereUuid('order');

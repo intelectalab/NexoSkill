@@ -82,6 +82,10 @@ interface ForSale {
 export interface CatalogCourse extends ForSale {
   cover: Scene | null;
   sections: { title: string; items: number }[];
+  /** Cuántas secciones se prueban sin pagar. */
+  free: number;
+  /** Ya lo está probando. */
+  trial: boolean;
 }
 export interface CatalogBundle extends ForSale {
   courses: string[];
@@ -90,7 +94,7 @@ export interface Catalog {
   data: CatalogCourse[];
   bundles: CatalogBundle[];
 }
-export type WebCourse = Omit<CatalogCourse, 'enrolled' | 'order'>;
+export type WebCourse = Omit<CatalogCourse, 'enrolled' | 'order' | 'trial'>;
 export type WebBundle = Omit<CatalogBundle, 'enrolled' | 'order'>;
 /** Lo que ve quien abre la página de cursos sin cuenta. */
 export interface Web {
@@ -115,6 +119,12 @@ export interface Offer {
   price: string | null;
   parts: number;
   listed: boolean;
+  /** Cuántas secciones se prueban sin pagar. */
+  free: number;
+  /** Las que tienen algo: al menos una se compra. */
+  sections: number;
+  /** Cuántas personas lo prueban hoy. */
+  trying: number;
 }
 export interface Bundle {
   id: string;
@@ -182,6 +192,7 @@ export const shop = {
     request<Data<Order>>('POST', `/catalog/${bundle ? 'bundles/' : ''}${id}`, {
       body: how,
     }).then(data),
+  tryOut: (id: string) => request<null>('POST', `/catalog/${id}/trial`),
   mine: (signal: AbortSignal) => request<Mine>('GET', '/purchases', { signal }),
   report: (id: string, method: Method, reference: string) =>
     request<Mine>('POST', `/purchases/${id}/payment`, { body: { method, reference } }),
@@ -215,8 +226,10 @@ export const sales = {
   annul: (id: string, reason: string) =>
     request<Data<SaleOrder>>('POST', `/sales/${id}/annul`, { body: { reason } }).then(data),
   offers: (signal: AbortSignal) => request<Offers>('GET', '/sales/offers', { signal }),
-  price: (courseId: string, body: { price: string; parts: number; listed: boolean }) =>
-    request<Offers>('PUT', `/sales/offers/${courseId}`, { body }),
+  price: (
+    courseId: string,
+    body: { price: string; parts: number; listed: boolean; free: number },
+  ) => request<Offers>('PUT', `/sales/offers/${courseId}`, { body }),
   web: (signal: AbortSignal) => request<Data<WebSetup>>('GET', '/sales/web', { signal }).then(data),
   openWeb: (body: { open: boolean; intro: string; whatsapp: string }) =>
     request<Data<WebSetup>>('PUT', '/sales/web', { body }).then(data),

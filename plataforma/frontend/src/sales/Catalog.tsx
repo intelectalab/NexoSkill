@@ -1,12 +1,15 @@
 import { type ReactNode, useState } from 'react';
 
 import { Cover } from '../courses/Cover';
+import { navigate } from '../router';
 import { Tag } from '../participation/common';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
+import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
+import { useSubmit } from '../ui/useSubmit';
 import { type CatalogBundle, type CatalogCourse, eachPart, money, shop } from './api';
 import { Buy, type Buying } from './Buy';
 import { texts } from './texts';
@@ -74,6 +77,7 @@ export function Catalog() {
                         </ul>
                       </details>
                     )}
+                    <Trial course={course} />
                     <Offer item={course} bundle={false} onBuy={setBuying} />
                   </li>
                 ))}
@@ -93,6 +97,38 @@ function Group({ title, children }: { title: string | null; children: ReactNode 
       {title && <h2 className="text-2xl font-bold">{title}</h2>}
       <ul className="grid gap-4 sm:grid-cols-2">{children}</ul>
     </section>
+  );
+}
+
+/** Conocerlo antes de comprarlo. Quien ya está dentro no tiene nada que probar. */
+function Trial({ course }: { course: CatalogCourse }) {
+  const path = `/cursos/${course.id}`;
+  const start = useSubmit(async () => {
+    await shop.tryOut(course.id);
+    navigate(path);
+  });
+  if (course.enrolled || (course.free === 0 && !course.trial)) return null;
+  return (
+    <div className="grid gap-2">
+      {start.message && <Notice>{start.message}</Notice>}
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <span className="min-w-0 flex-1 basis-32">{course.free > 0 && t.free(course.free)}</span>
+        {course.trial ? (
+          <Link to={path} className={link} aria-label={`${t.keepTrying}: ${course.title}`}>
+            {t.keepTrying}
+          </Link>
+        ) : (
+          <Button
+            look="plain"
+            disabled={start.busy}
+            aria-label={`${t.tryOut}: ${course.title}`}
+            onClick={start.run}
+          >
+            {t.tryOut}
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }
 

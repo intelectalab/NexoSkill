@@ -29,6 +29,7 @@ export function Prices() {
           <section className="grid gap-3">
             <h2 className="text-2xl font-bold">{say(t.coursePrices)}</h2>
             <p className="text-muted">{say(t.coursePricesHint)}</p>
+            <p className="text-muted">{t.freeHint}</p>
             {data.length === 0 ? (
               <p className="text-lg">{say(t.noCourses)}</p>
             ) : (
@@ -142,10 +143,11 @@ function WhenLate({ overdue, mayPause }: { overdue: Overdue; mayPause: boolean }
 function Price({ offer }: { offer: Offer }) {
   const [price, setPrice] = useState(offer.price ?? '');
   const [parts, setParts] = useState(offer.parts);
+  const [free, setFree] = useState(Math.min(offer.free, Math.max(0, offer.sections - 1)));
   const [listed, setListed] = useState(offer.price === null || offer.listed);
   const [saved, setSaved] = useState(false);
   const form = useSubmit(async () => {
-    await sales.price(offer.id, { price, parts, listed });
+    await sales.price(offer.id, { price, parts, listed, free });
     setSaved(true);
   });
   return (
@@ -188,6 +190,26 @@ function Price({ offer }: { offer: Offer }) {
           {t.offered}
         </Check>
       </div>
+      {offer.sections > 1 ? (
+        <div className="justify-self-start">
+          <Select
+            label={t.free}
+            aria-label={`${t.free}: ${offer.title}`}
+            options={Object.fromEntries(
+              Array.from({ length: Math.min(4, offer.sections) }, (_, n) => [n, t.freeOption(n)]),
+            )}
+            value={free}
+            error={form.fields.free}
+            onChange={(e) => {
+              setFree(Number(e.target.value));
+              setSaved(false);
+            }}
+          />
+        </div>
+      ) : (
+        <p className="text-muted">{t.freeNeeds}</p>
+      )}
+      {offer.trying > 0 && <p>{t.trying(offer.trying)}</p>}
       <div className="flex flex-wrap items-center gap-4">
         <Button
           type="submit"
