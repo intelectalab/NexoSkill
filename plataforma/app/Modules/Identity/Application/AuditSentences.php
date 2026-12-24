@@ -63,6 +63,8 @@ final class AuditSentences
         'sale.price_changed' => ['sales', 'puso el curso «{name}» a S/ {price}'],
         'sale.trial_started' => ['sales', 'empezó a probar gratis el curso «{name}»'],
         'sale.bundle_saved' => ['sales', 'guardó el paquete «{name}» a S/ {price}'],
+        'sale.plan_saved' => ['sales', 'guardó el plan por mes «{name}» a S/ {price}'],
+        'sale.plan_cancelled' => ['sales', 'dejó de renovar el plan «{name}» de {student}'],
         'sale.coupon_saved' => ['sales', 'guardó el cupón {name}, de {percent} %'],
         'sale.overdue_changed' => ['sales', 'cambió qué pasa cuando vence una cuota'],
         'sale.web_opened' => ['sales', 'publicó la página de cursos y precios'],

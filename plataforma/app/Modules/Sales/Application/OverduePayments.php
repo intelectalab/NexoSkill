@@ -31,8 +31,9 @@ final readonly class OverduePayments implements SeatHolds
             $late = DB::table('sales_orders')->where('student_id', $studentId)->where('status', 'PENDING')->where('due_on', '<', $this->calendar->today(-self::GRACE))->select('plan_id');
             // Solo los cursos a los que entró con esa compra
             $courses = DB::table('sales_orders as o')->join('sales_order_items as i', 'i.order_id', '=', 'o.id')->where('o.student_id', $studentId)->whereIn('o.plan_id', $late)->where('i.enrolled', true)->whereNotNull('i.course_id')
-                // Lo que ahora paga su empresa no espera por su deuda
+                // Lo que ahora paga su empresa, o su plan por mes, no espera por su deuda
                 ->whereNotExists(fn (Builder $q) => $q->from('sales_company_seats as s')->join('sales_company_deals as d', 'd.id', '=', 's.deal_id')->where('d.status', '<>', 'ANNULLED')->where('s.student_id', $studentId)->whereColumn('s.course_id', 'i.course_id'))
+                ->whereNotExists(fn (Builder $q) => $q->from('sales_subscription_courses as c')->join('sales_subscriptions as s', 's.id', '=', 'c.subscription_id')->where('s.status', 'ACTIVE')->where('s.student_id', $studentId)->whereNull('c.replaced_on')->whereColumn('c.course_id', 'i.course_id'))
                 ->pluck('i.course_id');
 
             /** @var list<string> $ids */

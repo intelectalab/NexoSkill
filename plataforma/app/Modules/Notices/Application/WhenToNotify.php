@@ -21,6 +21,7 @@ use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use App\Modules\Sales\Domain\Events\InstallmentDue;
 use App\Modules\Sales\Domain\Events\LeadArrived;
 use App\Modules\Sales\Domain\Events\OrderMoved;
+use App\Modules\Sales\Domain\Events\PlanEnded;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
 use App\Modules\Support\Domain\Events\QuestionAnswered;
 use App\Modules\Support\Domain\Events\QuestionAsked;
@@ -121,8 +122,8 @@ final readonly class WhenToNotify
             return;
         }
         [$title, $body, $path] = match ($event->to) {
-            'PAID' => $event->part > 1 ? [$event->online ? "Recibimos tu pago de «{$event->title}»" : "Confirmaron tu pago de «{$event->title}»", "Es la orden {$event->number}.", '/catalogo/compras']
-                : ["Ya puedes entrar a «{$event->title}»", $event->online ? "Tu pago en línea de la orden {$event->number} se hizo bien." : "La institución confirmó tu pago de la orden {$event->number}.", '/cursos'],
+            'PAID' => $event->isPlan && $event->part === 1 ? ["Tu plan «{$event->title}» ya está activo", 'Elige tus cursos en «Mis compras».', '/catalogo/compras'] : ($event->part > 1 ? [$event->online ? "Recibimos tu pago de «{$event->title}»" : "Confirmaron tu pago de «{$event->title}»", "Es la orden {$event->number}.", '/catalogo/compras']
+                : ["Ya puedes entrar a «{$event->title}»", $event->online ? "Tu pago en línea de la orden {$event->number} se hizo bien." : "La institución confirmó tu pago de la orden {$event->number}.", '/cursos']),
             'REJECTED' => ["No encontramos tu pago de «{$event->title}»", "Motivo: {$event->reason} Revisa el número de operación y envíalo otra vez.", '/catalogo/compras'],
             default => ["Se anuló tu compra de «{$event->title}»", "Motivo: {$event->reason}", '/catalogo/compras'],
         };
@@ -140,8 +141,13 @@ final readonly class WhenToNotify
     public function installment(InstallmentDue $event): void
     {
         $day = self::date($event->dueOn);
-        $what = "la cuota {$event->part} de {$event->parts} de «{$event->title}»";
-        $this->notifier->send([$event->studentId], 'SALE', $event->late ? "Venció $what" : "Pronto vence $what", $event->late ? "Venció el $day. Si ya la pagaste, avísalo en «Mis compras»." : "Vence el $day. En «Mis compras» ves cómo pagarla.", '/catalogo/compras', "installment:{$event->orderId}:".($event->late ? 'late' : 'soon'));
+        $what = $event->parts === 1 ? "el pago de este mes de «{$event->title}»" : "la cuota {$event->part} de {$event->parts} de «{$event->title}»";
+        $this->notifier->send([$event->studentId], 'SALE', $event->late ? "Venció $what" : "Pronto vence $what", $event->late ? "Venció el $day. Si ya pagaste, avísalo en «Mis compras»." : "Vence el $day. En «Mis compras» ves cómo pagar.", '/catalogo/compras', "installment:{$event->orderId}:".($event->late ? 'late' : 'soon'));
+    }
+
+    public function planEnded(PlanEnded $event): void
+    {
+        $this->notifier->send([$event->studentId], 'SALE', "Terminó tu plan «{$event->title}»", ($event->unpaid ? 'No llegó el pago de este mes. ' : '').'Tu avance se guarda: si tomas un plan otra vez, sigues donde estabas.', '/catalogo', "plan:{$event->subscriptionId}:ended");
     }
 
     private function name(string $id): string

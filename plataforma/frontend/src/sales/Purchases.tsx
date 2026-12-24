@@ -15,6 +15,7 @@ import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
+import { MyPlan } from './MyPlan';
 import { type Method, type Mine, money, type MyOrder, nameOf, type Order, shop } from './api';
 import { methods, payPath, remote, texts } from './texts';
 
@@ -34,7 +35,7 @@ export function Purchases() {
       </Link>
       <h1 className="text-4xl font-bold">{t.title}</h1>
       <Loaded value={mine} error={error}>
-        {({ data, instructions }) =>
+        {({ data, instructions, plan }) =>
           data.length === 0 ? (
             <div className="grid justify-items-start gap-2">
               <p className="text-lg">{say(t.empty)}</p>
@@ -46,13 +47,16 @@ export function Purchases() {
               </Link>
             </div>
           ) : (
-            <ul className="grid gap-4">
-              {plansOf(data).map((orders) => (
-                <li key={orders[0].id}>
-                  <Purchase orders={orders} instructions={instructions} onChange={setMine} />
-                </li>
-              ))}
-            </ul>
+            <>
+              {plan?.status === 'ACTIVE' && <MyPlan plan={plan} onChange={setMine} />}
+              <ul className="grid gap-4">
+                {plansOf(data).map((orders) => (
+                  <li key={orders[0].id}>
+                    <Purchase orders={orders} instructions={instructions} onChange={setMine} />
+                  </li>
+                ))}
+              </ul>
+            </>
           )
         }
       </Loaded>
@@ -110,6 +114,14 @@ function Purchase({
               {status === 'PENDING' && `, ${texts.due(plainDay(order.due_on), order.late)}`}
             </p>
           )}
+          {order.subscription_id && (
+            <p>
+              {texts.monthOfPlan}
+              {status === 'PENDING' &&
+                order.due_on &&
+                `, ${texts.due(plainDay(order.due_on), order.late)}`}
+            </p>
+          )}
           {orders[0].coupon && <p>{texts.discount(orders[0].coupon, money(orders[0].discount))}</p>}
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
@@ -132,7 +144,7 @@ function Purchase({
               >
                 {t.payOnline}
               </a>
-              <p className="text-muted">{say(t.payOnlineHint)}</p>
+              {!order.subscription_id && <p className="text-muted">{say(t.payOnlineHint)}</p>}
             </div>
           )}
           <div className="bg-soft grid gap-1 rounded-xl p-4">
@@ -143,7 +155,8 @@ function Purchase({
             <Button look={order.online ? 'plain' : 'main'} onClick={() => setOpen('report')}>
               {t.report}
             </Button>
-            {!inside && (
+            {/* Un mes que ya corre no se anula suelto: se cancela el plan */}
+            {!inside && !(order.subscription_id && order.due_on) && (
               <Button look="plain" onClick={() => setOpen('cancel')}>
                 {t.cancel}
               </Button>
@@ -181,7 +194,7 @@ function Purchase({
           </ul>
         </details>
       )}
-      {inside && first && (
+      {inside && first && !order.subscription_id && (
         <Link
           to={order.bundle || first.course_id === null ? '/cursos' : `/cursos/${first.course_id}`}
           className="text-brand-ink inline-flex min-h-11 items-center justify-self-start font-semibold"

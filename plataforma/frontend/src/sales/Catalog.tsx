@@ -5,13 +5,22 @@ import { navigate } from '../router';
 import { Tag } from '../participation/common';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
+import { Confirm } from '../ui/Confirm';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type CatalogBundle, type CatalogCourse, eachPart, money, shop } from './api';
+import {
+  type CatalogBundle,
+  type CatalogCourse,
+  eachPart,
+  money,
+  type PlanOffer,
+  shop,
+} from './api';
 import { Buy, type Buying } from './Buy';
+import { PlanDetail } from './PlanDetail';
 import { texts } from './texts';
 
 const t = texts.catalog;
@@ -22,6 +31,7 @@ const box = 'border-line bg-surface grid content-start gap-3 rounded-2xl border-
 export function Catalog() {
   const say = useSay();
   const [shown, error] = useLoad(shop.catalog, 'catalog');
+  const [taking, setTaking] = useState<PlanOffer | null>(null);
   const [buying, setBuying] = useState<Buying | null>(null);
   return (
     <section className="grid gap-6">
@@ -35,9 +45,47 @@ export function Catalog() {
         </Link>
       </header>
       <Loaded value={shown} error={error}>
-        {({ data, bundles }) => (
+        {({ data, bundles, plans, subscription }) => (
           <>
-            {data.length + bundles.length === 0 && <p className="text-lg">{say(t.empty)}</p>}
+            {data.length + bundles.length + plans.length === 0 && (
+              <p className="text-lg">{say(t.empty)}</p>
+            )}
+            {plans.length > 0 && (
+              <Group title={t.plans}>
+                {plans.map((plan) => (
+                  <li key={plan.id} className={box}>
+                    <PlanDetail plan={plan} />
+                    {subscription === null ? (
+                      <Button
+                        className="justify-self-start"
+                        aria-label={`${t.subscribe}: ${plan.title}`}
+                        onClick={() => setTaking(plan)}
+                      >
+                        {t.subscribe}
+                      </Button>
+                    ) : subscription.plan_id === plan.id ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        {subscription.active && <Tag>{t.yourPlan}</Tag>}
+                        <Link to="/catalogo/compras" className={link}>
+                          {subscription.active ? t.seePlan : t.pay}
+                        </Link>
+                      </div>
+                    ) : subscription.active ? (
+                      <p className="text-muted">{t.onePlan}</p>
+                    ) : (
+                      <Button
+                        look="plain"
+                        className="justify-self-start"
+                        aria-label={`${t.subscribe}: ${plan.title}`}
+                        onClick={() => setTaking(plan)}
+                      >
+                        {t.subscribe}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </Group>
+            )}
             {bundles.length > 0 && (
               <Group title={t.bundles}>
                 {bundles.map((bundle) => (
@@ -57,7 +105,7 @@ export function Catalog() {
               </Group>
             )}
             {data.length > 0 && (
-              <Group title={bundles.length > 0 ? say(t.single) : null}>
+              <Group title={bundles.length + plans.length > 0 ? say(t.single) : null}>
                 {data.map((course) => (
                   <li key={course.id} className={box}>
                     <Cover id={course.id} title={course.title} cover={course.cover} />
@@ -87,6 +135,18 @@ export function Catalog() {
         )}
       </Loaded>
       {buying && <Buy item={buying} onClose={() => setBuying(null)} />}
+      {taking && (
+        <Confirm
+          title={t.subscribeTitle(taking.title)}
+          detail={say(t.subscribeDetail(money(taking.price)))}
+          action={t.buyYes}
+          onConfirm={async () => {
+            await shop.subscribe(taking.id);
+            navigate('/catalogo/compras');
+          }}
+          onClose={() => setTaking(null)}
+        />
+      )}
     </section>
   );
 }

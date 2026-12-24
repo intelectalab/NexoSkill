@@ -41,9 +41,17 @@ export function Pay({ id }: { id: string }) {
             paid={
               <>
                 <h2 className="text-2xl font-bold">{t.paid}</h2>
-                <p className="text-lg">{t.paidDetail}</p>
-                <Out to={form.course_id ? `/cursos/${form.course_id}` : '/cursos'}>
-                  {say(form.course_id ? t.enter : t.enterMany)}
+                <p className="text-lg">{form.plan ? t.planPaid : t.paidDetail}</p>
+                <Out
+                  to={
+                    form.plan
+                      ? '/catalogo/compras'
+                      : form.course_id
+                        ? `/cursos/${form.course_id}`
+                        : '/cursos'
+                  }
+                >
+                  {say(form.plan ? t.seePlan : form.course_id ? t.enter : t.enterMany)}
                 </Out>
               </>
             }
@@ -83,6 +91,7 @@ export function TestPay() {
                 title: t.testTitle,
                 number: 0,
                 course_id: null,
+                plan: false,
                 email: '',
                 first_name: '',
                 last_name: '',

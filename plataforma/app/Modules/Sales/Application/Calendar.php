@@ -21,6 +21,12 @@ final class Calendar
         return $this->now()->addMonthsNoOverflow($months)->toDateString();
     }
 
+    /** Tantos meses después de un día, con la misma regla. */
+    public function monthsAfter(string $day, int $months): string
+    {
+        return Carbon::parse($day)->addMonthsNoOverflow($months)->toDateString();
+    }
+
     private function now(): Carbon
     {
         $zone = DB::table('tenant_settings')->value('timezone');

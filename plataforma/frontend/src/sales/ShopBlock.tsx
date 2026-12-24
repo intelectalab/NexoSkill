@@ -13,9 +13,15 @@ export function ShopBlock() {
   const [catalog] = useLoad(shop.catalog, 'catalog');
   if (catalog === null) return null;
   // Lo que está probando ya sale entre sus cursos
-  const items = [...catalog.data.filter(({ trial }) => !trial), ...catalog.bundles].filter(
-    ({ enrolled, order }) => !enrolled && order === null,
-  );
+  const items = [
+    ...(catalog.subscription ? [] : catalog.plans).map((plan) => ({
+      ...plan,
+      cost: texts.plan.monthly(money(plan.price)),
+    })),
+    ...[...catalog.data.filter(({ trial }) => !trial), ...catalog.bundles]
+      .filter(({ enrolled, order }) => !enrolled && order === null)
+      .map((item) => ({ ...item, cost: money(item.price) })),
+  ];
   if (items.length === 0) return null;
   return (
     <section className="grid gap-3">
@@ -32,7 +38,7 @@ export function ShopBlock() {
                 <span className="text-muted line-clamp-2 break-words">{item.summary}</span>
               )}
             </span>
-            <span className="font-semibold">{money(item.price)}</span>
+            <span className="font-semibold">{item.cost}</span>
           </li>
         ))}
       </ul>

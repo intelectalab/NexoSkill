@@ -272,7 +272,7 @@ final readonly class Companies
     /** El mismo turno que las órdenes: anular una venta mira si otra cubre el curso. */
     private function lock(): void
     {
-        DB::select('select pg_advisory_xact_lock(hashtext(?))', ["sales{$this->context->tenantId()}"]);
+        $this->coverage->lock();
     }
 
     private function company(string $id): stdClass

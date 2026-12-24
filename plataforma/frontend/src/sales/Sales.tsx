@@ -19,6 +19,7 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Filter, money, nameOf, type SaleOrder, sales } from './api';
 import { Companies } from './Companies';
+import { Plans } from './Plans';
 import { Prices } from './Prices';
 import { WebSettings } from './WebSettings';
 import { Bundles, Coupons } from './Products';
@@ -30,6 +31,7 @@ const tabs = {
   orders: ['/ventas', Orders],
   prices: ['/ventas/precios', Prices],
   bundles: ['/ventas/paquetes', Bundles],
+  plans: ['/ventas/planes', Plans],
   coupons: ['/ventas/cupones', Coupons],
   companies: ['/ventas/empresas', Companies],
   leads: ['/ventas/prospectos', () => <Leads api={institutionLeads} whose="institution" />],
@@ -203,6 +205,14 @@ function Row({ order, onAsk }: { order: SaleOrder; onAsk: (action: Action) => vo
               {status === 'PENDING' && `, ${t.due(plainDay(order.due_on), order.late)}`}
             </p>
           )}
+          {order.subscription_id && (
+            <p>
+              {t.monthOfPlan}
+              {status === 'PENDING' &&
+                order.due_on &&
+                `, ${t.due(plainDay(order.due_on), order.late)}`}
+            </p>
+          )}
           <p className="text-muted">
             {t.number(order.number)} · {when(order.paid_at ?? order.at)}
           </p>
@@ -263,6 +273,7 @@ function Ask({
   const [method, setMethod] = useState('');
   const [reference, setReference] = useState('');
   const [reason, setReason] = useState('');
+  const plan = order.subscription_id !== null;
   const reported = order.status === 'REVIEW' && order.method !== null ? order.method : null;
   const form = useSubmit(async () => {
     if (action === 'confirm')
@@ -279,7 +290,7 @@ function Ask({
             money(order.total),
             t.operation(methods[reported], order.reference),
           )
-        : t.confirmAsk(order.who, money(order.total)),
+        : (plan ? t.plan : t).confirmAsk(order.who, money(order.total)),
       reported ? t.confirmYes : t.confirmPay,
     ],
     reject: [t.rejectTitle, t.rejectDetail(order.who), t.rejectYes],
@@ -288,10 +299,12 @@ function Ask({
       [
         order.parts > 1 ? t.annulPlan : '',
         order.status !== 'PAID'
-          ? t.annulOpen
-          : order.method === 'ONLINE'
-            ? t.annulOnline
-            : t.annulPaid,
+          ? (plan ? t.plan : t).annulOpen
+          : plan
+            ? t.plan.annulPaid
+            : order.method === 'ONLINE'
+              ? t.annulOnline
+              : t.annulPaid,
       ]
         .filter(Boolean)
         .join(' '),
@@ -300,7 +313,10 @@ function Ask({
   }[action] as [string, string, string];
   // Con el pago ya avisado no hay campo donde mostrar que el número está repetido
   const problem =
-    form.message ?? form.fields.order ?? (reported ? form.fields.reference : undefined);
+    form.message ??
+    form.fields.order ??
+    form.fields.plan ??
+    (reported ? form.fields.reference : undefined);
   return (
     <Dialog title={title} onClose={onClose}>
       <form onSubmit={form.onSubmit} noValidate className="grid gap-4">

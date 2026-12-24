@@ -1,4 +1,4 @@
-import type { ByHand, Filter, Method, OrderStatus, Overdue } from './api';
+import type { ByHand, Filter, Method, OrderStatus, Overdue, SubscriptionStatus } from './api';
 
 export const remote = {
   YAPE: 'Yape',
@@ -32,6 +32,76 @@ export const texts = {
   coupons: 'Cupones',
   leads: 'Prospectos',
   companies: 'Empresas',
+  plans: 'Planes por mes',
+  plan: {
+    about:
+      'Quien se suscribe paga cada mes y elige entre los cursos del plan. Puede cambiar uno por mes, y su avance siempre se guarda.',
+    how: 'La orden de cada mes sale 5 días antes de la fecha de pago. Si no pagan, se espera 3 días y el plan termina: salen de los cursos que tomaron con él.',
+    never:
+      'Los planes por mes no se usan en kinder, primaria ni colegio: ahí no se corta el acceso por una deuda.',
+    create: 'Crear un plan',
+    edit: 'Cambiar el plan',
+    editNote: 'Quien ya está suscrito conserva su precio y cuántos cursos elige.',
+    empty: 'Todavía no hay planes.',
+    monthly: (amount: string) => `${amount} al mes`,
+    name: 'Nombre',
+    price: 'Precio al mes, en soles',
+    courses: 'Entre qué cursos se elige',
+    included: 'Cuántos cursos incluye',
+    includedOption: (n: number) =>
+      n === 0
+        ? 'Todos los que marcaste'
+        : n === 1
+          ? '1 curso a la vez'
+          : `${String(n)} cursos a la vez`,
+    picks: (n: number | null, of: number) =>
+      n === null || n >= of
+        ? 'Incluye todos estos cursos'
+        : n === 1
+          ? `Incluye 1 curso, a elegir entre ${String(of)}`
+          : `Incluye ${String(n)} cursos, a elegir entre ${String(of)}`,
+    notReady: 'Le faltan cursos publicados: no se ofrece',
+    people: (n: number) =>
+      n === 0
+        ? 'Nadie suscrito'
+        : n === 1
+          ? '1 persona suscrita'
+          : `${String(n)} personas suscritas`,
+    register: 'Suscribir a alguien',
+    registerTitle: (title: string) => `Suscribir a «${title}»`,
+    registerDetail: (amount: string) =>
+      `Para quien ya te pagó el primer mes, de ${amount}. Después elige sus cursos desde su cuenta.`,
+    who: 'Quién se suscribe',
+    yes: 'Suscribir',
+    subscribers: 'Quién está suscrito',
+    filter: 'Qué suscripciones ver',
+    filters: { ACTIVE: 'Activas', ENDED: 'Terminadas' } satisfies Record<
+      SubscriptionStatus,
+      string
+    >,
+    none: {
+      ACTIVE: 'Nadie tiene un plan activo.',
+      ENDED: 'Ningún plan terminó todavía.',
+    } satisfies Record<SubscriptionStatus, string>,
+    search: 'Buscar por nombre',
+    noMatch: 'Nadie coincide con lo que buscas.',
+    chose: (courses: string) =>
+      courses === '' ? 'Todavía no eligió cursos' : `Eligió: ${courses}`,
+    renews: (day: string, late: boolean) =>
+      late ? `El pago venció el ${day}` : `Paga otra vez el ${day}`,
+    until: (day: string) => `No se renueva: termina el ${day}`,
+    ended: (day: string) => `Terminó el ${day}`,
+    late: 'Pago vencido',
+    stop: 'No renovar',
+    stopTitle: (who: string) => `¿Dejar de renovar el plan de ${who}?`,
+    stopDetail: (day: string) => `Sigue en sus cursos hasta el ${day} y no se le cobra más.`,
+    resume: 'Volver a renovar',
+    annulPaid:
+      'Se quita ese mes. Si es el que corre, el plan termina y sale de los cursos que tomó con él; su avance se guarda. Devolver el dinero lo haces tú, por fuera de la plataforma.',
+    annulOpen: 'No se le cobra ese mes y el plan no se renueva. Recibirá el motivo.',
+    confirmAsk: (who: string, amount: string) =>
+      `¿Cómo te pagó ${who} los ${amount}? Al confirmar, queda pagado un mes de su plan.`,
+  },
   company: {
     about:
       'Empresas que pagan los cursos de sus trabajadores. Los inscribes a todos con una lista y aquí ves cómo va cada uno.',
@@ -140,6 +210,7 @@ export const texts = {
   month: 'Cobrado en los últimos 30 días',
   late: 'Cuotas vencidas',
   lateCount: (n: number) => (n === 1 ? '1 persona' : `${String(n)} personas`),
+  monthOfPlan: 'Un mes de plan',
   part: (n: number, of: number) => `Cuota ${String(n)} de ${String(of)}`,
   due: (day: string, late: boolean) => (late ? `venció el ${day}` : `vence el ${day}`),
   expired: 'Vencida',
@@ -284,6 +355,14 @@ export const texts = {
   },
   catalog: {
     title: 'Comprar cursos',
+    plans: 'Planes por mes',
+    subscribe: 'Suscribirme',
+    subscribeTitle: (title: string) => `Suscribirte a «${title}»`,
+    subscribeDetail: (amount: string) =>
+      `Pagas ${amount} cada mes. Cuando se confirme el primer pago, eliges tus cursos. Puedes cancelar cuando quieras y sigues hasta el fin del mes pagado.`,
+    yourPlan: 'Es tu plan',
+    seePlan: 'Ver mi plan',
+    onePlan: 'Podrás tomarlo cuando termine el que tienes.',
     about: 'Elige un curso y crea tu orden. En «Mis compras» ves cómo pagarla.',
     purchases: 'Mis compras',
     empty: 'Por ahora no hay cursos en venta.',
@@ -354,6 +433,8 @@ export const texts = {
     asking: 'Tu banco quiere comprobar que eres tú. Sigue lo que te pide.',
     paid: 'Pago hecho',
     paidDetail: 'Ya puedes entrar.',
+    planPaid: 'Tu plan está activo.',
+    seePlan: 'Ver mi plan',
     testPaid: 'Funciona. No se cobró nada.',
     testNext: 'Ahora cambia a las llaves reales para que tus alumnos puedan pagar.',
     unknown: 'Todavía no sabemos si se cobró',
@@ -370,6 +451,39 @@ export const texts = {
   },
   mine: {
     title: 'Mis compras',
+    plan: {
+      title: (name: string) => `Tu plan: ${name}`,
+      courses: 'Los cursos de tu plan',
+      chosen: (n: number, of: number | null) =>
+        of === null
+          ? n === 1
+            ? '1 curso elegido'
+            : `${String(n)} cursos elegidos`
+          : `${String(n)} de ${String(of)} elegidos`,
+      none: 'Todavía no elegiste ninguno.',
+      choose: 'Elegir un curso',
+      chooseTitle: 'Elegir un curso de tu plan',
+      which: 'Qué curso',
+      pick: 'Elige uno',
+      noOptions: 'Ya estás en todos los cursos de este plan.',
+      change: 'Cambiar',
+      changeTitle: (course: string) => `Cambiar «${course}» por otro`,
+      changeDetail: 'Sales de ese curso y tu avance se guarda. Puedes hacer un cambio por mes.',
+      changeYes: 'Cambiar curso',
+      changed: 'Ya hiciste el cambio de este mes. Podrás hacer otro cuando se renueve.',
+      renews: (day: string, late: boolean) =>
+        late
+          ? `El pago venció el ${day}. Págalo para no perder tus cursos.`
+          : `El siguiente pago es el ${day}.`,
+      until: (day: string) => `Lo cancelaste: tienes tus cursos hasta el ${day}.`,
+      cancel: 'Cancelar mi plan',
+      cancelTitle: '¿Cancelar tu plan?',
+      cancelDetail: (day: string) =>
+        `No se te cobra más. Sigues en tus cursos hasta el ${day} y tu avance se guarda.`,
+      cancelYes: 'Sí, cancelar',
+      cancelNo: 'Volver',
+      resume: 'Seguir con mi plan',
+    },
     back: 'Comprar cursos',
     empty: 'Todavía no compraste ningún curso.',
     see: 'Ver los cursos en venta',

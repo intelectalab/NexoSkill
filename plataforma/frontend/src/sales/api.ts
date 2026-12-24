@@ -25,6 +25,8 @@ export interface Order {
   discount: string;
   /** Las cuotas de una misma compra. */
   plan_id: string | null;
+  /** Es un mes de un plan. */
+  subscription_id: string | null;
   part: number;
   parts: number;
   /** AAAA-MM-DD */
@@ -46,6 +48,8 @@ export interface PayForm {
   title: string;
   number: number;
   course_id: string | null;
+  /** Paga un mes de su plan. */
+  plan: boolean;
   email: string;
   first_name: string;
   last_name: string;
@@ -91,9 +95,21 @@ export interface CatalogCourse extends ForSale {
 export interface CatalogBundle extends ForSale {
   courses: string[];
 }
+/** Un plan por mes: se eligen «included» cursos de la lista; null, todos. */
+export interface PlanOffer {
+  id: string;
+  title: string;
+  summary: string | null;
+  price: string;
+  included: number | null;
+  courses: string[];
+}
 export interface Catalog {
   data: CatalogCourse[];
   bundles: CatalogBundle[];
+  plans: PlanOffer[];
+  /** El plan que ya tiene, o que pidió y falta pagar. */
+  subscription: { plan_id: string; active: boolean } | null;
 }
 export type WebCourse = Omit<CatalogCourse, 'enrolled' | 'order' | 'trial'>;
 export type WebBundle = Omit<CatalogBundle, 'enrolled' | 'order'>;
@@ -103,6 +119,7 @@ export interface Web {
   whatsapp: string | null;
   courses: WebCourse[];
   bundles: WebBundle[];
+  plans: PlanOffer[];
 }
 export interface WebSetup {
   open: boolean;
@@ -160,8 +177,62 @@ export interface Coupon extends Omit<CouponInput, 'percent' | 'course_id' | 'max
   expired: boolean;
 }
 export type Overdue = 'NO_CUT' | 'KEEP_DONE' | 'CLOSE_COURSE';
+interface Title {
+  id: string;
+  title: string;
+}
+export interface MyPlan {
+  title: string;
+  price: string;
+  included: number | null;
+  status: 'PENDING' | 'ACTIVE';
+  /** AAAA-MM-DD */
+  renews_on: string | null;
+  late: boolean;
+  /** No se renueva: termina el día de renews_on. */
+  cancelling: boolean;
+  may_change: boolean;
+  courses: Title[];
+  options: Title[];
+}
+export type Plan = Omit<PlanOffer, 'courses'> & {
+  listed: boolean;
+  /** Sus cursos publicados alcanzan para lo que incluye. */
+  ready: boolean;
+  courses: Title[];
+  /** Cuántos lo tienen hoy. */
+  people: number;
+};
+export interface PlanInput {
+  title: string;
+  summary: string;
+  price: string;
+  included: number | null;
+  listed: boolean;
+  courses: string[];
+}
+export interface Plans {
+  data: Plan[];
+  /** Donde nada se corta por una deuda, no hay planes por mes. */
+  offered: boolean;
+}
+export type SubscriptionStatus = 'ACTIVE' | 'ENDED';
+export interface Subscription {
+  id: string;
+  who: string;
+  title: string;
+  price: string;
+  included: number | null;
+  status: SubscriptionStatus;
+  renews_on: string | null;
+  late: boolean;
+  cancelling: boolean;
+  ended_at: string | null;
+  courses: string[];
+}
 export interface Mine {
   data: MyOrder[];
+  plan: MyPlan | null;
   instructions: string | null;
 }
 export interface Offers {
@@ -293,6 +364,22 @@ export const companies = {
     }).then(data),
 };
 
+export const plans = {
+  all: (signal: AbortSignal) => request<Plans>('GET', '/sales/plans', { signal }),
+  save: (id: string | null, body: PlanInput) =>
+    request<Plans>(id ? 'PUT' : 'POST', `/sales/plans${id ? `/${id}` : ''}`, { body }),
+  register: (id: string, body: { student_id: string; method: string; reference: string }) =>
+    request<Plans>('POST', `/sales/plans/${id}/people`, { body }),
+  people: (status: SubscriptionStatus, q: string, page: number, signal: AbortSignal) =>
+    request<{ data: Subscription[]; meta: SalesPage['meta'] }>(
+      'GET',
+      `/sales/subscriptions?${new URLSearchParams({ status, q, page: String(page) }).toString()}`,
+      { signal },
+    ),
+  cancel: (id: string) => request<null>('POST', `/sales/subscriptions/${id}/cancel`),
+  resume: (id: string) => request<null>('POST', `/sales/subscriptions/${id}/resume`),
+};
+
 export const shop = {
   web: (signal: AbortSignal) => request<Data<Web>>('GET', '/web', { signal }).then(data),
   catalog: (signal: AbortSignal) => request<Catalog>('GET', '/catalog', { signal }),
@@ -302,6 +389,11 @@ export const shop = {
     request<Data<Order>>('POST', `/catalog/${bundle ? 'bundles/' : ''}${id}`, {
       body: how,
     }).then(data),
+  subscribe: (plan: string) => request<Data<Order>>('POST', `/catalog/plans/${plan}`).then(data),
+  choose: (course_id: string, instead: string | null) =>
+    request<Mine>('POST', '/plan/courses', { body: { course_id, instead } }),
+  cancelPlan: () => request<Mine>('POST', '/plan/cancel'),
+  resumePlan: () => request<Mine>('POST', '/plan/resume'),
   tryOut: (id: string) => request<null>('POST', `/catalog/${id}/trial`),
   mine: (signal: AbortSignal) => request<Mine>('GET', '/purchases', { signal }),
   report: (id: string, method: Method, reference: string) =>

@@ -22,6 +22,7 @@ const order = (more = {}) => ({
   coupon: null,
   discount: '0.00',
   plan_id: null,
+  subscription_id: null,
   part: 1,
   parts: 1,
   due_on: null,
@@ -58,6 +59,7 @@ const course = (more = {}) => ({
   ...more,
 });
 
+const noPlans = { plans: [], subscription: null };
 const rest = { bundles: [], instructions: null, overdue: 'NO_CUT', may_pause: true };
 
 let routes: Record<string, unknown>;
@@ -119,6 +121,7 @@ it('escribe los montos en soles', () => {
 it('el alumno pide un curso y pasa a ver cómo pagarlo', async () => {
   routes['GET /catalog'] = {
     data: [course(), course({ id: 'c2', title: 'Física', enrolled: true })],
+    ...noPlans,
     bundles: [],
   };
   routes['POST /catalog/c1'] = { data: order() };
@@ -278,6 +281,7 @@ it('reparte las cuotas como el servidor', () => {
 
 it('compra un paquete en cuotas, con un cupón', async () => {
   routes['GET /catalog'] = {
+    ...noPlans,
     data: [],
     bundles: [
       {
@@ -433,6 +437,7 @@ it('prueba gratis un curso desde el catálogo y ve qué se abre al comprarlo', a
       course({ id: 'c2', title: 'Física', free: 2, trial: true }),
       course({ id: 'c3', title: 'Química', free: 1, enrolled: true }),
     ],
+    ...noPlans,
     bundles: [],
   };
   routes['POST /catalog/c1/trial'] = new Response(null, { status: 204 });
@@ -656,4 +661,159 @@ it('el avance que se descarga trae a cada trabajador', () => {
   expect(report([worker('w1', 'Nora', 100), worker('w2', 'Ciro', null)])).toContain(
     '"Rojas";"Ciro";"w2@sur.test";"Ya no está en el curso";"Todavía no entró"',
   );
+});
+
+const plan = (more = {}) => ({
+  title: 'Plan dos',
+  price: '59.90',
+  included: 2,
+  status: 'ACTIVE',
+  renews_on: '2027-02-28',
+  late: false,
+  cancelling: false,
+  may_change: true,
+  courses: [{ id: 'c1', title: 'Álgebra' }],
+  options: [{ id: 'c2', title: 'Física' }],
+  ...more,
+});
+const offered = {
+  id: 'p1',
+  title: 'Plan dos',
+  summary: null,
+  price: '59.90',
+  included: 2,
+  courses: ['Álgebra', 'Física', 'Química'],
+};
+
+it('se suscribe a un plan por mes y pasa a ver cómo pagarlo', async () => {
+  routes['GET /catalog'] = { data: [], bundles: [], plans: [offered], subscription: null };
+  routes['POST /catalog/plans/p1'] = { data: order() };
+  routes['GET /purchases'] = {
+    data: [order({ subscription_id: 's1', items: [{ course_id: null, title: 'Plan dos' }] })],
+    instructions: 'Yape al 999 888 777',
+    plan: plan({ status: 'PENDING', renews_on: null, courses: [] }),
+  };
+  open('STUDENT', '/catalogo');
+  expect(await screen.findByText('Incluye 2 cursos, a elegir entre 3')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Suscribirme: Plan dos' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent(/59\.90 cada mes/);
+  await userEvent.click(screen.getByRole('button', { name: 'Crear mi orden' }));
+  expect(await screen.findByText('Un mes de plan')).toBeVisible();
+  // Sin pagar todavía no hay cursos que elegir
+  expect(screen.queryByText('Tu plan: Plan dos')).toBeNull();
+});
+
+it('con un plan activo no ofrece tomar otro', async () => {
+  routes['GET /catalog'] = {
+    data: [],
+    bundles: [],
+    plans: [offered, { ...offered, id: 'p2', title: 'Todo' }],
+    subscription: { plan_id: 'p1', active: true },
+  };
+  open('STUDENT', '/catalogo');
+  expect(await screen.findByText('Es tu plan')).toBeVisible();
+  expect(screen.getByText(/Podrás tomarlo cuando termine/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Suscribirme/ })).toBeNull();
+});
+
+it('elige, cambia y cancela desde su plan', async () => {
+  const paid = order({ status: 'PAID', subscription_id: 's1', method: 'CASH' });
+  const mine = (more = {}) => ({ data: [paid], instructions: null, plan: plan(more) });
+  const both = [
+    { id: 'c1', title: 'Álgebra' },
+    { id: 'c2', title: 'Física' },
+  ];
+  routes['GET /purchases'] = mine();
+  routes['POST /plan/courses'] = mine({
+    courses: both,
+    options: [{ id: 'c3', title: 'Química' }],
+  });
+  open('STUDENT', '/catalogo/compras');
+  expect(await screen.findByText('1 de 2 elegidos')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Elegir un curso' }));
+  let dialog = within(screen.getByRole('dialog'));
+  await userEvent.selectOptions(dialog.getByLabelText('Qué curso'), 'c2');
+  await userEvent.click(dialog.getByRole('button', { name: 'Elegir un curso' }));
+  expect(await screen.findByText('2 de 2 elegidos')).toBeVisible();
+  expect(body('POST /plan/courses')).toEqual({ course_id: 'c2', instead: null });
+  expect(screen.queryByRole('button', { name: 'Elegir un curso' })).toBeNull();
+
+  sent = [];
+  routes['POST /plan/courses'] = mine({ courses: both, may_change: false });
+  await userEvent.click(screen.getByRole('button', { name: 'Cambiar: Álgebra' }));
+  dialog = within(screen.getByRole('dialog'));
+  await userEvent.selectOptions(dialog.getByLabelText('Qué curso'), 'c3');
+  await userEvent.click(dialog.getByRole('button', { name: 'Cambiar curso' }));
+  expect(await screen.findByText(/Ya hiciste el cambio de este mes/)).toBeVisible();
+  expect(body('POST /plan/courses')).toEqual({ course_id: 'c3', instead: 'c1' });
+  expect(screen.queryByRole('button', { name: /^Cambiar:/ })).toBeNull();
+
+  routes['POST /plan/cancel'] = mine({ cancelling: true });
+  await userEvent.click(screen.getByRole('button', { name: 'Cancelar mi plan' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, cancelar' }));
+  expect(await screen.findByText(/^Lo cancelaste: tienes tus cursos hasta el/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Seguir con mi plan' })).toBeVisible();
+});
+
+it('la institución crea un plan y deja de renovar una suscripción', async () => {
+  const saved = {
+    ...offered,
+    listed: true,
+    ready: true,
+    people: 1,
+    courses: [{ id: 'c1', title: 'Álgebra' }],
+  };
+  const person = {
+    id: 's1',
+    who: 'Luis Quispe',
+    title: 'Plan dos',
+    price: '59.90',
+    included: 1,
+    status: 'ACTIVE',
+    renews_on: '2027-02-28',
+    late: false,
+    cancelling: false,
+    ended_at: null,
+    courses: ['Álgebra'],
+  };
+  const meta = { total: 1, page: 1, pages: 1 };
+  routes['GET /sales/plans'] = { data: [], offered: true };
+  routes['POST /sales/plans'] = { data: [saved], offered: true };
+  routes['GET /sales/subscriptions'] = { data: [person], meta };
+  routes['GET /sales/offers'] = {
+    ...rest,
+    data: [{ id: 'c1', title: 'Álgebra', price: null, parts: 1, listed: false }],
+  };
+  open('COORDINATOR', '/ventas/planes');
+  await userEvent.click(await screen.findByRole('button', { name: 'Crear un plan' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.type(dialog.getByLabelText('Nombre'), 'Plan dos');
+  await userEvent.type(dialog.getByLabelText('Precio al mes, en soles'), '59.90');
+  await userEvent.click(await dialog.findByLabelText('Álgebra'));
+  await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }));
+  expect(await screen.findByText('1 persona suscrita')).toBeVisible();
+  expect(body('POST /sales/plans')).toEqual({
+    title: 'Plan dos',
+    summary: '',
+    price: '59.90',
+    included: 1,
+    listed: true,
+    courses: ['c1'],
+  });
+
+  routes['POST /sales/subscriptions/s1/cancel'] = new Response(null, { status: 204 });
+  await userEvent.click(screen.getByRole('button', { name: 'No renovar: Luis Quispe' }));
+  routes['GET /sales/subscriptions'] = { data: [{ ...person, cancelling: true }], meta };
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'No renovar' }),
+  );
+  expect(await screen.findByText(/^No se renueva: termina el/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Volver a renovar: Luis Quispe' })).toBeVisible();
+});
+
+it('donde nada se corta por una deuda explica por qué no hay planes', async () => {
+  routes['GET /sales/plans'] = { data: [], offered: false };
+  open('COORDINATOR', '/ventas/planes');
+  expect(await screen.findByText(/no se usan en kinder, primaria ni colegio/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Crear un plan' })).toBeNull();
 });

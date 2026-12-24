@@ -81,7 +81,7 @@ final readonly class OnlinePayments
         return $cents >= self::LEAST && $cents <= self::MOST;
     }
 
-    /** @return array{public_key: string, cents: int, total: string, title: string, number: int, course_id: string|null, email: string, first_name: string, last_name: string} lo que necesita el formulario de la pasarela */
+    /** @return array{public_key: string, cents: int, total: string, title: string, number: int, course_id: string|null, plan: bool, email: string, first_name: string, last_name: string} lo que necesita el formulario de la pasarela */
     public function form(string $orderId): array
     {
         $order = $this->orders->payable($orderId);
@@ -89,7 +89,7 @@ final readonly class OnlinePayments
         abort_unless($account !== null && $account->is_live && self::covers($order['total']), 404);
         $who = $this->context->elevate(fn (): array => $this->people->describe([$order['student_id']]))[$order['student_id']] ?? null;
 
-        return ['public_key' => $account->public_key, 'cents' => Money::cents($order['total']), 'total' => $order['total'], 'title' => $order['title'], 'number' => $order['number'], 'course_id' => $order['course_id'],
+        return ['public_key' => $account->public_key, 'cents' => Money::cents($order['total']), 'total' => $order['total'], 'title' => $order['title'], 'number' => $order['number'], 'course_id' => $order['course_id'], 'plan' => $order['plan'],
             'email' => $who['email'] ?? '', 'first_name' => $who['first_name'] ?? '', 'last_name' => $who['last_name'] ?? ''];
     }
 

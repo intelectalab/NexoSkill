@@ -21,6 +21,7 @@ use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use App\Modules\Sales\Domain\Events\InstallmentDue;
 use App\Modules\Sales\Domain\Events\LeadArrived;
 use App\Modules\Sales\Domain\Events\OrderMoved;
+use App\Modules\Sales\Domain\Events\PlanEnded;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
 use App\Modules\Support\Domain\Events\QuestionAnswered;
 use App\Modules\Support\Domain\Events\QuestionAsked;
@@ -56,6 +57,7 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(ComplaintFiled::class, [WhenToNotify::class, 'complaint']);
         Event::listen(InstallmentDue::class, [WhenToNotify::class, 'installment']);
         Event::listen(LeadArrived::class, [WhenToNotify::class, 'lead']);
+        Event::listen(PlanEnded::class, [WhenToNotify::class, 'planEnded']);
         Event::listen(OrderMoved::class, [WhenToNotify::class, 'sale']);
         Event::listen(MessageSent::class, [WhenToNotify::class, 'message']);
 

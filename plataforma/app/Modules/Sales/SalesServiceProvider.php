@@ -8,11 +8,13 @@ use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Sales\Application\CheckOnlinePayments;
 use App\Modules\Sales\Application\OverduePayments;
 use App\Modules\Sales\Application\RemindInstallments;
+use App\Modules\Sales\Application\RenewPlans;
 use App\Modules\Sales\Domain\OnlineGateway;
 use App\Modules\Sales\Http\CatalogController;
 use App\Modules\Sales\Http\CompanyController;
 use App\Modules\Sales\Http\LeadController;
 use App\Modules\Sales\Http\OnlineController;
+use App\Modules\Sales\Http\PlanController;
 use App\Modules\Sales\Http\SalesController;
 use App\Modules\Sales\Http\WebController;
 use App\Modules\Sales\Infrastructure\Culqi;
@@ -35,6 +37,8 @@ final class SalesServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RemindInstallments)->dailyAt('09:00')->timezone('America/Lima'));
+        // De madrugada: al terminar un plan se cierran cursos, y a esa hora casi nadie está rindiendo algo
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RenewPlans)->dailyAt('03:30')->timezone('America/Lima'));
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new CheckOnlinePayments)->everyFiveMinutes());
         // Sin cuenta: ni para llenar la lista ni para insistir con los datos de otra persona
         RateLimiter::for('leads', fn (Request $request): array => [
@@ -51,6 +55,10 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::get('catalog', [CatalogController::class, 'index']);
                 Route::post('catalog/quote', [CatalogController::class, 'quote'])->middleware('throttle:purchases');
                 Route::post('catalog/bundles/{bundle}', [CatalogController::class, 'buyBundle'])->whereUuid('bundle')->middleware('throttle:purchases');
+                Route::post('catalog/plans/{plan}', [CatalogController::class, 'subscribe'])->whereUuid('plan')->middleware('throttle:purchases');
+                Route::post('plan/courses', [CatalogController::class, 'choose'])->middleware('throttle:purchases');
+                Route::post('plan/cancel', [CatalogController::class, 'cancelPlan']);
+                Route::post('plan/resume', [CatalogController::class, 'resumePlan']);
                 Route::post('catalog/{course}', [CatalogController::class, 'buy'])->whereUuid('course')->middleware('throttle:purchases');
                 Route::post('catalog/{course}/trial', [CatalogController::class, 'tryOut'])->whereUuid('course')->middleware('throttle:purchases');
                 Route::get('purchases', [CatalogController::class, 'purchases']);
@@ -73,6 +81,13 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::put('overdue', [SalesController::class, 'onOverdue']);
                 Route::post('bundles', [SalesController::class, 'bundle']);
                 Route::put('bundles/{bundle}', [SalesController::class, 'bundle'])->whereUuid('bundle');
+                Route::get('plans', [PlanController::class, 'index']);
+                Route::post('plans', [PlanController::class, 'save']);
+                Route::put('plans/{plan}', [PlanController::class, 'save'])->whereUuid('plan');
+                Route::post('plans/{plan}/people', [PlanController::class, 'register'])->whereUuid('plan');
+                Route::get('subscriptions', [PlanController::class, 'people']);
+                Route::post('subscriptions/{subscription}/cancel', [PlanController::class, 'cancel'])->whereUuid('subscription');
+                Route::post('subscriptions/{subscription}/resume', [PlanController::class, 'resume'])->whereUuid('subscription');
                 Route::get('coupons', [SalesController::class, 'coupons']);
                 Route::post('coupons', [SalesController::class, 'coupon']);
                 Route::put('coupons/{coupon}', [SalesController::class, 'coupon'])->whereUuid('coupon');

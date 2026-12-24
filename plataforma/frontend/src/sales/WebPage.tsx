@@ -13,6 +13,7 @@ import { Loaded } from '../ui/Loaded';
 import { NameTag } from '../ui/NameTag';
 import { useLoad } from '../ui/useLoad';
 import { eachPart, money, shop, type WebBundle, type WebCourse } from './api';
+import { PlanDetail } from './PlanDetail';
 import { texts } from './texts';
 
 const t = texts.web.page;
@@ -30,7 +31,7 @@ export function WebPage({ institution }: { institution: Institution }) {
   useEffect(() => {
     document.title = `${say(t.title)} · ${institution.name}`;
   }, [say, institution.name]);
-  const ask = (item: WebCourse | WebBundle, bundle: boolean) =>
+  const ask = (item: { id: string; title: string }, bundle: boolean) =>
     setAsking({ title: t.askAbout(item.title), product: { id: item.id, bundle } });
   return (
     <main className="mx-auto grid max-w-5xl gap-8 px-4 py-8 sm:py-12">
@@ -41,7 +42,7 @@ export function WebPage({ institution }: { institution: Institution }) {
         <NameTag title={institution.name} logo={institution.logo} />
       </div>
       <Loaded value={page} error={error}>
-        {({ intro, whatsapp, courses, bundles }) => (
+        {({ intro, whatsapp, courses, bundles, plans }) => (
           <>
             <header className="grid gap-4">
               <h1 className="text-4xl font-bold text-balance">{say(t.title)}</h1>
@@ -60,7 +61,29 @@ export function WebPage({ institution }: { institution: Institution }) {
                 )}
               </div>
             </header>
-            {courses.length + bundles.length === 0 && <p className="text-lg">{say(t.empty)}</p>}
+            {courses.length + bundles.length + plans.length === 0 && (
+              <p className="text-lg">{say(t.empty)}</p>
+            )}
+            {plans.length > 0 && (
+              <section className="grid gap-3">
+                <h2 className="text-2xl font-bold">{texts.catalog.plans}</h2>
+                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {plans.map((plan) => (
+                    <li key={plan.id} className={box}>
+                      <PlanDetail plan={plan} />
+                      <Button
+                        look="plain"
+                        className="justify-self-start"
+                        aria-label={`${t.want}: ${plan.title}`}
+                        onClick={() => ask(plan, false)}
+                      >
+                        {t.want}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {bundles.length > 0 && (
               <section className="grid gap-3">
                 <h2 className="text-2xl font-bold">{texts.catalog.bundles}</h2>
@@ -84,7 +107,7 @@ export function WebPage({ institution }: { institution: Institution }) {
             )}
             {courses.length > 0 && (
               <section className="grid gap-3">
-                {bundles.length > 0 && (
+                {bundles.length + plans.length > 0 && (
                   <h2 className="text-2xl font-bold">{say(texts.catalog.single)}</h2>
                 )}
                 <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

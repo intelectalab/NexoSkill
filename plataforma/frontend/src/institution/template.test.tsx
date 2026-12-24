@@ -172,6 +172,8 @@ it('en una academia el alumno sin cursos llega al catálogo y ve solo lo que no 
                 offer('c', 'Química', { order: { id: 'o', status: 'REVIEW' } }),
               ],
               bundles: [offer('d', 'Ciencias completo', { courses: ['Física'] })],
+              plans: [],
+              subscription: null,
             }),
           ),
         )
