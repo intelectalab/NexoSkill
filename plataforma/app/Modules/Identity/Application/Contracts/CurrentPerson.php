@@ -13,4 +13,7 @@ interface CurrentPerson
     public function role(): string;
 
     public function isAdministrator(): bool;
+
+    /** Si su rol permite eso. Para lo que depende de los datos: una ruta entera se protege con «may». */
+    public function may(string $permission): bool;
 }

@@ -10,7 +10,9 @@ use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Identity\Application\Contracts\StudentIntake;
 use App\Modules\Identity\Application\Families;
+use App\Modules\Identity\Application\ImportStudents;
 use App\Modules\Identity\Application\InviteAdministrator;
 use App\Modules\Identity\Application\RequestPerson;
 use App\Modules\Identity\Http\AuditController;
@@ -43,6 +45,7 @@ final class IdentityServiceProvider extends ServiceProvider
         $this->app->bind(AuditTrail::class, AuditLog::class);
         $this->app->bind(Guardianship::class, Families::class);
         $this->app->bind(StudentDirectory::class, StudentQueries::class);
+        $this->app->bind(StudentIntake::class, ImportStudents::class);
         $this->app->bind(CurrentPerson::class, RequestPerson::class);
         $this->app->tag(AccessMail::class, OutboxHandler::TAG);
 

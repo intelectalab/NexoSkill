@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { InstitutionPage } from '../institution/InstitutionPage';
 import { PLAIN, type Template } from '../template';
 import { eachPart, money } from './api';
+import { report } from './Companies';
 
 const selling: Template = { ...PLAIN, off: [] };
 const order = (more = {}) => ({
@@ -90,7 +91,15 @@ beforeEach(() => {
   };
   vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
     const key = `${init.method ?? 'GET'} ${url.replace('/api/v1', '').split('?')[0] ?? ''}`;
-    sent.push({ key, body: typeof init.body === 'string' ? JSON.parse(init.body) : null });
+    sent.push({
+      key,
+      body:
+        typeof init.body === 'string'
+          ? JSON.parse(init.body)
+          : init.body instanceof FormData
+            ? Object.fromEntries(init.body.entries())
+            : null,
+    });
     const answer = routes[key];
     if (answer === undefined) return Promise.reject(new Error(`Sin respuesta: ${key}`));
     return Promise.resolve(
@@ -512,4 +521,139 @@ it('un prospecto pasa de etapa y queda en su historial', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
   expect(await screen.findByText('Pasó a conversación.')).toBeVisible();
   expect(body('PUT /sales/leads/l1')).toEqual({ stage: 'TALKING', next_step: '', next_on: '' });
+});
+
+const worker = (id: string, first_name: string, percent: number | null) => ({
+  id,
+  first_name,
+  last_name: 'Rojas',
+  email: `${id}@sur.test`,
+  code: null,
+  last_seen: null,
+  percent,
+});
+const deal = (more = {}) => ({
+  id: 'd1',
+  title: 'Álgebra',
+  courses: ['Álgebra'],
+  total: '900.50',
+  status: 'OPEN',
+  due_on: '2026-12-01',
+  late: true,
+  method: null,
+  reference: null,
+  reason: null,
+  at: '2026-11-01 15:00:00+00',
+  paid_at: null,
+  workers: [worker('w1', 'Nora', 100), worker('w2', 'Ciro', 40)],
+  ...more,
+});
+const company = (deals: unknown[] = [deal()]) => ({
+  id: 'e1',
+  name: 'Minera Sur',
+  tax_id: '20123456789',
+  contact: null,
+  email: null,
+  phone: null,
+  deals,
+});
+const openCompany = async (deals?: unknown[], permissions: string[] | null = null) => {
+  routes['GET /sales/companies'] = {
+    data: [{ ...company(), workers: 2, owed: '900.50', late: true }],
+    meta: { total: 1, page: 1, pages: 1 },
+  };
+  routes['GET /sales/companies/e1'] = { data: company(deals) };
+  routes['GET /sales/offers'] = {
+    ...rest,
+    data: [
+      {
+        id: 'c2',
+        title: 'Física',
+        price: null,
+        parts: 1,
+        listed: true,
+        free: 0,
+        sections: 1,
+        trying: 0,
+      },
+    ],
+  };
+  open('COORDINATOR', '/ventas/empresas', selling, permissions);
+  expect(await screen.findByText(/Debe S\/\s900\.50/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Ver: Minera Sur' }));
+};
+
+it('muestra cómo va cada trabajador y registra el pago de la empresa', async () => {
+  await openCompany();
+  expect(await screen.findByText('Terminaron 1 de 2')).toBeVisible();
+  expect(screen.getByRole('progressbar', { name: 'Ciro Rojas' })).toHaveAttribute(
+    'aria-valuenow',
+    '40',
+  );
+  routes['POST /sales/companies/e1/deals/d1/pay'] = {
+    data: company([
+      deal({
+        status: 'PAID',
+        late: false,
+        method: 'TRANSFER',
+        reference: '77',
+        paid_at: '2026-12-20 15:00:00+00',
+      }),
+    ]),
+  };
+  await userEvent.click(screen.getByRole('button', { name: 'Registrar el pago: Álgebra' }));
+  await userEvent.selectOptions(screen.getByLabelText('Cómo pagó'), 'TRANSFER');
+  await userEvent.type(screen.getByLabelText(/Número de operación/), '77');
+  await userEvent.click(screen.getByRole('button', { name: 'Registrar el pago' }));
+  expect(await screen.findByText(/por Transferencia, operación 77/)).toBeVisible();
+  expect(body('POST /sales/companies/e1/deals/d1/pay')).toEqual({
+    method: 'TRANSFER',
+    reference: '77',
+  });
+});
+
+it('inscribe con una lista y a quienes ya inscribió antes, y dice qué filas fallaron', async () => {
+  await openCompany();
+  routes['POST /sales/companies/e1/deals'] = {
+    data: company([deal({ id: 'd2', title: 'Física' }), deal()]),
+    result: {
+      enrolled: 3,
+      created: 1,
+      errors: [{ row: 4, name: 'Mal', message: 'La fecha no es válida.' }],
+      keys: [],
+    },
+  };
+  await userEvent.click(await screen.findByRole('button', { name: 'Inscribir trabajadores' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.selectOptions(await dialog.findByLabelText('Qué contrata'), 'c2');
+  await userEvent.click(dialog.getByLabelText('Elegir a todos'));
+  await userEvent.upload(
+    dialog.getByLabelText(/Lista de trabajadores/),
+    new File(['x'], 'lista.csv'),
+  );
+  await userEvent.click(dialog.getByLabelText(/La empresa me dio estos datos/));
+  await userEvent.type(dialog.getByLabelText(/Monto total/), '500');
+  await userEvent.click(dialog.getByRole('button', { name: 'Inscribir' }));
+  expect(await screen.findByText('Listo. Se inscribió a 3 trabajadores.')).toBeVisible();
+  expect(screen.getByRole('dialog')).toHaveTextContent('Fila 4 · Mal');
+  expect(body('POST /sales/companies/e1/deals')).toMatchObject({
+    product_id: 'c2',
+    bundle: '0',
+    amount: '500',
+    signed: '1',
+    'students[]': 'w2',
+  });
+});
+
+it('sin permiso para agregar personas, avisa que solo entran quienes tienen cuenta', async () => {
+  await openCompany([], ['sales.manage']);
+  await userEvent.click(await screen.findByRole('button', { name: 'Inscribir trabajadores' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('solo entran quienes ya tienen cuenta');
+  expect(screen.queryByText('Descargar plantilla')).toBeNull();
+});
+
+it('el avance que se descarga trae a cada trabajador', () => {
+  expect(report([worker('w1', 'Nora', 100), worker('w2', 'Ciro', null)])).toContain(
+    '"Rojas";"Ciro";"w2@sur.test";"Ya no está en el curso";"Todavía no entró"',
+  );
 });

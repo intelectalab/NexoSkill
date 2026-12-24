@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Application;
 
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Modules\Identity\Domain\Permission;
 use App\Modules\Identity\Domain\Person;
 use App\Modules\Identity\Domain\Role;
 
@@ -27,6 +28,11 @@ final class RequestPerson implements CurrentPerson
     public function isAdministrator(): bool
     {
         return $this->person()->role === Role::Administrator;
+    }
+
+    public function may(string $permission): bool
+    {
+        return $this->person()->may(Permission::from($permission));
     }
 
     private function person(): Person

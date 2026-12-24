@@ -31,6 +31,90 @@ export const texts = {
   bundles: 'Paquetes',
   coupons: 'Cupones',
   leads: 'Prospectos',
+  companies: 'Empresas',
+  company: {
+    about:
+      'Empresas que pagan los cursos de sus trabajadores. Los inscribes a todos con una lista y aquí ves cómo va cada uno.',
+    add: 'Agregar una empresa',
+    search: 'Buscar por nombre, contacto o RUC',
+    empty: 'Todavía no hay empresas. Agrega la primera para inscribir a sus trabajadores.',
+    noMatch: 'Ninguna empresa coincide con lo que buscas.',
+    workers: (n: number) =>
+      n === 0
+        ? 'Sin trabajadores inscritos'
+        : n === 1
+          ? '1 trabajador'
+          : `${String(n)} trabajadores`,
+    owes: (amount: string) => `Debe ${amount}`,
+    see: 'Ver',
+    back: 'Volver a Empresas',
+    edit: 'Cambiar datos',
+    editTitle: 'Datos de la empresa',
+    name: 'Nombre de la empresa',
+    taxId: 'RUC (opcional)',
+    ruc: (n: string) => `RUC ${n}`,
+    contact: 'Con quién coordinas (opcional)',
+    email: 'Correo (opcional)',
+    phone: 'Teléfono (opcional)',
+    save: 'Guardar',
+    remove: 'Eliminar empresa',
+    removeAsk: '¿Eliminar esta empresa?',
+    removeDetail: 'Todavía no contrató nada: solo se borran sus datos.',
+    enroll: 'Inscribir trabajadores',
+    none: 'Todavía no contrató ningún curso.',
+    status: { OPEN: 'Falta que pague', PAID: 'Pagado', ANNULLED: 'Anulado' },
+    late: 'Pago vencido',
+    due: (day: string, late: boolean) => (late ? `Venció el ${day}` : `Vence el ${day}`),
+    since: (day: string) => `Contratado el ${day}`,
+    paid: (day: string, how: string) => `Pagó el ${day} por ${how}`,
+    finished: (n: number, of: number) => `Terminaron ${String(n)} de ${String(of)}`,
+    percent: (n: number) => `${String(n)} %`,
+    out: 'Ya no está en el curso',
+    never: 'Todavía no entró',
+    seen: (day: string) => `Entró por última vez el ${day}`,
+    addWorkers: 'Agregar trabajadores',
+    addDetail: (title: string) =>
+      `Entran a «${title}» por el mismo monto. Si cambió lo acordado, inscríbelos aparte con su propio monto.`,
+    pay: 'Registrar el pago',
+    payTitle: 'Registrar el pago de la empresa',
+    payDetail: (amount: string) => `Confirma que ya te llegaron ${amount}.`,
+    annul: 'Anular',
+    annulTitle: (title: string) => `Anular «${title}»`,
+    annulDetail:
+      'Los trabajadores que entraron por aquí salen del curso y su avance se guarda. Quien también lo compró por su cuenta se queda. Si ya pagó, devolver el dinero lo haces tú.',
+    annulYes: 'Anular',
+    take: 'Quitar',
+    takeTitle: (who: string) => `¿Quitar a ${who}?`,
+    takeDetail:
+      'Sale del curso y su avance se guarda. El monto de la empresa no cambia. Si lo agregas otra vez, sigue donde estaba.',
+    report: 'Descargar avance',
+    reportFile: 'avance-de-trabajadores.csv',
+    reportHead: ['Apellidos', 'Nombres', 'Correo o código', 'Avance (%)', 'Última visita'],
+    product: 'Qué contrata',
+    file: 'Lista de trabajadores, en Excel o CSV',
+    fileHint:
+      'Quien ya tiene cuenta entra con ella: basta su correo o su código. A los demás se les crea: reciben su invitación por correo o, si no tienen, una clave que les entregas tú.',
+    fileOnlyKnown:
+      'Tu rol no permite agregar personas: solo entran quienes ya tienen cuenta, por su correo o su código.',
+    template: 'Descargar plantilla',
+    signed:
+      'La empresa me dio estos datos para inscribirlos. Si hay menores de edad, tengo la autorización de su apoderado.',
+    known: 'Ya inscribiste antes a:',
+    all: 'Elegir a todos',
+    amount: 'Monto total que paga la empresa, en soles',
+    when: '¿Ya pagó?',
+    notYet: 'Todavía no',
+    dueOn: 'Hasta cuándo tiene para pagar (opcional)',
+    submit: 'Inscribir',
+    working: 'Inscribiendo…',
+    enrolled: (n: number) =>
+      n === 0
+        ? 'No se inscribió a nadie nuevo.'
+        : n === 1
+          ? 'Listo. Se inscribió a 1 trabajador.'
+          : `Listo. Se inscribió a ${String(n)} trabajadores.`,
+    nobody: 'No se contrató nada: ninguna fila de la lista sirvió.',
+  },
   site: 'Página de cursos',
   web: {
     title: 'Tu página de cursos',

@@ -30,7 +30,7 @@ final readonly class Orders
     /** Minutos que se espera antes de dar por perdida la respuesta de un pago en línea. */
     public const int ONLINE_WAIT = 15;
 
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private StudentDirectory $people, private CourseDirectory $courses, private CourseSeats $seats, private AuditTrail $audit, private Offers $offers, private Coupons $coupons, private Calendar $calendar) {}
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private StudentDirectory $people, private CourseDirectory $courses, private CourseSeats $seats, private AuditTrail $audit, private Offers $offers, private Coupons $coupons, private Calendar $calendar, private Coverage $coverage) {}
 
     /** Pedir algo del catálogo. Si ya lo pidió y no lo pagó, es la misma orden, salvo que ahora la quiera de otra forma. */
     public function buy(string $id, bool $isBundle, int $parts, string $coupon): string
@@ -151,9 +151,7 @@ final readonly class Orders
             $courses = DB::table('sales_order_items')->whereIn('order_id', $this->plan($order)->select('id'))->where('enrolled', true)->whereNotNull('course_id')->distinct()->pluck('course_id');
             $this->close($order, 'REFUNDED', $reason);
             foreach ($courses as $course) {
-                // Otra compra pagada con el mismo curso lo mantiene dentro
-                $paidAgain = DB::table('sales_order_items as i')->join('sales_orders as o', 'o.id', '=', 'i.order_id')->where('o.student_id', $order->student_id)->where('o.status', 'PAID')->where('i.course_id', $course)->exists();
-                $paidAgain || $this->seats->remove((string) $course, $order->student_id);
+                $this->coverage->release((string) $course, (string) $order->student_id);
             }
             $this->audit->note('sale.annulled', 'sale', $id, ['name' => "N.º {$order->number}", 'reason' => $reason]);
             $this->tell($order, $paid ? 'REFUNDED' : 'CANCELLED', $reason);
@@ -221,7 +219,9 @@ final readonly class Orders
             // Lo que espera, de lo más antiguo a lo más nuevo; lo que vence, por su fecha
             ->when($status === 'REVIEW', fn (Builder $q) => $q->orderBy('reported_at'))->when($status === 'PENDING', fn (Builder $q) => $q->orderByRaw('due_on nulls last'))
             ->orderByDesc('number')->paginate(25);
-        $month = DB::table('sales_orders')->where('status', 'PAID')->where('paid_at', '>', now()->subDays(30))->selectRaw('coalesce(sum(total), 0)::numeric(12,2)::text as total, count(*) as count')->first();
+        // Lo que pagó cada quien y lo que pagaron las empresas
+        $paid = DB::table('sales_orders')->where('status', 'PAID')->select(['total', 'paid_at'])->unionAll(DB::table('sales_company_deals')->where('status', 'PAID')->select(['total', 'paid_at']));
+        $month = DB::query()->fromSub($paid, 'p')->where('paid_at', '>', now()->subDays(30))->selectRaw('coalesce(sum(total), 0)::numeric(12,2)::text as total, count(*) as count')->first();
 
         // Una compra en cuotas que nunca empezó a pagarse no es deuda
         $late = DB::table('sales_orders as o')->where('o.status', 'PENDING')->where('o.due_on', '<', $this->calendar->today())

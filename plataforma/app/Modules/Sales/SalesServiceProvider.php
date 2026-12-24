@@ -10,6 +10,7 @@ use App\Modules\Sales\Application\OverduePayments;
 use App\Modules\Sales\Application\RemindInstallments;
 use App\Modules\Sales\Domain\OnlineGateway;
 use App\Modules\Sales\Http\CatalogController;
+use App\Modules\Sales\Http\CompanyController;
 use App\Modules\Sales\Http\LeadController;
 use App\Modules\Sales\Http\OnlineController;
 use App\Modules\Sales\Http\SalesController;
@@ -84,6 +85,18 @@ final class SalesServiceProvider extends ServiceProvider
                     Route::put('/', [LeadController::class, 'update']);
                     Route::delete('/', [LeadController::class, 'destroy']);
                     Route::post('notes', [LeadController::class, 'note']);
+                });
+                Route::get('companies', [CompanyController::class, 'index']);
+                Route::post('companies', [CompanyController::class, 'store']);
+                Route::prefix('companies/{company}')->whereUuid(['company', 'deal', 'student'])->group(function (): void {
+                    Route::get('/', [CompanyController::class, 'show']);
+                    Route::put('/', [CompanyController::class, 'update']);
+                    Route::delete('/', [CompanyController::class, 'destroy']);
+                    Route::post('deals', [CompanyController::class, 'enroll'])->middleware('throttle:uploads');
+                    Route::post('deals/{deal}/workers', [CompanyController::class, 'add'])->middleware('throttle:uploads');
+                    Route::delete('deals/{deal}/workers/{student}', [CompanyController::class, 'remove']);
+                    Route::post('deals/{deal}/pay', [CompanyController::class, 'pay']);
+                    Route::post('deals/{deal}/annul', [CompanyController::class, 'annul']);
                 });
                 Route::prefix('{order}')->whereUuid('order')->group(function (): void {
                     Route::post('confirm', [SalesController::class, 'confirm']);

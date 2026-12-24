@@ -1,5 +1,6 @@
 import type { Scene } from '../questions/board/draft';
 import { request } from '../http';
+import type { ImportResult } from '../institution/api';
 
 export type OrderStatus = 'PENDING' | 'REVIEW' | 'PAID' | 'CANCELLED' | 'REFUNDED';
 /** Los que elige una persona. ONLINE lo pone la plataforma al cobrar. */
@@ -171,6 +172,65 @@ export interface Offers {
   may_pause: boolean;
   instructions: string | null;
 }
+export interface CompanyInput {
+  name: string;
+  tax_id: string;
+  contact: string;
+  email: string;
+  phone: string;
+}
+export type Company = { id: string; name: string } & {
+  [K in Exclude<keyof CompanyInput, 'name'>]: string | null;
+};
+export type CompanyRow = Company & {
+  workers: number;
+  /** Lo que falta que pague; null si no debe nada. */
+  owed: string | null;
+  late: boolean;
+};
+export interface Worker {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  code: string | null;
+  last_seen: string | null;
+  /** Null: ya no está en el curso. */
+  percent: number | null;
+}
+/** Lo que contrató: un curso o un paquete, por un solo monto. */
+export interface Deal {
+  id: string;
+  title: string;
+  courses: string[];
+  total: string;
+  status: 'OPEN' | 'PAID' | 'ANNULLED';
+  /** AAAA-MM-DD */
+  due_on: string | null;
+  late: boolean;
+  method: ByHand | null;
+  reference: string | null;
+  reason: string | null;
+  at: string;
+  paid_at: string | null;
+  workers: Worker[];
+}
+export type OpenCompany = Company & { deals: Deal[] };
+export type Enrolled = ImportResult & { enrolled: number };
+export interface EnrollInput {
+  product_id: string;
+  bundle: boolean;
+  amount: string;
+  due_on: string;
+  method: string;
+  reference: string;
+}
+export interface Who {
+  file: File | null;
+  signed: boolean;
+  students: string[];
+}
+
 export interface SalesPage {
   data: SaleOrder[];
   waiting: number;
@@ -182,6 +242,56 @@ export interface SalesPage {
 
 type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
+
+/** La lista va como archivo, así que todo viaja en un formulario. */
+function workersForm({ file, signed, students }: Who, more: Partial<EnrollInput> = {}): FormData {
+  const body = new FormData();
+  if (file) body.set('file', file);
+  if (signed) body.set('signed', '1');
+  students.forEach((id) => body.append('students[]', id));
+  for (const [key, value] of Object.entries(more))
+    body.set(key, typeof value === 'boolean' ? (value ? '1' : '0') : value);
+  return body;
+}
+
+export const companies = {
+  list: (q: string, page: number, signal: AbortSignal) =>
+    request<{ data: CompanyRow[]; meta: SalesPage['meta'] }>(
+      'GET',
+      `/sales/companies?${new URLSearchParams({ q, page: String(page) }).toString()}`,
+      { signal },
+    ),
+  open: (id: string, signal: AbortSignal) =>
+    request<Data<OpenCompany>>('GET', `/sales/companies/${id}`, { signal }).then(data),
+  save: (id: string | null, body: CompanyInput) =>
+    request<Data<OpenCompany>>(id ? 'PUT' : 'POST', `/sales/companies${id ? `/${id}` : ''}`, {
+      body,
+    }).then(data),
+  remove: (id: string) => request<null>('DELETE', `/sales/companies/${id}`),
+  enroll: (id: string, terms: EnrollInput, who: Who) =>
+    request<Data<OpenCompany> & { result: Enrolled }>('POST', `/sales/companies/${id}/deals`, {
+      body: workersForm(who, terms),
+    }),
+  add: (id: string, deal: string, who: Who) =>
+    request<Data<OpenCompany> & { result: Enrolled }>(
+      'POST',
+      `/sales/companies/${id}/deals/${deal}/workers`,
+      { body: workersForm(who) },
+    ),
+  take: (id: string, deal: string, student: string) =>
+    request<Data<OpenCompany>>(
+      'DELETE',
+      `/sales/companies/${id}/deals/${deal}/workers/${student}`,
+    ).then(data),
+  pay: (id: string, deal: string, body: { method: string; reference: string }) =>
+    request<Data<OpenCompany>>('POST', `/sales/companies/${id}/deals/${deal}/pay`, { body }).then(
+      data,
+    ),
+  annul: (id: string, deal: string, reason: string) =>
+    request<Data<OpenCompany>>('POST', `/sales/companies/${id}/deals/${deal}/annul`, {
+      body: { reason },
+    }).then(data),
+};
 
 export const shop = {
   web: (signal: AbortSignal) => request<Data<Web>>('GET', '/web', { signal }).then(data),

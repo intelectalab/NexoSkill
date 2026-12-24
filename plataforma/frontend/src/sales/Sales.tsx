@@ -18,6 +18,7 @@ import { tabLook, tabRow } from '../ui/tab';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Filter, money, nameOf, type SaleOrder, sales } from './api';
+import { Companies } from './Companies';
 import { Prices } from './Prices';
 import { WebSettings } from './WebSettings';
 import { Bundles, Coupons } from './Products';
@@ -30,6 +31,7 @@ const tabs = {
   prices: ['/ventas/precios', Prices],
   bundles: ['/ventas/paquetes', Bundles],
   coupons: ['/ventas/cupones', Coupons],
+  companies: ['/ventas/empresas', Companies],
   leads: ['/ventas/prospectos', () => <Leads api={institutionLeads} whose="institution" />],
   site: ['/ventas/pagina', WebSettings],
 } as const;

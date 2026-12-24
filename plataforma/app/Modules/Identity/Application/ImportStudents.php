@@ -4,21 +4,70 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Application;
 
+use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Identity\Application\Contracts\StudentIntake;
+use App\Modules\Identity\Domain\Permission;
 use App\Modules\Identity\Domain\Role;
 use App\Modules\Identity\Infrastructure\StudentSheet;
 use Illuminate\Support\Facades\DB;
 
 /** Carga una lista: las filas correctas entran juntas y de las demás se dice qué corregir. */
-final readonly class ImportStudents
+final readonly class ImportStudents implements StudentIntake
 {
-    public function __construct(private StudentSheet $sheet, private People $people) {}
+    public function __construct(private StudentSheet $sheet, private People $people, private StudentDirectory $directory, private CurrentPerson $person) {}
 
     /** @return array{created: int, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>} */
     public function __invoke(string $path, string $extension): array
     {
+        $result = $this->load($this->sheet->read($path, $extension));
+
+        return ['created' => count($result['ids']), 'errors' => $result['errors'], 'keys' => $result['keys']];
+    }
+
+    public function fromSheet(string $path, string $extension): array
+    {
+        $rows = $this->sheet->read($path, $extension);
+        $cleaned = array_map(fn (array $data): array => PersonRules::check($data, Role::Student)[0], $rows);
+        $known = $this->directory->findStudents(array_values(array_unique(array_filter([...array_column($cleaned, 'email'), ...array_column($cleaned, 'code')]))));
+        $people = $this->directory->describe(array_values(array_unique(array_filter($known))));
+        $mayCreate = $this->person->may(Permission::People->value);
+        $ids = $errors = [];
+
+        foreach ($cleaned as $number => $clean) {
+            $byEmail = $known[$clean['email'] ?? ''] ?? null;
+            $byCode = $known[$clean['code'] ?? ''] ?? null;
+            // Un código con otro correo es de otra persona: inscribirla por error le daría un curso que no es suyo
+            $isOther = $byCode !== null && $byCode !== $byEmail && ($byEmail !== null || ($clean['email'] !== null && $people[$byCode]['email'] !== null));
+
+            if ($isOther) {
+                $errors[] = self::error($number, $rows[$number], 'El código es de otra persona. Corrige el código o el correo.');
+            } elseif (($byEmail ?? $byCode) !== null) {
+                $ids[] = $byEmail ?? $byCode;
+            } elseif (! $mayCreate) {
+                $errors[] = self::error($number, $rows[$number], 'No tiene cuenta, y tu rol no permite agregar personas.');
+            } else {
+                continue;
+            }
+            unset($rows[$number]);
+        }
+
+        $new = $this->load($rows);
+        $errors = [...$errors, ...$new['errors']];
+        usort($errors, fn (array $a, array $b): int => $a['row'] <=> $b['row']);
+
+        return ['ids' => array_values(array_unique([...$ids, ...$new['ids']])), 'created' => count($new['ids']), 'errors' => $errors, 'keys' => $new['keys']];
+    }
+
+    /**
+     * @param  array<int, array<string, string>>  $rows
+     * @return array{ids: list<string>, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>}
+     */
+    private function load(array $rows): array
+    {
         $good = $errors = [];
 
-        foreach ($this->sheet->read($path, $extension) as $number => $data) {
+        foreach ($rows as $number => $data) {
             [$clean, $problems] = PersonRules::check($data, Role::Student);
 
             if ($problems === []) {
@@ -61,7 +110,7 @@ final readonly class ImportStudents
             }
         }
 
-        return ['created' => count($good), 'errors' => array_values($errors), 'keys' => $keys];
+        return ['ids' => $result['ids'], 'errors' => array_values($errors), 'keys' => $keys];
     }
 
     /**

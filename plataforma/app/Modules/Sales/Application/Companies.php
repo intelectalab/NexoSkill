@@ -1,0 +1,300 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sales\Application;
+
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Courses\Application\Contracts\CourseSeats;
+use App\Modules\Courses\Application\Contracts\CourseStanding;
+use App\Modules\Identity\Application\Contracts\AuditTrail;
+use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Identity\Application\Contracts\StudentIntake;
+use App\Shared\Files\UnreadableFile;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use stdClass;
+
+/**
+ * Las empresas que pagan los cursos de sus trabajadores. Todos entran al inscribirlos, aunque la empresa pague después:
+ * quien debe es ella, no ellos.
+ */
+final readonly class Companies
+{
+    public function __construct(private TenantContext $context, private Offers $offers, private Coverage $coverage, private Calendar $calendar, private StudentIntake $intake, private StudentDirectory $people, private CourseDirectory $courses, private CourseSeats $seats, private CourseStanding $standing, private AuditTrail $audit) {}
+
+    /** @return array{data: list<array<string, mixed>>, meta: array{total: int, page: int, pages: int}} */
+    public function page(string $search): array
+    {
+        $like = '%'.addcslashes($search, '%_\\').'%';
+        $page = DB::table('sales_companies')->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w->whereLike('name', $like)->orWhereLike('contact', $like)->orWhere('tax_id', $search)))
+            ->orderByRaw('lower(name)')->paginate(25);
+        /** @var list<string> $ids */
+        $ids = array_column($page->items(), 'id');
+        $workers = DB::table('sales_company_seats as s')->join('sales_company_deals as d', 'd.id', '=', 's.deal_id')->whereIn('d.company_id', $ids)->where('d.status', '<>', 'ANNULLED')
+            ->groupBy('d.company_id')->selectRaw('d.company_id, count(distinct s.student_id) as people')->pluck('people', 'company_id');
+        $owed = DB::table('sales_company_deals')->whereIn('company_id', $ids)->where('status', 'OPEN')
+            ->groupBy('company_id')->selectRaw('company_id, sum(total)::text as total, coalesce(bool_or(due_on < ?), false) as late', [$this->calendar->today()])->get()->keyBy('company_id');
+
+        return [
+            'data' => array_values(array_map(fn (stdClass $c): array => [...self::told($c), 'workers' => (int) ($workers[$c->id] ?? 0), 'owed' => $owed->get($c->id)?->total, 'late' => (bool) $owed->get($c->id)?->late], $page->items())),
+            'meta' => ['total' => $page->total(), 'page' => $page->currentPage(), 'pages' => $page->lastPage()],
+        ];
+    }
+
+    /** @return array<string, mixed> la empresa, con lo que contrató y cómo va cada trabajador */
+    public function find(string $id): array
+    {
+        $company = $this->company($id);
+        $deals = DB::table('sales_company_deals')->where('company_id', $id)->orderByDesc('created_at')->get();
+        $items = DB::table('sales_company_items')->whereIn('deal_id', $deals->pluck('id'))->orderBy('title')->get(['deal_id', 'title'])->groupBy('deal_id');
+        $seats = DB::table('sales_company_seats')->whereIn('deal_id', $deals->pluck('id'))->get(['deal_id', 'course_id', 'student_id']);
+        /** @var list<string> $ids */
+        $ids = $seats->pluck('student_id')->unique()->values()->all();
+        $people = $this->people->describe($ids);
+        $seen = $this->people->lastSeen($ids);
+
+        $percent = [];
+        foreach ($seats->whereIn('deal_id', $deals->where('status', '<>', 'ANNULLED')->pluck('id'))->pluck('course_id')->unique() as $course) {
+            $percent[$course] = array_column($this->standing->of((string) $course), 'percent', 'student_id');
+        }
+
+        $byDeal = $seats->groupBy('deal_id');
+        $today = $this->calendar->today();
+
+        return [...self::told($company), 'deals' => array_values($deals->map(function (stdClass $d) use ($items, $byDeal, $people, $seen, $percent, $today): array {
+            $workers = [];
+            foreach (($byDeal->get($d->id) ?? collect())->groupBy('student_id') as $student => $own) {
+                // Sin avance: ya no está en ninguno de esos cursos
+                $going = array_filter($own->map(fn (stdClass $s): ?int => $percent[$s->course_id][$student] ?? null)->all(), is_int(...));
+                $workers[] = ['id' => $student, 'first_name' => $people[$student]['first_name'] ?? '', 'last_name' => $people[$student]['last_name'] ?? '', 'email' => $people[$student]['email'] ?? null, 'code' => $people[$student]['code'] ?? null,
+                    'last_seen' => $seen[$student] ?? null, 'percent' => $going === [] ? null : intdiv(array_sum($going), count($going))];
+            }
+            usort($workers, fn (array $a, array $b): int => strcasecmp(Str::ascii("{$a['last_name']} {$a['first_name']}"), Str::ascii("{$b['last_name']} {$b['first_name']}")));
+
+            return ['id' => $d->id, 'title' => $d->title, 'courses' => array_column(($items->get($d->id) ?? collect())->all(), 'title'), 'total' => $d->total, 'status' => $d->status, 'due_on' => $d->due_on, 'late' => $d->status === 'OPEN' && $d->due_on !== null && $d->due_on < $today,
+                'method' => $d->method, 'reference' => $d->reference, 'reason' => $d->reason, 'at' => $d->created_at, 'paid_at' => $d->paid_at, 'workers' => $workers];
+        })->all())];
+    }
+
+    /** @param array{name: string, tax_id: string|null, contact: string|null, email: string|null, phone: string|null} $data */
+    public function save(?string $id, array $data): string
+    {
+        try {
+            return DB::transaction(function () use ($id, $data): string {
+                $key = $id ?? (string) Str::uuid();
+                if ($id === null) {
+                    DB::table('sales_companies')->insert([...$data, 'id' => $key, 'tenant_id' => $this->context->tenantId()]);
+                } else {
+                    abort_if(DB::table('sales_companies')->where('id', $id)->update($data) === 0, 404);
+                }
+                $this->audit->note('sale.company_saved', 'company', $key, ['name' => $data['name']]);
+
+                return $key;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            throw ValidationException::withMessages(str_contains($e->getMessage(), 'one_tax_id') ? ['tax_id' => 'Ese RUC ya es de otra empresa de tu lista.'] : ['name' => 'Ya tienes una empresa con ese nombre.']);
+        }
+    }
+
+    /** Solo la que no contrató nada: una venta no se borra. */
+    public function delete(string $id): void
+    {
+        DB::transaction(function () use ($id): void {
+            $this->lock();
+            $company = $this->company($id);
+            if (DB::table('sales_company_deals')->where('company_id', $id)->exists()) {
+                throw ValidationException::withMessages(['company' => 'Esta empresa ya contrató cursos: se queda en tu lista.']);
+            }
+            DB::table('sales_companies')->where('id', $id)->delete();
+            $this->audit->note('sale.company_deleted', 'company', $id, ['name' => $company->name]);
+        });
+    }
+
+    /**
+     * Contrata un curso o un paquete para esos trabajadores. Si ninguna fila de la lista sirve, no se contrata nada.
+     *
+     * @param  array{product: string, bundle: bool, total: string, due_on: string|null, method: string|null, reference: string|null}  $terms
+     * @param  list<string>  $studentIds  trabajadores que la empresa ya inscribió antes
+     * @param  array{path: string, extension: string}|null  $sheet
+     * @return array{enrolled: int, created: int, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>}
+     */
+    public function enroll(string $companyId, array $terms, array $studentIds, ?array $sheet): array
+    {
+        return $this->reading(function () use ($companyId, $terms, $studentIds, $sheet): array {
+            $company = $this->company($companyId);
+            $product = $this->offers->any($terms['product'], $terms['bundle']) ?? throw ValidationException::withMessages(['product_id' => 'Elige qué contrata.']);
+            $list = $this->workers($companyId, $studentIds, $sheet);
+            if ($list['ids'] === []) {
+                return ['enrolled' => 0, 'created' => 0, 'errors' => $list['errors'], 'keys' => []];
+            }
+
+            $deal = (string) Str::uuid();
+            $tenant = $this->context->tenantId();
+            $isPaid = $terms['method'] !== null;
+            DB::table('sales_company_deals')->insert(['id' => $deal, 'tenant_id' => $tenant, 'company_id' => $companyId, 'title' => $product->title, 'total' => $terms['total'], 'status' => $isPaid ? 'PAID' : 'OPEN',
+                'due_on' => $isPaid ? null : $terms['due_on'], 'method' => $terms['method'], 'reference' => $isPaid ? $terms['reference'] : null, 'paid_at' => $isPaid ? now() : null]);
+            DB::table('sales_company_items')->insert(array_map(fn (string $id, string $title): array => ['tenant_id' => $tenant, 'deal_id' => $deal, 'course_id' => $id, 'title' => $title], array_keys($product->courses), array_values($product->courses)));
+            $entered = $this->seat($deal, array_keys($product->courses), $list['ids']);
+            $this->audit->note('sale.company_enrolled', 'company', $companyId, ['company' => $company->name, 'name' => $product->title, 'count' => $entered]);
+
+            return ['enrolled' => $entered, 'created' => $list['created'], 'errors' => $list['errors'], 'keys' => $list['keys']];
+        });
+    }
+
+    /**
+     * Más trabajadores a lo ya contratado, por el mismo monto.
+     *
+     * @param  list<string>  $studentIds
+     * @param  array{path: string, extension: string}|null  $sheet
+     * @return array{enrolled: int, created: int, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>}
+     */
+    public function add(string $companyId, string $dealId, array $studentIds, ?array $sheet): array
+    {
+        return $this->reading(function () use ($companyId, $dealId, $studentIds, $sheet): array {
+            $company = $this->company($companyId);
+            $deal = $this->locked($companyId, $dealId, ['OPEN', 'PAID']);
+            /** @var list<string> $courses */
+            $courses = DB::table('sales_company_items')->where('deal_id', $dealId)->whereNotNull('course_id')->pluck('course_id')->all();
+            if ($courses === []) {
+                throw ValidationException::withMessages(['deal' => 'Los cursos que contrató ya no existen.']);
+            }
+            $list = $this->workers($companyId, $studentIds, $sheet);
+            $entered = $list['ids'] === [] ? 0 : $this->seat($dealId, $courses, $list['ids']);
+            $entered > 0 && $this->audit->note('sale.company_enrolled', 'company', $companyId, ['company' => $company->name, 'name' => $deal->title, 'count' => $entered]);
+
+            return ['enrolled' => $entered, 'created' => $list['created'], 'errors' => $list['errors'], 'keys' => $list['keys']];
+        });
+    }
+
+    public function remove(string $companyId, string $dealId, string $studentId): void
+    {
+        DB::transaction(function () use ($companyId, $dealId, $studentId): void {
+            $company = $this->company($companyId);
+            $deal = $this->locked($companyId, $dealId, ['OPEN', 'PAID']);
+            $seats = DB::table('sales_company_seats')->where('deal_id', $dealId)->where('student_id', $studentId);
+            $entered = $seats->clone()->where('enrolled', true)->pluck('course_id');
+            abort_if($seats->delete() === 0, 404);
+            foreach ($entered as $course) {
+                $this->coverage->release((string) $course, $studentId);
+            }
+            $this->audit->note('sale.company_worker_removed', 'company', $companyId, ['company' => $company->name, 'name' => $deal->title, 'student' => $studentId]);
+        });
+    }
+
+    public function pay(string $companyId, string $dealId, string $method, ?string $reference): void
+    {
+        DB::transaction(function () use ($companyId, $dealId, $method, $reference): void {
+            $company = $this->company($companyId);
+            $deal = $this->locked($companyId, $dealId, ['OPEN']);
+            DB::table('sales_company_deals')->where('id', $dealId)->update(['status' => 'PAID', 'method' => $method, 'reference' => $reference, 'paid_at' => now()]);
+            $this->audit->note('sale.company_paid', 'company', $companyId, ['company' => $company->name, 'name' => $deal->title]);
+        });
+    }
+
+    /** Salen de los cursos quienes entraron por aquí; su avance se guarda. */
+    public function annul(string $companyId, string $dealId, string $reason): void
+    {
+        DB::transaction(function () use ($companyId, $dealId, $reason): void {
+            $company = $this->company($companyId);
+            $deal = $this->locked($companyId, $dealId, ['OPEN', 'PAID']);
+            DB::table('sales_company_deals')->where('id', $dealId)->update(['status' => 'ANNULLED', 'reason' => $reason, 'closed_at' => now()]);
+            foreach (DB::table('sales_company_seats')->where('deal_id', $dealId)->where('enrolled', true)->get(['course_id', 'student_id']) as $seat) {
+                $this->coverage->release((string) $seat->course_id, (string) $seat->student_id);
+            }
+            $this->audit->note('sale.company_annulled', 'company', $companyId, ['company' => $company->name, 'name' => $deal->title, 'reason' => $reason]);
+        });
+    }
+
+    /**
+     * @param  list<string>  $courses
+     * @param  list<string>  $studentIds
+     * @return int cuántos no estaban en lo contratado
+     */
+    private function seat(string $dealId, array $courses, array $studentIds): int
+    {
+        $tenant = $this->context->tenantId();
+        $before = DB::table('sales_company_seats')->where('deal_id', $dealId)->distinct()->count('student_id');
+        foreach ($courses as $course) {
+            $inside = array_flip($this->courses->students($course));
+            $this->seats->enroll($course, $studentIds, 'company');
+            foreach (array_chunk($studentIds, 500) as $chunk) {
+                $rows = array_map(fn (string $id): array => ['tenant_id' => $tenant, 'deal_id' => $dealId, 'course_id' => $course, 'student_id' => $id, 'enrolled' => ! isset($inside[$id])], $chunk);
+                DB::table('sales_company_seats')->upsert($rows, ['tenant_id', 'deal_id', 'course_id', 'student_id'], ['enrolled' => DB::raw('sales_company_seats.enrolled or excluded.enrolled')]);
+            }
+        }
+
+        return DB::table('sales_company_seats')->where('deal_id', $dealId)->distinct()->count('student_id') - $before;
+    }
+
+    /**
+     * @param  list<string>  $studentIds
+     * @param  array{path: string, extension: string}|null  $sheet
+     * @return array{ids: list<string>, created: int, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>}
+     */
+    private function workers(string $companyId, array $studentIds, ?array $sheet): array
+    {
+        /** @var list<string> $known */
+        $known = DB::table('sales_company_seats as s')->join('sales_company_deals as d', 'd.id', '=', 's.deal_id')->where('d.company_id', $companyId)->whereIn('s.student_id', $studentIds)->distinct()->pluck('s.student_id')->all();
+        $list = $sheet === null ? ['ids' => [], 'created' => 0, 'errors' => [], 'keys' => []] : $this->intake->fromSheet($sheet['path'], $sheet['extension']);
+        if ($known === [] && $sheet === null) {
+            throw ValidationException::withMessages(['file' => 'Sube la lista de trabajadores, o elige a quienes ya inscribiste antes.']);
+        }
+
+        return [...$list, 'ids' => array_values(array_unique([...$known, ...$list['ids']]))];
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $save
+     * @return T
+     */
+    private function reading(callable $save): mixed
+    {
+        try {
+            return DB::transaction(function () use ($save): mixed {
+                $this->lock();
+
+                return $save();
+            });
+        } catch (UnreadableFile $e) {
+            throw ValidationException::withMessages(['file' => $e->getMessage()]);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['file' => 'Alguien agregó a uno de estos trabajadores al mismo tiempo. Sube la lista otra vez.']);
+        }
+    }
+
+    /** El mismo turno que las órdenes: anular una venta mira si otra cubre el curso. */
+    private function lock(): void
+    {
+        DB::select('select pg_advisory_xact_lock(hashtext(?))', ["sales{$this->context->tenantId()}"]);
+    }
+
+    private function company(string $id): stdClass
+    {
+        return DB::table('sales_companies')->where('id', $id)->first() ?? abort(404);
+    }
+
+    /** @param list<string> $from en qué estados se puede hacer */
+    private function locked(string $companyId, string $dealId, array $from): stdClass
+    {
+        $this->lock();
+        $deal = DB::table('sales_company_deals')->where('id', $dealId)->where('company_id', $companyId)->first() ?? abort(404);
+        if (! in_array($deal->status, $from, true)) {
+            throw ValidationException::withMessages(['deal' => 'Esto ya cambió. Vuelve a abrir la página para verlo como está.']);
+        }
+
+        return $deal;
+    }
+
+    /** @return array<string, mixed> */
+    private static function told(stdClass $c): array
+    {
+        return ['id' => $c->id, 'name' => $c->name, 'tax_id' => $c->tax_id, 'contact' => $c->contact, 'email' => $c->email, 'phone' => $c->phone];
+    }
+}
