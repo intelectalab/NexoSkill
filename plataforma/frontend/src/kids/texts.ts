@@ -20,11 +20,7 @@ export const texts = {
   },
   home: {
     hello: (name: string) => `¡Hola, ${name}!`,
-    ask: '¿A qué quieres jugar?',
-    empty: 'Todavía no hay juegos. ¡Vuelve pronto!',
-    stars: (n: number) => (n === 1 ? 'Tienes 1 estrella' : `Tienes ${String(n)} estrellas`),
     back: 'Ir a mis mundos',
-    news: 'Avisos',
     leave: 'Salir',
     leaveAsk: '¿Quieres salir?',
     leaveYes: 'Sí, salir',

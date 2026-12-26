@@ -32,6 +32,15 @@ describe('la paleta fija se lee en los dos temas', () => {
       expect(contrast('#ffffff', world)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('los mundos del niño, con letra blanca y grande encima', () => {
+    const { num, let: letters, for: shapes, ani, pen, bar, ink, gold, sky } = palette.kid;
+    for (const world of [num, letters, shapes, ani, pen])
+      expect(contrast('#ffffff', world)).toBeGreaterThanOrEqual(3);
+    expect(contrast('#ffffff', bar)).toBeGreaterThanOrEqual(4.5);
+    for (const back of [gold, sky, '#ffffff'])
+      expect(contrast(ink, back)).toBeGreaterThanOrEqual(7);
+  });
+
   it('los acentos', () => {
     for (const { fill, ink } of Object.values(accents))
       expect(contrast(ink, fill)).toBeGreaterThanOrEqual(7);

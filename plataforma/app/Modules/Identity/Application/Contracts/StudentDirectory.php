@@ -52,6 +52,9 @@ interface StudentDirectory
      */
     public function lastSeen(array $ids): array;
 
+    /** Los años cumplidos. Null: no se sabe cuándo nació. */
+    public function age(string $id): ?int;
+
     /** Cuántos tienen su correo de invitación y todavía no entraron. */
     public function invited(): int;
 

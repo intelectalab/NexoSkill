@@ -58,6 +58,11 @@ it('la etiqueta también', () => {
   expect(css).toContain(`--color-paper-soft: ${palette.paper.soft};`);
 });
 
+it('y los del espacio del niño', () => {
+  for (const [name, color] of Object.entries(palette.kid))
+    expect(css).toContain(`--color-kid-${name}: ${color};`);
+});
+
 it('y los del sitio de ventas', () => {
   for (const [name, color] of Object.entries(palette.site))
     expect(css).toContain(`--color-site-${name}: ${color};`);

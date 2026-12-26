@@ -55,6 +55,33 @@ export const palette = {
   label: { background: '#ffffff', ink: '#17234f' },
   /** La hoja de un certificado, igual en los dos temas. */
   paper: { background: '#fffdf7', ink: '#2b0f2b', soft: '#6d566c' },
+  /** El espacio del niño, siempre claro: los cinco mundos con su sombra, el paisaje y las piezas de los juegos. */
+  kid: {
+    sky: '#8fdcff',
+    bar: '#3e1976',
+    ink: '#2a1a3a',
+    num: '#e66300',
+    'num-deep': '#b04a00',
+    let: '#e5338a',
+    'let-deep': '#b01565',
+    for: '#8b45e6',
+    'for-deep': '#6423b8',
+    ani: '#12a150',
+    'ani-deep': '#0a7438',
+    pen: '#1479ee',
+    'pen-deep': '#0b55b3',
+    gold: '#ffd21f',
+    'gold-deep': '#d9a800',
+    star: '#f5a300',
+    grass: '#4fc25a',
+    good: '#22a84a',
+    'good-soft': '#d9f7df',
+    sand: '#efe2c4',
+    trail: '#f1e6cd',
+    dots: '#c9b68a',
+    album: '#ffd9ec',
+    off: '#e6eef2',
+  },
   /** El sitio de ventas de NexoSkill, siempre claro. No los usa ninguna aula. */
   site: {
     plum: '#3b1239',

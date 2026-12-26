@@ -66,6 +66,7 @@ final class World
         $this->add('org_assignments', null, ['course_id' => $this->id['curso'], 'area_id' => $this->id['area_org'], 'assigned_on' => '2026-12-21', 'due_on' => '2027-01-20', 'renew_months' => 12]);
         $this->add('groups', 'grupo', ['name' => '4.º A']);
         $this->add('group_members', null, ['group_id' => $this->id['grupo'], 'user_id' => $this->id['ana']]);
+        $this->add('kid_game_tasks', null, ['group_id' => $this->id['grupo'], 'world' => 'num', 'stop' => 1, 'due_on' => '2026-12-31', 'created_by' => $this->id['docente']]);
         $this->add('classroom_doors', null, ['group_id' => $this->id['grupo'], 'opened_by' => $this->id['docente'], 'token_hash' => hash('sha256', Str::random()), 'token_expires_at' => now()->addMinute(), 'closes_at' => now()->addHour()]);
         $this->add('course_groups', null, ['course_id' => $this->id['curso'], 'group_id' => $this->id['grupo']]);
 
@@ -142,6 +143,7 @@ final class World
             $this->add('user_badges', null, [...$user, 'badge_id' => $this->id['insignia']]);
             $this->add('reward_points', null, [...$user, 'source' => 'CHALLENGE', 'source_key' => $this->id['reto'], 'points' => 50]);
             $this->add('daily_activity', null, [...$user, 'activity_date' => '2026-12-21']);
+            $this->add('kid_game_results', null, [...$user, 'age_group' => 0, 'world' => 'num', 'stop' => 1, 'stars' => 3, 'sticker' => 'cat']);
             $this->add('visit_hours', null, [...$user, 'visited_on' => '2026-12-21', 'hour' => 19]);
             $this->add('panel_layouts', null, [...$user, 'blocks_json' => '[]']);
         }

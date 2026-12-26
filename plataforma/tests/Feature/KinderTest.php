@@ -57,6 +57,8 @@ it('un niño entra tocando su dibujo y solo llega a sus juegos', function (): vo
 
     $this->school->call('POST', '/session/drawing', ['drawing' => $drawings[$this->mateo]])->assertOk()->assertJsonPath('data.first_name', 'Mateo')->assertJsonPath('data.child', true)->assertJsonPath('data.drawing', $drawings[$this->mateo]);
     $this->school->call('GET', '/learn/courses')->assertOk();
+    $this->school->call('GET', '/learn/games')->assertOk()->assertJsonPath('data.room', 'Los Colibríes');
+    $this->school->call('POST', '/learn/games', ['world' => 'num', 'stop' => 1, 'slips' => 0])->assertOk();
     $this->school->call('GET', "/learn/courses/{$this->course['id']}/attendance")->assertForbidden();
     foreach (['/learn/certificates', '/grades', '/notifications', '/classrooms', '/calendar'] as $path) {
         expect($this->school->call('GET', $path)->status())->toBeIn([403, 404], $path);

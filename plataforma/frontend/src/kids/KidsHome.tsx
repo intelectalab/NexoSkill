@@ -18,6 +18,10 @@ import { plain } from '../ui/plain';
 import { RichText } from '../ui/RichText';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
+import { games, type Progress } from './games/api';
+import { GameScreen } from './games/GameScreen';
+import { Album, NoticeList, Start, TopBar, Way, WorldList, WorldPath } from './games/Screens';
+import { stopsOf, isWorld } from './games/worlds';
 import { Picture, SayButton, Stars } from './parts';
 import { say, useSay } from './say';
 import { texts } from './texts';
@@ -25,16 +29,22 @@ import { texts } from './texts';
 /** Si la sesión se cerró, un niño no puede leer por qué: vuelve sola al ingreso. */
 type Guard = <T>(work: Promise<T>) => Promise<T>;
 
-/** Lo que ve un niño: mundos, juegos y nada más. Sin menús, notas, avisos ni foros. */
-export function KidsHome({ me, onLeave }: { me: Me; onLeave: () => void }) {
-  const path = usePath();
+/** Lo que ve un niño: sus clases, los juegos listos y lo que lleva ganado. Sin menús, notas ni foros. */
+export function KidsHome({
+  me,
+  institution,
+  onLeave,
+}: {
+  me: Me;
+  institution: { name: string; logo: string | null };
+  onLeave: () => void;
+}) {
+  const [, first, second, third] = usePath().split('/');
   const [leaving, setLeaving] = useState(false);
-  const [, first, worldId, itemId] = path.split('/');
-  const inWorld = first === 'cursos' && Boolean(worldId);
-  useEffect(() => {
-    if (!inWorld && path !== '/') navigate('/', { replace: true });
-  }, [inWorld, path]);
-
+  const askToLeave = () => {
+    setLeaving(true);
+    say(texts.home.leaveAsk);
+  };
   const guard: Guard = (work) =>
     work.catch((e: unknown) => {
       if (asApiError(e).status === 401) onLeave();
@@ -43,35 +53,29 @@ export function KidsHome({ me, onLeave }: { me: Me; onLeave: () => void }) {
 
   return (
     <ChildContext value={true}>
-      <div className="mx-auto grid min-h-dvh w-full max-w-5xl grid-rows-[auto_1fr] gap-6 px-4 py-4 sm:px-8">
-        <header className="flex items-center justify-between gap-3">
-          {inWorld ? (
+      {first === 'cursos' && second ? (
+        <div className="mx-auto grid min-h-dvh w-full max-w-5xl grid-rows-[auto_1fr] gap-6 px-4 py-4 sm:px-8">
+          <header className="flex items-center justify-between gap-3">
             <RoundButton icon={House} label={texts.home.back} onClick={() => navigate('/')} />
-          ) : (
-            <span className="flex min-w-0 items-center gap-3">
-              {me.drawing && <Picture code={me.drawing} className="size-14" />}
-              <span className="truncate text-xl font-bold">{me.first_name}</span>
-            </span>
-          )}
-          <RoundButton
-            icon={DoorOpen}
-            label={texts.home.leave}
-            onClick={() => {
-              setLeaving(true);
-              say(texts.home.leaveAsk);
-            }}
-          />
-        </header>
-        <main>
-          {!inWorld ? (
-            <Worlds name={me.first_name} guard={guard} />
-          ) : itemId ? (
-            <Item key={itemId} worldId={worldId ?? ''} itemId={itemId} guard={guard} />
-          ) : (
-            <World key={worldId} id={worldId ?? ''} guard={guard} />
-          )}
-        </main>
-      </div>
+            <RoundButton icon={DoorOpen} label={texts.home.leave} onClick={askToLeave} />
+          </header>
+          <main>
+            {third ? (
+              <Item key={third} worldId={second} itemId={third} guard={guard} />
+            ) : (
+              <World key={second} id={second} guard={guard} />
+            )}
+          </main>
+        </div>
+      ) : (
+        <Garden
+          me={me}
+          institution={institution}
+          place={[first ?? '', second ?? '', third ?? '']}
+          guard={guard}
+          onLeave={askToLeave}
+        />
+      )}
       {leaving && (
         <Dialog title={texts.home.leaveAsk} onClose={() => setLeaving(false)}>
           <div className="flex flex-wrap gap-3">
@@ -85,6 +89,95 @@ export function KidsHome({ me, onLeave }: { me: Me; onLeave: () => void }) {
         </Dialog>
       )}
     </ChildContext>
+  );
+}
+
+/** El inicio y los juegos listos. El avance se trae una vez y lo renueva cada juego que termina. */
+function Garden({
+  me,
+  institution,
+  place: [first, worldId, stopId],
+  guard,
+  onLeave,
+}: {
+  me: Me;
+  institution: { name: string; logo: string | null };
+  place: [string, string, string];
+  guard: Guard;
+  onLeave: () => void;
+}) {
+  const [progress, error, setProgress] = useLoad(
+    (signal) => guard(games.progress(signal)),
+    'games',
+  );
+  const [classes] = useLoad((signal) => guard(learn.list(signal)), 'classes');
+  const [notices] = useLoad((signal) => guard(learn.spoken(signal)), 'notices');
+  const known = first === '' || ['jugar', 'avisos', 'camino', 'album'].includes(first);
+  useEffect(() => {
+    if (!known) navigate('/', { replace: true });
+  }, [known]);
+
+  const world = isWorld(worldId) ? worldId : null;
+  const stops = progress && world ? stopsOf(progress.age_group, world) : [];
+  const at = stops.findIndex((s) => String(s.stop) === stopId);
+  const stop = stops[at];
+  if (first === 'jugar' && progress && world && stop) {
+    const next = stops[at + 1];
+    return (
+      <div className="kid">
+        <GameScreen
+          key={`${world}${String(stop.stop)}`}
+          world={world}
+          game={stop.game}
+          ageGroup={progress.age_group}
+          save={async (slips) => {
+            const won = await guard(games.finish(world, stop.stop, slips));
+            setProgress(won.progress);
+            return won;
+          }}
+          onNext={next ? () => navigate(`/jugar/${world}/${String(next.stop)}`) : null}
+          onLeave={() => navigate(`/jugar/${world}`)}
+        />
+      </div>
+    );
+  }
+
+  const inClasses = classes?.reduce((sum, c) => sum + (c.stars?.got ?? 0), 0) ?? 0;
+  const total = inClasses + (progress?.results.reduce((sum, r) => sum + r.stars, 0) ?? 0);
+  const screen = (loaded: Progress) => {
+    if (first === 'jugar')
+      return world ? (
+        <WorldPath key={world} world={world} progress={loaded} />
+      ) : (
+        <WorldList progress={loaded} />
+      );
+    if (first === 'avisos') return <NoticeList notices={notices ?? []} />;
+    if (first === 'camino') return <Way me={me} progress={loaded} total={total} />;
+    if (first === 'album') return <Album progress={loaded} />;
+    return (
+      <Start
+        me={me}
+        progress={loaded}
+        classes={classes ?? []}
+        notices={notices ?? []}
+        total={total}
+        onLeave={onLeave}
+      />
+    );
+  };
+  return (
+    <div className="kid bg-kid-sky flex min-h-dvh flex-col">
+      <TopBar {...institution} />
+      {progress ? (
+        screen(progress)
+      ) : (
+        <div className="p-5 text-[21px]">
+          <Loaded value={progress} error={error}>
+            {() => null}
+          </Loaded>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -127,83 +220,6 @@ function Heading({
         {children}
       </div>
     </div>
-  );
-}
-
-function Worlds({ name, guard }: { name: string; guard: Guard }) {
-  const [worlds, error] = useLoad((signal) => guard(learn.list(signal)), 'worlds');
-  const [news] = useLoad((signal) => guard(learn.spoken(signal)), 'news');
-  const total = worlds?.reduce((sum, w) => sum + (w.stars?.got ?? 0), 0) ?? 0;
-  const { hello, ask, empty, stars } = texts.home;
-  const line = worlds?.length === 0 ? empty : ask;
-  const words = `${hello(name)} ${line}`;
-  useSay(worlds === null ? null : words);
-  return (
-    <Loaded value={worlds} error={error}>
-      {(list) => (
-        <div className="grid gap-6">
-          <Heading title={hello(name)} words={`${words} ${stars(total)}.`}>
-            <p className="text-xl">{line}</p>
-          </Heading>
-          {total > 0 && (
-            <p className="bg-surface border-line flex items-center gap-2 justify-self-start rounded-full border-2 py-1 pr-5 pl-2 text-xl font-bold">
-              <Stars got={1} of={1} className="size-9" />
-              <span aria-hidden="true">{total}</span>
-              <span className="sr-only">{stars(total)}</span>
-            </p>
-          )}
-          {news && news.length > 0 && (
-            <section className="grid gap-3">
-              <h2 className="text-2xl font-bold">{texts.home.news}</h2>
-              <ul className="grid gap-3">
-                {news.map((n) => (
-                  <li
-                    key={n.id}
-                    className="bg-surface border-line flex items-center gap-4 rounded-2xl border-2 p-3 text-xl font-semibold"
-                  >
-                    <SayButton text={n.text} label={`${texts.listen}: ${n.text}`} />
-                    <span className="min-w-0 break-words">{n.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {list.map((w) => (
-              <li key={w.id}>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/cursos/${w.id}`)}
-                  className={`${colorOf(w)} ${w.cover ? 'flex-col justify-center text-center' : 'text-left sm:flex-col sm:justify-center sm:text-center'} flex h-full min-h-32 w-full items-center gap-3 rounded-2xl p-3 text-white hover:brightness-110`}
-                >
-                  {w.cover ? (
-                    <span
-                      aria-hidden="true"
-                      className="bg-surface text-ink block w-full rounded-2xl p-1"
-                    >
-                      <SceneView scene={w.cover} wide />
-                    </span>
-                  ) : (
-                    <Picture code={drawingOf(w)} className="size-17 sm:size-32" />
-                  )}
-                  <span className="grid min-w-0 gap-1">
-                    <span className="text-2xl leading-tight font-bold break-words">{w.title}</span>
-                    {w.stars && w.stars.of > 0 && (
-                      <span className="text-lg font-semibold">
-                        <span aria-hidden="true">
-                          ★ {w.stars.got} / {w.stars.of}
-                        </span>
-                        <span className="sr-only">{texts.starsOf(w.stars.got, w.stars.of)}</span>
-                      </span>
-                    )}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </Loaded>
   );
 }
 

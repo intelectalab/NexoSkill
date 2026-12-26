@@ -103,6 +103,32 @@
   --color-site-foam: #7db6f2;
   --color-site-storm: #c3cdd7;
 
+  /* El espacio del niño, siempre claro */
+  --color-kid-sky: #8fdcff;
+  --color-kid-bar: #3e1976;
+  --color-kid-ink: #2a1a3a;
+  --color-kid-num: #e66300;
+  --color-kid-num-deep: #b04a00;
+  --color-kid-let: #e5338a;
+  --color-kid-let-deep: #b01565;
+  --color-kid-for: #8b45e6;
+  --color-kid-for-deep: #6423b8;
+  --color-kid-ani: #12a150;
+  --color-kid-ani-deep: #0a7438;
+  --color-kid-pen: #1479ee;
+  --color-kid-pen-deep: #0b55b3;
+  --color-kid-gold: #ffd21f;
+  --color-kid-gold-deep: #d9a800;
+  --color-kid-star: #f5a300;
+  --color-kid-grass: #4fc25a;
+  --color-kid-good: #22a84a;
+  --color-kid-good-soft: #d9f7df;
+  --color-kid-sand: #efe2c4;
+  --color-kid-trail: #f1e6cd;
+  --color-kid-dots: #c9b68a;
+  --color-kid-album: #ffd9ec;
+  --color-kid-off: #e6eef2;
+
   /* Antes de conocer la institución: el color de NexoSkill */
   --color-brand: light-dark(#33415c, #828a9b);
   --color-on-brand: light-dark(#ffffff, #1f2328);
@@ -138,6 +164,32 @@
  * adultos, blancas con una línea. Vale para la página entera (theme/level.ts) o para una parte, como la vista previa.
  */
 @layer theme {
+  /* El espacio del niño: siempre claro, y cada mundo con su color y su sombra */
+  .kid {
+    color-scheme: light;
+    color: var(--color-kid-ink);
+  }
+  .kid-num {
+    --kid: var(--color-kid-num);
+    --kid-deep: var(--color-kid-num-deep);
+  }
+  .kid-let {
+    --kid: var(--color-kid-let);
+    --kid-deep: var(--color-kid-let-deep);
+  }
+  .kid-for {
+    --kid: var(--color-kid-for);
+    --kid-deep: var(--color-kid-for-deep);
+  }
+  .kid-ani {
+    --kid: var(--color-kid-ani);
+    --kid-deep: var(--color-kid-ani-deep);
+  }
+  .kid-pen {
+    --kid: var(--color-kid-pen);
+    --kid-deep: var(--color-kid-pen-deep);
+  }
+
   /* El sitio de ventas de NexoSkill: siempre claro, y con su propia letra. Vale también para su vista previa. */
   .site {
     color-scheme: light;
@@ -441,6 +493,44 @@
       transition: none !important;
       animation: none !important;
     }
+  }
+}
+
+/* El fondo de un juego: un tono claro de su mundo, con círculos blancos */
+@utility kid-paper {
+  background:
+    radial-gradient(circle at 6% 16%, #fff8 0 90px, transparent 91px),
+    radial-gradient(circle at 94% 30%, #fff8 0 130px, transparent 131px),
+    radial-gradient(circle at 12% 92%, #fff8 0 150px, transparent 151px),
+    radial-gradient(circle at 84% 96%, #fff8 0 80px, transparent 81px),
+    color-mix(in srgb, var(--kid) 24%, #fff);
+}
+@utility animate-kid-beat {
+  animation: kid-beat 1.5s ease-in-out infinite;
+}
+@utility animate-kid-shake {
+  animation: kid-shake 0.35s;
+}
+@utility animate-kid-fall {
+  animation: kid-fall 2.6s linear infinite;
+}
+@keyframes kid-beat {
+  50% {
+    scale: 1.07;
+  }
+}
+@keyframes kid-shake {
+  25% {
+    translate: -9px;
+  }
+  75% {
+    translate: 9px;
+  }
+}
+@keyframes kid-fall {
+  to {
+    translate: 30px 108vh;
+    rotate: 540deg;
   }
 }
 

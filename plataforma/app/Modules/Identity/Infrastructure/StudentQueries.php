@@ -7,6 +7,7 @@ namespace App\Modules\Identity\Infrastructure;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -132,6 +133,13 @@ final readonly class StudentQueries implements StudentDirectory
             /** @var array<string, string|null> */
             return $seen;
         });
+    }
+
+    public function age(string $id): ?int
+    {
+        $born = DB::table('learner_profiles')->where('user_id', $id)->value('birth_date');
+
+        return $born === null ? null : (int) Carbon::parse((string) $born)->diffInYears(now());
     }
 
     public function invited(): int

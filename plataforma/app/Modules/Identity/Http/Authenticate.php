@@ -40,7 +40,7 @@ final readonly class Authenticate
         }
 
         // Quien tocó un dibujo no demostró más que estar en el aula: llega a sus juegos y a nada más de su cuenta
-        if (SignedInPerson::byDrawing($request->session()) && ! ($request->is('api/v1/learn/courses', 'api/v1/learn/courses/*', 'api/v1/files/*') && ! $request->is('*/quizzes/*', '*/attendance'))) {
+        if (SignedInPerson::byDrawing($request->session()) && ! ($request->is('api/v1/learn/courses', 'api/v1/learn/courses/*', 'api/v1/learn/games', 'api/v1/files/*') && ! $request->is('*/quizzes/*', '*/attendance'))) {
             return new JsonResponse(['code' => 'FORBIDDEN', 'message' => 'Para ver esto, ingresa con tu contraseña.'], 403);
         }
 

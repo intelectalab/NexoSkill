@@ -67,6 +67,14 @@ final readonly class Levels implements ChildClassrooms
         });
     }
 
+    public function roomsOf(string $studentId): array
+    {
+        // El niño no puede leer las secciones: solo se le dice cómo se llama la suya
+        /** @var array<string, string> */
+        return $this->context->elevate(fn (): array => DB::table('group_members as m')->join('groups as g', 'g.id', '=', 'm.group_id')
+            ->where('m.user_id', $studentId)->orderBy('g.name')->pluck('g.name', 'g.id')->all());
+    }
+
     public function isKinderCourse(string $courseId): bool
     {
         return $this->kinderOf([$courseId]) !== [];

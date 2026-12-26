@@ -76,6 +76,10 @@ beforeEach(() => {
     'POST /session/drawing': () => json({ data: mateo }),
     'DELETE /session': () => new Response(null, { status: 204 }),
     'GET /learn/courses/spoken': () => json([{ id: 'n', text: 'Mañana trae una hoja seca' }]),
+    'GET /learn/games': () =>
+      json({
+        data: { age_group: 0, room: 'Los Colibríes', results: [], stickers: [], today: [] },
+      }),
     'GET /learn/courses': () =>
       json({
         data: [{ id: 'c1', title: 'Números', drawing: 'cat', world: 4, stars: { got: 2, of: 7 } }],
@@ -107,21 +111,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('un niño toca su dibujo, elige un mundo y al salir vuelven los dibujos', async () => {
+it('un niño toca su dibujo, elige una clase y al salir vuelven los dibujos', async () => {
   render(<InstitutionPage />);
   await userEvent.click(await screen.findByRole('button', { name: /^Mateo/ }));
   expect(sent('POST /session/drawing')).toEqual([{ drawing: 'cat' }]);
 
   expect(await screen.findByRole('heading', { name: '¡Hola, Mateo!' })).toBeInTheDocument();
   expect(document.documentElement.dataset.level).toBe('KINDER');
-  expect(spoken).toContain('¡Hola, Mateo! ¿A qué quieres jugar?');
+  expect(spoken).toContain('¡Hola, Mateo! ¿A qué jugamos hoy?');
   // Nada que lo saque de sus juegos
-  expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   expect(screen.queryByRole('link')).not.toBeInTheDocument();
 
-  const world = screen.getByRole('button', { name: /Números/ });
-  expect(world.className).toContain('bg-world-4');
-  expect(world).toHaveTextContent('2 de 7 estrellas');
+  const world = await screen.findByRole('button', { name: /Números/ });
+  expect(world.className).toContain('kid-ani');
+  expect(screen.getByText('2 estrellas')).toBeInTheDocument();
   await userEvent.click(world);
 
   expect(await screen.findByRole('button', { name: /^Sumar/ })).toHaveTextContent('Sigue este');

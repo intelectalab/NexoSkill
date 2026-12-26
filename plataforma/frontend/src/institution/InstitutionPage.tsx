@@ -238,7 +238,14 @@ export function InstitutionPage() {
             }}
           />
         );
-      if (view.me.child) return <KidsHome me={view.me} onLeave={leaveChild} />;
+      if (view.me.child)
+        return (
+          <KidsHome
+            me={view.me}
+            institution={{ name: institution.name, logo: institution.logo ?? null }}
+            onLeave={leaveChild}
+          />
+        );
       return (
         <Home
           institution={institution}
