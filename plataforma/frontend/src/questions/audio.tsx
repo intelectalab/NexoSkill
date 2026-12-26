@@ -1,8 +1,18 @@
 import { Mic, Square, Volume2 } from 'lucide-react';
-import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 
 import { type FileInfo, files, scanned } from '../files';
 import { asApiError } from '../http';
+import { useGuest } from '../teachers/guest';
+import { texts as teacherTexts } from '../teachers/texts';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
@@ -104,7 +114,12 @@ export function Transcript({ solution }: { solution: { transcript: string } }) {
 }
 
 /** Graba la voz con el micrófono. Se detiene solo al llegar al tiempo máximo. */
-export function Recorder({
+/** Una voz dice más de alguien que su apodo: quien entra como invitado no graba. */
+export function Recorder(props: ComponentProps<typeof Tape>) {
+  return useGuest() ? <p className="text-muted">{teacherTexts.guestVoice}</p> : <Tape {...props} />;
+}
+
+function Tape({
   maxSeconds,
   again,
   disabled = false,

@@ -13,6 +13,11 @@ final readonly class UsedFeatures implements Features
 {
     public function __construct(private Plan $plan) {}
 
+    public function isPersonal(): bool
+    {
+        return DB::table('tenants')->where('kind', 'TEACHER')->exists();
+    }
+
     public function sells(): bool
     {
         return $this->uses('sales') && $this->plan->allows('SALES');

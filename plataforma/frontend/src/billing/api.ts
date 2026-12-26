@@ -47,10 +47,12 @@ export interface MyPlan {
   plans: Offered[];
 }
 
-const path = '/institution/plan';
-export const myPlan = {
+const planAt = (path: string) => ({
   show: (signal: AbortSignal) =>
     request<{ data: MyPlan | null }>('GET', path, { signal }).then(({ data }) => ({ plan: data })),
   ask: (plan: string, message: string) =>
     request<undefined>('POST', `${path}/request`, { body: { plan, message } }),
-};
+});
+export const myPlan = planAt('/institution/plan');
+/** En la cuenta personal de un docente, el plan es suyo. */
+export const teacherPlan = planAt('/teacher/plan');

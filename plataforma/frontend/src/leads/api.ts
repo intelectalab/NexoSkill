@@ -1,7 +1,7 @@
 import { asApiError, request } from '../http';
 import type { SolutionKind } from '../landing/api';
 
-export type Origin = 'DEMO' | 'CONTACT' | 'TRIAL' | 'TEACHER';
+export type Origin = 'DEMO' | 'CONTACT' | 'TRIAL' | 'TEACHER' | 'PRESENT';
 export type StageKind = 'NEW' | 'OPEN' | 'TRIAL' | 'WON' | 'LOST';
 export type Source =
   'WEB' | 'WHATSAPP' | 'PHONE' | 'BLOG' | 'REFERRAL' | 'TEACHER' | 'EVENT' | 'IMPORT' | 'MANUAL';

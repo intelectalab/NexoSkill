@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { asApiError } from '../http';
+import { readOnly, useGuest } from '../teachers/guest';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Field } from '../ui/Field';
@@ -32,10 +33,12 @@ export function Glossary({
   sample?: GlossaryState;
 }) {
   const room = roomOf('glossary', courseId, itemId);
-  const [shown, error, setShown] = useLoad(
+  const guest = useGuest();
+  const [loaded, error, setShown] = useLoad(
     (signal) => (sample ? Promise.resolve(sample) : read<GlossaryState>(room, signal)),
     room,
   );
+  const shown = readOnly(loaded, guest);
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);

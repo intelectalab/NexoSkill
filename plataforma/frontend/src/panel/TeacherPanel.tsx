@@ -7,6 +7,7 @@ import { grading } from '../grades/api';
 import type { Me } from '../institution/api';
 import { Classrooms } from '../kids/Classrooms';
 import { useMay } from '../permissions';
+import { FirstSteps } from '../teachers/FirstSteps';
 import { TemplateContext } from '../template';
 import { Loaded } from '../ui/Loaded';
 import { useLoad } from '../ui/useLoad';
@@ -37,7 +38,8 @@ export function TeacherPanel({ me }: { me: Me }) {
   const sees = useMay('reports.view');
   const writes = useMay('bank.edit');
   const attends = useMay('attendance.take');
-  const garden = useGarden(useContext(TemplateContext).level === 'KINDER', true);
+  const { level, personal } = useContext(TemplateContext);
+  const garden = useGarden(level === 'KINDER', true);
 
   const [queue, queueError] = useLoad(
     (signal) => (grades ? grading.queue(signal) : Promise.resolve([])),
@@ -151,7 +153,7 @@ export function TeacherPanel({ me }: { me: Me }) {
       body={body}
       garden={garden}
     >
-      {attends && <Classrooms />}
+      {personal ? <FirstSteps /> : attends && <Classrooms />}
     </PanelPage>
   );
 }

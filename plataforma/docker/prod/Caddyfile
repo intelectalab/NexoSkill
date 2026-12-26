@@ -144,7 +144,7 @@ http://127.0.0.1:8081 {
 	# El sitio de ventas: cada página llega con su título y sus datos. Las direcciones son las de SiteController::PATHS
 	@sitio {
 		host {$APP_DOMAIN}
-		path_regexp ^/(soluciones(/[a-z-]+)?|como-funciona|plataforma|videos|actividades|precios|blog(/[a-z0-9-]+)?|nosotros|marca|contacto|ayuda|ingresar|recuperar-acceso|solicitar-demo|terminos|privacidad|comprobar-certificado|prueba|docentes|estado|libro-de-reclamaciones)?/?$
+		path_regexp ^/(soluciones(/[a-z-]+)?|como-funciona|plataforma|videos|actividades|precios|blog(/[a-z0-9-]+)?|nosotros|marca|contacto|ayuda|ingresar|recuperar-acceso|solicitar-demo|terminos|privacidad|comprobar-certificado|prueba|docentes|crear-cuenta|estado|libro-de-reclamaciones)?/?$
 	}
 	handle @sitio {
 		import pagina

@@ -11,19 +11,20 @@ import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type MyPlan, myPlan } from './api';
+import { type MyPlan, myPlan, teacherPlan } from './api';
 import { amount, methods, states, texts as t } from './texts';
 import { Usage } from './Usage';
 
 /** Lo que la institución tiene contratado con NexoSkill, y cuánto usa. */
-export function PlanPage() {
-  const [data, error] = useLoad(myPlan.show, 'plan');
+export function PlanPage({ personal = false }: { personal?: boolean }) {
+  const from = personal ? teacherPlan : myPlan;
+  const [data, error] = useLoad(from.show, 'plan');
   const [asking, setAsking] = useState(false);
   const [sent, setSent] = useState(false);
   return (
     <section className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <h1 className="text-4xl font-bold">{personal ? t.mine : t.title}</h1>
         {data?.plan && <Button onClick={() => setAsking(true)}>{t.want}</Button>}
       </header>
       {sent && (
@@ -39,6 +40,7 @@ export function PlanPage() {
               {asking && (
                 <Ask
                   plan={plan}
+                  ask={from.ask}
                   onSent={() => {
                     setAsking(false);
                     setSent(true);
@@ -149,12 +151,22 @@ function Shown({ plan }: { plan: MyPlan }) {
   );
 }
 
-function Ask({ plan, onSent, onClose }: { plan: MyPlan; onSent: () => void; onClose: () => void }) {
+function Ask({
+  plan,
+  ask,
+  onSent,
+  onClose,
+}: {
+  plan: MyPlan;
+  ask: typeof myPlan.ask;
+  onSent: () => void;
+  onClose: () => void;
+}) {
   const others = plan.plans.filter((p) => p.name !== plan.name && p.trial_days === null);
   const [chosen, setChosen] = useState(others[0]?.name ?? t.ask.other);
   const [message, setMessage] = useState('');
   const form = useSubmit(async () => {
-    await myPlan.ask(chosen, message);
+    await ask(chosen, message);
     onSent();
   });
   return (

@@ -37,15 +37,19 @@ final class InstitutionStore
         return $this->query()->where('tenants.id', $id)->first(self::COLUMNS);
     }
 
-    /** @param array{name: string, slug: string, listed: bool, own_brand: bool, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null} $data */
-    public function create(array $data, string $adminId): string
+    /**
+     * @param  array{name: string, slug: string, listed: bool, own_brand: bool, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null}  $data
+     * @param  string|null  $adminId  nulo: la creó la propia persona al registrarse
+     * @param  'INSTITUTION'|'TEACHER'  $kind
+     */
+    public function create(array $data, ?string $adminId, string $kind = 'INSTITUTION'): string
     {
         $id = (string) Str::uuid7();
 
-        $this->db()->transaction(function () use ($id, $data, $adminId): void {
-            $this->db()->table('tenants')->insert(['id' => $id, 'name' => $data['name'], 'slug' => $data['slug'], 'listed' => $data['listed']]);
+        $this->db()->transaction(function () use ($id, $data, $adminId, $kind): void {
+            $this->db()->table('tenants')->insert(['id' => $id, 'name' => $data['name'], 'slug' => $data['slug'], 'listed' => $data['listed'], 'kind' => $kind]);
             $this->db()->table('tenant_settings')->insert(['tenant_id' => $id, ...self::settings($data)]);
-            $this->audit($id, $adminId, 'institution.created', $data);
+            $this->audit($id, $adminId, $adminId === null ? 'institution.signed_up' : 'institution.created', $data);
         });
 
         return $id;
@@ -108,7 +112,7 @@ final class InstitutionStore
     }
 
     /** @param array<string, string|bool|null> $changes */
-    private function audit(string $tenantId, string $adminId, string $action, array $changes): void
+    private function audit(string $tenantId, ?string $adminId, string $action, array $changes): void
     {
         $this->db()->table('audit_events')->insert([
             'tenant_id' => $tenantId,

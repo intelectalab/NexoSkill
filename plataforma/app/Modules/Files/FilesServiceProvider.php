@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Files;
 
+use App\Modules\Files\Application\CarryFiles;
 use App\Modules\Files\Application\Contracts\AudioStore;
 use App\Modules\Files\Application\Contracts\FileCatalog;
+use App\Modules\Files\Application\Contracts\FileParcels;
 use App\Modules\Files\Application\Contracts\ImageStore;
 use App\Modules\Files\Application\Contracts\PackageFiles;
 use App\Modules\Files\Application\Contracts\TextFiles;
@@ -30,6 +32,7 @@ final class FilesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(FileCatalog::class, FileQueries::class);
+        $this->app->bind(FileParcels::class, CarryFiles::class);
         $this->app->bind(AudioStore::class, StoreAudio::class);
         $this->app->bind(ImageStore::class, StoreImage::class);
         $this->app->bind(WorkStore::class, StoreWork::class);

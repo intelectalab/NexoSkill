@@ -15,7 +15,7 @@ use Illuminate\Http\Response;
 final readonly class SiteController
 {
     /** Las direcciones que responde. Las mismas están en docker/prod/Caddyfile. */
-    public const string PATHS = 'soluciones(/[a-z-]+)?|como-funciona|plataforma|videos|actividades|precios|blog(/[a-z0-9-]+)?|nosotros|marca|contacto|ayuda|ingresar|recuperar-acceso|solicitar-demo|terminos|privacidad|comprobar-certificado|prueba|docentes|estado|libro-de-reclamaciones';
+    public const string PATHS = 'soluciones(/[a-z-]+)?|como-funciona|plataforma|videos|actividades|precios|blog(/[a-z0-9-]+)?|nosotros|marca|contacto|ayuda|ingresar|recuperar-acceso|solicitar-demo|terminos|privacidad|comprobar-certificado|prueba|docentes|crear-cuenta|estado|libro-de-reclamaciones';
 
     public function __construct(private LandingData $data, private SitePages $pages) {}
 

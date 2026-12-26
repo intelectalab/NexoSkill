@@ -16,9 +16,9 @@ use Illuminate\Support\Facades\DB;
 /** «Plan y consumo», de la administración de la institución. */
 final readonly class PlanController
 {
-    public function show(PlanReport $report): JsonResponse
+    public function show(PlanReport $report, TenantContext $context): JsonResponse
     {
-        return new JsonResponse(['data' => $report->show()]);
+        return new JsonResponse(['data' => $context->elevate($report->show(...))]);
     }
 
     /** No cambia nada: le llega al equipo de NexoSkill como interesado. */

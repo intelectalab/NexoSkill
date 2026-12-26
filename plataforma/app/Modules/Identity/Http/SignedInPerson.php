@@ -6,6 +6,7 @@ namespace App\Modules\Identity\Http;
 
 use App\Modules\Identity\Domain\Person;
 use App\Modules\Identity\Infrastructure\ClassroomDoors;
+use App\Modules\Identity\Infrastructure\GuestBook;
 use App\Modules\Identity\Infrastructure\PersonFinder;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Contracts\Session\Session;
@@ -16,18 +17,19 @@ final readonly class SignedInPerson
 {
     public const string KEY = 'person';
 
-    public function __construct(private PersonFinder $people, private ClassroomDoors $doors, private TenantContext $context) {}
+    public function __construct(private PersonFinder $people, private ClassroomDoors $doors, private GuestBook $guests, private TenantContext $context) {}
 
     /**
      * @param  string|null  $door  la puerta por la que entró un niño, si tocó su dibujo
      * @param  Person|null  $guardian  quien le abrió su espacio en casa
+     * @param  string|null  $guestOf  el enlace por el que entró un invitado, con su apodo
      */
-    public function open(Session $session, Person $person, ?string $door = null, ?Person $guardian = null): void
+    public function open(Session $session, Person $person, ?string $door = null, ?Person $guardian = null, ?string $guestOf = null): void
     {
         $session->invalidate();
         $session->regenerateToken();
         $session->put(self::KEY, ['tenant' => $this->context->tenantId(), 'id' => $person->id, 'stamp' => $person->sessionStamp, 'door' => $door,
-            'guardian' => $guardian?->id, 'guardian_stamp' => $guardian?->sessionStamp]);
+            'guardian' => $guardian?->id, 'guardian_stamp' => $guardian?->sessionStamp, 'guest' => $guestOf]);
     }
 
     /** Se comprueba en cada petición: suspender, retirar la autorización o cambiar la contraseña surten efecto de inmediato. */
@@ -45,6 +47,8 @@ final readonly class SignedInPerson
         $allowed = match (true) {
             isset($saved['door']) => $person?->canEnterByDrawing() && $this->doors->drawingOf($saved['door'], $person->id) !== null,
             isset($saved['guardian']) => $person?->canEnterByDrawing() && $this->stillGuardian($saved),
+            // Al cerrarse el enlace, sale
+            isset($saved['guest']) => $person?->canUseAccount() && $this->guests->isOpen($saved['guest']),
             default => $person?->canUseAccount(),
         };
 
@@ -63,6 +67,12 @@ final readonly class SignedInPerson
         $saved = self::saved($session);
 
         return isset($saved['door']) ? 'DOOR' : (isset($saved['guardian']) ? 'HOME' : null);
+    }
+
+    /** Entró con un apodo, por el enlace de un docente. */
+    public static function asGuest(Session $session): bool
+    {
+        return isset(self::saved($session)['guest']);
     }
 
     /** El dibujo de quien entró como niño. */
@@ -86,10 +96,10 @@ final readonly class SignedInPerson
             && $this->context->elevate(fn (): bool => DB::table('guardian_links')->where('guardian_user_id', $guardian->id)->where('student_user_id', $saved['id'])->whereNotNull('verified_at')->exists());
     }
 
-    /** @return array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null}|null */
+    /** @return array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null, guest?: string|null}|null */
     private static function saved(Session $session): ?array
     {
-        /** @var array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null}|null */
+        /** @var array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null, guest?: string|null}|null */
         return $session->get(self::KEY);
     }
 }

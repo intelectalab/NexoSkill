@@ -41,7 +41,7 @@ final readonly class ClientPlans
      *
      * @param  array{plan_id: string, price: float, period: string, ends_on: string|null}  $data
      */
-    public function put(string $tenant, array $data, string $adminId): void
+    public function put(string $tenant, array $data, ?string $adminId): void
     {
         $this->db()->transaction(function () use ($tenant, $data, $adminId): void {
             $this->db()->table('tenants')->where('id', $tenant)->lockForUpdate()->exists() || abort(404);
@@ -61,10 +61,15 @@ final readonly class ClientPlans
         });
     }
 
-    /** El plan de prueba para instituciones, si hay uno que se ofrezca. */
-    public function startTrial(string $tenant, string $adminId): void
+    /**
+     * El plan de prueba para instituciones o, para un docente, el de su cuenta personal, si hay uno que se ofrezca.
+     *
+     * @param  string|null  $adminId  nulo: se registró por su cuenta
+     */
+    public function startTrial(string $tenant, ?string $adminId, string $audience = 'INSTITUTION'): void
     {
-        $plan = $this->db()->table('plans')->where('audience', 'INSTITUTION')->where('is_active', true)->whereNotNull('trial_days')->orderBy('position')->value('id');
+        $plan = $this->db()->table('plans')->where('audience', $audience)->where('is_active', true)
+            ->when($audience === 'INSTITUTION', fn (Builder $q) => $q->whereNotNull('trial_days'), fn (Builder $q) => $q->where('price_month', 0))->orderBy('position')->value('id');
         $plan === null || $this->put($tenant, ['plan_id' => $plan, 'price' => 0, 'period' => 'MONTH', 'ends_on' => null], $adminId);
     }
 
@@ -190,7 +195,7 @@ final readonly class ClientPlans
     }
 
     /** @param array<string, mixed> $changes */
-    public static function audit(string $tenant, string $adminId, string $action, array $changes): void
+    public static function audit(string $tenant, ?string $adminId, string $action, array $changes): void
     {
         DB::connection('pgsql_platform')->table('audit_events')->insert(['tenant_id' => $tenant, 'platform_admin_id' => $adminId, 'action' => $action, 'subject_type' => 'institution', 'subject_id' => $tenant,
             'changes_json' => json_encode($changes, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'ip_address' => request()->ip()]);

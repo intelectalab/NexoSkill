@@ -8,6 +8,7 @@ use App\Modules\Billing\Application\Contracts\PlanCatalog;
 use App\Modules\Platform\Infrastructure\ClientPlans;
 use App\Modules\Platform\Infrastructure\PlanStore;
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
+use App\Modules\Platform\Infrastructure\TeacherAccounts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -53,6 +54,12 @@ final readonly class PlanController
     public function clients(): JsonResponse
     {
         return new JsonResponse(['data' => $this->clients->clients()]);
+    }
+
+    /** Las cuentas de docentes y hasta dónde llegó cada una. */
+    public function teachers(TeacherAccounts $accounts): JsonResponse
+    {
+        return new JsonResponse(['data' => $accounts->all()]);
     }
 
     public function money(): JsonResponse

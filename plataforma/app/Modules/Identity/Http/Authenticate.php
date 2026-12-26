@@ -44,6 +44,11 @@ final readonly class Authenticate
             return new JsonResponse(['code' => 'FORBIDDEN', 'message' => 'Para ver esto, ingresa con tu contraseña.'], 403);
         }
 
+        // Un invitado estudia y nada más: no compra, no recibe certificados, no escribe donde lo lean otros ni sube archivos
+        if (SignedInPerson::asGuest($request->session()) && ! self::forGuests($request)) {
+            return new JsonResponse(['code' => 'FORBIDDEN', 'message' => 'Esto no está disponible para quien entra como invitado.'], 403);
+        }
+
         $this->context->setActor($person->id, $person->role->value);
         $request->attributes->set(Person::class, $person);
 
@@ -59,6 +64,19 @@ final readonly class Authenticate
         }
 
         return $next($request);
+    }
+
+    private static function forGuests(Request $request): bool
+    {
+        if ($request->is('api/v1/learn/courses/join', 'api/v1/learn/certificates', 'api/v1/catalog', 'api/v1/catalog/*', 'api/v1/purchases', 'api/v1/purchases/*', 'api/v1/plan/*', 'api/v1/training/*', 'api/v1/support', 'api/v1/support/*', 'api/v1/calendar/link', 'api/v1/me/*')) {
+            return false;
+        }
+
+        return $request->isMethodSafe() || ($request->is(
+            'api/v1/learn/courses/*', 'api/v1/practice/*', 'api/v1/quiz-attempts/*', 'api/v1/mock-attempts/*', 'api/v1/mocks/*', 'api/v1/challenges/*', 'api/v1/challenge-attempts/*',
+            'api/v1/courses/*/choice/*', 'api/v1/courses/*/survey/*', 'api/v1/courses/*/video/*', 'api/v1/formulas/line', 'api/v1/notices/read',
+            // Un archivo y una voz grabada dicen más de alguien que un apodo
+        ) && ! $request->is('*/files', '*/recording', '*/home'));
     }
 
     public static function person(Request $request): Person

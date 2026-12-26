@@ -92,6 +92,11 @@ final readonly class MockShelf implements CourseMocks, MockDates
             ->orderByDesc('created_at')->orderBy('id')->get()->keyBy('id')->all();
     }
 
+    public function count(string $courseId): int
+    {
+        return DB::table('mock_exams')->where('course_id', $courseId)->where('status', '<>', 'ARCHIVED')->count();
+    }
+
     public function has(string $studentId, string $courseId): bool
     {
         // Lo que ya rindió se sigue viendo aunque lo hayan quitado

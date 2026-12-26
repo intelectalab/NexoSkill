@@ -35,6 +35,7 @@ export const texts = {
   title: 'Plan y consumo',
   none: 'Tu institución no tiene límites de plan.',
   noneAbout: 'Si algo cambia, lo verás aquí y te avisaremos antes.',
+  mine: 'Mi plan',
   want: 'Quiero cambiar de plan',
   plan: (name: string) => `Plan ${name}`,
   trialUntil: (date: string) => `Tu prueba termina el ${plainDay(date)}.`,

@@ -15,6 +15,7 @@ import { useHead } from './head';
 import { LandingView } from './LandingView';
 import { headOf, opens, pageAt, pages, solutionAt } from './pages';
 import { GoButton, WIDE } from './parts';
+import { JoinPage } from './JoinPage';
 import { HowPage, PlansPage, PlatformPage, VideosPage } from './ProductPages';
 import { SolutionList, SolutionPage } from './SolutionPages';
 import { texts } from './texts';
@@ -124,6 +125,8 @@ function Page({ landing, path }: { landing: Landing; path: string }) {
         return <Ask {...props} origin="TRIAL" />;
       case 'teachers':
         return <Ask {...props} origin="TEACHER" />;
+      case 'join':
+        return <JoinPage />;
       case 'terms':
       case 'privacy':
         return <LegalPage title={head.title} text={landing[page] ?? ''} />;

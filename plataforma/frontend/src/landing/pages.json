@@ -98,6 +98,10 @@
     "title": "Prueba NexoSkill con tu propio banco",
     "description": "Para docentes: trae tus preguntas, arma una actividad y compártela con tus alumnos. Sin tarjeta."
   },
+  "/crear-cuenta": {
+    "title": "Elige tu contraseña",
+    "description": "El último paso para abrir tu cuenta. Entra con el enlace que te llegó por correo."
+  },
   "/terminos": {
     "title": "Términos del servicio",
     "description": "Qué se contrata, cómo se paga y qué le toca a cada parte."

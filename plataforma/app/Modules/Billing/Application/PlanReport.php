@@ -34,7 +34,7 @@ final class PlanReport
             'next' => $s->next_limits_on === null || $s->next_limits_on <= $s->today ? null : ['on' => $s->next_limits_on, 'note' => $s->next_limits_note, 'changes' => self::changes($limits, json_decode((string) $s->next_limits_json, true))],
             'payments' => DB::table('tenant_payments')->whereNull('voided_at')->orderByDesc('created_at')->limit(24)->get(['id', 'plan_name', 'amount', 'method', 'reference', 'paid_on', 'covers_from', 'covers_to'])
                 ->map(fn (stdClass $p): array => [...(array) $p, 'amount' => (float) $p->amount])->all(),
-            'plans' => json_decode((string) DB::scalar("select app.offered_plans('INSTITUTION')"), true),
+            'plans' => json_decode((string) DB::scalar('select app.offered_plans(?)', [DB::table('tenants')->value('kind')]), true),
         ];
     }
 

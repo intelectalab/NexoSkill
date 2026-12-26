@@ -13,6 +13,10 @@ import { DOOR_PATH, WEB_PATH } from '../sales/texts';
 import { Visit } from '../web/Visit';
 import { BookPage } from '../support/Book';
 import { BOOK_PATH, texts as supportTexts } from '../support/texts';
+import { guest as guestDoor } from '../teachers/api';
+import { GuestDoor } from '../teachers/GuestDoor';
+import { PresentationPage } from '../teachers/PresentationPage';
+import { texts as teacherTexts } from '../teachers/texts';
 import { applyBrand, applyNeutral } from '../theme/brand';
 import { applyLevel } from '../theme/level';
 import { drawnAs } from '../theme/look';
@@ -39,6 +43,8 @@ type View =
   | { kind: 'garden' }
   | { kind: 'sign-in'; problem?: string }
   | { kind: 'link'; link: string }
+  /** El enlace que repartió un docente. */
+  | { kind: 'guest'; link: string; me: Me | null }
   | { kind: 'key'; welcome: Welcome }
   | { kind: 'code'; setup: PhoneSetup | null }
   /** Un equipo del aula: los dibujos de los niños, o su código ya vencido. */
@@ -78,6 +84,28 @@ async function withGoogle(answer: [string, string]): Promise<View> {
   }
 }
 
+/** Lo que va tras el «#» en una de las direcciones que se abren con un enlace. */
+const secretAt = (path: string) =>
+  currentPath() === path && location.hash.length > 1 ? location.hash.slice(1) : null;
+
+/** Quien acaba de registrarse entra sin escribir otra vez su contraseña. Un docente llega a traer sus preguntas. */
+async function withEntry(link: string, personal: boolean): Promise<View> {
+  history.replaceState(personal ? { open: 'import' } : null, '', hrefOf(personal ? '/banco' : '/'));
+  try {
+    const next = await api.enterWithLink(link);
+    return 'second_step' in next ? { kind: 'code', setup: next.setup } : { kind: 'home', me: next };
+  } catch (e) {
+    return { kind: 'sign-in', problem: asApiError(e).message };
+  }
+}
+
+/** Un invitado que vuelve en el mismo equipo sigue donde estaba, sin buscar su enlace. */
+const knownGuest = () =>
+  guestDoor.back().then(
+    () => api.me(),
+    () => null,
+  );
+
 /** Los dibujos, si este equipo está autorizado. /aula#… lo autoriza. Cualquier otro sigue en el ingreso de siempre. */
 async function classroom(): Promise<View | null> {
   const code = currentPath() === '/aula' ? location.hash.slice(1) : '';
@@ -95,6 +123,8 @@ export function InstitutionPage() {
   const [attempt, setAttempt] = useState(0);
   const path = usePath();
   const [google] = useState(googleAnswer);
+  const [entry] = useState(() => secretAt('/entrar'));
+  const [shown] = useState(() => secretAt('/presentacion'));
   const answered = useRef<Promise<View> | null>(null);
   const code = codeIn(path);
 
@@ -102,16 +132,25 @@ export function InstitutionPage() {
     const controller = new AbortController();
     const load = async () => {
       const link = linkFromAddress();
-      const [institution, me] = await Promise.all([
+      const invited = secretAt('/invitado');
+      const [institution, found] = await Promise.all([
         api.institution(controller.signal),
         link === null && currentPath() !== '/aula' ? api.me() : null,
       ]);
+      const known = institution.personal && !found && !entry && !invited && link === null;
+      const me = entry ? null : known ? await knownGuest() : found;
       // Una sola vez aunque la pantalla se monte dos: el código ya no serviría
-      const entered = google && !me ? await (answered.current ??= withGoogle(google)) : null;
-      const room = link === null && !me && !entered ? await classroom() : null;
+      const entered = entry
+        ? await (answered.current ??= withEntry(entry, institution.personal === true))
+        : google && !me
+          ? await (answered.current ??= withGoogle(google))
+          : null;
+      const room =
+        link === null && !me && !entered && !institution.personal ? await classroom() : null;
       if (controller.signal.aborted) return;
       document.title = institution.name;
       if (link !== null) setView({ kind: 'link', link });
+      else if (invited !== null) setView({ kind: 'guest', link: invited, me });
       else if (me) setView({ kind: 'home', me });
       else if (entered) setView(entered);
       else if (room) {
@@ -130,7 +169,7 @@ export function InstitutionPage() {
       setState(problems[asApiError(error).code ?? ''] ?? { kind: 'error' });
     });
     return () => controller.abort();
-  }, [attempt, google]);
+  }, [attempt, google, entry]);
 
   const look = state.kind === 'ready' ? state.institution : null;
   // La pantalla de los niños se ve así aunque la institución tenga también colegio
@@ -235,6 +274,8 @@ export function InstitutionPage() {
       />
     );
 
+  if (path === '/presentacion' && shown !== null) return <PresentationPage link={shown} />;
+
   // La dirección principal es la página pública para quien no ingresó; un enlace a otra pantalla sigue pidiendo ingresar
   const outside = view.kind === 'garden' || (view.kind === 'sign-in' && !view.problem);
   if (institution.web && (path === WEB_PATH || (path === '/' && outside)))
@@ -297,6 +338,24 @@ export function InstitutionPage() {
           link={view.link}
           onEnter={enter}
           onBack={toSignIn}
+        />
+      );
+    case 'guest':
+      return (
+        <GuestDoor
+          institution={institution}
+          link={view.link}
+          me={view.me}
+          onEnter={async (course) => {
+            const me = await api.me();
+            if (me === null) throw new Error(teacherTexts.door.closed);
+            history.replaceState(null, '', hrefOf(`/cursos/${course}`));
+            setView({ kind: 'home', me });
+          }}
+          onBack={() => {
+            history.replaceState(null, '', hrefOf('/'));
+            setView(view.me ? { kind: 'home', me: view.me } : { kind: 'sign-in' });
+          }}
         />
       );
     case 'key':

@@ -11,6 +11,7 @@ import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { plain } from '../ui/plain';
 import { WithFormulas } from '../ui/RichText';
+import { useOpening } from '../router';
 import { Select } from '../ui/Select';
 import { tabLook, tabRow } from '../ui/tab';
 import { useLoad } from '../ui/useLoad';
@@ -58,6 +59,10 @@ export function BankView({
   const [choosing, setChoosing] = useState(false);
   // Aquí y no en la lista: al volver de una pregunta se sigue donde estaba
   const [filter, setFilter] = useState<Filter>({});
+  // Quien acaba de abrir su cuenta llega directo a traer sus preguntas
+  useOpening(bank !== null, (what) => {
+    if (what === 'import') setTaking(true);
+  });
 
   if (bank === null) return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
 

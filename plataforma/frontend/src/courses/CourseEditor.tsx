@@ -13,7 +13,8 @@ import { allows, type Permission, Permissions } from '../permissions';
 import { BankView } from '../questions/BankView';
 import { CourseReport } from '../reports/CourseReport';
 import { useOpening } from '../router';
-import { useFeature, useSay } from '../template';
+import { Share } from '../teachers/Share';
+import { TemplateContext, useFeature, useSay } from '../template';
 import { levelOfStudents } from '../theme/level';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
@@ -68,6 +69,7 @@ export function CourseEditor({ id }: { id: string }) {
   const [creating, setCreating] = useState<boolean | string>(false);
   const [attempt, setAttempt] = useState(0);
   const permissions = useContext(Permissions);
+  const { personal = false } = useContext(TemplateContext);
   const edits = allows(permissions, 'courses.edit');
   const grades = allows(permissions, 'grades.change');
   const mocks = [useFeature('mocks'), allows(permissions, 'exams.manage')].every(Boolean);
@@ -123,6 +125,8 @@ export function CourseEditor({ id }: { id: string }) {
     .filter((key) => !only || ['evaluations', 'people', 'bank', 'settings'].includes(key))
     .filter((key) => key !== 'evaluations' || grades || mocks)
     .filter((key) => key !== 'certificate' || certificates)
+    // Con invitados no se pasa lista
+    .filter((key) => !personal || key !== 'attendance')
     .filter((key) => level === 'KINDER' || (key !== 'day' && key !== 'areas'))
     .filter((key) => {
       const need = needs[key];
@@ -130,7 +134,7 @@ export function CourseEditor({ id }: { id: string }) {
     })
     .map((key) => ({
       key,
-      label: t.tabs[key],
+      label: personal && key === 'people' ? t.share : t.tabs[key],
       ...(key === 'evaluations' ? { count: waiting } : {}),
     }));
   const tab = pick(tabs);
@@ -257,7 +261,12 @@ export function CourseEditor({ id }: { id: string }) {
           />
         )}
         {tab === 'bank' && <BankView courseId={course.id} />}
-        {tab === 'people' && <Participants courseId={course.id} />}
+        {tab === 'people' &&
+          (personal ? (
+            <Share courseId={course.id} published={course.version !== null} />
+          ) : (
+            <Participants courseId={course.id} />
+          ))}
         {tab === 'attendance' && <Attendance courseId={course.id} />}
         {tab === 'day' && <DayAgenda courseId={course.id} />}
         {tab === 'areas' && <Areas courseId={course.id} />}

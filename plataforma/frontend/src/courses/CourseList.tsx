@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
 import { Tag } from '../participation/common';
 import { useMay } from '../permissions';
 import { navigate } from '../router';
-import { useSay } from '../template';
+import { teacher } from '../teachers/api';
+import { texts as teacherTexts } from '../teachers/texts';
+import { TemplateContext, useSay } from '../template';
 import { levelOfStudents } from '../theme/level';
 import { Bar } from '../ui/Bar';
 import { Button } from '../ui/Button';
@@ -15,6 +17,7 @@ import { Link } from '../ui/Link';
 import { Menu } from '../ui/Menu';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
+import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type CourseSummary, courses } from './api';
 import { CourseCard } from './CourseCard';
@@ -38,6 +41,12 @@ export function CourseList({ admin }: { admin: boolean }) {
   const [attempt, setAttempt] = useState(0);
   const edits = useMay('courses.edit');
   const say = useSay();
+  const { personal = false } = useContext(TemplateContext);
+  // Quien enseña aquí y tiene además su cuenta personal puede traer lo que armó en ella
+  const [own] = useLoad(
+    (signal) => (admin || personal ? Promise.resolve({ url: null }) : teacher.personal(signal)),
+    'personal',
+  );
   const reload = () => setAttempt((n) => n + 1);
 
   useEffect(() => {
@@ -86,6 +95,14 @@ export function CourseList({ admin }: { admin: boolean }) {
             >
               {pathTexts.link}
             </Link>
+          )}
+          {own?.url && (
+            <a
+              href={`${own.url}/llevar-cursos`}
+              className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
+            >
+              {teacherTexts.carry.bring}
+            </a>
           )}
           {edits && <Button onClick={() => navigate('/cursos/nuevo')}>{say(t.create)}</Button>}
         </div>

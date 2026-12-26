@@ -174,7 +174,11 @@ function Solutions({ landing, here, onGo }: { landing: Landing; here: boolean; o
 
 function Foot({ landing }: { landing: Landing }) {
   const t = texts.columns;
-  const entry = (page: PageKey) => ({ to: pages[page], name: texts.nav[page], page });
+  const entry = (page: Exclude<PageKey, 'join'>) => ({
+    to: pages[page],
+    name: texts.nav[page],
+    page,
+  });
   const columns = [
     {
       title: t.solutions,

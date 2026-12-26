@@ -45,7 +45,10 @@ import { Complaints } from '../support/Complaints';
 import { Desk } from '../support/Desk';
 import { Help } from '../support/Help';
 import { BOOK_PATH, texts as support } from '../support/texts';
-import { PLAIN, say, type Template, TemplateContext } from '../template';
+import { type Feature, PLAIN, say, type Template, TemplateContext } from '../template';
+import { Carry, Received } from '../teachers/Carry';
+import { GuestContext } from '../teachers/guest';
+import { Present } from '../teachers/Present';
 import { Areas } from '../training/Areas';
 import { Assignments } from '../training/Assignments';
 import { Account } from './Account';
@@ -65,6 +68,11 @@ import { WebEditor } from '../web/WebEditor';
 import { TemplatePage } from './TemplatePage';
 import { texts } from './texts';
 
+/** Lo que solo tiene sentido con una institución detrás. */
+const NOT_PERSONAL: Feature[] = ['families', 'timetable', 'campuses', 'sales', 'training'];
+/** Lo que un invitado no puede usar, o que pediría más que su apodo. */
+const NOT_GUEST: Feature[] = [...NOT_PERSONAL, 'certificates', 'rewards', 'path'];
+
 export function Home({
   institution,
   me,
@@ -77,8 +85,14 @@ export function Home({
   onLook: (changes: Partial<Institution>) => void;
 }) {
   const path = usePath();
+  const given = institution.template ?? PLAIN;
+  const personal = institution.personal === true;
+  const guest = me.guest === true;
   const template: Template = {
-    ...(institution.template ?? PLAIN),
+    ...given,
+    off: [...given.off, ...(guest ? NOT_GUEST : personal ? NOT_PERSONAL : [])],
+    personal,
+    guest,
     level: institution.level,
     place: { name: institution.name, logo: institution.logo ?? null },
   };
@@ -94,7 +108,7 @@ export function Home({
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
   // «Ayuda» está arriba, junto a los avisos.
   const inside =
-    /^\/ayuda(\/|$)/.test(path) ||
+    (!guest && /^\/ayuda(\/|$)/.test(path)) ||
     path.startsWith('/banco/nueva/') ||
     (path.startsWith(`${item.path}/`) &&
       [
@@ -122,7 +136,7 @@ export function Home({
   const page = (() => {
     if (moved !== null) return null;
     if (oldMocks) return <OldMocks attempt={itemId} />;
-    if (path.startsWith('/ayuda')) return <Help role={me.role} ticketId={courseId} />;
+    if (!guest && path.startsWith('/ayuda')) return <Help role={me.role} ticketId={courseId} />;
     if (at === '/anuncios') return <Announcements role={me.role} />;
     if (at === '/mensajes') return <Messages role={me.role} threadId={courseId} />;
     if (me.role === 'PARENT')
@@ -157,7 +171,10 @@ export function Home({
     if (at === '/certificados')
       return me.role === 'COORDINATOR' ? <CertificatesAdmin /> : <MyCertificates />;
     if (at === '/correos') return <Mails />;
-    if (at === '/plan-y-consumo') return <PlanPage />;
+    if (at === '/plan-y-consumo') return <PlanPage personal={personal} />;
+    if (at === '/presentar') return <Present />;
+    if (at === '/llevar-cursos') return <Carry />;
+    if (at === '/traslados') return <Received />;
     if (at === '/avance' && me.role === 'TEACHER') return <CoursesReport />;
     if (at === '/avance' || (at === '/alumnos' && me.role === 'TEACHER')) {
       const title =
@@ -222,42 +239,44 @@ export function Home({
   })();
 
   return (
-    <Office value={me.role === 'COORDINATOR'}>
-      <PersonId value={me.id}>
-        <Permissions value={me.permissions ?? null}>
-          <TemplateContext value={template}>
-            <Shell
-              institution={{ ...institution, template }}
-              me={me}
-              current={item.path}
-              onAccount={() => setDialog('account')}
-            >
-              <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
-                {notice}
-              </p>
-              {page}
-              {dialog === 'account' && (
-                <Account
-                  me={me}
-                  onChangePassword={() => setDialog('password')}
-                  onSignOut={signOut}
-                  onClose={() => setDialog(null)}
-                />
-              )}
-              {dialog === 'password' && (
-                <ChangePassword
-                  me={me}
-                  onSaved={() => {
-                    setDialog(null);
-                    setNotice(texts.change.done);
-                  }}
-                  onClose={() => setDialog(null)}
-                />
-              )}
-            </Shell>
-          </TemplateContext>
-        </Permissions>
-      </PersonId>
-    </Office>
+    <GuestContext value={guest}>
+      <Office value={me.role === 'COORDINATOR'}>
+        <PersonId value={me.id}>
+          <Permissions value={me.permissions ?? null}>
+            <TemplateContext value={template}>
+              <Shell
+                institution={{ ...institution, template }}
+                me={me}
+                current={item.path}
+                onAccount={() => setDialog('account')}
+              >
+                <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
+                  {notice}
+                </p>
+                {page}
+                {dialog === 'account' && (
+                  <Account
+                    me={me}
+                    onChangePassword={() => setDialog('password')}
+                    onSignOut={signOut}
+                    onClose={() => setDialog(null)}
+                  />
+                )}
+                {dialog === 'password' && (
+                  <ChangePassword
+                    me={me}
+                    onSaved={() => {
+                      setDialog(null);
+                      setNotice(texts.change.done);
+                    }}
+                    onClose={() => setDialog(null)}
+                  />
+                )}
+              </Shell>
+            </TemplateContext>
+          </Permissions>
+        </PersonId>
+      </Office>
+    </GuestContext>
   );
 }

@@ -36,6 +36,8 @@ use App\Modules\Sales\Domain\Events\PlanEnded;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
 use App\Modules\Support\Domain\Events\QuestionAnswered;
 use App\Modules\Support\Domain\Events\TicketNeedsStaff;
+use App\Modules\Teachers\Domain\Events\PresentationAnswered;
+use App\Modules\Teachers\Domain\Events\TransferMoved;
 use App\Modules\Training\Domain\Events\AreaBehind;
 use App\Modules\Training\Domain\Events\CourseAssigned;
 use App\Modules\Training\Domain\Events\TrainingDue;
@@ -152,7 +154,28 @@ final readonly class WhenToNotify
 
     public function plan(PlanNews $event): void
     {
-        $this->notifier->send($this->people->administratorsWho('institution.manage'), 'PLAN', $event->title, $event->body, '/plan-y-consumo', $event->key, severity: $event->severity, action: 'Ver mi plan');
+        // En la cuenta personal de un docente no hay administración: es su dueño
+        $this->notifier->send($this->people->administratorsWho('institution.manage') ?: $this->people->withRole('TEACHER'), 'PLAN', $event->title, $event->body, '/plan-y-consumo', $event->key, severity: $event->severity, action: 'Ver mi plan');
+    }
+
+    /** A la administración, que un docente quiere traer sus cursos; al docente, en qué quedó. */
+    public function transfer(TransferMoved $event): void
+    {
+        $several = $event->total === 1 ? '1 curso o banco' : "{$event->total} cursos o bancos";
+        [$title, $body, $path] = match ($event->to) {
+            'ASKED' => ["{$event->teacher} quiere traer sus cursos", "Son $several que armó en su cuenta personal. Se copian sin alumnos ni notas, y tú decides si entran.", '/traslados'],
+            'REJECTED' => ['La administración no aceptó traer tus cursos', 'Conversa con ella si crees que fue un error. En tu cuenta personal siguen igual.', '/cursos'],
+            default => [$event->done === $event->total ? 'Tus cursos ya se copiaron' : ($event->done === 0 ? 'No se pudieron copiar tus cursos' : 'Se copió una parte de tus cursos'),
+                $event->personal ? 'Mira qué pasó y qué quedó pendiente.' : 'Llegaron sin publicar: revísalos y publícalos cuando quieras.', $event->personal ? '/llevar-cursos' : '/cursos'],
+        };
+        $to = $event->personId === null ? $this->context->elevate(fn (): array => $this->people->administratorsWho('courses.edit')) : [$event->personId];
+        $this->notifier->send($to, 'TRANSFER', $title, $body, $path, "transfer:{$event->id}:{$event->to}", severity: $event->to === 'DONE' && $event->done > 0 ? 'SUCCESS' : 'INFO');
+    }
+
+    /** Al docente: su presentación dio resultado. */
+    public function presented(PresentationAnswered $event): void
+    {
+        $this->notifier->send([$event->teacherId], 'PRESENTATION', 'Tu institución pidió información', "{$event->name}, de {$event->institution}, ".($event->wants === 'TRIAL' ? 'quiere probar NexoSkill 30 días.' : 'pidió una demostración.').' Nos ponemos en contacto con esa persona.', '/presentar', "presentation:{$event->presentationId}", severity: 'SUCCESS');
     }
 
     public function complaint(ComplaintFiled $event): void

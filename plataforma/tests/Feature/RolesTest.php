@@ -44,8 +44,9 @@ it('cada ruta del personal que cambia algo pide un permiso', function (): void {
         $middleware = implode(' ', array_map(strval(...), $route->gatherMiddleware()));
         $isStaff = preg_match('/(?:person|Authenticate)(?::[A-Z,]*(?:TEACHER|COORDINATOR)|(?= |$))/', $middleware) === 1;
         $line = $route->methods()[0].' '.$route->uri();
+        // La cuenta personal de un docente es solo suya: no tiene roles que recortar
         // En los foros, muros y videoclases cada quien escribe lo suyo; quien modera se decide por curso
-        if (! str_starts_with($route->uri(), 'api/v1/') || $route->methods()[0] === 'GET' || ! $isStaff || str_contains($middleware, 'may:') || in_array($line, $free, true) || str_contains((string) $route->getActionName(), 'Participation')) {
+        if (! str_starts_with($route->uri(), 'api/v1/') || $route->methods()[0] === 'GET' || ! $isStaff || str_contains($middleware, 'may:') || preg_match('/personal|PersonalAccount/', $middleware) === 1 || in_array($line, $free, true) || str_contains((string) $route->getActionName(), 'Participation')) {
             continue;
         }
         $missing[] = $line;
@@ -56,7 +57,7 @@ it('cada ruta del personal que cambia algo pide un permiso', function (): void {
 it('cada acción de la auditoría tiene su frase', function (): void {
     $found = [];
     foreach (Finder::create()->files()->in(app_path('Modules'))->name('*.php')->notName('AuditSentences.php') as $file) {
-        preg_match_all("/'((?:person|family|course|institution|classroom|certificate|question|role|group|schedule|announcement|grade|mock|campus|support|complaint|sale)\\.[a-z_]+)'/", $file->getContents(), $m);
+        preg_match_all("/'((?:person|family|course|institution|classroom|certificate|question|role|group|schedule|announcement|grade|mock|campus|support|complaint|sale|guests|presentation|transfer)\\.[a-z_]+)'/", $file->getContents(), $m);
         array_push($found, ...$m[1]);
     }
     $isAction = fn (string $a): bool => ! in_array($a, ['institution.manage', 'support.manage', 'support.all', 'support.setup'], true);

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions;
 
+use App\Modules\Questions\Application\CarryBank;
 use App\Modules\Questions\Application\CloseQuizzes;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use App\Modules\Questions\Application\Contracts\BankCopies;
+use App\Modules\Questions\Application\Contracts\BankParcels;
 use App\Modules\Questions\Application\Contracts\ChallengeBank;
+use App\Modules\Questions\Application\Contracts\GroupFigures;
 use App\Modules\Questions\Application\Contracts\MockBank;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
@@ -16,6 +19,7 @@ use App\Modules\Questions\Application\Contracts\Scenes;
 use App\Modules\Questions\Application\CopyBank;
 use App\Modules\Questions\Application\LookOnlyScenes;
 use App\Modules\Questions\Application\QuestionList;
+use App\Modules\Questions\Application\ReadGroupFigures;
 use App\Modules\Questions\Application\ReadQuizResults;
 use App\Modules\Questions\Application\RunActivity;
 use App\Modules\Questions\Application\RunChallenge;
@@ -50,6 +54,8 @@ final class QuestionsServiceProvider extends ServiceProvider
         $this->app->bind(PracticeBank::class, RunPractice::class);
         $this->app->bind(ChallengeBank::class, RunChallenge::class);
         $this->app->bind(MockBank::class, RunMock::class);
+        $this->app->bind(BankParcels::class, CarryBank::class);
+        $this->app->bind(GroupFigures::class, ReadGroupFigures::class);
         $this->app->bind(QuizResults::class, ReadQuizResults::class);
         $this->app->bind(Scenes::class, LookOnlyScenes::class);
     }

@@ -39,6 +39,7 @@ export const texts = {
     CONTACT: 'Escribió desde Contacto',
     TRIAL: 'Pidió la prueba de 30 días',
     TEACHER: 'Docente que quiere probar',
+    PRESENT: 'Vio la presentación de su docente',
   } satisfies Record<Origin, string>,
   sources: {
     WEB: 'Web',

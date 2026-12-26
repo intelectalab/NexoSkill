@@ -41,6 +41,8 @@ use App\Modules\Sales\Domain\Events\PlanEnded;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
 use App\Modules\Support\Domain\Events\QuestionAnswered;
 use App\Modules\Support\Domain\Events\TicketNeedsStaff;
+use App\Modules\Teachers\Domain\Events\PresentationAnswered;
+use App\Modules\Teachers\Domain\Events\TransferMoved;
 use App\Modules\Training\Domain\Events\AreaBehind;
 use App\Modules\Training\Domain\Events\CourseAssigned;
 use App\Modules\Training\Domain\Events\TrainingDue;
@@ -78,6 +80,8 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(ReminderCame::class, [WhenToNotify::class, 'remind']);
         Event::listen(GuardianConfirmed::class, [WhenToNotify::class, 'guardian']);
 
+        Event::listen(TransferMoved::class, [WhenToNotify::class, 'transfer']);
+        Event::listen(PresentationAnswered::class, [WhenToNotify::class, 'presented']);
         Event::listen(PlanNews::class, [WhenToNotify::class, 'plan']);
         Event::listen(ExcuseSent::class, [WhenToNotify::class, 'excuse']);
         Event::listen(ExcuseDecided::class, [WhenToNotify::class, 'excuseDecided']);

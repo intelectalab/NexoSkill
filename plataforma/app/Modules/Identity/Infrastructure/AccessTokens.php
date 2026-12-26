@@ -18,6 +18,9 @@ final readonly class AccessTokens
 
     public const string RESET = 'PASSWORD_RESET';
 
+    /** Para entrar recién elegida la contraseña en el sitio principal. No sirve para cambiarla. */
+    public const string ENTRY = 'ENTRY';
+
     /** Sin letras ni números que se confundan al copiarlos de un papel. */
     private const string KEY_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -32,7 +35,9 @@ final readonly class AccessTokens
     public function links(array $userIds, string $purpose): array
     {
         $links = array_combine($userIds, array_map(fn (): string => Str::random(48), $userIds));
-        $this->store(array_map(self::linkHash(...), $links), $purpose, $purpose === self::RESET ? 60 : 7 * 24 * 60);
+        $this->store(array_map(self::linkHash(...), $links), $purpose, match ($purpose) {
+            self::ENTRY => 5, self::RESET => 60, default => 7 * 24 * 60
+        });
 
         return $links;
     }

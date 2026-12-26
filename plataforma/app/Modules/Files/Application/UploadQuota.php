@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Files\Application;
 
+use App\Modules\Billing\Application\Contracts\Plan;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -11,7 +12,16 @@ use Illuminate\Validation\ValidationException;
 /** Todas las instituciones comparten el disco: una sola persona no puede llenarlo, y una institución tampoco. */
 final readonly class UploadQuota
 {
-    public function __construct(private TenantContext $context) {}
+    public function __construct(private TenantContext $context, private Plan $plan) {}
+
+    /** Para lo que se copia desde otra cuenta: cuenta el espacio de la institución, no lo que una persona sube en un día. */
+    public function room(int $bytes): void
+    {
+        $used = (int) $this->context->elevate(fn (): mixed => DB::table('files')->where('scan_status', '<>', 'INFECTED')->sum('size_bytes'));
+        if ($used + $bytes > config()->integer('filesystems.quota.institution_gb') * 1024 ** 3 || ! $this->plan->fits('STORAGE_MB', (int) ceil($bytes / 1048576))) {
+            throw ValidationException::withMessages(['file' => 'Sus archivos no caben en el espacio de la institución.']);
+        }
+    }
 
     public function check(int $bytes, string $field = 'file'): void
     {

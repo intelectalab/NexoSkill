@@ -224,6 +224,7 @@ export const texts = {
       report: 'Informes',
       settings: 'Ajustes',
     },
+    share: 'Compartir',
     marks: { book: 'Libro de notas', weights: 'Pesos y reglas' },
     mode: 'Modo edición',
     publish: 'Publicar',

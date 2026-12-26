@@ -18,12 +18,14 @@ final class InstitutionController
         // Sin filtro por institución: la base solo muestra la de esta petición.
         $institution = DB::table('tenants')
             ->join('tenant_settings', 'tenant_settings.tenant_id', '=', 'tenants.id')
-            ->sole(['tenants.name', 'tenant_settings.brand_color', 'tenant_settings.logo_file_id', 'tenant_settings.level', 'tenant_settings.style', 'tenant_settings.setup_at', 'tenant_settings.look_json',
+            ->sole(['tenants.name', 'tenants.kind', 'tenant_settings.brand_color', 'tenant_settings.logo_file_id', 'tenant_settings.level', 'tenant_settings.style', 'tenant_settings.setup_at', 'tenant_settings.look_json',
                 'tenant_settings.template_json', 'tenant_settings.login_title', 'tenant_settings.login_text', 'tenant_settings.login_photo_id',
                 'tenant_settings.own_brand', 'tenant_settings.idle_minutes', 'tenant_settings.legal_name', 'tenant_settings.tax_id', 'tenant_settings.address']);
 
         return new JsonResponse(['data' => [
             'name' => $institution->name,
+            // La cuenta personal de un docente se ve sin nada de lo que es de una institución
+            'personal' => $institution->kind === 'TEACHER',
             'brand_color' => $institution->brand_color,
             'level' => $institution->level,
             'style' => $institution->style,

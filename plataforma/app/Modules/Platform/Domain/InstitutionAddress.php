@@ -14,6 +14,6 @@ final class InstitutionAddress
         'estado', 'aulas', 'nexoskill', 'cuenta', 'cdn', 'static', 'assets', 'libro-de-reclamaciones',
         // Las páginas del sitio de ventas
         'soluciones', 'como-funciona', 'plataforma', 'videos', 'actividades', 'precios', 'nosotros', 'marca', 'contacto', 'ingresar',
-        'recuperar-acceso', 'solicitar-demo', 'terminos', 'privacidad', 'comprobar-certificado', 'prueba', 'docentes',
+        'recuperar-acceso', 'solicitar-demo', 'terminos', 'privacidad', 'comprobar-certificado', 'prueba', 'docentes', 'crear-cuenta',
     ];
 }

@@ -236,6 +236,7 @@ export function Shell({
   const drawer = useRef<HTMLDialogElement>(null);
   const items = menuOf(me, institution.template);
   const path = usePath();
+  const guest = me.guest === true;
   const staff = me.role === 'TEACHER' || me.role === 'COORDINATOR';
   const waiting = useWaiting(me, items);
 
@@ -248,13 +249,13 @@ export function Shell({
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
       // Con otra ventana abierta, el atajo no pone una encima
-      if (document.querySelector('dialog[open]')) return;
+      if (guest || document.querySelector('dialog[open]')) return;
       event.preventDefault();
       setDialog('find');
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [guest]);
 
   const shrink = () => {
     localStorage.setItem(SMALL, small ? '0' : '1');
@@ -326,14 +327,16 @@ export function Shell({
           waiting={waiting}
           onGo={() => setOpen(false)}
         />
-        <Link
-          to="/ayuda"
-          onClickCapture={() => setOpen(false)}
-          className="text-frame-ink hover:bg-frame-active mx-2.5 mt-0.5 flex min-h-11 items-center gap-3 rounded-lg px-2.5 no-underline"
-        >
-          <CircleHelp aria-hidden="true" className="size-5.5 shrink-0" strokeWidth={1.8} />
-          {support.help.title}
-        </Link>
+        {!guest && (
+          <Link
+            to="/ayuda"
+            onClickCapture={() => setOpen(false)}
+            className="text-frame-ink hover:bg-frame-active mx-2.5 mt-0.5 flex min-h-11 items-center gap-3 rounded-lg px-2.5 no-underline"
+          >
+            <CircleHelp aria-hidden="true" className="size-5.5 shrink-0" strokeWidth={1.8} />
+            {support.help.title}
+          </Link>
+        )}
       </dialog>
 
       <div className="grid min-h-dvh grid-rows-[auto_1fr]">
@@ -347,18 +350,20 @@ export function Shell({
           >
             <Menu aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            onClick={() => setDialog('find')}
-            aria-keyshortcuts="Control+K"
-            className="text-muted hover:bg-soft sm:border-line sm:bg-surface flex size-11 shrink-0 items-center justify-center gap-2.5 rounded-full sm:w-auto sm:flex-1 sm:justify-start sm:border-2 sm:px-3.5 sm:max-w-[27rem]"
-          >
-            <Search aria-hidden="true" className="max-sm:text-ink size-5 shrink-0" />
-            <span className="flex-1 truncate text-left max-sm:sr-only">{t.search}</span>
-            <kbd className="font-sans border-line rounded-md border px-1.5 text-[13px] max-lg:hidden">
-              Ctrl K
-            </kbd>
-          </button>
+          {!guest && (
+            <button
+              type="button"
+              onClick={() => setDialog('find')}
+              aria-keyshortcuts="Control+K"
+              className="text-muted hover:bg-soft sm:border-line sm:bg-surface flex size-11 shrink-0 items-center justify-center gap-2.5 rounded-full sm:w-auto sm:flex-1 sm:justify-start sm:border-2 sm:px-3.5 sm:max-w-[27rem]"
+            >
+              <Search aria-hidden="true" className="max-sm:text-ink size-5 shrink-0" />
+              <span className="flex-1 truncate text-left max-sm:sr-only">{t.search}</span>
+              <kbd className="font-sans border-line rounded-md border px-1.5 text-[13px] max-lg:hidden">
+                Ctrl K
+              </kbd>
+            </button>
+          )}
           <span className="flex-1" />
           {staff && (
             <button
@@ -370,15 +375,19 @@ export function Shell({
               <span className="max-sm:sr-only">{t.create}</span>
             </button>
           )}
-          <Link
-            to="/ayuda"
-            aria-current={path.startsWith('/ayuda') ? 'page' : undefined}
-            className="hover:bg-soft grid size-11 shrink-0 place-items-center rounded-full max-sm:hidden"
-          >
-            <CircleHelp aria-hidden="true" className="size-6" strokeWidth={1.8} />
-            <span className="sr-only">{support.help.title}</span>
-          </Link>
-          <Bell />
+          {!guest && (
+            <>
+              <Link
+                to="/ayuda"
+                aria-current={path.startsWith('/ayuda') ? 'page' : undefined}
+                className="hover:bg-soft grid size-11 shrink-0 place-items-center rounded-full max-sm:hidden"
+              >
+                <CircleHelp aria-hidden="true" className="size-6" strokeWidth={1.8} />
+                <span className="sr-only">{support.help.title}</span>
+              </Link>
+              <Bell />
+            </>
+          )}
           <button
             type="button"
             onClick={onAccount}

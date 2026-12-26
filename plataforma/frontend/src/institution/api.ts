@@ -42,6 +42,8 @@ export interface Institution {
   google?: boolean;
   /** Su plan trae marca propia: sin ella se ve con el aspecto de su tipo. */
   own_brand?: boolean;
+  /** Es la cuenta personal de un docente: una sola persona, sin administración. */
+  personal?: boolean;
   legal?: { name: string | null; tax_id: string | null; address: string | null };
 }
 
@@ -59,6 +61,8 @@ export interface Me {
   min_password: number;
   /** Ve la pantalla de los niños. */
   child?: boolean;
+  /** Entró con un apodo, por el enlace de su docente. */
+  guest?: boolean;
   /** El dibujo con el que entró, si no usó contraseña. */
   drawing?: string | null;
   /** Por dónde entró un niño sin contraseña: tocando su dibujo en el aula o desde la cuenta de su familia. */
@@ -139,6 +143,9 @@ export const api = {
     }).then(data),
   confirm: (code: string) =>
     request<Data<Me>>('POST', '/session/code', { body: { code } }).then(data),
+  /** Quien acaba de elegir su contraseña al registrarse. Ese permiso sirve una vez. */
+  enterWithLink: (link: string) =>
+    request<Data<Me | NeedsCode>>('POST', '/session/link', { body: { link } }).then(data),
   signOut: () => request<undefined>('DELETE', '/session'),
   forgot: (email: string) => request<undefined>('POST', '/password/forgot', { body: { email } }),
   signUp: (body: { first_name: string; last_name: string; email: string; birth_date: string }) =>

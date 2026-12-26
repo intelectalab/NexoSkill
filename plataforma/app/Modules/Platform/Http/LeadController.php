@@ -27,7 +27,7 @@ final readonly class LeadController
 {
     use AnswersLeads;
 
-    /** Desde qué página escribió: demostración, contacto, prueba de 30 días o prueba para docentes. */
+    /** Desde qué página escribió: demostración, contacto, prueba de 30 días o prueba para docentes. El de una presentación lo pone el servidor. */
     private const array ORIGINS = ['DEMO', 'CONTACT', 'TRIAL', 'TEACHER'];
 
     /** Desde el sitio de ventas, sin cuenta. */

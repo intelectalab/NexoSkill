@@ -1,6 +1,8 @@
 import { useState } from 'react';
 
 import { asApiError } from '../http';
+import { useGuest } from '../teachers/guest';
+import { texts as teacherTexts } from '../teachers/texts';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { TextArea } from '../ui/TextArea';
@@ -15,6 +17,7 @@ const t = texts.comments;
 /** Bajo un elemento del curso o bajo una publicación del muro. `path` es su dirección. */
 export function Comments({ path, onCount }: { path: string; onCount?: (total: number) => void }) {
   const [shown, error, setShown] = useLoad((signal) => read<CommentsState>(path, signal), path);
+  const guest = useGuest();
   // La misma en cada reintento: si la red falla, no se publica dos veces
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [body, setBody] = useState('');
@@ -56,7 +59,7 @@ export function Comments({ path, onCount }: { path: string; onCount?: (total: nu
           </li>
         ))}
       </ul>
-      {shown.open ? (
+      {shown.open && !guest ? (
         <form className="grid gap-3" noValidate onSubmit={form.onSubmit}>
           {form.message && <Notice>{form.message}</Notice>}
           <TextArea
@@ -72,7 +75,7 @@ export function Comments({ path, onCount }: { path: string; onCount?: (total: nu
           </Button>
         </form>
       ) : (
-        <p className="text-muted">{t.closed}</p>
+        <p className="text-muted">{guest ? teacherTexts.guestNote : t.closed}</p>
       )}
     </div>
   );

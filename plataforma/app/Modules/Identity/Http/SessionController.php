@@ -133,7 +133,8 @@ final readonly class SessionController
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return new JsonResponse(null, 204);
+        // Un invitado que sale no vuelve a entrar solo: el equipo puede ser de otra persona
+        return (new JsonResponse(null, 204))->withCookie(cookie()->forget(GuestController::MARK, config()->string('session.path')));
     }
 
     /** Los dibujos de la sección, si este equipo está autorizado y sigue abierta. */
@@ -262,6 +263,17 @@ final readonly class SessionController
         return $this->proceed($request, $person);
     }
 
+    /** Viene de elegir su contraseña en el sitio principal, con un permiso de un solo uso. */
+    public function enterWithLink(Request $request): JsonResponse
+    {
+        [$person, $tokenId] = $this->fromLink($request, AccessTokens::ENTRY);
+        if ($person === null || $tokenId === null || self::refusal($person) !== null || ! $this->tokens->consume($tokenId)) {
+            return new JsonResponse(['code' => 'ACCESS_EXPIRED', 'message' => 'Tu cuenta está lista. Ingresa con tu correo y la contraseña que elegiste.'], 410);
+        }
+
+        return $this->proceed($request, $person);
+    }
+
     /** Antes de mostrar el formulario: ¿el enlace todavía sirve?, ¿de quién es? */
     public function checkLink(Request $request): JsonResponse
     {
@@ -333,12 +345,12 @@ final readonly class SessionController
     }
 
     /** @return array{Person|null, string|null} */
-    private function fromLink(Request $request): array
+    private function fromLink(Request $request, ?string $purpose = null): array
     {
         $link = $request->input('link');
         $token = is_string($link) && strlen($link) <= 100 ? $this->tokens->findLink($link) : null;
 
-        return $token === null ? [null, null] : [$this->people->byId($token->user_id), $token->id];
+        return $token === null || ($token->purpose === AccessTokens::ENTRY) !== ($purpose === AccessTokens::ENTRY) ? [null, null] : [$this->people->byId($token->user_id), $token->id];
     }
 
     /** @return array{Person|null, string|null} */
@@ -425,6 +437,7 @@ final readonly class SessionController
             'drawing' => $drawing, 'entrance' => $entrance,
             'id' => $person->id, 'first_name' => $person->firstName, 'last_name' => $person->lastName,
             'email' => $person->email, 'role' => $person->role->value, 'min_password' => $person->role->minPasswordLength(),
+            'guest' => SignedInPerson::asGuest($request->session()),
             'role_name' => $person->roleName, 'permissions' => $person->permissions,
         ];
     }

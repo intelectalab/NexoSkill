@@ -32,7 +32,9 @@ import {
   Network,
   Notebook,
   Package,
+  PackageOpen,
   Palette,
+  Presentation,
   Ruler,
   ScrollText,
   Settings2,
@@ -65,6 +67,8 @@ interface Screen {
   need?: Permission;
   /** De qué opción de la plantilla es. */
   feature?: Feature;
+  /** Solo en la cuenta personal de un docente, o solo fuera de ella. */
+  only?: 'personal' | 'institution';
 }
 
 export interface MenuItem extends Screen {
@@ -180,6 +184,24 @@ const screens: Record<Role, Record<string, Screen>> = {
       label: 'Tipos de actividad',
       about: 'Los 58 tipos, para probarlos y crear los tuyos.',
       need: 'bank.edit',
+    },
+    '/presentar': {
+      icon: Presentation,
+      label: 'Presentar a mi institución',
+      about: 'Una página con lo que lograste con tus alumnos.',
+      only: 'personal',
+    },
+    '/llevar-cursos': {
+      icon: PackageOpen,
+      label: 'Llevar mis cursos',
+      about: 'Copiarlos a la institución donde enseñas.',
+      only: 'personal',
+    },
+    '/plan-y-consumo': {
+      icon: Gauge,
+      label: 'Mi plan',
+      about: 'Qué trae tu cuenta y cuánto usas.',
+      only: 'personal',
     },
     '/horario': timetable,
   },
@@ -355,6 +377,12 @@ const screens: Record<Role, Record<string, Screen>> = {
       about: 'Qué puede hacer cada docente y cada administrador.',
       need: 'roles.manage',
     },
+    '/traslados': {
+      icon: PackageOpen,
+      label: 'Cursos de tus docentes',
+      about: 'Lo que un docente quiere traer de su cuenta personal.',
+      need: 'courses.edit',
+    },
     '/avance': {
       icon: ChartColumn,
       label: 'Avance y riesgo',
@@ -497,6 +525,19 @@ const teacher: Record<Level, Entry[]> = {
   HIGHER: instructor,
   COMPANY: instructor,
 };
+
+/** Un docente por su cuenta: sus cursos, sus resultados y cómo llevarlos a donde enseña. */
+const onTheirOwn: Entry[] = [
+  '/',
+  '/cursos',
+  '/banco',
+  '/por-calificar',
+  ['/avance', 'Avance de tus alumnos'],
+  '/calendario',
+  '/presentar',
+  '/llevar-cursos',
+  '/plan-y-consumo',
+];
 
 const parentAtSchool: Entry[] = [
   '/',
@@ -661,7 +702,7 @@ export function groupName(group: Group, level: Level): string {
 const formal = (level: Level) => ['KINDER', 'PRIMARY', 'SCHOOL', 'COMPANY'].includes(level);
 
 /** El menú aprobado de cada tipo de cuenta en cada tipo de institución, en su orden, y detrás lo que va aparte. */
-function menuFor(role: Role, level: Level): MenuItem[] {
+function menuFor(role: Role, level: Level, personal: boolean): MenuItem[] {
   const all = screens[role];
   const item = (entry: Entry, group?: Group): MenuItem[] => {
     const [path, label] = typeof entry === 'string' ? [entry] : entry;
@@ -688,7 +729,9 @@ function menuFor(role: Role, level: Level): MenuItem[] {
       : (role === 'STUDENT'
           ? student[level]
           : role === 'TEACHER'
-            ? teacher[level]
+            ? personal
+              ? onTheirOwn
+              : teacher[level]
             : parent(level)
         ).flatMap((e) => item(e));
   const listed = new Set(shown.map((i) => i.path));
@@ -708,9 +751,13 @@ export const menuOf = (who: Who, template: Template = PLAIN) =>
 
 /** Todas las pantallas de su tipo de cuenta, sin lo que su rol no permite ni lo que su institución apagó. */
 export function screensOf({ role, permissions }: Who, template: Template = PLAIN): MenuItem[] {
-  return menuFor(role, template.level ?? 'SCHOOL')
+  const { personal = false, guest = false } = template;
+  return menuFor(role, template.level ?? 'SCHOOL', personal)
     .filter(
-      ({ need, feature }) =>
+      ({ path, need, feature, only }) =>
+        (only === undefined || (only === 'personal') === personal) &&
+        // Con un apodo se entra a un curso, y nada más
+        (!guest || path === '/cursos') &&
         (need === undefined || allows(permissions, need)) &&
         (feature === undefined || uses(template, feature)),
     )

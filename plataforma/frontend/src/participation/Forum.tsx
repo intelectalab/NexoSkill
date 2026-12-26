@@ -5,6 +5,8 @@ import { when } from '../dates';
 import type { FileInfo } from '../files';
 import { asApiError } from '../http';
 import { navigate, usePath } from '../router';
+import { readOnly, useGuest } from '../teachers/guest';
+import { texts as teacherTexts } from '../teachers/texts';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
@@ -58,10 +60,12 @@ function Topics({
   base: string;
   sample: ForumState | undefined;
 }) {
-  const [shown, error, setShown] = useLoad(
+  const guest = useGuest();
+  const [loaded, error, setShown] = useLoad(
     (signal) => (sample ? Promise.resolve(sample) : read<ForumState>(room, signal)),
     room,
   );
+  const shown = readOnly(loaded, guest);
   const [writing, setWriting] = useState(false);
   const [page, setPage] = useState(1);
   const more = useSubmit(async () => {
@@ -81,7 +85,9 @@ function Topics({
         <p className="text-muted">{t.both}</p>
       )}
       {must && <p className="font-semibold">{t.first}</p>}
-      {!shown.open && <p className="font-semibold">{texts.closed}</p>}
+      {!shown.open && (
+        <p className="font-semibold">{guest ? teacherTexts.guestNote : texts.closed}</p>
+      )}
       {shown.open &&
         (writing || must ? (
           <NewTopic
@@ -225,7 +231,9 @@ function NewTopic({
 
 function Topic({ room, base, id }: { room: Room; base: string; id: string }) {
   const at = `${room}/${id}`;
-  const [shown, error, setShown] = useLoad((signal) => read<TopicState>(at, signal), at);
+  const guest = useGuest();
+  const [loaded, error, setShown] = useLoad((signal) => read<TopicState>(at, signal), at);
+  const shown = readOnly(loaded, guest);
   const [problem, setProblem] = useState<string | null>(null);
   const put = (path: string, body: object) => {
     setProblem(null);
@@ -330,7 +338,9 @@ function Topic({ room, base, id }: { room: Room; base: string; id: string }) {
       {shown.open ? (
         <Reply path={`${at}/replies`} onSaved={setShown} />
       ) : (
-        <p className="font-semibold">{shown.locked ? t.lockedNote : texts.closed}</p>
+        <p className="font-semibold">
+          {shown.locked ? t.lockedNote : guest ? teacherTexts.guestNote : texts.closed}
+        </p>
       )}
     </div>
   );

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity;
 
 use App\Modules\Identity\Application\AccessMail;
+use App\Modules\Identity\Application\Contracts\AccountOpener;
 use App\Modules\Identity\Application\Contracts\AdministratorInviter;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
@@ -13,16 +14,21 @@ use App\Modules\Identity\Application\Contracts\OnBehalfOf;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Application\Contracts\StudentIntake;
 use App\Modules\Identity\Application\Families;
+use App\Modules\Identity\Application\ForgetGuests;
 use App\Modules\Identity\Application\ForgetVisits;
 use App\Modules\Identity\Application\ImportStudents;
 use App\Modules\Identity\Application\InviteAdministrator;
+use App\Modules\Identity\Application\OpenFirstAccount;
 use App\Modules\Identity\Application\RequestPerson;
 use App\Modules\Identity\Http\AuditController;
 use App\Modules\Identity\Http\Authenticate;
 use App\Modules\Identity\Http\ClassroomController;
 use App\Modules\Identity\Http\GoogleReturnController;
+use App\Modules\Identity\Http\GuestController;
+use App\Modules\Identity\Http\GuestLinkController;
 use App\Modules\Identity\Http\InstitutionSession;
 use App\Modules\Identity\Http\PeopleController;
+use App\Modules\Identity\Http\PersonalAccount;
 use App\Modules\Identity\Http\RequirePermission;
 use App\Modules\Identity\Http\RoleController;
 use App\Modules\Identity\Http\RunAsPerson;
@@ -45,6 +51,7 @@ final class IdentityServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(AccountOpener::class, OpenFirstAccount::class);
         $this->app->bind(AdministratorInviter::class, InviteAdministrator::class);
         $this->app->bind(AuditTrail::class, AuditLog::class);
         $this->app->bind(Guardianship::class, Families::class);
@@ -57,6 +64,7 @@ final class IdentityServiceProvider extends ServiceProvider
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->job(new DeliverOutbox)->everyMinute();
             $schedule->job(new ForgetVisits)->dailyAt('03:45');
+            $schedule->job(new ForgetGuests)->dailyAt('04:15');
         });
     }
 
@@ -78,6 +86,7 @@ final class IdentityServiceProvider extends ServiceProvider
         });
         Route::middlewareGroup('institution', ['throttle:institution', ResolveInstitution::class, InstitutionSession::class, 'web']);
         Route::aliasMiddleware('person', Authenticate::class);
+        Route::aliasMiddleware('personal', PersonalAccount::class);
         Route::aliasMiddleware('may', RequirePermission::class);
 
         // Google vuelve siempre a la misma dirección, la del dominio principal
@@ -95,6 +104,11 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::post('signup', [SessionController::class, 'signUp']);
             Route::post('session/google', [SessionController::class, 'google']);
             Route::post('session/google/enter', [SessionController::class, 'enterWithGoogle']);
+            Route::post('session/guest/look', [GuestController::class, 'look']);
+            Route::post('session/guest', [GuestController::class, 'enter']);
+            Route::post('session/guest/back', [GuestController::class, 'back']);
+            Route::post('session/guest/code', [GuestController::class, 'enterWithCode']);
+            Route::post('session/link', [SessionController::class, 'enterWithLink']);
             Route::post('password/forgot', [SessionController::class, 'forgot']);
             Route::post('password/link', [SessionController::class, 'checkLink']);
             Route::post('password', [SessionController::class, 'choosePassword']);
@@ -108,6 +122,16 @@ final class IdentityServiceProvider extends ServiceProvider
                     Route::put('drawings', [ClassroomController::class, 'draw'])->middleware('may:attendance.take');
                     Route::post('door', [ClassroomController::class, 'open'])->middleware('may:attendance.take');
                     Route::delete('door', [ClassroomController::class, 'close'])->middleware('may:attendance.take');
+                });
+            });
+
+            Route::middleware([Authenticate::class.':TEACHER', PersonalAccount::class])->prefix('guest-links')->group(function (): void {
+                Route::get('/', [GuestLinkController::class, 'index']);
+                Route::post('/', [GuestLinkController::class, 'store']);
+                Route::prefix('{link}')->whereUuid('link')->group(function (): void {
+                    Route::get('/', [GuestLinkController::class, 'show']);
+                    Route::post('close', [GuestLinkController::class, 'close']);
+                    Route::post('guests/{guest}/code', [GuestLinkController::class, 'code'])->whereUuid('guest');
                 });
             });
 

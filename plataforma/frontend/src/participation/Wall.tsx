@@ -3,6 +3,8 @@ import { useState } from 'react';
 
 import type { FileInfo } from '../files';
 import { asApiError } from '../http';
+import { readOnly, useGuest } from '../teachers/guest';
+import { texts as teacherTexts } from '../teachers/texts';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Notice } from '../ui/Notice';
@@ -31,10 +33,12 @@ export function Wall({
   sample?: WallState;
 }) {
   const room = roomOf('wall', courseId, itemId);
-  const [shown, error, setShown] = useLoad(
+  const guest = useGuest();
+  const [loaded, error, setShown] = useLoad(
     (signal) => (sample ? Promise.resolve(sample) : read<WallState>(room, signal)),
     room,
   );
+  const shown = readOnly(loaded, guest);
   const [page, setPage] = useState(1);
   const [problem, setProblem] = useState<string | null>(null);
   const [talking, setTalking] = useState<string | null>(null);
@@ -72,7 +76,7 @@ export function Wall({
           }}
         />
       ) : (
-        <p className="font-semibold">{texts.closed}</p>
+        <p className="font-semibold">{guest ? teacherTexts.guestNote : texts.closed}</p>
       )}
       {problem && <Notice>{problem}</Notice>}
       {shown.posts.length === 0 && (

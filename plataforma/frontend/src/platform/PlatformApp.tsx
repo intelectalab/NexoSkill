@@ -25,6 +25,7 @@ import { Money } from './Money';
 import { OneClient } from './OneClient';
 import { Plans } from './Plans';
 import { Posts } from './Posts';
+import { TeacherAccounts } from './TeacherAccounts';
 import { Team } from './Team';
 import { texts } from './texts';
 
@@ -74,6 +75,12 @@ export function PlatformApp() {
       return (
         <main className={wide}>
           <Plans edits={me.permissions.includes('plans')} />
+        </main>
+      );
+    if (path === '/docentes')
+      return (
+        <main className={wide}>
+          <TeacherAccounts />
         </main>
       );
     if (path === '/cobros')

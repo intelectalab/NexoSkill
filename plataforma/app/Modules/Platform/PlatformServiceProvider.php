@@ -6,8 +6,10 @@ namespace App\Modules\Platform;
 
 use App\Modules\Billing\Domain\Events\PlanWanted;
 use App\Modules\Platform\Application\CheckServices;
+use App\Modules\Platform\Application\Contracts\TransferBook;
 use App\Modules\Platform\Application\MorningReport;
 use App\Modules\Platform\Application\ReceivePlanRequest;
+use App\Modules\Platform\Application\ReceivePresentation;
 use App\Modules\Platform\Application\ReceiveTicket;
 use App\Modules\Platform\Application\WatchTeamTickets;
 use App\Modules\Platform\Console\SavePlatformAdmin;
@@ -25,6 +27,7 @@ use App\Modules\Platform\Http\PlanController;
 use App\Modules\Platform\Http\PlatformSession;
 use App\Modules\Platform\Http\PostController;
 use App\Modules\Platform\Http\SessionController;
+use App\Modules\Platform\Http\SignupController;
 use App\Modules\Platform\Http\SiteController;
 use App\Modules\Platform\Http\SiteFileController;
 use App\Modules\Platform\Http\StatusController;
@@ -37,7 +40,9 @@ use App\Modules\Platform\Infrastructure\QueueHeartbeat;
 use App\Modules\Platform\Infrastructure\QueueProbe;
 use App\Modules\Platform\Infrastructure\RedisProbe;
 use App\Modules\Platform\Infrastructure\SocketProbe;
+use App\Modules\Platform\Infrastructure\Transfers;
 use App\Modules\Support\Domain\Events\TeamNeeded;
+use App\Modules\Teachers\Domain\Events\PresentationAnswered;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Queue\Events\JobFailed;
@@ -49,6 +54,7 @@ final class PlatformServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(TransferBook::class, Transfers::class);
         $this->app->bind(CheckServices::class, fn (): CheckServices => new CheckServices([
             new DatabaseProbe,
             new RedisProbe,
@@ -73,6 +79,7 @@ final class PlatformServiceProvider extends ServiceProvider
         }
 
         Event::listen(TeamNeeded::class, [ReceiveTicket::class, 'handle']);
+        Event::listen(PresentationAnswered::class, [ReceivePresentation::class, 'handle']);
         Event::listen(PlanWanted::class, [ReceivePlanRequest::class, 'handle']);
         Event::listen(JobFailed::class, fn () => Incidents::add(Incidents::JOBS));
 
@@ -91,6 +98,9 @@ final class PlatformServiceProvider extends ServiceProvider
             Route::get('', [LandingController::class, 'show']);
             Route::get('images/{box}', [LandingController::class, 'image'])->whereIn('box', SiteImage::BOXES);
             Route::post('leads', [LeadController::class, 'ask'])->middleware('throttle:leads');
+            Route::post('signup', [SignupController::class, 'ask']);
+            Route::post('signup/check', [SignupController::class, 'check'])->middleware('throttle:60,1');
+            Route::post('signup/confirm', [SignupController::class, 'confirm'])->middleware('throttle:20,1');
             Route::get('certificates/{code}', CertificateAddressController::class)->where('code', '[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}')->middleware('throttle:certificates');
             Route::get('posts', [PostController::class, 'index']);
             Route::get('posts/images/{name}', [PostController::class, 'image'])->whereUuid('name');
@@ -150,6 +160,7 @@ final class PlatformServiceProvider extends ServiceProvider
                     });
                     Route::middleware(EnsureTeamMay::class.':institutions.view,billing,plans')->group(function (): void {
                         Route::get('clients', [PlanController::class, 'clients']);
+                        Route::get('teachers', [PlanController::class, 'teachers']);
                         Route::get('clients/{client}', [PlanController::class, 'client'])->whereUuid('client');
                     });
                     Route::middleware(EnsureTeamMay::class.':billing')->group(function (): void {

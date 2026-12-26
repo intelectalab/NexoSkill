@@ -6,6 +6,8 @@ import { type FileInfo, scanned } from '../files';
 import { asApiError } from '../http';
 import { size } from '../courses/texts';
 import { useSay } from '../template';
+import { useGuest } from '../teachers/guest';
+import { texts as teacherTexts } from '../teachers/texts';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
@@ -204,6 +206,7 @@ function Hand({
   shown: LearnerTask;
   onSaved: (next: LearnerTask) => void;
 }) {
+  const guest = useGuest();
   const [text, setText] = useState(shown.work?.text ?? '');
   const [list, setList] = useState<FileInfo[]>(shown.work?.files ?? []);
   const [state, setState] = useState<'idle' | 'uploading' | 'scanning'>('idle');
@@ -273,7 +276,8 @@ function Hand({
           error={fields.text}
         />
       )}
-      {shown.allow_file && (
+      {guest && shown.allow_file && <p className="text-muted">{teacherTexts.guestFiles}</p>}
+      {shown.allow_file && !guest && (
         <div className="grid gap-3">
           {list.length > 0 && (
             <ul className="grid gap-2" aria-label={t.files}>

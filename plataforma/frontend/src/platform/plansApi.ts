@@ -61,6 +61,21 @@ export interface Client {
   students: Amount;
   storage_mb: Amount;
 }
+/** Una cuenta de docente y hasta dónde llegó. */
+export interface TeacherAccount {
+  id: string;
+  name: string;
+  created_at: string;
+  last_seen_at: string | null;
+  bank: boolean;
+  shared: boolean;
+  answers: number;
+  enough: boolean;
+  presented: boolean;
+  /** La institución que llegó por su presentación y abrió su aula, y la que además pagó. */
+  trial: string | null;
+  bought: string | null;
+}
 export interface ClientPayment extends Payment {
   tenant_id: string;
   client: string;
@@ -121,6 +136,7 @@ export const plansApi = {
   announce: (id: string, body: { on: string; note: string }) =>
     send<{ told: number }>('POST', `/plans/${id}/announce`, body),
   clients: get<Client[]>('/clients'),
+  teachers: get<TeacherAccount[]>('/teachers'),
   money: get<Money>('/money'),
   client: (id: string) => get<OneClient>(`/clients/${id}`),
   put: (

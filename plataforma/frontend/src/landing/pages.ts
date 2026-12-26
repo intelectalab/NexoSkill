@@ -29,6 +29,7 @@ export const pages = {
   demo: '/solicitar-demo',
   trial: '/prueba',
   teachers: '/docentes',
+  join: '/crear-cuenta',
   terms: '/terminos',
   privacy: '/privacidad',
   book: '/libro-de-reclamaciones',

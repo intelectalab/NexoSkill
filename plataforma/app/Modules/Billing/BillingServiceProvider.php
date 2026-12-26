@@ -45,5 +45,10 @@ final class BillingServiceProvider extends ServiceProvider
             Route::get('/', [PlanController::class, 'show']);
             Route::post('request', [PlanController::class, 'request'])->middleware('throttle:10,60');
         });
+        // En la cuenta personal de un docente no hay administración: su plan lo ve su dueño
+        Route::prefix('api/v1/teacher/plan')->middleware(['institution', 'person:TEACHER', 'personal'])->group(function (): void {
+            Route::get('/', [PlanController::class, 'show']);
+            Route::post('request', [PlanController::class, 'request'])->middleware('throttle:10,60');
+        });
     }
 }

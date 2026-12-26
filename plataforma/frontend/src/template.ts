@@ -36,6 +36,10 @@ export interface Template {
   level?: Level;
   /** Su nombre y su logo, para lo que lleva los dos. También los pone la aplicación. */
   place?: { name: string; logo: string | null };
+  /** Es la cuenta personal de un docente. */
+  personal?: boolean;
+  /** Quien mira entró con un apodo, por el enlace de su docente. */
+  guest?: boolean;
 }
 
 export const PLAIN: Template = {

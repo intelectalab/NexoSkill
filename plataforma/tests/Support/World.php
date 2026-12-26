@@ -124,6 +124,14 @@ final class World
         $this->add('grade_groups', null, [...$inCourse, 'name' => 'Prácticas', 'weight' => 40]);
         $this->add('gradebook_overrides', null, [...$inCourse, 'activity_id' => $this->id['tarea'], 'student_id' => $this->id['ana'], 'percent' => 80, 'reason' => 'x', 'created_by' => $this->id['docente']]);
 
+        // Lo de la cuenta personal de un docente: la base solo deja repartir enlaces de invitado desde una
+        $this->platform()->table('tenants')->where('id', $t)->update(['kind' => 'TEACHER', 'listed' => false]);
+        $this->add('guest_links', 'enlace', [...$inCourse, 'token_hash' => hash('sha256', Str::random()), 'token_enc' => 'x', 'max_guests' => 30, 'closes_at' => now()->addDays(10), 'created_by' => $this->id['docente']]);
+        $this->platform()->table('tenants')->where('id', $t)->update(['kind' => 'INSTITUTION', 'listed' => true]);
+        $this->add('guests', null, ['user_id' => $this->id['beto'], 'link_id' => $this->id['enlace'], 'nickname' => 'Tigre', 'session_hash' => hash('sha256', Str::random())]);
+        $this->add('teacher_presentations', null, [...$inCourse, 'token_hash' => hash('sha256', Str::random()), 'token_enc' => 'x', 'institution' => 'Instituto del Sur', 'summary_json' => '{}', 'created_by' => $this->id['docente'], 'expires_at' => now()->addDays(60)]);
+        $this->add('signup_requests', null, ['kind' => 'INSTITUTION', 'email' => "{$this->slug}@ejemplo.test", 'data_json' => '{}', 'token_hash' => hash('sha256', Str::random()), 'terms_version' => 'x', 'expires_at' => now()->addDay()]);
+
         // Banco con una pregunta publicada y un intento de cada alumno
         $this->add('question_banks', 'banco', ['title' => 'Banco', 'status' => 'PUBLISHED']);
         $this->add('skills', 'tema', ['bank_id' => $this->id['banco'], 'unit_title' => 'U', 'title' => 'Fracciones', 'concept_text' => 'x', 'complexity_level' => 1]);

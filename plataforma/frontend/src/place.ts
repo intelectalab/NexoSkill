@@ -22,6 +22,7 @@ const SITE = [
   'comprobar-certificado',
   'prueba',
   'docentes',
+  'crear-cuenta',
   'estado',
   'libro-de-reclamaciones',
 ];

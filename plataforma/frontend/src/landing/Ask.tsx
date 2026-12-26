@@ -3,6 +3,7 @@ import { pages, opens } from './pages';
 import { pageTexts } from './pageTexts';
 import { Label, More, WIDE } from './parts';
 import type { PageProps } from './ProductPages';
+import { SignUpForm, signsUp } from './SignUpForm';
 import { SiteForm } from './SiteForm';
 import { texts } from './texts';
 
@@ -16,8 +17,10 @@ export function Ask({
   title,
   description,
   origin,
-}: PageProps & { origin: Exclude<Origin, 'CONTACT'> }) {
-  const { label, steps } = pageTexts.ask[origin];
+}: PageProps & { origin: Exclude<Origin, 'CONTACT' | 'PRESENT'> }) {
+  // Donde se puede registrar por su cuenta, no hace falta esperar a que le escriban
+  const own = origin !== 'DEMO' && signsUp(landing, origin);
+  const { label, steps } = pageTexts.ask[own ? (`${origin}_NOW` as const) : origin];
   const email = landing.contact_email;
   return (
     <section className="bg-site-mist pt-17.5 pb-22">
@@ -49,7 +52,7 @@ export function Ask({
           )}
         </div>
         <div className={CARD}>
-          <SiteForm landing={landing} origin={origin} />
+          {own ? <SignUpForm kind={origin} /> : <SiteForm landing={landing} origin={origin} />}
         </div>
       </div>
     </section>

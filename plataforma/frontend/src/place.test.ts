@@ -9,6 +9,7 @@ it.each([
   ['nexoskill.test', '/estado', 'landing', ''],
   ['nexoskill.test', '/libro-de-reclamaciones', 'landing', ''],
   ['nexoskill.test', '/nosotros', 'landing', ''],
+  ['nexoskill.test', '/crear-cuenta', 'landing', ''],
   ['nexoskill.test', '/blog', 'landing', ''],
   ['nexoskill.test', '/blog/como-empezar', 'landing', ''],
   ['nexoskill.test', '/soluciones/colegios', 'landing', ''],

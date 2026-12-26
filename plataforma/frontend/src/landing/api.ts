@@ -126,3 +126,35 @@ export const findCertificate = (code: string) =>
 /** La portada con los planes que se muestran de verdad. */
 export const withPlans = (landing: Landing): Landing =>
   landing.offered.length > 0 ? { ...landing, plans: landing.offered } : landing;
+
+/** Con qué pide su cuenta un docente o empieza su prueba una institución. */
+export interface SignupInput {
+  kind: 'TEACHER' | 'INSTITUTION';
+  first_name: string;
+  last_name: string;
+  email: string;
+  level: Level | '';
+  teaches: string;
+  name: string;
+  slug: string;
+  accept: boolean;
+}
+/** Un pedido confirmado desde el correo, que espera su contraseña. */
+export interface PendingAccount {
+  kind: SignupInput['kind'];
+  first_name: string;
+  institution: string | null;
+  slug: string | null;
+  min_password: number;
+}
+export const signup = {
+  ask: (body: SignupInput) => request<undefined>('POST', '/landing/signup', { body }),
+  check: (link: string) =>
+    request<{ data: PendingAccount }>('POST', '/landing/signup/check', { body: { link } }).then(
+      ({ data }) => data,
+    ),
+  confirm: (body: { link: string; password: string; slug?: string }) =>
+    request<{ data: { url: string } }>('POST', '/landing/signup/confirm', { body }).then(
+      ({ data }) => data,
+    ),
+};

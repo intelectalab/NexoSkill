@@ -2,7 +2,8 @@ import type { Used } from './api';
 import { amount, texts as t } from './texts';
 
 export const isNear = ({ used, limit }: { used: number; limit: number | null }) =>
-  limit !== null && limit > 0 && used * 100 >= limit * 80;
+  // Con lugar para uno solo, estar lleno es lo normal
+  limit !== null && limit > 1 && used * 100 >= limit * 80;
 
 /** Cuánto se usa de lo que trae el plan. Cerca del límite cambia de color y lo dice. */
 export function Usage({ of, name }: { of: Pick<Used, 'key' | 'used' | 'limit'>; name?: string }) {

@@ -99,6 +99,10 @@ final readonly class Issuer
     /** @param stdClass&object{hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null} $settings  lo que el curso deja vacío sale de su plantilla */
     private function give(string $courseId, string $studentId, ?string $grade, stdClass $settings): bool
     {
+        // Un apodo no es a quien se le certifica algo
+        if ($this->context->elevate(fn (): bool => DB::table('guests')->where('user_id', $studentId)->exists())) {
+            return false;
+        }
         $person = $this->people->describe([$studentId])[$studentId] ?? abort(404);
         $title = (string) ($this->courses->published($courseId)['course']['title'] ?? '');
         $code = self::code();

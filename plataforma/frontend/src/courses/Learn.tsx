@@ -18,6 +18,7 @@ import { PracticePages } from '../practice/PracticePages';
 import { Activity } from '../questions/Activity';
 import { hrefOf, navigate } from '../router';
 import { PackageItem } from '../scorm/PackageItem';
+import { useGuest } from '../teachers/guest';
 import { useFeature, useSay } from '../template';
 import { useCourseLevel } from '../theme/level';
 import { Button } from '../ui/Button';
@@ -56,6 +57,7 @@ export function MyCourses() {
   const say = useSay();
   const [shown, error] = useLoad((signal) => learn.mine(signal), 'list');
   const [joining, setJoining] = useState(false);
+  const guest = useGuest();
   const mocks = useFeature('mocks');
   const list = shown?.data.filter((c) => mocks || c.mode !== 'MOCKS') ?? null;
   return (
@@ -64,7 +66,7 @@ export function MyCourses() {
         <h1 className="text-4xl font-bold">{say(t.title)}</h1>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <PathsLink />
-          {shown?.can_join && (
+          {shown?.can_join && !guest && (
             <Button look="plain" onClick={() => setJoining(true)}>
               {t.join}
             </Button>

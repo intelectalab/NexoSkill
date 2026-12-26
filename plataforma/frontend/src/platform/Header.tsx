@@ -11,6 +11,7 @@ const pages: [path: string, name: string, ...needs: Permission[]][] = [
   ['/blog', texts.blog.title, 'site'],
   ['/prospectos', leads.crm, 'leads'],
   ['/uso', plansTexts.use.title, 'institutions.view', 'billing', 'plans'],
+  ['/docentes', plansTexts.teachers.title, 'institutions.view', 'billing', 'plans'],
   ['/cobros', plansTexts.money.title, 'billing'],
   ['/planes', plansTexts.plans.title, 'plans', 'billing'],
   ['/soporte', support.desk.title, 'support'],
