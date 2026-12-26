@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sales\Application;
+
+use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Sales\Domain\Events\LeadNeedsStaff;
+use App\Shared\Leads\LeadSide;
+use App\Shared\Outbox\Outbox;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/** Los prospectos de una institución. NexoSkill no los ve. */
+final readonly class InstitutionLeads implements LeadSide
+{
+    public function __construct(private TenantContext $context, private StudentDirectory $people, private Outbox $outbox) {}
+
+    public function db(): Connection
+    {
+        return DB::connection(TenantContext::CONNECTION);
+    }
+
+    public function table(): string
+    {
+        return 'sales_leads';
+    }
+
+    public function tenantId(): ?string
+    {
+        return $this->context->tenantId();
+    }
+
+    public function me(): array
+    {
+        $id = $this->context->userId();
+
+        return ['id' => $id, 'name' => $id === null ? 'La página de cursos' : ($this->names([$id])[$id] ?? 'Administración')];
+    }
+
+    public function staff(): array
+    {
+        return $this->names($this->context->elevate(fn (): array => $this->people->administratorsWho('sales.manage')));
+    }
+
+    public function zone(): string
+    {
+        $zone = $this->context->elevate(fn (): mixed => DB::table('tenant_settings')->value('timezone'));
+
+        return is_string($zone) ? $zone : 'America/Lima';
+    }
+
+    public function firstStages(): array
+    {
+        return [
+            ['name' => 'Nuevo', 'kind' => 'NEW', 'chance' => 10], ['name' => 'En conversación', 'kind' => 'OPEN', 'chance' => 30], ['name' => 'Por matricularse', 'kind' => 'OPEN', 'chance' => 70],
+            ['name' => 'Se matriculó', 'kind' => 'WON', 'chance' => 100], ['name' => 'No se matriculó', 'kind' => 'LOST', 'chance' => 0],
+        ];
+    }
+
+    public function tell(array $to, string $why, string $leadId, string $lead): void
+    {
+        DB::afterCommit(fn () => event(new LeadNeedsStaff($leadId, $lead, $to, $why)));
+    }
+
+    public function mail(string $email, string $subject, string $body): void
+    {
+        $id = (string) $this->context->userId();
+        $this->outbox->add(LeadMail::TOPIC, ['lead:'.Str::uuid() => ['email' => $email, 'subject' => $subject, 'body' => $body, 'author' => $this->me()['name'], 'answer_to' => $this->context->elevate(fn (): ?string => $this->people->describe([$id])[$id]['email'] ?? null)]]);
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, string>
+     */
+    private function names(array $ids): array
+    {
+        $names = $this->context->elevate(fn (): array => array_map(fn (array $p): string => "{$p['first_name']} {$p['last_name']}", $this->people->describe($ids)));
+        asort($names);
+
+        return $names;
+    }
+}

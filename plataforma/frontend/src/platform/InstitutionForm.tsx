@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 
 import { type ApiError, asApiError } from '../http';
 import { levelNames } from '../theme/levelNames';
@@ -19,6 +19,10 @@ export function InstitutionForm({
   institution,
   domain,
   byPath,
+  start,
+  send = api.create,
+  title = t.create,
+  extra,
   onSaved,
   onClose,
 }: {
@@ -26,6 +30,11 @@ export function InstitutionForm({
   domain: string;
   /** dominio/colegio, y no colegio.dominio */
   byPath: boolean;
+  /** Lo que ya se sabe de una nueva: la que nace de un prospecto. */
+  start?: Partial<InstitutionInput>;
+  send?: (input: InstitutionInput) => Promise<unknown>;
+  title?: string;
+  extra?: (fields: Record<string, string>) => ReactNode;
   onSaved: () => void;
   onClose: () => void;
 }) {
@@ -38,6 +47,7 @@ export function InstitutionForm({
     level: institution?.level ?? 'SCHOOL',
     contact_email: institution?.contact_email ?? '',
     contact_phone: institution?.contact_phone ?? '',
+    ...start,
   });
   const [slugTouched, setSlugTouched] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -51,7 +61,7 @@ export function InstitutionForm({
     setBusy(true);
     setError(null);
     try {
-      await (institution ? api.update(institution.id, input) : api.create(input));
+      await (institution ? api.update(institution.id, input) : send(input));
       onSaved();
     } catch (e) {
       setError(asApiError(e));
@@ -60,7 +70,7 @@ export function InstitutionForm({
   };
 
   return (
-    <Dialog title={institution ? t.edit : t.create} onClose={onClose}>
+    <Dialog title={institution ? t.edit : title} onClose={onClose}>
       <form onSubmit={(event) => void submit(event)} className="grid gap-5" noValidate>
         {error && Object.keys(error.fields).length === 0 && <Notice>{error.message}</Notice>}
         <Field
@@ -140,6 +150,7 @@ export function InstitutionForm({
         >
           {t.ownBrand}
         </Check>
+        {extra?.(error?.fields ?? {})}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={busy}>
             {institution ? t.submitEdit : t.submitCreate}

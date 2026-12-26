@@ -7,6 +7,8 @@ export class ApiError extends Error {
     message: string,
     /** Primer mensaje de cada campo con error. */
     readonly fields: Record<string, string> = {},
+    /** La respuesta completa, para quien necesite algo más que el mensaje. */
+    readonly body: unknown = null,
   ) {
     super(message);
   }
@@ -31,7 +33,7 @@ function toError(status: number, body: unknown): ApiError {
   const code = typeof data.code === 'string' ? data.code : null;
   // Solo se muestran los textos escritos para la persona: los de un campo o los que llevan código.
   const message = code !== null && typeof data.message === 'string' ? data.message : NO_SERVER;
-  return new ApiError(status, code, message, fields);
+  return new ApiError(status, code, message, fields, body);
 }
 
 function toBody(body: unknown): BodyInit | null {

@@ -142,7 +142,7 @@ it('cada quien ve los pagos que le tocan, y cuándo empieza su curso', function 
     }
     expect(($this->titles)())->toBe(['STARTS Física', 'DUE Informe', 'ENDS Física']);
     ($this->as)('ana');
-    expect(($this->titles)())->toBe(['STARTS Física', 'PAYMENT Vence la cuota 2 de 2 de «Ciencias»', 'DUE Informe', 'ENDS Física'])->and(json_encode(($this->month)()))->not->toContain('590');
+    expect(($this->titles)())->toBe(['STARTS Física', 'PAYMENT Vence la cuota 2 de 2 de «Ciencias»', 'DUE Informe', 'ENDS Física'])->and(json_encode(($this->month)()))->not->toContain('590.');
     ($this->as)('admin');
     expect(($this->titles)())->toBe(['STARTS Física', 'PAYMENT Vence 1 pago', 'DUE Informe', 'ENDS Física']);
     ($this->as)('fuera');

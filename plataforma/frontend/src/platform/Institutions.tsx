@@ -4,6 +4,7 @@ import { asApiError } from '../http';
 import { isByPath } from '../router';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
+import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { api, type Institution, type InstitutionList, shortUrl } from './api';
 import { InstitutionForm } from './InstitutionForm';
@@ -18,7 +19,16 @@ type Open =
   | { kind: 'form'; institution: Institution | null }
   | { kind: 'status' | 'invite' | 'phone'; institution: Institution };
 
-export function Institutions({ edits, onLeave }: { edits: boolean; onLeave: () => void }) {
+export function Institutions({
+  edits,
+  sells = false,
+  onLeave,
+}: {
+  edits: boolean;
+  /** También atiende Ventas: puede volver a su historia. */
+  sells?: boolean;
+  onLeave: () => void;
+}) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
@@ -125,6 +135,15 @@ export function Institutions({ edits, onLeave }: { edits: boolean; onLeave: () =
                     >
                       {shortUrl(institution.url)}
                     </a>
+                    {sells && institution.lead_id && (
+                      <Link
+                        to={`/prospectos/${institution.lead_id}`}
+                        aria-label={`${t.story}: ${institution.name}`}
+                        className="text-brand-ink flex min-h-11 items-center font-semibold underline"
+                      >
+                        {t.story}
+                      </Link>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

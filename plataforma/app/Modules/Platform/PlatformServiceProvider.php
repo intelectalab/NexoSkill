@@ -157,12 +157,8 @@ final class PlatformServiceProvider extends ServiceProvider
                     });
 
                     Route::prefix('leads')->middleware(EnsureTeamMay::class.':leads')->group(function (): void {
-                        Route::get('/', [LeadController::class, 'index']);
-                        Route::post('/', [LeadController::class, 'store']);
-                        Route::get('{lead}', [LeadController::class, 'show'])->whereUuid('lead');
-                        Route::put('{lead}', [LeadController::class, 'update'])->whereUuid('lead');
-                        Route::delete('{lead}', [LeadController::class, 'destroy'])->whereUuid('lead');
-                        Route::post('{lead}/notes', [LeadController::class, 'note'])->whereUuid('lead');
+                        Route::post('{lead}/client', [LeadController::class, 'client'])->whereUuid('lead')->middleware(EnsureTeamMay::class.':institutions.edit');
+                        LeadController::routes();
                     });
 
                     Route::middleware(EnsureTeamMay::class.':complaints')->group(function (): void {

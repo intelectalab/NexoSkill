@@ -19,6 +19,7 @@ final class World
     public function __construct()
     {
         $this->platform()->transaction($this->build(...));
+        $this->leads();
     }
 
     private function build(): void
@@ -155,6 +156,28 @@ final class World
             $this->add('visit_hours', null, [...$user, 'visited_on' => '2026-12-21', 'hour' => 19]);
             $this->add('panel_layouts', null, [...$user, 'blocks_json' => '[]']);
         }
+    }
+
+    /** Los prospectos de una institución, que ni NexoSkill ve: los escribe quien la administra. */
+    private function leads(): void
+    {
+        DB::transaction(function (): void {
+            DB::select("select set_config('app.tenant_id', ?, true), set_config('app.user_id', ?, true), set_config('app.user_role', 'COORDINATOR', true)", [$this->id['tenant'], $this->id['admin']]);
+            $add = function (string $table, ?string $name, array $row): void {
+                if ($name !== null) {
+                    $row['id'] = $this->id[$name] = (string) Str::uuid();
+                }
+                DB::table($table)->insert(['tenant_id' => $this->id['tenant'], ...$row]);
+            };
+            $add('sales_leads_stages', 'etapa', ['name' => 'Nuevo', 'kind' => 'NEW']);
+            $add('sales_leads', 'interesado', ['name' => 'Rocío', 'phone' => '999', 'source' => 'WEB', 'stage_id' => $this->id['etapa'], 'owner_id' => $this->id['docente']]);
+            $add('sales_leads_notes', null, ['lead_id' => $this->id['interesado'], 'author' => 'x', 'body' => 'x']);
+            $add('sales_leads_tasks', null, ['lead_id' => $this->id['interesado'], 'title' => 'Llamar', 'due_on' => '2026-12-21']);
+            $add('sales_leads_contacts', null, ['lead_id' => $this->id['interesado'], 'name' => 'Rosa']);
+            $add('sales_leads_proposals', null, ['lead_id' => $this->id['interesado'], 'title' => 'Plan', 'sent_on' => '2026-12-21']);
+            $add('sales_leads_moves', null, ['lead_id' => $this->id['interesado'], 'stage_id' => $this->id['etapa']]);
+            $add('sales_leads_views', null, ['owner_id' => $this->id['admin'], 'name' => 'x', 'filters_json' => '{}']);
+        });
     }
 
     /** @param array<string, mixed> $row */

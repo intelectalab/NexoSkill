@@ -11,7 +11,6 @@ use App\Shared\Desk\DeskSide;
 use App\Shared\Desk\TicketDesk;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Connection;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
@@ -54,7 +53,7 @@ final readonly class TeamSide implements DeskSide
     public function staff(): array
     {
         /** @var array<string, string> */
-        return $this->who('support')->orderBy('a.full_name')->pluck('a.full_name', 'a.id')->all();
+        return TeamStore::who('support')->orderBy('a.full_name')->pluck('a.full_name', 'a.id')->all();
     }
 
     public function areas(): ?array
@@ -84,9 +83,9 @@ final readonly class TeamSide implements DeskSide
         /** @var object{id: string, number: int, subject: string, tenant_id: string} $ticket */
         // Lo vencido hace rato es para la dirección; lo que no tiene a nadie, para todos los que atienden
         $emails = match (true) {
-            $why === 'VERY_LATE' => $this->who(null),
-            $to === [] => $this->who('support.all'),
-            default => $this->who('support')->whereIn('a.id', $to),
+            $why === 'VERY_LATE' => TeamStore::who(null),
+            $to === [] => TeamStore::who('support.all'),
+            default => TeamStore::who('support')->whereIn('a.id', $to),
         };
         $client = $this->db()->table('tenants')->where('id', $ticket->tenant_id)->value('name');
         foreach ($emails->pluck('a.email') as $email) {
@@ -99,12 +98,5 @@ final readonly class TeamSide implements DeskSide
     {
         /** @var object{id: string, subject: string, author_id: string, tenant_id: string} $ticket */
         $this->db()->afterCommit(fn () => $this->context->runForTenant($ticket->tenant_id, fn () => event(new QuestionAnswered($ticket->id, $ticket->author_id, $ticket->subject, $solved))));
-    }
-
-    /** Las personas activas con ese permiso; sin decir cuál, los dueños. */
-    private function who(?string $permission): Builder
-    {
-        return $this->db()->table('platform_admins as a')->where('a.status', 'ACTIVE')->whereExists(fn ($q) => $q->selectRaw('1')->from('platform_admin_roles as x')->join('platform_roles as r', 'r.id', '=', 'x.role_id')->whereColumn('x.admin_id', 'a.id')
-            ->where(fn ($w) => $w->where('r.is_owner', true)->when($permission !== null, fn ($p) => $p->orWhereExists(fn ($e) => $e->selectRaw('1')->from('platform_role_permissions as rp')->whereColumn('rp.role_id', 'r.id')->where('rp.permission', $permission)))));
     }
 }

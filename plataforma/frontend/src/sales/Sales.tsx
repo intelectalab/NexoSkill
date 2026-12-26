@@ -31,7 +31,7 @@ const parts = {
   planes: Plans,
   cupones: Coupons,
   empresas: Companies,
-  prospectos: () => <Leads api={institutionLeads} whose="institution" />,
+  prospectos: () => <Leads api={institutionLeads} whose="institution" title={null} />,
   pagina: WebSettings,
 };
 

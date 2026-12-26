@@ -7,6 +7,7 @@ namespace App\Modules\Platform\Infrastructure;
 use App\Modules\Platform\Application\TeamLetter;
 use App\Modules\Platform\Domain\TeamPermissions;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -18,6 +19,13 @@ use stdClass;
 final class TeamStore
 {
     private const int INVITE_DAYS = 3;
+
+    /** Las personas activas con ese permiso; sin decir cuál, los dueños. */
+    public static function who(?string $permission): Builder
+    {
+        return DB::connection('pgsql_platform')->table('platform_admins as a')->where('a.status', 'ACTIVE')->whereExists(fn ($q) => $q->selectRaw('1')->from('platform_admin_roles as x')->join('platform_roles as r', 'r.id', '=', 'x.role_id')->whereColumn('x.admin_id', 'a.id')
+            ->where(fn ($w) => $w->where('r.is_owner', true)->when($permission !== null, fn ($p) => $p->orWhereExists(fn ($e) => $e->selectRaw('1')->from('platform_role_permissions as rp')->whereColumn('rp.role_id', 'r.id')->where('rp.permission', $permission)))));
+    }
 
     /** @return array<string, mixed> */
     public function all(): array

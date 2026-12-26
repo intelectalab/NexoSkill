@@ -10,6 +10,7 @@ use App\Modules\Sales\Application\CheckOnlinePayments;
 use App\Modules\Sales\Application\Contracts\PaymentDates;
 use App\Modules\Sales\Application\CopyOffer;
 use App\Modules\Sales\Application\DuePayments;
+use App\Modules\Sales\Application\LeadMail;
 use App\Modules\Sales\Application\OverduePayments;
 use App\Modules\Sales\Application\RemindInstallments;
 use App\Modules\Sales\Application\RenewPlans;
@@ -22,6 +23,7 @@ use App\Modules\Sales\Http\PlanController;
 use App\Modules\Sales\Http\SalesController;
 use App\Modules\Sales\Http\WebController;
 use App\Modules\Sales\Infrastructure\Culqi;
+use App\Shared\Outbox\OutboxHandler;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
@@ -35,6 +37,7 @@ final class SalesServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->tag(LeadMail::class, OutboxHandler::TAG);
         $this->app->bind(SeatHolds::class, OverduePayments::class);
         $this->app->bind(PaymentDates::class, DuePayments::class);
         $this->app->bind(OnlineGateway::class, Culqi::class);
@@ -106,14 +109,7 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::put('web', [LeadController::class, 'openWeb']);
                 Route::post('web/photo', [LeadController::class, 'webPhoto'])->middleware('throttle:uploads');
                 Route::delete('web/photo', [LeadController::class, 'removeWebPhoto']);
-                Route::get('leads', [LeadController::class, 'index']);
-                Route::post('leads', [LeadController::class, 'store']);
-                Route::prefix('leads/{lead}')->whereUuid('lead')->group(function (): void {
-                    Route::get('/', [LeadController::class, 'show']);
-                    Route::put('/', [LeadController::class, 'update']);
-                    Route::delete('/', [LeadController::class, 'destroy']);
-                    Route::post('notes', [LeadController::class, 'note']);
-                });
+                Route::prefix('leads')->group(fn () => LeadController::routes());
                 Route::get('companies', [CompanyController::class, 'index']);
                 Route::post('companies', [CompanyController::class, 'store']);
                 Route::prefix('companies/{company}')->whereUuid(['company', 'deal', 'student'])->group(function (): void {

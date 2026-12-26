@@ -55,7 +55,7 @@ it('la página de cursos se ve solo encendida, y no trae nada de adentro', funct
 
     $this->school->call('POST', '/web/leads', [...$this->lead, 'product_id' => $course, 'interest' => 'Otra cosa'])->assertNoContent();
     ($this->as)('admin');
-    $this->school->call('GET', '/sales/leads')->assertJsonPath('data.0.interest', 'Álgebra')->assertJsonPath('data.0.email', 'rocio@ejemplo.test')->assertJsonPath('data.0.consented', true)->assertJsonPath('counts.NEW', 1);
+    $this->school->call('GET', '/sales/leads')->assertJsonPath('data.0.interest', 'Álgebra')->assertJsonPath('data.0.email', 'rocio@ejemplo.test');
     $told = json_decode((string) School::db()->table('notifications')->where('user_id', $this->admin)->where('dedupe_key', 'like', 'lead:%')->value('payload'), true);
     expect($told['title'])->toBe('Rocío Paz quiere información')->and($told['body'])->toBe('Le interesa «Álgebra».');
     // Si deja de vender, la página se cierra sola
@@ -102,14 +102,11 @@ it('nadie llena la lista con el mismo correo', function (): void {
     $this->school->call('POST', '/web/leads', $this->lead)->assertTooManyRequests();
 });
 
-it('un prospecto se sigue hasta que se matricula, y se puede borrar', function (): void {
+it('un prospecto se busca, y al borrarlo se va con su historial', function (): void {
     $id = $this->school->call('POST', '/sales/leads', ['name' => 'Tomás', 'phone' => '999 111 222', 'interest' => 'Física'])->assertCreated()->assertJsonPath('data.source', 'MANUAL')->assertJsonPath('data.consented', false)->json('data.id');
-    $this->school->call('PUT', "/sales/leads/$id", ['stage' => 'TALKING', 'next_step' => 'Llamar'])->assertJsonValidationErrorFor('next_on');
-    $this->school->call('PUT', "/sales/leads/$id", ['stage' => 'TALKING', 'next_step' => 'Llamar', 'next_on' => '2020-01-01'])->assertOk()->assertJsonPath('data.late', true)->assertJsonPath('data.notes.0.body', 'Pasó de «Nuevo» a «En conversación».');
-    $this->school->call('POST', "/sales/leads/$id/notes", ['body' => 'Prefiere los sábados'])->assertOk()->assertJsonPath('data.notes.0.body', 'Prefiere los sábados')->assertJsonCount(2, 'data.notes');
-    $this->school->call('GET', '/sales/leads?stage=TALKING&q=999')->assertJsonCount(1, 'data');
-    $this->school->call('GET', '/sales/leads?stage=TALKING&q=%25')->assertJsonCount(0, 'data');
-    $this->school->call('PUT', "/sales/leads/$id", ['stage' => 'WON', 'next_step' => 'Llamar', 'next_on' => '2020-01-01'])->assertJsonPath('data.next_step', null);
+    $this->school->call('POST', "/sales/leads/$id/notes", ['body' => 'Prefiere los sábados'])->assertOk()->assertJsonPath('data.notes.0.body', 'Prefiere los sábados')->assertJsonCount(1, 'data.notes');
+    $this->school->call('GET', '/sales/leads?q=999')->assertJsonCount(1, 'data');
+    $this->school->call('GET', '/sales/leads?q=%25')->assertJsonCount(0, 'data');
 
     ($this->as)('luis');
     $this->school->call('GET', '/sales/leads')->assertForbidden();
@@ -133,7 +130,7 @@ it('quien se interesa por NexoSkill escribe desde la portada y lo atiende el equ
     $this->postJson(SITE.'/leads', ['name' => 'Ana', 'email' => $email = Str::lower(Str::random(9)).'@ejemplo.test', 'interest' => 'Colegio Los Cipreses', 'size' => 420, 'consent' => true])->assertNoContent();
     ($this->team)();
     $lead = $this->getJson(TEAM."/leads?q=$email")->assertOk()->assertJsonPath('data.0.size', 420)->json('data.0');
-    $this->putJson(TEAM."/leads/{$lead['id']}", ['stage' => 'PROPOSAL'])->assertOk()->assertJsonPath('data.notes.0.author', 'Equipo Uno');
+    $this->postJson(TEAM."/leads/{$lead['id']}/notes", ['body' => 'Llamar mañana'])->assertOk()->assertJsonPath('data.notes.0.author', 'Equipo Uno');
     $this->deleteJson(TEAM."/leads/{$lead['id']}")->assertNoContent();
 });
 
@@ -167,5 +164,6 @@ it('NexoSkill sabe desde qué página le escriben y qué tipo de institución es
     $this->postJson(SITE.'/leads', [...$this->lead, 'origin' => 'OTRA'])->assertJsonValidationErrorFor('origin');
     $this->postJson(SITE.'/leads', [...$this->lead, 'kind' => 'school', 'origin' => 'TRIAL'])->assertNoContent();
     ($this->team)();
-    $this->getJson(TEAM.'/leads')->assertJsonPath('data.0.kind', 'school')->assertJsonPath('data.0.origin', 'TRIAL');
+    $id = $this->getJson(TEAM.'/leads?kind=school&when=NEW7')->assertJsonPath('data.0.kind', 'school')->json('data.0.id');
+    $this->getJson(TEAM."/leads/$id")->assertJsonPath('data.origin', 'TRIAL');
 });

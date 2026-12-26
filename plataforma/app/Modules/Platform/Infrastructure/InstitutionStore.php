@@ -28,7 +28,8 @@ final class InstitutionStore
             ->when($text !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
                 ->whereLike('tenants.name', $like)->orWhereLike('tenants.slug', $like)))
             ->orderBy('tenants.name')->orderBy('tenants.id')
-            ->paginate(20, self::COLUMNS);
+            // De qué prospecto nació, para volver a su historia
+            ->paginate(20, [...self::COLUMNS, DB::raw('(SELECT l.id FROM platform_leads l WHERE l.client_id = tenants.id LIMIT 1) AS lead_id')]);
     }
 
     public function find(string $id): ?stdClass

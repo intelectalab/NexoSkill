@@ -15,6 +15,7 @@ import { TextFiles } from '../ui/text/place';
 import { platformTools, TextToolsContext } from '../ui/text/upload';
 import { type Admin, api } from './api';
 import { Activate } from './Activate';
+import { ClientForm } from './ClientForm';
 import { Header, pageAt, pagesOf } from './Header';
 import { Institutions } from './Institutions';
 import { LandingEditor } from './LandingEditor';
@@ -66,11 +67,21 @@ export function PlatformApp() {
       );
     if (path === '/portada') return <LandingEditor onLeave={leave} />;
     if (path === '/blog') return <Posts />;
-    if (path === '/prospectos')
+    if (/^\/prospectos(\/|$)/.test(path))
       return (
-        <main className="mx-auto grid max-w-4xl gap-6 px-4 py-8">
-          <h1 className="text-3xl font-bold">{leads.title}</h1>
-          <Leads api={platformLeads} whose="platform" />
+        <main className="mx-auto max-w-7xl px-4 py-8">
+          <Leads
+            api={platformLeads}
+            whose="platform"
+            title={leads.crm}
+            makeClient={
+              me.permissions.includes('institutions.edit')
+                ? (lead, trial, onDone, onClose) => (
+                    <ClientForm lead={lead} trial={trial} onDone={onDone} onClose={onClose} />
+                  )
+                : null
+            }
+          />
         </main>
       );
     if (/^\/soporte(\/|$)/.test(path))
@@ -97,7 +108,13 @@ export function PlatformApp() {
           />
         </main>
       );
-    return <Institutions edits={me.permissions.includes('institutions.edit')} onLeave={leave} />;
+    return (
+      <Institutions
+        edits={me.permissions.includes('institutions.edit')}
+        sells={me.permissions.includes('leads')}
+        onLeave={leave}
+      />
+    );
   };
 
   if (path === '/activar') return <Activate />;

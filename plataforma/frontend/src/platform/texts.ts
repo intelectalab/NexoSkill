@@ -68,6 +68,7 @@ export const texts = {
     back: 'Usar otro correo',
   },
   list: {
+    story: 'Su historia en Ventas',
     title: 'Instituciones',
     logout: 'Salir',
     search: 'Buscar por nombre o dirección',
@@ -271,6 +272,12 @@ export const texts = {
     removeAsk: (title: string) => `¿Borrar «${title}»?`,
     removeDetail: 'Su dirección dejará de abrir. No se puede deshacer.',
     removeYes: 'Sí, borrar',
+  },
+  client: {
+    trial: 'Crear prueba de 30 días',
+    create: 'Crear su aula',
+    invite: 'Invitar a quien la administrará',
+    about: 'Le llegará un correo para elegir su contraseña.',
   },
   invite: {
     title: (name: string) => `Administrador de ${name}`,

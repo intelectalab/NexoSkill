@@ -114,6 +114,7 @@ final readonly class InstitutionController
             'status' => $row->status,
             'listed' => $row->listed,
             'own_brand' => $row->own_brand,
+            'lead_id' => $row->lead_id ?? null,
             'brand_color' => $row->brand_color,
             'level' => $row->level,
             'contact_email' => $row->contact_email,

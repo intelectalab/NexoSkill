@@ -83,6 +83,8 @@ export interface Institution {
   level: Level;
   contact_email: string | null;
   contact_phone: string | null;
+  /** El prospecto del que nació. */
+  lead_id?: string | null;
 }
 
 export interface InstitutionInput {

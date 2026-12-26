@@ -1,378 +1,449 @@
-import { useState } from 'react';
+import { Search, SlidersHorizontal } from 'lucide-react';
+import { useDeferredValue, useState } from 'react';
 
-import { day, plainDay, when } from '../dates';
-import { card, Tag } from '../participation/common';
-import { Pager, Tabs } from '../support/Tabs';
+import { hrefOf, navigate, usePath } from '../router';
+import { Pager } from '../support/Tabs';
 import { Button } from '../ui/Button';
-import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
-import { Dialog } from '../ui/Dialog';
-import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
-import { RichText } from '../ui/RichText';
-import { Select } from '../ui/Select';
-import { TextArea } from '../ui/TextArea';
-import { TextEditor } from '../ui/TextEditor';
+import { TextFiles } from '../ui/text/place';
 import { useLoad } from '../ui/useLoad';
-import { useSubmit } from '../ui/useSubmit';
-import type { Lead, LeadInput, LeadsApi, OpenLead, Stage } from './api';
-import { blankLead } from './AskForm';
-import { texts as t, whatsappUrl, type Whose } from './texts';
+import { Agenda } from './Agenda';
+import type { CrmSetup, Filters, Lead, LeadsApi } from './api';
+import { Board } from './Board';
+import { LeadCard, type MakeClient } from './LeadCard';
 
-const link = 'text-brand-ink inline-flex min-h-11 items-center font-semibold underline';
+import { List } from './List';
+import { Lost } from './Lost';
+import { monthName, Pick, soles } from './look';
+import { Outlook } from './Outlook';
+import { Add, Import, SaveView, Stages } from './Panels';
+import { texts as t, type Whose } from './texts';
 
-/** Personas interesadas: en qué etapa está cada una y a quién toca escribirle. */
-export function Leads({ api, whose }: { api: LeadsApi; whose: Whose }) {
-  const words = t.words[whose];
-  const [stage, setStage] = useState<Stage>('NEW');
-  const [query, setQuery] = useState('');
-  const [page, setPage] = useState(1);
-  const [version, setVersion] = useState(0);
-  const [open, setOpen] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [shown, error] = useLoad(
-    (signal) => api.list(stage, query, page, signal),
-    `${stage}/${query}/${String(page)}/${String(version)}`,
-  );
-  const reload = () => setVersion((n) => n + 1);
-  return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-muted max-w-prose text-lg">{words.about}</p>
-        <Button onClick={() => setAdding(true)}>{t.add}</Button>
-      </div>
-      <Tabs
-        label={t.stage}
-        options={words.stages}
-        value={stage}
-        count={shown?.counts.NEW}
-        onChange={(next) => {
-          setStage(next);
-          setPage(1);
-        }}
-      />
-      <div className="max-w-md">
-        <Field
-          label={t.search}
-          type="search"
-          maxLength={100}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setPage(1);
-          }}
-        />
-      </div>
-      <Loaded value={shown} error={error}>
-        {({ data, meta }) => (
-          <>
-            {data.length === 0 && (
-              <p className="text-lg">{query.trim() === '' ? t.none : t.notFound}</p>
-            )}
-            <ul className="grid gap-4">
-              {data.map((lead) => (
-                <Row key={lead.id} lead={lead} onOpen={() => setOpen(lead.id)} />
-              ))}
-            </ul>
-            <Pager page={meta.page} pages={meta.pages} onChange={setPage} />
-          </>
-        )}
-      </Loaded>
-      {open !== null && (
-        <Detail id={open} api={api} whose={whose} onChange={reload} onClose={() => setOpen(null)} />
-      )}
-      {adding && (
-        <Add
-          api={api}
-          whose={whose}
-          onDone={(lead) => {
-            setAdding(false);
-            setStage('NEW');
-            reload();
-            setOpen(lead.id);
-          }}
-          onClose={() => setAdding(false)}
-        />
-      )}
-    </div>
-  );
-}
-
-function Row({ lead, onOpen }: { lead: Lead; onOpen: () => void }) {
-  return (
-    <li className={card}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid min-w-0 flex-1 basis-56 gap-1">
-          <h2 className="text-xl font-bold break-words">{lead.name}</h2>
-          {lead.interest && (
-            <p className="break-words">
-              {lead.interest}
-              {lead.size !== null && ` · ${t.students(lead.size)}`}
-            </p>
-          )}
-          <p className="text-muted">{t.arrived(lead.source === 'WEB', day(lead.at))}</p>
-          {lead.next_step && lead.next_on && (
-            <p className="font-semibold break-words">
-              {t.next(lead.next_step, plainDay(lead.next_on))}
-            </p>
-          )}
-        </div>
-        {lead.late && <Tag warn>{t.late}</Tag>}
-      </div>
-      <Button
-        look="plain"
-        className="justify-self-start"
-        aria-label={`${t.open}: ${lead.name}`}
-        onClick={onOpen}
-      >
-        {t.open}
-      </Button>
-    </li>
-  );
-}
-
-interface Own {
-  api: LeadsApi;
-  whose: Whose;
-  onClose: () => void;
-}
-
-function Detail({ id, api, whose, onChange, onClose }: Own & { id: string; onChange: () => void }) {
-  const [lead, error, setLead] = useLoad((signal) => api.open(id, signal), id);
-  const [removing, setRemoving] = useState(false);
-  const update = (next: OpenLead) => {
-    setLead(next);
-    onChange();
-  };
-  const chat = lead?.phone ? whatsappUrl(lead.phone) : null;
-  if (removing)
-    return (
-      <Confirm
-        title={t.removeAsk}
-        detail={t.removeDetail}
-        action={t.removeYes}
-        onConfirm={async () => {
-          await api.remove(id);
-          onChange();
-        }}
-        onClose={onClose}
-      />
+type Look = keyof typeof t.looks;
+type Showing = 'add' | 'import' | 'stages' | 'view' | 'unview';
+const action =
+  'rounded-button border-line hover:bg-soft inline-flex min-h-12 items-center border-2 px-6 font-semibold no-underline';
+const same = (a: Filters, b: Filters) => {
+  const clean = (f: Filters) =>
+    JSON.stringify(
+      Object.entries(f)
+        .filter(([, v]) => v)
+        .sort(),
     );
-  return (
-    <Dialog title={lead?.name ?? t.title} onClose={onClose}>
-      <Loaded value={lead} error={error}>
-        {(shown) => (
-          <div className="grid gap-6">
-            <div className="grid gap-1">
-              {shown.interest && (
-                <p className="font-semibold break-words">
-                  {shown.interest}
-                  {shown.size !== null && ` · ${t.students(shown.size)}`}
-                </p>
-              )}
-              {(shown.kind ?? shown.origin) && (
-                <p className="text-muted">
-                  {[shown.kind && t.kinds[shown.kind], shown.origin && t.origins[shown.origin]]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-              )}
-              {shown.email && (
-                <a href={`mailto:${shown.email}`} className={`${link} break-all`}>
-                  {shown.email}
-                </a>
-              )}
-              {shown.phone && <p>{shown.phone}</p>}
-              {chat && (
-                <a href={chat} target="_blank" rel="noopener noreferrer" className={link}>
-                  {t.whatsapp}
-                </a>
-              )}
-              {shown.message && (
-                <p className="bg-soft rounded-xl p-4 break-words whitespace-pre-line">
-                  {shown.message}
-                </p>
-              )}
-              <p className="text-muted">{shown.consented ? t.consented : t.notConsented}</p>
-            </div>
-            <Follow lead={shown} api={api} whose={whose} onSaved={update} />
-            <Notes lead={shown} api={api} onSaved={update} />
-            <Button look="plain" className="justify-self-start" onClick={() => setRemoving(true)}>
-              {t.remove}
-            </Button>
-          </div>
-        )}
-      </Loaded>
-    </Dialog>
-  );
-}
+  return clean(a) === clean(b);
+};
 
-function Follow({
-  lead,
+/** Las personas interesadas: en un tablero, una lista, por fecha y cuánto se espera de ellas. */
+export function Leads({
   api,
   whose,
-  onSaved,
+  title,
+  makeClient = null,
 }: {
-  lead: OpenLead;
   api: LeadsApi;
   whose: Whose;
-  onSaved: (next: OpenLead) => void;
+  /** Nulo si ya lo pone quien la muestra. */
+  title: string | null;
+  makeClient?: MakeClient | null;
 }) {
+  const path = usePath();
+  const openId = path.startsWith(`${api.path}/`) ? path.slice(api.path.length + 1) : null;
   const words = t.words[whose];
-  const [draft, setDraft] = useState({
-    stage: lead.stage,
-    next_step: lead.next_step ?? '',
-    next_on: lead.next_on ?? '',
-  });
-  const [saved, setSaved] = useState(false);
-  const form = useSubmit(async () => {
-    onSaved(await api.change(lead.id, draft));
-    setSaved(true);
-  });
-  const change = (next: Partial<typeof draft>) => {
-    setDraft((now) => ({ ...now, ...next }));
-    setSaved(false);
+  const [look, setLook] = useState<Look>('board');
+  const [filters, setFilters] = useState<Filters>({});
+  const [q, setQ] = useState('');
+  const search = useDeferredValue(q.trim());
+  const [page, setPage] = useState(1);
+  const [changes, setChanges] = useState(0);
+  const [showing, setShowing] = useState<Showing | null>(null);
+  const [losing, setLosing] = useState<{ lead: Lead; stage: string } | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [setup, setupError, setSetup] = useLoad((s) => api.setup(s), String(changes));
+
+  const wanted: Filters = { ...filters, ...(search && { q: search }) };
+  const key = `${look}/${JSON.stringify(wanted)}/${String(changes)}`;
+  const [shown, error, setShown] = useLoad(
+    async (signal) => {
+      switch (look) {
+        case 'board':
+          return { look, data: await api.board(wanted, signal) } as const;
+        case 'list':
+          return { look, data: await api.list(wanted, page, signal) } as const;
+        case 'calendar':
+          return { look, data: await api.agenda(wanted, signal) } as const;
+        case 'forecast':
+          return { look, data: await api.forecast(wanted, signal) } as const;
+      }
+    },
+    `${key}/${String(look === 'list' ? page : 1)}`,
+  );
+
+  const reload = () => setChanges((n) => n + 1);
+  const filter = (next: Filters) => {
+    setFilters(next);
+    setPage(1);
   };
-  const closed = draft.stage === 'WON' || draft.stage === 'LOST';
-  return (
-    <form onSubmit={form.onSubmit} noValidate className="border-line grid gap-4 border-t pt-5">
-      <h3 className="text-xl font-bold">{t.follow}</h3>
-      {form.message && <Notice>{form.message}</Notice>}
-      <Select
-        label={t.stage}
-        options={words.stage}
-        value={draft.stage}
-        error={form.fields.stage}
-        onChange={(e) => change({ stage: e.target.value as Stage })}
-      />
-      {draft.stage === 'WON' && <p>{words.won}</p>}
-      {!closed && (
-        <>
-          <Field
-            label={t.nextStep}
-            maxLength={160}
-            value={draft.next_step}
-            error={form.fields.next_step}
-            onChange={(e) => change({ next_step: e.target.value })}
-          />
-          <Field
-            label={t.nextOn}
-            type="date"
-            value={draft.next_on}
-            error={form.fields.next_on}
-            onChange={(e) => change({ next_on: e.target.value })}
-          />
-        </>
-      )}
-      <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={form.busy}>
-          {t.save}
-        </Button>
-        <p role="status" className={saved ? 'text-ok font-semibold' : 'sr-only'}>
-          {saved && t.saved}
-        </p>
-      </div>
-    </form>
-  );
-}
+  const move = async (lead: Lead, stage: string, reason?: string) => {
+    setProblem(null);
+    // La tarjeta pasa enseguida; si no se pudo, vuelve al recargar
+    if (shown?.look === 'board')
+      setShown({
+        look: 'board',
+        data: shown.data.map((c) => ({
+          ...c,
+          count: c.count + (c.id === stage ? 1 : c.id === lead.stage_id ? -1 : 0),
+          data:
+            c.id === stage
+              ? [{ ...lead, stage_id: stage }, ...c.data]
+              : c.data.filter((l) => l.id !== lead.id),
+        })),
+      });
+    try {
+      await api.change(lead.id, { stage_id: stage, ...(reason && { lost_reason: reason }) });
+    } finally {
+      reload();
+    }
+  };
+  const startMove = (lead: Lead, stage: string) => {
+    if (setup?.stages.find((s) => s.id === stage)?.kind === 'LOST') setLosing({ lead, stage });
+    else void move(lead, stage).catch((e: unknown) => setProblem((e as Error).message));
+  };
 
-function Notes({
-  lead,
-  api,
-  onSaved,
-}: {
-  lead: OpenLead;
-  api: LeadsApi;
-  onSaved: (next: OpenLead) => void;
-}) {
-  const [body, setBody] = useState('');
-  const form = useSubmit(async () => {
-    onSaved(await api.note(lead.id, body));
-    setBody('');
-  });
+  const view = setup?.views.find((v) => same(v.filters, filters));
+  const chosen = same(filters, {})
+    ? 'all'
+    : same(filters, { owner: 'me' })
+      ? 'mine'
+      : (view?.id ?? 'custom');
+  const summary = setup?.summary;
+  const facts: [string, string][] = [
+    [t.summary.today, summary ? String(summary.today) : t.summary.none],
+    [t.summary.open, summary ? words.money(soles(summary.open)) : t.summary.none],
+    [
+      t.summary.expected(summary?.expected ? monthName(summary.expected.month) : null),
+      summary?.expected ? words.money(soles(summary.expected.amount)) : t.summary.none,
+    ],
+    [t.summary.oneOf, summary?.one_of?.toLocaleString('es-PE') ?? t.summary.none],
+  ];
+
   return (
-    <section className="border-line grid gap-4 border-t pt-5">
-      <h3 className="text-xl font-bold">{t.history}</h3>
-      <form onSubmit={form.onSubmit} noValidate className="grid gap-3">
-        {form.message && <Notice>{form.message}</Notice>}
-        <TextEditor
-          label={t.note}
-          rows={2}
-          maxLength={4000}
-          value={body}
-          error={form.fields.body}
-          onChange={(text) => setBody(text)}
-        />
-        <Button
-          type="submit"
-          look="plain"
-          disabled={form.busy || body.trim() === ''}
-          className="justify-self-start"
-        >
-          {t.addNote}
-        </Button>
-      </form>
-      {lead.notes.length === 0 ? (
-        <p className="text-muted">{t.noNotes}</p>
-      ) : (
-        <ul className="grid gap-3">
-          {lead.notes.map((note, i) => (
-            <li key={i} className="grid">
-              <RichText text={note.body} />
-              <span className="text-muted">
-                {note.author} · {when(note.at)}
-              </span>
-            </li>
+    <TextFiles value={whose === 'platform' ? api.files : '/api/v1/text-files/'}>
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-5">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="grid flex-1 basis-72 gap-1">
+            {title && <h1 className="text-4xl font-bold">{title}</h1>}
+            <p className="text-muted max-w-prose text-lg">{words.about}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button look="plain" onClick={() => setShowing('import')}>
+              {t.import}
+            </Button>
+            <a href={hrefOf(api.exportUrl(wanted))} download className={action}>
+              {t.export}
+            </a>
+            <Button onClick={() => setShowing('add')}>{t.add}</Button>
+          </div>
+        </header>
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {facts.map(([name, value]) => (
+            <div
+              key={name}
+              className="border-line bg-surface grid content-start gap-1 rounded-xl border p-3 sm:p-4"
+            >
+              <dt className="text-muted">{name}</dt>
+              <dd className="text-xl font-bold break-words">{value}</dd>
+            </div>
           ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function Add({ api, whose, onDone, onClose }: Own & { onDone: (lead: OpenLead) => void }) {
-  const words = t.words[whose];
-  const [draft, setDraft] = useState(blankLead);
-  const form = useSubmit(async () => onDone(await api.add(draft)));
-  const field = (name: Exclude<keyof LeadInput, 'consent'>) => ({
-    value: draft[name],
-    error: form.fields[name],
-    onChange: (e: { target: { value: string } }) =>
-      setDraft((now) => ({ ...now, [name]: e.target.value })),
-  });
-  return (
-    <Dialog title={t.add} onClose={onClose}>
-      <form onSubmit={form.onSubmit} noValidate className="grid gap-4">
-        {form.message && <Notice>{form.message}</Notice>}
-        <Field label={t.name} maxLength={120} {...field('name')} />
-        <Field label={t.email} type="email" maxLength={254} {...field('email')} />
-        <Field label={t.phone} type="tel" maxLength={20} {...field('phone')} />
-        <Field label={t.optional(words.interest)} maxLength={160} {...field('interest')} />
-        {words.size && (
-          <Field
-            label={t.optional(words.size)}
-            inputMode="numeric"
-            maxLength={7}
-            {...field('size')}
+        </dl>
+        <div className="grid gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label={t.look}
+              className="border-line bg-surface flex max-w-full overflow-x-auto rounded-xl border"
+            >
+              {(Object.keys(t.looks) as Look[]).map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={name === look}
+                  onClick={() => setLook(name)}
+                  className="aria-pressed:bg-side aria-pressed:text-side-ink not-aria-pressed:hover:bg-soft min-h-11 shrink-0 px-2 font-semibold sm:px-4"
+                >
+                  {t.looks[name]}
+                </button>
+              ))}
+            </div>
+            <select
+              aria-label={t.views.label}
+              value={chosen}
+              onChange={(e) => {
+                const id = e.target.value;
+                filter(
+                  id === 'all'
+                    ? {}
+                    : id === 'mine'
+                      ? { owner: 'me' }
+                      : (setup?.views.find((v) => v.id === id)?.filters ?? filters),
+                );
+              }}
+              className="border-line bg-surface min-h-11 max-w-full rounded-xl border px-3 font-semibold"
+            >
+              <option value="all">{t.views.prefix(t.views.all)}</option>
+              <option value="mine">{t.views.prefix(t.views.mine)}</option>
+              {setup?.views.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {t.views.prefix(v.mine ? v.name : t.views.team(v.name))}
+                </option>
+              ))}
+              {chosen === 'custom' && (
+                <option value="custom">{t.views.prefix(t.views.custom)}</option>
+              )}
+            </select>
+            {chosen === 'custom' && (
+              <Button look="plain" className="min-h-11! px-4!" onClick={() => setShowing('view')}>
+                {t.views.save}
+              </Button>
+            )}
+            {view?.mine && (
+              <Button look="plain" className="min-h-11! px-4!" onClick={() => setShowing('unview')}>
+                {t.views.remove}
+              </Button>
+            )}
+            {look === 'board' && (
+              <button
+                type="button"
+                disabled={setup === null}
+                onClick={() => setShowing('stages')}
+                className="text-brand-ink min-h-11 px-2 font-semibold underline"
+              >
+                {t.editStages}
+              </button>
+            )}
+          </div>
+          <FilterRow
+            filters={filters}
+            setup={setup}
+            whose={whose}
+            q={q}
+            onSearch={(text) => {
+              setQ(text);
+              setPage(1);
+            }}
+            onChange={filter}
+          />
+        </div>
+        {(problem ?? setupError) && <Notice>{problem ?? setupError}</Notice>}
+        <p role="status" className={said ? 'text-ok font-semibold' : 'sr-only'}>
+          {said}
+        </p>
+        <Loaded value={shown && setup ? { shown, setup } : null} error={error}>
+          {({ shown: now, setup: known }) => {
+            switch (now.look) {
+              case 'board':
+                return (
+                  <Board
+                    columns={now.data}
+                    stages={known.stages}
+                    whose={whose}
+                    path={api.path}
+                    onMove={startMove}
+                  />
+                );
+              case 'list':
+                return now.data.data.length === 0 ? (
+                  <p className="text-lg">{same(wanted, {}) ? t.empty : t.notFound}</p>
+                ) : (
+                  <>
+                    <List
+                      leads={now.data.data}
+                      setup={known}
+                      api={api}
+                      whose={whose}
+                      onChanged={(text) => {
+                        setSaid(text);
+                        reload();
+                      }}
+                    />
+                    <Pager
+                      page={now.data.meta.page}
+                      pages={now.data.meta.pages}
+                      onChange={setPage}
+                    />
+                  </>
+                );
+              case 'calendar':
+                return <Agenda todos={now.data} api={api} whose={whose} onChanged={reload} />;
+              case 'forecast':
+                return <Outlook forecast={now.data} />;
+            }
+          }}
+        </Loaded>
+        {openId !== null && setup && (
+          <LeadCard
+            key={openId}
+            id={openId}
+            api={api}
+            setup={setup}
+            whose={whose}
+            makeClient={makeClient}
+            onChanged={reload}
+            onClose={() => navigate(api.path)}
           />
         )}
-        <TextArea label={t.about} rows={2} maxLength={1000} {...field('message')} />
-        <Check
-          checked={draft.consent}
-          onChange={(e) => setDraft((now) => ({ ...now, consent: e.target.checked }))}
+        {showing === 'add' && (
+          <Add
+            api={api}
+            whose={whose}
+            onDone={(id, isNew) => {
+              setShowing(null);
+              if (isNew) reload();
+              navigate(`${api.path}/${id}`);
+            }}
+            onClose={() => setShowing(null)}
+          />
+        )}
+        {showing === 'import' && (
+          <Import api={api} onLoaded={reload} onClose={() => setShowing(null)} />
+        )}
+        {showing === 'stages' && setup && (
+          <Stages
+            api={api}
+            stages={setup.stages}
+            onDone={(next) => {
+              setSetup(next);
+              setShowing(null);
+              reload();
+            }}
+            onClose={() => setShowing(null)}
+          />
+        )}
+        {showing === 'view' && (
+          <SaveView
+            api={api}
+            filters={filters}
+            onDone={(next) => {
+              setSetup(next);
+              setShowing(null);
+            }}
+            onClose={() => setShowing(null)}
+          />
+        )}
+        {showing === 'unview' && view && (
+          <Confirm
+            title={t.views.removeAsk(view.name)}
+            detail={t.views.removeAbout}
+            action={t.views.removeDo}
+            onConfirm={async () => {
+              setSetup(await api.dropView(view.id));
+              filter({});
+            }}
+            onClose={() => setShowing(null)}
+          />
+        )}
+        {losing && (
+          <Lost
+            hint={words.lostHint}
+            onSave={async (reason) => {
+              await move(losing.lead, losing.stage, reason);
+              setLosing(null);
+            }}
+            onClose={() => setLosing(null)}
+          />
+        )}
+      </section>
+    </TextFiles>
+  );
+}
+
+function FilterRow({
+  filters,
+  setup,
+  whose,
+  q,
+  onSearch,
+  onChange,
+}: {
+  filters: Filters;
+  setup: CrmSetup | null;
+  whose: Whose;
+  q: string;
+  onSearch: (text: string) => void;
+  onChange: (next: Filters) => void;
+}) {
+  const f = t.filters;
+  const [open, setOpen] = useState(false);
+  const pick = (name: keyof Filters, label: string, options: [string, string][]) => (
+    <Pick
+      name={label}
+      options={options}
+      value={filters[name] ?? ''}
+      onChange={(e) => onChange({ ...filters, [name]: e.target.value })}
+    />
+  );
+  const plain = (list: string[]): [string, string][] => list.map((x) => [x, x]);
+  const others = (setup?.people ?? []).filter((p) => p.id !== setup?.me);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <label className="relative flex-1 basis-52 sm:max-w-64">
+        <span className="sr-only">{f.search}</span>
+        <Search
+          aria-hidden="true"
+          className="text-muted pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2"
+        />
+        <input
+          type="search"
+          placeholder={f.search}
+          value={q}
+          maxLength={100}
+          onChange={(e) => onSearch(e.target.value)}
+          className="border-line bg-surface min-h-11 w-full rounded-xl border pr-3 pl-10"
+        />
+      </label>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="border-line flex min-h-11 items-center gap-2 rounded-xl border px-4 font-semibold sm:hidden"
+      >
+        <SlidersHorizontal aria-hidden="true" className="size-5" /> {f.button}
+      </button>
+      <div
+        className={`${open ? 'grid' : 'hidden'} w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap`}
+      >
+        {pick('owner', f.owner, [
+          ['me', f.me],
+          ['none', f.nobody],
+          ...others.map((p): [string, string] => [p.id, p.name]),
+        ])}
+        {pick(
+          'stage',
+          f.stage,
+          (setup?.stages ?? []).map((s) => [s.id, s.name]),
+        )}
+        {whose === 'platform' && pick('kind', f.kind, Object.entries(t.kinds))}
+        {pick('source', f.source, Object.entries(t.sources))}
+        {whose === 'platform'
+          ? pick('plan', f.plan, plain(setup?.plans ?? []))
+          : pick('plan', f.interest, plain(setup?.interests ?? []))}
+        {pick('when', f.when, Object.entries(t.whens))}
+        {(setup?.tags.length ?? 0) > 0 && pick('tag', f.tag, plain(setup?.tags ?? []))}
+      </div>
+      {(q !== '' || !same(filters, {})) && (
+        <button
+          type="button"
+          onClick={() => {
+            onSearch('');
+            onChange({});
+          }}
+          className="text-brand-ink min-h-11 px-2 font-semibold underline"
         >
-          {t.consentAdd}
-        </Check>
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={form.busy}>
-            {t.save}
-          </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
+          {f.clear}
+        </button>
+      )}
+    </div>
   );
 }

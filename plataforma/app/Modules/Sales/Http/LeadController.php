@@ -5,63 +5,45 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Http;
 
 use App\Modules\Files\Application\Contracts\ImageStore;
+use App\Modules\Files\Application\Contracts\TextFiles;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
-use App\Modules\Identity\Application\Contracts\CurrentPerson;
-use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Sales\Application\InstitutionLeads;
 use App\Modules\Tenancy\Application\Contracts\Features;
-use App\Shared\Leads\LeadBook;
+use App\Shared\Leads\AnswersLeads;
+use App\Shared\Leads\LeadSide;
 use App\Shared\Tenancy\TenantContext;
+use App\Shared\Text\Marks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response as Sent;
 
 /** Los prospectos de la institución, y la página por donde llegan. */
 final readonly class LeadController
 {
-    private const array NAMES = ['NEW' => 'Nuevo', 'TALKING' => 'En conversación', 'PROPOSAL' => 'Por matricularse', 'WON' => 'Se matriculó', 'LOST' => 'No se matriculó'];
+    use AnswersLeads;
 
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private StudentDirectory $people, private AuditTrail $audit, private Features $features) {}
+    public function __construct(private TenantContext $context, private InstitutionLeads $leads, private AuditTrail $audit, private Features $features) {}
 
-    public function index(Request $request): JsonResponse
+    /** Lo que muestra una nota o una propuesta, y ningún otro archivo de la institución. */
+    public function textFile(TextFiles $files, string $file): Sent
     {
-        return new JsonResponse($this->book()->page($request));
+        $shown = DB::table('sales_leads_notes')->where('body', 'like', "%$file%")->pluck('body')->merge(DB::table('sales_leads_proposals')->where('note', 'like', "%$file%")->pluck('note'))->contains(fn (mixed $text): bool => is_string($text) && Marks::shows($text, $file));
+        abort_unless($shown, 404);
+
+        return $files->open($file) ?? abort(404);
     }
 
-    public function store(Request $request): JsonResponse
+    protected function side(): LeadSide
     {
-        return $this->show($this->book()->add(LeadBook::read($request, fromWeb: false)))->setStatusCode(201);
+        return $this->leads;
     }
 
-    public function show(string $lead): JsonResponse
+    /** Sin su nombre: pidió que se borren sus datos. */
+    protected function deleted(string $lead): void
     {
-        return new JsonResponse(['data' => $this->book()->find($lead)]);
-    }
-
-    public function update(Request $request, string $lead): JsonResponse
-    {
-        $this->book()->change($request, $lead, $this->author(), self::NAMES);
-
-        return $this->show($lead);
-    }
-
-    public function note(Request $request, string $lead): JsonResponse
-    {
-        $this->book()->note($request, $lead, $this->author());
-
-        return $this->show($lead);
-    }
-
-    public function destroy(string $lead): Response
-    {
-        DB::transaction(function () use ($lead): void {
-            $this->book()->delete($lead);
-            // Sin su nombre: pidió que se borren sus datos
-            $this->audit->note('sale.lead_deleted', 'lead', $lead, []);
-        });
-
-        return new Response(status: 204);
+        $this->audit->note('sale.lead_deleted', 'lead', $lead, []);
     }
 
     public function web(): JsonResponse
@@ -109,18 +91,5 @@ final readonly class LeadController
     {
         $this->context->elevate(fn () => DB::table('tenant_settings')->update(['web_photo_id' => $fileId, 'updated_at' => now()]));
         $this->audit->note($fileId === null ? 'institution.web_photo_removed' : 'institution.web_photo_changed', 'institution', $this->context->tenantId(), []);
-    }
-
-    private function author(): string
-    {
-        $id = $this->person->id();
-        $p = $this->people->describe([$id])[$id] ?? null;
-
-        return $p === null ? 'Administración' : mb_substr("{$p['first_name']} {$p['last_name']}", 0, 160);
-    }
-
-    private function book(): LeadBook
-    {
-        return new LeadBook(DB::connection(), 'sales_leads', $this->context->tenantId());
     }
 }

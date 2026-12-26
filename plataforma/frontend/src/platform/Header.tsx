@@ -8,7 +8,7 @@ const pages: [path: string, name: string, needs: Permission][] = [
   ['/', texts.list.title, 'institutions.view'],
   ['/portada', texts.landing.title, 'site'],
   ['/blog', texts.blog.title, 'site'],
-  ['/prospectos', leads.title, 'leads'],
+  ['/prospectos', leads.crm, 'leads'],
   ['/soporte', support.desk.title, 'support'],
   ['/reclamaciones', support.complaints.title, 'complaints'],
   ['/equipo', texts.team.title, 'team'],

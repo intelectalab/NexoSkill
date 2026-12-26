@@ -27,6 +27,7 @@ use App\Modules\Reports\Domain\Events\StudentReminded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use App\Modules\Sales\Domain\Events\InstallmentDue;
 use App\Modules\Sales\Domain\Events\LeadArrived;
+use App\Modules\Sales\Domain\Events\LeadNeedsStaff;
 use App\Modules\Sales\Domain\Events\OrderMoved;
 use App\Modules\Sales\Domain\Events\PlanEnded;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
@@ -178,7 +179,12 @@ final readonly class WhenToNotify
     public function lead(LeadArrived $event): void
     {
         $admins = $this->context->elevate(fn (): array => $this->people->administratorsWho('sales.manage'));
-        $this->notifier->send($admins, 'SALE', "{$event->name} quiere información", $event->interest === null ? 'Dejó sus datos en tu página de cursos.' : "Le interesa «{$event->interest}».", '/ventas/prospectos', "lead:{$event->leadId}");
+        $this->notifier->send($admins, 'SALE', "{$event->name} quiere información", $event->interest === null ? 'Dejó sus datos en tu página de cursos.' : "Le interesa «{$event->interest}».", "/ventas/prospectos/{$event->leadId}", "lead:{$event->leadId}");
+    }
+
+    public function leadStaff(LeadNeedsStaff $event): void
+    {
+        $this->notifier->send($event->to, 'SALE', $event->why === 'MENTION' ? 'Te mencionaron en un prospecto' : 'Te asignaron un prospecto', $event->lead, "/ventas/prospectos/{$event->leadId}", 'lead:'.Str::uuid());
     }
 
     /** Una vez antes de que venza y otra si ya venció. */
