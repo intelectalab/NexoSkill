@@ -72,6 +72,12 @@ final class AuditSentences
         'institution.grade_scale_changed' => ['grades', 'cambió la escala de notas'],
         'institution.substitute_rule_changed' => ['grades', 'cambió la regla del sustitutorio'],
 
+        'tool.added' => ['institution', 'registró la herramienta externa {name}'],
+        'tool.changed' => ['institution', 'cambió la herramienta externa {name}'],
+        'tool.names_on' => ['institution', 'permitió enviar el nombre de los alumnos a {name}'],
+        'tool.names_off' => ['institution', 'dejó de enviar el nombre de los alumnos a {name}'],
+        'tool.paused' => ['institution', 'desactivó la herramienta externa {name}'],
+        'tool.resumed' => ['institution', 'volvió a activar la herramienta externa {name}'],
         'moodle.connected' => ['institution', 'conectó un Moodle: {name}'],
         'moodle.paused' => ['institution', 'cortó la conexión con el Moodle {name}'],
         'moodle.resumed' => ['institution', 'volvió a abrir la conexión con el Moodle {name}'],

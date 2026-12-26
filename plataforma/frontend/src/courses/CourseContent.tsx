@@ -196,6 +196,7 @@ export function CourseContent({
   const pathOf = (item: DraftItem) =>
     (((isShared(item.type) && item.type !== 'VIDEO') ||
       item.type === 'SCORM' ||
+      item.type === 'EXTERNAL' ||
       item.type === 'TASK' ||
       item.type === 'QUIZ') &&
       course.version !== null) ||
@@ -448,6 +449,7 @@ export function CourseContent({
           taken={[
             ...(all.some((i) => i.type === 'CERTIFICATE') ? (['CERTIFICATE'] as const) : []),
             ...(course.offers_scorm === true ? [] : (['SCORM'] as const)),
+            ...(course.offers_external === true ? [] : (['EXTERNAL'] as const)),
           ]}
           onPick={(type) => {
             setOpen(null);

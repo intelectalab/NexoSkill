@@ -18,6 +18,7 @@ import { PracticePages } from '../practice/PracticePages';
 import { Activity } from '../questions/Activity';
 import { hrefOf, navigate } from '../router';
 import { PackageItem } from '../scorm/PackageItem';
+import { ToolItem } from '../tools/ToolItem';
 import { useGuest } from '../teachers/guest';
 import { useFeature, useSay } from '../template';
 import { useCourseLevel } from '../theme/level';
@@ -481,6 +482,8 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
         </>
       ) : item.type === 'SCORM' ? (
         <PackageItem courseId={courseId} itemId={itemId} title={item.title} />
+      ) : item.type === 'EXTERNAL' ? (
+        <ToolItem courseId={courseId} itemId={itemId} />
       ) : item.type === 'CERTIFICATE' ? (
         <MyCertificate courseId={courseId} />
       ) : item.content.activity ? (

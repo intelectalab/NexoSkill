@@ -37,6 +37,7 @@ export const texts = {
     QUIZ: ['Cuestionario', 'Con tiempo, intentos y nota'],
     TASK: ['Tarea', 'Entrega de archivos con nota'],
     SCORM: ['Paquete SCORM', 'Hecho en un programa de autor'],
+    EXTERNAL: ['Herramienta externa', 'Un laboratorio o simulador de otra plataforma'],
     CERTIFICATE: ['Certificado', 'Se entrega al cumplir lo que pides'],
   } satisfies Record<ItemType, [string, string]>,
   /** Los tres grupos de «Añadir actividad o recurso». */
@@ -55,6 +56,7 @@ export const texts = {
         'BOOK',
         'SLIDES',
         'SCORM',
+        'EXTERNAL',
       ],
     },
     {
@@ -327,6 +329,7 @@ export const texts = {
       QUIZ: 'Prueba del módulo 1',
       TASK: 'Inspecciona tu área',
       SCORM: 'Seguridad en el laboratorio',
+      EXTERNAL: 'Laboratorio virtual: titulación',
       CERTIFICATE: 'Certificado',
     } satisfies Record<ItemType, string>,
     title: 'Título',
@@ -401,6 +404,7 @@ export const texts = {
       SURVEY: 'Al responder',
       LIVE: 'Al entrar a la clase o ver la grabación',
       SCORM: 'Cuando el paquete dice que terminó o aprobó',
+      EXTERNAL: 'Cuando la herramienta avisa que terminó. Sin nota, al abrirla',
     } as Partial<Record<ItemType, string>>,
     opensAt: 'Visible desde (opcional)',
     closesAt: 'Cierra (opcional)',

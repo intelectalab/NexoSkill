@@ -6,6 +6,7 @@ import { Content, isMaterial } from '../courses/Content';
 import { ExamBoard } from '../grades/ExamBoard';
 import { TaskBoard } from '../grades/TaskBoard';
 import { PackageResults } from '../scorm/PackageResults';
+import { ToolResults } from '../tools/ToolResults';
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
@@ -92,6 +93,7 @@ export function StaffItem({ courseId, itemId }: { courseId: string; itemId: stri
   const material = item !== undefined && isMaterial(item.type);
   const shared = item && isShared(item.type) && item.type !== 'VIDEO' ? item.type : null;
   const scorm = item?.type === 'SCORM' && course?.version != null ? item.scorm : null;
+  const external = item?.type === 'EXTERNAL' && course?.version != null;
   const task = item?.type === 'TASK' && course?.version != null;
   const exam = item?.type === 'QUIZ' && course?.version != null;
   return (
@@ -104,10 +106,10 @@ export function StaffItem({ courseId, itemId }: { courseId: string; itemId: stri
       </Link>
       {error && <Notice>{error}</Notice>}
       {course === null && !error && <p role="status">{texts.loading}</p>}
-      {course && !material && shared === null && !scorm && !task && !exam && (
+      {course && !material && shared === null && !scorm && !external && !task && !exam && (
         <Notice>{texts.notPublished}</Notice>
       )}
-      {item && (material || shared || scorm || task || exam) && (
+      {item && (material || shared || scorm || external || task || exam) && (
         <>
           <h1 className="text-4xl font-bold break-words">{item.title}</h1>
           {scorm ? (
@@ -117,6 +119,8 @@ export function StaffItem({ courseId, itemId }: { courseId: string; itemId: stri
               packageId={scorm.package_id}
               title={item.title}
             />
+          ) : external ? (
+            <ToolResults courseId={courseId} itemId={itemId} />
           ) : task ? (
             <TaskBoard courseId={courseId} itemId={itemId} />
           ) : exam ? (

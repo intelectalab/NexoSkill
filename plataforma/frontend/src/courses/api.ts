@@ -7,6 +7,7 @@ import type { ActivityState, Level as PracticeLevel } from '../questions/api';
 import type { Scene } from '../questions/board/draft';
 import type { Picked } from '../questions/QuestionPicker';
 import type { ScormSettings } from '../scorm/api';
+import type { ExternalSettings } from '../tools/api';
 
 export type ItemType =
   | 'LABEL'
@@ -22,6 +23,7 @@ export type ItemType =
   | 'TASK'
   | 'PRACTICE'
   | 'SCORM'
+  | 'EXTERNAL'
   | 'CERTIFICATE'
   | SharedType;
 
@@ -75,6 +77,8 @@ export interface DraftItem {
   shared?: (AnySettings & { waiting?: number }) | null;
   /** Solo en los paquetes. */
   scorm?: ScormSettings | null;
+  /** Solo en las herramientas externas. */
+  external?: ExternalSettings | null;
   rule: Rule;
 }
 
@@ -131,6 +135,8 @@ export interface Draft {
   id: string;
   /** Esta instalación tiene dónde abrir paquetes SCORM. */
   offers_scorm?: boolean;
+  /** La institución registró alguna herramienta externa. */
+  offers_external?: boolean;
   title: string;
   summary: string | null;
   sequential: boolean;
@@ -227,6 +233,7 @@ export interface ItemInput {
   topic_id?: string;
   level?: PracticeLevel;
   scorm?: Omit<ScormSettings, 'package'>;
+  external?: Omit<ExternalSettings, 'tool'>;
   rule: Rule;
 }
 

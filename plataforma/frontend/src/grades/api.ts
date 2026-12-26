@@ -193,7 +193,7 @@ export interface MyGrades {
   needed: { state: 'NONE' | 'SURE' | 'NEEDS' | 'IMPOSSIBLE'; grade: string | null };
   items: {
     id: string;
-    type: 'QUIZ' | 'TASK' | 'SCORM';
+    type: 'QUIZ' | 'TASK' | 'SCORM' | 'EXTERNAL';
     title: string;
     group: string | null;
     share: number;
@@ -277,7 +277,7 @@ export interface Book {
   scale: ShownScale | null;
   items: {
     id: string;
-    type: 'QUIZ' | 'TASK' | 'SCORM';
+    type: 'QUIZ' | 'TASK' | 'SCORM' | 'EXTERNAL';
     title: string;
     share: number;
     substitute: boolean;
@@ -298,7 +298,7 @@ export interface Change {
 
 export interface WeightItem {
   id: string;
-  type: 'QUIZ' | 'TASK' | 'SCORM';
+  type: 'QUIZ' | 'TASK' | 'SCORM' | 'EXTERNAL';
   title: string;
   weight: number | '';
   group: string | null;

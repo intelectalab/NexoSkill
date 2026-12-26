@@ -6,6 +6,7 @@ import { moved } from '../../questions/kinds/rows';
 import { Recorder } from '../../questions/audio';
 import { QuestionPicker } from '../../questions/QuestionPicker';
 import { PackageFields } from '../../scorm/PackageFields';
+import { ToolFields } from '../../tools/ToolFields';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Select } from '../../ui/Select';
@@ -211,6 +212,10 @@ export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, 
           onTitle={(title) => onChange((now) => ({ title: now.title || title.slice(0, 160) }))}
           errors={errors}
         />
+      );
+    case 'EXTERNAL':
+      return (
+        <ToolFields value={v.external} onChange={(external) => set({ external })} errors={errors} />
       );
     case 'CERTIFICATE':
       return <p className="text-muted">{texts.certificate}</p>;

@@ -13,6 +13,7 @@ import {
   Link2,
   ListChecks,
   MessagesSquare,
+  FlaskConical,
   Package,
   Puzzle,
   SlidersVertical,
@@ -45,5 +46,6 @@ export const icons: Record<ItemType, LucideIcon> = {
   LIVE: Video,
   PRACTICE: SlidersVertical,
   SCORM: Package,
+  EXTERNAL: FlaskConical,
   CERTIFICATE: Award,
 };

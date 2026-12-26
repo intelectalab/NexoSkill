@@ -68,7 +68,8 @@ function Graded({
         (item) =>
           item.type === 'QUIZ' ||
           item.type === 'TASK' ||
-          (item.type === 'SCORM' && item.scorm?.policy !== 'NONE'),
+          (item.type === 'SCORM' && item.scorm?.policy !== 'NONE') ||
+          (item.type === 'EXTERNAL' && item.external?.policy !== 'NONE'),
       )
       .map((item) => ({ section, item })),
   );

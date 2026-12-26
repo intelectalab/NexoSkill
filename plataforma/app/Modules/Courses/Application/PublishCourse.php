@@ -8,6 +8,7 @@ use App\Modules\Assessment\Application\Contracts\GradedItems;
 use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Domain\Events\CoursePublished;
 use App\Modules\Courses\Domain\ItemType;
+use App\Modules\Lti\Application\Contracts\ExternalItems;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Modules\Scorm\Application\Contracts\ScormItems;
 use App\Shared\Tenancy\TenantContext;
@@ -22,7 +23,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class PublishCourse
 {
-    public function __construct(private CourseDraft $draft, private TenantContext $context, private GradedItems $graded, private SharedItems $shared, private Levels $levels, private PaidModules $modules, private ScormItems $scorm) {}
+    public function __construct(private CourseDraft $draft, private TenantContext $context, private GradedItems $graded, private SharedItems $shared, private Levels $levels, private PaidModules $modules, private ScormItems $scorm, private ExternalItems $external) {}
 
     /** @return int el número de la versión */
     public function __invoke(string $courseId): int
@@ -63,6 +64,11 @@ final readonly class PublishCourse
                         $problem = $item['rule']['visible'] ? $this->scorm->problem($item['scorm'] ?? []) : null;
                         $problem === null || $problems[] = "«{$item['title']}»: $problem";
                         $shared[$item['id']] = $this->scorm->snapshot($item['scorm'] ?? []);
+                    }
+                    if ($item['type'] === ItemType::External->value) {
+                        $problem = $item['rule']['visible'] ? $this->external->problem($item['external'] ?? []) : null;
+                        $problem === null || $problems[] = "«{$item['title']}»: $problem";
+                        $shared[$item['id']] = $this->external->snapshot($item['external'] ?? []);
                     }
                     foreach (array_filter([$item['file'], ...$item['files'], ...($item['graded']['files'] ?? [])]) as $file) {
                         if ($file['status'] !== 'CLEAN') {
@@ -198,7 +204,7 @@ final readonly class PublishCourse
                 ItemType::Slides => ['slides' => $item['slides']],
                 // Solo cuáles: su contenido lo entrega el motor, sin la respuesta
                 ItemType::Quiz, ItemType::Task => GradedItemSnapshot::of($item['graded'] ?? []),
-                ItemType::Forum, ItemType::Wall, ItemType::Choice, ItemType::Survey, ItemType::Glossary, ItemType::Video, ItemType::Live, ItemType::Scorm => $shared,
+                ItemType::Forum, ItemType::Wall, ItemType::Choice, ItemType::Survey, ItemType::Glossary, ItemType::Video, ItemType::Live, ItemType::Scorm, ItemType::External => $shared,
                 ItemType::Practice => ['practice' => $item['practice'], 'text' => $item['text']],
                 ItemType::Certificate => [],
                 ItemType::Activity => ['question_ids' => array_column($item['questions'], 'id')],

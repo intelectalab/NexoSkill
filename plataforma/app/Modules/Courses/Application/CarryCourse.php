@@ -57,6 +57,11 @@ final readonly class CarryCourse implements CourseParcels
 
                     continue;
                 }
+                if ($item['type'] === 'EXTERNAL') {
+                    $left[] = "«{$item['title']}»: cada institución registra sus propias herramientas externas.";
+
+                    continue;
+                }
                 if (($item['graded']['has_code'] ?? false) || ($item['graded']['networks'] ?? []) !== []) {
                     $item['graded'] = [...$item['graded'], 'has_code' => false, 'networks' => []];
                     $left[] = "La clave y la red de «{$item['title']}»: se ponen otra vez en su configuración.";

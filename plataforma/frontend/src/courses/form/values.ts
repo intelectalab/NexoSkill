@@ -7,6 +7,7 @@ import { startShared, toSend } from '../../participation/SharedFields';
 import type { Picked } from '../../questions/QuestionPicker';
 import { toScene } from '../../questions/board/lookOnly';
 import { emptyScorm, type ScormSettings } from '../../scorm/api';
+import { emptyExternal, type ExternalSettings } from '../../tools/api';
 import type { DraftItem, ItemInput, ItemType, Page, Rule } from '../api';
 import type { PracticeChoice } from '../PracticeFields';
 import { type EditedSlide, startSlides } from '../SlidesField';
@@ -30,6 +31,7 @@ export interface Values {
   shared: AnySettings | null;
   practice: PracticeChoice;
   scorm: ScormSettings;
+  external: ExternalSettings;
   rule: Rule;
   repeat: { every: '' | 'WEEK' | 'TWICE'; second: string | null; times: number | '' };
 }
@@ -61,6 +63,7 @@ export const startValues = (type: ItemType, section: string, item: DraftItem | n
   shared: isShared(type) ? startShared(type, item?.shared) : null,
   practice: { topic: item?.practice?.topic_id ?? '', level: item?.practice?.level ?? null },
   scorm: item?.scorm ?? emptyScorm,
+  external: item?.external ?? emptyExternal,
   // No a todos les es posible asistir a una clase: contarla para el avance es decisión del docente
   rule: item?.rule ?? {
     ...defaultRule,
@@ -117,6 +120,11 @@ export function toInput(type: ItemType, v: Values): ItemInput {
         weight,
         attempts: attempts === '' ? null : attempts,
       };
+      break;
+    }
+    case 'EXTERNAL': {
+      const { tool_id, url, text, policy, weight } = v.external;
+      input.external = { tool_id, url: url.trim(), text, policy, weight };
       break;
     }
     default:

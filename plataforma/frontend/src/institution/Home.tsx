@@ -64,6 +64,7 @@ import { Audit } from './people/Audit';
 import { People } from './people/People';
 import { PlanPage } from '../billing/PlanPage';
 import { MoodlePage } from '../moodle/MoodlePage';
+import { ToolsPage } from '../tools/ToolsPage';
 import { Roles } from './people/Roles';
 import { Shell } from './Shell';
 import { StudentHome } from './StudentHome';
@@ -194,6 +195,7 @@ export function Home({
     if (at === '/correos') return <Mails />;
     if (at === '/plan-y-consumo') return <PlanPage personal={personal} />;
     if (at === '/moodle') return <MoodlePage />;
+    if (at === '/herramientas') return <ToolsPage />;
     if (at === '/presentar') return <Present />;
     if (at === '/llevar-cursos') return <Carry />;
     if (at === '/traslados') return <Received />;

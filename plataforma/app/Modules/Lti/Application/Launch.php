@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Lti\Application;
 
-use App\Shared\Security\OutsideWeb;
 use App\Shared\Tenancy\TenantContext;
-use Firebase\JWT\JWK;
-use Firebase\JWT\JWT;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -29,7 +26,7 @@ final readonly class Launch
 
     private const string STALE = 'El ingreso tardó demasiado o ya se usó. Vuelve a tu curso de Moodle y ábrelo otra vez.';
 
-    public function __construct(private TenantContext $context, private Signer $signer) {}
+    public function __construct(private TenantContext $context, private Signer $signer, private TheirKeys $keys) {}
 
     /**
      * @return string adónde se manda el navegador para que Moodle confirme quién es
@@ -81,36 +78,11 @@ final readonly class Launch
     /** @return Claims */
     private function read(stdClass $platform, string $token): array
     {
-        JWT::$leeway = 60;
-        $kid = null;
         try {
-            $kid = json_decode(JWT::urlsafeB64Decode(explode('.', $token)[0]), true, 4, JSON_THROW_ON_ERROR)['kid'] ?? null;
-            $keys = $this->theirKeys($platform, is_string($kid) ? $kid : '');
-
-            /** @var Claims */
-            return json_decode(json_encode(JWT::decode($token, JWK::parseKeySet($keys, 'RS256')), JSON_THROW_ON_ERROR), true, 64, JSON_THROW_ON_ERROR);
+            return $this->keys->read($token, $platform->jwks_url, $platform->id);
         } catch (Throwable $e) {
             throw new Refused('No pudimos comprobar que vienes de tu Moodle. Vuelve a tu curso y ábrelo otra vez.', $e->getMessage());
         }
-    }
-
-    /**
-     * Sus claves cambian de vez en cuando: si la que firma no está entre las guardadas, se piden otra vez, sin pasar de una por minuto.
-     *
-     * @return array{keys: list<array<string, mixed>>}
-     */
-    private function theirKeys(stdClass $platform, string $kid): array
-    {
-        $key = $this->key('keys', $platform->id);
-        /** @var array{keys: list<array<string, mixed>>}|null $keys */
-        $keys = Cache::get($key);
-        if ($keys === null || (! in_array($kid, array_column($keys['keys'], 'kid'), true) && Cache::add("$key:asked", true, 60))) {
-            $found = OutsideWeb::to($platform->jwks_url)->get($platform->jwks_url)->throw()->json('keys');
-            $keys = ['keys' => is_array($found) ? array_values(array_filter($found, fn (mixed $k): bool => is_array($k) && ($k['kty'] ?? null) === 'RSA')) : []];
-            Cache::put($key, $keys, now()->addHours(12));
-        }
-
-        return $keys;
     }
 
     public function key(string $what, string $secret): string

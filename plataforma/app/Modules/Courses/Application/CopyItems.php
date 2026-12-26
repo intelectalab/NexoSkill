@@ -57,7 +57,7 @@ final readonly class CopyItems
                 'file_id' => $item['file']['id'] ?? null, 'file_ids' => array_column($item['files'], 'id'), 'pages' => $item['pages'], 'slides' => $item['slides'],
                 'question_ids' => array_map($question, array_column($item['questions'], 'id')),
                 'topic_id' => $practice === null ? null : ($map['topics'][$practice['topic_id']] ?? $practice['topic_id']), 'level' => $practice['level'] ?? null,
-                'graded' => $graded, 'shared' => $shared, 'scorm' => $item['scorm'],
+                'graded' => $graded, 'shared' => $shared, 'scorm' => $item['scorm'], 'external' => $item['external'],
                 'rule' => [...$item['rule'], 'after' => null, 'opens_at' => $moment($item['rule']['opens_at']), 'closes_at' => $moment($item['rule']['closes_at'])],
             ]);
         } catch (ValidationException $e) {

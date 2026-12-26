@@ -19,6 +19,7 @@ import { toScene } from '../../questions/board/lookOnly';
 import { newSeed, Preview } from '../../questions/Preview';
 import type { Picked } from '../../questions/QuestionPicker';
 import { PackageLook } from '../../scorm/PackageLook';
+import { Cover as ToolCover } from '../../tools/ToolItem';
 import { useSay } from '../../template';
 import { levelOfStudents } from '../../theme/level';
 import { Button } from '../../ui/Button';
@@ -310,6 +311,25 @@ function Shown({
     case 'SCORM':
       return (
         <PackageLook courseId={courseId} value={v.scorm} title={v.title || texts.types.SCORM[0]} />
+      );
+    case 'EXTERNAL':
+      return (
+        <div inert>
+          <ToolCover
+            cover={{
+              text: v.external.text,
+              policy: v.external.policy,
+              closed: false,
+              tool: v.external.tool?.name ?? texts.types.EXTERNAL[0],
+              open: true,
+              names: v.external.tool?.names === true,
+              state: 'NEW',
+              percent: null,
+            }}
+            onOpen={() => Promise.resolve()}
+            onRefresh={() => undefined}
+          />
+        </div>
       );
     case 'CERTIFICATE':
       return null;

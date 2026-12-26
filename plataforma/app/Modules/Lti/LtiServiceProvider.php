@@ -7,11 +7,15 @@ namespace App\Modules\Lti;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Courses\Domain\Events\WorkFinished;
 use App\Modules\Lti\Application\Arrivals;
+use App\Modules\Lti\Application\Contracts\ExternalItems;
 use App\Modules\Lti\Application\Contracts\MoodleDoor;
+use App\Modules\Lti\Application\ItemTools;
 use App\Modules\Lti\Application\RetryScores;
 use App\Modules\Lti\Application\WhenGradesChange;
 use App\Modules\Lti\Http\LaunchController;
 use App\Modules\Lti\Http\MoodleController;
+use App\Modules\Lti\Http\ServiceController;
+use App\Modules\Lti\Http\ToolController;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Shared\Tenancy\ResolveInstitution;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -28,6 +32,7 @@ final class LtiServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(MoodleDoor::class, Arrivals::class);
+        $this->app->bind(ExternalItems::class, ItemTools::class);
     }
 
     public function boot(): void
@@ -45,6 +50,11 @@ final class LtiServiceProvider extends ServiceProvider
             Route::get('register', [LaunchController::class, 'register'])->middleware('throttle:20,1');
             Route::match(['GET', 'POST'], 'login', [LaunchController::class, 'login']);
             Route::post('launch', [LaunchController::class, 'launch']);
+            // Lo que piden las herramientas externas
+            Route::match(['GET', 'POST'], 'authorize', [ServiceController::class, 'authorize']);
+            Route::post('token', [ServiceController::class, 'token']);
+            Route::get('items/{item}/lineitem', [ServiceController::class, 'line'])->whereUuid('item');
+            Route::post('items/{item}/lineitem/scores', [ServiceController::class, 'score'])->whereUuid('item');
             Route::get('choice/{wait}', [LaunchController::class, 'answer'])->where('wait', '[A-Za-z0-9]{48}');
         });
 
@@ -55,6 +65,20 @@ final class LtiServiceProvider extends ServiceProvider
                 Route::put('{platform}', [MoodleController::class, 'update']);
                 Route::get('{platform}/scores', [MoodleController::class, 'scores']);
                 Route::post('{platform}/scores', [MoodleController::class, 'again'])->middleware('throttle:10,1');
+            });
+            Route::middleware(['person:COORDINATOR', 'may:institution.manage'])->prefix('tools')->whereUuid('tool')->group(function (): void {
+                Route::get('/', [ToolController::class, 'index']);
+                Route::post('/', [ToolController::class, 'store'])->middleware('throttle:20,1');
+                Route::put('{tool}', [ToolController::class, 'update']);
+            });
+            Route::middleware('person:TEACHER,COORDINATOR')->whereUuid(['course', 'item'])->group(function (): void {
+                Route::get('tool-choices', [ToolController::class, 'choices']);
+                Route::post('courses/{course}/items/{item}/tool', [ToolController::class, 'look'])->middleware('throttle:60,1');
+                Route::get('courses/{course}/items/{item}/tool/results', [ToolController::class, 'results']);
+            });
+            Route::middleware('person:STUDENT')->prefix('learn/courses/{course}/items/{item}/tool')->whereUuid(['course', 'item'])->group(function (): void {
+                Route::get('/', [ToolController::class, 'show']);
+                Route::post('/', [ToolController::class, 'open'])->middleware('throttle:60,1');
             });
             Route::middleware(['person:TEACHER,COORDINATOR', 'may:courses.edit', 'plan:MOODLE', 'throttle:60,1'])->group(function (): void {
                 Route::post('moodle-choice/look', [MoodleController::class, 'options']);

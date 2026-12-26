@@ -107,6 +107,9 @@ final class World
         $this->add('lti_seats', null, ['link_id' => $this->id['enlace_moodle'], 'user_id' => $this->id['ana'], 'placement' => '1']);
         $this->add('scorm_packages', 'paquete', ['course_id' => $this->id['curso'], 'file_id' => $this->id['archivo'], 'directory' => (string) Str::uuid(), 'uploaded_by' => $this->id['docente']]);
         $this->add('scorm_attempts', null, [...$inCourse, 'activity_id' => $this->id['video'], 'package_id' => $this->id['paquete'], 'student_id' => $this->id['ana'], 'number' => 1]);
+        $this->add('lti_tools', 'herramienta', ['name' => 'x', 'login_url' => 'x', 'launch_url' => 'x', 'created_by' => $this->id['admin']]);
+        $this->add('lti_tool_people', null, ['tool_id' => $this->id['herramienta'], 'user_id' => $this->id['ana']]);
+        $this->add('lti_tool_results', null, [...$inCourse, 'activity_id' => $this->id['video'], 'student_id' => $this->id['ana'], 'tool_id' => $this->id['herramienta']]);
         $this->add('attendance_sheets', 'lista', [...$inCourse, 'held_on' => '2026-12-21', 'taken_by' => $this->id['docente']]);
         $this->add('attendance_marks', null, [...$inCourse, 'sheet_id' => $this->id['lista'], 'student_id' => $this->id['ana'], 'status' => 'PRESENT']);
         $this->add('certificate_templates', 'plantilla', ['name' => 'Del curso', 'title' => 'Certificado', 'body' => 'por terminar', 'color' => '#33415c']);

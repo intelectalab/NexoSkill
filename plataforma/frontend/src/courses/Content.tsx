@@ -50,6 +50,7 @@ export function Content({
     case 'LIVE':
     case 'PRACTICE':
     case 'SCORM':
+    case 'EXTERNAL':
     case 'CERTIFICATE':
       return null;
     case 'TEXT':

@@ -7,6 +7,7 @@ namespace App\Modules\Assessment\Application;
 use App\Modules\Assessment\Domain\CourseGrade;
 use App\Modules\Assessment\Domain\GradingScale;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Lti\Application\Contracts\ExternalItems;
 use App\Modules\Questions\Application\Contracts\QuizResults;
 use App\Modules\Scorm\Application\Contracts\ScormResults;
 use App\Shared\Tenancy\TenantContext;
@@ -24,13 +25,13 @@ use stdClass;
  */
 final readonly class Gradebook
 {
-    public function __construct(private TenantContext $context, private CourseDirectory $courses, private QuizResults $quizzes, private Overrides $overrides, private Scales $scales, private ScormResults $packages) {}
+    public function __construct(private TenantContext $context, private CourseDirectory $courses, private QuizResults $quizzes, private Overrides $overrides, private Scales $scales, private ScormResults $packages, private ExternalItems $tools) {}
 
-    /** Lo que se califica en el borrador: cuestionarios, tareas y los paquetes SCORM con nota. */
+    /** Lo que se califica en el borrador: cuestionarios, tareas, y los paquetes SCORM y herramientas externas con nota. */
     public static function graded(Builder $activities, string $table = 'course_activities'): Builder
     {
         return $activities->where(fn (Builder $q) => $q->whereIn("$table.type", ['QUIZ', 'TASK'])
-            ->orWhere(fn (Builder $q) => $q->where("$table.type", 'SCORM')->where("$table.settings_json->policy", '<>', 'NONE')));
+            ->orWhere(fn (Builder $q) => $q->whereIn("$table.type", ['SCORM', 'EXTERNAL'])->where("$table.settings_json->policy", '<>', 'NONE')));
     }
 
     /**
@@ -56,7 +57,7 @@ final readonly class Gradebook
         foreach ($snapshot['sections'] as $section) {
             foreach ($section['items'] as $item) {
                 // Lo oculto no se muestra ni cuenta
-                if ($item['hidden'] || ! (in_array($item['type'], ['QUIZ', 'TASK'], true) || ($item['type'] === 'SCORM' && $item['content']['policy'] !== 'NONE'))) {
+                if ($item['hidden'] || ! (in_array($item['type'], ['QUIZ', 'TASK'], true) || (in_array($item['type'], ['SCORM', 'EXTERNAL'], true) && $item['content']['policy'] !== 'NONE'))) {
                     continue;
                 }
                 $own = $weights[$item['id']] ?? null;
@@ -82,7 +83,8 @@ final readonly class Gradebook
         $quizzes = array_column(array_filter($rules['items'], fn (array $i): bool => $i['type'] === 'QUIZ'), 'policy', 'id');
         $tasks = array_column(array_filter($rules['items'], fn (array $i): bool => $i['type'] === 'TASK'), 'id');
         $attempts = $this->quizzes->grades($quizzes, $studentIds);
-        $works = $this->packages->grades(array_column(array_filter($rules['items'], fn (array $i): bool => $i['type'] === 'SCORM'), 'policy', 'id'), $studentIds);
+        $works = $this->packages->grades(array_column(array_filter($rules['items'], fn (array $i): bool => $i['type'] === 'SCORM'), 'policy', 'id'), $studentIds)
+            + $this->tools->grades(array_column(array_filter($rules['items'], fn (array $i): bool => $i['type'] === 'EXTERNAL'), 'id'), $studentIds);
         foreach ($this->context->elevate(fn () => DB::table('task_submissions')->whereIn('activity_id', $tasks)->whereIn('student_id', $studentIds)->get(['activity_id', 'student_id', 'status', 'final_percent'])) as $w) {
             /** @var stdClass $w */
             $works[$w->activity_id][$w->student_id] = ['percent' => $w->status === 'GRADED' ? (float) $w->final_percent : null,

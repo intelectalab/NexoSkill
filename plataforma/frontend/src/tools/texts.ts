@@ -1,0 +1,95 @@
+export const texts = {
+  title: 'Herramientas externas',
+  about:
+    'Laboratorios, simuladores y otras plataformas que se abren desde un curso y mandan la nota solas. Deben ser compatibles con LTI 1.3.',
+  add: 'Registrar una herramienta',
+  none: 'Todavía no hay ninguna. Al registrar la primera, tus docentes ven «Herramienta externa» al agregar contenido.',
+  open: 'Activa',
+  closed: 'Desactivada',
+  uses: (n: number) =>
+    n === 0
+      ? 'Todavía no se usa en ningún curso'
+      : n === 1
+        ? 'Se usa en 1 contenido'
+        : `Se usa en ${String(n)} contenidos`,
+  noScores: 'No manda notas',
+  withNames: 'Recibe el nombre de los alumnos',
+  withoutNames: 'No recibe el nombre de los alumnos',
+  edit: 'Editar',
+  pause: 'Desactivar',
+  resume: 'Volver a activar',
+  pauseTitle: (name: string) => `¿Desactivar ${name}?`,
+  pauseDetail:
+    'Nadie podrá abrirla y dejará de mandar notas. Las que ya envió se conservan, y puedes volver a activarla.',
+  ours: {
+    button: 'Datos para la herramienta',
+    title: (name: string) => `Datos para ${name}`,
+    about: 'Cópialos en la administración de la herramienta. Puede llamarlos con estos nombres.',
+    names: {
+      issuer: 'Plataforma (Issuer)',
+      client_id: 'Client ID',
+      deployment_id: 'Deployment ID',
+      auth_url: 'Dirección de autenticación (Authentication URL)',
+      token_url: 'Dirección de permisos (Token URL)',
+      keys_url: 'Claves públicas (JWKS URL)',
+    },
+    copy: 'Copiar',
+    copied: 'Copiado',
+    close: 'Cerrar',
+  },
+  form: {
+    create: 'Registrar una herramienta',
+    edit: 'Editar la herramienta',
+    about: 'Estas direcciones las da la propia herramienta, en su sección de LTI 1.3.',
+    name: 'Nombre',
+    nameHint: 'Con el que la verán tus docentes y alumnos.',
+    login: 'Dirección de ingreso (Login URL)',
+    launch: 'Dirección de apertura (Launch o Redirect URL)',
+    keys: 'Claves públicas de la herramienta (JWKS URL)',
+    keysHint: 'Opcional. Sin ella se abre igual, pero no puede mandar notas.',
+    names: 'Enviarle el nombre de los alumnos',
+    namesHint:
+      'Si no lo marcas, recibe solo un número por persona. Nunca se envía el correo. Al marcarlo, los datos de tus alumnos salen de la plataforma: revisa antes tu acuerdo con ese proveedor.',
+    save: 'Guardar',
+    cancel: 'Cancelar',
+  },
+  field: {
+    tool: 'Herramienta',
+    pick: 'Elige una',
+    url: 'Enlace de la actividad (opcional)',
+    urlHint:
+      'Si la herramienta te dio uno para una práctica en especial. Vacío, se abre su inicio.',
+    text: 'Indicaciones (opcional)',
+    textHint: 'Qué va a encontrar y qué debe hacer.',
+    policy: 'Nota',
+    policies: { LAST: 'La que mande la herramienta', NONE: 'Sin nota' },
+    noScores: 'Esta herramienta no puede mandar notas.',
+    weight: 'Peso en la nota',
+    weightHint: 'Se reparte entre todas. Lo ves completo en «Evaluaciones».',
+    off: (name: string) => `La institución desactivó ${name}.`,
+  },
+  play: {
+    open: 'Abrir',
+    again: 'Volver a abrir',
+    window: (tool: string) => `Se abre ${tool} en otra ventana.`,
+    names: 'Recibe tu nombre.',
+    noNames: 'No recibe tu nombre ni tu correo.',
+    scores: 'Tu nota llega sola cuando termines.',
+    noScores: 'Sin nota.',
+    review: 'Ya entregaste. Falta que lo califiquen.',
+    grade: (percent: number) => `Tu nota: ${String(Math.round(percent))} %`,
+    refresh: 'Ver si ya llegó mi nota',
+    closed: 'Ya cerró: no se puede abrir.',
+    off: 'No está disponible por ahora. Pregunta a tu docente.',
+    blocked:
+      'Tu navegador no dejó abrir la ventana. Permite las ventanas de este sitio y vuelve a intentar.',
+  },
+  results: {
+    look: 'Abrirla como docente',
+    title: 'Cómo les fue a tus alumnos',
+    empty: 'Aún no hay alumnos en el curso.',
+    columns: ['Alumno', 'Estado', 'Nota', 'Última vez'],
+    states: { OPEN: 'La abrió', REVIEW: 'Por calificar allá', DONE: 'Calificado' },
+    never: 'No la abrió',
+  },
+};

@@ -15,6 +15,7 @@ import {
   Database,
   FileWarning,
   Filter,
+  FlaskConical,
   Gamepad2,
   Gauge,
   Globe,
@@ -452,6 +453,12 @@ const screens: Record<Role, Record<string, Screen>> = {
       about: 'Los que se envían solos: su texto, y cuáles van apagados.',
       need: 'institution.manage',
     },
+    '/herramientas': {
+      icon: FlaskConical,
+      label: 'Herramientas externas',
+      about: 'Laboratorios y simuladores que se abren desde un curso y mandan la nota solas.',
+      need: 'institution.manage',
+    },
     '/moodle': {
       icon: Link2,
       label: 'Conexión con Moodle',
@@ -605,6 +612,7 @@ const settings: Entry[] = [
   '/apariencia',
   '/correos',
   '/moodle',
+  '/herramientas',
   '/plan-y-consumo',
 ];
 const everyone: Entry[] = ['/alumnos', '/docentes', '/familias', '/mensajes', ...accounts];

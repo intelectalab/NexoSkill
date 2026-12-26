@@ -8,6 +8,7 @@ use App\Modules\Assessment\Application\Contracts\GradedItems;
 use App\Modules\Courses\Domain\Completion;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Files\Application\Contracts\FileCatalog;
+use App\Modules\Lti\Application\Contracts\ExternalItems;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
@@ -27,7 +28,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class CourseDraft
 {
-    public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded, private SharedItems $shared, private Scenes $scenes, private PracticeBank $practice, private ScormItems $scorm) {}
+    public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded, private SharedItems $shared, private Scenes $scenes, private PracticeBank $practice, private ScormItems $scorm, private ExternalItems $external) {}
 
     /** @return array<string, mixed> el borrador, con enlaces a las fotos para quien lo pide */
     public function show(string $courseId): array
@@ -74,6 +75,7 @@ final readonly class CourseDraft
             'published_at' => $course->published_at,
             'has_changes' => $course->published_at === null || $course->draft_changed_at > $course->published_at,
             'offers_scorm' => $this->scorm->offered(),
+            'offers_external' => $this->external->offered(),
             'sections' => $sections->map(fn (object $s): array => [
                 'id' => $s->id, 'title' => $s->title, 'hidden' => $s->is_hidden, 'opens_at' => $s->opens_at, 'opens_with' => $s->opens_with, 'pass_percent' => $s->pass_percent, 'items' => array_values(array_filter($items, fn (array $i): bool => $i['section_id'] === $s->id)),
             ])->all(),
@@ -103,10 +105,11 @@ final readonly class CourseDraft
         $graded = $this->graded->load($courseId, array_values($rows->filter(fn (object $r): bool => ItemType::from($r->type)->isGraded())->pluck('id')->all()));
         $shared = $this->shared->load($courseId, array_values($rows->filter(fn (object $r): bool => ItemType::from($r->type)->isShared())->pluck('id')->all()));
         $scorm = $this->scorm->load(array_values($rows->where('type', ItemType::Scorm->value)->pluck('id')->all()));
+        $external = $this->external->load(array_values($rows->where('type', ItemType::External->value)->pluck('id')->all()));
         $fileIds = array_values(array_filter([...$rows->map(fn (object $r): ?string => $r->file_id)->all(), ...DB::table('resource_files')->whereIn('resource_id', $ids)->pluck('file_id')->all()]));
         $described = $this->files->describe($fileIds);
 
-        return $rows->map(function (object $r) use ($folders, $pages, $after, $described, $chosen, $questions, $graded, $shared, $scorm): array {
+        return $rows->map(function (object $r) use ($folders, $pages, $after, $described, $chosen, $questions, $graded, $shared, $scorm, $external): array {
             /** @var array{text?: string, new_tab?: bool, download?: bool, slides?: list<array<string, mixed>>, practice?: array{topic_id: string, topic: string, level: int}} $content */
             $content = json_decode((string) ($r->content_json ?? '{}'), true) ?: [];
 
@@ -128,6 +131,7 @@ final readonly class CourseDraft
                 'graded' => $graded[$r->id] ?? null,
                 'shared' => $shared[$r->id] ?? null,
                 'scorm' => $scorm[$r->id] ?? null,
+                'external' => $external[$r->id] ?? null,
                 'rule' => [
                     'visible' => ! ($r->is_hidden ?? false),
                     'required' => (bool) ($r->is_required ?? true) && ItemType::from($r->type)->counts(),
@@ -301,11 +305,19 @@ final readonly class CourseDraft
         }
 
         if ($type->isActivity()) {
-            $key = $type === ItemType::Scorm ? 'scorm' : ($type->isGraded() ? 'graded' : 'shared');
+            $key = match (true) {
+                $type === ItemType::Scorm => 'scorm',
+                $type === ItemType::External => 'external',
+                default => $type->isGraded() ? 'graded' : 'shared',
+            };
             /** @var array<string, mixed> $settings */
             $settings = is_array($data[$key] ?? null) ? $data[$key] : [];
-            $type === ItemType::Scorm ? $this->scorm->save($courseId, $itemId, $settings)
-                : ($type->isGraded() ? $this->graded : $this->shared)->save($courseId, $itemId, $type->value, $settings);
+            match ($key) {
+                'scorm' => $this->scorm->save($courseId, $itemId, $settings),
+                'external' => $this->external->save($itemId, $settings),
+                'graded' => $this->graded->save($courseId, $itemId, $type->value, $settings),
+                'shared' => $this->shared->save($courseId, $itemId, $type->value, $settings),
+            };
             $this->saveRule($courseId, $itemId, $type, $clean['rule']);
             $this->touch($courseId);
 
@@ -353,7 +365,7 @@ final readonly class CourseDraft
     private function takeOut(array $ids): void
     {
         $ids = array_values(array_filter($ids, is_string(...)));
-        if ($this->shared->hasWork($ids) || $this->scorm->hasWork($ids)) {
+        if ($this->shared->hasWork($ids) || $this->scorm->hasWork($ids) || $this->external->hasWork($ids)) {
             throw ValidationException::withMessages(['item' => 'Ya participaron alumnos, así que no se puede quitar. Edítalo y desmarca «Visible para los alumnos».']);
         }
         if ($this->graded->hasWork($ids)) {

@@ -10,6 +10,7 @@ use App\Modules\Lti\Application\Launch;
 use App\Modules\Lti\Application\Platforms;
 use App\Modules\Lti\Application\Refused;
 use App\Modules\Lti\Application\Signer;
+use App\Modules\Lti\Application\Tools;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,7 +39,7 @@ final readonly class LaunchController
         } catch (Refused $e) {
             return $this->refuse($e, $this->text($request, 'openid_configuration'));
         }
-        $to = Page::js(Page::origin($moodle));
+        $to = Page::js(Tools::originOf($moodle));
 
         // Moodle espera este aviso para cerrar la ventana y mostrar la herramienta
         return Page::show('Listo, ya están conectados', '<p>Ahora revisa la herramienta en Moodle y pulsa «Activar».</p>', $moodle,
