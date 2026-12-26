@@ -218,3 +218,27 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
     </section>
   );
 }
+
+/** Una sola persona, desde el buscador o el panel. */
+export function OnePerson({ id, back, title }: { id: string; back: string; title: string }) {
+  const [data, error] = useLoad((signal) => reports.followUp('', 'ALL', 1, signal, id), id);
+  return (
+    <section className="grid gap-6">
+      <header className="grid justify-items-start gap-2">
+        <Link to={back} className="text-brand-ink inline-flex min-h-11 items-center font-semibold">
+          {title}
+        </Link>
+        <h1 className="text-4xl font-bold break-words">{data?.people[0]?.name ?? t.person}</h1>
+      </header>
+      <Loaded value={data} error={error}>
+        {(shown) => (
+          <ul className="border-line border-y">
+            {shown.people.map((p) => (
+              <Person key={p.id} person={p} single={false} />
+            ))}
+          </ul>
+        )}
+      </Loaded>
+    </section>
+  );
+}

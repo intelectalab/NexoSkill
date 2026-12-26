@@ -1,0 +1,81 @@
+import {
+  BookOpen,
+  CalendarDays,
+  FileQuestion,
+  ListChecks,
+  type LucideIcon,
+  Megaphone,
+  Timer,
+  UserPlus,
+} from 'lucide-react';
+
+import { allows, type Permission } from '../permissions';
+import { type Feature, PLAIN, say, type Template, uses } from '../template';
+import type { Me, Role } from './api';
+import { texts } from './texts';
+
+type Kind = keyof typeof texts.shell.creates;
+
+export interface Creation {
+  kind: Kind;
+  label: string;
+  icon: LucideIcon;
+  /** A qué pantalla lleva. Null: primero hay que elegir un curso. */
+  path: string | null;
+  /** Al llegar abre su formulario. */
+  open: boolean;
+}
+
+const all: {
+  kind: Kind;
+  icon: LucideIcon;
+  path: string | null;
+  need: Permission;
+  open?: boolean;
+  feature?: Feature;
+  only?: Role;
+}[] = [
+  { kind: 'course', icon: BookOpen, path: '/cursos', need: 'courses.edit', open: true },
+  {
+    kind: 'mock',
+    icon: Timer,
+    path: '/simulacros',
+    need: 'exams.manage',
+    open: true,
+    feature: 'mocks',
+  },
+  // La pregunta empieza por elegir su tipo. El administrador la escribe desde el banco.
+  { kind: 'question', icon: FileQuestion, path: '/tipos', need: 'bank.edit', only: 'TEACHER' },
+  { kind: 'exam', icon: ListChecks, path: null, need: 'courses.edit' },
+  {
+    kind: 'announcement',
+    icon: Megaphone,
+    path: '/anuncios',
+    need: 'announcements.send',
+    open: true,
+  },
+  { kind: 'event', icon: CalendarDays, path: '/calendario', need: 'calendar.edit', open: true },
+  { kind: 'person', icon: UserPlus, path: '/alumnos', need: 'people.manage', only: 'COORDINATOR' },
+];
+
+/** Lo que esa persona puede crear, en el orden del prototipo. */
+export function createsOf(
+  { role, permissions }: Pick<Me, 'role' | 'permissions'>,
+  template: Template = PLAIN,
+): Creation[] {
+  if (role !== 'TEACHER' && role !== 'COORDINATOR') return [];
+  return all
+    .filter(
+      (c) =>
+        allows(permissions, c.need) &&
+        (c.only === undefined || c.only === role) &&
+        (c.feature === undefined || uses(template, c.feature)),
+    )
+    .map(({ kind, icon, path, open = false }) => ({
+      kind,
+      icon,
+      path,
+      open,
+      label: say(template, texts.shell.creates[kind]),
+    }));
+}

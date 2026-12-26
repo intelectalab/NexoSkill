@@ -65,6 +65,29 @@ export const texts = {
     close: 'Cerrar el menú',
     account: 'Mi cuenta',
     skip: 'Saltar al contenido',
+    shrink: 'Encoger',
+    grow: 'Ampliar el menú',
+    shrinkLabel: 'Encoger el menú',
+    pending: (n: number) => (n === 1 ? '1 pendiente' : `${String(n)} pendientes`),
+    search: 'Buscar o ir a…',
+    searchShort: 'Buscar',
+    searchHint: 'Busca una pantalla, un curso o una persona',
+    nothing: 'No encontramos nada con ese nombre.',
+    kinds: { course: 'Curso', person: 'Persona' },
+    create: 'Crear',
+    creates: {
+      course: 'Curso',
+      mock: 'Simulacro',
+      question: 'Pregunta',
+      exam: 'Evaluación en un curso',
+      announcement: 'Anuncio',
+      event: 'Evento',
+      person: 'Persona',
+    },
+    whichCourse: '¿En qué curso?',
+    noCourses: 'Todavía no tienes cursos. Crea uno primero.',
+    back: 'Volver',
+    done: 'Cerrar',
   },
   account: {
     scheme: 'Colores de la pantalla',
@@ -99,18 +122,6 @@ export const texts = {
     streak: (name: string, n: number) => `${name}, llevas ${String(n)} días seguidos practicando`,
     errors: (n: number) =>
       n === 1 ? 'Tienes 1 pregunta por repasar' : `Tienes ${String(n)} preguntas por repasar`,
-  },
-  teacherHome: {
-    queue: 'Por calificar',
-    queueCount: (n: number) =>
-      n === 0
-        ? 'Estás al día'
-        : n === 1
-          ? '1 entrega te espera'
-          : `${String(n)} entregas te esperan`,
-    call: 'A quién llamar primero',
-    callCount: (n: number) =>
-      n === 0 ? 'Nadie por ahora' : n === 1 ? '1 alumno' : `${String(n)} alumnos`,
   },
   adminHome: {
     pending: 'Esto espera tu respuesta',

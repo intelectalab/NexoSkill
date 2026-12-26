@@ -134,6 +134,24 @@ final readonly class StudentQueries implements StudentDirectory
         });
     }
 
+    public function visits(array $ids, int $days): array
+    {
+        return $this->context->elevate(function () use ($ids, $days): array {
+            $since = now()->setTimezone((string) (DB::table('tenant_settings')->value('timezone') ?? 'America/Lima'))->subDays($days - 1)->toDateString();
+            $cells = [];
+            foreach (array_chunk($ids, 1000) as $chunk) {
+                $rows = DB::table('visit_hours')->whereIn('user_id', $chunk)->where('visited_on', '>=', $since)
+                    ->selectRaw('extract(isodow from visited_on)::int as weekday, case when hour between 7 and 22 then (hour - 7) / 2 else -1 end as slot, count(distinct (user_id, visited_on)) as visits')
+                    ->groupByRaw('1, 2')->get();
+                foreach ($rows as $r) {
+                    $cells["$r->weekday|$r->slot"] = ['weekday' => (int) $r->weekday, 'slot' => (int) $r->slot, 'visits' => ($cells["$r->weekday|$r->slot"]['visits'] ?? 0) + (int) $r->visits];
+                }
+            }
+
+            return array_values($cells);
+        });
+    }
+
     private function people(string $role): Builder
     {
         return DB::table('users as u')

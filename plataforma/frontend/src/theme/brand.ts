@@ -77,6 +77,26 @@ function sideVariables(color: string, style: SiteStyle): Record<string, string> 
   };
 }
 
+/** El marco de quien ya entró. Es más oscuro que el forro del ingreso: se mira todo el día y no compite con el contenido. */
+function frameVariables(color: string, style: SiteStyle): Record<string, string> {
+  if (style === 'CLEAN')
+    return {
+      '--color-frame': 'var(--color-surface)',
+      '--color-frame-ink': 'var(--color-ink)',
+      '--color-frame-muted': 'var(--color-muted)',
+      '--color-frame-active': 'var(--color-soft)',
+    };
+  const frame = style === 'FORMAL' ? formalSide(color) : frameOf(color);
+  return {
+    '--color-frame': frame,
+    '--color-frame-ink': WHITE,
+    '--color-frame-muted': mix(WHITE, frame, 0.22),
+    '--color-frame-active': 'rgb(255 255 255 / 0.12)',
+  };
+}
+
+export const frameOf = (color: string) => adjust(color, [WHITE], 14, BLACK);
+
 /** Casi negro, con un toque del color de la institución. */
 export const formalSide = (color: string) =>
   adjust(mix('#1b2430', color, 0.14), [WHITE], 10, BLACK);
@@ -90,6 +110,7 @@ export function brandVariables(color: string, style: SiteStyle = 'COVER'): Recor
     '--color-on-brand': both(light.onFill, dark.onFill),
     '--color-brand-ink': both(light.text, dark.text),
     ...sideVariables(color, style),
+    ...frameVariables(color, style),
   };
 }
 

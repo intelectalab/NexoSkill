@@ -1,6 +1,7 @@
 import {
   Award,
   Bell as BellIcon,
+  BookOpen,
   ClipboardCheck,
   type LucideIcon,
   Medal,
@@ -28,6 +29,7 @@ const icons: Record<NoticeItem['kind'], LucideIcon> = {
   MOCK: Timer,
   FAMILY: Users,
   MESSAGE: MessageCircle,
+  REMINDER: BookOpen,
 };
 
 /** Se actualiza al cambiar de pantalla: no hace falta tener la página preguntando todo el tiempo. */
@@ -43,14 +45,14 @@ export function Bell() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="hover:bg-soft relative grid size-12 shrink-0 place-items-center rounded-full"
+        className="hover:bg-soft relative grid size-11 shrink-0 place-items-center rounded-full"
       >
         <BellIcon aria-hidden="true" className="size-5" />
         <span className="sr-only">{t.open(unread)}</span>
         {unread > 0 && (
           <span
             aria-hidden="true"
-            className="bg-brand text-on-brand absolute top-1 right-0.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-bold tabular-nums"
+            className="bg-accent text-on-accent absolute top-1 right-0.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-bold tabular-nums"
           >
             {unread > 99 ? '99+' : unread}
           </span>

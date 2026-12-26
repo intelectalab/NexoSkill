@@ -131,7 +131,7 @@ it('el enlace del correo abre su formulario y desaparece de la dirección', asyn
   expect(await screen.findByRole('heading', { name: 'Hola, Luis' })).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'mi-clave-nueva{Enter}');
 
-  await screen.findByRole('region', { name: 'Por calificar' });
+  await screen.findByRole('heading', { name: 'Pendientes' });
   expect(sent('POST /password')).toEqual({ password: 'mi-clave-nueva', link: 'abc123' });
   expect(location.pathname + location.hash).toBe('/');
 });

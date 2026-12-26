@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Http;
 
 use App\Modules\Identity\Domain\Person;
+use App\Modules\Identity\Domain\Role;
 use App\Shared\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -47,7 +48,13 @@ final readonly class Authenticate
         $request->attributes->set(Person::class, $person);
 
         if ((int) $request->session()->get('seen', 0) < time() - self::SEEN_EVERY) {
-            $this->context->elevate(fn () => DB::table('users')->where('id', $person->id)->update(['last_seen_at' => now()]));
+            $this->context->elevate(function () use ($person): void {
+                DB::table('users')->where('id', $person->id)->update(['last_seen_at' => now()]);
+                if ($person->role === Role::Student) {
+                    $here = now()->setTimezone((string) (DB::table('tenant_settings')->value('timezone') ?? 'America/Lima'));
+                    DB::table('visit_hours')->insertOrIgnore(['tenant_id' => $this->context->tenantId(), 'user_id' => $person->id, 'visited_on' => $here->toDateString(), 'hour' => $here->hour]);
+                }
+            });
             $request->session()->put('seen', time());
         }
 

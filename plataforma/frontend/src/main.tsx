@@ -2,6 +2,7 @@ import '@fontsource-variable/baloo-2';
 import '@fontsource-variable/playwrite-pe';
 import '@fontsource-variable/sofia-sans';
 import '@fontsource-variable/sofia-sans-semi-condensed';
+import '@fontsource-variable/source-sans-3';
 import './index.css';
 
 import { StrictMode } from 'react';

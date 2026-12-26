@@ -101,20 +101,20 @@ export const levels: Record<Level, { light: Colors; dark: Colors }> = {
   HIGHER: {
     light: {
       ...palette.light,
-      page: '#f5f7fa',
-      soft: '#e8ecf3',
-      ink: '#1a2340',
-      muted: '#505b78',
-      line: '#ccd4e2',
+      page: '#ffffff',
+      soft: '#f0f2f4',
+      ink: '#08203a',
+      muted: '#5e6d7e',
+      line: '#d5dbe1',
     },
     dark: {
       ...palette.dark,
-      page: '#121826',
-      surface: '#1b2334',
-      soft: '#273148',
-      ink: '#eef2fa',
-      muted: '#b5c0d8',
-      line: '#44516e',
+      page: '#051425',
+      surface: '#172434',
+      soft: '#263341',
+      ink: '#f7f4f7',
+      muted: '#cbced1',
+      line: '#4b5662',
     },
   },
   ACADEMY: {
@@ -176,6 +176,16 @@ export const levels: Record<Level, { light: Colors; dark: Colors }> = {
     },
   },
 };
+
+/** El acento del marco: «Crear», las cuentas del menú y la marca de lo elegido. Igual en los dos temas. */
+export const accents: { base: Accent } & Partial<Record<Level, Accent>> = {
+  base: { fill: '#ffd166', ink: '#102a43' },
+  HIGHER: { fill: '#5fd0c5', ink: '#08203a' },
+};
+interface Accent {
+  fill: string;
+  ink: string;
+}
 
 export type Scheme = keyof Pick<typeof palette, 'light' | 'dark'>;
 

@@ -7,8 +7,11 @@ namespace App\Modules\Reports\Application;
 use App\Modules\Assessment\Application\Contracts\CourseResults;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Reports\Domain\Events\StudentReminded;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * A quién llamar primero. Describe lo que ya pasó; no predice nada. Las cifras se cuentan sobre la misma
@@ -33,11 +36,15 @@ final readonly class FollowUp
      * @param  string  $filter  ALL, CALL (algún motivo), AWAY, BEHIND o FAILING
      * @return array<string, mixed>
      */
-    public function show(?string $courseId, string $filter, int $page): array
+    public function show(?string $courseId, string $filter, int $page, ?string $studentId = null): array
     {
         $followed = $this->standing->followed();
         abort_if($courseId !== null && ! isset($followed[$courseId]), 404);
         $rows = $this->rows($courseId === null ? $followed : [$courseId => $followed[$courseId]]);
+        if ($studentId !== null) {
+            $rows = array_values(array_filter($rows, fn (array $r): bool => $r['id'] === $studentId));
+            abort_if($rows === [], 404);
+        }
         $shown = self::only($rows, $filter);
 
         return [
@@ -48,6 +55,85 @@ final readonly class FollowUp
             'people' => array_slice($shown, ($page - 1) * self::PER_PAGE, self::PER_PAGE),
             'total' => count($shown), 'page' => $page, 'pages' => max(1, (int) ceil(count($shown) / self::PER_PAGE)),
         ];
+    }
+
+    /**
+     * Lo que resume el panel. «En riesgo» pide dos motivos o más en un mismo curso: uno solo es una señal, no una alarma. Quien lo está en dos cursos es una persona y dos renglones.
+     *
+     * @return array{students: int, courses: list<array{id: string, title: string, students: int, progress: int, graded: int, passing: int}>, risk: int, help: list<array<string, mixed>>}
+     */
+    public function panel(): array
+    {
+        $followed = $this->standing->followed();
+        $rows = $this->rows($followed);
+        $lines = $help = [];
+        foreach ($rows as $row) {
+            foreach ($row['courses'] as $c) {
+                $lines[$c['id']][] = $c;
+                if (count($c['reasons']) >= 2) {
+                    $help[] = ['id' => $row['id'], 'name' => $row['name'], 'course' => ['id' => $c['id'], 'title' => $c['title']], 'reasons' => $c['reasons'], 'days' => $row['last_seen'] === null ? null : $row['days'], 'reminded' => Cache::has(self::reminder($c['id'], $row['id']))];
+                }
+            }
+        }
+        usort($help, fn (array $a, array $b): int => count($b['reasons']) <=> count($a['reasons']));
+
+        $courses = [];
+        foreach ($followed as $id => $title) {
+            $mine = $lines[$id] ?? [];
+            $finals = array_filter(array_column($mine, 'final'));
+            $courses[] = ['id' => $id, 'title' => $title, 'students' => count($mine), 'progress' => $mine === [] ? 0 : intdiv((int) array_sum(array_column($mine, 'progress')), count($mine)),
+                'graded' => count($finals), 'passing' => count(array_filter(array_column($finals, 'passes')))];
+        }
+
+        return ['students' => count($rows), 'courses' => $courses, 'risk' => count(array_unique(array_column($help, 'id'))), 'help' => array_slice($help, 0, 5)];
+    }
+
+    /** @return list<array{weekday: int, slot: int, visits: int}> */
+    public function visits(int $days): array
+    {
+        return $this->people->visits($this->students(), $days);
+    }
+
+    /** @return list<array{id: string, name: string, detail: string|null}> los de sus cursos que se llaman así o tienen ese correo o código */
+    public function find(string $text): array
+    {
+        $plain = fn (string $t): string => mb_strtolower(Str::ascii($t));
+        $found = [];
+        foreach ($this->people->describe($this->students()) as $id => $p) {
+            $name = trim("{$p['first_name']} {$p['last_name']}");
+            if (str_contains($plain("$name {$p['email']} {$p['code']}"), $plain($text))) {
+                $found[] = ['id' => $id, 'name' => $name, 'detail' => $p['email'] ?? $p['code']];
+            }
+        }
+        usort($found, fn (array $a, array $b): int => $plain($a['name']) <=> $plain($b['name']));
+
+        return array_slice($found, 0, 6);
+    }
+
+    /** Le recuerda el curso a un alumno que lo dejó. El mismo recordatorio, como mucho uno por semana aunque lo pidan dos docentes. */
+    public function remind(string $courseId, string $studentId): void
+    {
+        $followed = $this->standing->followed();
+        abort_unless(isset($followed[$courseId]) && $this->standing->of($courseId, $studentId) !== [], 404);
+        if (Cache::add(self::reminder($courseId, $studentId), true, now()->addWeek())) {
+            event(new StudentReminded($studentId, $courseId, $followed[$courseId]));
+        }
+    }
+
+    private static function reminder(string $courseId, string $studentId): string
+    {
+        return "reminded:$courseId:$studentId";
+    }
+
+    /** @return list<string> */
+    private function students(): array
+    {
+        $ids = [];
+        foreach (array_keys($this->standing->followed()) as $course) {
+            $ids += array_flip(array_column($this->standing->of($course), 'student_id'));
+        }
+
+        return array_keys($ids);
     }
 
     /**

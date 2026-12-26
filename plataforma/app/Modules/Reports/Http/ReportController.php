@@ -15,9 +15,9 @@ final readonly class ReportController
 
     public function followUp(Request $request): JsonResponse
     {
-        $request->validate(['course' => ['nullable', 'uuid'], 'filter' => ['nullable', 'in:ALL,CALL,AWAY,BEHIND,FAILING'], 'page' => ['nullable', 'integer', 'between:1,1000']]);
+        $request->validate(['course' => ['nullable', 'uuid'], 'filter' => ['nullable', 'in:ALL,CALL,AWAY,BEHIND,FAILING'], 'page' => ['nullable', 'integer', 'between:1,1000'], 'student' => ['nullable', 'uuid']]);
 
-        return new JsonResponse(['data' => $this->followUp->show($request->string('course')->value() ?: null, $request->string('filter')->value() ?: 'ALL', max(1, $request->integer('page')))]);
+        return new JsonResponse(['data' => $this->followUp->show($request->string('course')->value() ?: null, $request->string('filter')->value() ?: 'ALL', max(1, $request->integer('page')), $request->string('student')->value() ?: null)]);
     }
 
     public function course(string $course): JsonResponse
@@ -28,5 +28,20 @@ final readonly class ReportController
     public function item(string $course, string $item): JsonResponse
     {
         return new JsonResponse(['data' => $this->report->item($course, $item)]);
+    }
+
+    public function find(Request $request): JsonResponse
+    {
+        $request->validate(['q' => ['required', 'string', 'min:2', 'max:80']]);
+
+        return new JsonResponse(['data' => $this->followUp->find($request->string('q')->trim()->value())]);
+    }
+
+    public function remind(Request $request, string $student): JsonResponse
+    {
+        $request->validate(['course_id' => ['required', 'uuid']]);
+        $this->followUp->remind($request->string('course_id')->value(), $student);
+
+        return new JsonResponse(null, 204);
     }
 }

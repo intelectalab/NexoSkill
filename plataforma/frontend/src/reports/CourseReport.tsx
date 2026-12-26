@@ -1,9 +1,12 @@
 import { useState } from 'react';
 
+import { courses } from '../courses/api';
 import { Tag } from '../participation/common';
+import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Loaded } from '../ui/Loaded';
+import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { type CourseReport as Data, reports } from './api';
 import { FollowUp } from './FollowUp';
@@ -32,6 +35,36 @@ export function CourseReport({ courseId }: { courseId: string }) {
         )
       }
     </Loaded>
+  );
+}
+
+/** «Avance del curso»: el informe de cada curso que dicta, sin entrar a buscarlo. */
+export function CoursesReport() {
+  const [list, error] = useLoad((signal) => courses.list('', signal), 'cursos');
+  const [chosen, setChosen] = useState('');
+  return (
+    <section className="grid gap-6">
+      <h1 className="text-4xl font-bold">{useSay()(texts.reports.title)}</h1>
+      <Loaded value={list} error={error}>
+        {(all) => {
+          const id = chosen || (all.find((c) => c.published) ?? all[0])?.id;
+          if (id === undefined) return <p className="text-muted text-lg">{texts.reports.empty}</p>;
+          return (
+            <>
+              <div className="max-w-md">
+                <Select
+                  label={texts.followUp.course}
+                  options={Object.fromEntries(all.map((c) => [c.id, c.title]))}
+                  value={id}
+                  onChange={(e) => setChosen(e.target.value)}
+                />
+              </div>
+              <CourseReport key={id} courseId={id} />
+            </>
+          );
+        }}
+      </Loaded>
+    </section>
   );
 }
 

@@ -12,6 +12,7 @@ use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Application\Contracts\StudentIntake;
 use App\Modules\Identity\Application\Families;
+use App\Modules\Identity\Application\ForgetVisits;
 use App\Modules\Identity\Application\ImportStudents;
 use App\Modules\Identity\Application\InviteAdministrator;
 use App\Modules\Identity\Application\RequestPerson;
@@ -51,6 +52,7 @@ final class IdentityServiceProvider extends ServiceProvider
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->job(new DeliverOutbox)->everyMinute();
+            $schedule->job(new ForgetVisits)->dailyAt('03:45');
         });
     }
 

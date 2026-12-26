@@ -137,6 +137,8 @@ final class World
             $this->add('user_badges', null, [...$user, 'badge_id' => $this->id['insignia']]);
             $this->add('reward_points', null, [...$user, 'source' => 'CHALLENGE', 'source_key' => $this->id['reto'], 'points' => 50]);
             $this->add('daily_activity', null, [...$user, 'activity_date' => '2026-12-21']);
+            $this->add('visit_hours', null, [...$user, 'visited_on' => '2026-12-21', 'hour' => 19]);
+            $this->add('panel_layouts', null, [...$user, 'blocks_json' => '[]']);
         }
     }
 

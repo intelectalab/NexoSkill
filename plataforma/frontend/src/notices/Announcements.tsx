@@ -6,7 +6,7 @@ import { fromLocal, when } from '../dates';
 import type { Role } from '../institution/api';
 import { card, PlainText, Tag } from '../participation/common';
 import { levelOfStudents } from '../theme/level';
-import { navigate } from '../router';
+import { navigate, useOpening } from '../router';
 import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
@@ -185,6 +185,7 @@ export function Announcements({ role }: { role: Role }) {
   const [writing, setWriting] = useState(false);
   const [removing, setRemoving] = useState<Announcement | null>(null);
   const sends = useMay('announcements.send');
+  useOpening(sends, () => setWriting(true));
   return (
     <section className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">

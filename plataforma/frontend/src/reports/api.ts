@@ -52,10 +52,16 @@ type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
 
 export const reports = {
-  followUp: (course: string, filter: Filter, page: number, signal: AbortSignal) =>
+  followUp: (course: string, filter: Filter, page: number, signal: AbortSignal, student = '') =>
     request<Data<FollowUp>>(
       'GET',
-      `/follow-up?${new URLSearchParams({ ...(course && { course }), filter, page: String(page) }).toString()}`,
+      `/follow-up?${new URLSearchParams({ ...(course && { course }), ...(student && { student }), filter, page: String(page) }).toString()}`,
+      { signal },
+    ).then(data),
+  people: (q: string, signal: AbortSignal) =>
+    request<Data<{ id: string; name: string; detail: string | null }[]>>(
+      'GET',
+      `/follow-up/people?${new URLSearchParams({ q }).toString()}`,
       { signal },
     ).then(data),
   course: (id: string, signal: AbortSignal) =>

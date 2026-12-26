@@ -51,4 +51,12 @@ interface StudentDirectory
      * @return array<string, string|null> null: nunca entró
      */
     public function lastSeen(array $ids): array;
+
+    /**
+     * Cuánta gente entra por día de la semana y tramo de dos horas, desde las 7. Un alumno cuenta una vez por tramo de cada día.
+     *
+     * @param  list<string>  $ids
+     * @return list<array{weekday: int, slot: int, visits: int}> lunes es 1; el tramo -1 junta de 23:00 a 6:59
+     */
+    public function visits(array $ids, int $days): array;
 }

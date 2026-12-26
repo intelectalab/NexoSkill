@@ -99,4 +99,9 @@ final readonly class QuestionList implements QuestionCatalog
     {
         return ! KindCatalog::get($kind) instanceof Game;
     }
+
+    public function writtenBy(string $personId): int
+    {
+        return DB::table('questions')->where('created_by', $personId)->where('status', '<>', 'ARCHIVED')->count();
+    }
 }

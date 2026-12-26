@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
 import { brandVariables } from './brand';
-import { type Level, levels, NEUTRAL, palette } from './palette';
+import { accents, type Level, levels, NEUTRAL, palette } from './palette';
 
 const css = readFileSync('src/index.css', 'utf8');
 
@@ -44,6 +44,11 @@ it('y los de las portadas', () => {
   palette.worlds.forEach((color, i) =>
     expect(css).toContain(`--color-world-${String(i + 1)}: ${color};`),
   );
+});
+
+it('y los acentos', () => {
+  for (const { fill, ink } of Object.values(accents))
+    expect(css).toMatch(new RegExp(`--color-accent: ${fill};\\s+--color-on-accent: ${ink};`));
 });
 
 it('la etiqueta también', () => {

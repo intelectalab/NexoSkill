@@ -17,6 +17,7 @@ use App\Modules\Notices\Application\NoticeMail;
 use App\Modules\Notices\Application\WhenToNotify;
 use App\Modules\Notices\Http\NoticeController;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
+use App\Modules\Reports\Domain\Events\StudentReminded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use App\Modules\Sales\Domain\Events\InstallmentDue;
 use App\Modules\Sales\Domain\Events\LeadArrived;
@@ -59,6 +60,7 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(LeadArrived::class, [WhenToNotify::class, 'lead']);
         Event::listen(PlanEnded::class, [WhenToNotify::class, 'planEnded']);
         Event::listen(OrderMoved::class, [WhenToNotify::class, 'sale']);
+        Event::listen(StudentReminded::class, [WhenToNotify::class, 'reminded']);
         Event::listen(MessageSent::class, [WhenToNotify::class, 'message']);
 
         RateLimiter::for('announcements', fn (Request $request): Limit => Limit::perMinute(10)->by('announcements|'.$request->session()->getId()));

@@ -17,6 +17,7 @@ use App\Modules\Kinder\Domain\Events\DaySent;
 use App\Modules\Messages\Domain\Events\MessageSent;
 use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
+use App\Modules\Reports\Domain\Events\StudentReminded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use App\Modules\Sales\Domain\Events\InstallmentDue;
 use App\Modules\Sales\Domain\Events\LeadArrived;
@@ -50,6 +51,11 @@ final readonly class WhenToNotify
         $event instanceof CertificateIssued
             ? $this->notifier->send([$event->studentId], 'CERTIFICATE', "Terminaste «{$event->courseTitle}»", 'Tu certificado ya está listo. Puedes verlo y descargarlo.', "/certificado/{$event->code}", "certificate:{$event->code}")
             : $this->notifier->send([$event->studentId], 'CERTIFICATE', "Se anuló tu certificado de «{$event->courseTitle}»", "Motivo: {$event->reason}", '/certificados', "revoked:{$event->code}");
+    }
+
+    public function reminded(StudentReminded $event): void
+    {
+        $this->notifier->send([$event->studentId], 'REMINDER', "Tu docente te espera en «{$event->courseTitle}»", 'Entra y sigue desde donde lo dejaste. Si algo te detiene, pregúntale.', "/cursos/{$event->courseId}", 'reminded:'.Str::uuid());
     }
 
     public function badge(BadgeEarned $event): void

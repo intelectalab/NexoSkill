@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { courses } from '../courses/api';
 import { fromLocal, plainDay, toLocal } from '../dates';
 import type { Role } from '../institution/api';
+import { useOpening } from '../router';
 import { useMay } from '../permissions';
 import { useFeature } from '../template';
 import { Button } from '../ui/Button';
@@ -61,6 +62,7 @@ export function Calendar({ role }: { role: Role }) {
     day === null ? cells.filter((d) => inMonth(d) && days.has(dayKey(d))).map(dayKey) : [day];
 
   const edits = useMay('calendar.edit');
+  useOpening(edits, () => setEditing('new'));
   const timetable = useFeature('timetable');
   return (
     <section className="grid gap-6">

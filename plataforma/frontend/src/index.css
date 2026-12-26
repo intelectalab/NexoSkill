@@ -73,6 +73,13 @@
   --color-side-muted: #e2e4e8;
   --color-side-active: var(--color-page);
   --color-side-active-ink: var(--color-ink);
+  /* El marco de quien ya entró: menú lateral y barra de arriba */
+  --color-frame: #222c3e;
+  --color-frame-ink: #ffffff;
+  --color-frame-muted: #ced1d5;
+  --color-frame-active: rgb(255 255 255 / 0.12);
+  --color-accent: #ffd166;
+  --color-on-accent: #102a43;
 }
 
 /*
@@ -145,24 +152,26 @@
   }
 
   [data-level='HIGHER'] {
-    --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
-    --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
+    --font-sans: 'Source Sans 3 Variable', system-ui, sans-serif;
+    --font-display: 'Source Sans 3 Variable', system-ui, sans-serif;
     --spacing: 0.25rem;
-    --text-lg: 1.125rem;
-    --text-xl: 1.25rem;
-    --text-2xl: 1.5rem;
-    --color-page: light-dark(#f5f7fa, #121826);
-    --color-surface: light-dark(#ffffff, #1b2334);
-    --color-soft: light-dark(#e8ecf3, #273148);
-    --color-ink: light-dark(#1a2340, #eef2fa);
-    --color-muted: light-dark(#505b78, #b5c0d8);
-    --color-line: light-dark(#ccd4e2, #44516e);
-    --text-3xl: 1.6rem;
-    --text-4xl: 1.75rem;
-    --radius-lg: 0.25rem;
-    --radius-xl: 0.375rem;
-    --radius-2xl: 0.5rem;
-    --radius-button: 0.375rem;
+    --text-lg: 1.0625rem;
+    --text-xl: 1.1875rem;
+    --text-2xl: 1.4375rem;
+    --text-3xl: 1.6875rem;
+    --text-4xl: 1.9375rem;
+    --color-page: light-dark(#ffffff, #051425);
+    --color-surface: light-dark(#ffffff, #172434);
+    --color-soft: light-dark(#f0f2f4, #263341);
+    --color-ink: light-dark(#08203a, #f7f4f7);
+    --color-muted: light-dark(#5e6d7e, #cbced1);
+    --color-line: light-dark(#d5dbe1, #4b5662);
+    --color-accent: #5fd0c5;
+    --color-on-accent: #08203a;
+    --radius-lg: 0.3125rem;
+    --radius-xl: 0.4375rem;
+    --radius-2xl: 0.5625rem;
+    --radius-button: 0.4375rem;
   }
 
   [data-level='ACADEMY'] {
@@ -230,7 +239,6 @@
 
   /* Los diseños también eligen letra y esquinas. Los niños conservan las suyas. */
   [data-style='CLEAN']:not([data-level='KINDER'], [data-level='PRIMARY']) {
-    --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
     --radius-xl: 0.75rem;
     --radius-2xl: 1rem;
     --radius-button: 0.75rem;
@@ -252,6 +260,11 @@
   [data-level='KINDER'],
   [data-level='KINDER'] body {
     font-size: 20px;
+  }
+
+  [data-level='HIGHER'],
+  [data-level='HIGHER'] body {
+    font-size: 16px;
   }
 
   /* Que un nombre largo o un selector de archivo no ensanche la página en un teléfono. */
@@ -338,6 +351,11 @@
 /* Un velo del color de la institución, para el ingreso del diseño claro */
 @utility bg-brand-tint {
   background-color: color-mix(in oklab, var(--color-brand) 12%, var(--color-surface));
+}
+
+/* Una casilla del mapa de horas: de casi nada al color de la institución, según --heat */
+@utility heat {
+  background-color: color-mix(in oklab, var(--color-brand) var(--heat), var(--color-soft));
 }
 
 /* El lomo de un cuaderno forrado */

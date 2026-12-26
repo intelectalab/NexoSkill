@@ -38,3 +38,25 @@ export const shortDay = (date: string, now: Date) => {
   const name = new Intl.DateTimeFormat('es-PE', { weekday: 'short' }).format(d).replace('.', '');
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${String(d.getDate())}`;
 };
+/** «vie 25 dic, 6:29 a. m.», para lo que pasa en estos días. */
+export const soon = (iso: string) => {
+  const parts = new Intl.DateTimeFormat('es-PE', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).formatToParts(at(iso));
+  const of = (type: string) =>
+    (parts.find((p) => p.type === type)?.value ?? '').replace('.', '').toLowerCase();
+  return `${of('weekday')} ${of('day')} ${of('month')}, ${hour(iso)}`;
+};
+/** «hace 2 días» */
+export const ago = (iso: string, now = new Date()) => {
+  const minutes = Math.max(0, Math.round((now.getTime() - at(iso).getTime()) / 60_000));
+  const [n, unit] =
+    minutes < 60
+      ? ([minutes, 'minute'] as const)
+      : minutes < 60 * 24
+        ? ([Math.floor(minutes / 60), 'hour'] as const)
+        : ([Math.floor(minutes / 1440), 'day'] as const);
+  return minutes < 1 ? 'ahora' : new Intl.RelativeTimeFormat('es-PE').format(-n, unit);
+};

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { when } from '../dates';
 import { asApiError } from '../http';
 import { card, Quiet, Tag } from '../participation/common';
+import { useOpening } from '../router';
 import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
@@ -25,6 +26,7 @@ export function Manage() {
   const [data, error, setData] = useLoad((signal) => mocks.manage(signal), 'manage');
   const [editing, setEditing] = useState<{ mock: Mock | null; draft: MockDraft } | null>(null);
   const [choosing, setChoosing] = useState(false);
+  useOpening(useMay('exams.manage') && (data?.topics.length ?? 0) > 0, () => setChoosing(true));
   const open = (next: typeof editing) => {
     setChoosing(false);
     setEditing(next);

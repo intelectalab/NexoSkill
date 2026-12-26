@@ -4,11 +4,13 @@ import {
   BookOpen,
   CalendarDays,
   CalendarCheck,
-  ClipboardCheck,
+  ChartColumn,
   ClipboardList,
   Clock,
+  Database,
   GraduationCap,
   Home,
+  LayoutDashboard,
   Library,
   type LucideIcon,
   Map,
@@ -21,6 +23,7 @@ import {
   Timer,
   TrendingUp,
   Trophy,
+  Upload,
   Users,
   UsersRound,
 } from 'lucide-react';
@@ -35,6 +38,8 @@ export interface MenuItem {
   icon: LucideIcon;
   /** Qué muestra, para el inicio. */
   about: string;
+  /** Fuera del menú: se llega por los atajos, el buscador y «Crear». */
+  aside?: boolean;
 }
 
 /** Lo que hace falta para que esa pantalla sirva de algo. */
@@ -43,6 +48,7 @@ const needs: Partial<Record<Role, Record<string, Permission>>> = {
     '/por-calificar': 'grades.change',
     '/tipos': 'bank.edit',
     '/alumnos': 'reports.view',
+    '/avance': 'reports.view',
   },
   COORDINATOR: {
     '/alumnos': 'people.manage',
@@ -127,43 +133,37 @@ export const menus: Record<Role, MenuItem[]> = {
     },
   ],
   TEACHER: [
-    home('Lo que tienes pendiente y la agenda del día.'),
+    {
+      path: '/',
+      label: 'Panel',
+      icon: LayoutDashboard,
+      about: 'Lo que espera por ti.',
+    },
     { path: '/cursos', label: 'Mis cursos', icon: BookOpen, about: 'Los cursos que dictas.' },
     {
       path: '/por-calificar',
       label: 'Por calificar',
-      icon: ClipboardCheck,
+      icon: Upload,
       about: 'Tareas y respuestas abiertas de todos tus cursos.',
     },
     {
       path: '/banco',
-      label: 'Banco de preguntas',
-      icon: Library,
+      label: 'Banco general',
+      icon: Database,
       about: 'Tus preguntas, para usarlas en cualquier curso.',
-    },
-    {
-      path: '/tipos',
-      label: 'Tipos de actividad',
-      icon: Shapes,
-      about: 'Los 58 tipos, para probarlos y crear los tuyos.',
-    },
-    {
-      path: '/retos',
-      label: 'Retos e insignias',
-      icon: Trophy,
-      about: 'Lo que tus alumnos ganan al aprender.',
-    },
-    {
-      path: '/simulacros',
-      label: 'Simulacros',
-      icon: Timer,
-      about: 'Exámenes de práctica por áreas, para tus alumnos.',
     },
     {
       path: '/alumnos',
       label: 'Mis alumnos',
-      icon: Users,
-      about: 'El avance de los alumnos de tus cursos.',
+      icon: GraduationCap,
+      about: 'Quién avanza y quién necesita ayuda.',
+    },
+    calendar,
+    {
+      path: '/anuncios',
+      label: 'Anuncios',
+      icon: Megaphone,
+      about: 'Avisa a tus cursos.',
     },
     {
       path: '/mensajes',
@@ -171,7 +171,33 @@ export const menus: Record<Role, MenuItem[]> = {
       icon: MessageCircle,
       about: 'Lo que hablas con las familias.',
     },
-    calendar,
+    {
+      path: '/avance',
+      label: 'Avance del curso',
+      icon: ChartColumn,
+      about: 'Hasta dónde llega cada grupo.',
+    },
+    {
+      path: '/simulacros',
+      label: 'Simulacros',
+      icon: Timer,
+      about: 'Exámenes de práctica por áreas, para tus alumnos.',
+      aside: true,
+    },
+    {
+      path: '/retos',
+      label: 'Retos e insignias',
+      icon: Trophy,
+      about: 'Lo que tus alumnos ganan al aprender.',
+      aside: true,
+    },
+    {
+      path: '/tipos',
+      label: 'Tipos de actividad',
+      icon: Shapes,
+      about: 'Los 58 tipos, para probarlos y crear los tuyos.',
+      aside: true,
+    },
   ],
   COORDINATOR: [
     home('Alumnos, docentes y cursos de la institución.'),
@@ -248,8 +274,12 @@ export const menus: Record<Role, MenuItem[]> = {
 
 type Who = Pick<Me, 'role' | 'permissions'>;
 
-/** El menú de alguien: el de su tipo de cuenta, sin lo que su rol no permite ni lo que su institución apagó. */
-export function menuOf({ role, permissions }: Who, template: Template = PLAIN): MenuItem[] {
+/** El menú de alguien: sus pantallas, sin las que van aparte. */
+export const menuOf = (who: Who, template: Template = PLAIN) =>
+  screensOf(who, template).filter((item) => !item.aside);
+
+/** Todas las pantallas de su tipo de cuenta, sin lo que su rol no permite ni lo que su institución apagó. */
+export function screensOf({ role, permissions }: Who, template: Template = PLAIN): MenuItem[] {
   return menus[role]
     .filter(({ path }) => {
       const need = needs[role]?.[path];
@@ -271,7 +301,7 @@ export function menuOf({ role, permissions }: Who, template: Template = PLAIN): 
  * pero abre igual: puede venir de un aviso o de un correo.
  */
 export function itemFor(me: Who, path: string, template: Template = PLAIN): MenuItem {
-  const items = menuOf(me, { ...template, off: [] });
+  const items = screensOf(me, { ...template, off: [] });
   return (
     items.find((item) => item.path === path) ??
     items.find((item) => item.path !== '/' && path.startsWith(`${item.path}/`)) ??

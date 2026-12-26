@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { SUGGESTED } from '../institution/pickers';
 import { brandColors, brandVariables, formalSide, wasAdjusted } from './brand';
-import { adjust, contrast } from './contrast';
-import { type Level, levels, palette, textPairs } from './palette';
+import { adjust, contrast, mix } from './contrast';
+import { accents, type Level, levels, palette, textPairs } from './palette';
 
 // Colores de institución reales y difíciles: claros, oscuros, saturados y grises.
 const BRANDS = [
@@ -35,6 +35,11 @@ describe('la paleta fija se lee en los dos temas', () => {
       expect(contrast('#ffffff', world)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('los acentos', () => {
+    for (const { fill, ink } of Object.values(accents))
+      expect(contrast(ink, fill)).toBeGreaterThanOrEqual(7);
+  });
+
   it('la etiqueta', () => {
     expect(contrast(palette.label.ink, palette.label.background)).toBeGreaterThanOrEqual(7);
   });
@@ -62,6 +67,14 @@ describe.each(BRANDS)('con el color %s', (color) => {
 
   it('y también sobre el tono sobrio del diseño formal', () => {
     expect(contrast('#ffffff', formalSide(color))).toBeGreaterThanOrEqual(10);
+  });
+
+  it('el marco es bien oscuro, y se lee también con lo elegido encima', () => {
+    const vars = brandVariables(color);
+    const frame = vars['--color-frame'] ?? '';
+    expect(contrast('#ffffff', frame)).toBeGreaterThanOrEqual(14);
+    expect(contrast(vars['--color-frame-muted'] ?? '', frame)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#ffffff', mix(frame, '#ffffff', 0.12))).toBeGreaterThanOrEqual(7);
   });
 
   it('el menú se lee sobre su forro', () => {

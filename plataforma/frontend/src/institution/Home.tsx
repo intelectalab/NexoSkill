@@ -22,7 +22,9 @@ import { Practice } from '../practice/Practice';
 import { Session } from '../practice/Session';
 import { BankView } from '../questions/BankView';
 import { TypesPage } from '../questions/TypesPage';
-import { FollowUp } from '../reports/FollowUp';
+import { CoursesReport } from '../reports/CourseReport';
+import { FollowUp, OnePerson } from '../reports/FollowUp';
+import { TeacherPanel } from '../panel/TeacherPanel';
 import { texts as reportTexts } from '../reports/texts';
 import { ChallengeRun } from '../rewards/ChallengeRun';
 import { Manage } from '../rewards/Manage';
@@ -57,7 +59,6 @@ import { People } from './people/People';
 import { Roles } from './people/Roles';
 import { Shell } from './Shell';
 import { StudentHome } from './StudentHome';
-import { TeacherHome } from './TeacherHome';
 import { TemplatePage } from './TemplatePage';
 import { texts } from './texts';
 
@@ -110,6 +111,7 @@ export function Home({
         '/simulacros',
         '/mensajes',
         '/catalogo',
+        me.role === 'TEACHER' ? '/alumnos' : '/avance',
       ].includes(item.path));
   useEffect(() => {
     if (item.path !== path && !inside) navigate(item.path, { replace: true });
@@ -154,9 +156,18 @@ export function Home({
       return courseId === 'compras' ? <Purchases /> : <Catalog />;
     }
     if (item.path === '/certificados') return <MyCertificates />;
-    if (item.path === '/avance') return <FollowUp title={reportTexts.followUp.title} />;
-    if (item.path === '/alumnos' && me.role === 'TEACHER')
-      return <FollowUp title={say(template, reportTexts.followUp.mine)} />;
+    if (item.path === '/avance' && me.role === 'TEACHER') return <CoursesReport />;
+    if (item.path === '/avance' || (item.path === '/alumnos' && me.role === 'TEACHER')) {
+      const title =
+        me.role === 'TEACHER'
+          ? say(template, reportTexts.followUp.mine)
+          : reportTexts.followUp.title;
+      return courseId ? (
+        <OnePerson key={courseId} id={courseId} back={item.path} title={title} />
+      ) : (
+        <FollowUp title={title} />
+      );
+    }
     if (item.path === '/cursos') {
       if (me.role === 'STUDENT') {
         if (courseId === 'rutas') return <MyPaths />;
@@ -223,7 +234,7 @@ export function Home({
         return <Appearance institution={institution} onSaved={onLook} />;
     }
     return me.role === 'TEACHER' ? (
-      <TeacherHome name={me.first_name} />
+      <TeacherPanel me={me} />
     ) : (
       <StudentHome
         name={me.first_name}

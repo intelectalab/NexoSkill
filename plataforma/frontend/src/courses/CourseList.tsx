@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
-import { navigate } from '../router';
+import { navigate, useOpening } from '../router';
 import { useMay } from '../permissions';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
@@ -26,6 +26,7 @@ export function CourseList({ admin }: { admin: boolean }) {
   const [attempt, setAttempt] = useState(0);
   const edits = useMay('courses.edit');
   const say = useSay();
+  useOpening(edits, () => setCreating(true));
 
   useEffect(() => {
     const controller = new AbortController();

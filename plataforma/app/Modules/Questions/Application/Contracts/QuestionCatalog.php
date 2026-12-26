@@ -30,6 +30,9 @@ interface QuestionCatalog
      */
     public function bring(string $courseId, array $ids): void;
 
+    /** Cuántas escribió esa persona, sin contar las archivadas. */
+    public function writtenBy(string $personId): int;
+
     /** Un juego o un caso por pasos necesita su propia pantalla: no cabe en la pausa de un video. */
     public function fitsInVideo(string $kind): bool;
 }

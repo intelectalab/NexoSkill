@@ -4,17 +4,24 @@ declare(strict_types=1);
 
 namespace App\Modules\Reports;
 
+use App\Modules\Reports\Http\PanelController;
 use App\Modules\Reports\Http\ReportController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
-/** Avance y riesgo, y el informe de cada curso. No tiene tablas: lee de los demás. */
+/** Avance y riesgo, y el informe de cada curso. De los demás solo lee; suyo es el orden del panel de cada quien. */
 final class ReportsServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
         Route::prefix('api/v1')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
             Route::get('follow-up', [ReportController::class, 'followUp'])->middleware('may:reports.view');
+            Route::get('follow-up/people', [ReportController::class, 'find'])->middleware('may:reports.view');
+            Route::post('follow-up/{student}/remind', [ReportController::class, 'remind'])->whereUuid('student')->middleware(['may:reports.view', 'may:announcements.send']);
+            Route::get('panel', [PanelController::class, 'show'])->middleware('may:reports.view');
+            Route::get('panel/visits', [PanelController::class, 'visits'])->middleware('may:reports.view');
+            Route::get('panel/layout', [PanelController::class, 'layout']);
+            Route::put('panel/layout', [PanelController::class, 'arrange']);
             Route::get('courses/{course}/report', [ReportController::class, 'course'])->whereUuid('course')->middleware('may:reports.view');
             Route::get('courses/{course}/report/{item}', [ReportController::class, 'item'])->whereUuid(['course', 'item'])->middleware('may:reports.view');
         });

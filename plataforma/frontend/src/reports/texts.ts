@@ -16,6 +16,7 @@ export const texts = {
       BEHIND: `Avance menor de ${String(progress)} %`,
       FAILING: 'Promedio desaprobado',
     }),
+    person: 'Ficha',
     course: 'Curso',
     allCourses: 'Todos los cursos',
     noCourses: 'Todavía no hay cursos publicados con alumnos.',
@@ -36,6 +37,10 @@ export const texts = {
     page: (n: number, total: number) => `Página ${String(n)} de ${String(total)}`,
     previous: 'Anterior',
     next: 'Siguiente',
+  },
+  reports: {
+    title: 'Avance del curso',
+    empty: 'Todavía no dictas ningún curso.',
   },
   report: {
     title: 'Hasta dónde llega el grupo',
