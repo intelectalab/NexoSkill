@@ -46,6 +46,7 @@ export function Player({
   onMove,
   review = null,
   still = false,
+  said,
   children,
 }: {
   review?: Review | null | undefined;
@@ -59,6 +60,8 @@ export function Player({
   onMove?: (turn: number, move: object) => Promise<Played>;
   /** Solo se mira: sin botón. */
   still?: boolean;
+  /** Algo más que decir cuando la pregunta ya se cerró. */
+  said?: ReactNode;
   /** Qué sigue, cuando la pregunta ya se cerró. */
   children?: ReactNode;
 }) {
@@ -171,6 +174,7 @@ export function Player({
         )}
       </div>
       {review && <ReviewNote review={review} />}
+      {closed && said}
       {error && <Notice>{error}</Notice>}
 
       {closed ? (

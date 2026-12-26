@@ -34,6 +34,7 @@ import { MyPaths } from '../courses/MyPaths';
 import { Paths } from '../courses/Paths';
 import { MockRun } from '../mocks/MockRun';
 import { Catalog } from '../sales/Catalog';
+import { LevelTest } from '../sales/LevelTest';
 import { Pay, TestPay } from '../sales/Pay';
 import { Purchases } from '../sales/Purchases';
 import { Sales } from '../sales/Sales';
@@ -90,9 +91,15 @@ export function Home({
   const personal = institution.personal === true;
   const guest = me.guest === true;
   const visiting = Boolean(me.visit);
+  // En primaria compra la familia, no el niño: a él no se le muestran precios
+  const hidesPrices = me.role === 'STUDENT' && institution.level === 'PRIMARY';
   const template: Template = {
     ...given,
-    off: [...given.off, ...(guest ? NOT_GUEST : personal ? NOT_PERSONAL : [])],
+    off: [
+      ...given.off,
+      ...(guest ? NOT_GUEST : personal ? NOT_PERSONAL : []),
+      ...(hidesPrices ? (['sales'] as const) : []),
+    ],
     personal,
     guest,
     visiting,
@@ -174,7 +181,10 @@ export function Home({
     if (at === '/calendario') return <Calendar role={me.role} />;
     if (at === '/catalogo') {
       if (courseId === 'pagar' && itemId) return <Pay key={itemId} id={itemId} />;
-      return courseId === 'compras' ? <Purchases /> : <Catalog />;
+      if (courseId === 'compras') return <Purchases />;
+      if (courseId === 'nivel' && itemId)
+        return <LevelTest key={itemId} category={decodeURIComponent(itemId)} />;
+      return <Catalog area={courseId === 'area' && itemId ? decodeURIComponent(itemId) : null} />;
     }
     if (at === '/certificados')
       return me.role === 'COORDINATOR' ? <CertificatesAdmin /> : <MyCertificates />;

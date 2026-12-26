@@ -27,7 +27,8 @@ export interface LearningMap {
   current: string | null;
   errors: number;
   today: number;
-  streak: number;
+  /** Semanas seguidas con cinco días de práctica, y cuántos lleva esta. */
+  streak: { weeks: number; days: number };
 }
 
 export interface PracticeSession {
@@ -36,10 +37,17 @@ export interface PracticeSession {
   level: Level | null;
   topic: { id: string; title: string; unit: string; concept: string } | null;
   finished: boolean;
-  questions: ActivityQuestion[];
+  /** Cada una dice de qué tema es: entre las de hoy van repasos de otros. */
+  questions: (ActivityQuestion & { topic: { id: string; title: string; level: Level } })[];
   state: State | null;
   /** El siguiente nivel de ese tema con preguntas. */
   harder: Level | null;
+  easier: Level | null;
+  /** Al terminar: lo que domina y lo que volverá a ver. */
+  summary: {
+    mastered: { topic: string; level: Level }[];
+    review: { topic: string; on: string }[];
+  } | null;
 }
 
 export interface PracticeOutcome {

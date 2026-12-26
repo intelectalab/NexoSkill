@@ -1,4 +1,5 @@
 import type { Difficulty } from '../courses/api';
+import type { ActivityQuestion } from '../questions/api';
 import type { Scene } from '../questions/board/draft';
 import { request } from '../http';
 import type { ImportResult } from '../institution/api';
@@ -159,6 +160,20 @@ export type WebCourse = Omit<CatalogCourse, 'enrolled' | 'order' | 'trial'> & {
   featured: boolean;
 };
 export type WebBundle = Omit<CatalogBundle, 'enrolled' | 'order'>;
+/** La prueba de nivel de una categoría. `again_on`: desde cuándo se puede repetir. */
+export interface LevelState {
+  ready: boolean;
+  last: { difficulty: Difficulty; at: string } | null;
+  again_on: string | null;
+}
+export interface LevelStep {
+  id: string;
+  total: number;
+  answered: number;
+  /** La que toca; null: ya respondió todas. */
+  question: ActivityQuestion | null;
+  result?: { right: number; difficulty: Difficulty } | null;
+}
 export interface Quote {
   price: string;
   discount: string;
@@ -510,6 +525,19 @@ export const plans = {
     ),
   cancel: (id: string) => request<null>('POST', `/sales/subscriptions/${id}/cancel`),
   resume: (id: string) => request<null>('POST', `/sales/subscriptions/${id}/resume`),
+};
+
+export const levelTest = {
+  state: (category: string, signal: AbortSignal) =>
+    request<Data<LevelState>>('GET', `/catalog/level?category=${encodeURIComponent(category)}`, {
+      signal,
+    }).then(data),
+  start: (category: string) =>
+    request<Data<LevelStep>>('POST', '/catalog/level', { body: { category } }).then(data),
+  answer: (id: string, question: string, key: string, response: unknown) =>
+    request<Data<LevelStep>>('POST', `/catalog/level/${id}/questions/${question}`, {
+      body: { key, response },
+    }).then(data),
 };
 
 export const shop = {

@@ -105,7 +105,7 @@ export function StudentHome({ me }: { me: Me }) {
         </h1>
         <p className="text-muted first-letter:uppercase">
           {todayName(now)}
-          {practices && map !== null && map.streak > 1 && ` · ${t.streak(map.streak)}`}
+          {practices && map !== null && map.streak.weeks > 0 && ` · ${t.streak(map.streak.weeks)}`}
         </p>
       </header>
       <Welcome />

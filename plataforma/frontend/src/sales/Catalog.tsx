@@ -22,6 +22,7 @@ import {
   shop,
 } from './api';
 import { Buy, type Buying } from './Buy';
+import { Explore } from './Explore';
 import { PlanDetail } from './PlanDetail';
 import { texts as moduleTexts } from './moduleTexts';
 import { texts } from './texts';
@@ -30,33 +31,35 @@ const t = texts.catalog;
 const link = 'text-brand-ink inline-flex min-h-11 items-center font-semibold';
 const box = 'border-line bg-surface grid content-start gap-3 rounded-2xl border-2 p-5';
 
-/** Lo que el alumno puede comprar. */
-export function Catalog() {
+/** Lo que el alumno puede comprar. Con `area`, solo los cursos de esa categoría. */
+export function Catalog({ area = null }: { area?: string | null }) {
   const say = useSay();
   const [shown, error] = useLoad(shop.catalog, 'catalog');
   const [taking, setTaking] = useState<PlanOffer | null>(null);
   const [buying, setBuying] = useState<Buying | null>(null);
   return (
     <section className="grid gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="grid min-w-0 flex-1 basis-72 gap-2">
-          <h1 className="text-4xl font-bold">{say(t.title)}</h1>
-          <p className="text-muted max-w-prose text-lg">{say(t.about)}</p>
-        </div>
-        <div className="flex flex-wrap gap-x-6">
-          <PathsLink />
-          <Link to="/catalogo/compras" className={link}>
-            {t.purchases}
-          </Link>
-        </div>
-      </header>
+      {area === null && (
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div className="grid min-w-0 flex-1 basis-72 gap-2">
+            <h1 className="text-4xl font-bold">{say(t.title)}</h1>
+            <p className="text-muted max-w-prose text-lg">{say(t.about)}</p>
+          </div>
+          <div className="flex flex-wrap gap-x-6">
+            <PathsLink />
+            <Link to="/catalogo/compras" className={link}>
+              {t.purchases}
+            </Link>
+          </div>
+        </header>
+      )}
       <Loaded value={shown} error={error}>
         {({ data, bundles, plans, subscription }) => (
           <>
             {data.length + bundles.length + plans.length === 0 && (
               <p className="text-lg">{say(t.empty)}</p>
             )}
-            {plans.length > 0 && (
+            {area === null && plans.length > 0 && (
               <Group title={t.plans}>
                 {plans.map((plan) => (
                   <li key={plan.id} className={box}>
@@ -92,7 +95,7 @@ export function Catalog() {
                 ))}
               </Group>
             )}
-            {bundles.length > 0 && (
+            {area === null && bundles.length > 0 && (
               <Group title={t.bundles}>
                 {bundles.map((bundle) => (
                   <li key={bundle.id} className={box}>
@@ -111,33 +114,11 @@ export function Catalog() {
               </Group>
             )}
             {data.length > 0 && (
-              <Group title={bundles.length + plans.length > 0 ? say(t.single) : null}>
-                {data.map((course) => (
-                  <li key={course.id} className={box}>
-                    <Cover course={course} />
-                    {course.summary && (
-                      <p className="text-muted line-clamp-6 break-words">{plain(course.summary)}</p>
-                    )}
-                    {course.sections.length > 0 && (
-                      <details>
-                        <summary className="min-h-11 cursor-pointer content-center font-semibold">
-                          {t.content}
-                        </summary>
-                        <ul className="grid gap-2 pb-2">
-                          {course.sections.map((section, i) => (
-                            <li key={i} className="flex justify-between gap-4">
-                              <span className="min-w-0 break-words">{section.title}</span>
-                              <span className="text-muted shrink-0">{t.count(section.items)}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    )}
-                    <Trial course={course} />
-                    <Offer item={course} bundle={false} onBuy={setBuying} />
-                  </li>
-                ))}
-              </Group>
+              <Explore
+                courses={data}
+                area={area}
+                card={(course) => <Course key={course.id} course={course} onBuy={setBuying} />}
+              />
             )}
           </>
         )}
@@ -156,6 +137,34 @@ export function Catalog() {
         />
       )}
     </section>
+  );
+}
+
+function Course({ course, onBuy }: { course: CatalogCourse; onBuy: (item: Buying) => void }) {
+  return (
+    <li className={box}>
+      <Cover course={course} />
+      {course.summary && (
+        <p className="text-muted line-clamp-6 break-words">{plain(course.summary)}</p>
+      )}
+      {course.sections.length > 0 && (
+        <details>
+          <summary className="min-h-11 cursor-pointer content-center font-semibold">
+            {t.content}
+          </summary>
+          <ul className="grid gap-2 pb-2">
+            {course.sections.map((section, i) => (
+              <li key={i} className="flex justify-between gap-4">
+                <span className="min-w-0 break-words">{section.title}</span>
+                <span className="text-muted shrink-0">{t.count(section.items)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <Trial course={course} />
+      <Offer item={course} bundle={false} onBuy={onBuy} />
+    </li>
   );
 }
 

@@ -174,6 +174,8 @@ final class World
             $this->add('error_notebook_entries', null, [...$user, 'question_id' => $this->id['pregunta'], 'last_wrong_item_id' => $this->id["item_$student"]]);
             $this->add('user_badges', null, [...$user, 'badge_id' => $this->id['insignia']]);
             $this->add('reward_points', null, [...$user, 'source' => 'CHALLENGE', 'source_key' => $this->id['reto'], 'points' => 50]);
+            $this->add('section_passes', null, [...$user, 'section_id' => $this->id['unidad']]);
+            $this->add('placement_results', null, [...$user, 'category' => 'Matemática', 'submission_id' => $this->id["intento_$student"]]);
             $this->add('daily_activity', null, [...$user, 'activity_date' => '2026-12-21']);
             $this->add('kid_game_results', null, [...$user, 'age_group' => 0, 'world' => 'num', 'stop' => 1, 'stars' => 3, 'sticker' => 'cat']);
             $this->add('kid_play_days', null, [...$user, 'played_on' => '2026-12-21']);

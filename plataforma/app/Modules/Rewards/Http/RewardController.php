@@ -6,6 +6,7 @@ namespace App\Modules\Rewards\Http;
 
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Rewards\Application\MyRewards;
+use App\Modules\Rewards\Application\Ranking;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -19,6 +20,13 @@ final readonly class RewardController
         $request->validate(['course' => ['nullable', 'uuid']]);
 
         return new JsonResponse(['data' => $this->rewards->show($this->person->id(), $request->string('course')->value() ?: null)]);
+    }
+
+    public function ranking(Request $request, Ranking $ranking): JsonResponse
+    {
+        $request->validate(['course' => ['required', 'uuid']]);
+
+        return new JsonResponse(['data' => $ranking->around($this->person->id(), $request->string('course')->value())]);
     }
 
     public function start(string $challenge): JsonResponse

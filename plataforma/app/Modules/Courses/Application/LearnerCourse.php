@@ -39,7 +39,7 @@ final readonly class LearnerCourse implements CourseItems
     private const array COLUMNS = ['c.id', 'c.starts_on', 'c.ends_on', 'c.access_days', 'c.after_end', 'c.after_days', 'c.mode',
         'e.id as enrollment_id', 'e.student_id', 'e.status', 'e.free_sections', 'e.enrolled_at', 'e.restarted_at', 'v.snapshot'];
 
-    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates, private Clock $clock, private PracticeBank $practice, private CourseMocks $mocks, private PaidModules $modules) {}
+    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates, private Clock $clock, private PracticeBank $practice, private CourseMocks $mocks, private PaidModules $modules, private SectionPasses $passes) {}
 
     /** @return array<int, array<string, mixed>> */
     public function list(string $studentId): array
@@ -54,7 +54,7 @@ final readonly class LearnerCourse implements CourseItems
         $paid = $rows->isEmpty() ? [] : $this->modules->of($studentId);
         $courses = $rows->map(function (stdClass $row) use ($studentId, $holds, $teachers, $paid): array {
             $done = $this->completed($row->enrollment_id);
-            $snapshot = self::gated($this->seen($row), $paid[$row->id] ?? null, $done);
+            $snapshot = $this->opened($row, $paid[$row->id] ?? null, $done);
             $dates = $this->clock->dates($row);
             $shut = $dates->lock();
 
@@ -161,8 +161,7 @@ final readonly class LearnerCourse implements CourseItems
         $left = self::free($snapshot, $freeSections);
         foreach ($snapshot['sections'] as $i => $section) {
             foreach ($section['items'] as $n => $item) {
-                $type = ItemType::from($item['type']);
-                $snapshot['sections'][$i]['items'][$n]['for_sale'] = $left === 0 || ($type->isActivity() && $type !== ItemType::Video) || $type === ItemType::Practice;
+                $snapshot['sections'][$i]['items'][$n]['for_sale'] = $left === 0 || self::needsTeacher($item);
             }
             $left -= $left > 0 && self::hasContent($section) ? 1 : 0;
         }
@@ -170,32 +169,72 @@ final readonly class LearnerCourse implements CourseItems
         return $snapshot;
     }
 
+    /** @param array<string, mixed> $item */
+    private static function needsTeacher(array $item): bool
+    {
+        $type = ItemType::from($item['type']);
+
+        return ($type->isActivity() && $type !== ItemType::Video) || $type === ItemType::Practice;
+    }
+
     /**
-     * Cierra los módulos que todavía no se pagaron y, si así se vendió, los que esperan que termine el anterior.
+     * El curso con cada módulo abierto o cerrado para esa persona: la única respuesta, al listar y al entregar.
+     *
+     * @param  array{open: list<string>, waits: array<string, array{on: string, company: bool}>, rest: bool, in_order: bool}|null  $gate
+     * @param  array<string, true>|null  $done  null: todavía no se consultó
+     * @return array<string, mixed>
+     */
+    private function opened(stdClass $row, ?array $gate, ?array $done = null): array
+    {
+        $snapshot = $this->seen($row);
+        $byPassing = SectionPasses::matter($snapshot);
+        if ($gate === null && ! $byPassing) {
+            return $snapshot;
+        }
+        $done ??= $this->completed($row->enrollment_id);
+        $onTrial = $row->status === 'TRIAL';
+
+        return self::gated($snapshot, $gate, $done, $byPassing ? $this->passes->of($row->student_id, $row->id, $snapshot, $done, $onTrial) : [], $onTrial);
+    }
+
+    /**
+     * Cierra los módulos que todavía no se pagaron y los que esperan que termine o apruebe el anterior.
      *
      * @param  array<string, mixed>  $snapshot
      * @param  array{open: list<string>, waits: array<string, array{on: string, company: bool}>, rest: bool, in_order: bool}|null  $gate  null: no se paga por módulos
      * @param  array<string, true>  $done
+     * @param  array<string, bool>  $passed
      * @return array<string, mixed>
      */
-    private static function gated(array $snapshot, ?array $gate, array $done): array
+    private static function gated(array $snapshot, ?array $gate, array $done, array $passed, bool $onTrial): array
     {
-        if ($gate === null) {
-            return $snapshot;
-        }
         $before = null;
         foreach ($snapshot['sections'] as $i => $section) {
             if (! self::isShown($section)) {
                 continue;
             }
             $wait = $gate['waits'][$section['id']] ?? null;
+            $how = $before === null ? null : ($section['opens_with'] ?? null);
+            $ready = $before === null || ($passed[$before['id']] ?? false);
+            $asks = $before === null ? [] : ['item' => $before['title'], 'percent' => SectionPasses::minimum($before)];
+            $isSold = $gate !== null && ! $gate['rest'] && ! in_array($section['id'], $gate['open'], true);
+            if ($how === 'EARNED' && $ready && $onTrial) {
+                foreach ($section['items'] as $n => $item) {
+                    $snapshot['sections'][$i]['items'][$n]['for_sale'] = self::needsTeacher($item);
+                }
+            } elseif ($how === 'EARNED' && ! $ready && ($isSold || $onTrial)) {
+                // Pagar no es la única forma de abrirlo
+                $snapshot['sections'][$i]['earn'] = $asks;
+            }
             $lock = match (true) {
                 // Pagado o no, primero se dice qué pago falta
-                ! $gate['rest'] && ! in_array($section['id'], $gate['open'], true) => ['reason' => 'MODULE', 'at' => $wait['on'] ?? null, 'company' => $wait['company'] ?? false],
-                $gate['in_order'] && $before !== null && ! self::isDone($before, $done) => ['reason' => 'PREVIOUS', 'item' => $before['title']],
+                $isSold && ! ($how === 'EARNED' && $ready) => ['reason' => 'MODULE', 'at' => $wait['on'] ?? null, 'company' => $wait['company'] ?? false],
+                $gate !== null && $gate['in_order'] && $before !== null && ! self::isDone($before, $done) => ['reason' => 'PREVIOUS', 'item' => $before['title']],
+                $how === 'PREVIOUS' && ! $ready => ['reason' => 'PREVIOUS', ...$asks],
                 default => null,
             };
             $before = $section;
+            $snapshot['sections'][$i]['passed'] = $passed[$section['id']] ?? null;
             if ($lock !== null) {
                 $snapshot['sections'][$i]['module'] = $lock;
                 foreach (array_keys($section['items']) as $n) {
@@ -332,7 +371,8 @@ final readonly class LearnerCourse implements CourseItems
                 'id' => $section['id'],
                 'title' => $section['title'],
                 // En qué quedó cada módulo que se abre con un pago
-                'module' => ! $byModules ? null : ($section['module'] ?? ['reason' => self::isDone($section, $done) ? 'DONE' : 'OPEN']),
+                'module' => ! $byModules && ! SectionPasses::matter($snapshot) ? null : ($section['module'] ?? ['reason' => ($section['passed'] ?? self::isDone($section, $done)) ? 'DONE' : 'OPEN']),
+                'earn' => $section['earn'] ?? null,
                 'items' => array_values(array_map(function (array $item) use ($studentId, $courseId, $snapshot, $done, $titles, $stars, $hold, $shut): array {
                     $lock = $shut ?? self::lock($snapshot, $item, $done, $titles, $hold);
 
@@ -418,7 +458,7 @@ final readonly class LearnerCourse implements CourseItems
             if ($this->clock->dates($row)->lock() !== null) {
                 continue;
             }
-            $snapshot = self::gated($this->seen($row), $this->modules->of($studentId)[$row->id] ?? null, $this->completed($row->enrollment_id));
+            $snapshot = $this->opened($row, $this->modules->of($studentId)[$row->id] ?? null, $this->completed($row->enrollment_id));
             foreach (array_merge([], ...array_column($snapshot['sections'], 'items')) as $item) {
                 $asked = $item['type'] === ItemType::Practice->value && ! $item['hidden'] ? $item['content']['practice'] : null;
                 if ($asked !== null && $asked['topic_id'] === $topicId && $asked['level'] === $level
@@ -629,7 +669,7 @@ final readonly class LearnerCourse implements CourseItems
 
         $gate = $this->modules->of($studentId)[$courseId] ?? null;
 
-        return [$row->enrollment_id, self::gated($this->seen($row), $gate, $gate === null ? [] : $this->completed($row->enrollment_id)), $row->status === 'TRIAL', $this->clock->dates($row), $gate !== null];
+        return [$row->enrollment_id, $this->opened($row, $gate), $row->status === 'TRIAL', $this->clock->dates($row), $gate !== null];
     }
 
     /** @return array<string, true> */
@@ -645,7 +685,7 @@ final readonly class LearnerCourse implements CourseItems
      * @param  array<string, mixed>  $item
      * @param  array<string, true>  $done
      * @param  array<string, string>  $titles
-     * @return array{reason: string, at?: string|null, item?: string, company?: bool}|null
+     * @return array{reason: string, at?: string|null, item?: string, percent?: int|null, company?: bool}|null
      */
     private static function lock(array $snapshot, array $item, array $done, array $titles, ?string $hold): ?array
     {

@@ -6,6 +6,7 @@ namespace App\Modules\Rewards\Application;
 
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Courses\Domain\Events\WorkFinished;
+use App\Modules\Practice\Domain\Events\ErrorCorrected;
 use App\Modules\Practice\Domain\Events\LevelMastered;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Shared\Tenancy\TenantContext;
@@ -17,11 +18,15 @@ final readonly class WhenSomeoneAdvances
 {
     public function __construct(private TenantContext $context, private Awards $awards) {}
 
-    public function handle(WorkFinished|GradeChanged|AnswersGraded|LevelMastered $event): void
+    public function handle(WorkFinished|GradeChanged|AnswersGraded|LevelMastered|ErrorCorrected $event): void
     {
         $waits = $this->context->elevate(function () use ($event): bool {
             if ($event instanceof LevelMastered) {
                 $this->awards->level($event->studentId, $event->topicId, $event->level);
+            }
+
+            if ($event instanceof ErrorCorrected) {
+                $this->awards->corrected($event->studentId, $event->questionId);
             }
 
             // Casi siempre no hay nada que mirar: se sabe con una consulta, sin encolar

@@ -14,8 +14,9 @@ use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
-/** Una práctica corta: cinco preguntas de un nivel, o de los errores por repasar. No cambia ninguna nota. */
+/** Una práctica corta: unas pocas preguntas de un nivel, con repasos entre medio, o de los errores. No cambia ninguna nota. */
 final readonly class Practice
 {
     public function __construct(private TenantContext $context, private CourseDirectory $courses, private PracticeBank $bank, private ErrorNotebook $errors) {}
@@ -28,7 +29,10 @@ final readonly class Practice
             self::nothing('Aquí ya no hay preguntas para practicar.');
         }
 
-        return $this->open($studentId, $this->bank->start($studentId, $topicId, $level, $courses, array_column($this->errors->list($studentId, $courses), 'id')));
+        /** @var array<string, list<int>> $known */
+        $known = DB::table('skill_mastery')->where('user_id', $studentId)->get(['skill_id', 'level'])->groupBy('skill_id')->map(fn ($rows): array => $rows->pluck('level')->values()->all())->all();
+
+        return $this->open($studentId, $this->bank->start($studentId, $topicId, $level, $courses, array_column($this->errors->list($studentId, $courses), 'id'), $this->errors->due($studentId), $known, self::size()));
     }
 
     /** @return array<string, mixed> */
@@ -41,7 +45,7 @@ final readonly class Practice
             self::nothing('Ya no tienes errores por repasar.');
         }
 
-        return $this->open($studentId, $this->bank->startDrill($studentId, $pending));
+        return $this->open($studentId, $this->bank->startDrill($studentId, $pending, self::size()));
     }
 
     /** @return array<string, mixed> */
@@ -51,10 +55,13 @@ final readonly class Practice
         $topic = $practice['topic_id'] === null ? null : ($this->bank->topics($this->myCourses($studentId))[$practice['topic_id']] ?? null);
 
         return [
-            'id' => $practice['id'], 'level' => $practice['level'], 'finished' => $practice['finished'], 'questions' => $practice['questions'],
+            'id' => $practice['id'], 'level' => $practice['level'], 'finished' => $practice['finished'],
+            'questions' => array_map(fn (array $q, array $a): array => [...$q, 'topic' => ['id' => $a['topic_id'], 'title' => $a['topic'], 'level' => $a['level']]], $practice['questions'], $practice['about']),
             'topic' => $topic === null ? null : ['id' => $topic['id'], 'title' => $topic['title'], 'unit' => $topic['unit'], 'concept' => $this->bank->concept($topic['id'])],
             'state' => $practice['topic_id'] === null ? null : $this->state($studentId, $practice['topic_id'], (int) $practice['level']),
             'harder' => array_values(array_filter($topic['levels'] ?? [], fn (int $level): bool => $level > $practice['level']))[0] ?? null,
+            'easier' => array_reverse(array_filter($topic['levels'] ?? [], fn (int $level): bool => $level < $practice['level']))[0] ?? null,
+            'summary' => $practice['finished'] ? $this->summary($studentId, $practice['about']) : null,
         ];
     }
 
@@ -86,6 +93,40 @@ final readonly class Practice
         }));
     }
 
+    /**
+     * Con qué se queda: lo que domina y lo que volverá, con su fecha.
+     *
+     * @param  list<array{question_id: string, topic_id: string, topic: string, level: int}>  $about
+     * @return array{mastered: list<array{topic: string, level: int}>, review: list<array{topic: string, on: string}>}
+     */
+    private function summary(string $studentId, array $about): array
+    {
+        $states = DB::table('skill_mastery')->where('user_id', $studentId)->where('state', 'MASTERED')->whereIn('skill_id', array_column($about, 'topic_id'))->get(['skill_id', 'level'])
+            ->mapWithKeys(fn (stdClass $m): array => ["{$m->skill_id}|{$m->level}" => true])->all();
+        $returning = $this->errors->returning($studentId, array_column($about, 'question_id'));
+        $mastered = $review = [];
+        foreach ($about as $a) {
+            isset($states["{$a['topic_id']}|{$a['level']}"]) && $mastered["{$a['topic_id']}|{$a['level']}"] = ['topic' => $a['topic'], 'level' => $a['level']];
+            $on = $returning[$a['question_id']] ?? null;
+            // De cada tema, lo que vuelve antes
+            if ($on !== null && $on < ($review[$a['topic_id']]['on'] ?? '9999')) {
+                $review[$a['topic_id']] = ['topic' => $a['topic'], 'on' => $on];
+            }
+        }
+
+        return ['mastered' => array_values($mastered), 'review' => array_values($review)];
+    }
+
+    /** Cuántas preguntas: unos diez minutos según para quién es la institución. */
+    private static function size(): int
+    {
+        return match (DB::table('tenant_settings')->value('level')) {
+            'KINDER', 'PRIMARY' => 5,
+            'HIGHER', 'CENTER', 'COMPANY' => 8,
+            default => 7,
+        };
+    }
+
     private static function nothing(string $message): never
     {
         throw new HttpResponseException(new JsonResponse(['code' => 'NOTHING_TO_PRACTICE', 'message' => $message], 409));
@@ -108,7 +149,7 @@ final readonly class Practice
     {
         $right = $answer === Answer::Wrong ? 0 : 1;
         DB::table('daily_activity')->upsert([
-            'tenant_id' => $this->context->tenantId(), 'user_id' => $studentId, 'activity_date' => now(LearningMap::timezone())->toDateString(), 'questions_answered' => 1, 'correct_answers' => $right,
+            'tenant_id' => $this->context->tenantId(), 'user_id' => $studentId, 'activity_date' => LearningMap::today(), 'questions_answered' => 1, 'correct_answers' => $right,
         ], ['tenant_id', 'user_id', 'activity_date'], [
             'questions_answered' => DB::raw('daily_activity.questions_answered + 1'), 'correct_answers' => DB::raw("daily_activity.correct_answers + $right"),
         ]);

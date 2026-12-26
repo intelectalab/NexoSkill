@@ -568,11 +568,26 @@ export const texts = {
     certificates: 'Ver mis certificados',
     module: { OPEN: 'Abierto', DONE: 'Aprobado' },
     payModule: 'Pagar',
+    self: {
+      number: (n: number) => `Módulo ${String(n)}`,
+      start: 'Empezar',
+      resume: 'Continuar',
+      again: 'Repasar',
+      buy: 'Comprar',
+      closed: 'Cerrado',
+      content: 'Qué trae',
+      progress: (title: string) => `Lo que llevas de ${title}`,
+      earn: ({ item, percent }: { item: string; percent: number | null }, sells: boolean) =>
+        `Se abre gratis al ${percent ? `aprobar «${item}» con ${String(percent)}\u00a0% o más` : `terminar «${item}»`}${sells ? ', o al comprar el curso' : ''}`,
+    },
     locked: (lock: Lock) => {
       if (lock.reason === 'AFTER') return `Primero termina «${lock.item}»`;
       if (lock.reason === 'TRIAL') return 'Se abre al comprar el curso';
       if (lock.reason === 'MODULE') return sale.learn[lock.company ? 'company' : 'mine'](lock.at);
-      if (lock.reason === 'PREVIOUS') return `Primero termina «${lock.item}»`;
+      if (lock.reason === 'PREVIOUS')
+        return lock.percent
+          ? `Se abre al aprobar «${lock.item}» con ${String(lock.percent)}\u00a0% o más`
+          : `Primero termina «${lock.item}»`;
       if (lock.reason === 'PAYMENT') return 'Se abre cuando pagues la cuota vencida';
       if (lock.reason === 'STARTS') return `Empieza el ${plainDay(lock.at)}`;
       if (lock.reason === 'ENDED') return `Terminó el ${plainDay(lock.at)}`;

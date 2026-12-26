@@ -53,13 +53,13 @@ afterEach(() => {
 });
 
 it('en el colegio sigue su curso, tiene un reto y llega a lo que no está en el menú', async () => {
-  map = { topics: [topic], current: 't', streak: 3, today: 0, errors: 2 };
+  map = { topics: [topic], current: 't', streak: { weeks: 3, days: 0 }, today: 0, errors: 2 };
   open('SCHOOL');
   const next = await screen.findByRole('link', { name: 'Continuar' });
   expect(next).toHaveAttribute('href', '/cursos/c/i');
   expect(await screen.findByRole('heading', { name: 'Reto del día: Fracciones' })).toBeVisible();
   expect(screen.getByRole('link', { name: 'Repasar 2 errores' })).toBeInTheDocument();
-  expect(screen.getByText(/Llevas 3 días seguidos/)).toBeInTheDocument();
+  expect(screen.getByText(/Llevas 3 semanas seguidas/)).toBeInTheDocument();
   expect(screen.getByRole('progressbar', { name: /Matemática/ })).toHaveTextContent('40%');
   const more = within(screen.getByRole('navigation', { name: 'También puedes' }));
   for (const to of ['/mi-ruta', '/horario'])
@@ -67,14 +67,20 @@ it('en el colegio sigue su curso, tiene un reto y llega a lo que no está en el 
 });
 
 it('en una academia empieza por sus temas; si no tiene, por su curso', async () => {
-  map = { topics: [topic], current: 't', streak: 0, today: 0, errors: 0 };
+  map = { topics: [topic], current: 't', streak: { weeks: 0, days: 0 }, today: 0, errors: 0 };
   open('ACADEMY');
   expect(await screen.findByRole('heading', { name: 'Fracciones, nivel 2' })).toBeInTheDocument();
   expect(screen.getByText('1 de 3 niveles dominados')).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Continuar' })).toBeNull();
   cleanup();
 
-  map = { topics: [{ ...topic, mine: false }], current: null, streak: 0, today: 0, errors: 0 };
+  map = {
+    topics: [{ ...topic, mine: false }],
+    current: null,
+    streak: { weeks: 0, days: 0 },
+    today: 0,
+    errors: 0,
+  };
   open('ACADEMY');
   expect(await screen.findByRole('link', { name: 'Continuar' })).toBeInTheDocument();
 });

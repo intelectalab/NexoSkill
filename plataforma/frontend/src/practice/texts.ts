@@ -34,7 +34,7 @@ export const texts = {
   },
   course: {
     title: '¿Qué quieres practicar?',
-    about: 'Elige un tema y toca un nivel. Son 5 preguntas cortas.',
+    about: 'Elige un tema y toca un nivel. Son pocas preguntas: unos diez minutos.',
     source: 'De dónde salen',
     sources: { own: 'De este curso', general: 'Banco general' },
     legend: 'Qué dice cada nivel',
@@ -49,8 +49,10 @@ export const texts = {
     title: 'Practicar',
     all: 'Todos los temas',
     about: 'Dos aciertos seguidos a la primera dominan un nivel. Nada de esto cambia tus notas.',
-    streak: (days: number) => plural(days, 'día seguido', 'días seguidos'),
-    noStreak: 'Sin racha todavía',
+    streak: ({ weeks, days }: { weeks: number; days: number }) =>
+      weeks > 0
+        ? `${plural(weeks, 'semana seguida', 'semanas seguidas')} practicando`
+        : `Esta semana: ${plural(days, 'día', 'días')} de práctica`,
     today: (n: number) => `Hoy: ${plural(n, 'pregunta', 'preguntas')}`,
     errors: (n: number) => plural(n, 'error por repasar', 'errores por repasar'),
     noErrors: 'Nada por repasar',
@@ -77,6 +79,21 @@ export const texts = {
     },
     mastered: 'Nivel dominado',
     done: 'Terminaste',
+    minutes: (n: number) => `unos ${plural(n, 'minuto', 'minutos')}`,
+    drillStart: (n: number) => `Hoy: ${plural(n, 'error por repasar', 'errores por repasar')}`,
+    mixed: 'Algunas son de temas que ya practicaste: recordarlos ayuda a no olvidarlos.',
+    leave: 'Puedes salir cuando quieras. Lo que respondiste queda guardado.',
+    from: (topic: string) => `Repaso: ${topic}`,
+    easier: 'Practicar algo más directo',
+    summary: {
+      mastered: 'Dominaste',
+      review: 'Volverás a ver',
+      topic: (topic: string, level: number) => `${topic}, nivel ${String(level)}`,
+      tomorrow: 'mañana',
+      on: (topic: string, day: string) => `${topic}: ${day}`,
+    },
+    stars: (n: number) => plural(n, 'estrella', 'estrellas'),
+    end: 'Terminar',
     right: (n: number, total: number) => `${String(n)} de ${String(total)} correctas`,
     level: (level: number, state: State) =>
       ({

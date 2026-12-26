@@ -1,10 +1,11 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { request } from '../http';
+import { PLAIN, TemplateContext } from '../template';
 import type { LearnCourse, LearnItem } from './api';
-import { CourseView, ItemView } from './Learn';
+import { CourseView, ItemView, LearnerContent } from './Learn';
 
 const step = (id: string, more: Partial<LearnItem> = {}): LearnItem => ({
   id,
@@ -121,4 +122,46 @@ it('desde el curso se empieza o se sigue donde se quedó', async () => {
   render(<CourseView id="c1" />);
   await userEvent.click(await screen.findByRole('button', { name: 'Continuar con «Paso b»' }));
   expect(location.pathname).toBe('/cursos/c1/b');
+});
+
+it('a su ritmo, cada módulo es una caja con un solo botón o con lo que falta para abrirla', async () => {
+  const lock = { reason: 'TRIAL' } as const;
+  const previous = { reason: 'PREVIOUS', item: 'Hojas', percent: 60 } as const;
+  const shown: LearnCourse = {
+    ...course([]),
+    mode: 'SELF',
+    sections: [
+      { id: 's1', title: 'Textos', items: [step('a', { done: true })], module: { reason: 'DONE' } },
+      { id: 's2', title: 'Hojas', items: [step('b', { done: true }), step('c')], module: null },
+      { id: 's3', title: 'Redes', items: [step('d', { lock: previous })], module: previous },
+      {
+        id: 's4',
+        title: 'Datos',
+        items: [step('e', { lock })],
+        earn: { item: 'Redes', percent: 70 },
+      },
+    ],
+  };
+  render(
+    <TemplateContext value={{ ...PLAIN, off: [] }}>
+      <LearnerContent course={shown} />
+    </TemplateContext>,
+  );
+  const box = (title: string) =>
+    within(screen.getByRole('heading', { name: title }).closest('li') as HTMLElement);
+  expect(box('Textos').getByText('Aprobado')).toBeInTheDocument();
+  expect(box('Textos').getAllByRole('button')).toHaveLength(1);
+  expect(box('Textos').getByRole('button', { name: 'Repasar: Textos' })).toBeInTheDocument();
+  expect(box('Redes').getByText(/Se abre al aprobar «Hojas» con 60/)).toBeInTheDocument();
+  expect(box('Redes').queryByRole('button')).toBeNull();
+  expect(
+    box('Datos').getByText(/Se abre gratis al aprobar «Redes» con 70.*o al comprar/),
+  ).toBeInTheDocument();
+  expect(box('Datos').getByRole('link', { name: 'Comprar: Datos' })).toHaveAttribute(
+    'href',
+    '/catalogo',
+  );
+  // Sigue por lo primero que le falta
+  await userEvent.click(box('Hojas').getByRole('button', { name: 'Continuar: Hojas' }));
+  expect(location.pathname).toBe('/cursos/c1/c');
 });

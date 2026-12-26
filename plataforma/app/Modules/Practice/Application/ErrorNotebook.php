@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Practice\Application;
 
 use App\Modules\Practice\Domain\Answer;
+use App\Modules\Practice\Domain\Events\ErrorCorrected;
 use App\Modules\Practice\Domain\LevelState;
+use App\Modules\Practice\Domain\Review;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -56,23 +58,52 @@ final readonly class ErrorNotebook
         return $this->bank->answered($studentId, $item);
     }
 
+    /** @return list<string> lo que toca repasar hoy, aunque ya haya salido del cuaderno */
+    public function due(string $studentId): array
+    {
+        /** @var list<string> */
+        return DB::table('error_notebook_entries')->where('user_id', $studentId)->where('review_on', '<=', LearningMap::today())->orderBy('review_on')->pluck('question_id')->all();
+    }
+
+    /**
+     * De esas preguntas, las que volverán y cuándo.
+     *
+     * @param  list<string>  $questionIds
+     * @return array<string, string> fecha por pregunta
+     */
+    public function returning(string $studentId, array $questionIds): array
+    {
+        /** @var array<string, string> */
+        return DB::table('error_notebook_entries')->where('user_id', $studentId)->whereIn('question_id', $questionIds)->whereNotNull('review_on')->pluck('review_on', 'question_id')->all();
+    }
+
     /** Lo llama Practice con permiso de servidor. */
     public function record(string $studentId, string $questionId, string $questionItemId, Answer $answer): void
     {
+        $today = LearningMap::today();
         if ($answer === Answer::Wrong) {
+            $review = (new Review)->after($answer, $today);
             DB::table('error_notebook_entries')->upsert([
-                'tenant_id' => $this->context->tenantId(), 'user_id' => $studentId, 'question_id' => $questionId, 'last_wrong_item_id' => $questionItemId, 'updated_at' => now(),
+                'tenant_id' => $this->context->tenantId(), 'user_id' => $studentId, 'question_id' => $questionId, 'last_wrong_item_id' => $questionItemId, 'updated_at' => now(), 'review_on' => $review->on, 'review_step' => $review->step,
             ], ['tenant_id', 'user_id', 'question_id'], [
-                'last_wrong_item_id', 'updated_at', 'correct_streak' => 0, 'resolved_at' => null, 'times_wrong' => DB::raw('error_notebook_entries.times_wrong + 1'),
+                'last_wrong_item_id', 'updated_at', 'review_on', 'review_step', 'correct_streak' => 0, 'resolved_at' => null, 'times_wrong' => DB::raw('error_notebook_entries.times_wrong + 1'),
             ]);
 
             return;
         }
-        $entry = DB::table('error_notebook_entries')->where('user_id', $studentId)->where('question_id', $questionId)->whereNull('resolved_at');
-        $current = (clone $entry)->lockForUpdate()->value('correct_streak');
-        if ($current !== null) {
-            $streak = $answer === Answer::Clean ? $current + 1 : 0;
-            $entry->update(['correct_streak' => $streak, 'updated_at' => now(), 'resolved_at' => $streak >= LevelState::STREAK ? now() : null]);
+        $entry = DB::table('error_notebook_entries')->where('user_id', $studentId)->where('question_id', $questionId);
+        $current = (clone $entry)->lockForUpdate()->first(['correct_streak', 'resolved_at', 'review_on', 'review_step']);
+        if ($current === null) {
+            return;
+        }
+        // El repaso sigue sus días aunque la pregunta ya haya salido del cuaderno
+        $review = (new Review($current->review_step, $current->review_on))->after($answer, $today);
+        $entry->update(['review_on' => $review->on, 'review_step' => $review->step]);
+        if ($current->resolved_at === null) {
+            $streak = $answer === Answer::Clean ? $current->correct_streak + 1 : 0;
+            $isOut = $streak >= LevelState::STREAK;
+            $entry->update(['correct_streak' => $streak, 'updated_at' => now(), 'resolved_at' => $isOut ? now() : null]);
+            $isOut && event(new ErrorCorrected($studentId, $questionId));
         }
     }
 }

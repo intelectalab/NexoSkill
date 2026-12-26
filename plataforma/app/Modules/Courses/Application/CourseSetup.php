@@ -41,7 +41,7 @@ final readonly class CourseSetup
             'difficulty' => ['nullable', 'in:BASIC,MIDDLE,ADVANCED'],
             'goals' => ['nullable', 'string', 'max:2000'],
             'mode' => ['in:GUIDED,SELF,MOCKS'],
-            'has_practice' => ['boolean'], 'has_mocks' => ['boolean'],
+            'has_practice' => ['boolean'], 'has_ranking' => ['boolean'], 'has_mocks' => ['boolean'],
             'hours' => ['nullable', 'integer', 'between:1,2000'],
             'starts_on' => $day, 'ends_on' => $day, 'enroll_from' => $day, 'enroll_until' => $day,
             'access_days' => ['nullable', 'integer', 'between:1,3650'],
@@ -70,7 +70,7 @@ final readonly class CourseSetup
         if (array_key_exists('title', $clean) && $clean['title'] === null) {
             throw ValidationException::withMessages(['title' => 'Escribe el nombre del curso, de hasta 160 letras.']);
         }
-        foreach (['sequential', 'has_practice', 'has_mocks'] as $field) {
+        foreach (['sequential', 'has_practice', 'has_ranking', 'has_mocks'] as $field) {
             if (isset($clean[$field])) {
                 $clean[$field] = (bool) $clean[$field];
             }
@@ -87,8 +87,9 @@ final readonly class CourseSetup
     public function save(string $courseId, array $data): void
     {
         $clean = $this->read($data, isNew: false);
-        $more = validator($data, ['modules' => ['integer', 'between:1,'.self::MODULES], 'openings' => ['array', 'max:200'], 'openings.*' => ['nullable', 'date']],
-            ['modules.*' => 'De 1 a '.self::MODULES.' módulos.', 'openings.*' => 'Elige una fecha y hora.'])->validate();
+        $more = validator($data, ['modules' => ['integer', 'between:1,'.self::MODULES], 'openings' => ['array', 'max:200'], 'openings.*' => ['nullable', 'date'],
+            'gates' => ['array', 'max:200'], 'gates.*.with' => ['nullable', 'in:PREVIOUS,EARNED'], 'gates.*.percent' => ['required', 'integer', 'between:0,100']],
+            ['gates.*.with' => 'Elige cómo se abre.', 'gates.*.percent' => 'De 0 a 100.', 'modules.*' => 'De 1 a '.self::MODULES.' módulos.', 'openings.*' => 'Elige una fecha y hora.'])->validate();
 
         DB::transaction(function () use ($courseId, $clean, $more): void {
             $now = (array) DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['starts_on', 'ends_on', 'enroll_from', 'enroll_until']);
@@ -104,6 +105,9 @@ final readonly class CourseSetup
             }
             if (isset($more['openings'])) {
                 $this->openings($courseId, $more['openings']);
+            }
+            if (isset($more['gates'])) {
+                $this->gates($courseId, $more['gates']);
             }
         });
     }
@@ -160,6 +164,18 @@ final readonly class CourseSetup
     {
         foreach (DB::table('course_sections')->where('course_id', $courseId)->pluck('id') as $id) {
             DB::table('course_sections')->where('id', $id)->update(['opens_at' => isset($openings[$id]) ? Carbon::parse($openings[$id])->utc() : null]);
+        }
+        DB::table('courses')->where('id', $courseId)->update(['draft_changed_at' => DB::raw('clock_timestamp()')]);
+    }
+
+    /** @param array<string, array{with: string|null, percent: int|string}> $gates cómo se abre cada módulo; el que no viene, para todos */
+    private function gates(string $courseId, array $gates): void
+    {
+        /** @var list<string> $ids */
+        $ids = DB::table('course_sections')->where('course_id', $courseId)->orderBy('position')->orderBy('id')->pluck('id')->all();
+        foreach ($ids as $n => $id) {
+            // El primero no tiene anterior: si esperara a alguien, nadie podría empezar
+            $this->draft->openAs($id, $n === 0 ? null : ($gates[$id]['with'] ?? null), (int) ($gates[$id]['percent'] ?? 60));
         }
         DB::table('courses')->where('id', $courseId)->update(['draft_changed_at' => DB::raw('clock_timestamp()')]);
     }

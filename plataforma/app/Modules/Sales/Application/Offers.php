@@ -58,6 +58,12 @@ final readonly class Offers
         ];
     }
 
+    /** @return list<string> los cursos de una categoría que se ofrecen hoy */
+    public function inCategory(string $category): array
+    {
+        return array_column(array_filter($this->catalog([], [])['data'], fn (array $c): bool => $c['category'] === $category), 'id');
+    }
+
     /** Lo que se ofrece en el catálogo, con su precio. */
     public function listed(string $id, bool $isBundle): ?Product
     {

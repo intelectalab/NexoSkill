@@ -31,8 +31,8 @@ export interface Whole {
   place: string;
   /** Lo que se lee antes de la primera. Sin nada, empieza directo. */
   before?: ReactNode;
-  /** Lo que se puede volver a mirar mientras se responde. */
-  aside?: ReactNode;
+  /** Lo que se puede volver a mirar mientras se responde esa pregunta. */
+  aside?: (id: string) => ReactNode;
 }
 
 /** Varias preguntas, de una en una, y al final su resultado. La usan la actividad de un curso y la práctica. */
@@ -97,7 +97,7 @@ export function QuestionRun({
       {question ? (
         <>
           {!child && <p className="text-muted">{t.question(at + 1, total)}</p>}
-          {whole?.aside}
+          {whole?.aside?.(question.id)}
           <StageContext value={stage(question.id)}>
             <Player
               kind={question.kind}
@@ -110,8 +110,8 @@ export function QuestionRun({
                 onMove: (turn: number, next: object) => onMove(question.id, turn, next),
               })}
               onCheck={(response) => check(question.id, response)}
+              said={note?.(question.id)}
             >
-              {note?.(question.id)}
               <Button
                 className="justify-self-start"
                 onClick={() => setAt(last ? -1 : nextOf(questions, finished, at))}

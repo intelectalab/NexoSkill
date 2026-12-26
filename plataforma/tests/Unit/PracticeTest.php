@@ -5,7 +5,10 @@ declare(strict_types=1);
 use App\Modules\Practice\Domain\Answer;
 use App\Modules\Practice\Domain\LevelState;
 use App\Modules\Practice\Domain\PathOrder;
+use App\Modules\Practice\Domain\Placement;
+use App\Modules\Practice\Domain\Review;
 use App\Modules\Practice\Domain\Streak;
+use Carbon\CarbonImmutable;
 
 it('un nivel se domina con dos aciertos seguidos a la primera', function (string $answers, string $state): void {
     $kinds = ['c' => Answer::Clean, 'h' => Answer::Helped, 'w' => Answer::Wrong];
@@ -34,8 +37,31 @@ it('la ruta respeta el orden del docente y pone antes lo que hace falta', functi
         ->and(PathOrder::sort(['a' => ['fuera'], 'b' => ['c'], 'c' => ['b']]))->toBe(['a', 'c', 'b']);
 });
 
-it('la racha sigue si hoy todavía no practica, y se corta al saltar un día', function (): void {
-    expect(Streak::count(['2027-03-01', '2027-02-28', '2027-02-26'], '2027-03-01'))->toBe(2)
-        ->and(Streak::count(['2027-02-28', '2027-02-27'], '2027-03-01'))->toBe(2)
-        ->and(Streak::count(['2027-02-27'], '2027-03-01'))->toBe(0)->and(Streak::count([], '2027-03-01'))->toBe(0);
+it('la racha cuenta semanas, perdona dos días y no da por perdida la de hoy', function (): void {
+    // El 1 de marzo de 2027 es lunes
+    $week = fn (string $monday, int $days): array => array_map(fn (int $n): string => CarbonImmutable::parse($monday)->addDays($n)->toDateString(), range(0, $days - 1));
+    $two = [...$week('2027-02-15', 5), ...$week('2027-02-22', 7)];
+    expect(Streak::count($two, '2027-03-01'))->toBe(['weeks' => 2, 'days' => 0])
+        ->and(Streak::count([...$two, ...$week('2027-03-01', 4)], '2027-03-07'))->toBe(['weeks' => 2, 'days' => 4])
+        ->and(Streak::count([...$two, ...$week('2027-03-01', 5)], '2027-03-05'))->toBe(['weeks' => 3, 'days' => 5])
+        // Con cuatro días, esa semana no vale y la cuenta vuelve a empezar
+        ->and(Streak::count([...$week('2027-02-15', 7), ...$week('2027-02-22', 4)], '2027-03-01'))->toBe(['weeks' => 0, 'days' => 0])
+        ->and(Streak::count([], '2027-03-01'))->toBe(['weeks' => 0, 'days' => 0]);
+});
+
+it('lo fallado vuelve al día siguiente, a los 3 y a los 7 días', function (): void {
+    $first = (new Review)->after(Answer::Wrong, '2027-03-01');
+    expect($first)->toEqual(new Review(0, '2027-03-02'))
+        // Acertarla antes de su día no la adelanta
+        ->and($first->after(Answer::Clean, '2027-03-01'))->toEqual($first)
+        ->and($second = $first->after(Answer::Clean, '2027-03-02'))->toEqual(new Review(1, '2027-03-05'))
+        ->and($second->after(Answer::Helped, '2027-03-06'))->toEqual(new Review(1, '2027-03-07'))
+        ->and($third = $second->after(Answer::Clean, '2027-03-05'))->toEqual(new Review(2, '2027-03-12'))
+        ->and($third->after(Answer::Clean, '2027-03-12'))->toEqual(new Review)
+        ->and($third->after(Answer::Wrong, '2027-03-12'))->toEqual(new Review(0, '2027-03-13'))
+        ->and((new Review)->after(Answer::Clean, '2027-03-12'))->toEqual(new Review);
+});
+
+it('la prueba de nivel propone según los aciertos', function (): void {
+    expect(array_map(Placement::of(...), range(0, 5)))->toBe(['BASIC', 'BASIC', 'MIDDLE', 'MIDDLE', 'ADVANCED', 'ADVANCED']);
 });

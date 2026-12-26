@@ -13,6 +13,7 @@ import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { type MyBadge, type MyChallenge, rewards } from './api';
 import { Medal } from './Medal';
+import { Ranking } from './Ranking';
 import { type Tab, Tabs } from './Tabs';
 import { texts } from './texts';
 
@@ -46,6 +47,7 @@ export function MyRewards({ tab }: { tab: Tab }) {
           </div>
         )}
       </Tabs>
+      {course !== null && <Ranking course={course} />}
       {problem && <Notice>{problem}</Notice>}
       <Loaded value={data} error={error}>
         {({ challenges, badges }) =>

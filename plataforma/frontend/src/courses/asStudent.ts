@@ -38,6 +38,7 @@ export function asStudent(course: Draft, now = new Date()): LearnCourse {
     starts_on: starts,
     ends_on: course.ends_on ?? null,
     shut,
+    mode: course.mode ?? 'GUIDED',
     sections: sections.map((s) => ({
       id: s.id,
       title: s.title,

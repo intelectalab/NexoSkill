@@ -16,11 +16,18 @@ final readonly class Awards
 {
     public const int LEVEL_POINTS = 10;
 
+    public const int ERROR_POINTS = 5;
+
     public function __construct(private TenantContext $context, private Measures $measures, private StudentDirectory $people) {}
 
     public function level(string $studentId, string $topicId, int $level): void
     {
         $this->points($studentId, 'LEVEL', "$topicId:$level", self::LEVEL_POINTS);
+    }
+
+    public function corrected(string $studentId, string $questionId): void
+    {
+        $this->points($studentId, 'ERROR', $questionId, self::ERROR_POINTS);
     }
 
     /** @return bool falso si ese reto ya lo había ganado */

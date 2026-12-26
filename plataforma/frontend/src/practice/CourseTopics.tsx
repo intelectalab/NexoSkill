@@ -4,11 +4,12 @@ import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { plain } from '../ui/finds';
 import { useLoad } from '../ui/useLoad';
 import { type LearningMap, practice, type State } from './api';
 import { Parts } from './place';
 import { texts } from './texts';
-import { FEW, LevelButtons, looks, plain, useStart } from './topics';
+import { FEW, LevelButtons, looks, useStart } from './topics';
 
 const t = texts.course;
 type Source = keyof typeof t.sources;

@@ -6,20 +6,29 @@ namespace App\Modules\Practice\Domain;
 
 use Carbon\CarbonImmutable;
 
-/** Días seguidos de práctica. Si hoy todavía no practica, cuenta hasta ayer. */
+/** Semanas seguidas de práctica. Una semana vale con cinco días: perdona dos. La de hoy no se da por perdida antes de terminar. */
 final class Streak
 {
-    /** @param list<string> $days fechas AAAA-MM-DD */
-    public static function count(array $days, string $today): int
+    public const int DAYS = 5;
+
+    /**
+     * @param  list<string>  $days  fechas AAAA-MM-DD
+     * @return array{weeks: int, days: int} las semanas seguidas y cuántos días lleva esta
+     */
+    public static function count(array $days, string $today): array
     {
-        $day = CarbonImmutable::parse($today);
-        if (! in_array($today, $days, true)) {
-            $day = $day->subDay();
+        $practiced = [];
+        foreach (array_unique($days) as $day) {
+            $monday = CarbonImmutable::parse($day)->startOfWeek(CarbonImmutable::MONDAY)->toDateString();
+            $practiced[$monday] = ($practiced[$monday] ?? 0) + 1;
         }
-        for ($count = 0; in_array($day->toDateString(), $days, true); $count++) {
-            $day = $day->subDay();
+        $week = CarbonImmutable::parse($today)->startOfWeek(CarbonImmutable::MONDAY);
+        $now = $practiced[$week->toDateString()] ?? 0;
+        $weeks = $now >= self::DAYS ? 1 : 0;
+        for ($week = $week->subWeek(); ($practiced[$week->toDateString()] ?? 0) >= self::DAYS; $week = $week->subWeek()) {
+            $weeks++;
         }
 
-        return $count;
+        return ['weeks' => $weeks, 'days' => $now];
     }
 }

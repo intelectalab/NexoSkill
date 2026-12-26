@@ -338,8 +338,38 @@ export const texts = {
     see: 'Ver los cursos en venta',
     all: (n: number) => `Ver los ${String(n)} que puedes llevar`,
   },
+  explore: {
+    areas: '¿Qué quieres aprender?',
+    back: 'Todas las categorías',
+    count: (n: number) => (n === 1 ? '1 curso' : `${String(n)} cursos`),
+    progress: (area: string) => `Lo que llevas de ${area}`,
+    sofar: (percent: number, n: number) =>
+      n === 1
+        ? `Llevas ${String(percent)}\u00a0% de un curso`
+        : `Llevas ${String(percent)}\u00a0% de tus ${String(n)} cursos`,
+    loose: 'Más cursos',
+    search: 'Buscar un curso',
+    nothing: (search: string) =>
+      search === '' ? 'Por ahora no hay cursos aquí.' : `Ningún curso coincide con «${search}».`,
+    level: 'Nivel',
+    all: 'Todos',
+    unsure: '¿No sabes por dónde empezar?',
+    fiveQuestions:
+      'Responde 5 preguntas, de la más fácil a la más difícil, y te proponemos un nivel.',
+    find: 'Descubrir mi nivel',
+    repeat: 'Repetir la prueba',
+    testTitle: (area: string) => `Tu nivel en ${area}`,
+    noMark: 'No es una nota y no cambia tu avance. Si no sabes una, responde lo que te parezca.',
+    leave: 'Seguir después',
+    at: (n: number, total: number) => `Pregunta ${String(n)} de ${String(total)}`,
+    answered: 'Preguntas respondidas',
+    result: (level: string) => `Tu nivel: ${level}`,
+    right: (n: number, total: number) => `Acertaste ${String(n)} de ${String(total)}.`,
+    guide: 'Es una guía: puedes empezar por el curso que quieras.',
+    see: 'Ver los cursos',
+  },
   catalog: {
-    title: 'Comprar cursos',
+    title: 'Explorar cursos',
     plans: 'Planes por mes',
     subscribe: 'Suscribirme',
     subscribeTitle: (title: string) => `Suscribirte a «${title}»`,
@@ -471,7 +501,7 @@ export const texts = {
       cancelNo: 'Volver',
       resume: 'Seguir con mi plan',
     },
-    back: 'Comprar cursos',
+    back: 'Explorar cursos',
     empty: 'Todavía no compraste ningún curso.',
     see: 'Ver los cursos en venta',
     status: {

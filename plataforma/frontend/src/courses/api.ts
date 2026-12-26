@@ -107,6 +107,7 @@ export type SetupInput = Partial<
     | 'mode'
     | 'has_practice'
     | 'has_mocks'
+    | 'has_ranking'
     | 'hours'
     | 'starts_on'
     | 'ends_on'
@@ -121,6 +122,8 @@ export type SetupInput = Partial<
     modules: number;
     /** Cuándo se abre cada módulo; el que falta, desde el inicio. */
     openings: Record<string, string | null>;
+    /** Cómo se abre cada módulo y con cuánto se aprueba. El que falta, para todos. */
+    gates: Record<string, { with: OpensWith | null; percent: number }>;
   }
 >;
 
@@ -147,6 +150,7 @@ export interface Draft {
   /** Sus pestañas «Practicar» y «Simulacros». Rigen apenas se guardan. */
   has_practice?: boolean;
   has_mocks?: boolean;
+  has_ranking?: boolean;
   hours?: number | null;
   /** Días sin hora, como «2027-01-12». Rigen apenas se guardan; no esperan a publicar. */
   starts_on?: string | null;
@@ -169,6 +173,8 @@ export interface Draft {
     title: string;
     hidden?: boolean;
     opens_at?: string | null;
+    opens_with?: OpensWith | null;
+    pass_percent?: number;
     items: DraftItem[];
   }[];
   teachers?: Person[];
@@ -262,7 +268,10 @@ export type Lock =
   /** Se vende por módulos y falta su pago. `at` es el día en que vence; null, falta completar los pagos. */
   | { reason: 'MODULE'; at: string | null; company: boolean }
   /** Primero se aprueba el módulo anterior. */
-  | { reason: 'PREVIOUS'; item: string };
+  | { reason: 'PREVIOUS'; item: string; percent?: number | null };
+
+/** Al aprobar el módulo anterior; o con la compra, y gratis si aprueba el anterior. */
+export type OpensWith = 'PREVIOUS' | 'EARNED';
 
 export interface LearnItem {
   id: string;
@@ -312,6 +321,8 @@ export interface LearnCourse extends WorldLook {
       | { reason: 'OPEN' }
       | Extract<Lock, { reason: 'MODULE' | 'PREVIOUS' }>
       | null;
+    /** Lo está probando: se abre gratis si aprueba este otro. */
+    earn?: { item: string; percent: number | null } | null;
   }[];
 }
 

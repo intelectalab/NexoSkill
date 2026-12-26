@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { fromLocal, toLocal } from '../../dates';
 import { useFeature, useSay } from '../../template';
+import { levelOfStudents } from '../../theme/level';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Notice } from '../../ui/Notice';
@@ -12,7 +13,7 @@ import { PersonPicker } from '../PersonPicker';
 import { texts as common } from '../texts';
 import { NumberField, Options, Pair } from './controls';
 import { texts } from './texts';
-import type { StepProps, Values } from './values';
+import { type Gate, PASS, type StepProps, type Values } from './values';
 
 const t = texts.study;
 type How = keyof typeof t.how;
@@ -32,11 +33,20 @@ export function Study({
 }) {
   const say = useSay();
   const [how, setHow] = useState<How>(
-    Object.keys(v.openings).length > 0 ? 'date' : v.sequential ? 'order' : 'start',
+    Object.keys(v.openings).length > 0
+      ? 'date'
+      : v.sequential
+        ? 'order'
+        : Object.values(v.gates).some((g) => g.with !== '')
+          ? 'each'
+          : 'start',
   );
   const tabs = { practice: useFeature('practice'), mocks: useFeature('mocks') };
   const { MOCKS, ...lessons } = t.modes;
-  const { start, pay, ...ways } = t.how;
+  const { start, pay, each, ...ways } = t.how;
+  const sells = useFeature('sales');
+  const ranks = useFeature('rewards');
+  const level = v.level || levelOfStudents();
   const only = v.mode === 'MOCKS';
   return (
     <>
@@ -76,6 +86,18 @@ export function Study({
               {say(t.mocks)}
             </Check>
           )}
+          {tabs.practice &&
+            ranks &&
+            v.has_practice &&
+            level !== 'KINDER' &&
+            level !== 'PRIMARY' && (
+              <Check
+                checked={v.has_ranking}
+                onChange={(e) => set({ has_ranking: e.target.checked })}
+              >
+                {t.ranking}
+              </Check>
+            )}
           <p className="text-muted">{say(t.extrasHint)}</p>
         </fieldset>
       )}
@@ -83,17 +105,37 @@ export function Study({
         <>
           <Select
             label={t.opens}
-            options={{ ...(byPay ? {} : { start }), ...ways, ...(byPay === null ? {} : { pay }) }}
+            options={{
+              ...(byPay ? {} : { start, each }),
+              ...ways,
+              ...(byPay === null ? {} : { pay }),
+            }}
             value={byPay && how === 'start' ? 'pay' : how}
             onChange={(e) => {
               const next = e.target.value as How;
               setHow(next === 'pay' ? 'start' : next);
-              set({ sequential: next === 'order', openings: {} });
+              set({
+                sequential: next === 'order',
+                openings: {},
+                // Al elegirlo, lo usual: uno detrás de otro
+                gates: Object.fromEntries(
+                  course.sections.map((s, i) => [
+                    s.id,
+                    {
+                      with: next === 'each' && i > 0 ? 'PREVIOUS' : '',
+                      percent: v.gates[s.id]?.percent ?? String(PASS),
+                    },
+                  ]),
+                ),
+              });
               if (next === 'pay' && !byPay) onByPay();
             }}
             error={fields.sequential}
           />
           {byPay && <p className="text-muted -mt-2">{t.payHint}</p>}
+          {how === 'each' && !byPay && (
+            <Gates course={course} v={v} set={set} fields={fields} sells={sells} />
+          )}
           {how === 'date' && (
             <div className="grid gap-4">
               <p className="text-muted -mt-2">{t.opensHint}</p>
@@ -116,6 +158,57 @@ export function Study({
         </>
       )}
     </>
+  );
+}
+
+/** Cómo se abre cada módulo y con cuánto se aprueba. El primero no tiene a quién esperar. */
+function Gates({
+  course,
+  v,
+  set,
+  fields,
+  sells,
+}: Pick<StepProps, 'course' | 'v' | 'set' | 'fields'> & { sells: boolean }) {
+  const { EARNED, ...free } = t.gates;
+  return (
+    <div className="grid gap-4">
+      <p className="text-muted -mt-2">{t.passHint}</p>
+      <ol className="border-line divide-line divide-y border-y">
+        {course.sections.map((s, i) => {
+          const gate = v.gates[s.id] ?? { with: '', percent: String(PASS) };
+          const change = (next: Partial<Gate>) =>
+            set({ gates: { ...v.gates, [s.id]: { ...gate, ...next } } });
+          const next = course.sections[i + 1];
+          return (
+            <li key={s.id} className="grid gap-4 py-4 sm:grid-cols-2">
+              {i === 0 ? (
+                <p className="self-center">
+                  <span className="font-semibold">{t.gate(s.title)}</span> {t.first}
+                </p>
+              ) : (
+                <Select
+                  label={t.gate(s.title)}
+                  options={sells || gate.with === 'EARNED' ? { ...free, EARNED } : free}
+                  value={gate.with}
+                  onChange={(e) => change({ with: e.target.value as Gate['with'] })}
+                  error={fields[`gates.${s.id}.with`]}
+                />
+              )}
+              {next && (v.gates[next.id]?.with ?? '') !== '' && (
+                <NumberField
+                  label={t.pass(s.title)}
+                  min={0}
+                  max={100}
+                  value={gate.percent}
+                  onChange={(percent) => change({ percent })}
+                  error={fields[`gates.${s.id}.percent`]}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

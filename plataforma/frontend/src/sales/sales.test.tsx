@@ -166,7 +166,7 @@ it('sin vender, el alumno no ve la opción', async () => {
   routes['GET /learn/courses'] = { data: [] };
   open('STUDENT', '/cursos', PLAIN);
   await screen.findAllByText('Mis cursos');
-  expect(screen.queryByText('Comprar cursos')).toBeNull();
+  expect(screen.queryByText('Explorar cursos')).toBeNull();
 });
 
 it('la institución confirma un pago avisado, o dice que no llegó', async () => {
@@ -779,4 +779,84 @@ it('donde nada se corta por una deuda explica por qué no hay planes', async () 
   open('COORDINATOR', '/ventas/planes');
   expect(await screen.findByText(/no se usan en kinder, primaria ni colegio/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Crear un plan' })).toBeNull();
+});
+
+const shelf = () => [
+  course({ id: 'm1', title: 'Aritmética', category: 'Matemática', difficulty: 'BASIC' }),
+  course({ id: 'm2', title: 'Cálculo', category: 'Matemática', difficulty: 'ADVANCED' }),
+  course({ id: 'l1', title: 'Redacción', category: 'Lenguaje' }),
+  course({ id: 'x1', title: 'Ajedrez' }),
+  course({ id: 'l2', title: 'Ortografía', category: 'Lenguaje' }),
+];
+
+it('explorar: primero las categorías con su avance, y el buscador perdona una letra', async () => {
+  routes['GET /catalog'] = { data: shelf(), ...noPlans, bundles: [] };
+  routes['GET /learn/courses'] = {
+    data: [{ id: 'm1', title: 'Aritmética', progress: 40, next: null }],
+  };
+  routes['GET /catalog/level'] = { data: { ready: true, last: null, again_on: null } };
+  open('STUDENT', '/catalogo');
+  const math = await screen.findByRole('link', { name: /^Matemática/ });
+  expect(math).toHaveTextContent('2 cursos');
+  expect(await within(math).findByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
+  expect(screen.queryByText('Cálculo')).toBeNull();
+  // Lo que no tiene categoría también se encuentra
+  expect(screen.getByText('Ajedrez')).toBeVisible();
+
+  await userEvent.type(screen.getByLabelText('Buscar un curso'), 'ortografya');
+  expect(screen.getByText('Ortografía')).toBeVisible();
+  expect(screen.queryByText('Ajedrez')).toBeNull();
+  await userEvent.clear(screen.getByLabelText('Buscar un curso'));
+
+  await userEvent.click(screen.getByRole('link', { name: /^Matemática/ }));
+  expect(await screen.findByRole('link', { name: 'Descubrir mi nivel' })).toHaveAttribute(
+    'href',
+    `/catalogo/nivel/${encodeURIComponent('Matemática')}`,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Avanzado' }));
+  expect(screen.queryByText('Aritmética')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Intermedio' })).toBeNull();
+  await userEvent.click(screen.getByRole('link', { name: 'Todas las categorías' }));
+  expect(location.pathname).toBe('/catalogo');
+});
+
+it('la prueba de nivel pasa de una pregunta a otra sin decir si acertó, y propone', async () => {
+  const question = (id: string) => ({
+    id,
+    kind: 'short_text',
+    prompt: { stem: `¿${id}?`, max_length: 80 },
+    response: null,
+    result: null,
+  });
+  const at = (answered: number, id: string | null, result: unknown = null) => ({
+    data: { id: 't', total: 5, answered, question: id && question(id), result },
+  });
+  routes['GET /catalog'] = { data: shelf(), ...noPlans, bundles: [] };
+  routes['GET /catalog/level'] = {
+    data: {
+      ready: true,
+      last: { difficulty: 'ADVANCED', at: '2026-12-26' },
+      again_on: '2027-01-02',
+    },
+  };
+  routes['POST /catalog/level'] = at(3, 'Cuatro');
+  routes['POST /catalog/level/t/questions/Cuatro'] = at(4, 'Cinco');
+  routes['POST /catalog/level/t/questions/Cinco'] = at(5, null, {
+    right: 4,
+    difficulty: 'ADVANCED',
+  });
+  open('STUDENT', `/catalogo/nivel/${encodeURIComponent('Matemática')}`);
+  expect(await screen.findByText('Pregunta 4 de 5')).toBeVisible();
+  await userEvent.type(screen.getByRole('textbox'), 'a{Enter}');
+  expect(await screen.findByText('Pregunta 5 de 5')).toBeVisible();
+  expect(screen.getByRole('textbox')).toHaveValue('');
+  await userEvent.type(screen.getByRole('textbox'), 'b{Enter}');
+  expect(await screen.findByText('Acertaste 4 de 5.')).toBeVisible();
+  await userEvent.click(screen.getByRole('link', { name: 'Ver los cursos' }));
+  // Llega con el nivel propuesto, y puede ver los demás
+  expect(await screen.findByRole('button', { name: 'Avanzado', pressed: true })).toBeVisible();
+  expect(screen.queryByText('Aritmética')).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Repetir la prueba' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Todos' }));
+  expect(screen.getByText('Aritmética')).toBeVisible();
 });

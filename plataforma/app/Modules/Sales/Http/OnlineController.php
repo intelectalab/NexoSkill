@@ -108,6 +108,6 @@ final readonly class OnlineController
 
     private function notAChild(): void
     {
-        abort_if($this->classrooms->isChild($this->person->id()), 404);
+        abort_if($this->classrooms->isKeptFromPrices($this->person->id()), 404);
     }
 }

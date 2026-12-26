@@ -42,6 +42,7 @@ final readonly class CopyContent
             $copy = $this->draft->addSection($course, self::named($section['title']));
             $section['hidden'] && $this->draft->hideSection($copy, true);
             $section['opens_at'] === null || DB::table('course_sections')->where('id', $copy)->update(['opens_at' => $section['opens_at']]);
+            $this->draft->openAs($copy, $section['opens_with'], $section['pass_percent']);
             $new = [];
             foreach ($section['items'] as $item) {
                 if ($item['type'] !== ItemType::Certificate->value) {

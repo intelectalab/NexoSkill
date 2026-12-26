@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
+import { plain } from '../ui/finds';
 import { useLoad } from '../ui/useLoad';
 import { asApiError } from '../http';
 import type { Level } from '../questions/api';
 import { practice, type Topic } from './api';
 import { texts } from './texts';
 import { Back } from './place';
-import { byPlace, FEW, LevelButtons, looks, plain, UnitBox, useStart } from './topics';
+import { byPlace, FEW, LevelButtons, looks, UnitBox, useStart } from './topics';
 
 const t = texts.practice;
 
@@ -49,8 +50,8 @@ export function Practice() {
         <>
           <div className="border-line divide-line divide-y border-y">
             <p className="flex flex-wrap gap-x-8 gap-y-1 py-3 text-lg">
-              <span className={map.streak > 0 ? 'font-bold' : 'text-muted'}>
-                {map.streak > 0 ? t.streak(map.streak) : t.noStreak}
+              <span className={map.streak.weeks + map.streak.days > 0 ? 'font-bold' : 'text-muted'}>
+                {t.streak(map.streak)}
               </span>
               <span>{t.today(map.today)}</span>
             </p>

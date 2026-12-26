@@ -10,6 +10,7 @@ import { inCourse } from './place';
 import { Practice } from './Practice';
 import { PracticePages } from './PracticePages';
 import { Session } from './Session';
+import { phraseFor, tones } from './tone';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const data = (value: unknown) => () => json({ data: value });
@@ -55,7 +56,7 @@ const map = (topics: Topic[], over: Partial<LearningMap> = {}): LearningMap => (
   current: topics.find((x) => x.mine && x.state !== 'MASTERED')?.id ?? null,
   errors: 0,
   today: 0,
-  streak: 0,
+  streak: { weeks: 0, days: 0 },
   ...over,
 });
 const session = (over: Partial<PracticeSession> = {}): PracticeSession => ({
@@ -65,6 +66,8 @@ const session = (over: Partial<PracticeSession> = {}): PracticeSession => ({
   finished: false,
   state: null,
   harder: 4,
+  easier: 1,
+  summary: null,
   questions: [
     {
       id: 'q',
@@ -72,6 +75,7 @@ const session = (over: Partial<PracticeSession> = {}): PracticeSession => ({
       prompt: { stem: '¿Capital del Perú?', max_length: 80 },
       response: null,
       result: null,
+      topic: { id: 'a', title: 'Capitales', level: 2 },
     },
   ],
   ...over,
@@ -147,7 +151,7 @@ it('con 40 temas abre solo la unidad donde va, y el buscador no mira las tildes'
 
 it('un nivel sin preguntas no se puede tocar, y si ya no quedan se dice por qué', async () => {
   routes = {
-    'GET ': data(map([topic('a')], { errors: 2, streak: 3, today: 1 })),
+    'GET ': data(map([topic('a')], { errors: 2, streak: { weeks: 3, days: 1 }, today: 1 })),
     'POST /sessions': () =>
       json(
         { code: 'NOTHING_TO_PRACTICE', message: 'Aquí ya no hay preguntas para practicar.' },
@@ -155,7 +159,7 @@ it('un nivel sin preguntas no se puede tocar, y si ya no quedan se dice por qué
       ),
   };
   render(<Practice />);
-  expect(await screen.findByText('3 días seguidos')).toBeInTheDocument();
+  expect(await screen.findByText('3 semanas seguidas practicando')).toBeInTheDocument();
   expect(screen.getByText('Hoy: 1 pregunta')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: '2 errores por repasar' })).toBeInTheDocument();
   const row = screen.getByRole('heading', { name: 'Tema a' }).closest('li') as HTMLElement;
@@ -332,10 +336,12 @@ it('primero la idea; durante el ejercicio se vuelve a mirar sin perder lo escrit
   expect(screen.getByRole('link', { name: 'Salir' })).toHaveAttribute('href', '/mi-ruta');
 });
 
-it('sin explicación, o al repasar errores, empieza directo en el primer ejercicio', async () => {
+it('al repasar errores dice cuántos son, y no hay idea que mirar', async () => {
   routes = { 'GET /sessions/p': data(session({ topic: null, level: null })) };
   render(<Session id="p" />);
-  expect(await screen.findByRole('textbox')).toBeInTheDocument();
+  expect(await screen.findByText(/Hoy: 1 error por repasar, unos 2 minutos/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Empezar: 1 ejercicio' }));
+  expect(screen.getByRole('textbox')).toBeInTheDocument();
   expect(screen.queryByText('Ver la idea')).not.toBeInTheDocument();
 });
 
@@ -363,4 +369,103 @@ it('se completa solo con teclado', async () => {
   expect(screen.getByRole('button', { name: 'Ver resultado' })).toHaveFocus();
   await userEvent.keyboard('{Enter}');
   expect(screen.getByText('1 de 1 correctas')).toBeInTheDocument();
+});
+
+const many = (n: number, over: Partial<PracticeSession> = {}) => {
+  const [first] = session().questions;
+  if (!first) throw new Error('Falta la pregunta');
+  return session({
+    questions: Array.from({ length: n }, (_, i) => ({ ...first, id: `q${String(i)}` })),
+    ...over,
+  });
+};
+/** Responde las que se pidan, todas con lo mismo. */
+async function answerAll(n: number) {
+  await userEvent.click(await screen.findByRole('button', { name: /^Empezar: / }));
+  for (let i = 0; i < n; i += 1) {
+    await userEvent.type(await screen.findByRole('textbox'), 'Lima{Enter}');
+    await screen.findByText('Se fundó en 1535.');
+    if (i < n - 1) await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+  }
+}
+const always = (counted: 'CLEAN' | 'WRONG', n: number) =>
+  Object.fromEntries(
+    Array.from({ length: n }, (_, i) => [
+      `POST /sessions/p/questions/q${String(i)}`,
+      data({
+        result: closed(counted === 'CLEAN' ? 'CORRECT' : 'WRONG'),
+        finished: false,
+        counted,
+        state: 'STARTED',
+      }),
+    ]),
+  );
+
+it('dos errores seguidos en el tema ofrecen algo más directo, sin decir que baja', async () => {
+  routes = {
+    'GET /sessions/p': data(many(4)),
+    ...always('WRONG', 2),
+    'POST /sessions': data(session({ id: 'otra' })),
+  };
+  render(<Session id="p" />);
+  await answerAll(1);
+  expect(screen.queryByRole('button', { name: 'Practicar algo más directo' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+  await userEvent.type(await screen.findByRole('textbox'), 'Lima{Enter}');
+  await userEvent.click(await screen.findByRole('button', { name: 'Practicar algo más directo' }));
+  expect(document.body).not.toHaveTextContent(/baj(a|as|aste|ar)\b/i);
+  expect(sent('POST /sessions')).toEqual([{ topic_id: 'a', level: 1 }]);
+});
+
+it('tres aciertos sin ayuda ofrecen subir; con dos, todavía no', async () => {
+  routes = { 'GET /sessions/p': data(many(4)), ...always('CLEAN', 3) };
+  render(<Session id="p" />);
+  await answerAll(3);
+  expect(screen.getByRole('button', { name: 'Subir al nivel 4' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /^Pregunta 2/ }));
+  expect(screen.queryByRole('button', { name: 'Subir al nivel 4' })).toBeNull();
+});
+
+it('un repaso dice de qué tema es, y al final lo que domina y lo que vuelve', async () => {
+  const [question] = session().questions;
+  if (!question) throw new Error('Falta la pregunta');
+  const other = { ...question, topic: { id: 'b', title: 'Ríos', level: 1 as const } };
+  routes = {
+    'GET /sessions/p': data(
+      session({
+        finished: true,
+        questions: [other],
+        summary: {
+          mastered: [{ topic: 'Capitales', level: 2 }],
+          review: [{ topic: 'Ríos', on: '2099-03-05' }],
+        },
+      }),
+    ),
+  };
+  render(<Session id="p" />);
+  expect(await screen.findByText('Capitales, nivel 2')).toBeInTheDocument();
+  expect(screen.getByText(/Ríos: .*5 de marzo de 2099/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Terminar' })).toHaveAttribute('href', '/mi-ruta');
+  await userEvent.click(screen.getByRole('button', { name: 'Revisar mis respuestas' }));
+  expect(screen.getByText('Repaso: Ríos')).toBeInTheDocument();
+});
+
+it('a los niños se les habla corto, con voz y estrellas, sin puntaje', async () => {
+  document.documentElement.dataset.level = 'PRIMARY';
+  window.speechSynthesis = { cancel: vi.fn(), speak: vi.fn() } as unknown as SpeechSynthesis;
+  routes = {
+    'GET /sessions/p': data(session({ finished: true })),
+  };
+  render(<Session id="p" />);
+  expect(await screen.findByRole('img', { name: '1 estrella' })).toBeInTheDocument();
+  expect(screen.queryByText(/correctas/)).toBeNull();
+  delete document.documentElement.dataset.level;
+});
+
+it('cada público tiene al menos doce frases de cada caso, y en una sesión no se repiten', () => {
+  for (const tone of Object.values(tones))
+    for (const phrases of [tone.right, tone.wrong]) {
+      const said = Array.from({ length: 12 }, (_, i) => phraseFor(phrases, 'sesion', i, 'Ríos'));
+      expect(new Set(said).size).toBe(12);
+    }
 });

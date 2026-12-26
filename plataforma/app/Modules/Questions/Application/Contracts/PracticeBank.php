@@ -31,18 +31,21 @@ interface PracticeBank
 
     /**
      * Sigue la práctica que dejó a medias en ese nivel o empieza otra: primero las pendientes, después las que
-     * nunca vio y al final las que respondió hace más tiempo.
+     * nunca vio y al final las que respondió hace más tiempo. Entre ellas van repasos de otros temas, hasta un tercio
+     * redondeado hacia arriba: los que ya tocan y, si no alcanzan, de lo que ya practicó.
      *
      * @param  list<string>  $courseIds
      * @param  list<string>  $pending
+     * @param  list<string>  $due  preguntas que toca repasar hoy
+     * @param  array<string, list<int>>  $known  los niveles que ya practicó de cada tema
      * @return string la práctica
      */
-    public function start(string $studentId, string $topicId, int $level, array $courseIds, array $pending): string;
+    public function start(string $studentId, string $topicId, int $level, array $courseIds, array $pending, array $due, array $known, int $size): string;
 
     /** @param list<string> $questionIds */
-    public function startDrill(string $studentId, array $questionIds): string;
+    public function startDrill(string $studentId, array $questionIds, int $size): string;
 
-    /** @return array{id: string, topic_id: string|null, level: int|null, finished: bool, questions: list<array<string, mixed>>} */
+    /** @return array{id: string, topic_id: string|null, level: int|null, finished: bool, questions: list<array<string, mixed>>, about: list<array{question_id: string, topic_id: string, topic: string, level: int}>} «about»: de qué es cada pregunta, en el mismo orden */
     public function open(string $studentId, string $practiceId): array;
 
     /**

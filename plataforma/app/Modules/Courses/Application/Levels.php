@@ -67,6 +67,11 @@ final readonly class Levels implements ChildClassrooms
         });
     }
 
+    public function isKeptFromPrices(string $studentId): bool
+    {
+        return $this->context->elevate(fn (): bool => DB::table('tenant_settings')->value('level') === Level::Primary->value) || $this->isChild($studentId);
+    }
+
     public function roomsOf(string $studentId): array
     {
         // El niño no puede leer las secciones: solo se le dice cómo se llama la suya

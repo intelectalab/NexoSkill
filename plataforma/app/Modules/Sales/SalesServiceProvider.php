@@ -20,6 +20,7 @@ use App\Modules\Sales\Domain\OnlineGateway;
 use App\Modules\Sales\Http\CatalogController;
 use App\Modules\Sales\Http\CompanyController;
 use App\Modules\Sales\Http\LeadController;
+use App\Modules\Sales\Http\LevelController;
 use App\Modules\Sales\Http\OnlineController;
 use App\Modules\Sales\Http\PlanController;
 use App\Modules\Sales\Http\SalesController;
@@ -70,6 +71,9 @@ final class SalesServiceProvider extends ServiceProvider
 
             Route::middleware('person:STUDENT')->group(function (): void {
                 Route::get('catalog', [CatalogController::class, 'index']);
+                Route::get('catalog/level', [LevelController::class, 'show']);
+                Route::post('catalog/level', [LevelController::class, 'start'])->middleware('throttle:purchases');
+                Route::post('catalog/level/{test}/questions/{question}', [LevelController::class, 'answer'])->whereUuid(['test', 'question']);
                 Route::post('catalog/quote', [CatalogController::class, 'quote'])->middleware('throttle:purchases');
                 Route::post('catalog/bundles/{bundle}', [CatalogController::class, 'buyBundle'])->whereUuid('bundle')->middleware('throttle:purchases');
                 Route::post('catalog/plans/{plan}', [CatalogController::class, 'subscribe'])->whereUuid('plan')->middleware('throttle:purchases');

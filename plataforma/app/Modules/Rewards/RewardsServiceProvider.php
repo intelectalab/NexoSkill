@@ -6,6 +6,7 @@ namespace App\Modules\Rewards;
 
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Courses\Domain\Events\WorkFinished;
+use App\Modules\Practice\Domain\Events\ErrorCorrected;
 use App\Modules\Practice\Domain\Events\LevelMastered;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Rewards\Application\WhenSomeoneAdvances;
@@ -20,12 +21,13 @@ final class RewardsServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        foreach ([WorkFinished::class, GradeChanged::class, AnswersGraded::class, LevelMastered::class] as $event) {
+        foreach ([WorkFinished::class, GradeChanged::class, AnswersGraded::class, LevelMastered::class, ErrorCorrected::class] as $event) {
             Event::listen($event, [WhenSomeoneAdvances::class, 'handle']);
         }
 
         Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT'])->group(function (): void {
             Route::get('rewards', [RewardController::class, 'show']);
+            Route::get('rewards/ranking', [RewardController::class, 'ranking']);
             Route::post('challenges/{challenge}/attempts', [RewardController::class, 'start'])->whereUuid('challenge');
             Route::prefix('challenge-attempts/{attempt}')->whereUuid(['attempt', 'question'])->group(function (): void {
                 Route::get('/', [RewardController::class, 'attempt']);

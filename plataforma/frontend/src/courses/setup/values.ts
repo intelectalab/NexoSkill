@@ -1,4 +1,10 @@
-import type { CourseMode, Difficulty, Draft, SetupInput } from '../api';
+import type { CourseMode, Difficulty, Draft, OpensWith, SetupInput } from '../api';
+
+/** Cómo se abre un módulo; vacío, para todos. */
+export interface Gate {
+  with: OpensWith | '';
+  percent: string;
+}
 
 /** Lo que se está escribiendo. Los números van como texto hasta que se guardan. */
 export interface Values {
@@ -17,6 +23,8 @@ export interface Values {
   modules: string;
   sequential: boolean;
   openings: Record<string, string | null>;
+  gates: Record<string, Gate>;
+  has_ranking: boolean;
   starts_on: string;
   ends_on: string;
   enroll_from: string;
@@ -27,6 +35,9 @@ export interface Values {
   seats: string;
   enroll_key: string;
 }
+
+/** Con cuánto se aprueba un módulo si no se dice otra cosa. */
+export const PASS = 60;
 
 export const valuesOf = (c: Draft): Values => ({
   title: c.title,
@@ -46,6 +57,13 @@ export const valuesOf = (c: Draft): Values => ({
   openings: Object.fromEntries(
     c.sections.filter((s) => s.opens_at).map((s) => [s.id, s.opens_at ?? null]),
   ),
+  gates: Object.fromEntries(
+    c.sections.map((s) => [
+      s.id,
+      { with: s.opens_with ?? '', percent: String(s.pass_percent ?? PASS) },
+    ]),
+  ),
+  has_ranking: c.has_ranking ?? false,
   starts_on: c.starts_on ?? '',
   ends_on: c.ends_on ?? '',
   enroll_from: c.enroll_from ?? '',
@@ -66,11 +84,21 @@ export const toInput = (change: Partial<Values>): SetupInput =>
       name,
       name === 'title'
         ? value
-        : value === ''
-          ? null
-          : numbers.includes(name)
-            ? Number(value)
-            : value,
+        : name === 'gates'
+          ? Object.fromEntries(
+              Object.entries(value as Values['gates']).map(([id, gate]) => [
+                id,
+                {
+                  with: gate.with || null,
+                  percent: gate.percent === '' ? PASS : Number(gate.percent),
+                },
+              ]),
+            )
+          : value === ''
+            ? null
+            : numbers.includes(name)
+              ? Number(value)
+              : value,
     ]),
   );
 

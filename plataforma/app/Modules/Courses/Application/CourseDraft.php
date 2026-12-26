@@ -54,7 +54,7 @@ final readonly class CourseDraft
         $course = DB::table('courses')->leftJoin('course_versions as v', 'v.id', '=', 'courses.published_version_id')
             ->where('courses.id', $courseId)
             ->sole(['courses.*', 'v.number', 'v.published_at']);
-        $sections = DB::table('course_sections')->where('course_id', $courseId)->orderBy('position')->orderBy('id')->get(['id', 'title', 'is_hidden', 'opens_at']);
+        $sections = DB::table('course_sections')->where('course_id', $courseId)->orderBy('position')->orderBy('id')->get(['id', 'title', 'is_hidden', 'opens_at', 'opens_with', 'pass_percent']);
         $items = $this->items($courseId);
 
         return [
@@ -65,7 +65,7 @@ final readonly class CourseDraft
             'level' => $course->level,
             'drawing' => $course->drawing,
             'world' => $course->world,
-            'category' => $course->category, 'difficulty' => $course->difficulty, 'goals' => $course->goals, 'mode' => $course->mode, 'has_practice' => $course->has_practice, 'has_mocks' => $course->has_mocks, 'hours' => $course->hours,
+            'category' => $course->category, 'difficulty' => $course->difficulty, 'goals' => $course->goals, 'mode' => $course->mode, 'has_practice' => $course->has_practice, 'has_ranking' => $course->has_ranking, 'has_mocks' => $course->has_mocks, 'hours' => $course->hours,
             'starts_on' => $course->starts_on, 'ends_on' => $course->ends_on, 'enroll_from' => $course->enroll_from, 'enroll_until' => $course->enroll_until,
             'access_days' => $course->access_days, 'after_end' => $course->after_end, 'after_days' => $course->after_days, 'seats' => $course->seats, 'enroll_key' => $course->enroll_key,
             'publish_at' => $course->publish_at, 'publish_problem' => $course->publish_problem, 'archived' => $course->status === 'ARCHIVED',
@@ -75,7 +75,7 @@ final readonly class CourseDraft
             'has_changes' => $course->published_at === null || $course->draft_changed_at > $course->published_at,
             'offers_scorm' => $this->scorm->offered(),
             'sections' => $sections->map(fn (object $s): array => [
-                'id' => $s->id, 'title' => $s->title, 'hidden' => $s->is_hidden, 'opens_at' => $s->opens_at, 'items' => array_values(array_filter($items, fn (array $i): bool => $i['section_id'] === $s->id)),
+                'id' => $s->id, 'title' => $s->title, 'hidden' => $s->is_hidden, 'opens_at' => $s->opens_at, 'opens_with' => $s->opens_with, 'pass_percent' => $s->pass_percent, 'items' => array_values(array_filter($items, fn (array $i): bool => $i['section_id'] === $s->id)),
             ])->all(),
         ];
     }
@@ -170,6 +170,12 @@ final readonly class CourseDraft
     {
         DB::table('course_sections')->where('id', $sectionId)->update(['title' => $title]);
         $this->touch($this->courseOfSection($sectionId));
+    }
+
+    /** Lo mismo que otra sección en cómo se abre y con cuánto se aprueba. */
+    public function openAs(string $sectionId, ?string $with, int $percent): void
+    {
+        DB::table('course_sections')->where('id', $sectionId)->update(['opens_with' => $with, 'pass_percent' => $percent]);
     }
 
     /** Oculta, no llega a los alumnos nada de lo que lleva. */

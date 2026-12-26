@@ -4,11 +4,17 @@ const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1
 const shown = (percent: number) => `${String(Math.floor(percent))}\u00a0%`;
 
 export const texts = {
+  ranking: {
+    title: (days: number) => `Tu lugar en el curso, últimos ${String(days)} días`,
+    empty: 'Aparece cuando tú y al menos cuatro personas más sumen puntos.',
+    place: (n: number) => `${String(n)}.º`,
+    me: 'Tú',
+  },
   title: 'Retos e insignias',
   tabs: { challenges: 'Retos', badges: 'Insignias' },
   points: (n: number) => plural(n, 'punto', 'puntos'),
   about:
-    'Sumas 10 puntos por cada nivel que dominas y el premio de cada reto. Muestran tu avance: no se compran ni se canjean.',
+    'Sumas 10 puntos por cada nivel que dominas, 5 por cada error que corriges y el premio de cada reto. Muestran tu avance: no se compran ni se canjean.',
   level: (n: number) => `Nivel ${String(n)}`,
   facts: (questions: number, goal: number, minutes: number | null) =>
     [

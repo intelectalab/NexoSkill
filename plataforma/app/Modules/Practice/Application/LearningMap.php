@@ -26,7 +26,7 @@ final readonly class LearningMap
     /**
      * De todos sus cursos o, con uno, los temas de ese curso y después los del banco general.
      *
-     * @return array{topics: list<Topic>, current: string|null, errors: int, today: int, streak: int}
+     * @return array{topics: list<Topic>, current: string|null, errors: int, today: int, streak: array{weeks: int, days: int}}
      */
     public function show(string $studentId, ?string $courseId = null): array
     {
@@ -80,16 +80,22 @@ final readonly class LearningMap
         DB::table('student_path_items')->where('user_id', $studentId)->where('skill_id', $topicId)->delete();
     }
 
-    /** @return array{today: int, streak: int} */
+    /** @return array{today: int, streak: array{weeks: int, days: int}} */
     private function days(string $studentId): array
     {
-        $today = now(self::timezone())->toDateString();
+        $today = self::today();
         $days = DB::table('daily_activity')->where('user_id', $studentId)->orderByDesc('activity_date')->limit(400)->get(['activity_date', 'questions_answered']);
 
         return [
             'today' => (int) ($days->first(fn (stdClass $d): bool => $d->activity_date === $today)->questions_answered ?? 0),
             'streak' => Streak::count(array_values($days->pluck('activity_date')->all()), $today),
         ];
+    }
+
+    /** El día de hoy en la institución. */
+    public static function today(): string
+    {
+        return now(self::timezone())->toDateString();
     }
 
     public static function timezone(): string

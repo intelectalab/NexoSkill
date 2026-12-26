@@ -30,7 +30,7 @@ final readonly class CatalogController
 
     public function __construct(private Offers $offers, private Orders $orders, private Features $features, private CourseDirectory $courses, private CurrentPerson $person, private OnlinePayments $online, private CourseSeats $seats, ChildClassrooms $classrooms, private Plans $plans, private Subscriptions $subscriptions, private TenantContext $context)
     {
-        abort_if($classrooms->isChild($person->id()), 404);
+        abort_if($classrooms->isKeptFromPrices($person->id()), 404);
     }
 
     public function index(): JsonResponse

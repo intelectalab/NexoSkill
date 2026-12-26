@@ -15,8 +15,6 @@ use stdClass;
 
 final readonly class RunPractice implements PracticeBank
 {
-    private const int SIZE = 5;
-
     private const int HISTORY = 20;
 
     public function __construct(private TenantContext $context, private PracticeQuestions $bank, private Attempts $attempts) {}
@@ -54,29 +52,36 @@ final readonly class RunPractice implements PracticeBank
             ->mapWithKeys(fn (stdClass $q): array => [$q->id => ['id' => $q->id, 'topic_id' => $q->skill_id, 'topic' => $q->title, 'level' => $q->complexity_level, 'stem' => $q->stem]])->all());
     }
 
-    public function start(string $studentId, string $topicId, int $level, array $courseIds, array $pending): string
+    public function start(string $studentId, string $topicId, int $level, array $courseIds, array $pending, array $due, array $known, int $size): string
     {
-        return $this->asServer(function () use ($studentId, $topicId, $level, $courseIds, $pending): string {
+        return $this->asServer(function () use ($studentId, $topicId, $level, $courseIds, $pending, $due, $known, $size): string {
             $scope = ['mode' => 'PRACTICE', 'skill_id' => $topicId, 'level' => $level];
             if (($open = $this->unfinished($studentId, $scope)) !== null) {
                 return $open;
             }
             $last = DB::table('submission_items as i')->join('question_versions as v', 'v.id', '=', 'i.question_version_id')
                 ->where('i.user_id', $studentId)->whereNotNull('i.answered_at')->groupBy('v.question_id')->selectRaw('v.question_id, max(i.answered_at) as at');
-            $chosen = $this->bank->query($courseIds)->where('q.skill_id', $topicId)->where('q.complexity_level', $level)->leftJoinSub($last, 'l', 'l.question_id', '=', 'q.id')
-                ->get(['q.id', 'v.id as version_id', 'v.max_points', 'l.at'])
-                ->shuffle()->sortBy(fn (stdClass $q): array => [in_array($q->id, $pending, true) ? 0 : 1, $q->at ?? ''])->take(self::SIZE);
+            $from = fn (): Builder => $this->bank->query($courseIds)->leftJoinSub($last, 'l', 'l.question_id', '=', 'q.id')->select(['q.id', 'v.id as version_id', 'v.max_points', 'l.at']);
+            unset($known[$topicId]);
+            $before = $due === [] && $known === [] ? collect() : $from()->where('q.skill_id', '<>', $topicId)->where(function (Builder $q) use ($due, $known): void {
+                $q->whereIn('q.id', $due);
+                foreach ($known as $topic => $levels) {
+                    $q->orWhere(fn (Builder $w) => $w->where('q.skill_id', $topic)->whereIn('q.complexity_level', $levels));
+                }
+            })->get()->shuffle()->sortBy(fn (stdClass $q): array => [in_array($q->id, $due, true) ? 0 : 1, $q->at ?? ''])->take((int) ceil($size / 3))->values();
+            $now = $from()->where('q.skill_id', $topicId)->where('q.complexity_level', $level)->get()
+                ->shuffle()->sortBy(fn (stdClass $q): array => [in_array($q->id, $due, true) ? 0 : (in_array($q->id, $pending, true) ? 1 : 2), $q->at ?? ''])->take($size - $before->count())->values();
 
-            return $this->create($studentId, $scope, $chosen);
+            return $this->create($studentId, $scope, $now->isEmpty() ? $now : self::mixed($now, $before));
         });
     }
 
-    public function startDrill(string $studentId, array $questionIds): string
+    public function startDrill(string $studentId, array $questionIds, int $size): string
     {
-        return $this->asServer(function () use ($studentId, $questionIds): string {
+        return $this->asServer(function () use ($studentId, $questionIds, $size): string {
             $scope = ['mode' => 'ERROR_DRILL'];
             $rows = DB::table('questions as q')->join('question_versions as v', 'v.id', '=', 'q.current_version_id')->whereIn('q.id', $questionIds)
-                ->get(['q.id', 'v.id as version_id', 'v.max_points'])->sortBy(fn (stdClass $q): int|false => array_search($q->id, $questionIds, true))->take(self::SIZE);
+                ->get(['q.id', 'v.id as version_id', 'v.max_points'])->sortBy(fn (stdClass $q): int|false => array_search($q->id, $questionIds, true))->take($size);
 
             return $this->unfinished($studentId, $scope) ?? $this->create($studentId, $scope, $rows);
         });
@@ -87,8 +92,12 @@ final readonly class RunPractice implements PracticeBank
         return $this->asServer(function () use ($studentId, $practiceId): array {
             $practice = $this->mine($studentId, $practiceId)->first(['id', 'skill_id', 'level', 'status']) ?? abort(404);
 
+            $items = $this->attempts->items($practiceId);
+            $about = DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->whereIn('q.id', $items->pluck('question_id'))->get(['q.id', 'q.skill_id', 't.title', 'q.complexity_level'])->keyBy('id');
+
             return ['id' => $practice->id, 'topic_id' => $practice->skill_id, 'level' => $practice->level, 'finished' => $practice->status !== 'IN_PROGRESS',
-                'questions' => $this->attempts->questions($this->attempts->items($practiceId), $studentId)];
+                'questions' => $this->attempts->questions($items, $studentId),
+                'about' => array_values($items->map(fn (stdClass $i): array => ['question_id' => $i->question_id, 'topic_id' => $about[$i->question_id]->skill_id, 'topic' => $about[$i->question_id]->title, 'level' => $about[$i->question_id]->complexity_level])->all())];
         });
     }
 
@@ -123,6 +132,23 @@ final readonly class RunPractice implements PracticeBank
             ->orderByDesc('p.started_at')->orderByDesc('p.id')->limit(self::HISTORY)
             ->selectRaw('p.id, p.skill_id, t.title, p.level, p.status, coalesce(p.finished_at, p.started_at) as at, count(*) as total, count(*) filter (where i.is_correct) as hits')->get()
             ->map(fn (stdClass $p): array => ['id' => $p->id, 'topic_id' => $p->skill_id, 'topic' => $p->title, 'level' => $p->level, 'finished' => $p->status !== 'IN_PROGRESS', 'at' => $p->at, 'right' => (int) $p->hits, 'total' => (int) $p->total])->all()));
+    }
+
+    /**
+     * Un repaso después de cada dos del tema de hoy: se empieza y se sigue por lo que vino a practicar.
+     *
+     * @param  Collection<int, stdClass>  $now
+     * @param  Collection<int, stdClass>  $before
+     * @return Collection<int, stdClass>
+     */
+    private static function mixed(Collection $now, Collection $before): Collection
+    {
+        $all = [];
+        foreach ($now->chunk(2)->values() as $n => $pair) {
+            array_push($all, ...$pair, ...$before->slice($n, 1));
+        }
+
+        return collect([...$all, ...$before->slice((int) ceil($now->count() / 2))]);
     }
 
     /**

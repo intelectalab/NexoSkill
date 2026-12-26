@@ -45,9 +45,6 @@ export function byPlace(topics: Topic[]): Place[] {
   return places;
 }
 
-/** Para buscar sin tildes ni mayúsculas. */
-export const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-
 /** Con pocos temas se ve todo; con muchos, cada unidad se abre al tocarla. */
 export const FEW = 12;
 

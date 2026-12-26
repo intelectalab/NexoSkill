@@ -21,6 +21,9 @@ interface ChildClassrooms
     /** ¿Todo lo que tiene ese alumno es de kinder? */
     public function isChild(string $studentId): bool;
 
+    /** No ve precios ni compra: es de kinder, o su institución es de primaria. Compra la familia. */
+    public function isKeptFromPrices(string $studentId): bool;
+
     /** @return array<string, string> sus secciones, por identificador */
     public function roomsOf(string $studentId): array;
 

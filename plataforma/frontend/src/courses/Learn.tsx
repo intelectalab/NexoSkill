@@ -38,8 +38,10 @@ import { CourseCard } from './CourseCard';
 import { cardGrid } from './facts';
 import { PathsLink } from './MyPaths';
 import { PracticeItem } from './PracticeItem';
-import { columns, CourseIndex, ItemLine, SectionBox } from './sections';
+import { columns, CourseIndex, SectionBox } from './sections';
 import { StepNav, StepsBar } from './StepNav';
+import { openItem, SectionItems } from './SectionItems';
+import { SelfModules } from './SelfModules';
 import { countOf, placeOf, resumeAt, started } from './steps';
 import { useCourseTab } from './tabs';
 import { texts } from './texts';
@@ -261,14 +263,19 @@ export function LearnerContent({
   const say = useSay();
   const { id } = course;
   const resume = resumeAt(course);
+  const sells = useFeature('sales');
+  // A su ritmo, las cajas de los módulos ya son el índice
+  const self = course.mode === 'SELF';
   return (
-    <div className={columns}>
-      <CourseIndex
-        sections={course.sections.map((s) => ({
-          ...s,
-          items: s.items.filter((i) => i.type !== 'LABEL'),
-        }))}
-      />
+    <div className={self ? 'grid' : columns}>
+      {!self && (
+        <CourseIndex
+          sections={course.sections.map((s) => ({
+            ...s,
+            items: s.items.filter((i) => i.type !== 'LABEL'),
+          }))}
+        />
+      )}
       <div className="grid content-start gap-4">
         {course.summary && (
           <div className="text-lg">
@@ -279,12 +286,14 @@ export function LearnerContent({
         {course.on_hold && (
           <div className="bg-warn-soft text-warn grid justify-items-start gap-1 rounded-2xl p-5">
             <p>{say(t.onHold)}</p>
-            <Link
-              to="/catalogo/compras"
-              className="inline-flex min-h-11 items-center font-semibold"
-            >
-              {t.pay}
-            </Link>
+            {sells && (
+              <Link
+                to="/catalogo/compras"
+                className="inline-flex min-h-11 items-center font-semibold"
+              >
+                {t.pay}
+              </Link>
+            )}
           </div>
         )}
         {course.on_trial && (
@@ -298,16 +307,17 @@ export function LearnerContent({
             </Link>
           </div>
         )}
-        {resume && (
+        {resume && !self && (
           <Button
             className="max-w-full justify-self-start py-2 text-left break-words"
-            onClick={() => (onLook ? onLook(resume.id) : navigate(`/cursos/${id}/${resume.id}`))}
+            onClick={() => openItem(id, resume.id, onLook)}
           >
             {started(course) ? t.resume(resume.title) : t.start}
           </Button>
         )}
         {!course.on_trial && !onLook && <MyAttendance courseId={id} />}
-        {course.sections.map((section) => {
+        {self && <SelfModules course={course} onLook={onLook} />}
+        {(self ? [] : course.sections).map((section) => {
           const { done, total } = countOf(section);
           const { module = null, items } = section;
           // Pagado, pero el curso aún no empieza: lo dice cada elemento, no «Abierto»
@@ -333,7 +343,7 @@ export function LearnerContent({
                 )
               }
             >
-              {at?.reason === 'MODULE' && !at.company && (
+              {sells && at?.reason === 'MODULE' && !at.company && (
                 <Link
                   to="/catalogo/compras"
                   aria-label={`${t.payModule}: ${section.title}`}
@@ -342,48 +352,13 @@ export function LearnerContent({
                   {t.payModule}
                 </Link>
               )}
-              <ul className="divide-line divide-y">
-                {section.items.map((item) =>
-                  item.type === 'LABEL' ? (
-                    item.text !== null && (
-                      <li key={item.id} id={`elemento-${item.id}`} className="grid gap-2 py-4">
-                        {item.new && (
-                          <span className="bg-accent text-on-accent justify-self-start rounded-full px-2 text-[13px] font-bold">
-                            {t.isNew}
-                          </span>
-                        )}
-                        <RichText text={item.text} />
-                      </li>
-                    )
-                  ) : (
-                    <li key={item.id} aria-current={item.id === resume?.id ? 'step' : undefined}>
-                      <ItemLine
-                        id={item.id}
-                        type={item.type}
-                        title={item.title}
-                        to={item.lock || onLook ? null : `/cursos/${id}/${item.id}`}
-                        // Lo cerrado también se puede mirar: es su propio curso
-                        onOpen={onLook ? () => onLook(item.id) : null}
-                        done={item.done}
-                        locked={item.lock !== null}
-                        isNew={item.new ?? false}
-                        notes={
-                          // Lo que cierra el módulo entero ya está dicho arriba, una sola vez
-                          item.lock && !waits ? (
-                            t.locked(item.lock)
-                          ) : (
-                            <>
-                              {texts.types[item.type][0]}
-                              {!item.required && ` · ${texts.editor.optional.toLowerCase()}`}
-                              {item.done && <span className="sr-only">, {t.done}</span>}
-                            </>
-                          )
-                        }
-                      />
-                    </li>
-                  ),
-                )}
-              </ul>
+              <SectionItems
+                courseId={id}
+                section={section}
+                current={resume?.id}
+                quiet={waits}
+                onLook={onLook}
+              />
             </SectionBox>
           );
         })}

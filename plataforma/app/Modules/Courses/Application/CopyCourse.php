@@ -60,6 +60,7 @@ final readonly class CopyCourse
         foreach ($this->draft->read($from)['sections'] as $section) {
             $sectionId = $this->draft->addSection($to, $section['title']);
             $section['hidden'] && $this->draft->hideSection($sectionId, true);
+            $this->draft->openAs($sectionId, $section['opens_with'], $section['pass_percent']);
             $opens = $moment($section['opens_at']);
             $opens === null || DB::table('course_sections')->where('id', $sectionId)->update(['opens_at' => $opens]);
 

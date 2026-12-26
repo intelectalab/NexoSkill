@@ -75,7 +75,7 @@ final readonly class PublishCourse
                     $items[] = [...self::itemForStudents($item, $shared[$item['id']] ?? []), 'since' => $since === null ? null : ($since[$item['id']] ?? now()->toIso8601String())];
                 }
 
-                return ['id' => $section['id'], 'title' => $section['title'], 'items' => $items];
+                return ['id' => $section['id'], 'title' => $section['title'], 'opens_with' => $kinder ? null : $section['opens_with'], 'pass_percent' => $section['pass_percent'], 'items' => $items];
             }, $draft['sections']);
 
             // Quien paga todo tiene que poder entrar a todo

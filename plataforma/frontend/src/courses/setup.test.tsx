@@ -303,3 +303,33 @@ it('el recorte nunca se sale de la foto y siempre es de 16 por 9', () => {
   expect(fitsWide(1.78)).toBe(true);
   expect(fitsWide(1.5)).toBe(false);
 });
+
+it('cada módulo se abre a su manera, y el porcentaje se pide donde sirve', async () => {
+  saved = {
+    ...saved,
+    sections: ['Uno', 'Dos', 'Tres'].map((title, i) => ({ id: `s${String(i)}`, title, items: [] })),
+  };
+  render(<NewCourse id="c1" />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Cómo se estudia' }));
+  await userEvent.selectOptions(screen.getByLabelText('Los módulos se abren'), 'each');
+  // Al elegirlo, uno detrás de otro; el primero no espera a nadie
+  expect(screen.queryByLabelText('«Uno» se abre')).toBeNull();
+  expect(screen.getByLabelText('«Dos» se abre')).toHaveValue('PREVIOUS');
+  expect(screen.queryByRole('option', { name: /^De pago/ })).toBeNull();
+  await userEvent.selectOptions(screen.getByLabelText('«Tres» se abre'), '');
+  expect(screen.queryByLabelText('«Dos» se aprueba con (%)')).toBeNull();
+  const percent = screen.getByLabelText('«Uno» se aprueba con (%)');
+  await userEvent.clear(percent);
+  await userEvent.type(percent, '75');
+  await waitFor(
+    () =>
+      expect(sent('PUT /courses/c1').at(-1)).toMatchObject({
+        gates: {
+          s0: { with: null, percent: 75 },
+          s1: { with: 'PREVIOUS', percent: 60 },
+          s2: { with: null, percent: 60 },
+        },
+      }),
+    { timeout: 2000 },
+  );
+});

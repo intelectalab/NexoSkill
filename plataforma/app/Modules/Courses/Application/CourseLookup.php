@@ -119,6 +119,14 @@ final readonly class CourseLookup implements CourseDirectory
             || DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->whereRaw('v.snapshot::text like ?', [$like])->exists();
     }
 
+    public function hasRanking(string $courseId): bool
+    {
+        $level = DB::table('courses')->where('id', $courseId)->where('has_ranking', true)->where('has_practice', true)
+            ->selectRaw("coalesce(level, (select level from tenant_settings limit 1), 'SCHOOL') as level")->value('level');
+
+        return $level !== null && ! in_array($level, ['KINDER', 'PRIMARY'], true);
+    }
+
     public function touch(string $courseId): void
     {
         // La hora de la base, con microsegundos: se compara con la de la publicación

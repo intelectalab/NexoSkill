@@ -143,7 +143,10 @@ export const texts = {
     now: 'Ahora',
     until: (time: string) => `hasta ${time}`,
     week: 'Ver la semana',
-    streak: (n: number) => `Llevas ${String(n)} días seguidos practicando`,
+    streak: (weeks: number) =>
+      weeks === 1
+        ? 'Llevas 1 semana practicando seguido'
+        : `Llevas ${String(weeks)} semanas seguidas practicando`,
     practice: { young: 'Reto del día', adult: 'Autorrepaso' },
     level: (n: number, unit: string) => `Nivel ${String(n)} · ${unit}`,
     other: 'Elegir otro tema',

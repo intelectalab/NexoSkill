@@ -49,6 +49,8 @@ final readonly class CarryCourse implements CourseParcels
         foreach ($parcel['sections'] as $section) {
             $sectionId = $this->draft->addSection($id, $section['title']);
             $section['hidden'] && $this->draft->hideSection($sectionId, true);
+            // Lo que se empaquetó antes no lo trae
+            $this->draft->openAs($sectionId, $section['opens_with'] ?? null, $section['pass_percent'] ?? 60);
             foreach ($section['items'] as $item) {
                 if ($item['type'] === 'SCORM') {
                     $left[] = "«{$item['title']}»: un paquete SCORM se vuelve a subir en cada institución.";

@@ -72,9 +72,22 @@ export const texts = {
     how: {
       start: 'Todos desde el inicio',
       order: 'En orden: cada actividad se abre al terminar la anterior',
+      each: 'Cada uno a su manera: abierto, o al aprobar el anterior',
       date: 'En una fecha',
       pay: 'Con cada pago',
     },
+    ranking:
+      'Mostrar una tabla de posiciones en «Practicar»: cada persona se ve entre las que la rodean, nunca quién va al final',
+    gate: (name: string) => `«${name}» se abre`,
+    first: 'desde el inicio',
+    gates: {
+      '': 'Abierto para todos',
+      PREVIOUS: 'Al aprobar el anterior',
+      EARNED: 'De pago, o gratis si aprueba el anterior',
+    },
+    pass: (name: string) => `«${name}» se aprueba con (%)`,
+    passHint:
+      'Se aprueba al terminar lo obligatorio y llegar a esa nota. Lo que se deja abierto nunca espera.',
     payHint: 'Qué pago abre cada módulo se elige en «Venta y pagos».',
     opensAt: (name: string) => `«${name}» se abre`,
     opensHint: 'El que queda sin fecha se abre desde el inicio.',

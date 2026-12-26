@@ -74,7 +74,7 @@ it('Mi ruta y Practicar salen de la misma consulta: cambia el nivel y cambia tod
     ($this->send)($p['id'], $p['questions'][0], 'Lima')->assertJsonPath('data.counted', 'CLEAN')->assertJsonPath('data.state', 'STARTED');
     ($this->send)($p['id'], $p['questions'][1], 'Lima')->assertJsonPath('data.finished', true)->assertJsonPath('data.state', 'MASTERED');
     $map = ($this->map)();
-    expect($map['topics'][0])->toMatchArray(['state' => 'STARTED', 'mastered' => 1, 'next' => 1])->and($map)->toMatchArray(['today' => 2, 'streak' => 1, 'errors' => 0]);
+    expect($map['topics'][0])->toMatchArray(['state' => 'STARTED', 'mastered' => 1, 'next' => 1])->and($map)->toMatchArray(['today' => 2, 'streak' => ['weeks' => 0, 'days' => 1], 'errors' => 0]);
 
     ($this->begin)(3)->assertConflict()->assertJsonPath('code', 'NOTHING_TO_PRACTICE');
 });
@@ -203,10 +203,10 @@ it('repetir la petición no cuenta dos veces', function (): void {
 });
 
 it('la siguiente práctica trae primero los errores y después lo que nunca vio', function (): void {
-    $all = array_map(fn (): string => ($this->make)(), range(1, 7));
+    $all = array_map(fn (): string => ($this->make)(), range(1, 9));
     ($this->as)('ana');
     $p = ($this->begin)()->json('data');
-    expect($p['questions'])->toHaveCount(5);
+    expect($p['questions'])->toHaveCount(7);
     ($this->fail)($p['id'], $p['questions'][0]);
     foreach (array_slice($p['questions'], 1) as $q) {
         ($this->send)($p['id'], $q, 'Lima');

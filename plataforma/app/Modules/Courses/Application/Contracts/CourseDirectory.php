@@ -79,6 +79,9 @@ interface CourseDirectory
     /** Está en la portada o en una lámina de algún curso, en borrador o publicado. */
     public function showsImage(string $fileId): bool;
 
+    /** Su docente encendió la tabla de posiciones. Entre niños, nunca. */
+    public function hasRanking(string $courseId): bool;
+
     /** Hay algo sin publicar. */
     public function touch(string $courseId): void;
 }
