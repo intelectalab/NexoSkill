@@ -26,14 +26,14 @@ const CAPTIONS: [number, string][] = [
   [42, 'Al terminar, reciben un certificado que cualquiera puede comprobar.'],
   [46.5, 'Solicita una demo y mira tu aula funcionando.'],
 ];
-export const captionAt = (t: number, topics: boolean) => {
-  const [from, text] = CAPTIONS.findLast(([start]) => t >= start) ?? [0, ''];
-  return topics && from === 15
-    ? 'Creas cursos por temas. Se abren al aprobar el anterior, o al pagar.'
-    : text;
-};
+export const captionsFor = (topics: boolean): [number, string][] =>
+  CAPTIONS.map(([from, text]) =>
+    topics && from === 15
+      ? [from, 'Creas cursos por temas. Se abren al aprobar el anterior, o al pagar.']
+      : [from, text],
+  );
 
-function T({
+export function T({
   x,
   y,
   size = 22,
@@ -59,7 +59,7 @@ function T({
 
 const DEEP = 'fill-site-deep';
 
-function Hand({ x, y }: { x: number; y: number }) {
+export function Hand({ x, y }: { x: number; y: number }) {
   return (
     <path
       d={`M${String(x)} ${String(y)}l0 26 6.5 -6 5 11 6 -3 -5 -10 9 -1z`}
@@ -190,7 +190,15 @@ const TOPICS = [
 const TOPIC_TONES = ['fill-site-amber', 'fill-site-mint', 'fill-site-coral', 'fill-site-violet'];
 
 /** Los temas se abren uno tras otro. El tercero se paga aparte solo si esa función ya se anuncia. */
-function Topics({ u, topics }: { u: number; topics: boolean }) {
+export function Topics({
+  u,
+  topics,
+  title = 'Cursos por temas',
+}: {
+  u: number;
+  topics: boolean;
+  title?: string;
+}) {
   const first = ease(u, 1, 3.4);
   const second = ease(u, 5.2, 6.8);
   const opened = [1, ease(u, 4.2, 5), ease(u, 8, 8.8), 0];
@@ -198,7 +206,7 @@ function Topics({ u, topics }: { u: number; topics: boolean }) {
   return (
     <>
       <T x={40} y={78} size={30} anchor="start" weight={700}>
-        Cursos por temas
+        {title}
       </T>
       {TOPICS.map((lines, i) => {
         const a = ease(u, i * 0.15, 0.6 + i * 0.15);

@@ -21,14 +21,7 @@ export const blankLead: LeadInput = {
 };
 
 /** Pedir información sin tener cuenta. */
-export function AskForm({
-  labels,
-  send,
-}: {
-  /** Si se pregunta por su institución y cuántos alumnos tiene. */
-  labels?: { interest: string; size: string };
-  send: (lead: LeadInput) => Promise<unknown>;
-}) {
+export function AskForm({ send }: { send: (lead: LeadInput) => Promise<unknown> }) {
   const [draft, setDraft] = useState(blankLead);
   const [sent, setSent] = useState(false);
   const form = useSubmit(async () => {
@@ -61,22 +54,6 @@ export function AskForm({
         {...field('email')}
       />
       <Field label={texts.phone} type="tel" autoComplete="tel" maxLength={20} {...field('phone')} />
-      {labels && (
-        <>
-          <Field
-            label={texts.optional(labels.interest)}
-            autoComplete="organization"
-            maxLength={160}
-            {...field('interest')}
-          />
-          <Field
-            label={texts.optional(labels.size)}
-            inputMode="numeric"
-            maxLength={7}
-            {...field('size')}
-          />
-        </>
-      )}
       <TextArea label={texts.message} rows={3} maxLength={1000} {...field('message')} />
       <div className="grid gap-1">
         <Check

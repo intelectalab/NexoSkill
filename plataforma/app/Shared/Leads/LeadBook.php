@@ -142,7 +142,9 @@ final readonly class LeadBook
     private static function shown(stdClass $l): array
     {
         return [
-            'id' => $l->id, 'name' => $l->name, 'email' => $l->email, 'phone' => $l->phone, 'interest' => $l->interest, 'size' => $l->size, 'message' => $l->message, 'source' => $l->source, 'stage' => $l->stage,
+            'id' => $l->id, 'name' => $l->name, 'email' => $l->email, 'phone' => $l->phone, 'interest' => $l->interest, 'size' => $l->size, 'message' => $l->message, 'source' => $l->source,
+            // Solo las tienen los de NexoSkill
+            'kind' => $l->kind ?? null, 'origin' => $l->origin ?? null, 'stage' => $l->stage,
             'next_step' => $l->next_step, 'next_on' => $l->next_on, 'late' => $l->next_on !== null && $l->next_on < Carbon::now('America/Lima')->toDateString(), 'consented' => $l->consented_at !== null, 'at' => $l->created_at,
         ];
     }

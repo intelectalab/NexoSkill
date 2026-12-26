@@ -1,4 +1,5 @@
-import type { Stage } from './api';
+import type { SolutionKind } from '../landing/api';
+import type { Origin, Stage } from './api';
 
 const words = {
   institution: {
@@ -49,6 +50,20 @@ export type Whose = keyof typeof words;
 
 export const texts = {
   words,
+  kinds: {
+    company: 'Empresa',
+    higher: 'Universidad o instituto',
+    academy: 'Academia',
+    center: 'Centro de capacitación',
+    school: 'Colegio',
+    kinder: 'Jardín o nido',
+  } satisfies Record<SolutionKind, string>,
+  origins: {
+    DEMO: 'Pidió una demostración',
+    CONTACT: 'Escribió desde Contacto',
+    TRIAL: 'Pidió la prueba de 30 días',
+    TEACHER: 'Docente que quiere probar',
+  } satisfies Record<Origin, string>,
   title: 'Prospectos',
   add: 'Agregar un prospecto',
   search: 'Buscar por nombre, correo o teléfono',

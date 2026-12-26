@@ -4,7 +4,9 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 import { addressFor } from './address';
 import type { Door, Landing } from './api';
+import { comparePlans } from './compare';
 import { LandingPage } from './LandingPage';
+import { headOf, pages, solutionPath, SOLUTIONS } from './pages';
 import { freeMonths } from './Plans';
 import { findDoors } from './search';
 
@@ -27,7 +29,10 @@ const landing = (more: Partial<Landing> = {}): Landing => ({
   whatsapp: null,
   plans: [],
   questions: [],
+  plan_questions: [],
   quotes: [],
+  terms: null,
+  privacy: null,
   form: true,
   hidden: [],
   ready: [],
@@ -49,6 +54,7 @@ const serve = (data: Landing) =>
 // jsdom no desplaza
 beforeAll(() => {
   Element.prototype.scrollIntoView = () => undefined;
+  window.scrollTo = () => undefined;
 });
 
 afterEach(() => {
@@ -94,8 +100,7 @@ it('una parte oculta o vacía no se ve ni se ofrece en el menú', async () => {
   open('/', { hidden: ['try', 'tour'], form: false });
   const menu = await screen.findByRole('navigation', { name: 'Sitio' });
   expect(within(menu).getByRole('link', { name: 'Cómo funciona' })).toBeInTheDocument();
-  for (const name of ['Actividades', 'Precios'])
-    expect(screen.queryByRole('link', { name })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Precios' })).toBeNull();
   expect(screen.queryByRole('link', { name: /demo/i })).toBeNull();
   expect(screen.queryByText('Prueba una actividad como alumno')).toBeNull();
   // Sin video queda el panel de muestra, y dice que sus datos lo son
@@ -104,8 +109,8 @@ it('una parte oculta o vacía no se ve ni se ofrece en el menú', async () => {
   ).toBeVisible();
 });
 
-it('la dirección de cada solución abre la portada en ella', async () => {
-  open('/soluciones/colegios');
+it('en la portada se elige la solución, y de ahí se va a su página', async () => {
+  open('/');
   expect(await screen.findByRole('button', { name: 'Colegios' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -115,6 +120,9 @@ it('la dirección de cada solución abre la portada en ella', async () => {
   expect(
     screen.getByRole('img', { name: 'Dos profesionales preparan una capacitación' }),
   ).toBeVisible();
+  await userEvent.click(screen.getByRole('link', { name: 'Ver la solución para empresas' }));
+  expect(location.pathname).toBe('/soluciones/empresas');
+  expect(await screen.findByText('Lo que tendrás desde el primer día')).toBeVisible();
 });
 
 it('la imagen que pone el equipo reemplaza a la inicial, con su encuadre', async () => {
@@ -281,10 +289,102 @@ it('se puede pedir una demostración, y sin permiso no se envía', async () => {
   render(<LandingPage />);
   await userEvent.type(await screen.findByLabelText('Nombre'), 'Ana');
   await userEvent.type(screen.getByLabelText('Correo'), 'ana@ejemplo.test');
-  await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  await userEvent.selectOptions(screen.getByLabelText('Tipo de institución'), 'Colegios');
+  await userEvent.click(screen.getByRole('button', { name: 'Enviar solicitud' }));
   expect(await screen.findByText('Marca esta casilla.')).toBeVisible();
   await userEvent.click(screen.getByLabelText(/Acepto que usen/));
-  await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Enviar solicitud' }));
   expect(await screen.findByText('Listo, recibimos tu mensaje')).toBeVisible();
-  expect(sent.at(-1)).toMatchObject(['/api/v1/landing/leads', { name: 'Ana', consent: true }]);
+  expect(sent.at(-1)).toMatchObject([
+    '/api/v1/landing/leads',
+    { name: 'Ana', kind: 'school', origin: 'DEMO', consent: true },
+  ]);
+});
+
+it.each([
+  ...Object.values(pages).filter((path) => path !== pages.home && path !== pages.status),
+  ...SOLUTIONS.map(solutionPath),
+])('%s abre con su título', async (path) => {
+  open(path, {
+    plans: [
+      { title: 'Uno', price: 'S/ 1', yearly: null, text: 'Hasta 5 alumnos', featured: false },
+    ],
+    terms: '# Primero\n\nSe cumple.',
+    privacy: 'Se cuida.',
+    ready: ['trial', 'teachers'],
+  });
+  expect(await screen.findByRole('heading', { level: 1 })).toBeVisible();
+  expect(screen.queryByText('Esta página no existe')).toBeNull();
+  expect(document.title).toBe(`${headOf(path, landing()).title} · NexoSkill`);
+});
+
+it.each(['/precios', '/terminos', '/prueba', '/soluciones/bancos'])(
+  '%s no se ofrece si no tiene nada que mostrar',
+  async (path) => {
+    open(path);
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/no existe/i);
+  },
+);
+
+it('la tabla de planes sale de lo que se escribió en cada uno', () => {
+  const plan = (title: string, text: string) => ({
+    title,
+    text,
+    price: 'x',
+    yearly: null,
+    featured: false,
+  });
+  expect(
+    comparePlans([
+      plan('Inicial', 'Hasta 150 alumnos\nTu marca'),
+      plan('Pro', 'Todo lo de Inicial\nHasta 600 alumnos\nCobros'),
+    ]),
+  ).toEqual([
+    { name: 'Alumnos', cells: ['Hasta 150', 'Hasta 600'] },
+    { name: 'Tu marca', cells: [true, true] },
+    { name: 'Cobros', cells: [false, true] },
+  ]);
+});
+
+it('usa los datos que ya trae la página, sin pedirlos', async () => {
+  const data = document.createElement('script');
+  data.type = 'application/json';
+  data.id = 'site-data';
+  data.textContent = JSON.stringify(landing({ title: 'Ya vino' }));
+  document.head.append(data);
+  const asked = vi.fn();
+  vi.stubGlobal('fetch', asked);
+  history.replaceState(null, '', '/');
+  render(<LandingPage />);
+  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Ya vino');
+  expect(asked).not.toHaveBeenCalled();
+  data.remove();
+});
+
+it('el código del certificado se entiende escrito de cualquier forma, y si no existe lo dice', async () => {
+  open('/comprobar-certificado');
+  const box = await screen.findByLabelText('Código');
+  await userEvent.type(box, 'abc');
+  await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }));
+  expect(screen.getByText(/Son tres grupos/)).toBeVisible();
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', (url: string) => {
+    asked.push(url);
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          code: 'certificate_unknown',
+          message: 'No hay ningún certificado con ese código.',
+        }),
+        {
+          status: 404,
+        },
+      ),
+    );
+  });
+  await userEvent.clear(box);
+  await userEvent.type(box, 'abcd 2345efgh');
+  await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }));
+  expect(await screen.findByText(/No hay ningún certificado/)).toBeVisible();
+  expect(asked).toEqual(['/api/v1/landing/certificates/ABCD-2345-EFGH']);
 });

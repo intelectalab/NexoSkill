@@ -1,12 +1,13 @@
 import { useState } from 'react';
 
-import { H2, Label } from './parts';
+import { pages } from './pages';
+import { H2, Label, More } from './parts';
 import { texts } from './texts';
 
 const t = texts.tryIt;
 
 /** Un reto corto que se responde sin cuenta. No guarda nada. */
-export function TryIt() {
+export function TryIt({ kinds }: { kinds: number }) {
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState<number | null>(null);
   const one = t.list[index];
@@ -26,6 +27,9 @@ export function TryIt() {
             setAnswer(null);
           }}
         />
+        <More to={pages.activities} className="text-brand-ink mt-5">
+          {t.all(kinds)}
+        </More>
       </div>
       <div className="border-line bg-surface border-t-site-mint grid gap-2.5 rounded-xl border border-t-5 p-5 @[560px]:p-7.5">
         <h3 className="mb-2 text-[1.4rem] leading-tight font-bold tracking-[-0.02em]">{one.ask}</h3>

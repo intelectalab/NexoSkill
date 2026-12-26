@@ -12,8 +12,6 @@ import { texts } from './texts';
 
 const ENTRY =
   'flex min-h-11 items-center rounded-md px-3 text-[0.97rem] font-medium whitespace-nowrap no-underline hover:bg-white/10';
-/** Se cargan enteras: son de otra parte de la plataforma. */
-const OUTSIDE: PageKey[] = ['book', 'status'];
 
 /** La cabecera, el pie y el botón de WhatsApp: iguales en todas las páginas del sitio. */
 export function Frame({
@@ -42,7 +40,7 @@ export function Frame({
           target="_blank"
           rel="noopener noreferrer"
           aria-label={texts.whatsapp}
-          className="bg-site-leaf fixed right-4.5 bottom-4.5 z-10 grid size-14 place-items-center rounded-full text-white shadow-lg hover:brightness-110"
+          className="print:hidden bg-site-leaf fixed right-4.5 bottom-4.5 z-10 grid size-14 place-items-center rounded-full text-white shadow-lg hover:brightness-110"
         >
           <MessageCircle aria-hidden="true" className="size-7" />
         </a>
@@ -62,7 +60,7 @@ function Top({ landing }: { landing: Landing }) {
   const now = currentPath();
   const close = () => setOpen(false);
   return (
-    <header className="bg-site-plum sticky top-0 z-20 border-b border-white/10 text-white">
+    <header className="print:hidden bg-site-plum sticky top-0 z-20 border-b border-white/10 text-white">
       <div className={`${WIDE} flex min-h-18.5 items-center gap-x-2 @[1080px]:gap-x-3.5`}>
         <Go to={pages.home} onClick={close} className="mr-auto no-underline @[1080px]:mr-0">
           <Logo className="text-xl @[560px]:text-2xl" />
@@ -71,7 +69,7 @@ function Top({ landing }: { landing: Landing }) {
           aria-label={texts.menu}
           className={`bg-site-plum absolute inset-x-0 top-full max-h-[calc(100dvh-7.5rem)] overflow-y-auto px-4.5 pt-2.5 pb-5 shadow-xl @[1080px]:static @[1080px]:mx-auto @[1080px]:flex @[1080px]:max-h-none @[1080px]:gap-0.5 @[1080px]:overflow-visible @[1080px]:p-0 @[1080px]:shadow-none ${open ? '' : 'hidden'}`}
         >
-          {opens(landing, 'solutions') && <Solutions landing={landing} onGo={close} />}
+          <Solutions landing={landing} here={now.startsWith(pages.solutions)} onGo={close} />
           {(['how', 'platform', 'activities', 'plans', 'blog'] as const)
             .filter((page) => opens(landing, page))
             .map((page) => (
@@ -124,7 +122,7 @@ function Top({ landing }: { landing: Landing }) {
   );
 }
 
-function Solutions({ landing, onGo }: { landing: Landing; onGo: () => void }) {
+function Solutions({ landing, here, onGo }: { landing: Landing; here: boolean; onGo: () => void }) {
   const box = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const shut = (event: Event) => {
@@ -146,7 +144,7 @@ function Solutions({ landing, onGo }: { landing: Landing; onGo: () => void }) {
   return (
     <details ref={box} className="group relative">
       <summary
-        className={`${ENTRY} cursor-pointer list-none gap-1.5 [&::-webkit-details-marker]:hidden`}
+        className={`${ENTRY} cursor-pointer list-none gap-1.5 [&::-webkit-details-marker]:hidden ${here ? 'text-site-amber' : ''}`}
       >
         {texts.nav.solutions}
         <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
@@ -193,17 +191,24 @@ function Foot({ landing }: { landing: Landing }) {
     },
     {
       title: t.platform,
-      list: (['how', 'platform', 'videos', 'activities', 'status'] as const).map(entry),
+      list: [
+        entry('how'),
+        { ...entry('platform'), name: texts.nav.functions },
+        ...(['videos', 'activities', 'certificate', 'status'] as const).map(entry),
+      ],
     },
-    { title: t.company, list: [entry('blog')] },
-    { title: t.account, list: (['signIn', 'demo'] as const).map(entry) },
-    { title: t.legal, list: [entry('book')] },
+    { title: t.company, list: (['about', 'blog', 'brand', 'contact', 'help'] as const).map(entry) },
+    {
+      title: t.account,
+      list: (['signIn', 'demo', 'trial', 'teachers', 'recover'] as const).map(entry),
+    },
+    { title: t.legal, list: (['terms', 'privacy', 'book'] as const).map(entry) },
   ];
   const { contact_email: email, contact_phone: phone } = landing;
   const link =
     'flex min-h-8 items-center py-1 text-[0.97rem] leading-tight no-underline hover:text-white hover:underline';
   return (
-    <footer className="bg-site-night text-site-lilac">
+    <footer className="print:hidden bg-site-night text-site-lilac">
       <div className={`${WIDE} pt-15 pb-21`}>
         <div className="grid gap-x-12 gap-y-10 @[1080px]:grid-cols-[1.1fr_3fr]">
           <div className="grid content-start gap-3">
@@ -229,17 +234,11 @@ function Foot({ landing }: { landing: Landing }) {
                 <b className="mb-2 text-[0.94rem] font-semibold text-white">{title}</b>
                 {list
                   .filter(({ page }) => opens(landing, page))
-                  .map(({ to, name, page }) =>
-                    OUTSIDE.includes(page) ? (
-                      <a key={to} href={to} className={link}>
-                        {name}
-                      </a>
-                    ) : (
-                      <Go key={to} to={to} className={link}>
-                        {name}
-                      </Go>
-                    ),
-                  )}
+                  .map(({ to, name }) => (
+                    <Go key={to} to={to} className={link}>
+                      {name}
+                    </Go>
+                  ))}
               </div>
             ))}
           </nav>
@@ -258,9 +257,18 @@ function Foot({ landing }: { landing: Landing }) {
           <span>
             © {new Date().getFullYear()} {texts.brand}
           </span>
-          <a href="/admin" className={link}>
-            {texts.team}
-          </a>
+          <span className="flex flex-wrap gap-x-4.5">
+            {(['terms', 'privacy', 'book'] as const)
+              .filter((page) => opens(landing, page))
+              .map((page) => (
+                <Go key={page} to={pages[page]} className={link}>
+                  {texts.short[page]}
+                </Go>
+              ))}
+            <a href="/admin" className={link}>
+              {texts.team}
+            </a>
+          </span>
         </div>
       </div>
     </footer>

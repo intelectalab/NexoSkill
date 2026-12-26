@@ -31,6 +31,12 @@ http://127.0.0.1:8081 {
 	import php
 }
 
+# Lo que puede cargar una página
+(pagina) {
+	# Los sitios de fuera son los reproductores de video que admite una lección
+	header Content-Security-Policy "default-src 'none'; script-src 'self' https://www.youtube.com https://player.vimeo.com https://assets.mediadelivery.net; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: https:; connect-src 'self' https://vimeo.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://iframe.mediadelivery.net; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+}
+
 # Recibe a los visitantes y pide sus certificados
 (directa) {
 	tls {
@@ -62,8 +68,8 @@ http://127.0.0.1:8081 {
 		Referrer-Policy strict-origin-when-cross-origin
 		Permissions-Policy "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)"
 		Cross-Origin-Opener-Policy same-origin
-		# Ni las aulas ni los certificados se buscan en Google
-		X-Robots-Tag noindex
+		# Ni las aulas ni los certificados se buscan en Google. El sitio de ventas sí: manda el suyo
+		?X-Robots-Tag noindex
 		-Server
 		-X-Powered-By
 	}
@@ -77,6 +83,26 @@ http://127.0.0.1:8081 {
 		# Los archivos ya traen la suya, más estricta
 		header ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
 		import php
+	}
+
+	# El sitio de ventas: cada página llega con su título y sus datos. Las direcciones son las de SiteController::PATHS
+	@sitio {
+		host {$APP_DOMAIN}
+		path_regexp ^/(soluciones(/[a-z-]+)?|como-funciona|plataforma|videos|actividades|precios|blog(/[a-z0-9-]+)?|nosotros|marca|contacto|ayuda|ingresar|recuperar-acceso|solicitar-demo|terminos|privacidad|comprobar-certificado|prueba|docentes|estado|libro-de-reclamaciones)?/?$
+	}
+	handle @sitio {
+		import pagina
+		vars sitio si
+		import php
+	}
+	# Si el servidor no responde, la interfaz igual abre y lo dice: /estado sirve justo para eso
+	handle_errors 502 503 504 {
+		@pagina vars sitio si
+		handle @pagina {
+			root * /srv
+			rewrite * /index.html
+			file_server
+		}
 	}
 
 	handle /assets/* {
@@ -100,8 +126,7 @@ http://127.0.0.1:8081 {
 		root * /srv
 		try_files {path} /index.html
 		header Cache-Control "no-cache"
-		# Los sitios de fuera son los reproductores de video que admite una lección
-		header Content-Security-Policy "default-src 'none'; script-src 'self' https://www.youtube.com https://player.vimeo.com https://assets.mediadelivery.net; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: https:; connect-src 'self' https://vimeo.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://iframe.mediadelivery.net; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		import pagina
 		file_server
 	}
 }

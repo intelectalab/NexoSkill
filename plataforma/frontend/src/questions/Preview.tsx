@@ -19,6 +19,8 @@ export function Preview({
   board,
   seed,
   title = texts.player.preview,
+  ask = questions.preview,
+  visitor = false,
   onClose,
 }: {
   input: QuestionInput;
@@ -26,6 +28,10 @@ export function Preview({
   board?: Board | undefined;
   seed: number;
   title?: string;
+  /** Quién corrige. */
+  ask?: typeof questions.preview;
+  /** Desde el sitio de ventas: con los colores del sitio, sin elegir cómo se ve. */
+  visitor?: boolean;
   onClose: () => void;
 }) {
   const [round, setRound] = useState(0);
@@ -37,13 +43,15 @@ export function Preview({
   return (
     <Dialog title={title} onClose={onClose} wide>
       <div className="grid gap-6">
-        <Select
-          label={texts.player.seenAs}
-          options={levelNames}
-          value={level}
-          onChange={(e) => setLevel(e.target.value as Level)}
-        />
-        <div data-level={level} className="bg-surface rounded-2xl">
+        {!visitor && (
+          <Select
+            label={texts.player.seenAs}
+            options={levelNames}
+            value={level}
+            onChange={(e) => setLevel(e.target.value as Level)}
+          />
+        )}
+        <div data-level={visitor ? undefined : level} className="bg-surface rounded-2xl">
           <StageContext
             value={{
               record: () => Promise.resolve(SAMPLE_FILE),
@@ -60,13 +68,13 @@ export function Preview({
               board={board}
               onMove={async (_, move) => {
                 const next = [...moves.current, { move, at: Date.now() }];
-                const played = await questions.preview(input, seed, { moves: next });
+                const played = await ask(input, seed, { moves: next });
                 moves.current = next;
                 if (played.board === undefined) throw new Error('Sin tablero');
                 return { board: played.board, result: played.result };
               }}
               onCheck={async (response) => {
-                const { result } = await questions.preview(input, seed, {
+                const { result } = await ask(input, seed, {
                   response,
                   try: Math.min(2, tries.current + 1),
                 });

@@ -2,11 +2,10 @@ import { ArrowRight, Check } from 'lucide-react';
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 
 import { currentPath, hrefOf, navigate } from '../router';
-import type { Box, Landing, SolutionKind } from './api';
+import type { Box, Landing } from './api';
 import large from './images/profesionales-1200.webp';
 import small from './images/profesionales-480.webp';
 import middle from './images/profesionales-800.webp';
-import { sectionAt } from './pages';
 import { texts } from './texts';
 
 /** El ancho de todo el sitio. */
@@ -19,7 +18,7 @@ const looks = {
   line: 'border border-white/45 text-white hover:bg-white/10',
 };
 
-/** Un enlace del sitio. A una parte de la portada, también baja hasta ella cuando ya se está ahí. */
+/** Un enlace del sitio. */
 export function Go({
   to,
   onClick,
@@ -32,18 +31,12 @@ export function Go({
         if (event.ctrlKey || event.metaKey || event.shiftKey) return;
         event.preventDefault();
         onClick?.(event);
-        if (to === currentPath()) goToSection(sectionAt(to));
+        if (to === currentPath()) window.scrollTo(0, 0);
         else navigate(to);
       }}
       {...props}
     />
   );
-}
-
-/** Baja a una parte de la portada; sin parte, sube al inicio. */
-export function goToSection(section: string | null): void {
-  if (section === null) window.scrollTo(0, 0);
-  else document.getElementById(section)?.scrollIntoView();
 }
 
 export function GoButton({
@@ -131,8 +124,8 @@ export function Logo({ className = 'text-2xl' }: { className?: string }) {
 }
 
 /** Con qué imagen se entregó cada caja. Sin inicial, se dibuja el panel de muestra. */
-const initial: Partial<Record<Box, true>> = { company: true, center: true };
-export const hasPhoto = (landing: Landing, box: SolutionKind) =>
+const initial: Partial<Record<Box, true>> = { company: true, center: true, about: true };
+export const hasPhoto = (landing: Landing, box: Box) =>
   landing.images[box] !== undefined || initial[box] === true;
 
 /** La foto de una caja: la que puso el equipo o la inicial. */

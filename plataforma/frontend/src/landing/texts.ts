@@ -4,6 +4,7 @@ export const texts = {
   brand: 'NexoSkill',
   loading: 'Abriendo…',
   retry: 'Volver a intentar',
+  contact: 'Contacto',
   menu: 'Sitio',
   menuButton: 'Menú',
   footer: 'Pie',
@@ -29,15 +30,28 @@ export const texts = {
     book: 'Libro de Reclamaciones',
     status: 'Estado del servicio',
     home: 'Inicio',
+    functions: 'Funciones',
+    about: 'Sobre nosotros',
+    brand: 'Marca',
+    contact: 'Contactar a ventas',
+    help: 'Ayuda',
+    recover: 'Recuperar acceso',
+    trial: 'Prueba de 30 días',
+    teachers: 'Prueba para docentes',
+    terms: 'Términos del servicio',
+    privacy: 'Política de privacidad',
+    certificate: 'Comprobar un certificado',
   },
   about:
     'Aulas virtuales interactivas para empresas, universidades, academias y colegios. Hecho en el Perú.',
+  short: { terms: 'Términos', privacy: 'Privacidad', book: 'Libro de Reclamaciones' },
   columns: {
     solutions: 'Soluciones',
     platform: 'Plataforma',
     company: 'Empresa',
     account: 'Tu cuenta',
     legal: 'Legal',
+    consumer: 'Atención al consumidor',
   },
   latest: 'Últimos artículos',
   team: 'Equipo de NexoSkill',
@@ -91,6 +105,7 @@ export const texts = {
     },
   },
   course: {
+    certificates: 'Certificados',
     label: 'Recorrido',
     title: 'Del primer módulo al certificado',
     step: (n: number, all: number) => `Paso ${String(n)} de ${String(all)}`,
@@ -137,6 +152,7 @@ export const texts = {
     label: 'Soluciones',
     title: '¿A quién capacitas?',
     /** Cuando la imagen que subió el equipo no trae descripción, es de adorno. */
+    see: (name: string) => `Ver la solución para ${name}`,
     photo: 'Dos profesionales preparan una capacitación',
   },
   panel: {
@@ -160,6 +176,7 @@ export const texts = {
     text: 'Elige un reto. Al responder ves la explicación.',
     right: 'Correcto.',
     wrong: 'No es esa.',
+    all: (kinds: number) => `Ver los ${String(kinds)} tipos de actividad`,
     again: 'Revisa el enunciado y prueba otra.',
     list: [
       {
@@ -212,7 +229,7 @@ export const texts = {
     ideas: 'Ideas para tus próximas clases',
     see: 'Ver todos',
     read: 'Leer artículo',
-    about: 'Ideas para quien enseña y para quien dirige una institución.',
+    next: 'Sigue leyendo',
     empty: 'Todavía no hay artículos.',
     all: 'Todos los artículos',
     minutes: (body: string) =>
@@ -243,7 +260,6 @@ export const texts = {
     text: 'Cuéntanos qué enseñas y cuántas personas participan. Preparamos la demostración con tu propio material.',
   },
   tour: {
-    title: (seconds: number) => `NexoSkill en ${String(seconds)} segundos`,
     play: 'Reproducir',
     pause: 'Pausar',
     progress: 'Avance del video',
@@ -254,8 +270,8 @@ export const texts = {
   },
   enter: {
     label: 'Alumnos, docentes, familias y administradores',
-    title: 'Ingresa a tu institución',
     text: 'Cada institución tiene su propia dirección, la que te enviaron al crear tu cuenta. Si no la tienes a la mano, búscala aquí.',
+    forgot: 'Olvidé mi contraseña',
     notYet: '¿Todavía no trabajas con NexoSkill?',
     notYetText: 'Mira la plataforma con un curso tuyo antes de decidir.',
   },
@@ -269,15 +285,5 @@ export const texts = {
     none: 'Ninguna institución coincide. Revisa el nombre o escribe su dirección.',
     open: 'Abrir esa dirección',
   },
-  ask: {
-    label: 'Demostración',
-    title: 'Mira NexoSkill con un curso tuyo',
-    text: 'Te mostramos el recorrido con tu material: qué ve el alumno, cómo califica el docente y qué controlas tú.',
-    steps: [
-      'Nos cuentas qué enseñas.',
-      'Te escribimos para coordinar.',
-      'Ves la plataforma con tu material.',
-    ],
-    contact: 'También puedes escribirnos',
-  },
+  ask: { contact: 'También puedes escribirnos' },
 };

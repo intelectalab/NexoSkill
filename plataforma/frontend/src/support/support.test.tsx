@@ -5,7 +5,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { InstitutionPage } from '../institution/InstitutionPage';
 import { placeFor } from '../place';
 import { PlatformApp } from '../platform/PlatformApp';
-import { PlatformBookPage } from './Book';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const meta = { total: 1, page: 1, pages: 1 };
@@ -238,11 +237,11 @@ it('el equipo de NexoSkill atiende a las instituciones', async () => {
 });
 
 it('el libro de NexoSkill está en el sitio principal', () => {
-  expect(placeFor('nexoskill.com', '/libro-de-reclamaciones', 'nexoskill.com').place).toBe('book');
+  expect(placeFor('nexoskill.com', '/libro-de-reclamaciones', 'nexoskill.com').place).toBe(
+    'landing',
+  );
   expect(placeFor('nexoskill.com', '/uno/libro-de-reclamaciones', 'nexoskill.com')).toEqual({
     place: 'institution',
     base: '/uno',
   });
-  render(<PlatformBookPage />);
-  expect(screen.getByText(/Para quien contrató NexoSkill/)).toBeTruthy();
 });

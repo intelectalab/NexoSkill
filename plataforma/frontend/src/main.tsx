@@ -12,7 +12,7 @@ import '@fontsource-variable/source-sans-3';
 import '@fontsource-variable/work-sans';
 import './index.css';
 
-import { lazy, StrictMode, Suspense } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { mainDomain, placeFor } from './place';
@@ -29,22 +29,21 @@ if (!root) throw new Error('Falta #root en index.html');
 
 // Cada una se baja aparte: quien visita la portada no espera por el aula entera
 const pages = {
-  landing: lazy(() => import('./landing/LandingPage').then((m) => ({ default: m.LandingPage }))),
-  platform: lazy(() => import('./platform/PlatformApp').then((m) => ({ default: m.PlatformApp }))),
-  institution: lazy(() =>
-    import('./institution/InstitutionPage').then((m) => ({ default: m.InstitutionPage })),
-  ),
-  status: lazy(() => import('./status/StatusPage').then((m) => ({ default: m.StatusPage }))),
-  book: lazy(() => import('./support/Book').then((m) => ({ default: m.PlatformBookPage }))),
+  landing: () => import('./landing/LandingPage').then((m) => m.LandingPage),
+  platform: () => import('./platform/PlatformApp').then((m) => m.PlatformApp),
+  institution: () => import('./institution/InstitutionPage').then((m) => m.InstitutionPage),
+  status: () => import('./status/StatusPage').then((m) => m.StatusPage),
 };
 const { place, base } = placeFor(location.hostname, location.pathname, mainDomain());
 setBase(base);
-const Page = pages[place];
 
-createRoot(root).render(
-  <StrictMode>
-    <Suspense>
-      <Page />
-    </Suspense>
-  </StrictMode>,
-);
+// Se dibuja recién con la página en la mano: hasta entonces queda a la vista lo que mandó el servidor
+void pages[place]().then((Page) => {
+  createRoot(root).render(
+    <StrictMode>
+      <Suspense>
+        <Page />
+      </Suspense>
+    </StrictMode>,
+  );
+});

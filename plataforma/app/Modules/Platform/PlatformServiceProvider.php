@@ -9,6 +9,7 @@ use App\Modules\Platform\Console\SavePlatformAdmin;
 use App\Modules\Platform\Console\WatchPlatform;
 use App\Modules\Platform\Domain\SiteImage;
 use App\Modules\Platform\Http\AddressController;
+use App\Modules\Platform\Http\CertificateAddressController;
 use App\Modules\Platform\Http\ComplaintController;
 use App\Modules\Platform\Http\EnsurePlatformAdmin;
 use App\Modules\Platform\Http\InstitutionController;
@@ -17,6 +18,7 @@ use App\Modules\Platform\Http\LeadController;
 use App\Modules\Platform\Http\PlatformSession;
 use App\Modules\Platform\Http\PostController;
 use App\Modules\Platform\Http\SessionController;
+use App\Modules\Platform\Http\SiteController;
 use App\Modules\Platform\Http\StatusController;
 use App\Modules\Platform\Http\SupportController;
 use App\Modules\Platform\Infrastructure\DatabaseProbe;
@@ -72,11 +74,14 @@ final class PlatformServiceProvider extends ServiceProvider
             Route::get('', [LandingController::class, 'show']);
             Route::get('images/{box}', [LandingController::class, 'image'])->whereIn('box', SiteImage::BOXES);
             Route::post('leads', [LeadController::class, 'ask'])->middleware('throttle:leads');
+            Route::get('certificates/{code}', CertificateAddressController::class)->where('code', '[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}')->middleware('throttle:certificates');
             Route::get('posts', [PostController::class, 'index']);
             Route::get('posts/images/{name}', [PostController::class, 'image'])->whereUuid('name');
             Route::get('posts/{slug}', [PostController::class, 'show'])->where('slug', '[a-z0-9-]{1,80}');
             Route::post('complaints', [ComplaintController::class, 'store'])->middleware('throttle:complaints');
         });
+
+        Route::domain(config()->string('tenancy.domain'))->middleware('throttle:900,1')->get('{path?}', SiteController::class)->where('path', SiteController::PATHS);
 
         Route::get('internal/address', AddressController::class);
 

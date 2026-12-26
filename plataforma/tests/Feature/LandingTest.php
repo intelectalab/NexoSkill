@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Platform\Domain\Landing;
 use App\Modules\Platform\Domain\SiteImage;
+use App\Modules\Platform\Http\SiteController;
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
 use App\Modules\Questions\Domain\KindCatalog;
 use Illuminate\Http\UploadedFile;
@@ -26,7 +27,7 @@ beforeEach(function (): void {
         $this->actingAs($admin, 'platform')->withSession([PlatformAdmin::STAMP => $admin->refresh()->stamp()]);
     };
     $this->content = ['title' => 'Bienvenidos', 'subtitle' => null, 'first_button' => 'Pedir', 'second_button' => 'Ver', 'notice' => 'Matrícula abierta', 'video_url' => null,
-        'plans' => [], 'questions' => [], 'quotes' => [], 'form' => false, 'hidden' => ['try'], 'ready' => [],
+        'plans' => [], 'questions' => [], 'plan_questions' => [], 'quotes' => [], 'terms' => null, 'privacy' => null, 'form' => false, 'hidden' => ['try'], 'ready' => [],
         'contact_email' => 'hola@nexoskill.test', 'contact_phone' => null, 'whatsapp' => null];
 });
 
@@ -81,6 +82,8 @@ it('explica qué falta', function (array $changes, string $field): void {
     'parte que no existe' => [['hidden' => ['cabecera']], 'hidden.0'],
     'plan sin precio' => [['plans' => [['title' => 'Básico', 'price' => '']]], 'plans.0.price'],
     'opinión sin autor' => [['quotes' => [['title' => '', 'text' => 'Muy bien']]], 'quotes.0.title'],
+    'pregunta de precios sin respuesta' => [['plan_questions' => [['title' => '¿Y?', 'text' => '']]], 'plan_questions.0.text'],
+    'términos muy largos' => [['terms' => str_repeat('a', Landing::MAX_LEGAL + 1)], 'terms'],
     'muchos planes' => [['plans' => array_fill(0, 5, ['title' => 'a', 'price' => 'b'])], 'plans'],
 ]);
 
@@ -104,5 +107,55 @@ it('cada imagen se rehace, se reemplaza, se encuadra y vuelve a la inicial', fun
     expect($second['url'])->not->toBe($first)->and([$second['alt'], $second['x']])->toBe(['', 50])->and($disk->allFiles())->toHaveCount(1);
     $this->putJson(LANDING_ADMIN, $this->content)->assertJsonPath('data.images.company.url', $second['url']);
     $this->deleteJson($box)->assertOk()->assertJsonMissingPath('data.images.company');
-    expect($disk->allFiles())->toBe([])->and(SiteImage::BOXES)->toHaveCount(7);
+    expect($disk->allFiles())->toBe([])->and(SiteImage::BOXES)->toHaveCount(9);
+});
+
+it('cada página del sitio llega con su título, su descripción y sus datos', function (): void {
+    $file = resource_path('site/index.html');
+    $before = is_file($file) ? file_get_contents($file) : null;
+    file_put_contents($file, '<head><title>NexoSkill</title></head><body><div id="root"></div></body>');
+    try {
+        ($this->enter)();
+        $this->putJson(LANDING_ADMIN, [...$this->content, 'notice' => '</script><script>alert(1)</script>', 'title' => 'Tu <b>aula</b>'])->assertOk();
+        $home = $this->get('http://nexoskill.test/')->assertOk()->assertHeader('X-Robots-Tag', 'all')->getContent();
+        expect($home)->toContain('<title>NexoSkill: Tu &lt;b&gt;aula&lt;/b&gt;</title>')->toContain('id="site-data"')->not->toContain('<script>alert')->not->toContain('<b>aula');
+        preg_match('~id="site-data">(.*?)</script>~s', (string) $home, $data);
+        expect(json_decode($data[1], true)['notice'])->toBe('</script><script>alert(1)</script>');
+
+        $page = $this->get('http://nexoskill.test/actividades')->assertOk()->getContent();
+        expect($page)->toContain((string) count(KindCatalog::codes()))->not->toContain('{tipos}')->toContain('property="og:image" content="')->toContain('rel="canonical"');
+        // Lo que no existe o no se ofrece todavía responde que no está
+        foreach (['soluciones/bancos', 'precios', 'terminos', 'prueba', 'docentes', 'solicitar-demo', 'blog/no-hay'] as $closed) {
+            $this->get("http://nexoskill.test/$closed")->assertNotFound()->assertHeader('X-Robots-Tag', 'noindex');
+        }
+        $this->putJson(LANDING_ADMIN, [...$this->content, 'form' => true, 'ready' => ['trial'], 'terms' => "Uno.\n\nDos."])->assertOk();
+        foreach (['terminos', 'prueba', 'solicitar-demo', 'soluciones/colegios', 'estado', 'libro-de-reclamaciones'] as $open) {
+            $this->get("http://nexoskill.test/$open")->assertOk();
+        }
+    } finally {
+        $before === null ? unlink($file) : file_put_contents($file, $before);
+    }
+});
+
+it('las direcciones del sitio son las mismas en el servidor web, en la interfaz y aquí', function (): void {
+    $paths = array_keys(json_decode((string) file_get_contents(base_path('frontend/src/landing/pages.json')), true));
+    foreach ($paths as $path) {
+        expect(preg_match('~^/('.SiteController::PATHS.')?$~D', (string) $path))->toBe(1, (string) $path);
+    }
+    expect((string) file_get_contents(base_path('docker/prod/Caddyfile')))->toContain('^/('.SiteController::PATHS.')?/?$');
+});
+
+it('con el código de un certificado se llega a la institución que lo dio', function (): void {
+    new World;
+    $this->getJson(LANDING.'/certificates/aaaa-bbbb-cccc')->assertOk()->assertJsonPath('data.url', fn (string $url): bool => str_ends_with($url, '/certificado/AAAA-BBBB-CCCC'));
+    $this->getJson(LANDING.'/certificates/ZZZZ-BBBB-CCCC')->assertNotFound()->assertJsonPath('message', fn (string $said): bool => str_starts_with($said, 'No hay ningún certificado'));
+    $this->getJson(LANDING.'/certificates/otra-cosa')->assertNotFound();
+});
+
+it('cada tipo de actividad se prueba sin cuenta, y solo con su ejemplo', function (): void {
+    foreach (KindCatalog::codes() as $kind) {
+        $this->postJson(LANDING."/activities/$kind", ['seed' => 7])->assertOk()->assertJsonPath('data.kind', $kind);
+    }
+    $this->postJson(LANDING.'/activities/OTRA', ['seed' => 7])->assertNotFound();
+    $this->postJson(LANDING.'/activities/'.KindCatalog::codes()[0], [])->assertJsonValidationErrorFor('seed');
 });

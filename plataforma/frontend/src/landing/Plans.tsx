@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
-import type { Plan } from './api';
-import { pages } from './pages';
+import type { Landing, Plan } from './api';
+import { opens, pages } from './pages';
 import { GoButton, Ticks } from './parts';
 import { texts } from './texts';
 
@@ -34,7 +34,7 @@ export function freeMonths(plans: Plan[]): number | null {
 }
 
 /** Los planes que escribió el equipo. */
-export function Plans({ plans, ask }: { plans: Plan[]; ask: boolean }) {
+export function Plans({ plans, landing }: { plans: Plan[]; landing: Landing }) {
   const [yearly, setYearly] = useState(false);
   const choice = plans.some((plan) => plan.yearly);
   const free = freeMonths(plans);
@@ -83,8 +83,11 @@ export function Plans({ plans, ask }: { plans: Plan[]; ask: boolean }) {
                 mark={plan.featured ? 'text-site-amber' : 'text-brand'}
                 className="mt-1.5 mb-3 flex-1 content-start gap-2.5"
               />
-              {ask && (
-                <GoButton to={pages.demo} look={plan.featured ? 'main' : 'brand'}>
+              {landing.form && (
+                <GoButton
+                  to={opens(landing, 'trial') ? pages.trial : pages.demo}
+                  look={plan.featured ? 'main' : 'brand'}
+                >
                   {t.ask}
                 </GoButton>
               )}

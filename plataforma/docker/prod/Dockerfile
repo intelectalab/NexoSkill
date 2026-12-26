@@ -21,6 +21,8 @@ WORKDIR /app
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --no-progress
 COPY . .
+# Las páginas del sitio de ventas salen del servidor, con la misma interfaz que sirve Caddy
+COPY --from=interfaz /web/dist/index.html resources/site/index.html
 RUN mkdir -p bootstrap/cache storage/app/files storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
  && composer dump-autoload --no-dev --classmap-authoritative --no-scripts \
  && CACHE_STORE=array php artisan package:discover \

@@ -7,10 +7,9 @@ namespace App\Modules\Platform\Http;
 use App\Modules\Files\Application\Contracts\ImageStore;
 use App\Modules\Platform\Domain\Landing;
 use App\Modules\Platform\Domain\SiteImage;
+use App\Modules\Platform\Infrastructure\LandingData;
 use App\Modules\Platform\Infrastructure\LandingStore;
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
-use App\Modules\Platform\Infrastructure\PostStore;
-use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -21,17 +20,11 @@ use Symfony\Component\HttpFoundation\Response;
 /** La portada: la ve cualquiera y la cambia solo el equipo de NexoSkill. */
 final readonly class LandingController
 {
-    public function __construct(private LandingStore $store, private PostStore $posts, private QuestionCatalog $questions) {}
+    public function __construct(private LandingStore $store, private LandingData $data) {}
 
     public function show(): JsonResponse
     {
-        return new JsonResponse(['data' => [
-            ...$this->store->content(),
-            'images' => (object) $this->store->images(),
-            'kinds' => $this->questions->kinds(),
-            'institutions' => $this->store->institutions(),
-            'posts' => $this->posts->published(4),
-        ]]);
+        return new JsonResponse(['data' => $this->data->all()]);
     }
 
     public function image(string $box): Response
@@ -63,6 +56,11 @@ final readonly class LandingController
             'questions' => ['present', 'list', 'max:'.Landing::MAX_QUESTIONS],
             'questions.*.title' => ['required', 'string', 'max:160'],
             'questions.*.text' => ['required', 'string', 'max:800'],
+            'plan_questions' => ['present', 'list', 'max:'.Landing::MAX_QUESTIONS],
+            'plan_questions.*.title' => ['required', 'string', 'max:160'],
+            'plan_questions.*.text' => ['required', 'string', 'max:800'],
+            'terms' => ['nullable', 'string', 'max:'.Landing::MAX_LEGAL],
+            'privacy' => ['nullable', 'string', 'max:'.Landing::MAX_LEGAL],
             'quotes' => ['present', 'list', 'max:'.Landing::MAX_QUOTES],
             'quotes.*.title' => ['required', 'string', 'max:120'],
             'quotes.*.text' => ['required', 'string', 'max:400'],
@@ -87,6 +85,10 @@ final readonly class LandingController
             'plans.*.text.*' => 'Admite hasta 600 letras.',
             'questions.*.title.*' => 'Escribe la pregunta, en hasta 160 letras.',
             'questions.*.text.*' => 'Escribe la respuesta, en hasta 800 letras.',
+            'plan_questions.*.title.*' => 'Escribe la pregunta, en hasta 160 letras.',
+            'plan_questions.*.text.*' => 'Escribe la respuesta, en hasta 800 letras.',
+            'terms.*' => 'Admite hasta 30 000 letras.',
+            'privacy.*' => 'Admite hasta 30 000 letras.',
             'quotes.*.title.*' => 'Escribe quién lo dice, en hasta 120 letras.',
             'quotes.*.text.*' => 'Escribe la opinión, en hasta 400 letras.',
             'contact_email.*' => 'Escribe un correo válido.',
@@ -98,7 +100,7 @@ final readonly class LandingController
         foreach (array_keys(Landing::DEFAULT) as $key) {
             $content[$key] = $clean[$key] ?? null;
         }
-        foreach (['plans' => ['title', 'price', 'yearly', 'text'], 'questions' => ['title', 'text'], 'quotes' => ['title', 'text']] as $list => $fields) {
+        foreach (['plans' => ['title', 'price', 'yearly', 'text'], 'questions' => ['title', 'text'], 'plan_questions' => ['title', 'text'], 'quotes' => ['title', 'text']] as $list => $fields) {
             /** @var list<array<string, string|bool|null>> $rows */
             $rows = $clean[$list];
             $content[$list] = array_map(fn (array $row): array => [

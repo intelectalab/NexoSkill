@@ -1,31 +1,47 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 
 import { usePath } from '../router';
+import { StatusPage } from '../status/StatusPage';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
-import { fetchLanding, type Landing } from './api';
-import { Article, PostList } from './BlogPage';
+import { dataInPage, fetchLanding, type Landing } from './api';
 import { Ask } from './Ask';
+import { Article, PostList } from './BlogPage';
+import { AboutPage, BrandPage, ContactPage, HelpPage, RecoverPage } from './CompanyPages';
 import { Enter } from './Enter';
 import { Frame } from './Frame';
+import { useHead } from './head';
 import { LandingView } from './LandingView';
-import { opens, pages, sectionAt } from './pages';
+import { headOf, opens, pageAt, pages, solutionAt } from './pages';
 import { GoButton, WIDE } from './parts';
+import { HowPage, PlansPage, PlatformPage, VideosPage } from './ProductPages';
+import { SolutionList, SolutionPage } from './SolutionPages';
 import { texts } from './texts';
+
+// Traen piezas grandes que el resto del sitio no usa
+const ActivitiesPage = lazy(() =>
+  import('./ActivitiesPage').then((m) => ({ default: m.ActivitiesPage })),
+);
+const services = () => import('./ServicePages');
+const LegalPage = lazy(() => services().then((m) => ({ default: m.LegalPage })));
+const SiteBook = lazy(() => services().then((m) => ({ default: m.SiteBook })));
+const SiteStatus = lazy(() => services().then((m) => ({ default: m.SiteStatus })));
+const CertificateFinder = lazy(() => services().then((m) => ({ default: m.CertificateFinder })));
 
 /** El sitio de ventas de NexoSkill: la portada y sus páginas, con la misma cabecera y el mismo pie. */
 export function LandingPage() {
+  const [ready] = useState(dataInPage);
+  return ready ? <Site landing={ready} /> : <Load />;
+}
+
+function Load() {
   const [attempt, setAttempt] = useState(0);
   const [landing, error] = useLoad(fetchLanding, String(attempt));
-  const path = usePath().replace(/(.)\/$/, '$1');
-
-  if (landing)
-    return (
-      <Frame landing={landing}>
-        <Page landing={landing} path={path} />
-      </Frame>
-    );
+  const path = usePath();
+  if (landing) return <Site landing={landing} />;
+  // Justo cuando algo falla es cuando más se consulta
+  if (error !== null && path === pages.status) return <StatusPage />;
   return (
     <main className="site bg-surface text-ink grid min-h-dvh place-content-center gap-4 p-6 font-sans">
       {error === null ? (
@@ -40,26 +56,84 @@ export function LandingPage() {
   );
 }
 
-function Page({ landing, path }: { landing: Landing; path: string }) {
-  const post = path.startsWith(`${pages.blog}/`) ? path.slice(pages.blog.length + 1) : null;
-  const other = post !== null || path === pages.blog;
-  useEffect(() => {
-    // El blog pone el suyo
-    if (!other)
-      document.title =
-        path === pages.signIn
-          ? `${texts.signIn} · ${texts.brand}`
-          : path === pages.demo
-            ? `${texts.demo} · ${texts.brand}`
-            : `${texts.brand}: ${landing.title}`;
-  }, [other, path, landing.title]);
+function Site({ landing }: { landing: Landing }) {
+  const path = usePath().replace(/(.)\/$/, '$1');
+  return (
+    <Frame landing={landing}>
+      <Suspense
+        fallback={
+          <p role="status" className={`${WIDE} min-h-dvh py-24`}>
+            {texts.loading}
+          </p>
+        }
+      >
+        {path.startsWith(`${pages.blog}/`) ? (
+          <Article slug={path.slice(pages.blog.length + 1)} landing={landing} />
+        ) : (
+          <Page key={path} landing={landing} path={path} />
+        )}
+      </Suspense>
+    </Frame>
+  );
+}
 
-  if (post !== null) return <Article slug={post} landing={landing} />;
-  if (path === pages.blog) return <PostList />;
-  if (path === pages.signIn) return <Enter landing={landing} />;
-  if (path === pages.demo && opens(landing, 'demo')) return <Ask landing={landing} />;
-  if (path === pages.home || sectionAt(path) !== null)
-    return <LandingView landing={landing} path={path} />;
+function Page({ landing, path }: { landing: Landing; path: string }) {
+  const kind = solutionAt(path);
+  const page = pageAt(path);
+  const open = kind !== null || (page !== null && opens(landing, page));
+  const head = open ? headOf(path, landing) : { title: texts.lost.title, description: '' };
+  useHead(
+    page === 'home' ? `${texts.brand}: ${landing.title}` : `${head.title} · ${texts.brand}`,
+    head.description,
+  );
+  const props = { landing, ...head };
+  if (kind) return <SolutionPage landing={landing} kind={kind} />;
+  if (open)
+    switch (page) {
+      case 'home':
+        return <LandingView landing={landing} />;
+      case 'solutions':
+        return <SolutionList {...props} />;
+      case 'how':
+        return <HowPage {...props} />;
+      case 'platform':
+        return <PlatformPage {...props} />;
+      case 'videos':
+        return <VideosPage {...props} />;
+      case 'activities':
+        return <ActivitiesPage {...props} />;
+      case 'plans':
+        return <PlansPage {...props} />;
+      case 'blog':
+        return <PostList {...props} />;
+      case 'about':
+        return <AboutPage {...props} />;
+      case 'brand':
+        return <BrandPage {...props} />;
+      case 'contact':
+        return <ContactPage {...props} />;
+      case 'help':
+        return <HelpPage {...props} />;
+      case 'signIn':
+        return <Enter {...props} />;
+      case 'recover':
+        return <RecoverPage {...props} />;
+      case 'demo':
+        return <Ask {...props} origin="DEMO" />;
+      case 'trial':
+        return <Ask {...props} origin="TRIAL" />;
+      case 'teachers':
+        return <Ask {...props} origin="TEACHER" />;
+      case 'terms':
+      case 'privacy':
+        return <LegalPage title={head.title} text={landing[page] ?? ''} />;
+      case 'book':
+        return <SiteBook {...props} />;
+      case 'certificate':
+        return <CertificateFinder {...props} />;
+      case 'status':
+        return <SiteStatus {...props} />;
+    }
   return (
     <section className={`${WIDE} grid justify-items-start gap-4 py-24`}>
       <h1 className="text-4xl font-bold tracking-[-0.035em]">{texts.lost.title}</h1>

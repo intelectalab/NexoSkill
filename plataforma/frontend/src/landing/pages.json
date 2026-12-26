@@ -1,0 +1,121 @@
+{
+  "/": {
+    "title": "Inicio",
+    "description": "Aulas virtuales interactivas para empresas, universidades, academias y colegios. Hecho en el Perú."
+  },
+  "/soluciones": {
+    "title": "Una plataforma, seis formas de trabajar",
+    "description": "Cada institución recibe un aula configurada para cómo llegan sus alumnos: matrícula, venta o asignación."
+  },
+  "/soluciones/empresas": {
+    "title": "Capacitación al día y comprobable",
+    "description": "Para empresas: cursos por área con fecha límite, recordatorios y cumplimiento a la vista.",
+    "box": "company"
+  },
+  "/soluciones/universidades": {
+    "title": "Evaluación rigurosa para carreras técnicas",
+    "description": "Para universidades e institutos: circuitos, matrices y ecuaciones que se corrigen solas, con valores distintos para cada estudiante.",
+    "box": "higher"
+  },
+  "/soluciones/academias": {
+    "title": "Tu academia en línea, con tu marca y tus precios",
+    "description": "Para academias: publica tus cursos con tu precio. Tus estudiantes te pagan a ti, en tu cuenta.",
+    "box": "academy"
+  },
+  "/soluciones/centros-de-capacitacion": {
+    "title": "Cursos que se venden, se aprueban y se certifican",
+    "description": "Para centros de capacitación: tu catálogo, inscripción de personas o de empresas completas y certificados que cualquiera puede comprobar.",
+    "box": "center"
+  },
+  "/soluciones/colegios": {
+    "title": "Clases, notas y familias en un solo lugar",
+    "description": "Para colegios: el alumno sabe qué entregar, el docente califica en letras o en base 20 y la familia ve cómo va.",
+    "box": "school"
+  },
+  "/soluciones/jardines": {
+    "title": "Un espacio seguro para aprender jugando",
+    "description": "Para jardines y nidos: el niño entra tocando dibujos, la maestra asigna juegos y la familia sigue el día a día.",
+    "box": "kinder"
+  },
+  "/como-funciona": {
+    "title": "Tu aula, con tu nombre y tu dirección",
+    "description": "NexoSkill pone la plataforma. Tu institución decide quién entra, qué aprende y cuánto paga."
+  },
+  "/plataforma": {
+    "title": "Todo lo que esperas de un campus, y clases que se resuelven",
+    "description": "La estructura que tu equipo ya conoce de Moodle, con actividades donde el alumno decide, calcula y arma."
+  },
+  "/videos": {
+    "title": "Mira cómo funciona",
+    "description": "Cortos, con subtítulos y con voz si la activas."
+  },
+  "/actividades": {
+    "title": "{tipos} formas de aprender haciendo",
+    "description": "Pruébalas como las vería un alumno. No necesitas cuenta."
+  },
+  "/precios": {
+    "title": "Un plan según cuántos alumnos tienes",
+    "description": "Lo paga la institución. Tus alumnos te pagan a ti, si decides cobrarles."
+  },
+  "/blog": {
+    "title": "Ideas para quien enseña en línea",
+    "description": "Guías cortas sobre cursos, evaluación y migración."
+  },
+  "/nosotros": {
+    "title": "Hacemos aulas virtuales en el Perú",
+    "description": "Somos el equipo detrás de plataformas educativas para colegios, academias, universidades y empresas.",
+    "box": "about"
+  },
+  "/marca": {
+    "title": "Nombre, logo y colores",
+    "description": "Para quien escribe sobre NexoSkill o lo presenta en su institución."
+  },
+  "/contacto": {
+    "title": "Conversemos",
+    "description": "Responde una persona del equipo, en horario de oficina."
+  },
+  "/ayuda": {
+    "title": "¿Qué necesitas?",
+    "description": "Elige según cómo usas NexoSkill."
+  },
+  "/ingresar": {
+    "title": "Ingresa a tu institución",
+    "description": "Cada institución tiene su propia dirección. Búscala aquí si no la tienes a la mano."
+  },
+  "/recuperar-acceso": {
+    "title": "Recupera tu acceso",
+    "description": "La contraseña se recupera desde la pantalla de ingreso de tu institución. Búscala aquí."
+  },
+  "/solicitar-demo": {
+    "title": "Mira NexoSkill con un curso tuyo",
+    "description": "Te mostramos el recorrido con tu material: qué ve el alumno, cómo califica el docente y qué controlas tú."
+  },
+  "/prueba": {
+    "title": "Prueba tu aula por 30 días",
+    "description": "Un aula con tu nombre y tu logo, para que la uses con tus propios cursos antes de decidir."
+  },
+  "/docentes": {
+    "title": "Prueba NexoSkill con tu propio banco",
+    "description": "Para docentes: trae tus preguntas, arma una actividad y compártela con tus alumnos. Sin tarjeta."
+  },
+  "/terminos": {
+    "title": "Términos del servicio",
+    "description": "Qué se contrata, cómo se paga y qué le toca a cada parte."
+  },
+  "/privacidad": {
+    "title": "Política de privacidad",
+    "description": "Qué datos se guardan, para qué y cómo pedir que se corrijan o se borren."
+  },
+  "/libro-de-reclamaciones": {
+    "title": "Libro de Reclamaciones",
+    "description": "Para quien contrató NexoSkill. Si tu reclamo es con tu institución, preséntalo en su propio libro."
+  },
+  "/comprobar-certificado": {
+    "title": "Comprueba un certificado",
+    "description": "Escribe el código que aparece al pie. No necesitas cuenta."
+  },
+  "/estado": {
+    "title": "Servicios de la plataforma",
+    "description": "Qué está funcionando en este momento."
+  }
+}

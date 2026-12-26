@@ -20,6 +20,7 @@ const school = {
   plans: [],
   questions: [],
   quotes: [],
+  plan_questions: [],
   form: false,
   posts: [],
 };
@@ -167,6 +168,7 @@ it('el administrador general cambia la portada y ve cómo queda', async () => {
     plans: [],
     questions: [],
     quotes: [],
+    plan_questions: [],
     form: false,
     posts: [],
     institutions: [],

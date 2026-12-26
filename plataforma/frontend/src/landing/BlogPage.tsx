@@ -1,5 +1,4 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { useEffect } from 'react';
 
 import { day } from '../dates';
 import { hrefOf } from '../router';
@@ -7,33 +6,27 @@ import { Loaded } from '../ui/Loaded';
 import { RichText } from '../ui/RichText';
 import { useLoad } from '../ui/useLoad';
 import { fetchPost, fetchPosts, type Landing, type Post, type PostCard } from './api';
-import { Closing } from './LandingView';
+import { Band, Closing, PageHead } from './blocks';
+import { useHead } from './head';
 import { pages } from './pages';
-import { Go, Label, WIDE } from './parts';
+import { Go, H2, WIDE } from './parts';
+import type { PageProps } from './ProductPages';
 import { texts } from './texts';
 
 const t = texts.blog;
 
-const HEAD = 'text-[clamp(2.125rem,4.6cqw,3.625rem)] leading-[1.06] font-bold tracking-[-0.035em]';
-
 /** Todos los artículos publicados. */
-export function PostList() {
+export function PostList({ landing, ...head }: PageProps) {
   const [posts, error] = useLoad(fetchPosts, 'posts');
-  useHead(`${t.title} · NexoSkill`, t.about);
   return (
     <>
-      <section className="bg-site-plum pt-12.5 pb-11.5 text-white @[820px]:pt-19 @[820px]:pb-16.5">
-        <div className={WIDE}>
-          <Label className="text-site-amber">{t.title}</Label>
-          <h1 className={`${HEAD} max-w-[20ch]`}>{t.ideas}</h1>
-          <p className="text-site-lilac mt-4.5 max-w-[60ch] text-xl">{t.about}</p>
-        </div>
-      </section>
+      <PageHead label={t.title} {...head} />
       <section className={`${WIDE} py-14.5 @[820px]:py-22`}>
         <Loaded value={posts} error={error}>
           {(list) => (list.length === 0 ? <p>{t.empty}</p> : <PostCards posts={list} />)}
         </Loaded>
       </section>
+      <Closing landing={landing} />
     </>
   );
 }
@@ -67,6 +60,7 @@ export function PostCards({ posts, under = 'h2' }: { posts: PostCard[]; under?: 
 /** Un artículo, y otros para seguir leyendo. */
 export function Article({ slug, landing }: { slug: string; landing: Landing }) {
   const [post, error] = useLoad((signal) => fetchPost(slug, signal), slug);
+  const others = landing.posts.filter((one) => one.slug !== slug).slice(0, 3);
   useHead(post ? `${post.title} · NexoSkill` : 'NexoSkill', post?.summary ?? '');
   return (
     <>
@@ -81,6 +75,12 @@ export function Article({ slug, landing }: { slug: string; landing: Landing }) {
           {(shown) => <PostView post={shown} />}
         </Loaded>
       </div>
+      {others.length > 0 && (
+        <Band tone="tint">
+          <h2 className={`${H2} mb-6.5`}>{t.next}</h2>
+          <PostCards posts={others} under="h3" />
+        </Band>
+      )}
       <Closing landing={landing} />
     </>
   );
@@ -106,18 +106,4 @@ export function PostView({ post }: { post: Omit<Post, 'id' | 'slug'> }) {
       </div>
     </article>
   );
-}
-
-/** Lo que muestran la pestaña y los buscadores. */
-function useHead(title: string, description: string) {
-  useEffect(() => {
-    document.title = title;
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-    if (!meta) {
-      meta = document.createElement('meta');
-      meta.name = 'description';
-      document.head.append(meta);
-    }
-    meta.content = description;
-  }, [title, description]);
 }

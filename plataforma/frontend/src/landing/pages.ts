@@ -1,4 +1,5 @@
 import type { Landing, Section, SolutionKind } from './api';
+import data from './pages.json';
 
 export const SOLUTIONS: SolutionKind[] = [
   'company',
@@ -19,9 +20,19 @@ export const pages = {
   activities: '/actividades',
   plans: '/precios',
   blog: '/blog',
+  about: '/nosotros',
+  brand: '/marca',
+  contact: '/contacto',
+  help: '/ayuda',
   signIn: '/ingresar',
+  recover: '/recuperar-acceso',
   demo: '/solicitar-demo',
+  trial: '/prueba',
+  teachers: '/docentes',
+  terms: '/terminos',
+  privacy: '/privacidad',
   book: '/libro-de-reclamaciones',
+  certificate: '/comprobar-certificado',
   status: '/estado',
 } as const;
 export type PageKey = keyof typeof pages;
@@ -37,32 +48,40 @@ const solutionPaths: Record<SolutionKind, string> = {
 export const solutionPath = (kind: SolutionKind) => `${pages.solutions}/${solutionPaths[kind]}`;
 export const solutionAt = (path: string) =>
   SOLUTIONS.find((kind) => solutionPath(kind) === path) ?? null;
+export const pageAt = (path: string) =>
+  (Object.keys(pages) as PageKey[]).find((key) => pages[key] === path) ?? null;
 
-/** Las que por ahora son una parte de la portada: su dirección la abre en ese lugar. */
-const parts: Partial<Record<PageKey, Section>> = {
-  solutions: 'solutions',
-  how: 'steps',
-  platform: 'course',
-  videos: 'tour',
-  activities: 'try',
-  plans: 'plans',
-};
-export const sectionAt = (path: string): Section | null => {
-  const key = (Object.keys(parts) as PageKey[]).find(
-    (k) => path === pages[k] || (k === 'solutions' && path.startsWith(`${pages.solutions}/`)),
-  );
-  return (key && parts[key]) ?? null;
-};
+/** El título y la descripción de una página. El servidor usa los mismos antes de que cargue la interfaz. */
+export function headOf(path: string, landing: Landing): { title: string; description: string } {
+  const found = (data as Partial<Record<string, { title: string; description: string }>>)[path];
+  const fill = (text: string) => text.replaceAll('{tipos}', String(landing.kinds));
+  return { title: fill(found?.title ?? ''), description: fill(found?.description ?? '') };
+}
 
-/** Una parte se ve si no la ocultaron y si tiene algo que mostrar. */
+/** Una parte de la portada se ve si no la ocultaron y si tiene algo que mostrar. */
 export const shows = (landing: Landing, section: Section) =>
   !landing.hidden.includes(section) &&
   (section !== 'plans' || landing.plans.length > 0) &&
   (section !== 'posts' || landing.posts.length > 0);
 
-/** No se ofrece un enlace que no lleva a ninguna parte. */
-export const opens = (landing: Landing, page: PageKey) => {
-  const part = parts[page];
-  if (part) return shows(landing, part);
-  return page !== 'demo' || landing.form;
-};
+/** No se ofrece una página que no tiene qué mostrar. El servidor usa la misma regla: SitePages::isOpen. */
+export function opens(landing: Landing, page: PageKey): boolean {
+  switch (page) {
+    case 'plans':
+      return shows(landing, 'plans');
+    case 'demo':
+      return landing.form;
+    case 'trial':
+    case 'teachers':
+      return landing.form && landing.ready.includes(page);
+    case 'contact':
+      return Boolean(
+        landing.form || landing.contact_email || landing.contact_phone || landing.whatsapp,
+      );
+    case 'terms':
+    case 'privacy':
+      return Boolean(landing[page]);
+    default:
+      return true;
+  }
+}

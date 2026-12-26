@@ -6,12 +6,11 @@ namespace App\Modules\Questions\Http;
 
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Application\Banks;
-use App\Modules\Questions\Application\Judge;
+use App\Modules\Questions\Application\Preview;
 use App\Modules\Questions\Application\QuestionAudio;
 use App\Modules\Questions\Application\QuestionImages;
 use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\QuestionStore;
-use App\Modules\Questions\Domain\Variants;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -96,33 +95,15 @@ final readonly class QuestionController
      * La semilla hace que las dos peticiones hablen de las mismas opciones. En un juego llegan todas las
      * jugadas hechas, cada una con su hora, y se vuelven a jugar desde el principio.
      */
-    public function preview(Request $request, Judge $judge, QuestionAudio $audio, QuestionImages $images, CurrentPerson $person): JsonResponse
+    public function preview(Request $request, Preview $preview, QuestionAudio $audio, QuestionImages $images, CurrentPerson $person): JsonResponse
     {
-        $request->validate(['seed' => ['required', 'integer', 'between:1,2000000000'], 'response' => ['nullable', 'array'], 'try' => ['nullable', 'integer', 'between:1,2'],
-            'moves' => ['array', 'list', 'max:600'], 'moves.*.move' => ['present', 'array'], 'moves.*.at' => ['required', 'integer', 'min:0']]);
-        $seed = $request->integer('seed');
-        $version = Variants::pick($this->questions->compose($request->all(), $seed)['version'], $seed);
-        if (($version['prompt']['audio']['id'] ?? null) !== QuestionAudio::SAMPLE) {
-            $audio->check($version['prompt'], false);
-        }
-        $images->check($request->input('content'), sample: true);
-        $shown = ['kind' => $version['kind'], 'prompt' => $images->linked($audio->linked($judge->present($version, $seed), $person->id()), $person->id())];
+        $request->validate(Preview::RULES);
 
-        if (Judge::isGame($version)) {
-            /** @var list<array{move: array<array-key, mixed>, at: int}> $moves */
-            $moves = $request->input('moves', []);
-            $played = $judge->play($version, null, null, $seed, 0);
-            foreach ($moves as $move) {
-                $played = $judge->play($version, $played['state'], $move['move'], $seed, (int) $move['at']);
+        return new JsonResponse(['data' => $preview->of($request, function (array $version) use ($request, $audio, $images): void {
+            if (($version['prompt']['audio']['id'] ?? null) !== QuestionAudio::SAMPLE) {
+                $audio->check($version['prompt'], false);
             }
-
-            return new JsonResponse(['data' => [...$shown, 'board' => ['turn' => count($moves), ...$images->linked($played['view'], $person->id())],
-                'result' => $played['over'] ? $judge->verdict($version, $played['state'], 1)['result'] : null]]);
-        }
-
-        /** @var array<array-key, mixed>|null $response */
-        $response = $request->input('response');
-
-        return new JsonResponse(['data' => [...$shown, 'result' => $response === null ? null : $judge->check($version, $response, max(1, $request->integer('try', 1)))['result']]]);
+            $images->check($request->input('content'), sample: true);
+        }, fn (array $shown): array => $images->linked($audio->linked($shown, $person->id()), $person->id()))]);
     }
 }

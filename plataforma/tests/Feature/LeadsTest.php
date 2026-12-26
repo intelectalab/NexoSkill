@@ -158,3 +158,12 @@ it('un artículo se ve desde su fecha, y un borrador no', function (): void {
     $this->deleteJson(TEAM."/posts/$id")->assertOk()->assertJsonPath('data', []);
     $this->get("http://nexoskill.test$image")->assertNotFound();
 });
+
+it('NexoSkill sabe desde qué página le escriben y qué tipo de institución es', function (): void {
+    ($this->out)();
+    $this->postJson(SITE.'/leads', [...$this->lead, 'kind' => 'banco'])->assertJsonValidationErrorFor('kind');
+    $this->postJson(SITE.'/leads', [...$this->lead, 'origin' => 'OTRA'])->assertJsonValidationErrorFor('origin');
+    $this->postJson(SITE.'/leads', [...$this->lead, 'kind' => 'school', 'origin' => 'TRIAL'])->assertNoContent();
+    ($this->team)();
+    $this->getJson(TEAM.'/leads')->assertJsonPath('data.0.kind', 'school')->assertJsonPath('data.0.origin', 'TRIAL');
+});

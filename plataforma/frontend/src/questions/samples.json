@@ -1,0 +1,1719 @@
+{
+ "single": {
+  "stem": "¿Qué órgano bombea la sangre a todo el cuerpo?",
+  "hint": "Late más rápido cuando corres.",
+  "explanation": "El corazón es un músculo que impulsa la sangre por las arterias.",
+  "content": {
+   "options": [
+    {
+     "text": "El pulmón",
+     "correct": false,
+     "feedback": "El pulmón toma el oxígeno del aire; no impulsa la sangre."
+    },
+    {
+     "text": "El corazón",
+     "correct": true,
+     "feedback": ""
+    },
+    {
+     "text": "El hígado",
+     "correct": false,
+     "feedback": "El hígado filtra la sangre, pero no la mueve."
+    },
+    {
+     "text": "El riñón",
+     "correct": false,
+     "feedback": ""
+    }
+   ]
+  }
+ },
+ "tf": {
+  "stem": "Marca si cada afirmación es verdadera o falsa.",
+  "hint": "Piensa de dónde viene la luz que vemos de noche.",
+  "explanation": "La Tierra gira alrededor del Sol, y la Luna refleja la luz que recibe de él.",
+  "content": {
+   "statements": [
+    {
+     "text": "La Tierra gira alrededor del Sol.",
+     "value": true,
+     "feedback": ""
+    },
+    {
+     "text": "La Luna tiene luz propia.",
+     "value": false,
+     "feedback": "La Luna refleja la luz del Sol."
+    },
+    {
+     "text": "Un día dura lo que la Tierra tarda en girar.",
+     "value": true,
+     "feedback": ""
+    }
+   ]
+  }
+ },
+ "multi": {
+  "stem": "¿Cuáles de estos números son primos?",
+  "hint": "Un número primo solo se divide entre 1 y él mismo.",
+  "explanation": "2, 7 y 11 son primos. 9 es 3 × 3 y 15 es 3 × 5.",
+  "content": {
+   "options": [
+    {
+     "text": "2",
+     "correct": true,
+     "feedback": ""
+    },
+    {
+     "text": "9",
+     "correct": false,
+     "feedback": "9 se divide entre 3."
+    },
+    {
+     "text": "7",
+     "correct": true,
+     "feedback": ""
+    },
+    {
+     "text": "15",
+     "correct": false,
+     "feedback": "15 se divide entre 3 y entre 5."
+    },
+    {
+     "text": "11",
+     "correct": true,
+     "feedback": ""
+    }
+   ]
+  }
+ },
+ "match": {
+  "stem": "Relaciona cada país con su capital.",
+  "hint": "Una de las ciudades sobra: es la capital de Bolivia según su Constitución.",
+  "explanation": "Lima es la capital del Perú, Quito la del Ecuador y Bogotá la de Colombia.",
+  "content": {
+   "pairs": [
+    {
+     "left": "Perú",
+     "right": "Lima"
+    },
+    {
+     "left": "Ecuador",
+     "right": "Quito"
+    },
+    {
+     "left": "Colombia",
+     "right": "Bogotá"
+    }
+   ],
+   "extras": [
+    "Sucre"
+   ]
+  }
+ },
+ "order": {
+  "stem": "Ordena las etapas de la vida de una mariposa, de la primera a la última.",
+  "hint": "La oruga sale del huevo.",
+  "explanation": "Huevo, oruga, crisálida y mariposa: se llama metamorfosis completa.",
+  "content": {
+   "items": [
+    "Huevo",
+    "Oruga",
+    "Crisálida",
+    "Mariposa"
+   ]
+  }
+ },
+ "drag_words": {
+  "stem": "Completa el texto.",
+  "hint": "Las aurículas están arriba.",
+  "explanation": "El corazón tiene dos aurículas, que reciben la sangre, y dos ventrículos, que la impulsan.",
+  "content": {
+   "text": "El corazón tiene [cuatro] cavidades: dos [aurículas] arriba y dos [ventrículos] abajo.",
+   "distractors": [
+    "tres",
+    "arterias"
+   ]
+  }
+ },
+ "essay": {
+  "stem": "¿Por qué es importante cuidar el agua? Escribe tu opinión y da un ejemplo de tu casa o tu barrio.",
+  "hint": "",
+  "explanation": "El agua dulce disponible es muy poca y todos los seres vivos dependen de ella.",
+  "content": {
+   "min_words": 20,
+   "max_words": 150,
+   "criteria": [
+    {
+     "text": "Da una opinión clara",
+     "points": 2
+    },
+    {
+     "text": "Incluye un ejemplo propio",
+     "points": 2
+    },
+    {
+     "text": "Cuida la ortografía",
+     "points": 1
+    }
+   ],
+   "model_answer": "Cuidar el agua es importante porque hay poca agua dulce. En mi casa cerramos el caño al lavarnos los dientes."
+  }
+ },
+ "numeric": {
+  "stem": "Un terreno mide 12 m de largo y 7.5 m de ancho. ¿Cuántos metros cuadrados tiene?",
+  "hint": "El área de un rectángulo es largo por ancho.",
+  "explanation": "12 × 7.5 = 90 metros cuadrados.",
+  "content": {
+   "value": "90",
+   "tolerance": ""
+  }
+ },
+ "short_text": {
+  "stem": "¿Cómo se llama el proceso con el que las plantas fabrican su alimento usando la luz?",
+  "hint": "Empieza con «foto», que significa luz.",
+  "explanation": "La fotosíntesis usa luz, agua y dióxido de carbono para producir glucosa.",
+  "content": {
+   "accepted": [
+    "fotosíntesis",
+    "la fotosíntesis"
+   ],
+   "case_sensitive": false,
+   "accent_sensitive": false
+  }
+ },
+ "reading": {
+  "stem": "Lee el texto y responde.",
+  "hint": "Las respuestas están en el primer párrafo.",
+  "explanation": "El cóndor planea: aprovecha el aire que sube para volar casi sin mover las alas.",
+  "content": {
+   "passage": "El **cóndor andino** es una de las aves voladoras más grandes del mundo. Con las alas abiertas puede medir más de tres metros. Casi no las mueve: aprovecha el aire caliente que sube para planear durante horas.\n\nSe alimenta de animales muertos, y así ayuda a mantener limpio el campo.",
+   "questions": [
+    {
+     "text": "¿Cómo logra volar durante horas?",
+     "feedback": "Busca la parte que habla del aire caliente.",
+     "options": [
+      {
+       "text": "Moviendo muy rápido las alas",
+       "correct": false,
+       "feedback": ""
+      },
+      {
+       "text": "Aprovechando el aire que sube",
+       "correct": true,
+       "feedback": ""
+      },
+      {
+       "text": "Descansando en los árboles",
+       "correct": false,
+       "feedback": ""
+      }
+     ]
+    },
+    {
+     "text": "¿Por qué es útil para el campo?",
+     "feedback": "Vuelve a leer la última línea.",
+     "options": [
+      {
+       "text": "Porque come restos de animales",
+       "correct": true,
+       "feedback": ""
+      },
+      {
+       "text": "Porque asusta a los insectos",
+       "correct": false,
+       "feedback": ""
+      },
+      {
+       "text": "Porque reparte semillas",
+       "correct": false,
+       "feedback": ""
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "audio_single": {
+  "stem": "Escucha y elige: ¿qué va a comprar?",
+  "hint": "Nombra dos cosas, pero una ya la tiene en casa.",
+  "explanation": "Tiene leche en casa. Le falta el pan.",
+  "content": {
+   "audio": {
+    "id": "00000000-0000-0000-0000-000000000000",
+    "name": ""
+   },
+   "transcript": "Voy a la tienda. Leche ya tenemos, pero nos falta pan.",
+   "options": [
+    {
+     "text": "Leche",
+     "correct": false,
+     "feedback": "Dice que leche ya tienen."
+    },
+    {
+     "text": "Pan",
+     "correct": true,
+     "feedback": ""
+    },
+    {
+     "text": "Huevos",
+     "correct": false,
+     "feedback": "Los huevos no se mencionan."
+    }
+   ]
+  }
+ },
+ "dictation": {
+  "stem": "Escucha y escribe lo que oyes.",
+  "hint": "Hay una palabra con tilde en la última sílaba.",
+  "explanation": "«Mamá» y «jardín» llevan tilde porque son agudas y terminan en vocal o en n.",
+  "content": {
+   "audio": {
+    "id": "00000000-0000-0000-0000-000000000000",
+    "name": ""
+   },
+   "text": "Mi mamá riega el jardín todas las mañanas."
+  }
+ },
+ "audio_dialog": {
+  "stem": "Escucha la conversación y responde.",
+  "hint": "Pon atención a la hora y al lugar.",
+  "explanation": "Quedaron en la biblioteca a las cuatro, para terminar el trabajo de Historia.",
+  "content": {
+   "audio": {
+    "id": "00000000-0000-0000-0000-000000000000",
+    "name": ""
+   },
+   "transcript": "Hola, Lucía. ¿Terminamos hoy el trabajo de Historia? Sí, claro. ¿Nos vemos en la biblioteca? Perfecto. A las cuatro. Allí estaré.",
+   "questions": [
+    {
+     "text": "¿Dónde se van a encontrar?",
+     "feedback": "",
+     "options": [
+      {
+       "text": "En el patio",
+       "correct": false,
+       "feedback": ""
+      },
+      {
+       "text": "En la biblioteca",
+       "correct": true,
+       "feedback": ""
+      },
+      {
+       "text": "En casa de Lucía",
+       "correct": false,
+       "feedback": ""
+      }
+     ]
+    },
+    {
+     "text": "¿A qué hora?",
+     "feedback": "",
+     "options": [
+      {
+       "text": "A las tres",
+       "correct": false,
+       "feedback": ""
+      },
+      {
+       "text": "A las cuatro",
+       "correct": true,
+       "feedback": ""
+      },
+      {
+       "text": "A las seis",
+       "correct": false,
+       "feedback": ""
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "speak": {
+  "stem": "Preséntate: di tu nombre, dónde vives y qué te gusta hacer.",
+  "hint": "",
+  "explanation": "Una buena presentación es corta, clara y termina con algo personal.",
+  "content": {
+   "text": "",
+   "max_seconds": 60,
+   "criteria": [
+    {
+     "text": "Se entiende lo que dice",
+     "points": 2
+    },
+    {
+     "text": "Dice las tres cosas",
+     "points": 2
+    },
+    {
+     "text": "Habla sin leer",
+     "points": 1
+    }
+   ]
+  }
+ },
+ "drag_classify": {
+  "stem": "Lleva cada animal a su grupo.",
+  "hint": "Los mamíferos toman leche al nacer.",
+  "explanation": "El delfín y el murciélago son mamíferos, aunque uno nade y el otro vuele.",
+  "content": {
+   "groups": [
+    {
+     "name": "Mamíferos",
+     "items": [
+      "Delfín",
+      "Murciélago",
+      "Vicuña"
+     ]
+    },
+    {
+     "name": "Aves",
+     "items": [
+      "Pingüino",
+      "Colibrí"
+     ]
+    },
+    {
+     "name": "Reptiles",
+     "items": [
+      "Tortuga",
+      "Iguana"
+     ]
+    }
+   ]
+  }
+ },
+ "mark_words": {
+  "stem": "Marca los verbos.",
+  "hint": "Un verbo dice lo que alguien hace.",
+  "explanation": "«Corre», «salta» y «descansa» dicen lo que hace el perro.",
+  "content": {
+   "text": "El perro [corre] por el parque, [salta] la cerca y [descansa] bajo un árbol."
+  }
+ },
+ "crossword": {
+  "stem": "Resuelve el crucigrama del cuerpo humano.",
+  "hint": "Empieza por la pista que te parezca más fácil: sus letras ayudan con las demás.",
+  "explanation": "El corazón, los pulmones y los riñones trabajan juntos para limpiar la sangre.",
+  "content": {
+   "words": [
+    {
+     "answer": "corazón",
+     "clue": "Bombea la sangre"
+    },
+    {
+     "answer": "pulmón",
+     "clue": "Toma el oxígeno del aire"
+    },
+    {
+     "answer": "riñón",
+     "clue": "Filtra la sangre"
+    },
+    {
+     "answer": "piel",
+     "clue": "Cubre todo el cuerpo"
+    },
+    {
+     "answer": "hueso",
+     "clue": "Forma el esqueleto"
+    }
+   ]
+  }
+ },
+ "wordsearch": {
+  "stem": "Encuentra los animales del Perú.",
+  "hint": "También pueden estar en diagonal.",
+  "explanation": "La vicuña está en el escudo del Perú, y el gallito de las rocas es su ave nacional.",
+  "content": {
+   "words": [
+    {
+     "word": "puma",
+     "clue": "Felino de los Andes"
+    },
+    {
+     "word": "vicuña",
+     "clue": "Está en el escudo nacional"
+    },
+    {
+     "word": "cóndor",
+     "clue": ""
+    },
+    {
+     "word": "llama",
+     "clue": ""
+    }
+   ]
+  }
+ },
+ "memory_pairs": {
+  "stem": "Junta cada animal con su cría.",
+  "hint": "",
+  "explanation": "Muchas crías tienen un nombre propio: el cordero, el potro, el ternero.",
+  "content": {
+   "pairs": [
+    {
+     "a": "Vaca",
+     "b": "Ternero"
+    },
+    {
+     "a": "Oveja",
+     "b": "Cordero"
+    },
+    {
+     "a": "Caballo",
+     "b": "Potro"
+    },
+    {
+     "a": "Gallina",
+     "b": "Pollito"
+    }
+   ]
+  }
+ },
+ "recall_cards": {
+  "stem": "Repasa los símbolos químicos.",
+  "hint": "",
+  "explanation": "Algunos símbolos vienen del latín: Na de «natrium», Fe de «ferrum».",
+  "content": {
+   "cards": [
+    {
+     "front": "Na",
+     "back": "Sodio"
+    },
+    {
+     "front": "Fe",
+     "back": "Hierro"
+    },
+    {
+     "front": "K",
+     "back": "Potasio"
+    },
+    {
+     "front": "Au",
+     "back": "Oro"
+    }
+   ]
+  }
+ },
+ "time_attack": {
+  "stem": "Resuelve todas las que puedas antes de que se acabe el tiempo.",
+  "hint": "",
+  "explanation": "Practicar un minuto al día ayuda a calcular más rápido.",
+  "content": {
+   "operations": [
+    "add",
+    "multiply"
+   ],
+   "level": 1,
+   "seconds": 60,
+   "goal": 8
+  }
+ },
+ "branched_story": {
+  "stem": "Hay humo en el colegio. Decide qué hacer.",
+  "hint": "",
+  "explanation": "Primero avisa, después sal agachado por la ruta señalada, y nunca vuelvas por tus cosas.",
+  "content": {
+   "scenes": [
+    {
+     "image": {
+      "id": "00000000-0000-0000-0000-000000000008",
+      "ratio": 1.6
+     },
+     "text": "Sales al pasillo y ves humo al fondo. No hay ningún adulto cerca.",
+     "ending": "",
+     "options": [
+      {
+       "text": "Toco la alarma y aviso",
+       "result": "Suena la alarma y todos se enteran.",
+       "to": 1
+      },
+      {
+       "text": "Me acerco a ver qué se quema",
+       "result": "El humo te hace toser y casi no ves.",
+       "to": 2
+      }
+     ]
+    },
+    {
+     "image": null,
+     "text": "Empiezan a salir de los salones. Dejaste tu mochila adentro.",
+     "ending": "",
+     "options": [
+      {
+       "text": "Salgo agachado por la salida señalada",
+       "result": "Abajo el aire está más limpio.",
+       "to": 3
+      },
+      {
+       "text": "Vuelvo por mi mochila",
+       "result": "Pierdes un minuto y el pasillo se llena de humo.",
+       "to": 4
+      }
+     ]
+    },
+    {
+     "image": null,
+     "text": "Respiraste mucho humo y tuvieron que ir a buscarte.",
+     "ending": "bad",
+     "options": []
+    },
+    {
+     "image": {
+      "id": "00000000-0000-0000-0000-000000000009",
+      "ratio": 1.6
+     },
+     "text": "Llegas al punto de reunión. Los bomberos apagan el fuego y nadie sale herido.",
+     "ending": "good",
+     "options": []
+    },
+    {
+     "image": null,
+     "text": "Lograste salir, pero con ayuda. La mochila no valía el riesgo.",
+     "ending": "fair",
+     "options": []
+    }
+   ]
+  }
+ },
+ "paused_scene": {
+  "stem": "Sigue el viaje del agua y responde en cada pausa.",
+  "hint": "",
+  "explanation": "El agua se evapora, se condensa en nubes, cae como lluvia y vuelve al mar por los ríos.",
+  "content": {
+   "scenes": [
+    {
+     "image": {
+      "id": "00000000-0000-0000-0000-000000000005",
+      "ratio": 1.6
+     },
+     "text": "El sol calienta el mar durante todo el día.",
+     "question": {
+      "text": "¿Qué le pasa a una parte del agua?",
+      "feedback": "Con el calor, el agua líquida pasa a vapor: se evapora.",
+      "options": [
+       {
+        "text": "Se evapora y sube",
+        "correct": true,
+        "feedback": ""
+       },
+       {
+        "text": "Se congela",
+        "correct": false,
+        "feedback": ""
+       },
+       {
+        "text": "Se hunde",
+        "correct": false,
+        "feedback": ""
+       }
+      ]
+     }
+    },
+    {
+     "image": {
+      "id": "00000000-0000-0000-0000-000000000006",
+      "ratio": 1.6
+     },
+     "text": "El vapor sube, se enfría y se junta en gotitas. Así se forma una nube.",
+     "question": null
+    },
+    {
+     "image": {
+      "id": "00000000-0000-0000-0000-000000000007",
+      "ratio": 1.6
+     },
+     "text": "El viento empuja la nube hacia la montaña, donde hace más frío.",
+     "question": {
+      "text": "¿Adónde irá el agua que cae?",
+      "feedback": "Baja por los ríos hasta el mar, y el ciclo empieza otra vez.",
+      "options": [
+       {
+        "text": "Vuelve al mar por los ríos",
+        "correct": true,
+        "feedback": ""
+       },
+       {
+        "text": "Desaparece",
+        "correct": false,
+        "feedback": ""
+       },
+       {
+        "text": "Se queda siempre en la montaña",
+        "correct": false,
+        "feedback": ""
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "find_image": {
+  "stem": "Encuentra los 3 peligros de esta cocina.",
+  "hint": "Mira el piso, el borde de la mesa y la hornilla.",
+  "explanation": "El piso mojado hace resbalar, el cuchillo puede caer y el mango de la olla se engancha con la ropa.",
+  "content": {
+   "image": {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "ratio": 1.6
+   },
+   "spots": [
+    {
+     "name": "Piso mojado",
+     "x": 37.5,
+     "y": 91,
+     "r": 13
+    },
+    {
+     "name": "Cuchillo al borde de la mesa",
+     "x": 9,
+     "y": 42,
+     "r": 9
+    },
+    {
+     "name": "Mango de la olla hacia afuera",
+     "x": 66,
+     "y": 36,
+     "r": 9
+    }
+   ]
+  }
+ },
+ "compare_slider": {
+  "stem": "Compara el nevado en los dos años. ¿Qué cambió?",
+  "hint": "Fíjate en la parte blanca de la montaña.",
+  "explanation": "Con más calor el glaciar pierde hielo. Al principio el río crece, pero después baja menos agua.",
+  "content": {
+   "before": {
+    "image": {
+     "id": "00000000-0000-0000-0000-000000000002",
+     "ratio": 1.6
+    },
+    "label": "1990"
+   },
+   "after": {
+    "image": {
+     "id": "00000000-0000-0000-0000-000000000003",
+     "ratio": 1.6
+    },
+    "label": "2020"
+   },
+   "options": [
+    {
+     "text": "El glaciar perdió hielo y el río lleva menos agua",
+     "correct": true,
+     "feedback": ""
+    },
+    {
+     "text": "Hay más hielo que antes",
+     "correct": false,
+     "feedback": "Compara cuánta nieve cubre la cumbre."
+    },
+    {
+     "text": "La montaña es más baja",
+     "correct": false,
+     "feedback": "La forma de la montaña es la misma."
+    }
+   ]
+  }
+ },
+ "timeline": {
+  "stem": "Ubica cada hecho en la línea del tiempo.",
+  "hint": "La batalla de Ayacucho fue después de la proclamación de la independencia.",
+  "explanation": "San Martín proclamó la independencia en 1821. Las batallas de Junín y Ayacucho la aseguraron en 1824.",
+  "content": {
+   "events": [
+    {
+     "text": "Rebelión de Túpac Amaru II",
+     "year": 1780
+    },
+    {
+     "text": "Proclamación de la independencia del Perú",
+     "year": 1821
+    },
+    {
+     "text": "Batalla de Ayacucho",
+     "year": 1824
+    }
+   ],
+   "from": 1770,
+   "to": 1830,
+   "margin": 1
+  }
+ },
+ "build_chart": {
+  "stem": "En la biblioteca se prestaron **40 libros en marzo**, **el doble en abril** y **10 menos que en abril en mayo**. Arma el gráfico.",
+  "hint": "Primero calcula abril: el doble de 40.",
+  "explanation": "Marzo: 40. Abril: 2 × 40 = 80. Mayo: 80 − 10 = 70.",
+  "content": {
+   "bars": [
+    {
+     "label": "Marzo",
+     "value": 40
+    },
+    {
+     "label": "Abril",
+     "value": 80
+    },
+    {
+     "label": "Mayo",
+     "value": 70
+    }
+   ],
+   "max": 100,
+   "step": 10,
+   "unit": "Libros prestados"
+  }
+ },
+ "hotspot": {
+  "stem": "Señala cada parte del paisaje.",
+  "hint": "El río cruza la parte de abajo.",
+  "explanation": "El agua baja de la montaña al río, y de ahí riega el valle.",
+  "content": {
+   "image": {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "ratio": 1.6
+   },
+   "spots": [
+    {
+     "name": "Sol",
+     "x": 84,
+     "y": 18,
+     "r": 8
+    },
+    {
+     "name": "Montaña",
+     "x": 31,
+     "y": 45,
+     "r": 13
+    },
+    {
+     "name": "Nube",
+     "x": 62,
+     "y": 23,
+     "r": 9
+    },
+    {
+     "name": "Casa",
+     "x": 19,
+     "y": 71,
+     "r": 11
+    },
+    {
+     "name": "Árbol",
+     "x": 86,
+     "y": 68,
+     "r": 9
+    },
+    {
+     "name": "Río",
+     "x": 59,
+     "y": 84,
+     "r": 9
+    }
+   ]
+  }
+ },
+ "branched_clinical": {
+  "stem": "¿Qué explica mejor el cansancio de Rosa? Pide solo los exámenes que hagan falta.",
+  "hint": "",
+  "explanation": "La hemoglobina y la ferritina bajas muestran anemia por falta de hierro. La radiografía no aportaba nada.",
+  "content": {
+   "image": {
+    "id": "00000000-0000-0000-0000-000000000010",
+    "ratio": 1.6
+   },
+   "text": "Rosa tiene 20 años. Hace dos meses se cansa al subir escaleras y la notan pálida. No tuvo fiebre ni golpes.",
+   "exams": [
+    {
+     "name": "Hemograma",
+     "result": "Hemoglobina: 9 g/dL (lo normal es 12 o más)",
+     "useful": true
+    },
+    {
+     "name": "Ferritina en sangre",
+     "result": "Baja: quedan pocas reservas de hierro",
+     "useful": true
+    },
+    {
+     "name": "Radiografía de rodilla",
+     "result": "Normal",
+     "useful": false
+    },
+    {
+     "name": "Prueba de audición",
+     "result": "Normal",
+     "useful": false
+    }
+   ],
+   "options": [
+    {
+     "text": "Anemia por falta de hierro",
+     "correct": true,
+     "feedback": ""
+    },
+    {
+     "text": "Una fractura",
+     "correct": false,
+     "feedback": "No hubo golpes ni dolor en un hueso."
+    },
+    {
+     "text": "Una infección",
+     "correct": false,
+     "feedback": "No tuvo fiebre, y el hemograma apunta a otra cosa."
+    }
+   ]
+  }
+ },
+ "slider_lab": {
+  "stem": "Vas a apoyar una escalera a 4 metros de altura. ¿Cuánto separas la base de la pared?",
+  "hint": "Por cada 4 metros de altura, 1 metro de separación.",
+  "explanation": "Muy cerca, la escalera cae hacia atrás; muy lejos, la base resbala. La regla es 4 a 1.",
+  "content": {
+   "height": 4,
+   "margin": 0.2
+  }
+ },
+ "board": {
+  "stem": "Lleva las frutas a la canasta.",
+  "hint": "Las frutas se comen.",
+  "explanation": "La manzana, el plátano y las uvas son frutas. La pelota es un juguete.",
+  "content": {
+   "background": "room",
+   "image": null,
+   "elements": [
+    {
+     "key": "n1",
+     "type": "drawing",
+     "drawing": "basket",
+     "x": 50,
+     "y": 74,
+     "size": 34,
+     "turn": 0,
+     "role": "target",
+     "to": null
+    },
+    {
+     "key": "n2",
+     "type": "drawing",
+     "drawing": "apple",
+     "x": 13,
+     "y": 26,
+     "size": 16,
+     "turn": 0,
+     "role": "move",
+     "to": null
+    },
+    {
+     "key": "n3",
+     "type": "drawing",
+     "drawing": "ball",
+     "x": 38,
+     "y": 24,
+     "size": 16,
+     "turn": 0,
+     "role": "wrong",
+     "to": null
+    },
+    {
+     "key": "n4",
+     "type": "drawing",
+     "drawing": "banana",
+     "x": 62,
+     "y": 24,
+     "size": 16,
+     "turn": 0,
+     "role": "move",
+     "to": null
+    },
+    {
+     "key": "n5",
+     "type": "drawing",
+     "drawing": "grapes",
+     "x": 87,
+     "y": 26,
+     "size": 16,
+     "turn": 0,
+     "role": "move",
+     "to": null
+    }
+   ]
+  }
+ },
+ "symbolic": {
+  "stem": "Desarrolla y simplifica: `(x + {a})^2 - {a*a}`",
+  "hint": "El cuadrado de una suma es `(m + n)^2 = m^2 + 2*m*n + n^2`.",
+  "explanation": "`(x + {a})^2 = x^2 + {2*a}x + {a*a}`. Al restar {a*a} queda `x^2 + {2*a}x`.",
+  "content": {
+   "variables": [
+    {
+     "name": "a",
+     "from": 2,
+     "to": 9,
+     "step": 1
+    }
+   ],
+   "rules": "",
+   "expected": "x^2 + 2*a*x",
+   "positive": false,
+   "constant": false
+  }
+ },
+ "stepwise": {
+  "stem": "Resuelve la ecuación y muestra cada paso.",
+  "hint": "Empieza por quitar el {b} que suma: réstalo en los dos lados.",
+  "explanation": "Restamos {b} en los dos lados: `{a}x = {a*k}`. Luego dividimos entre {a}: `x = {k}`.",
+  "content": {
+   "variables": [
+    {
+     "name": "a",
+     "from": 2,
+     "to": 9,
+     "step": 1
+    },
+    {
+     "name": "b",
+     "from": 1,
+     "to": 15,
+     "step": 1
+    },
+    {
+     "name": "k",
+     "from": 2,
+     "to": 9,
+     "step": 1
+    }
+   ],
+   "rules": "",
+   "equation": "a*x + b = a*k + b",
+   "min_lines": 2
+  }
+ },
+ "balance": {
+  "stem": "La balanza está en equilibrio. Todas las cajas pesan lo mismo y cada bolita pesa 1 kg. ¿Cuántos kilos pesa una caja?",
+  "hint": "Quita lo mismo de los dos lados: la balanza sigue en equilibrio.",
+  "explanation": "Quitamos 1 caja y 2 bolitas de cada lado: quedan 2 cajas iguales a 8 bolitas. Cada caja pesa 4 kg.",
+  "content": {
+   "left": {
+    "boxes": 3,
+    "weights": 2
+   },
+   "right": {
+    "boxes": 1,
+    "weights": 10
+   }
+  }
+ },
+ "paint_parts": {
+  "stem": "Pinta `3/4` de la barra.",
+  "hint": "La barra tiene 8 partes. ¿Cuántas son la cuarta parte de 8?",
+  "explanation": "La cuarta parte de 8 es 2. Tres cuartos son 6 partes: `3/4 = 6/8`.",
+  "content": {
+   "shape": "bar",
+   "parts": 8,
+   "needed": 6
+  }
+ },
+ "curve_drag": {
+  "stem": "Mueve la parábola hasta que sea `y = (x - 2)^2 - 3`.",
+  "hint": "El vértice está donde el cuadrado vale cero.",
+  "explanation": "El vértice de `y = (x - 2)^2 - 3` es el punto (2, −3): 2 a la derecha y 3 hacia abajo. No se abre ni se cierra.",
+  "content": {
+   "family": "parabola",
+   "h": 2,
+   "v": -3,
+   "c": 1
+  }
+ },
+ "quantity": {
+  "stem": "Un auto recorre {d} km en {h} horas a velocidad constante. ¿Cuál es su velocidad?",
+  "hint": "Velocidad es distancia entre tiempo.",
+  "explanation": "`{d}/{h} = {d/h}` km/h. También vale en otra unidad: es lo mismo que {d/h/3.6} m/s.",
+  "content": {
+   "variables": [
+    {
+     "name": "d",
+     "from": 60,
+     "to": 240,
+     "step": 30
+    },
+    {
+     "name": "h",
+     "from": 2,
+     "to": 5,
+     "step": 1
+    }
+   ],
+   "rules": "",
+   "formula": "d/h",
+   "unit": "km/h",
+   "others": [],
+   "tolerance": 1
+  }
+ },
+ "multi_stage": {
+  "stem": "Un terreno rectangular mide {a} m de largo y {b} m de ancho. Se cercará con 3 vueltas de alambre, que cuesta 2 soles el metro.",
+  "hint": "El perímetro es la suma de los cuatro lados.",
+  "explanation": "Perímetro: `2*({a} + {b}) = {2*(a+b)}` m. Con 3 vueltas: {6*(a+b)} m. Costo: {12*(a+b)} soles.",
+  "content": {
+   "variables": [
+    {
+     "name": "a",
+     "from": 20,
+     "to": 60,
+     "step": 5
+    },
+    {
+     "name": "b",
+     "from": 10,
+     "to": 40,
+     "step": 5
+    }
+   ],
+   "rules": "a > b",
+   "stages": [
+    {
+     "formula": "2*(a+b)",
+     "unit": "m",
+     "others": [],
+     "tolerance": "",
+     "text": "¿Cuánto mide el perímetro?"
+    },
+    {
+     "formula": "3*r1",
+     "unit": "m",
+     "others": [],
+     "tolerance": "",
+     "text": "¿Cuánto alambre se necesita?"
+    },
+    {
+     "formula": "2*r2",
+     "unit": "",
+     "others": [],
+     "tolerance": "",
+     "text": "¿Cuántos soles cuesta?"
+    }
+   ]
+  }
+ },
+ "match_chart": {
+  "stem": "Une cada función con su gráfico.",
+  "hint": "Mira cuánto vale cada una cuando x es 0.",
+  "explanation": "`y = x^2 - 2` es una parábola que se abre hacia arriba y corta el eje y en −2. `y = -x + 1` baja. `y = 2x` sube y pasa por el origen.",
+  "content": {
+   "type": "curve",
+   "size": 5,
+   "pairs": [
+    {
+     "text": "`y = x^2 - 2`",
+     "data": "x^2 - 2"
+    },
+    {
+     "text": "`y = -x + 1`",
+     "data": "-x + 1"
+    },
+    {
+     "text": "`y = 2x`",
+     "data": "2x"
+    }
+   ]
+  }
+ },
+ "worked_solution": {
+  "stem": "Halla el área encerrada entre la curva `y = x^2` y el eje x, desde x = 0 hasta x = 3. Muestra tu desarrollo.",
+  "hint": "",
+  "explanation": "El área es la integral de `x^2` entre 0 y 3: `3^3/3 - 0 = 9`.",
+  "content": {
+   "min_lines": 3,
+   "final": "9",
+   "criteria": [
+    {
+     "text": "Plantea la integral con sus límites",
+     "points": 2
+    },
+    {
+     "text": "Integra bien",
+     "points": 2
+    },
+    {
+     "text": "Evalúa y concluye",
+     "points": 1
+    }
+   ],
+   "model_answer": "Área = integral de `x^2` entre 0 y 3.\nUna primitiva es `x^3/3`.\nEvaluamos: `3^3/3 - 0^3/3 = 9`."
+  }
+ },
+ "multi_part": {
+  "stem": "Analiza el circuito de la figura.",
+  "hint": "Las dos resistencias en serie se reparten el voltaje de la fuente.",
+  "explanation": "La corriente es `{v}/({r} + {2*r})`, así que R2 recibe dos tercios de los {v} V. Vista desde a y b, la fuente se apaga y las resistencias quedan en paralelo.",
+  "content": {
+   "variables": [
+    {
+     "name": "v",
+     "from": 9,
+     "to": 30,
+     "step": 3
+    },
+    {
+     "name": "r",
+     "from": 2,
+     "to": 6,
+     "step": 1
+    }
+   ],
+   "rules": "",
+   "elements": [
+    {
+     "type": "V",
+     "name": "V1",
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      0,
+      2
+     ],
+     "value": "v",
+     "unit": "V",
+     "control": ""
+    },
+    {
+     "type": "R",
+     "name": "R1",
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      2,
+      0
+     ],
+     "value": "r",
+     "unit": "kΩ",
+     "control": ""
+    },
+    {
+     "type": "R",
+     "name": "R2",
+     "from": [
+      2,
+      0
+     ],
+     "to": [
+      2,
+      2
+     ],
+     "value": "2*r",
+     "unit": "kΩ",
+     "control": ""
+    },
+    {
+     "type": "W",
+     "name": "",
+     "from": [
+      0,
+      2
+     ],
+     "to": [
+      2,
+      2
+     ],
+     "value": "",
+     "unit": "",
+     "control": ""
+    },
+    {
+     "type": "W",
+     "name": "",
+     "from": [
+      2,
+      0
+     ],
+     "to": [
+      4,
+      0
+     ],
+     "value": "",
+     "unit": "",
+     "control": ""
+    },
+    {
+     "type": "W",
+     "name": "",
+     "from": [
+      2,
+      2
+     ],
+     "to": [
+      4,
+      2
+     ],
+     "value": "",
+     "unit": "",
+     "control": ""
+    }
+   ],
+   "terminals": [
+    [
+     4,
+     0
+    ],
+    [
+     4,
+     2
+    ]
+   ],
+   "parts": [
+    {
+     "ask": "v",
+     "text": "Voltaje en R2",
+     "element": "R2",
+     "formula": "",
+     "unit": "",
+     "show_unit": true,
+     "tolerance": 1,
+     "points": 2
+    },
+    {
+     "ask": "i",
+     "text": "Corriente que pasa por R1",
+     "element": "R1",
+     "formula": "",
+     "unit": "",
+     "show_unit": false,
+     "tolerance": 1,
+     "points": 1
+    },
+    {
+     "ask": "rth",
+     "text": "Resistencia de Thévenin entre a y b",
+     "element": "",
+     "formula": "",
+     "unit": "",
+     "show_unit": false,
+     "tolerance": 1,
+     "points": 1
+    }
+   ]
+  }
+ },
+ "fold_box": {
+  "stem": "De una lámina cuadrada de 24 cm se cortan cuatro esquinas iguales y se doblan los lados. ¿Qué corte da la caja con más volumen?",
+  "hint": "Si el corte es muy chico, la caja queda baja. Si es muy grande, queda sin base.",
+  "explanation": "El volumen es `x*(24 - 2x)^2`. Su derivada vale cero en x = 4 y en x = 12, pero con 12 no queda base. El mayor volumen sale con 4 cm.",
+  "content": {
+   "side": 24,
+   "margin": 0.5,
+   "show_volume": false
+  }
+ },
+ "tangent": {
+  "stem": "Lleva el punto a un lugar de `f(x) = x^3/3 - 4x` donde la recta tangente sea horizontal.",
+  "hint": "Una recta horizontal tiene pendiente cero. Mira dónde la curva deja de subir y empieza a bajar.",
+  "explanation": "La derivada es `x^2 - 4`, que vale cero en x = 2 y en x = -2. En esos puntos la curva deja de subir o de bajar.",
+  "content": {
+   "curve": "x^3/3 - 4x",
+   "size": 10,
+   "slope": 0,
+   "margin": 0.2,
+   "show_slope": true
+  }
+ },
+ "integral": {
+  "stem": "Calcula la integral.",
+  "hint": "Sube el exponente en 1 y divide entre el exponente nuevo.",
+  "explanation": "El exponente sube a 3 y se divide entre 3: `{3*a}x^3/3 = {a}x^3`. La derivada de una constante es cero: por eso se agrega C.",
+  "content": {
+   "variables": [
+    {
+     "name": "a",
+     "from": 2,
+     "to": 9,
+     "step": 1
+    }
+   ],
+   "rules": "",
+   "integrand": "3*a*x^2",
+   "letter": "x",
+   "expected": "a*x^3",
+   "positive": false,
+   "wrong": [
+    {
+     "formula": "3*a*x^3",
+     "message": "Falta dividir entre el exponente nuevo."
+    },
+    {
+     "formula": "6*a*x",
+     "message": "Derivaste en vez de integrar."
+    }
+   ]
+  }
+ },
+ "letter_formula": {
+  "stem": "Una viga de longitud L se apoya en sus extremos y lleva una carga P en el centro. Escribe la fórmula del momento máximo.",
+  "hint": "Cada apoyo soporta la mitad de la carga, y está a media viga del centro.",
+  "explanation": "La reacción es `P/2` y actúa a `L/2` del centro: `P/2*L/2 = P*L/4`.",
+  "content": {
+   "variables": [],
+   "rules": "",
+   "expected": "P*L/4",
+   "positive": true,
+   "wrong": [
+    {
+     "formula": "P*L/2",
+     "message": "Usaste toda la carga: cada apoyo soporta la mitad."
+    },
+    {
+     "formula": "P*L/8",
+     "message": "Ese 8 es de otra viga, la de carga repartida."
+    }
+   ]
+  }
+ },
+ "split_quantity": {
+  "stem": "Una barra de {A} cm² de sección soporta una tracción de {P} kN. Calcula el esfuerzo.",
+  "hint": "El esfuerzo es la fuerza entre el área. Recuerda: 1 cm² son 0.0001 m².",
+  "explanation": "`{P}/{A}*10 = {10*P/A}` MPa. Un MPa es un newton por milímetro cuadrado.",
+  "content": {
+   "variables": [
+    {
+     "name": "P",
+     "from": 20,
+     "to": 120,
+     "step": 10
+    },
+    {
+     "name": "A",
+     "from": 3,
+     "to": 12,
+     "step": 1
+    }
+   ],
+   "rules": "",
+   "formula": "10*P/A",
+   "unit": "MPa",
+   "others": [
+    "kN",
+    "cm^2",
+    "kN·m"
+   ],
+   "decimals": 1
+  }
+ },
+ "param_single": {
+  "stem": "Una resistencia de {R} ohmios está conectada a {V} voltios. ¿Qué corriente pasa?",
+  "hint": "La ley de Ohm: la corriente es el voltaje entre la resistencia.",
+  "explanation": "`{V}/{R} = {V/R}` amperios.",
+  "content": {
+   "variables": [
+    {
+     "name": "V",
+     "from": 12,
+     "to": 48,
+     "step": 12
+    },
+    {
+     "name": "R",
+     "from": 5,
+     "to": 30,
+     "step": 5
+    }
+   ],
+   "rules": "",
+   "formula": "V/R",
+   "unit": "A",
+   "wrong": [
+    {
+     "formula": "R/V",
+     "message": "Invertiste la división: es voltaje entre resistencia."
+    },
+    {
+     "formula": "V*R",
+     "message": "Se divide, no se multiplica."
+    },
+    {
+     "formula": "V-R",
+     "message": "No se restan: miden cosas distintas."
+    }
+   ]
+  }
+ },
+ "param_tf": {
+  "stem": "Una viga de {L} m se apoya en sus extremos, A y B. Tiene una carga a {a} m del apoyo A.",
+  "hint": "Compara a qué distancia está la carga de cada apoyo.",
+  "explanation": "La carga está a {a} m de A y a {L-a} m de B. El apoyo más cercano a la carga soporta más.",
+  "content": {
+   "variables": [
+    {
+     "name": "L",
+     "from": 6,
+     "to": 12,
+     "step": 2
+    },
+    {
+     "name": "a",
+     "from": 1,
+     "to": 11,
+     "step": 1
+    }
+   ],
+   "rules": "a < L; a != L/2",
+   "statement": "El apoyo A soporta más que el apoyo B.",
+   "condition": "a < L/2",
+   "message": "El apoyo más cercano a la carga es el que soporta más."
+  }
+ },
+ "matrix": {
+  "stem": "Multiplica las matrices.",
+  "hint": "Cada casilla es una fila de A por una columna de B.",
+  "explanation": "La primera casilla es la fila 1 de A por la columna 1 de B: `{a}*1 + 2*3 = {a+6}`. Las demás salen igual.",
+  "content": {
+   "variables": [
+    {
+     "name": "a",
+     "from": 2,
+     "to": 9,
+     "step": 1
+    }
+   ],
+   "rules": "",
+   "operation": "multiply",
+   "given": [
+    {
+     "cells": [
+      [
+       "a",
+       "2"
+      ],
+      [
+       "0",
+       "1"
+      ]
+     ]
+    },
+    {
+     "cells": [
+      [
+       "1",
+       "4"
+      ],
+      [
+       "3",
+       "-1"
+      ]
+     ]
+    }
+   ],
+   "result": [
+    [
+     "",
+     ""
+    ],
+    [
+     "",
+     ""
+    ]
+   ]
+  }
+ },
+ "value_set": {
+  "stem": "Encuentra las raíces de `s^2 + {2*a}s + {a^2+b^2} = 0`.",
+  "hint": "Usa la fórmula general. Si lo que va dentro de la raíz es negativo, las soluciones son complejas.",
+  "explanation": "Lo de dentro de la raíz es {-4*b^2}: las raíces son -{a} + {b}i y -{a} - {b}i.",
+  "content": {
+   "variables": [
+    {
+     "name": "a",
+     "from": 1,
+     "to": 5,
+     "step": 1
+    },
+    {
+     "name": "b",
+     "from": 2,
+     "to": 6,
+     "step": 1
+    }
+   ],
+   "rules": "",
+   "items": [
+    "-a + b*i",
+    "-a - b*i"
+   ]
+  }
+ },
+ "interval": {
+  "stem": "Resuelve la inecuación `{a} <= x + {b} < {a+c}` y escribe el intervalo.",
+  "hint": "Resta {b} en las tres partes.",
+  "explanation": "Al restar {b} queda `{a-b} <= x < {a+c-b}`. El primero se incluye y el segundo no.",
+  "content": {
+   "variables": [
+    {
+     "name": "a",
+     "from": 3,
+     "to": 9,
+     "step": 1
+    },
+    {
+     "name": "b",
+     "from": 1,
+     "to": 5,
+     "step": 1
+    },
+    {
+     "name": "c",
+     "from": 2,
+     "to": 6,
+     "step": 1
+    }
+   ],
+   "rules": "",
+   "low": "a - b",
+   "high": "a + c - b",
+   "with_low": true,
+   "with_high": false
+  }
+ },
+ "diagram_draw": {
+  "stem": "Dibuja el diagrama de fuerza cortante de esta viga.",
+  "hint": "Primero halla la reacción en A. Cada carga hace bajar el diagrama lo que ella vale.",
+  "explanation": "La reacción en A es `30*4/6 = 20` kN. Al pasar la carga baja 30 kN y queda en -10 kN, que es lo que devuelve el apoyo B.",
+  "content": {
+   "diagram": "shear",
+   "length": 6,
+   "loads": [
+    {
+     "at": 2,
+     "force": 30
+    }
+   ]
+  }
+ },
+ "surface_3d": {
+  "stem": "Gira la superficie. ¿Cuál es su ecuación?",
+  "hint": "Mira los cortes: en una dirección la curva sube y en la otra baja.",
+  "explanation": "Al avanzar por x la curva sube, como `x^2`; al avanzar por y baja, como `-y^2`. Es una silla de montar.",
+  "content": {
+   "surface": "x^2 - y^2",
+   "size": 2,
+   "options": [
+    {
+     "text": "`z = x^2 - y^2`",
+     "correct": true,
+     "feedback": ""
+    },
+    {
+     "text": "`z = x^2 + y^2`",
+     "correct": false,
+     "feedback": "Esa sube en las dos direcciones, como un cuenco."
+    },
+    {
+     "text": "`z = x^2`",
+     "correct": false,
+     "feedback": "Esa queda plana al avanzar por y, como un canal."
+    },
+    {
+     "text": "`z = x + y`",
+     "correct": false,
+     "feedback": "Esa es un plano: no tiene curvas."
+    }
+   ]
+  }
+ },
+ "time_function": {
+  "stem": "Un condensador descargado se conecta a {V} voltios a través de una resistencia. La constante de tiempo es {T} segundos. Escribe su voltaje y dibújalo.",
+  "hint": "Empieza en 0 y se acerca a {V}. En {T} segundos hace el 63 % del camino.",
+  "explanation": "Llega a {V} y le falta cada vez menos: `v = {V} - {V}*e^(-t/{T})`. En t = 0 vale 0.",
+  "content": {
+   "variables": [
+    {
+     "name": "V",
+     "from": 6,
+     "to": 24,
+     "step": 6
+    },
+    {
+     "name": "T",
+     "from": 2,
+     "to": 5,
+     "step": 1
+    }
+   ],
+   "rules": "",
+   "ask": "both",
+   "name": "v",
+   "unit": "V",
+   "start": "0",
+   "end": "V",
+   "tau": "T"
+  }
+ },
+ "satisfies": {
+  "stem": "Encuentra una función que cumpla la ecuación y su condición.",
+  "hint": "¿Qué función, al derivarla, da el triple de sí misma?",
+  "explanation": "La derivada de `e^(3x)` es `3e^(3x)`. Con `2e^(3x)` se cumple la ecuación, y en x = 0 vale 2.",
+  "content": {
+   "function": "y",
+   "letters": [
+    "x"
+   ],
+   "equation": "y' - 3*y = 0",
+   "conditions": [
+    "y(0) = 2"
+   ],
+   "constants": [],
+   "expected": "2*e^(3*x)"
+  }
+ },
+ "trace_mark": {
+  "stem": "Toca todos los latidos que veas.",
+  "hint": "Busca los picos altos y delgados.",
+  "explanation": "Cada pico alto es un latido. La onda baja que viene después es parte del mismo latido: el corazón se prepara para el siguiente.",
+  "content": {
+   "rhythm": "regular",
+   "rate": 75,
+   "ask": "all"
+  }
+ },
+ "heart_sound": {
+  "stem": "Escucha este corazón. ¿Cómo late?",
+  "hint": "Cuenta en voz baja y fíjate si el siguiente latido llega siempre a tiempo.",
+  "explanation": "Unos latidos llegan muy seguidos y otros se demoran, sin orden: el ritmo es irregular.",
+  "content": {
+   "rhythm": "irregular",
+   "rate": 80,
+   "options": [
+    {
+     "text": "Regular y normal",
+     "correct": false,
+     "feedback": "Escucha los silencios: no duran lo mismo."
+    },
+    {
+     "text": "Irregular",
+     "correct": true,
+     "feedback": ""
+    },
+    {
+     "text": "Regular y muy lento",
+     "correct": false,
+     "feedback": "No es lento: son unos 80 latidos por minuto."
+    }
+   ]
+  }
+ },
+ "trace_measure": {
+  "stem": "Mide cuánto tarda este corazón entre un latido y el siguiente.",
+  "hint": "Pon una punta en un pico alto y la otra en el pico que sigue.",
+  "explanation": "De pico a pico hay 25 cuadros chicos: 25 × 0.04 = 1 segundo. Este corazón late 60 veces por minuto.",
+  "content": {
+   "ask": "rr",
+   "rate": 60,
+   "pr": 0.16,
+   "margin": 1
+  }
+ }
+}

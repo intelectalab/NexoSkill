@@ -1,32 +1,44 @@
-import { askNexoSkill } from '../leads/api';
-import { AskForm } from '../leads/AskForm';
-import { texts as leads } from '../leads/texts';
-import type { Landing } from './api';
-import { Label, WIDE } from './parts';
+import type { Origin } from '../leads/api';
+import { pages, opens } from './pages';
+import { pageTexts } from './pageTexts';
+import { Label, More, WIDE } from './parts';
+import type { PageProps } from './ProductPages';
+import { SiteForm } from './SiteForm';
 import { texts } from './texts';
 
-const t = texts.ask;
+export const CARD = 'border-line bg-surface rounded-2xl border p-5 @[560px]:p-7';
+export const TITLE =
+  'text-[clamp(2rem,4cqw,3.125rem)] leading-[1.08] font-bold tracking-[-0.035em] text-balance';
 
-/** Pedir una demostración. Llega a Interesados, en la administración. */
-export function Ask({ landing }: { landing: Landing }) {
+/** Pedir una demostración, una prueba de 30 días o una cuenta de docente para probar. */
+export function Ask({
+  landing,
+  title,
+  description,
+  origin,
+}: PageProps & { origin: Exclude<Origin, 'CONTACT'> }) {
+  const { label, steps } = pageTexts.ask[origin];
   const email = landing.contact_email;
   return (
     <section className="bg-site-mist pt-17.5 pb-22">
       <div className={`${WIDE} grid gap-x-15 gap-y-10 @[820px]:grid-cols-2`}>
         <div className="grid content-start gap-4">
-          <Label>{t.label}</Label>
-          <h1 className="text-[clamp(2rem,4cqw,3.125rem)] leading-[1.08] font-bold tracking-[-0.035em] text-balance">
-            {t.title}
-          </h1>
-          <p className="text-muted max-w-[60ch]">{t.text}</p>
+          <Label>{label}</Label>
+          <h1 className={TITLE}>{title}</h1>
+          <p className="text-muted max-w-[60ch]">{description}</p>
           <ol className="text-muted grid list-decimal gap-2 pl-5.5">
-            {t.steps.map((step) => (
+            {steps.map((step) => (
               <li key={step}>{step}</li>
             ))}
           </ol>
+          {origin !== 'TRIAL' && opens(landing, 'trial') && (
+            <More to={pages.trial} className="text-brand-ink justify-self-start">
+              {texts.nav.trial}
+            </More>
+          )}
           {email && (
             <p className="text-muted">
-              {t.contact}{' '}
+              {texts.ask.contact}{' '}
               <a
                 href={`mailto:${email}`}
                 className="text-brand-ink font-semibold break-all underline"
@@ -36,11 +48,8 @@ export function Ask({ landing }: { landing: Landing }) {
             </p>
           )}
         </div>
-        <div className="border-line bg-surface rounded-2xl border p-5 @[560px]:p-7">
-          <AskForm
-            labels={{ interest: leads.words.platform.interest, size: leads.words.platform.size }}
-            send={askNexoSkill}
-          />
+        <div className={CARD}>
+          <SiteForm landing={landing} origin={origin} />
         </div>
       </div>
     </section>

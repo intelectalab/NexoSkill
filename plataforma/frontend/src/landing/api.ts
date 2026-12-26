@@ -25,9 +25,22 @@ export interface Plan extends Entry {
 export type Section =
   'tour' | 'steps' | 'course' | 'solutions' | 'try' | 'plans' | 'posts' | 'questions' | 'closing';
 /** Lo que todavía no funciona: el sitio no lo menciona hasta que el equipo lo activa. */
-export type Pending = 'scorm' | 'moodle' | 'domain' | 'account' | 'topics' | 'levels' | 'export';
+export type Pending =
+  | 'scorm'
+  | 'moodle'
+  | 'domain'
+  | 'account'
+  | 'topics'
+  | 'levels'
+  | 'export'
+  | 'invoices'
+  | 'ai'
+  | 'playtime'
+  | 'proctor'
+  | 'trial'
+  | 'teachers';
 /** Las imágenes que se cambian desde la administración. */
-export type Box = 'tour' | SolutionKind;
+export type Box = 'tour' | SolutionKind | 'about' | 'share';
 export type SolutionKind = 'company' | 'higher' | 'academy' | 'center' | 'school' | 'kinder';
 
 /** Lo que escribe el equipo de NexoSkill. */
@@ -44,7 +57,12 @@ export interface LandingContent {
   whatsapp: string | null;
   plans: Plan[];
   questions: Entry[];
+  /** Las de la página de precios. */
+  plan_questions: Entry[];
   quotes: Entry[];
+  /** Sin texto, la página no se ofrece. */
+  terms: string | null;
+  privacy: string | null;
   /** Se puede pedir una demostración. */
   form: boolean;
   hidden: Section[];
@@ -90,4 +108,15 @@ export const fetchPosts = (signal: AbortSignal) =>
 export const fetchPost = (slug: string, signal: AbortSignal) =>
   request<{ data: Post }>('GET', `/landing/posts/${encodeURIComponent(slug)}`, { signal }).then(
     ({ data }) => data,
+  );
+
+/** En producción la página ya trae sus datos: no hace falta pedirlos. */
+export function dataInPage(): Landing | null {
+  const text = document.getElementById('site-data')?.textContent;
+  return text ? (JSON.parse(text) as Landing) : null;
+}
+
+export const findCertificate = (code: string) =>
+  request<{ data: { url: string } }>('GET', `/landing/certificates/${code}`).then(
+    ({ data }) => data.url,
   );

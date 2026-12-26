@@ -62,7 +62,10 @@ const contentOf = (landing: Landing): LandingContent => ({
     featured: plan.featured,
   })),
   questions: landing.questions,
+  plan_questions: landing.plan_questions,
   quotes: landing.quotes,
+  terms: landing.terms,
+  privacy: landing.privacy,
   form: landing.form,
   hidden: landing.hidden,
   ready: landing.ready,
@@ -231,6 +234,15 @@ function Form({
             onChange={(questions) => set({ questions })}
           />
           <Rows
+            words={t.planQuestions}
+            list={draft.plan_questions}
+            max={12}
+            name="plan_questions"
+            errors={form.fields}
+            blank={{ title: '', text: '' }}
+            onChange={(plan_questions) => set({ plan_questions })}
+          />
+          <Rows
             words={t.quotes}
             list={draft.quotes}
             max={6}
@@ -239,6 +251,25 @@ function Form({
             blank={{ title: '', text: '' }}
             onChange={(quotes) => set({ quotes })}
           />
+
+          <fieldset className="border-line grid gap-5 border-t pt-5">
+            <legend className="sr-only">{t.legal.title}</legend>
+            <div>
+              <h2 className="text-xl font-bold">{t.legal.title}</h2>
+              <p className="text-muted">{t.legal.hint}</p>
+            </div>
+            {(['terms', 'privacy'] as const).map((what) => (
+              <TextArea
+                key={what}
+                label={t.legal[what]}
+                value={draft[what] ?? ''}
+                maxLength={30000}
+                rows={8}
+                onChange={(e) => set({ [what]: e.target.value })}
+                error={form.fields[what]}
+              />
+            ))}
+          </fieldset>
 
           {form.message && <Notice>{form.message}</Notice>}
           {Object.keys(form.fields).length > 0 && <Notice>{t.review}</Notice>}
@@ -285,7 +316,7 @@ function Rows<T extends Entry & { price?: string; yearly?: string | null; featur
   words: { title: string; hint: string; one: string; name: string; text: string; add: string };
   list: T[];
   max: number;
-  name: 'plans' | 'questions' | 'quotes';
+  name: 'plans' | 'questions' | 'plan_questions' | 'quotes';
   errors: Record<string, string>;
   blank: T;
   onChange: (next: T[]) => void;
@@ -333,7 +364,7 @@ function Rows<T extends Entry & { price?: string; yearly?: string | null; featur
           <TextArea
             label={label(words.text, i)}
             value={row.text ?? ''}
-            maxLength={{ plans: 600, questions: 800, quotes: 400 }[name]}
+            maxLength={{ plans: 600, questions: 800, plan_questions: 800, quotes: 400 }[name]}
             rows={3}
             error={error(i, 'text')}
             onChange={(e) => put(i, { text: e.target.value } as Partial<T>)}
@@ -423,14 +454,16 @@ function ImageBox({
         <h3 className="font-bold">{name}</h3>
         <p className="text-muted">{t.images.size(size)}</p>
       </div>
-      {own || (box !== 'tour' && hasPhoto(landing, box)) ? (
+      {hasPhoto(landing, box) ? (
         <Photo
           landing={shown}
           box={box}
-          className={`w-full rounded-xl ${box === 'tour' ? 'aspect-2/1' : 'aspect-3/2'}`}
+          className={`w-full rounded-xl ${{ tour: 'aspect-2/1', share: 'aspect-[1200/630]' }[box as string] ?? 'aspect-3/2'}`}
         />
       ) : (
-        <p className="bg-soft rounded-xl p-4">{box === 'tour' ? t.images.drawn : t.images.panel}</p>
+        <p className="bg-soft rounded-xl p-4">
+          {box === 'tour' ? t.images.drawn : box === 'share' ? t.images.shared : t.images.panel}
+        </p>
       )}
       <Field
         label={`${name}: ${own ? t.images.change : t.images.choose}`}

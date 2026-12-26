@@ -1,5 +1,7 @@
 import { request } from '../http';
+import type { SolutionKind } from '../landing/api';
 
+export type Origin = 'DEMO' | 'CONTACT' | 'TRIAL' | 'TEACHER';
 export type Stage = 'NEW' | 'TALKING' | 'PROPOSAL' | 'WON' | 'LOST';
 
 export interface Lead {
@@ -12,6 +14,9 @@ export interface Lead {
   size: number | null;
   message: string | null;
   source: 'WEB' | 'MANUAL';
+  /** Solo en NexoSkill: qué tipo de institución es y desde qué página escribió. */
+  kind?: SolutionKind | null;
+  origin?: Origin | null;
   stage: Stage;
   next_step: string | null;
   /** AAAA-MM-DD */
@@ -65,7 +70,7 @@ export type LeadsApi = ReturnType<typeof leadsAt>;
 export const institutionLeads = leadsAt('/sales/leads');
 export const platformLeads = leadsAt('/platform/leads');
 
-export const askNexoSkill = (body: LeadInput) =>
+export const askNexoSkill = (body: LeadInput & { kind: SolutionKind | ''; origin: Origin }) =>
   request<undefined>('POST', '/landing/leads', { body });
 export const askInstitution = (body: LeadInput, product: { id: string; bundle: boolean } | null) =>
   request<undefined>('POST', '/web/leads', {

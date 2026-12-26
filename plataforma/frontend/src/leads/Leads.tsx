@@ -169,6 +169,13 @@ function Detail({ id, api, whose, onChange, onClose }: Own & { id: string; onCha
                   {shown.size !== null && ` · ${t.students(shown.size)}`}
                 </p>
               )}
+              {(shown.kind ?? shown.origin) && (
+                <p className="text-muted">
+                  {[shown.kind && t.kinds[shown.kind], shown.origin && t.origins[shown.origin]]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
               {shown.email && (
                 <a href={`mailto:${shown.email}`} className={`${link} break-all`}>
                   {shown.email}

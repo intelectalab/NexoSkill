@@ -10,16 +10,23 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /** Las instituciones interesadas en NexoSkill: escriben desde la portada y las atiende el equipo. */
 final readonly class LeadController
 {
     private const array NAMES = ['NEW' => 'Nuevo', 'TALKING' => 'En conversación', 'PROPOSAL' => 'Propuesta enviada', 'WON' => 'Ya es cliente', 'LOST' => 'No contrató'];
 
-    /** Desde la portada, sin cuenta. */
+    private const array KINDS = ['company', 'higher', 'academy', 'center', 'school', 'kinder'];
+
+    /** Desde qué página escribió: demostración, contacto, prueba de 30 días o prueba para docentes. */
+    private const array ORIGINS = ['DEMO', 'CONTACT', 'TRIAL', 'TEACHER'];
+
+    /** Desde el sitio de ventas, sin cuenta. */
     public function ask(Request $request): Response
     {
-        $this->book()->add(LeadBook::read($request, fromWeb: true));
+        $request->validate(['kind' => ['nullable', Rule::in(self::KINDS)], 'origin' => ['nullable', Rule::in(self::ORIGINS)]], ['kind.*' => 'Elige un tipo de institución.']);
+        $this->book()->add([...LeadBook::read($request, fromWeb: true), 'kind' => $request->string('kind')->value() ?: null, 'origin' => $request->string('origin')->value() ?: 'DEMO']);
 
         return new Response(status: 204);
     }

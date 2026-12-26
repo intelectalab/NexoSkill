@@ -5,7 +5,20 @@ import { texts } from './texts';
 
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; status: Status };
 
+/** Cuando no hay sitio que la rodee: una dirección que no es nuestra o un servidor que no responde. */
 export function StatusPage() {
+  return (
+    <main className="mx-auto grid max-w-2xl gap-6 px-4 py-10">
+      <header className="grid gap-2">
+        <p className="text-brand-ink text-lg font-bold">NexoSkill</p>
+        <h1 className="text-3xl font-bold text-balance">{texts.title}</h1>
+      </header>
+      <Services />
+    </main>
+  );
+}
+
+export function Services() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -35,14 +48,10 @@ export function StatusPage() {
           : texts.someDown;
 
   return (
-    <main className="mx-auto grid max-w-2xl gap-6 px-4 py-10">
-      <header className="grid gap-2">
-        <p className="text-brand-ink text-lg font-bold">NexoSkill</p>
-        <h1 className="text-3xl font-bold text-balance">{texts.title}</h1>
-        <p role="status" className="text-muted text-lg">
-          {summary}
-        </p>
-      </header>
+    <div className="grid gap-6">
+      <p role="status" className="text-muted text-lg">
+        {summary}
+      </p>
 
       {state.kind === 'ready' && (
         <ul className="divide-line border-line divide-y border-y">
@@ -75,10 +84,10 @@ export function StatusPage() {
         type="button"
         onClick={retry}
         disabled={state.kind === 'loading'}
-        className="bg-brand min-h-12 justify-self-start rounded-full px-6 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+        className="bg-brand rounded-button min-h-12 justify-self-start px-6 font-semibold text-white hover:brightness-110 disabled:opacity-50"
       >
         {texts.retry}
       </button>
-    </main>
+    </div>
   );
 }

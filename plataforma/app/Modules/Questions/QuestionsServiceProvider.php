@@ -26,7 +26,11 @@ use App\Modules\Questions\Http\ImportController;
 use App\Modules\Questions\Http\QuestionController;
 use App\Modules\Questions\Http\QuizController;
 use App\Modules\Questions\Http\ReviewController;
+use App\Modules\Questions\Http\SampleController;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -49,6 +53,10 @@ final class QuestionsServiceProvider extends ServiceProvider
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->job(new CloseQuizzes)->everyFifteenSeconds();
         });
+
+        // Un juego manda una petición por jugada
+        RateLimiter::for('samples', fn (Request $request): Limit => Limit::perMinute(240)->by('samples|'.$request->ip()));
+        Route::post('api/v1/landing/activities/{kind}', SampleController::class)->where('kind', '[a-z0-9_]{1,24}')->middleware('throttle:samples');
 
         Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT'])->group(function (): void {
             Route::prefix('learn/courses/{course}/quizzes/{item}')->whereUuid(['course', 'item'])->group(function (): void {

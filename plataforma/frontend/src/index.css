@@ -91,6 +91,17 @@
   --color-site-leaf-ink: #0b5e4c;
   --color-site-clay: #c2410c;
   --color-site-bone: #d9cfd8;
+  /* Los videos cortos */
+  --color-site-fog: #f4eef3;
+  --color-site-pine: #143a36;
+  --color-site-umber: #3a2403;
+  --color-site-bronze: #6b4a15;
+  --color-site-wire: #7d4b7a;
+  --color-site-sky: #9ad4f5;
+  --color-site-hill: #5c8a5a;
+  --color-site-lake: #1f6fd6;
+  --color-site-foam: #7db6f2;
+  --color-site-storm: #c3cdd7;
 
   /* Antes de conocer la institución: el color de NexoSkill */
   --color-brand: light-dark(#33415c, #828a9b);
@@ -144,6 +155,16 @@
     --color-ink: var(--color-site-deep);
     --color-muted: var(--color-site-text);
     --color-line: #dccfda;
+    /* Al construir, los de dos temas quedan resueltos con el del equipo: aquí se repiten los claros */
+    --color-ok: #0f704a;
+    --color-ok-soft: #dff5ea;
+    --color-bad: #bf2c36;
+    --color-bad-soft: #fde9ea;
+    --color-warn: #8c5300;
+    --color-warn-soft: #fff0cf;
+    --color-lock: #56647c;
+    --color-mark: #ffe45c;
+    --color-pen: #c41e30;
     --color-brand: var(--color-site-carmine);
     --color-on-brand: #ffffff;
     --color-brand-ink: var(--color-site-carmine);
