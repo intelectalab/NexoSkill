@@ -39,7 +39,7 @@ final readonly class ParticipantController
         /** @var list<string> $ids */
         $ids = $request->input('student_ids');
 
-        return new JsonResponse(['data' => ['added' => $this->enrollments->enroll($course, $people->only($ids), 'person'), 'unknown' => []]]);
+        return new JsonResponse(['data' => ['added' => $this->enrollments->enroll($course, $people->only($ids), 'person', withinSeats: true), 'unknown' => []]]);
     }
 
     public function destroy(string $course, string $student): JsonResponse

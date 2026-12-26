@@ -39,6 +39,9 @@ final class AuditSentences
         'group.deleted' => ['people', 'eliminó la sección «{name}»'],
 
         'course.published' => ['courses', 'publicó el curso «{course}»'],
+        'course.copied' => ['courses', 'creó el curso «{course}» desde «{from}»'],
+        'course.archived' => ['courses', 'archivó el curso «{course}»'],
+        'course.restored' => ['courses', 'sacó del archivo el curso «{course}»'],
         'course.enrolled' => ['courses', 'inscribió en «{course}» (alumnos: {students})'],
         'course.unenrolled' => ['courses', 'retiró a {student} de «{course}»'],
         'path.saved' => ['courses', 'guardó la ruta «{name}»'],

@@ -2,17 +2,20 @@
 
 declare(strict_types=1);
 
+use App\Modules\Platform\Infrastructure\PlatformAdmin;
 use App\Modules\Questions\Application\MathService;
 use App\Modules\Questions\Domain\Calculated;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\KindCatalog;
 use App\Modules\Questions\Domain\Variants;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\School;
 use Tests\TestCase;
 
 const EXPLANATION = 'EXPLICACION-RESERVADA';
 const HINT = 'PISTA-RESERVADA';
+const PLATFORM = 'http://admin.nexoskill.test/api/v1/platform';
 
 pest()->extend(TestCase::class)->in('Feature', 'Isolation');
 // Sin base de datos: solo lo que calcula el código
@@ -188,4 +191,20 @@ function readFully(string $kind, object $q, array $raw): array
 
     return $type instanceof Calculated
         ? $type->checked($response, array_map(fn (array $job): mixed => app(MathService::class)->run(...$job), $type->toCheck($q->prompt, $q->secret, $response))) : $response;
+}
+
+function platformAdmin(?string $secret = null): PlatformAdmin
+{
+    $admin = new PlatformAdmin(['email' => Str::random(8).'@nexoskill.test', 'full_name' => 'Equipo', 'password_hash' => 'clave-de-prueba']);
+    $admin->email = mb_strtolower($admin->email);
+    $admin->two_factor_secret_enc = $secret;
+    $admin->save();
+
+    return $admin->refresh();
+}
+
+/** Como si hubiera pasado los dos pasos del ingreso. */
+function asTeam(TestCase $test, PlatformAdmin $admin): TestCase
+{
+    return $test->actingAs($admin, 'platform')->withSession([PlatformAdmin::STAMP => $admin->refresh()->stamp()]);
 }

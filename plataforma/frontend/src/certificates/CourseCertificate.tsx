@@ -136,6 +136,19 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
   );
 }
 
+/** Solo lo que se decide: qué diseño da, a quién y por cuánto tiempo. */
+export function CertificateSettings({ courseId }: { courseId: string }) {
+  const [data, error, setData] = useLoad(
+    (signal) => certificates.course(courseId, signal),
+    courseId,
+  );
+  return (
+    <Loaded value={data} error={error}>
+      {(shown) => <Form courseId={courseId} data={shown} onSaved={setData} />}
+    </Loaded>
+  );
+}
+
 function Form({
   courseId,
   data,

@@ -1,3 +1,4 @@
+import type { Difficulty } from '../courses/api';
 import type { Scene } from '../questions/board/draft';
 import { request } from '../http';
 import type { ImportResult } from '../institution/api';
@@ -84,7 +85,20 @@ interface ForSale {
   enrolled: boolean;
   order: { id: string; status: 'PENDING' | 'REVIEW' } | null;
 }
-export interface CatalogCourse extends ForSale {
+/** Lo que un curso en venta dice de sí. */
+export interface AboutCourse {
+  drawing?: string | null;
+  world?: number | null;
+  category?: string | null;
+  difficulty?: Difficulty | null;
+  goals?: string | null;
+  mode?: 'GUIDED' | 'SELF' | null;
+  hours?: number | null;
+  starts_on?: string | null;
+  /** Por qué no recibe a nadie: sin cupos, o fuera de sus fechas. */
+  closed?: string | null;
+}
+export interface CatalogCourse extends ForSale, AboutCourse {
   cover: Scene | null;
   sections: { title: string; items: number }[];
   /** Cuántas secciones se prueban sin pagar. */
@@ -456,6 +470,8 @@ export const sales = {
   annul: (id: string, reason: string) =>
     request<Data<SaleOrder>>('POST', `/sales/${id}/annul`, { body: { reason } }).then(data),
   offers: (signal: AbortSignal) => request<Offers>('GET', '/sales/offers', { signal }),
+  offer: (courseId: string, signal: AbortSignal) =>
+    request<Data<Offer>>('GET', `/sales/offers/${courseId}`, { signal }).then(data),
   price: (
     courseId: string,
     body: { price: string; parts: number; listed: boolean; free: number; featured: boolean },

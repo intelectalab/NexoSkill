@@ -2,6 +2,7 @@ import { ImagePlus, Pencil, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { asApiError } from '../http';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
@@ -10,6 +11,8 @@ import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
+import { fitsWide } from './crop';
+import { Cropper } from './Cropper';
 import { type Image, type ImageData, images, type LibraryImage } from './images';
 import { Credit, Picture } from './Picture';
 import { texts } from './texts';
@@ -80,14 +83,21 @@ export function ImageField({
 
 type View = 'list' | 'new' | LibraryImage;
 
-function Library({
+export function Library({
+  crop = false,
+  file = null,
   onPick,
   onClose,
 }: {
+  /** Va a lo ancho, como la imagen de un curso: antes se elige qué parte se ve. */
+  crop?: boolean;
+  /** Ya soltó una: empieza por ella. */
+  file?: File | null;
   onPick: (image: LibraryImage) => void;
   onClose: () => void;
 }) {
-  const [view, setView] = useState<View>('list');
+  const [view, setView] = useState<View>(file ? 'new' : 'list');
+  const [cutting, setCutting] = useState<{ image: LibraryImage; photo: Blob } | null>(null);
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
@@ -97,12 +107,58 @@ function Library({
     JSON.stringify([q.trim(), page, version]),
   );
 
+  /** Una que ya está en la biblioteca: si no es tan ancha, se recorta y queda como otra, con los mismos datos. */
+  const [opening, setOpening] = useState<string | null>(null);
+  const [closed, setClosed] = useState<string | null>(null);
+  const choose = (image: LibraryImage) => {
+    if (!crop || image.url === null || fitsWide(image.ratio)) return onPick(image);
+    setOpening(image.id);
+    setClosed(null);
+    fetch(image.url)
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then(
+        (photo) => setCutting({ image, photo }),
+        () => setClosed(t.crop.failed),
+      )
+      .finally(() => setOpening(null));
+  };
+  const [saving, setSaving] = useState(false);
+
+  if (cutting !== null) {
+    const { alt, author, license, source } = cutting.image;
+    return (
+      <Dialog title={t.crop.label} onClose={onClose} wide>
+        <div className="grid gap-4">
+          {closed && <Notice>{closed}</Notice>}
+          <Cropper
+            photo={cutting.photo}
+            busy={saving}
+            onDone={(file) => {
+              setSaving(true);
+              setClosed(null);
+              images
+                .add(file, { alt, author, license, source })
+                .then(onPick, (e: unknown) => setClosed(asApiError(e).message))
+                .finally(() => setSaving(false));
+            }}
+            onBack={() => {
+              setCutting(null);
+              setClosed(null);
+            }}
+          />
+        </div>
+      </Dialog>
+    );
+  }
+
   if (view !== 'list') {
     const editing = view === 'new' ? null : view;
     return (
       <Dialog title={editing ? t.edit : t.upload} onClose={onClose} wide>
         <AboutForm
           editing={editing}
+          crop={crop}
+          first={file}
           onSaved={(saved) => {
             if (editing === null) return onPick(saved);
             setVersion(version + 1);
@@ -131,6 +187,7 @@ function Library({
           />
           <Button onClick={() => setView('new')}>{t.upload}</Button>
         </div>
+        {closed && <Notice>{closed}</Notice>}
         {error ? (
           <Notice>{error}</Notice>
         ) : found === null ? (
@@ -144,7 +201,8 @@ function Library({
                 <button
                   type="button"
                   aria-label={t.pick(image.alt)}
-                  onClick={() => onPick(image)}
+                  disabled={opening !== null}
+                  onClick={() => choose(image)}
                   className="border-line hover:border-brand-ink bg-soft h-32 overflow-hidden rounded-xl border-2"
                 >
                   <img
@@ -218,14 +276,19 @@ function Library({
 /** Sin estos datos no entra a la biblioteca. */
 function AboutForm({
   editing,
+  crop,
+  first,
   onSaved,
   onBack,
 }: {
   editing: LibraryImage | null;
+  crop: boolean;
+  first: File | null;
   onSaved: (image: LibraryImage) => void;
   onBack: () => void;
 }) {
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(first);
+  const [cut, setCut] = useState(false);
   const [about, setAbout] = useState<ImageData>({
     alt: editing?.alt ?? '',
     author: editing?.author ?? '',
@@ -238,6 +301,17 @@ function AboutForm({
     else if (file) onSaved(await images.add(file, about));
   });
   const e = form.fields;
+  if (crop && file && !cut)
+    return (
+      <Cropper
+        photo={file}
+        onDone={(part) => {
+          setFile(part);
+          setCut(true);
+        }}
+        onBack={first ? onBack : () => setFile(null)}
+      />
+    );
   return (
     <div className="grid gap-5">
       {editing ? (
@@ -251,9 +325,26 @@ function AboutForm({
           type="file"
           accept="image/png,image/jpeg,image/webp"
           className="py-2.5"
-          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+          onChange={(event) => {
+            setFile(event.target.files?.[0] ?? null);
+            setCut(false);
+          }}
           error={e.file}
         />
+      )}
+      {cut && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-ok font-semibold">{t.crop.ready}</p>
+          <Button
+            look="plain"
+            onClick={() => {
+              setFile(null);
+              setCut(false);
+            }}
+          >
+            {t.crop.other}
+          </Button>
+        </div>
       )}
       <Field
         label={t.alt}

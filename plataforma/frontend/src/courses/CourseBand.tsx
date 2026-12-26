@@ -2,15 +2,14 @@ import { type ReactNode, useContext } from 'react';
 import { createPortal } from 'react-dom';
 
 import { BandSlot } from '../institution/band';
-import type { Scene } from '../questions/board/draft';
-import { SceneView } from '../questions/board/SceneView';
 import { Link } from '../ui/Link';
+import { type ArtOf, CourseArt } from './CourseArt';
 
 /** La cabecera del curso, a todo el ancho: su portada detrás, cómo se llama, quién lo dicta y sus pestañas. */
 export function CourseBand<Tab extends string>({
   title,
   back,
-  cover,
+  art,
   lines,
   aside,
   tabs,
@@ -19,7 +18,7 @@ export function CourseBand<Tab extends string>({
 }: {
   title: string;
   back: string;
-  cover?: Scene | null | undefined;
+  art: ArtOf;
   lines: string[];
   aside?: ReactNode;
   tabs: { key: Tab; label: string; count?: number }[];
@@ -29,14 +28,13 @@ export function CourseBand<Tab extends string>({
   const slot = useContext(BandSlot);
   const band = (
     <header className="bg-hero text-hero-ink relative isolate overflow-hidden">
-      {cover && (
-        <div aria-hidden="true" inert className="absolute inset-0 -z-10">
-          <div className="absolute top-1/2 right-0 w-full min-w-176 -translate-y-1/2 [&_*]:max-w-none">
-            <SceneView scene={cover} wide mini />
-          </div>
-          <span className="from-hero via-hero/85 to-hero/70 absolute inset-0 bg-linear-to-r" />
-        </div>
-      )}
+      <div aria-hidden="true" className="absolute inset-0 -z-10">
+        <CourseArt
+          course={art}
+          className={`absolute! top-1/2 right-0 -translate-y-1/2 ${art.cover ? 'w-full min-w-176' : 'w-3/5 min-w-120'}`}
+        />
+        <span className="from-hero via-hero/85 to-hero/70 absolute inset-0 bg-linear-to-r" />
+      </div>
       <div className="mx-auto grid max-w-7xl gap-3 px-4 pt-3 lg:px-[5%]">
         <p className="flex items-center gap-2">
           <Link

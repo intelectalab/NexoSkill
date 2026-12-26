@@ -77,6 +77,39 @@ export interface Person {
   code: string | null;
 }
 
+export type Difficulty = 'BASIC' | 'MIDDLE' | 'ADVANCED';
+
+/** Lo que se decide de un curso. Va por partes: lo que no viaja, no cambia. */
+export type SetupInput = Partial<
+  Pick<
+    Draft,
+    | 'title'
+    | 'summary'
+    | 'sequential'
+    | 'level'
+    | 'drawing'
+    | 'world'
+    | 'category'
+    | 'difficulty'
+    | 'goals'
+    | 'mode'
+    | 'hours'
+    | 'starts_on'
+    | 'ends_on'
+    | 'enroll_from'
+    | 'enroll_until'
+    | 'access_days'
+    | 'after_end'
+    | 'after_days'
+    | 'seats'
+    | 'enroll_key'
+  > & {
+    modules: number;
+    /** Cuándo se abre cada módulo; el que falta, desde el inicio. */
+    openings: Record<string, string | null>;
+  }
+>;
+
 export interface Draft {
   id: string;
   title: string;
@@ -91,7 +124,34 @@ export interface Draft {
   version: number | null;
   published_at: string | null;
   has_changes: boolean;
-  sections: { id: string; title: string; hidden?: boolean; items: DraftItem[] }[];
+  category?: string | null;
+  difficulty?: Difficulty | null;
+  goals?: string | null;
+  mode?: 'GUIDED' | 'SELF';
+  hours?: number | null;
+  /** Días sin hora, como «2027-01-12». Rigen apenas se guardan; no esperan a publicar. */
+  starts_on?: string | null;
+  ends_on?: string | null;
+  enroll_from?: string | null;
+  enroll_until?: string | null;
+  /** Sin fecha de fin: los días que tiene cada persona desde que entra. */
+  access_days?: number | null;
+  after_end?: 'DAYS' | 'ALWAYS' | 'CLOSED';
+  after_days?: number;
+  seats?: number | null;
+  enroll_key?: string | null;
+  /** Se publica solo en ese momento. */
+  publish_at?: string | null;
+  /** Por qué no pudo. */
+  publish_problem?: string | null;
+  archived?: boolean;
+  sections: {
+    id: string;
+    title: string;
+    hidden?: boolean;
+    opens_at?: string | null;
+    items: DraftItem[];
+  }[];
   teachers?: Person[];
   can_choose_teachers?: boolean;
   /** Los tipos que más usa quien lo abre. */
@@ -105,6 +165,18 @@ export interface CourseSummary {
   /** Null: el de la institución. */
   level?: Level | null;
   cover?: Scene | null;
+  drawing?: string | null;
+  world?: number | null;
+  category?: string | null;
+  sections?: number;
+  items?: number;
+  teachers?: string[];
+  starts_on?: string | null;
+  publish_at?: string | null;
+  /** Cuánto lleva el grupo, en promedio. Null: todavía no hay qué medir. */
+  progress?: number | null;
+  state?: 'ACTIVE' | 'DRAFT' | 'OVER';
+  archived?: boolean;
   students: number;
   published: boolean;
   has_changes: boolean;
@@ -156,6 +228,8 @@ export interface WorldLook {
 
 export type Lock =
   | { reason: 'OPENS' | 'CLOSED'; at: string }
+  /** El curso entero: todavía no empieza, o ya terminó. `at` es un día, sin hora. */
+  | { reason: 'STARTS' | 'ENDED'; at: string }
   | { reason: 'AFTER'; item: string }
   /** Hay una cuota vencida. */
   | { reason: 'PAYMENT' }
@@ -189,7 +263,35 @@ export interface LearnCourse extends WorldLook {
   /** Sus nombres. */
   teachers?: string[];
   progress: number;
+  category?: string | null;
+  starts_on?: string | null;
+  ends_on?: string | null;
+  /** El último día en que se ve. */
+  last_day?: string | null;
+  shut?: Lock | null;
   sections: { id: string; title: string; items: LearnItem[] }[];
+}
+
+/** Un curso del alumno, en su lista. */
+export interface MyCourse extends WorldLook {
+  id: string;
+  title: string;
+  summary: string | null;
+  cover?: Scene | null;
+  category?: string | null;
+  teachers?: string[];
+  progress: number;
+  /** De lo obligatorio. */
+  activities?: { done: number; of: number };
+  starts_on?: string | null;
+  ends_on?: string | null;
+  last_day?: string | null;
+  shut?: Lock | null;
+  /** Hay una cuota vencida. */
+  on_hold?: boolean;
+  on_trial?: boolean;
+  /** Lo primero que le falta y ya se abre. */
+  next: { id: string; title: string; type: ItemType } | null;
 }
 
 export interface OpenItem {
@@ -221,25 +323,29 @@ const data = <T>({ data: value }: Data<T>) => value;
 const draft = (r: Data<Draft>) => r.data;
 
 export const courses = {
+  /** Para elegir uno. Los archivados solo están en su lista. */
   list: (q: string, signal: AbortSignal) =>
-    request<Data<CourseSummary[]>>('GET', `/courses?${new URLSearchParams({ q }).toString()}`, {
-      signal,
-    }).then(data),
+    courses.cards(q, signal).then((r) => r.data.filter((c) => !c.archived)),
+  cards: (q: string, signal: AbortSignal) =>
+    request<Data<CourseSummary[]> & { categories?: string[] }>(
+      'GET',
+      `/courses?${new URLSearchParams({ q }).toString()}`,
+      { signal },
+    ),
+  /** Empezar desde otro: todo menos sus alumnos, sus entregas y sus notas. */
+  copy: (id: string, title: string, starts_on: string | null) =>
+    request<Data<Draft>>('POST', `/courses/${id}/copy`, { body: { title, starts_on } }).then(draft),
+  archive: (id: string, archived: boolean) =>
+    request<undefined>('PUT', `/courses/${id}/archived`, { body: { archived } }),
+  /** Null: ya no se publica solo. */
+  schedule: (id: string, at: string | null) =>
+    request<Data<Draft>>('PUT', `/courses/${id}/schedule`, { body: { at } }).then(draft),
   create: (title: string) =>
     request<Data<Draft>>('POST', '/courses', { body: { title } }).then(draft),
   get: (id: string, signal?: AbortSignal) =>
     request<Data<Draft>>('GET', `/courses/${id}`, signal ? { signal } : {}).then(draft),
-  settings: (
-    id: string,
-    body: {
-      title: string;
-      summary: string;
-      sequential: boolean;
-      level: Level | null;
-      drawing: string | null;
-      world: number | null;
-    },
-  ) => request<Data<Draft>>('PUT', `/courses/${id}`, { body }).then(draft),
+  settings: (id: string, body: SetupInput) =>
+    request<Data<Draft>>('PUT', `/courses/${id}`, { body }).then(draft),
   /** Null la quita. */
   cover: (id: string, cover: Scene | null) =>
     request<Data<Draft>>('PUT', `/courses/${id}/cover`, { body: { cover } }).then(draft),
@@ -328,22 +434,12 @@ export const learn = {
       signal,
     }).then((r) => r.data),
   list: (signal: AbortSignal) =>
-    request<
-      Data<
-        (WorldLook & {
-          id: string;
-          title: string;
-          summary: string | null;
-          cover?: Scene | null;
-          progress: number;
-          /** Hay una cuota vencida. */
-          on_hold?: boolean;
-          on_trial?: boolean;
-          /** Lo primero que le falta y ya se abre. */
-          next: { id: string; title: string; type: ItemType } | null;
-        })[]
-      >
-    >('GET', '/learn/courses', { signal }).then(data),
+    request<Data<MyCourse[]>>('GET', '/learn/courses', { signal }).then(data),
+  /** Con `can_join`, algún curso recibe a quien tenga su clave. */
+  mine: (signal: AbortSignal) =>
+    request<Data<MyCourse[]> & { can_join?: boolean }>('GET', '/learn/courses', { signal }),
+  join: (key: string) =>
+    request<Data<{ id: string }>>('POST', '/learn/courses/join', { body: { key } }).then(data),
   course: (id: string, signal?: AbortSignal) =>
     request<Data<LearnCourse>>('GET', `/learn/courses/${id}`, signal ? { signal } : {}).then(data),
   item: (course: string, item: string, signal?: AbortSignal) =>

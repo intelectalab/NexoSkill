@@ -10,25 +10,29 @@ use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Questions\Application\Contracts\Scenes;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /** Quién está en cada curso: por persona, por lista o por sección. Matricular dos veces no duplica. */
 final readonly class Enrollments implements CourseSeats
 {
-    public function __construct(private TenantContext $context, private StudentDirectory $students, private Scenes $scenes) {}
+    public function __construct(private TenantContext $context, private StudentDirectory $students, private Scenes $scenes, private Clock $clock) {}
 
     /**
      * @param  list<string>  $studentIds
+     * @param  bool  $withinSeats  respeta los cupos. No al confirmar un pago: quien ya pagó entra
      * @return int cuántos entraron que no estaban
      */
-    public function enroll(string $courseId, array $studentIds, string $how): int
+    public function enroll(string $courseId, array $studentIds, string $how, bool $withinSeats = false): int
     {
         if ($studentIds === []) {
             return 0;
         }
 
-        return DB::transaction(function () use ($courseId, $studentIds, $how): int {
+        return DB::transaction(function () use ($courseId, $studentIds, $how, $withinSeats): int {
+            $withinSeats && $this->refuseIfFull($courseId, $studentIds);
             $tenant = $this->context->tenantId();
             /** @var list<string> $entered */
             $entered = [];
@@ -70,9 +74,74 @@ final readonly class Enrollments implements CourseSeats
         $found = $this->students->findStudents(array_slice($lines, 0, 2000));
 
         return [
-            'added' => $this->enroll($courseId, array_values(array_filter($found)), 'list'),
+            'added' => $this->enroll($courseId, array_values(array_filter($found)), 'list', withinSeats: true),
             'unknown' => array_keys(array_filter($found, fn (?string $id): bool => $id === null)),
         ];
+    }
+
+    /** @param list<string> $studentIds */
+    private function refuseIfFull(string $courseId, array $studentIds): void
+    {
+        // Con el curso bloqueado, dos que inscriben a la vez no pasan juntos del último cupo
+        $seats = DB::table('courses')->where('id', $courseId)->lockForUpdate()->value('seats');
+        if (! is_int($seats)) {
+            return;
+        }
+        $inside = DB::table('enrollments')->where('course_id', $courseId)->where('status', 'ACTIVE')->pluck('student_id')->all();
+        $free = max(0, $seats - count($inside));
+        $new = count(array_diff(array_unique($studentIds), $inside));
+        if ($new > $free) {
+            throw ValidationException::withMessages(['seats' => $free === 0 ? 'El curso ya llenó sus cupos. Puedes subirlos en Ajustes.'
+                : ($free === 1 ? 'Queda 1 cupo' : "Quedan $free cupos")." y quieres inscribir a $new. Puedes subirlos en Ajustes."]);
+        }
+    }
+
+    /** Entra solo, con la clave que le dio su docente. */
+    public function join(string $studentId, string $key): string
+    {
+        return $this->context->elevate(fn (): string => DB::transaction(function () use ($studentId, $key): string {
+            $id = DB::table('courses')->whereRaw('lower(enroll_key) = lower(?)', [$key])->where('status', 'PUBLISHED')->value('id');
+            $problem = is_string($id) ? $this->closed([$id])[$id] ?? null : 'Esa clave no es de ningún curso. Revísala y vuelve a intentar.';
+            if ($problem !== null) {
+                throw ValidationException::withMessages(['key' => $problem]);
+            }
+            $this->enroll((string) $id, [$studentId], 'key', withinSeats: true);
+
+            return (string) $id;
+        }));
+    }
+
+    public function joinable(): bool
+    {
+        return DB::table('courses')->whereNotNull('enroll_key')->where('status', 'PUBLISHED')->exists();
+    }
+
+    public function closed(array $courseIds): array
+    {
+        $today = $this->clock->today();
+        $closed = [];
+        $rows = DB::table('courses as c')->whereIn('id', $courseIds)->get(['id', 'status', 'ends_on', 'enroll_from', 'enroll_until', 'seats',
+            DB::raw("(select count(*) from enrollments e where e.course_id = c.id and e.status = 'ACTIVE') as taken")]);
+        foreach ($rows as $c) {
+            $problem = match (true) {
+                $c->status === 'ARCHIVED', $c->ends_on !== null && $today > $c->ends_on => 'Este curso ya terminó.',
+                $c->enroll_from !== null && $today < $c->enroll_from => 'Las inscripciones abren el '.self::day($c->enroll_from).'.',
+                $c->enroll_until !== null && $today > $c->enroll_until => 'Las inscripciones cerraron el '.self::day($c->enroll_until).'.',
+                $c->seats !== null && (int) $c->taken >= $c->seats => 'Este curso ya no tiene cupos.',
+                default => null,
+            };
+            $problem === null || $closed[(string) $c->id] = $problem;
+        }
+
+        return $closed;
+    }
+
+    private static function day(string $date): string
+    {
+        $day = Carbon::parse($date);
+        $day->locale('es');
+
+        return $day->isoFormat('D [de] MMMM');
     }
 
     /** Sus alumnos de hoy entran ya; los que se agreguen a la sección después, también. */
@@ -84,7 +153,7 @@ final readonly class Enrollments implements CourseSeats
             /** @var list<string> $members */
             $members = DB::table('group_members')->where('group_id', $groupId)->pluck('user_id')->all();
 
-            return $this->enroll($courseId, $members, 'group');
+            return $this->enroll($courseId, $members, 'group', withinSeats: true);
         });
     }
 
@@ -126,19 +195,24 @@ final readonly class Enrollments implements CourseSeats
     public function brochure(?array $courseIds = null, bool $covers = false, bool $open = false): array
     {
         $courses = [];
-        $rows = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->when($courseIds !== null, fn ($q) => $q->whereIn('c.id', $courseIds ?? []))->pluck('v.snapshot', 'c.id');
-        foreach ($rows as $id => $json) {
-            $snapshot = LearnerCourse::decode((string) $json);
+        $rows = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->when($courseIds !== null, fn ($q) => $q->whereIn('c.id', $courseIds ?? []), fn ($q) => $q->where('c.status', 'PUBLISHED'))->get(['c.id', 'c.status', 'c.starts_on', 'c.ends_on', 'v.snapshot']);
+        $today = $this->clock->today();
+        foreach ($rows as $row) {
+            $id = $row->id;
+            $snapshot = LearnerCourse::decode((string) $row->snapshot);
             $sections = [];
             foreach ($snapshot['sections'] as $section) {
                 $shown = count(array_filter($section['items'], fn (array $i): bool => ! $i['hidden'] && ItemType::from($i['type'])->counts()));
                 $shown > 0 && $sections[] = ['title' => (string) $section['title'], 'items' => $shown];
             }
-            $courses[(string) $id] = ['id' => (string) $id, 'title' => (string) $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'cover' => $covers ? $snapshot['course']['cover'] ?? null : null, 'sections' => $sections];
+            $courses[(string) $id] = ['id' => (string) $id, 'title' => (string) $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'cover' => $covers ? $snapshot['course']['cover'] ?? null : null, 'drawing' => $snapshot['course']['drawing'] ?? null, 'world' => $snapshot['course']['world'] ?? null, 'sections' => $sections,
+                'category' => $snapshot['course']['category'] ?? null, 'difficulty' => $snapshot['course']['difficulty'] ?? null, 'goals' => $snapshot['course']['goals'] ?? null,
+                'mode' => $snapshot['course']['mode'] ?? null, 'hours' => $snapshot['course']['hours'] ?? null, 'starts_on' => $row->starts_on,
+                'over' => $row->status === 'ARCHIVED' || ($row->ends_on !== null && $today > $row->ends_on)];
         }
         uasort($courses, fn (array $a, array $b): int => strcasecmp(Str::ascii($a['title']), Str::ascii($b['title'])));
 
-        /** @var array<string, array{id: string, title: string, summary: string|null, cover: array<string, mixed>|null, sections: list<array{title: string, items: int}>}> */
+        /** @var array<string, array{id: string, title: string, summary: string|null, cover: array<string, mixed>|null, drawing: string|null, world: int|null, sections: list<array{title: string, items: int}>, category: string|null, difficulty: string|null, goals: string|null, mode: string|null, hours: int|null, starts_on: string|null, over: bool}> */
         return $covers ? $this->scenes->linked($courses, $open) : $courses;
     }
 

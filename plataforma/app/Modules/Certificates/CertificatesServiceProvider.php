@@ -6,10 +6,12 @@ namespace App\Modules\Certificates;
 
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Application\Contracts\IssuedCertificates;
+use App\Modules\Certificates\Application\CopySettings;
 use App\Modules\Certificates\Application\IssuedLookup;
 use App\Modules\Certificates\Application\WhenSomethingChanges;
 use App\Modules\Certificates\Http\CertificateController;
 use App\Modules\Certificates\Http\TemplateController;
+use App\Modules\Courses\Domain\Events\CourseCopied;
 use App\Modules\Courses\Domain\Events\CoursePublished;
 use App\Modules\Courses\Domain\Events\WorkFinished;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
@@ -33,6 +35,8 @@ final class CertificatesServiceProvider extends ServiceProvider
         foreach ([WorkFinished::class, GradeChanged::class, AnswersGraded::class, CoursePublished::class] as $event) {
             Event::listen($event, [WhenSomethingChanges::class, 'handle']);
         }
+
+        Event::listen(CourseCopied::class, [CopySettings::class, 'handle']);
 
         // Con nombre propio: un «throttle:60,1» sumaría en la misma cuenta que el resto de peticiones del colegio
         RateLimiter::for('certificates', fn (Request $request): Limit => Limit::perMinute(60)->by('certificates|'.$request->ip()));

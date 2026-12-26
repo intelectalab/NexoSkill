@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Http;
 
+use App\Modules\Courses\Application\Enrollments;
 use App\Modules\Courses\Application\LearnerCourse;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use Illuminate\Http\JsonResponse;
@@ -15,9 +16,17 @@ final readonly class LearnController
 {
     public function __construct(private LearnerCourse $courses, private CurrentPerson $person) {}
 
-    public function index(): JsonResponse
+    public function index(Enrollments $seats): JsonResponse
     {
-        return new JsonResponse(['data' => $this->courses->list($this->person->id())]);
+        return new JsonResponse(['data' => $this->courses->list($this->person->id()), 'can_join' => $seats->joinable()]);
+    }
+
+    /** Con la clave que le dio su docente. */
+    public function join(Request $request, Enrollments $seats): JsonResponse
+    {
+        $request->validate(['key' => ['required', 'string', 'max:40']], ['key.*' => 'Escribe la clave del curso.']);
+
+        return new JsonResponse(['data' => ['id' => $seats->join($this->person->id(), $request->string('key')->squish()->value())]], 201);
     }
 
     public function show(string $course): JsonResponse

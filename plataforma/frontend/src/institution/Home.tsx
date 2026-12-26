@@ -7,6 +7,7 @@ import { Admin as CertificatesAdmin } from '../certificates/Admin';
 import { MyCertificates } from '../certificates/MyCertificates';
 import { CourseEditor } from '../courses/CourseEditor';
 import { CourseList } from '../courses/CourseList';
+import { NewCourse } from '../courses/setup/NewCourse';
 import { Groups } from '../courses/Groups';
 import { CourseView, ItemView, MyCourses } from '../courses/Learn';
 import { isTab } from '../courses/tabs';
@@ -45,7 +46,7 @@ import { Pay, TestPay } from '../sales/Pay';
 import { Purchases } from '../sales/Purchases';
 import { Sales } from '../sales/Sales';
 import { TEST_PAY_PATH } from '../sales/texts';
-import { allows, Permissions } from '../permissions';
+import { allows, Office, Permissions } from '../permissions';
 import { hrefOf, navigate, usePath } from '../router';
 import { institutionBook, institutionDesk } from '../support/api';
 import { Complaints } from '../support/Complaints';
@@ -175,6 +176,8 @@ export function Home({
         return <MyCourses />;
       }
       if (courseId === 'rutas' && may('courses.edit')) return <Paths />;
+      if (courseId === 'nuevo' && allows(me.permissions, 'courses.edit'))
+        return <NewCourse key={itemId ?? 'nuevo'} id={itemId ?? null} />;
       if (courseId === 'escala' && may('institution.manage')) return <ScalesPage />;
       if (courseId && itemId && !isTab(itemId))
         return <StaffItem key={itemId} courseId={courseId} itemId={itemId} />;
@@ -236,38 +239,40 @@ export function Home({
   })();
 
   return (
-    <Permissions value={me.permissions ?? null}>
-      <TemplateContext value={template}>
-        <Shell
-          institution={{ ...institution, template }}
-          me={me}
-          current={item.path}
-          onAccount={() => setDialog('account')}
-        >
-          <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
-            {notice}
-          </p>
-          {page}
-          {dialog === 'account' && (
-            <Account
-              me={me}
-              onChangePassword={() => setDialog('password')}
-              onSignOut={signOut}
-              onClose={() => setDialog(null)}
-            />
-          )}
-          {dialog === 'password' && (
-            <ChangePassword
-              me={me}
-              onSaved={() => {
-                setDialog(null);
-                setNotice(texts.change.done);
-              }}
-              onClose={() => setDialog(null)}
-            />
-          )}
-        </Shell>
-      </TemplateContext>
-    </Permissions>
+    <Office value={me.role === 'COORDINATOR'}>
+      <Permissions value={me.permissions ?? null}>
+        <TemplateContext value={template}>
+          <Shell
+            institution={{ ...institution, template }}
+            me={me}
+            current={item.path}
+            onAccount={() => setDialog('account')}
+          >
+            <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
+              {notice}
+            </p>
+            {page}
+            {dialog === 'account' && (
+              <Account
+                me={me}
+                onChangePassword={() => setDialog('password')}
+                onSignOut={signOut}
+                onClose={() => setDialog(null)}
+              />
+            )}
+            {dialog === 'password' && (
+              <ChangePassword
+                me={me}
+                onSaved={() => {
+                  setDialog(null);
+                  setNotice(texts.change.done);
+                }}
+                onClose={() => setDialog(null)}
+              />
+            )}
+          </Shell>
+        </TemplateContext>
+      </Permissions>
+    </Office>
   );
 }

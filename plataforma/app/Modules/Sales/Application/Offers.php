@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Application;
 
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseSeats;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Sales\Domain\Money;
@@ -18,7 +19,7 @@ use stdClass;
 /** Lo que se vende: cursos y paquetes, a cuánto y cómo se paga. */
 final readonly class Offers
 {
-    public function __construct(private TenantContext $context, private CourseSeats $seats, private Features $features, private AuditTrail $audit) {}
+    public function __construct(private TenantContext $context, private CourseSeats $seats, private Features $features, private AuditTrail $audit, private CourseDirectory $courses) {}
 
     /**
      * Lo que ve quien puede comprar.
@@ -36,9 +37,11 @@ final readonly class Offers
         /** @var list<string> $ids */
         $ids = $offers->keys()->all();
         $brochure = $ids === [] ? [] : $this->context->elevate(fn (): array => $this->seats->brochure($ids, covers: true, open: $open));
+        $brochure = array_filter($brochure, fn (array $c): bool => ! $c['over']);
+        $closed = $this->context->elevate(fn (): array => $this->seats->closed(array_keys($brochure)));
 
         return [
-            'data' => array_values(array_map(fn (array $c): array => [...$c, 'featured' => (bool) $offers[$c['id']]->featured, 'price' => $offers[$c['id']]->price, 'parts' => $offers[$c['id']]->max_parts, 'free' => self::free((int) $offers[$c['id']]->free_sections, $c['sections']), 'trial' => in_array($c['id'], $tried, true), 'enrolled' => isset($inside[$c['id']]), 'order' => $orders[$c['id']] ?? null], $brochure)),
+            'data' => array_values(array_map(fn (array $c): array => [...array_diff_key($c, ['over' => true]), 'closed' => $closed[$c['id']] ?? null, 'featured' => (bool) $offers[$c['id']]->featured, 'price' => $offers[$c['id']]->price, 'parts' => $offers[$c['id']]->max_parts, 'free' => self::free((int) $offers[$c['id']]->free_sections, $c['sections']), 'trial' => in_array($c['id'], $tried, true), 'enrolled' => isset($inside[$c['id']]), 'order' => $orders[$c['id']] ?? null], $brochure)),
             'bundles' => array_map(fn (array $b): array => ['id' => $b['id'], 'title' => $b['title'], 'summary' => $b['summary'], 'price' => $b['price'], 'parts' => $b['parts'], 'courses' => array_column($b['courses'], 'title'),
                 'enrolled' => array_diff_key(array_column($b['courses'], 'title', 'id'), $inside) === [], 'order' => $orders[$b['id']] ?? null], $bundles),
         ];
@@ -60,7 +63,7 @@ final readonly class Offers
             $wanted = DB::table('course_offers')->where('course_id', $courseId)->where('listed', true)->value('free_sections');
             $course = $this->seats->brochure([$courseId])[$courseId] ?? abort(404);
             $free = self::free(is_numeric($wanted) ? (int) $wanted : 0, $course['sections']);
-            abort_if($free === 0, 404);
+            abort_if($free === 0 || $course['over'], 404);
             if (! in_array($courseId, $this->seats->tried($studentId), true)) {
                 $this->seats->letTry($courseId, $studentId, $free);
                 $this->audit->note('sale.trial_started', 'course', $courseId, ['name' => $course['title']]);
@@ -107,13 +110,23 @@ final readonly class Offers
         ];
     }
 
+    /** @return array<string, mixed> el precio de un curso, esté o no publicado */
+    public function one(string $courseId): array
+    {
+        $title = $this->courses->titles([$courseId])[$courseId] ?? abort(404);
+        $row = DB::table('course_offers')->where('course_id', $courseId)->first();
+
+        return ['id' => $courseId, 'title' => $title, 'price' => $row?->price, 'parts' => $row->max_parts ?? 1, 'listed' => (bool) $row?->listed, 'featured' => (bool) $row?->featured,
+            'free' => $row->free_sections ?? 0, 'sections' => count($this->seats->brochure([$courseId])[$courseId]['sections'] ?? []), 'trying' => $this->seats->trying()[$courseId] ?? 0];
+    }
+
     /** Las órdenes ya hechas conservan su monto. */
     public function save(string $courseId, string $price, int $parts, bool $listed, int $free, bool $featured): void
     {
-        $course = $this->seats->brochure([$courseId])[$courseId] ?? abort(404);
-        DB::transaction(function () use ($course, $price, $parts, $listed, $free, $featured): void {
-            DB::table('course_offers')->upsert([['tenant_id' => $this->context->tenantId(), 'course_id' => $course['id'], 'price' => $price, 'max_parts' => $parts, 'listed' => $listed, 'free_sections' => $free, 'featured' => $featured]], ['tenant_id', 'course_id'], ['price', 'max_parts', 'listed', 'free_sections', 'featured']);
-            $this->audit->note('sale.price_changed', 'course', $course['id'], ['name' => $course['title'], 'price' => $price, 'listed' => $listed]);
+        $title = $this->courses->titles([$courseId])[$courseId] ?? abort(404);
+        DB::transaction(function () use ($courseId, $title, $price, $parts, $listed, $free, $featured): void {
+            DB::table('course_offers')->upsert([['tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'price' => $price, 'max_parts' => $parts, 'listed' => $listed, 'free_sections' => $free, 'featured' => $featured]], ['tenant_id', 'course_id'], ['price', 'max_parts', 'listed', 'free_sections', 'featured']);
+            $this->audit->note('sale.price_changed', 'course', $courseId, ['name' => $title, 'price' => $price, 'listed' => $listed]);
         });
     }
 

@@ -43,6 +43,10 @@ final readonly class Orders
             if (array_diff_key($product->courses, $this->courses->attended($student)) === []) {
                 throw ValidationException::withMessages(['course' => $isBundle ? 'Ya estás en todos los cursos de este paquete.' : 'Ya estás en este curso.']);
             }
+            $closed = $this->seats->closed(array_keys($product->courses));
+            if ($closed !== []) {
+                throw ValidationException::withMessages(['course' => reset($closed)]);
+            }
             if ($parts > $product->maxParts) {
                 throw ValidationException::withMessages(['parts' => 'Elige en cuántas cuotas.']);
             }

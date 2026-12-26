@@ -97,7 +97,7 @@ export function Stage({
   label?: string;
   ref?: Ref<HTMLDivElement>;
   onPointerDown?: (onEmpty: boolean) => void;
-  /** Una portada: 2 a 1. */
+  /** Una portada: 16 a 9. */
   wide?: boolean;
   /** En una miniatura no se lee. */
   credit?: boolean;
@@ -115,7 +115,7 @@ export function Stage({
         {...(label && { role: 'group', 'aria-label': label })}
         tabIndex={-1}
         onPointerDown={(e) => onPointerDown?.(e.target === e.currentTarget)}
-        className={`font-board border-line @container relative w-full overflow-hidden rounded-2xl border select-none ${wide ? 'aspect-2/1 max-w-[calc(75dvh*2)]' : 'aspect-4/3 max-w-[calc(75dvh*4/3)]'}`}
+        className={`font-board border-line @container relative w-full overflow-hidden rounded-2xl border select-none ${wide ? 'aspect-video max-w-[calc(75dvh*16/9)]' : 'aspect-4/3 max-w-[calc(75dvh*4/3)]'}`}
         style={{ backgroundColor: scene?.color, colorScheme: 'light' }}
       >
         {url && (

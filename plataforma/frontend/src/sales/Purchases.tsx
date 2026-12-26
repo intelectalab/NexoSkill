@@ -176,7 +176,7 @@ function Purchase({
       )}
       {orders.length > 1 && (
         <details>
-          <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+          <summary className="min-h-11 cursor-pointer content-center font-semibold">
             {t.installments}
           </summary>
           <ul className="grid gap-2 pb-2">

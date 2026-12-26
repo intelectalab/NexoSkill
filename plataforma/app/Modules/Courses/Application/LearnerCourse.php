@@ -9,6 +9,7 @@ use App\Modules\Courses\Application\Contracts\CourseItems;
 use App\Modules\Courses\Application\Contracts\CourseProgress;
 use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Courses\Domain\Completion;
+use App\Modules\Courses\Domain\CourseDates;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Courses\Domain\Stars;
 use App\Modules\Files\Application\Contracts\FileCatalog;
@@ -31,7 +32,10 @@ use stdClass;
  */
 final readonly class LearnerCourse implements CourseItems
 {
-    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates) {}
+    private const array COLUMNS = ['c.id', 'c.starts_on', 'c.ends_on', 'c.access_days', 'c.after_end', 'c.after_days',
+        'e.id as enrollment_id', 'e.status', 'e.free_sections', 'e.enrolled_at', 'e.restarted_at', 'v.snapshot'];
+
+    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates, private Clock $clock) {}
 
     /** @return array<int, array<string, mixed>> */
     public function list(string $studentId): array
@@ -39,14 +43,19 @@ final readonly class LearnerCourse implements CourseItems
         $rows = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')
             ->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
             ->where('e.student_id', $studentId)->whereIn('e.status', ['ACTIVE', 'TRIAL'])->orderBy('c.title')
-            ->get(['c.id', 'e.id as enrollment_id', 'e.status', 'e.free_sections', 'v.snapshot']);
+            ->get(self::COLUMNS);
 
         $holds = $rows->isEmpty() ? [] : $this->holds->of($studentId);
-        $courses = $rows->map(function (object $row) use ($studentId, $holds): array {
+        $teachers = $this->teachers(array_values($rows->pluck('id')->all()));
+        $courses = $rows->map(function (stdClass $row) use ($studentId, $holds, $teachers): array {
             $snapshot = $this->seen($row);
             $done = $this->completed($row->enrollment_id);
+            $dates = $this->clock->dates($row);
+            $shut = $dates->lock();
 
-            return [...self::world($snapshot, $this->stars($studentId, $snapshot, $done)), 'id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'level' => self::level($snapshot), 'cover' => $snapshot['course']['cover'] ?? null, 'progress' => self::progress($snapshot, $done), 'next' => self::next($snapshot, $done, $holds[$row->id] ?? null), 'on_hold' => isset($holds[$row->id]), 'on_trial' => $row->status === 'TRIAL'];
+            return [...self::world($snapshot, $this->stars($studentId, $snapshot, $done)), 'id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'level' => self::level($snapshot), 'cover' => $snapshot['course']['cover'] ?? null, 'progress' => self::progress($snapshot, $done), 'activities' => self::tally($snapshot, $done),
+                'category' => $snapshot['course']['category'] ?? null, 'teachers' => $teachers[$row->id] ?? [], ...$dates->toArray(), 'shut' => $shut,
+                'next' => $shut === null ? self::next($snapshot, $done, $holds[$row->id] ?? null) : null, 'on_hold' => isset($holds[$row->id]), 'on_trial' => $row->status === 'TRIAL'];
         })->values()->all();
 
         /** @var array<int, array<string, mixed>> */
@@ -151,7 +160,7 @@ final readonly class LearnerCourse implements CourseItems
     }
 
     /**
-     * Cómo se dibuja el curso en la pantalla de los niños. En los demás niveles, nada.
+     * Cómo se dibuja el curso: su dibujo y su color, si se eligieron. Las estrellas, solo en kinder.
      *
      * @param  array<string, mixed>  $snapshot
      * @param  array<string, array{got: int, of: int}>|null  $stars
@@ -159,9 +168,9 @@ final readonly class LearnerCourse implements CourseItems
      */
     private static function world(array $snapshot, ?array $stars): array
     {
-        return $stars === null ? [] : [
+        return [
             'drawing' => $snapshot['course']['drawing'] ?? null, 'world' => $snapshot['course']['world'] ?? null,
-            'stars' => ['got' => array_sum(array_column($stars, 'got')), 'of' => array_sum(array_column($stars, 'of'))],
+            ...($stars === null ? [] : ['stars' => ['got' => array_sum(array_column($stars, 'got')), 'of' => array_sum(array_column($stars, 'of'))]]),
         ];
     }
 
@@ -206,7 +215,8 @@ final readonly class LearnerCourse implements CourseItems
     /** @return array<string, mixed> */
     public function show(string $studentId, string $courseId): array
     {
-        [$enrollmentId, $snapshot, $onTrial] = $this->enrolled($studentId, $courseId);
+        [$enrollmentId, $snapshot, $onTrial, $dates] = $this->enrolled($studentId, $courseId);
+        $shut = $dates->lock();
         $done = $this->completed($enrollmentId);
         $titles = self::titles($snapshot);
         $stars = $this->stars($studentId, $snapshot, $done);
@@ -222,11 +232,13 @@ final readonly class LearnerCourse implements CourseItems
             'progress' => self::progress($snapshot, $done),
             'on_hold' => $hold !== null,
             'on_trial' => $onTrial,
+            ...$dates->toArray(),
+            'shut' => $shut,
             'sections' => array_values(array_filter(array_map(fn (array $section): array => [
                 'id' => $section['id'],
                 'title' => $section['title'],
-                'items' => array_values(array_map(function (array $item) use ($studentId, $courseId, $snapshot, $done, $titles, $stars, $hold): array {
-                    $lock = self::lock($snapshot, $item, $done, $titles, $hold);
+                'items' => array_values(array_map(function (array $item) use ($studentId, $courseId, $snapshot, $done, $titles, $stars, $hold, $shut): array {
+                    $lock = $shut ?? self::lock($snapshot, $item, $done, $titles, $hold);
 
                     return [
                         'id' => $item['id'], 'type' => $item['type'], 'title' => $item['title'], 'required' => $item['required'],
@@ -249,12 +261,29 @@ final readonly class LearnerCourse implements CourseItems
      */
     private function front(string $courseId, array $snapshot): array
     {
-        $people = $this->context->elevate(fn (): array => $this->people->describe(array_values(DB::table('course_teachers')->where('course_id', $courseId)->pluck('user_id')->all())));
-
         return [
             'cover' => $this->scenes->linked(['cover' => $snapshot['course']['cover'] ?? []])['cover'] ?: null,
-            'teachers' => array_values(array_map(fn (array $p): string => trim("{$p['first_name']} {$p['last_name']}"), $people)),
+            'teachers' => $this->teachers([$courseId])[$courseId] ?? [],
         ];
+    }
+
+    /**
+     * @param  list<string>  $courseIds
+     * @return array<string, list<string>> los nombres de quienes dictan cada curso
+     */
+    private function teachers(array $courseIds): array
+    {
+        return $courseIds === [] ? [] : $this->context->elevate(function () use ($courseIds): array {
+            $rows = DB::table('course_teachers')->whereIn('course_id', $courseIds)->get(['course_id', 'user_id']);
+            $people = $this->people->describe(array_values($rows->pluck('user_id')->unique()->all()));
+            $names = [];
+            foreach ($rows as $row) {
+                $p = $people[$row->user_id] ?? null;
+                $p === null || $names[(string) $row->course_id][] = trim("{$p['first_name']} {$p['last_name']}");
+            }
+
+            return $names;
+        });
     }
 
     /**
@@ -271,8 +300,11 @@ final readonly class LearnerCourse implements CourseItems
     public function practiced(string $studentId, string $topicId, int $level): void
     {
         $rows = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
-            ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->get(['c.id', 'e.id as enrollment_id', 'e.status', 'e.free_sections', 'v.snapshot']);
+            ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->get(self::COLUMNS);
         foreach ($rows as $row) {
+            if ($this->clock->dates($row)->lock() !== null) {
+                continue;
+            }
             $snapshot = $this->seen($row);
             foreach (array_merge([], ...array_column($snapshot['sections'], 'items')) as $item) {
                 $asked = $item['type'] === ItemType::Practice->value && ! $item['hidden'] ? $item['content']['practice'] : null;
@@ -396,25 +428,25 @@ final readonly class LearnerCourse implements CourseItems
 
     public function open(string $studentId, string $courseId, string $itemId, string $type): array
     {
-        [$enrollmentId, , $item] = $this->available($studentId, $courseId, $itemId, evenIfClosed: true);
+        [$enrollmentId, , $item, $over] = $this->available($studentId, $courseId, $itemId, evenIfClosed: true);
         abort_if($item['type'] !== $type, 404);
 
         return ['enrollment_id' => $enrollmentId, 'title' => $item['title'], 'closes_at' => $item['closes_at'], 'content' => $item['content'],
-            'closed' => $item['closes_at'] !== null && Carbon::now()->gte(Carbon::parse($item['closes_at']))];
+            'closed' => $over || $item['closes_at'] !== null && Carbon::now()->gte(Carbon::parse($item['closes_at']))];
     }
 
     /**
      * Una actividad que todavía recibe respuestas. Terminada se puede repasar siempre; responder, solo hasta el cierre.
      *
-     * @return array{string, array<string, mixed>, array<string, mixed>}
+     * @return array{string, array<string, mixed>, array<string, mixed>, bool}
      */
     private function solvable(string $studentId, string $courseId, string $itemId): array
     {
         $found = $this->available($studentId, $courseId, $itemId);
-        [, , $item] = $found;
+        [, , $item, $over] = $found;
         abort_if($item['type'] !== ItemType::Activity->value, 404);
 
-        if ($item['closes_at'] !== null && Carbon::now()->gte(Carbon::parse($item['closes_at']))) {
+        if ($over || ($item['closes_at'] !== null && Carbon::now()->gte(Carbon::parse($item['closes_at'])))) {
             throw new HttpResponseException(new JsonResponse(['code' => 'ITEM_CLOSED', 'message' => 'Esta actividad ya cerró.'], 423));
         }
 
@@ -422,11 +454,11 @@ final readonly class LearnerCourse implements CourseItems
     }
 
     /**
-     * @return array{string, array<string, mixed>, array<string, mixed>} matrícula, foto y elemento
+     * @return array{string, array<string, mixed>, array<string, mixed>, bool} matrícula, foto, elemento y si el curso ya terminó
      */
     private function available(string $studentId, string $courseId, string $itemId, bool $evenIfClosed = false): array
     {
-        [$enrollmentId, $snapshot] = $this->enrolled($studentId, $courseId);
+        [$enrollmentId, $snapshot, , $dates] = $this->enrolled($studentId, $courseId);
         $item = null;
         foreach ($snapshot['sections'] as $section) {
             foreach ($section['items'] as $candidate) {
@@ -437,26 +469,26 @@ final readonly class LearnerCourse implements CourseItems
         }
         abort_if($item === null, 404);
 
-        $lock = self::lock($snapshot, $item, $this->completed($enrollmentId), self::titles($snapshot), $this->holds->of($studentId)[$courseId] ?? null);
-        if (($lock['reason'] ?? null) === 'PAYMENT' && $item['type'] === ItemType::Quiz->value && $this->quizzes->inProgress($studentId, $itemId)) {
+        $lock = $dates->lock() ?? self::lock($snapshot, $item, $this->completed($enrollmentId), self::titles($snapshot), $this->holds->of($studentId)[$courseId] ?? null);
+        if (in_array($lock['reason'] ?? null, ['PAYMENT', 'ENDED'], true) && $item['type'] === ItemType::Quiz->value && $this->quizzes->inProgress($studentId, $itemId)) {
             // Un examen que ya empezó se termina
             $lock = null;
         }
         abort_if($lock !== null && ! ($evenIfClosed && $lock['reason'] === 'CLOSED'), 423, 'Este elemento todavía no se abre.');
 
-        return [$enrollmentId, $snapshot, $item];
+        return [$enrollmentId, $snapshot, $item, $dates->isOver()];
     }
 
-    /** @return array{string, array<string, mixed>, bool} matrícula, foto y si solo lo está probando */
+    /** @return array{string, array<string, mixed>, bool, CourseDates} matrícula, foto, si solo lo está probando y sus fechas */
     private function enrolled(string $studentId, string $courseId): array
     {
         $row = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')
             ->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
             ->where('e.student_id', $studentId)->where('e.course_id', $courseId)->whereIn('e.status', ['ACTIVE', 'TRIAL'])
-            ->first(['e.id', 'e.status', 'e.free_sections', 'v.snapshot']);
+            ->first(self::COLUMNS);
         abort_if($row === null, 404);
 
-        return [$row->id, $this->seen($row), $row->status === 'TRIAL'];
+        return [$row->enrollment_id, $this->seen($row), $row->status === 'TRIAL', $this->clock->dates($row)];
     }
 
     /** @return array<string, true> */
@@ -551,6 +583,31 @@ final readonly class LearnerCourse implements CourseItems
      */
     public static function progress(array $snapshot, array $done): int
     {
+        $required = self::required($snapshot);
+
+        return $required === [] ? 0 : intdiv(100 * count(array_intersect_key(array_flip($required), $done)), count($required));
+    }
+
+    /**
+     * Lo obligatorio, contado: cuánto lleva de cuánto.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @param  array<string, true>  $done
+     * @return array{done: int, of: int}
+     */
+    private static function tally(array $snapshot, array $done): array
+    {
+        $required = self::required($snapshot);
+
+        return ['done' => count(array_intersect_key(array_flip($required), $done)), 'of' => count($required)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     * @return list<string>
+     */
+    public static function required(array $snapshot): array
+    {
         $required = [];
         foreach ($snapshot['sections'] as $section) {
             foreach ($section['items'] as $item) {
@@ -560,7 +617,7 @@ final readonly class LearnerCourse implements CourseItems
             }
         }
 
-        return $required === [] ? 0 : intdiv(100 * count(array_intersect_key(array_flip($required), $done)), count($required));
+        return $required;
     }
 
     /**

@@ -1,40 +1,53 @@
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
-import { navigate, useOpening } from '../router';
+import { Tag } from '../participation/common';
 import { useMay } from '../permissions';
+import { navigate } from '../router';
 import { useSay } from '../template';
+import { levelOfStudents } from '../theme/level';
+import { Bar } from '../ui/Bar';
 import { Button } from '../ui/Button';
+import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
+import { Menu } from '../ui/Menu';
 import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
 import { useSubmit } from '../ui/useSubmit';
 import { type CourseSummary, courses } from './api';
-import { CourseRow } from './CourseRow';
+import { CourseCard } from './CourseCard';
+import { cardGrid, factsOf } from './facts';
 import { texts as pathTexts } from './pathTexts';
 import { texts } from './texts';
-import { levelOfStudents } from '../theme/level';
 
 const t = texts.list;
+
+type State = keyof typeof t.states;
 
 export function CourseList({ admin }: { admin: boolean }) {
   const [query, setQuery] = useState('');
   const [list, setList] = useState<CourseSummary[] | null>(null);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [category, setCategory] = useState('');
+  const [state, setState] = useState<State>('');
   const [error, setError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [copying, setCopying] = useState<CourseSummary | null>(null);
+  const [archiving, setArchiving] = useState<CourseSummary | null>(null);
   const [attempt, setAttempt] = useState(0);
   const edits = useMay('courses.edit');
   const say = useSay();
-  useOpening(edits, () => setCreating(true));
+  const reload = () => setAttempt((n) => n + 1);
 
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(
       () => {
-        courses.list(query, controller.signal).then(
+        courses.cards(query, controller.signal).then(
           (next) => {
-            setList(next);
+            setList(next.data);
+            setCategories(next.categories ?? []);
             setError(null);
           },
           (e: unknown) => {
@@ -50,93 +63,191 @@ export function CourseList({ admin }: { admin: boolean }) {
     };
   }, [query, attempt]);
 
+  const shown = list?.filter(
+    (c) =>
+      (state === '' ? c.state !== 'OVER' : c.state === state) &&
+      (category === '' || c.category === category),
+  );
+  const nothing =
+    list?.length === 0 ? (query ? t.noResults : admin ? t.empty : t.emptyTeacher) : t.noFilter;
+
   return (
     <section className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-4xl font-bold">{say(admin ? t.title : t.mine)}</h1>
-        {admin && edits && levelOfStudents() !== 'KINDER' && (
-          <Link
-            to="/cursos/rutas"
-            className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
-          >
-            {pathTexts.link}
-          </Link>
-        )}
-      </div>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1 basis-64">
-          <Field
-            label={t.search}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+        <div className="grid gap-1">
+          <h1 className="text-4xl font-bold">{say(admin ? t.title : t.mine)}</h1>
+          <p className="text-muted">{t.howTo}</p>
         </div>
-        {edits && <Button onClick={() => setCreating(true)}>{t.create}</Button>}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {admin && edits && levelOfStudents() !== 'KINDER' && (
+            <Link
+              to="/cursos/rutas"
+              className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
+            >
+              {pathTexts.link}
+            </Link>
+          )}
+          {edits && <Button onClick={() => navigate('/cursos/nuevo')}>{say(t.create)}</Button>}
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] lg:max-w-4xl">
+        <Field
+          label={say(t.search)}
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <Select
+          label={t.category}
+          options={{
+            '': t.allCategories,
+            ...Object.fromEntries(categories.map((name) => [name, name])),
+          }}
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        />
+        <Select
+          label={t.state}
+          options={t.states}
+          value={state}
+          onChange={(e) => setState(e.target.value as State)}
+        />
       </div>
       {error && (
         <div className="grid justify-items-start gap-3">
           <Notice>{error}</Notice>
-          <Button look="plain" onClick={() => setAttempt((n) => n + 1)}>
+          <Button look="plain" onClick={reload}>
             {texts.retry}
           </Button>
         </div>
       )}
-      <p role="status" className={list === null || list.length === 0 ? 'text-muted' : 'sr-only'}>
-        {list === null
-          ? !error && texts.loading
-          : list.length === 0 && (query ? t.noResults : admin ? t.empty : t.emptyTeacher)}
+      <p role="status" className={!shown || shown.length === 0 ? 'text-muted' : 'sr-only'}>
+        {!shown ? !error && texts.loading : shown.length === 0 && say(nothing)}
       </p>
-      {list !== null && list.length > 0 && (
-        <ul className="divide-line border-line divide-y border-y">
-          {list.map((course) => (
-            <CourseRow
-              key={course.id}
-              course={course}
-              end={
-                <span className="flex flex-wrap gap-x-4 sm:grid sm:justify-items-end">
-                  <span className="tabular-nums">{t.students(course.students)}</span>
-                  <span
-                    className={
-                      course.published && !course.has_changes
-                        ? 'text-muted'
-                        : 'text-warn font-semibold'
-                    }
-                  >
-                    {!course.published ? t.draft : course.has_changes ? t.changes : t.published}
-                  </span>
-                </span>
-              }
-            />
+      {shown && shown.length > 0 && (
+        <ul className={cardGrid}>
+          {shown.map((course) => (
+            <li key={course.id}>
+              <StaffCard
+                course={course}
+                actions={
+                  edits
+                    ? [
+                        {
+                          label: t.editIt,
+                          run: () => navigate(`/cursos/${course.id}/ajustes`),
+                        },
+                        { label: t.duplicate, run: () => setCopying(course) },
+                        course.archived
+                          ? {
+                              label: t.restore,
+                              run: () =>
+                                void courses
+                                  .archive(course.id, false)
+                                  .then(reload, (e: unknown) => setError(asApiError(e).message)),
+                            }
+                          : { label: t.archive, run: () => setArchiving(course) },
+                      ]
+                    : []
+                }
+              />
+            </li>
           ))}
         </ul>
       )}
-      {creating && <CreateCourse onClose={() => setCreating(false)} />}
+      {copying && <CopyCourse course={copying} onClose={() => setCopying(null)} />}
+      {archiving && (
+        <Confirm
+          title={t.archiveTitle(archiving.title)}
+          detail={say(t.archiveDetail)}
+          action={t.archiveAction}
+          onConfirm={async () => {
+            await courses.archive(archiving.id, true);
+            reload();
+          }}
+          onClose={() => setArchiving(null)}
+        />
+      )}
     </section>
   );
 }
 
-function CreateCourse({ onClose }: { onClose: () => void }) {
-  const [title, setTitle] = useState('');
+function StaffCard({
+  course: c,
+  actions,
+}: {
+  course: CourseSummary;
+  actions: { label: string; run: () => void }[];
+}) {
+  const say = useSay();
+  const [label, warn] = c.archived
+    ? [t.archived, false]
+    : c.state === 'OVER'
+      ? [t.over, false]
+      : !c.published
+        ? [t.draft, true]
+        : c.has_changes
+          ? [t.changes, true]
+          : [t.published, false];
+  return (
+    <CourseCard
+      course={c}
+      to={`/cursos/${c.id}`}
+      tag={<Tag warn={warn}>{label}</Tag>}
+      menu={actions.length > 0 && <Menu label={t.actions(c.title)} actions={actions} />}
+    >
+      {(c.teachers ?? []).length > 0 && (
+        <span className="text-muted break-words">{c.teachers?.join(', ')}</span>
+      )}
+      <span className="text-[15px]">{say(factsOf(c))}</span>
+      {c.publish_at && !c.published && (
+        <span className="text-[15px] font-semibold">{t.scheduled(c.publish_at)}</span>
+      )}
+      {c.progress != null && (
+        <span className="mt-1 grid gap-1">
+          <Bar label={t.group} value={c.progress} max={100} />
+          <span className="text-muted text-[15px] tabular-nums">{t.groupProgress(c.progress)}</span>
+        </span>
+      )}
+    </CourseCard>
+  );
+}
+
+/** Empezar un curso desde otro. */
+function CopyCourse({ course, onClose }: { course: CourseSummary; onClose: () => void }) {
+  const say = useSay();
+  const c = texts.copy;
+  const [title, setTitle] = useState(c.suggested(course.title));
+  const [starts, setStarts] = useState('');
   const form = useSubmit(async () => {
-    const course = await courses.create(title);
-    navigate(`/cursos/${course.id}`);
+    const { id } = await courses.copy(course.id, title, starts || null);
+    navigate(`/cursos/nuevo/${id}`);
   });
   return (
-    <Dialog title={t.createTitle} onClose={onClose}>
+    <Dialog title={c.title(course.title)} onClose={onClose}>
       <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
+        <p className="text-muted">{say(c.detail)}</p>
         {form.message && <Notice>{form.message}</Notice>}
         <Field
-          label={t.name}
+          label={say(c.name)}
           value={title}
           maxLength={160}
           onChange={(e) => setTitle(e.target.value)}
           error={form.fields.title}
-          autoFocus
         />
+        {course.starts_on && (
+          <Field
+            label={c.starts}
+            hint={c.startsHint(course.starts_on)}
+            type="date"
+            value={starts}
+            onChange={(e) => setStarts(e.target.value)}
+            error={form.fields.starts_on}
+          />
+        )}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={form.busy}>
-            {t.create}
+            {c.action}
           </Button>
           <Button look="plain" onClick={onClose}>
             {texts.cancel}

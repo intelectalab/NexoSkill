@@ -10,6 +10,7 @@ use App\Modules\Questions\Application\Contracts\QuizResults;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use stdClass;
 
@@ -74,6 +75,19 @@ final readonly class ItemSettings implements GradedItems
             'items' => (object) DB::table('course_activities')->where('course_id', $courseId)->whereNotNull('section_id')->whereIn('type', ['QUIZ', 'TASK'])->get(['id', 'weight', 'grade_group_id', 'is_substitute', 'replaces_activity_id'])
                 ->mapWithKeys(fn (stdClass $i): array => [$i->id => ['weight' => (float) $i->weight, 'group' => $i->grade_group_id, 'substitute' => $i->is_substitute, 'replaces' => $i->replaces_activity_id]])->all(),
         ];
+    }
+
+    public function copyGrading(string $fromCourse, string $toCourse, array $items): void
+    {
+        $groups = [];
+        foreach (DB::table('grade_groups')->where('course_id', $fromCourse)->get() as $g) {
+            $groups[$g->id] = (string) Str::uuid7();
+            DB::table('grade_groups')->insert([...(array) $g, 'id' => $groups[$g->id], 'course_id' => $toCourse]);
+        }
+        foreach (DB::table('course_activities')->whereIn('id', array_keys($items))->get(['id', 'weight', 'grade_group_id', 'is_substitute', 'replaces_activity_id']) as $a) {
+            DB::table('course_activities')->where('id', $items[$a->id])->update(['weight' => $a->weight, 'grade_group_id' => $groups[$a->grade_group_id] ?? null,
+                'is_substitute' => $a->is_substitute, 'replaces_activity_id' => $items[$a->replaces_activity_id] ?? null]);
+        }
     }
 
     /** @param array<string, mixed> $data */

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { MyAttendance } from '../agenda/Attendance';
 import { MyCertificate } from '../certificates/MyCertificate';
+import { dayOf } from '../dates';
 import { mine } from '../grades/api';
 import { CourseMarks } from '../grades/MyGrades';
 import { Quiz } from '../grades/Quiz';
@@ -15,6 +16,8 @@ import { hrefOf, navigate } from '../router';
 import { useFeature, useSay } from '../template';
 import { useCourseLevel } from '../theme/level';
 import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
@@ -22,10 +25,11 @@ import { RichText } from '../ui/RichText';
 import { Ring } from '../ui/Ring';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { learn, type LearnCourse } from './api';
+import { learn, type LearnCourse, type MyCourse } from './api';
 import { Content } from './Content';
 import { CourseBand } from './CourseBand';
-import { CourseRow } from './CourseRow';
+import { CourseCard } from './CourseCard';
+import { cardGrid } from './facts';
 import { PathsLink } from './MyPaths';
 import { PracticeItem } from './PracticeItem';
 import { columns, CourseIndex, ItemLine, SectionBox } from './sections';
@@ -43,32 +47,23 @@ function go(path: string) {
   };
 }
 
-function Progress({ value }: { value: number }) {
-  return (
-    <div className="grid gap-1">
-      <span className="text-muted text-[15px] tabular-nums">{t.progress(value)}</span>
-      <span
-        className="bg-line block h-1.5 overflow-hidden"
-        role="progressbar"
-        aria-valuenow={value}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label={t.progress(value)}
-      >
-        <span className="bg-ok block h-full" style={{ width: `${String(value)}%` }} />
-      </span>
-    </div>
-  );
-}
-
 export function MyCourses() {
   const say = useSay();
-  const [list, error] = useLoad((signal) => learn.list(signal), 'list');
+  const [shown, error] = useLoad((signal) => learn.mine(signal), 'list');
+  const [joining, setJoining] = useState(false);
+  const list = shown?.data ?? null;
   return (
     <section className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-4xl font-bold">{say(t.title)}</h1>
-        <PathsLink />
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <PathsLink />
+          {shown?.can_join && (
+            <Button look="plain" onClick={() => setJoining(true)}>
+              {t.join}
+            </Button>
+          )}
+        </div>
       </div>
       {error && <Notice>{error}</Notice>}
       {list === null ? (
@@ -76,25 +71,101 @@ export function MyCourses() {
       ) : list.length === 0 ? (
         <p className="text-muted text-lg">{t.empty}</p>
       ) : (
-        <ul className="divide-line border-line divide-y border-y">
+        <ul className={cardGrid}>
           {list.map((c) => (
-            <CourseRow
-              key={c.id}
-              course={c}
-              end={
-                <span className="sm:w-44">
-                  <Progress value={c.progress} />
-                </span>
-              }
-            >
-              {c.on_hold && <span className="text-warn font-semibold">{t.onHoldShort}</span>}
-              {c.on_trial && <span className="font-semibold">{say(t.onTrialShort)}</span>}
-            </CourseRow>
+            <li key={c.id}>
+              <Mine course={c} />
+            </li>
           ))}
         </ul>
       )}
+      {joining && <Join onClose={() => setJoining(false)} />}
     </section>
   );
+}
+
+function Mine({ course: c }: { course: MyCourse }) {
+  const say = useSay();
+  const { done = 0, of = 0 } = c.activities ?? {};
+  const locked = c.shut ? t.locked(c.shut) : null;
+  const over = !c.shut && c.ends_on != null && c.ends_on < dayOf();
+  return (
+    <CourseCard course={c} to={`/cursos/${c.id}`}>
+      <span className="flex items-center gap-3">
+        <Ring label={t.progress(c.progress)} percent={c.progress} />
+        <span className="text-muted grid min-w-0 text-[15px]">
+          {of > 0 && <span className="tabular-nums">{t.doneOf(done, of)}</span>}
+          {(c.teachers ?? []).length > 0 && (
+            <span className="break-words">{c.teachers?.join(', ')}</span>
+          )}
+        </span>
+      </span>
+      {c.on_hold && <span className="text-warn font-semibold">{t.onHoldShort}</span>}
+      {c.on_trial && <span className="font-semibold">{say(t.onTrialShort)}</span>}
+      {locked && <span className="font-semibold">{locked}</span>}
+      {over && <span className="font-semibold">{texts.list.over}</span>}
+      {c.next && !over && <span className="break-words">{t.follows(c.next.title)}</span>}
+      {/* Toda la tarjeta es el enlace: esto solo dice qué pasa al tocarla */}
+      {!c.shut && (
+        <span
+          aria-hidden="true"
+          className="bg-brand text-on-brand rounded-button mt-1 justify-self-start px-4 py-2 font-semibold"
+        >
+          {c.next === null || over ? say(t.lookAgain) : done > 0 ? t.keepOn : t.begin}
+        </span>
+      )}
+    </CourseCard>
+  );
+}
+
+function Join({ onClose }: { onClose: () => void }) {
+  const say = useSay();
+  const [key, setKey] = useState('');
+  const form = useSubmit(async () => {
+    const { id } = await learn.join(key);
+    navigate(`/cursos/${id}`);
+  });
+  return (
+    <Dialog title={t.join} onClose={onClose}>
+      <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
+        <p className="text-muted">{say(t.joinDetail)}</p>
+        {form.message && <Notice>{form.message}</Notice>}
+        <Field
+          label={t.key}
+          value={key}
+          maxLength={40}
+          autoComplete="off"
+          onChange={(e) => setKey(e.target.value)}
+          error={form.fields.key}
+        />
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={form.busy || key.trim() === ''}>
+            {say(t.joinAction)}
+          </Button>
+          <Button look="plain" onClick={onClose}>
+            {texts.cancel}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** El curso entero está cerrado, o ya terminó: se dice una vez, arriba. */
+function Dates({ course }: { course: LearnCourse }) {
+  const say = useSay();
+  const { shut, ends_on, last_day = null } = course;
+  const note =
+    shut?.reason === 'STARTS'
+      ? t.startsNote(shut.at)
+      : shut?.reason === 'ENDED'
+        ? t.endedNote(shut.at)
+        : ends_on != null && ends_on < dayOf()
+          ? t.overNote(last_day)
+          : last_day !== null && ends_on == null
+            ? t.until(last_day)
+            : null;
+  return note && <p className="bg-soft rounded-2xl p-5">{say(note)}</p>;
 }
 
 type Tab = 'content' | 'marks' | 'certificate';
@@ -118,7 +189,7 @@ export function CourseView({ id }: { id: string }) {
       <CourseBand
         title={shown.title}
         back={say(t.backAll)}
-        cover={shown.cover}
+        art={shown}
         lines={shown.teachers?.length ? [shown.teachers.join(', ')] : []}
         aside={<Ring band label={t.progress(shown.progress)} percent={shown.progress} />}
         tabs={tabs}
@@ -161,6 +232,7 @@ function LearnerContent({ course }: { course: LearnCourse }) {
             <RichText text={course.summary} />
           </div>
         )}
+        <Dates course={course} />
         {course.on_hold && (
           <div className="bg-warn-soft text-warn grid justify-items-start gap-1 rounded-2xl p-5">
             <p>{say(t.onHold)}</p>

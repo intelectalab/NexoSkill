@@ -166,13 +166,13 @@ function CourseCards({
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {courses.map((course) => (
           <li key={course.id} className={box}>
-            <Cover id={course.id} title={course.title} cover={course.cover} full />
+            <Cover course={course} />
             {course.summary && (
               <p className="text-muted line-clamp-6 break-words">{plain(course.summary)}</p>
             )}
             {course.sections.length > 0 && (
               <details>
-                <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+                <summary className="min-h-11 cursor-pointer content-center font-semibold">
                   {texts.catalog.content}
                 </summary>
                 <ul className="grid gap-2 pb-2">
@@ -185,7 +185,7 @@ function CourseCards({
               </details>
             )}
             {course.free > 0 && <p>{texts.catalog.free(course.free)}</p>}
-            <Price item={course} onAsk={() => onAsk(course, false)} />
+            <Price item={course} closed={course.closed} onAsk={() => onAsk(course, false)} />
           </li>
         ))}
       </ul>
@@ -193,13 +193,23 @@ function CourseCards({
   );
 }
 
-function Price({ item, onAsk }: { item: WebCourse | WebBundle; onAsk: () => void }) {
+function Price({
+  item,
+  closed = null,
+  onAsk,
+}: {
+  item: WebCourse | WebBundle;
+  /** Por qué no recibe a nadie más. */
+  closed?: string | null | undefined;
+  onAsk: () => void;
+}) {
   return (
     <div className="grid justify-items-start gap-2 self-end">
       <span className="text-2xl font-bold">{money(item.price)}</span>
       {item.parts > 1 && (
         <span>{texts.catalog.upTo(item.parts, money(eachPart(item.price, item.parts)[0]))}</span>
       )}
+      {closed && <span className="font-semibold">{closed}</span>}
       <Button look="plain" aria-label={`${t.want}: ${item.title}`} onClick={onAsk}>
         {t.want}
       </Button>

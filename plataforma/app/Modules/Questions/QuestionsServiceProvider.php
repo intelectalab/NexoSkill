@@ -6,12 +6,14 @@ namespace App\Modules\Questions;
 
 use App\Modules\Questions\Application\CloseQuizzes;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
+use App\Modules\Questions\Application\Contracts\BankCopies;
 use App\Modules\Questions\Application\Contracts\ChallengeBank;
 use App\Modules\Questions\Application\Contracts\MockBank;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use App\Modules\Questions\Application\Contracts\QuizResults;
 use App\Modules\Questions\Application\Contracts\Scenes;
+use App\Modules\Questions\Application\CopyBank;
 use App\Modules\Questions\Application\LookOnlyScenes;
 use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\ReadQuizResults;
@@ -39,6 +41,7 @@ final class QuestionsServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(BankCopies::class, CopyBank::class);
         $this->app->bind(QuestionCatalog::class, QuestionList::class);
         $this->app->bind(ActivityRunner::class, RunActivity::class);
         $this->app->bind(PracticeBank::class, RunPractice::class);

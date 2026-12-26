@@ -12,25 +12,6 @@ use Illuminate\Testing\TestResponse;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Support\School;
 use Tests\Support\World;
-use Tests\TestCase;
-
-const PLATFORM = 'http://admin.nexoskill.test/api/v1/platform';
-
-function platformAdmin(?string $secret = null): PlatformAdmin
-{
-    $admin = new PlatformAdmin(['email' => Str::random(8).'@nexoskill.test', 'full_name' => 'Equipo', 'password_hash' => 'clave-de-prueba']);
-    $admin->email = mb_strtolower($admin->email);
-    $admin->two_factor_secret_enc = $secret;
-    $admin->save();
-
-    return $admin->refresh();
-}
-
-/** Como si hubiera pasado los dos pasos del ingreso. */
-function asTeam(TestCase $test, PlatformAdmin $admin): TestCase
-{
-    return $test->actingAs($admin, 'platform')->withSession([PlatformAdmin::STAMP => $admin->refresh()->stamp()]);
-}
 
 /** @param array<string, mixed> $changes */
 function institution(array $changes = []): array

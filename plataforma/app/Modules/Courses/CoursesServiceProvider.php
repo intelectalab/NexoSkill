@@ -18,6 +18,7 @@ use App\Modules\Courses\Application\Enrollments;
 use App\Modules\Courses\Application\LearnerCourse;
 use App\Modules\Courses\Application\Levels;
 use App\Modules\Courses\Application\Progress;
+use App\Modules\Courses\Application\PublishScheduled;
 use App\Modules\Courses\Application\Standings;
 use App\Modules\Courses\Http\ContentController;
 use App\Modules\Courses\Http\CourseController;
@@ -26,7 +27,11 @@ use App\Modules\Courses\Http\LearnController;
 use App\Modules\Courses\Http\ParticipantController;
 use App\Modules\Courses\Http\PathController;
 use App\Modules\Practice\Domain\Events\PracticeFinished;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -45,11 +50,15 @@ final class CoursesServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new PublishScheduled)->everyFiveMinutes());
+        // Una clave corta se adivina probando: pocas por minuto
+        RateLimiter::for('join-course', fn (Request $request): Limit => Limit::perMinute(10)->by('join-course|'.$request->session()->getId()));
         Event::listen(PracticeFinished::class, [CompletePractice::class, 'handle']);
 
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::middleware('person:STUDENT')->prefix('learn/courses')->group(function (): void {
                 Route::get('/', [LearnController::class, 'index']);
+                Route::post('join', [LearnController::class, 'join'])->middleware('throttle:join-course');
                 Route::get('{course}', [LearnController::class, 'show'])->whereUuid('course');
                 Route::get('{course}/items/{item}', [LearnController::class, 'item'])->whereUuid(['course', 'item']);
                 Route::post('{course}/items/{item}/done', [LearnController::class, 'complete'])->whereUuid(['course', 'item']);
@@ -81,6 +90,9 @@ final class CoursesServiceProvider extends ServiceProvider
                 Route::prefix('courses/{course}')->whereUuid('course')->group(function (): void {
                     Route::get('/', [CourseController::class, 'show']);
                     Route::put('/', [CourseController::class, 'update'])->middleware('may:courses.edit');
+                    Route::post('copy', [CourseController::class, 'copy'])->middleware('may:courses.edit');
+                    Route::put('archived', [CourseController::class, 'archive'])->middleware('may:courses.edit');
+                    Route::put('schedule', [CourseController::class, 'schedule'])->middleware('may:courses.edit');
                     Route::put('cover', [CourseController::class, 'cover'])->middleware('may:courses.edit');
                     Route::post('publish', [CourseController::class, 'publish'])->middleware('may:courses.edit');
                     Route::put('teachers', [CourseController::class, 'teachers'])->middleware('may:courses.edit');

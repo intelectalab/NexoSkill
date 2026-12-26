@@ -1,38 +1,56 @@
-import type { Scene } from '../questions/board/draft';
-import { SceneView } from '../questions/board/SceneView';
-import { NameTag } from '../ui/NameTag';
-import { colorOf } from './world';
+import type { Difficulty } from './api';
+import { ArtCredit, type ArtOf, CourseArt } from './CourseArt';
+import { factsOf } from './facts';
+import { texts } from './texts';
 
-/**
- * El cuaderno del curso, con su nombre. Lleva la portada que hizo su docente o, si no hay, un forro de color con su
- * etiqueta, siempre el mismo para cada curso. En educación superior, sin portada va solo el nombre.
- */
+const t = texts.card;
+
+/** El comienzo de un curso en venta, dentro de su tarjeta: su imagen, su nombre y lo que se sabe de él. */
 export function Cover({
-  id,
-  title,
-  cover = null,
-  full = false,
+  course,
 }: {
-  id: string;
-  title: string;
-  cover?: Scene | null | undefined;
-  /** A todo el ancho en cualquier tipo de institución. */
-  full?: boolean;
+  course: ArtOf & {
+    title: string;
+    category?: string | null;
+    difficulty?: Difficulty | null;
+    goals?: string | null;
+    mode?: 'GUIDED' | 'SELF' | null;
+    hours?: number | null;
+    starts_on?: string | null;
+    sections?: unknown[];
+  };
 }) {
-  if (cover)
-    return (
-      <span className="grid gap-3">
-        <span aria-hidden="true" className={full ? 'block' : 'higher:max-w-48 block'}>
-          <SceneView scene={cover} wide />
-        </span>
-        <span className="font-display text-xl leading-tight font-bold break-words">{title}</span>
-      </span>
-    );
+  const facts = factsOf({ ...course, sections: course.sections?.length });
+  const goals = (course.goals ?? '').split('\n').filter((line) => line.trim() !== '');
   return (
-    <span
-      className={`spine higher:m-0 higher:min-h-0 higher:bg-transparent higher:p-0 higher:shadow-none higher:[&_*]:border-0 higher:[&_*]:bg-transparent higher:[&_*]:p-0 higher:[&_*]:text-ink -mx-5 -mt-5 mb-1 grid min-h-36 items-center rounded-t-[calc(var(--radius-2xl)-2px)] py-5 pr-6 pl-9 ${colorOf({ id })}`}
-    >
-      <NameTag title={title} />
-    </span>
+    <>
+      <CourseArt course={course} className="-mx-5 -mt-5 mb-1 rounded-t-[14px]" />
+      <span className="grid gap-0.5">
+        {(course.category ?? course.difficulty) && (
+          <span className="text-muted text-[15px] break-words">
+            {[course.category, course.difficulty && t.difficulties[course.difficulty]]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        )}
+        <h3 className="text-xl leading-snug font-bold break-words">{course.title}</h3>
+        {facts && <span className="text-[15px]">{facts}</span>}
+        <ArtCredit course={course} />
+      </span>
+      {goals.length > 0 && (
+        <details>
+          <summary className="min-h-11 cursor-pointer content-center font-semibold">
+            {t.goals}
+          </summary>
+          <ul className="grid list-disc gap-1 pb-2 pl-5">
+            {goals.map((goal) => (
+              <li key={goal} className="break-words">
+                {goal}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   );
 }

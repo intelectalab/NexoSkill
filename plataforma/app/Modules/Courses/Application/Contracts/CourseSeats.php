@@ -15,6 +15,14 @@ interface CourseSeats
      */
     public function enroll(string $courseId, array $studentIds, string $how): int;
 
+    /**
+     * De esos cursos, en cuáles no puede entrar nadie nuevo hoy y por qué: su fecha, sus cupos o que ya terminó.
+     *
+     * @param  list<string>  $courseIds
+     * @return array<string, string>
+     */
+    public function closed(array $courseIds): array;
+
     /** Abre solo las primeras secciones, sin contarlo como alumno. A quien ya está dentro o ya prueba no le cambia nada. */
     public function letTry(string $courseId, string $studentId, int $freeSections): void;
 
@@ -33,7 +41,7 @@ interface CourseSeats
      * @param  list<string>|null  $courseIds  null: todos los publicados
      * @param  bool  $covers  sin ellas, «cover» va vacío
      * @param  bool  $open  para la página que se ve sin cuenta: las fotos de las portadas se piden ahí
-     * @return array<string, array{id: string, title: string, summary: string|null, cover: array<string, mixed>|null, sections: list<array{title: string, items: int}>}>
+     * @return array<string, array{id: string, title: string, summary: string|null, cover: array<string, mixed>|null, drawing: string|null, world: int|null, sections: list<array{title: string, items: int}>, category: string|null, difficulty: string|null, goals: string|null, mode: string|null, hours: int|null, starts_on: string|null, over: bool}> over: terminó o se archivó
      */
     public function brochure(?array $courseIds = null, bool $covers = false, bool $open = false): array;
 }

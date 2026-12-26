@@ -4,52 +4,38 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Http;
 
+use App\Modules\Courses\Application\CopyCourse;
 use App\Modules\Courses\Application\CourseAccess;
+use App\Modules\Courses\Application\CourseCards;
 use App\Modules\Courses\Application\CourseDraft;
+use App\Modules\Courses\Application\CourseSetup;
 use App\Modules\Courses\Application\PublishCourse;
 use App\Modules\Files\Application\Contracts\FileCatalog;
+use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
-use App\Modules\Questions\Application\Contracts\Scenes;
-use App\Shared\Tenancy\Level;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 /** Para docentes y administradores. */
 final readonly class CourseController
 {
-    public function __construct(private CourseAccess $access, private CourseDraft $draft) {}
+    public function __construct(private CourseAccess $access, private CourseDraft $draft, private AuditTrail $audit) {}
 
     /** El administrador ve todos; el docente, los que dicta. */
-    public function index(Request $request, Scenes $scenes): JsonResponse
+    public function index(Request $request, CourseCards $cards, CourseSetup $setup): JsonResponse
     {
         $request->validate(['q' => ['nullable', 'string', 'max:100']]);
         $person = $this->access->person();
-        $like = '%'.addcslashes($request->string('q')->squish()->value(), '%_\\').'%';
 
-        $courses = DB::table('courses')
-            ->when(! $person->isAdministrator(), fn (Builder $q) => $q->whereExists(fn (Builder $t) => $t->from('course_teachers')
-                ->whereColumn('course_teachers.course_id', 'courses.id')->where('course_teachers.user_id', $person->id())))
-            ->whereLike('courses.title', $like)
-            ->leftJoin('course_versions as v', 'v.id', '=', 'courses.published_version_id')
-            ->orderBy('courses.title')->limit(200)
-            ->get(['courses.id', 'courses.title', 'courses.summary', 'courses.level', 'courses.cover', 'courses.draft_changed_at', 'v.published_at',
-                DB::raw("(select count(*) from enrollments e where e.course_id = courses.id and e.status = 'ACTIVE') as students")]);
-
-        $covers = $scenes->linked($courses->whereNotNull('cover')->mapWithKeys(fn (object $c): array => [(string) $c->id => (array) json_decode($c->cover, true)])->all());
-
-        return new JsonResponse(['data' => $courses->map(fn (object $c): array => [
-            'id' => $c->id, 'cover' => $covers[$c->id] ?? null, 'title' => $c->title, 'summary' => $c->summary, 'level' => $c->level, 'students' => (int) $c->students,
-            'published' => $c->published_at !== null, 'has_changes' => $c->published_at === null || $c->draft_changed_at > $c->published_at,
-        ])->all()]);
+        return new JsonResponse(['data' => $cards->of($request->string('q')->squish()->value(), $person->isAdministrator() ? null : $person->id()), 'categories' => $setup->categories()]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, CourseSetup $setup): JsonResponse
     {
-        $data = self::settings($request);
+        $data = $setup->read($request->all(), isNew: true);
         $id = (string) Str::uuid7();
 
         DB::transaction(function () use ($id, $data): void {
@@ -63,6 +49,40 @@ final readonly class CourseController
         });
 
         return new JsonResponse(['data' => $this->draft->show($id)], 201);
+    }
+
+    /** Empezar desde otro curso. */
+    public function copy(Request $request, string $course, CopyCourse $copy): JsonResponse
+    {
+        $this->access->authorize($course);
+        $request->validate(['title' => ['required', 'string', 'max:160'], 'starts_on' => ['nullable', 'date_format:Y-m-d']], ['title.*' => 'Escribe el nombre del curso, de hasta 160 letras.', 'starts_on.*' => 'Elige una fecha.']);
+        $id = $copy($course, $request->string('title')->squish()->value(), $request->string('starts_on')->value() ?: null, teaches: ! $this->access->person()->isAdministrator());
+
+        return new JsonResponse(['data' => $this->draft->show($id)], 201);
+    }
+
+    /** Sale de la lista de activos y del catálogo. Sus alumnos conservan lo que ya podían ver. */
+    public function archive(Request $request, string $course): JsonResponse
+    {
+        $this->access->authorize($course);
+        $request->validate(['archived' => ['required', 'boolean']]);
+        $archived = $request->boolean('archived');
+        DB::transaction(function () use ($course, $archived): void {
+            DB::table('courses')->where('id', $course)->update($archived ? ['status' => 'ARCHIVED', 'publish_at' => null, 'publish_by' => null]
+                : ['status' => DB::raw("case when published_version_id is null then 'DRAFT' else 'PUBLISHED' end")]);
+            $this->audit->note($archived ? 'course.archived' : 'course.restored', 'course', $course);
+        });
+
+        return new JsonResponse(null, 204);
+    }
+
+    public function schedule(Request $request, string $course, CourseSetup $setup): JsonResponse
+    {
+        $this->access->authorize($course);
+        $request->validate(['at' => ['present', 'nullable', 'date']], ['at.*' => 'Elige una fecha y hora.']);
+        $setup->schedule($course, $request->string('at')->value() ?: null);
+
+        return new JsonResponse(['data' => $this->draft->show($course)]);
     }
 
     public function show(string $course, StudentDirectory $people): JsonResponse
@@ -91,10 +111,10 @@ final readonly class CourseController
             ->groupBy('i.type')->orderByRaw('count(*) desc, i.type')->limit(8)->pluck('i.type')->all();
     }
 
-    public function update(Request $request, string $course): JsonResponse
+    public function update(Request $request, string $course, CourseSetup $setup): JsonResponse
     {
         $this->access->authorize($course);
-        $this->draft->updateSettings($course, self::settings($request));
+        $setup->save($course, $request->all());
 
         return new JsonResponse(['data' => $this->draft->show($course)]);
     }
@@ -156,27 +176,5 @@ final readonly class CourseController
         abort_unless($inDraft, 404);
 
         return new JsonResponse(['data' => ['url' => $files->temporaryLink($file, $this->access->person()->id())]]);
-    }
-
-    /** @return array{title: string, summary: string|null, sequential: bool, level: string|null, drawing: string|null, world: int|null} */
-    private static function settings(Request $request): array
-    {
-        $request->validate([
-            'title' => ['required', 'string', 'max:160'],
-            'summary' => ['nullable', 'string', 'max:4000'],
-            'sequential' => ['boolean'],
-            'level' => ['nullable', Rule::enum(Level::class)],
-            'drawing' => ['nullable', 'string', 'max:40', 'regex:/^[a-z][a-z-]*$/D'],
-            'world' => ['nullable', 'integer', 'between:1,5'],
-        ], ['level.*' => 'Elige un nivel.', 'drawing.*' => 'Elige un dibujo.', 'world.*' => 'Elige un color.', 'title.*' => 'Escribe el nombre del curso, de hasta 160 letras.', 'summary.*' => 'La descripción admite hasta 400 letras.']);
-
-        return [
-            'title' => $request->string('title')->squish()->value(),
-            'summary' => $request->string('summary')->trim()->value() ?: null,
-            'sequential' => $request->boolean('sequential'),
-            'level' => $request->string('level')->value() ?: null,
-            'drawing' => $request->string('drawing')->value() ?: null,
-            'world' => $request->integer('world') ?: null,
-        ];
     }
 }

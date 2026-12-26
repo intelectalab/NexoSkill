@@ -28,6 +28,11 @@ export const Permissions = createContext<Permission[] | null>(null);
 export const allows = (permissions: Permission[] | null | undefined, permission: Permission) =>
   permissions == null || permissions.includes(permission);
 
+/** Si quien mira es de la administración. Las ventas son solo suyas, aunque el rol del docente no tenga límites. */
+export const Office = createContext(true);
+
 export function useMay(permission: Permission): boolean {
-  return allows(useContext(Permissions), permission);
+  const office = useContext(Office);
+  const permissions = useContext(Permissions);
+  return (permission !== 'sales.manage' || office) && allows(permissions, permission);
 }

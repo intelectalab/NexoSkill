@@ -223,7 +223,7 @@ it('con Ctrl K encuentra a un alumno y abre su ficha', async () => {
   expect(location.pathname).toBe('/alumnos/ana');
 });
 
-it('«Crear» ofrece lo que puede crear y abre el formulario al llegar', async () => {
+it('«Crear» ofrece lo que puede crear y lleva a empezarlo', async () => {
   render(<InstitutionPage />);
   await userEvent.click(await screen.findByRole('button', { name: 'Crear' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Crear' }));
@@ -236,8 +236,8 @@ it('«Crear» ofrece lo que puede crear y abre el formulario al llegar', async (
     'Evento',
   ]);
   await userEvent.click(dialog.getByRole('button', { name: 'Curso' }));
-  expect(location.pathname).toBe('/cursos');
-  expect(await screen.findByRole('dialog', { name: /curso/i })).toBeInTheDocument();
+  expect(location.pathname).toBe('/cursos/nuevo');
+  expect(await screen.findByLabelText('Nombre del curso')).toBeInTheDocument();
 });
 
 it('quien solo pasa lista no ve cifras que no le tocan', async () => {

@@ -38,7 +38,7 @@ const all: {
   feature?: Feature;
   only?: Role;
 }[] = [
-  { kind: 'course', icon: BookOpen, path: '/cursos', need: 'courses.edit', open: true },
+  { kind: 'course', icon: BookOpen, path: '/cursos/nuevo', need: 'courses.edit' },
   {
     kind: 'mock',
     icon: Timer,

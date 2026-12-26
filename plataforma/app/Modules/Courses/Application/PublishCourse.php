@@ -9,6 +9,7 @@ use App\Modules\Courses\Domain\Events\CoursePublished;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -26,7 +27,10 @@ final readonly class PublishCourse
     {
         return DB::transaction(function () use ($courseId): int {
             // Dos publicaciones a la vez darían el mismo número: la segunda espera a la primera
-            $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['tenant_id', 'title', 'summary', 'sequential', 'level', 'drawing', 'world', 'published_version_id']);
+            $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['tenant_id', 'title', 'summary', 'sequential', 'level', 'drawing', 'world', 'category', 'difficulty', 'goals', 'mode', 'hours', 'status', 'published_version_id']);
+            if ($course->status === 'ARCHIVED') {
+                throw ValidationException::withMessages(['publish' => 'Este curso está archivado. Sácalo del archivo para publicarlo.']);
+            }
             $since = $this->since($course->published_version_id);
             $draft = $this->draft->read($courseId);
             $shared = $this->shared->publish($courseId, self::shared($draft['sections']));
@@ -38,6 +42,7 @@ final readonly class PublishCourse
                 $items = [];
                 foreach ($section['items'] as $item) {
                     $item['rule']['visible'] = $item['rule']['visible'] && ! $section['hidden'];
+                    $item['rule']['opens_at'] = self::later($item['rule']['opens_at'], $section['opens_at']);
                     if ($kinder && $item['rule']['visible'] && ! ItemType::from($item['type'])->isForChildren()) {
                         $problems[] = "«{$item['title']}» no va en un curso de kinder: ocúltalo o quítalo.";
                     }
@@ -65,7 +70,8 @@ final readonly class PublishCourse
                 'id' => $versionId, 'tenant_id' => $course->tenant_id, 'course_id' => $courseId, 'number' => $number,
                 'published_by' => $this->context->userId(),
                 'snapshot' => json_encode([
-                    'course' => ['title' => $course->title, 'summary' => $course->summary, 'sequential' => $course->sequential, 'level' => $course->level, 'drawing' => $course->drawing, 'world' => $course->world, 'cover' => $draft['cover']],
+                    'course' => ['title' => $course->title, 'summary' => $course->summary, 'sequential' => $course->sequential, 'level' => $course->level, 'drawing' => $course->drawing, 'world' => $course->world, 'cover' => $draft['cover'],
+                        'category' => $course->category, 'difficulty' => $course->difficulty, 'goals' => $course->goals, 'mode' => $course->mode, 'hours' => $course->hours],
                     'sections' => $sections,
                     'grading' => $this->graded->grading($courseId),
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
@@ -78,7 +84,7 @@ final readonly class PublishCourse
             }
 
             // draft_changed_at queda justo antes de la publicación: «sin cambios»
-            DB::table('courses')->where('id', $courseId)->update(['published_version_id' => $versionId, 'status' => 'PUBLISHED', 'draft_changed_at' => DB::raw("now() - interval '1 microsecond'")]);
+            DB::table('courses')->where('id', $courseId)->update(['published_version_id' => $versionId, 'status' => 'PUBLISHED', 'publish_at' => null, 'publish_by' => null, 'publish_problem' => null, 'draft_changed_at' => DB::raw("now() - interval '1 microsecond'")]);
             DB::table('audit_events')->insert([
                 'tenant_id' => $course->tenant_id, 'actor_user_id' => $this->context->userId(), 'action' => 'course.published',
                 'subject_type' => 'course', 'subject_id' => $courseId, 'changes_json' => json_encode(['version' => $number], JSON_THROW_ON_ERROR),
@@ -87,6 +93,12 @@ final readonly class PublishCourse
 
             return $number;
         });
+    }
+
+    /** Un elemento no se abre antes que su módulo. */
+    private static function later(?string $item, ?string $section): ?string
+    {
+        return $item === null || $section === null ? $item ?? $section : (Carbon::parse($item)->gt(Carbon::parse($section)) ? $item : $section);
     }
 
     /**

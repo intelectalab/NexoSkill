@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Sales;
 
 use App\Modules\Courses\Application\Contracts\SeatHolds;
+use App\Modules\Courses\Domain\Events\CourseCopied;
 use App\Modules\Sales\Application\CheckOnlinePayments;
+use App\Modules\Sales\Application\CopyOffer;
 use App\Modules\Sales\Application\OverduePayments;
 use App\Modules\Sales\Application\RemindInstallments;
 use App\Modules\Sales\Application\RenewPlans;
@@ -21,6 +23,7 @@ use App\Modules\Sales\Infrastructure\Culqi;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -36,6 +39,7 @@ final class SalesServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(CourseCopied::class, [CopyOffer::class, 'handle']);
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RemindInstallments)->dailyAt('09:00')->timezone('America/Lima'));
         // De madrugada: al terminar un plan se cierran cursos, y a esa hora casi nadie está rindiendo algo
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RenewPlans)->dailyAt('03:30')->timezone('America/Lima'));
@@ -75,6 +79,7 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::post('/', [SalesController::class, 'store']);
                 Route::get('summary', [SalesController::class, 'summary']);
                 Route::get('offers', [SalesController::class, 'offers']);
+                Route::get('offers/{course}', [SalesController::class, 'offer'])->whereUuid('course');
                 Route::put('offers/{course}', [SalesController::class, 'price'])->whereUuid('course');
                 Route::put('instructions', [SalesController::class, 'explain']);
                 Route::get('online', [OnlineController::class, 'show']);

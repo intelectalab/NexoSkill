@@ -1,4 +1,4 @@
-import { when } from '../dates';
+import { dayOf, plainDay, when } from '../dates';
 import type { Level } from '../theme/palette';
 import type { ItemType, Lock } from './api';
 import type { MaterialKind } from './materials';
@@ -138,17 +138,60 @@ export const texts = {
     title: 'Cursos',
     mine: 'Mis cursos',
     search: 'Buscar curso',
-    create: 'Nuevo curso',
-    createTitle: 'Nuevo curso',
-    name: 'Nombre del curso',
+    create: 'Crear curso',
+    howTo: 'Toca la imagen o el nombre para entrar.',
+    category: 'Categoría',
+    allCategories: 'Todas las categorías',
+    state: 'Estado',
+    states: {
+      '': 'Activos y borradores',
+      ACTIVE: 'Activos',
+      DRAFT: 'Borradores',
+      OVER: 'Terminados',
+    },
+    actions: (title: string) => `Acciones de ${title}`,
+    editIt: 'Editar',
+    duplicate: 'Duplicar',
+    archive: 'Archivar',
+    restore: 'Sacar del archivo',
+    archiveTitle: (title: string) => `¿Archivar «${title}»?`,
+    archiveDetail:
+      'Pasa a «Terminados», sale del catálogo y ya no recibe a nadie. Sus alumnos conservan lo que podían ver. Puedes sacarlo del archivo cuando quieras.',
+    archiveAction: 'Sí, archivar',
+    archived: 'Archivado',
+    over: 'Terminado',
+    scheduled: (at: string) => `Se publica el ${when(at)}`,
+    group: 'avance del grupo',
+    groupProgress: (n: number) => `${String(n)} % de avance del grupo`,
+    noFilter: 'Ningún curso coincide con lo que elegiste.',
     empty: 'Todavía no hay cursos. Crea el primero.',
     emptyTeacher: 'Todavía no dictas ningún curso. Crea uno o pide al administrador que te asigne.',
     noResults: 'Ningún curso coincide con tu búsqueda.',
     students: (n: number) => (n === 1 ? '1 alumno' : `${String(n)} alumnos`),
-    draft: 'Sin publicar',
+    draft: 'Borrador',
     changes: 'Cambios sin publicar',
     published: 'Publicado',
     open: 'Abrir',
+  },
+  card: {
+    unnamed: 'Curso sin nombre',
+    modules: (n: number) => (n === 1 ? '1 módulo' : `${String(n)} módulos`),
+    hours: (n: number) => (n === 1 ? '1 hora' : `${String(n)} horas`),
+    starts: (short: string, day: string) => `${day < dayOf() ? 'Empezó' : 'Empieza'} el ${short}`,
+    self: 'A su ritmo',
+    goals: 'Lo que aprenderás',
+    difficulties: { BASIC: 'Básico', MIDDLE: 'Intermedio', ADVANCED: 'Avanzado' },
+  },
+  copy: {
+    title: (name: string) => `Duplicar «${name}»`,
+    detail:
+      'Se copia todo lo armado: módulos, actividades, preguntas propias, reglas, pesos, certificado y precio. No se copian alumnos, entregas ni notas.',
+    name: 'Nombre del curso nuevo',
+    suggested: (name: string) => `${name.slice(0, 150)} (copia)`,
+    starts: 'Empieza (opcional)',
+    startsHint: (from: string) =>
+      `El original empieza el ${plainDay(from)}. Todas las fechas se corren los mismos días.`,
+    action: 'Duplicar',
   },
   editor: {
     back: 'Mis cursos',
@@ -258,16 +301,8 @@ export const texts = {
     next: 'Lámina siguiente',
   },
   cover: {
-    title: 'Portada',
-    hint: 'La ven los alumnos en su lista de cursos, al publicar. Sin portada sale un color con la inicial.',
-    photo: 'Con una foto',
-    photoHint: 'Se recorta a lo ancho. Si la portada ya tiene textos o dibujos, quedan encima.',
-    design: 'Con el editor',
-    create: 'Diseñar una portada',
-    change: 'Editar el diseño',
-    remove: 'Quitar la portada',
-    removeDetail: 'La portada se borra y no se puede recuperar.',
-    save: 'Guardar portada',
+    title: 'Imagen del curso',
+    save: 'Guardar imagen',
   },
   people: {
     title: 'Alumnos del curso',
@@ -292,18 +327,9 @@ export const texts = {
     removeDetail: 'Sale del curso. Su avance se guarda por si vuelve.',
   },
   settings: {
-    title: 'Nombre del curso',
-    summary: 'Descripción (opcional)',
-    level: 'Nivel: cómo lo ven los alumnos',
-    sameLevel: 'El de la institución',
-    world: 'Su mundo en la pantalla de los niños',
-    worldColor: (n: number) => `Color ${String(n)}`,
-    sequential: 'En orden: cada elemento se abre al terminar el anterior',
-    saved: 'Cambios guardados. Los alumnos los verán al publicar.',
-    teachers: 'Docentes del curso',
-    teachersHint: 'Solo ellos y el administrador pueden cambiarlo.',
     searchTeacher: 'Buscar docente',
     noTeachers: 'Todavía no tiene docentes.',
+    teachersFailed: 'No se guardó el cambio de docentes. Inténtalo otra vez.',
   },
   groups: {
     title: 'Secciones',
@@ -324,6 +350,24 @@ export const texts = {
   learn: {
     title: 'Mis cursos',
     empty: 'Todavía no estás en ningún curso.',
+    doneOf: (done: number, of: number) =>
+      of === 1 ? `${String(done)} de 1 actividad` : `${String(done)} de ${String(of)} actividades`,
+    follows: (title: string) => `Sigue: ${title}`,
+    keepOn: 'Continuar',
+    begin: 'Empezar',
+    lookAgain: 'Ver el curso',
+    startsNote: (day: string) => `Empieza el ${plainDay(day)}. Ese día se abre su contenido.`,
+    endedNote: (day: string) =>
+      `Este curso terminó el ${plainDay(day)} y su contenido ya no se abre. Tus notas y tu certificado siguen aquí.`,
+    overNote: (day: string | null) =>
+      day === null
+        ? 'Este curso ya terminó. Puedes seguir viendo su contenido, pero ya no recibe respuestas.'
+        : `Este curso ya terminó. Puedes ver su contenido hasta el ${plainDay(day)}, pero ya no recibe respuestas.`,
+    until: (day: string) => `Lo tienes hasta el ${plainDay(day)}.`,
+    join: 'Entrar con una clave',
+    joinDetail: 'Tu docente te da la clave del curso.',
+    key: 'Clave',
+    joinAction: 'Entrar al curso',
     progress: (n: number) => `${String(n)} % completado`,
     back: 'Volver al curso',
     backAll: 'Mis cursos',
@@ -363,6 +407,8 @@ export const texts = {
       if (lock.reason === 'AFTER') return `Primero termina «${lock.item}»`;
       if (lock.reason === 'TRIAL') return 'Se abre al comprar el curso';
       if (lock.reason === 'PAYMENT') return 'Se abre cuando pagues la cuota vencida';
+      if (lock.reason === 'STARTS') return `Empieza el ${plainDay(lock.at)}`;
+      if (lock.reason === 'ENDED') return `Terminó el ${plainDay(lock.at)}`;
       return lock.reason === 'OPENS' ? `Se abre el ${when(lock.at)}` : `Cerró el ${when(lock.at)}`;
     },
     download: 'Descargar',

@@ -26,7 +26,8 @@ import { CourseBand } from './CourseBand';
 import { CourseContent } from './CourseContent';
 import { ItemForm } from './ItemForm';
 import { Participants } from './Participants';
-import { Settings } from './Settings';
+import { Setup } from './setup/Setup';
+import { texts as setupTexts } from './setup/texts';
 import { useCourseTab } from './tabs';
 import { texts } from './texts';
 
@@ -125,7 +126,7 @@ export function CourseEditor({ id }: { id: string }) {
         <CourseBand
           title={course.title}
           back={t.back}
-          cover={course.cover}
+          art={course}
           lines={[
             ...(teachers.length > 0 ? [teachers.join(', ')] : []),
             ...(course.version === null ? [say(t.neverPublished)] : []),
@@ -169,6 +170,9 @@ export function CourseEditor({ id }: { id: string }) {
           {notice}
         </p>
         {problem && <Notice>{problem}</Notice>}
+        {course.publish_problem && tab === 'content' && (
+          <Notice>{setupTexts.publish.problem(course.publish_problem)}</Notice>
+        )}
 
         {tab === 'content' && (
           <CourseContent
@@ -205,7 +209,14 @@ export function CourseEditor({ id }: { id: string }) {
         {tab === 'areas' && <Areas courseId={course.id} />}
         {tab === 'certificate' && <CourseCertificate courseId={course.id} />}
         {tab === 'report' && <CourseReport courseId={course.id} />}
-        {tab === 'settings' && <Settings course={course} onSaved={setCourse} />}
+        {tab === 'settings' && (
+          <Setup
+            course={course}
+            onSaved={setCourse}
+            onPublished={() => setNotice(say(setupTexts.publish.done))}
+            onLeave={() => setTab('content')}
+          />
+        )}
 
         {form && (
           <ItemForm

@@ -113,13 +113,13 @@ export function Catalog() {
               <Group title={bundles.length + plans.length > 0 ? say(t.single) : null}>
                 {data.map((course) => (
                   <li key={course.id} className={box}>
-                    <Cover id={course.id} title={course.title} cover={course.cover} />
+                    <Cover course={course} />
                     {course.summary && (
                       <p className="text-muted line-clamp-6 break-words">{plain(course.summary)}</p>
                     )}
                     {course.sections.length > 0 && (
                       <details>
-                        <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+                        <summary className="min-h-11 cursor-pointer content-center font-semibold">
                           {t.content}
                         </summary>
                         <ul className="grid gap-2 pb-2">
@@ -174,7 +174,8 @@ function Trial({ course }: { course: CatalogCourse }) {
     await shop.tryOut(course.id);
     navigate(path);
   });
-  if (course.enrolled || (course.free === 0 && !course.trial)) return null;
+  if (course.enrolled || (course.closed && !course.trial) || (course.free === 0 && !course.trial))
+    return null;
   return (
     <div className="grid gap-2">
       {start.message && <Notice>{start.message}</Notice>}
@@ -209,6 +210,7 @@ function Offer({
   onBuy: (item: Buying) => void;
 }) {
   const say = useSay();
+  const closed = 'closed' in item ? item.closed : null;
   // Con cuotas por pagar se sigue viendo cómo pagarlas, aunque ya esté dentro
   if (item.enrolled && item.order === null)
     return (
@@ -227,7 +229,9 @@ function Offer({
           <span>{t.upTo(item.parts, money(eachPart(item.price, item.parts)[0]))}</span>
         )}
       </span>
-      {item.order === null ? (
+      {item.order === null && closed ? (
+        <span className="basis-full font-semibold">{closed}</span>
+      ) : item.order === null ? (
         <Button
           aria-label={`${t.buy}: ${item.title}`}
           onClick={() =>

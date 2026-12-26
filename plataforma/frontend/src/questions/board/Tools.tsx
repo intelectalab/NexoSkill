@@ -100,7 +100,7 @@ export function Tools({
             })}
             <li className={`${tile} relative grid content-start gap-1 p-2`}>
               <div
-                className={`border-line rounded-xl border-2 border-dashed ${wide ? 'aspect-2/1' : 'aspect-4/3'}`}
+                className={`border-line rounded-xl border-2 border-dashed ${wide ? 'aspect-video' : 'aspect-4/3'}`}
               />
               <button
                 type="button"

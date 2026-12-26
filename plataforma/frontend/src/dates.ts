@@ -22,6 +22,8 @@ export const day = (iso: string) =>
   new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' }).format(at(iso));
 /** Un día sin hora, como «2026-12-21»: al mediodía, para que ninguna zona lo mueva al anterior. */
 export const plainDay = (date: string) => day(`${date}T12:00:00`);
+/** Hoy, como «2026-12-21», en el reloj de quien mira. */
+export const dayOf = (now = new Date()) => toLocal(now.toISOString()).slice(0, 10);
 export const hour = (iso: string) =>
   new Intl.DateTimeFormat('es-PE', { timeStyle: 'short' }).format(at(iso));
 /** «miércoles 14 de octubre» */

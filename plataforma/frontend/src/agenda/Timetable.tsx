@@ -144,8 +144,10 @@ function Editable({ teacher }: { teacher: string | null }) {
 const clock = (m: number) =>
   `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
-function BlockForm({
+/** `only`: el curso ya está elegido. */
+export function BlockForm({
   teacher,
+  only,
   block,
   weekday,
   after,
@@ -154,6 +156,7 @@ function BlockForm({
   onClose,
 }: {
   teacher: string | null;
+  only?: { id: string; title: string };
   block: Block | null;
   weekday: number;
   /** Lo que ya hay ese día: el nuevo empieza donde termina lo último. */
@@ -162,7 +165,10 @@ function BlockForm({
   onRemove: (block: Block) => void;
   onClose: () => void;
 }) {
-  const [courses, error] = useLoad((signal) => timetable.courses(teacher, signal), 'courses');
+  const [courses, error] = useLoad(
+    (signal) => (only ? Promise.resolve([only]) : timetable.courses(teacher, signal)),
+    'courses',
+  );
   const [places] = useLoad((signal) => campuses.list(signal), 'campuses');
   const first = Math.min(22 * 60, Math.max(8 * 60, ...after.map((b) => minutes(b.ends))));
   const [course, setCourse] = useState<string | null>(block ? (block.course_id ?? '') : null);
@@ -194,7 +200,7 @@ function BlockForm({
         {(all) => (
           <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
             {form.message && <Notice>{form.message}</Notice>}
-            {all.length > 0 && (
+            {!only && all.length > 0 && (
               <Select
                 label={t.what}
                 options={{ ...Object.fromEntries(all.map((c) => [c.id, c.title])), '': t.other }}

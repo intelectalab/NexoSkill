@@ -31,4 +31,11 @@ interface GradedItems
 
     /** @return array<string, mixed> cómo se calcula la nota del curso, para la foto que se publica */
     public function grading(string $courseId): array;
+
+    /**
+     * Los pesos, los grupos y la escala de un curso, en otro que se copió de él.
+     *
+     * @param  array<string, string>  $items  el elemento nuevo de cada uno
+     */
+    public function copyGrading(string $fromCourse, string $toCourse, array $items): void;
 }

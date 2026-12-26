@@ -76,6 +76,12 @@ final readonly class SalesController
         return new JsonResponse($this->offers->all());
     }
 
+    /** El precio de un solo curso, también antes de publicarlo. */
+    public function offer(string $course): JsonResponse
+    {
+        return new JsonResponse(['data' => $this->offers->one($course)]);
+    }
+
     public function price(Request $request, string $course): JsonResponse
     {
         $request->validate(['price' => self::PRICE, 'parts' => self::PARTS, 'listed' => ['required', 'boolean'], 'free' => ['nullable', 'integer', 'between:0,3'], 'featured' => ['boolean']], self::TEXTS);

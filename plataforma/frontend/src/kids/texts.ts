@@ -1,4 +1,5 @@
 import type { Lock } from '../courses/api';
+import { plainDay } from '../dates';
 
 const day = (at: string) =>
   new Date(at).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -47,6 +48,7 @@ export const texts = {
     locked: (lock: Lock) => {
       if (lock.reason === 'AFTER') return `Primero termina: ${lock.item}`;
       if (lock.reason === 'PAYMENT' || lock.reason === 'TRIAL') return 'Este todavía no se abre';
+      if (lock.reason === 'STARTS') return `Empieza el ${plainDay(lock.at)}`;
       return lock.reason === 'OPENS' ? `Se abre el ${day(lock.at)}` : 'Este ya cerró';
     },
   },
