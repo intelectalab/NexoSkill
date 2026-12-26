@@ -85,7 +85,7 @@ services:
   antivirus:
     image: clamav/clamav:1.4
     restart: unless-stopped
-    environment: { CLAMAV_NO_FRESHCLAMD: 'true' }
+    environment: { CLAMAV_NO_FRESHCLAMD: 'true', CLAMD_CONF_StreamMaxLength: 210M, CLAMD_CONF_MaxFileSize: 210M, CLAMD_CONF_MaxScanSize: 520M }
     healthcheck:
       test: ['CMD', 'clamdcheck.sh']
       interval: 15s

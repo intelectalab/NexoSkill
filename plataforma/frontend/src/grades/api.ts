@@ -122,7 +122,7 @@ export interface MyGrades {
   needed: { state: 'NONE' | 'SURE' | 'NEEDS' | 'IMPOSSIBLE'; grade: string | null };
   items: {
     id: string;
-    type: 'QUIZ' | 'TASK';
+    type: 'QUIZ' | 'TASK' | 'SCORM';
     title: string;
     group: string | null;
     share: number;
@@ -200,7 +200,7 @@ export interface Book {
   scale: ShownScale | null;
   items: {
     id: string;
-    type: 'QUIZ' | 'TASK';
+    type: 'QUIZ' | 'TASK' | 'SCORM';
     title: string;
     share: number;
     substitute: boolean;
@@ -221,7 +221,7 @@ export interface Change {
 
 export interface WeightItem {
   id: string;
-  type: 'QUIZ' | 'TASK';
+  type: 'QUIZ' | 'TASK' | 'SCORM';
   title: string;
   weight: number | '';
   group: string | null;

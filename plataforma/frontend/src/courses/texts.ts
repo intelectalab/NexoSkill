@@ -36,6 +36,7 @@ export const texts = {
     PRACTICE: ['Práctica por niveles', 'El alumno elige hasta dónde llegar'],
     QUIZ: ['Cuestionario', 'Con tiempo, intentos y nota'],
     TASK: ['Tarea', 'Entrega de archivos con nota'],
+    SCORM: ['Paquete SCORM', 'Hecho en un programa de autor'],
     CERTIFICATE: ['Certificado', 'Se entrega al cumplir lo que pides'],
   } satisfies Record<ItemType, [string, string]>,
   /** Los tres grupos de «Añadir actividad o recurso». */
@@ -43,7 +44,18 @@ export const texts = {
     {
       name: 'Recursos',
       detail: 'Para compartir material',
-      types: ['LABEL', 'DOCUMENT', 'VIDEO', 'AUDIO', 'LINK', 'TEXT', 'FOLDER', 'BOOK', 'SLIDES'],
+      types: [
+        'LABEL',
+        'DOCUMENT',
+        'VIDEO',
+        'AUDIO',
+        'LINK',
+        'TEXT',
+        'FOLDER',
+        'BOOK',
+        'SLIDES',
+        'SCORM',
+      ],
     },
     {
       name: 'Actividades para participar',
@@ -84,6 +96,8 @@ export const texts = {
     videoOf: (site: string) => `Video de ${site}`,
     recording: 'Grabación de voz',
     recordingFile: 'grabacion.webm',
+    noPackages:
+      'Un paquete .zip se agrega desde «Editar»: arrástralo a su sección o elige «Paquete SCORM».',
     noVideos: 'Un video se comparte pegando su enlace de YouTube, Vimeo o Bunny.',
     tooMany: (n: number) => `Se comparten hasta ${String(n)} archivos a la vez.`,
     broken: (name: string) => `Quita «${name}» para poder publicar.`,
@@ -311,6 +325,7 @@ export const texts = {
       PRACTICE: 'Practica: señales',
       QUIZ: 'Prueba del módulo 1',
       TASK: 'Inspecciona tu área',
+      SCORM: 'Seguridad en el laboratorio',
       CERTIFICATE: 'Certificado',
     } satisfies Record<ItemType, string>,
     title: 'Título',
@@ -384,6 +399,7 @@ export const texts = {
       CHOICE: 'Al votar',
       SURVEY: 'Al responder',
       LIVE: 'Al entrar a la clase o ver la grabación',
+      SCORM: 'Cuando el paquete dice que terminó o aprobó',
     } as Partial<Record<ItemType, string>>,
     opensAt: 'Visible desde (opcional)',
     closesAt: 'Cierra (opcional)',

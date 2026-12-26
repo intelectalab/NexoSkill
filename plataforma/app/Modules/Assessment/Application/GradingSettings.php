@@ -22,7 +22,7 @@ final readonly class GradingSettings
     {
         $rule = DB::table('tenant_settings')->sole(['substitute_rule', 'teachers_set_substitute']);
         $grading = $this->items->grading($courseId);
-        $activities = DB::table('course_activities as a')->join('course_sections as s', 's.id', '=', 'a.section_id')->where('a.course_id', $courseId)->whereIn('a.type', ['QUIZ', 'TASK'])
+        $activities = Gradebook::graded(DB::table('course_activities as a')->join('course_sections as s', 's.id', '=', 'a.section_id')->where('a.course_id', $courseId), 'a')
             ->orderBy('s.position')->orderBy('a.position')->get(['a.id', 'a.type', 'a.title']);
         $weights = (array) $grading['items'];
 
@@ -104,7 +104,7 @@ final readonly class GradingSettings
             $groups[] = ['id' => $ids[$g['id']], 'name' => trim($g['name']), 'weight' => (float) $g['weight'], 'drop_lowest' => (int) $g['drop_lowest']];
         }
 
-        $known = DB::table('course_activities')->where('course_id', $courseId)->whereNotNull('section_id')->whereIn('type', ['QUIZ', 'TASK'])->pluck('id')->all();
+        $known = Gradebook::graded(DB::table('course_activities')->where('course_id', $courseId)->whereNotNull('section_id'))->pluck('id')->all();
         $items = [];
         foreach ($v['items'] ?? [] as $n => $i) {
             if (! in_array($i['id'], $known, true)) {

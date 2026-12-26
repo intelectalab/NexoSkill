@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { courses, type DraftItem } from '../courses/api';
 import { Content, isMaterial } from '../courses/Content';
+import { PackageResults } from '../scorm/PackageResults';
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
@@ -88,6 +89,7 @@ export function StaffItem({ courseId, itemId }: { courseId: string; itemId: stri
   const item = course?.sections.flatMap((s) => s.items).find((i) => i.id === itemId);
   const material = item !== undefined && isMaterial(item.type);
   const shared = item && isShared(item.type) && item.type !== 'VIDEO' ? item.type : null;
+  const scorm = item?.type === 'SCORM' && course?.version != null ? item.scorm : null;
   return (
     <section className="grid gap-6">
       <Link
@@ -98,11 +100,18 @@ export function StaffItem({ courseId, itemId }: { courseId: string; itemId: stri
       </Link>
       {error && <Notice>{error}</Notice>}
       {course === null && !error && <p role="status">{texts.loading}</p>}
-      {course && !material && shared === null && <Notice>{texts.notPublished}</Notice>}
-      {item && (material || shared) && (
+      {course && !material && shared === null && !scorm && <Notice>{texts.notPublished}</Notice>}
+      {item && (material || shared || scorm) && (
         <>
           <h1 className="text-4xl font-bold break-words">{item.title}</h1>
-          {shared ? (
+          {scorm ? (
+            <PackageResults
+              courseId={courseId}
+              itemId={itemId}
+              packageId={scorm.package_id}
+              title={item.title}
+            />
+          ) : shared ? (
             <SharedView type={shared} title={item.title} courseId={courseId} itemId={itemId} />
           ) : (
             <Material courseId={courseId} item={item} />

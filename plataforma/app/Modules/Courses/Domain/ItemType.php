@@ -26,6 +26,7 @@ enum ItemType: string
     case Video = 'VIDEO';         // Con preguntas en sus pausas
     case Live = 'LIVE';           // Clase por videollamada, en un enlace externo
     case Practice = 'PRACTICE';   // Un tema del banco, en un nivel
+    case Scorm = 'SCORM';         // Paquete hecho en un programa de autor
     case Certificate = 'CERTIFICATE'; // Lo que falta para recibirlo, o el certificado
 
     /** Un texto a la vista y el certificado no se «completan»: no cuentan para el avance. */
@@ -38,7 +39,7 @@ enum ItemType: string
     public function completion(): ?Completion
     {
         return match ($this) {
-            self::Activity, self::Quiz, self::Task, self::Choice, self::Survey, self::Live, self::Practice, self::Certificate => Completion::Submit,
+            self::Activity, self::Quiz, self::Task, self::Choice, self::Survey, self::Live, self::Practice, self::Scorm, self::Certificate => Completion::Submit,
             self::Forum, self::Wall, self::Glossary => Completion::Post,
             self::Video => Completion::Watch,
             default => null,
@@ -60,10 +61,10 @@ enum ItemType: string
     /** Vive en course_activities, no en course_resources. */
     public function isActivity(): bool
     {
-        return $this->isGraded() || $this->isShared();
+        return $this->isGraded() || $this->isShared() || $this === self::Scorm;
     }
 
-    /** Tiene peso en la nota del curso. */
+    /** Siempre tiene peso en la nota del curso. Un paquete SCORM, solo si el docente lo pide. */
     public function isGraded(): bool
     {
         return $this === self::Quiz || $this === self::Task;

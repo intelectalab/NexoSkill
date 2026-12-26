@@ -13,6 +13,7 @@ import { type DragEvent, type ReactNode, useState } from 'react';
 
 import { asApiError } from '../http';
 import { isShared } from '../participation/api';
+import { isPackage } from '../scorm/api';
 import { useSay } from '../template';
 import type { Level } from '../theme/palette';
 import { Button } from '../ui/Button';
@@ -29,7 +30,7 @@ import { columns, CourseIndex, EditBox, ItemLine, SectionBox } from './sections'
 import { readShare } from './share';
 import { ShareBox } from './ShareBox';
 import { texts } from './texts';
-import { send } from './uploads';
+import { addPackage, send } from './uploads';
 
 const t = texts.editor;
 const MOVING = 'application/x-nexoskill-item';
@@ -122,6 +123,16 @@ export function CourseContent({
       return;
     }
     setReceiving(section.id);
+    const [one] = files;
+    if (one && files.length === 1 && isPackage(one) && course.offers_scorm === true) {
+      void addPackage(course.id, section.id, one)
+        .then(onChange, (e: unknown) => {
+          const { fields, message } = asApiError(e);
+          setError(Object.values(fields)[0] ?? message);
+        })
+        .finally(() => setReceiving(null));
+      return;
+    }
     void Promise.all(files.slice(0, 15).map(async (file) => ({ file, sent: await send(file) })))
       .then((all) => {
         const bad = all.find(({ sent }) => 'problem' in sent);
@@ -183,7 +194,8 @@ export function CourseContent({
   const form = (section: Section, item: DraftItem) => () => onForm(section.id, item.type, item);
   /** Lo que se puede mirar tal como lo ve el alumno. */
   const pathOf = (item: DraftItem) =>
-    (isShared(item.type) && item.type !== 'VIDEO' && course.version !== null) ||
+    (((isShared(item.type) && item.type !== 'VIDEO') || item.type === 'SCORM') &&
+      course.version !== null) ||
     isMaterial(item.type)
       ? `/cursos/${course.id}/${item.id}`
       : null;
@@ -430,7 +442,10 @@ export function CourseContent({
           section={open.section.title}
           level={level}
           frequent={course.frequent}
-          taken={all.some((i) => i.type === 'CERTIFICATE') ? ['CERTIFICATE'] : []}
+          taken={[
+            ...(all.some((i) => i.type === 'CERTIFICATE') ? (['CERTIFICATE'] as const) : []),
+            ...(course.offers_scorm === true ? [] : (['SCORM'] as const)),
+          ]}
           onPick={(type) => {
             setOpen(null);
             onForm(open.section.id, type, null);

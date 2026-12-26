@@ -212,10 +212,24 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+        // De a uno: un paquete grande no detiene los correos ni a los demás
+        'supervisor-long' => [
+            'connection' => 'redis-long',
+            'queue' => ['long'],
+            'balance' => false,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 1,
+            'timeout' => 900,
+            'nice' => 5,
+        ],
     ],
 
     'environments' => [
         'production' => [
+            'supervisor-long' => [],
             'supervisor-1' => [
                 'maxProcesses' => 10,
                 'balanceMaxShift' => 1,
@@ -224,6 +238,7 @@ return [
         ],
 
         'local' => [
+            'supervisor-long' => [],
             'supervisor-1' => [
                 'maxProcesses' => 3,
             ],

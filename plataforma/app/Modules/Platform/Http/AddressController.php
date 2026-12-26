@@ -18,7 +18,7 @@ final class AddressController
     {
         $host = strtolower($request->string('domain')->value());
         $domain = config()->string('tenancy.domain');
-        $known = in_array($host, [$domain, "www.$domain", config()->string('tenancy.admin_host')], true)
+        $known = in_array($host, [$domain, "www.$domain", config()->string('tenancy.admin_host'), parse_url(config()->string('tenancy.content_url'), PHP_URL_HOST)], true)
             || (str_ends_with($host, ".$domain") && DB::selectOne('select 1 from app.resolve_institution(?)', [substr($host, 0, -strlen(".$domain"))]) !== null);
 
         return new Response('', $known ? 200 : 404);

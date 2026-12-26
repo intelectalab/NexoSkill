@@ -9,7 +9,7 @@ export const texts = {
   cancel: 'Cancelar',
   back: 'Volver',
   retry: 'Volver a intentar',
-  kinds: { QUIZ: 'Cuestionario', TASK: 'Tarea' },
+  kinds: { QUIZ: 'Cuestionario', TASK: 'Tarea', SCORM: 'Paquete SCORM' },
   percent: (n: number) => `${String(Math.round(n * 10) / 10)}${nbsp}%`,
   evaluations: {
     title: 'Evaluaciones',

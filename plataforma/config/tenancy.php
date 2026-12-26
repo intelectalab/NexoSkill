@@ -12,4 +12,7 @@ return [
 
     // Cuál de las dos llevan los correos, los certificados y el panel: «rutas» o «subdominios»
     'institution_url' => env('INSTITUTION_URL', env('DIRECCIONES') === 'rutas' ? "https://$domain/{slug}" : "https://{slug}.$domain"),
+
+    // Los paquetes SCORM traen código ajeno: se sirven en otro dominio, sin sesión ni datos del aula. Vacío: no se ofrecen
+    'content_url' => rtrim((string) env('CONTENT_URL', ''), '/'),
 ];

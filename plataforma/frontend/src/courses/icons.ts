@@ -13,6 +13,7 @@ import {
   Link2,
   ListChecks,
   MessagesSquare,
+  Package,
   Puzzle,
   SlidersVertical,
   Type,
@@ -43,5 +44,6 @@ export const icons: Record<ItemType, LucideIcon> = {
   VIDEO: CirclePlay,
   LIVE: Video,
   PRACTICE: SlidersVertical,
+  SCORM: Package,
   CERTIFICATE: Award,
 };

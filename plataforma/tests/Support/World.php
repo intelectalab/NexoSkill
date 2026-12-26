@@ -95,6 +95,8 @@ final class World
         $this->add('survey_files', null, [...$inCourse, 'activity_id' => $this->id['encuesta'], 'file_id' => $this->id['archivo']]);
         $this->add('class_sessions', 'sala', [...$inCourse, 'activity_id' => $this->id['clase'], 'starts_at' => now(), 'duration_minutes' => 60, 'provider' => 'MEET', 'join_url' => 'https://meet.google.com/x']);
         $this->add('class_session_joins', null, ['class_session_id' => $this->id['sala'], 'user_id' => $this->id['ana']]);
+        $this->add('scorm_packages', 'paquete', ['course_id' => $this->id['curso'], 'file_id' => $this->id['archivo'], 'directory' => (string) Str::uuid(), 'uploaded_by' => $this->id['docente']]);
+        $this->add('scorm_attempts', null, [...$inCourse, 'activity_id' => $this->id['video'], 'package_id' => $this->id['paquete'], 'student_id' => $this->id['ana'], 'number' => 1]);
         $this->add('attendance_sheets', 'lista', [...$inCourse, 'held_on' => '2026-12-21', 'taken_by' => $this->id['docente']]);
         $this->add('attendance_marks', null, [...$inCourse, 'sheet_id' => $this->id['lista'], 'student_id' => $this->id['ana'], 'status' => 'PRESENT']);
         $this->add('certificate_templates', 'plantilla', ['name' => 'Del curso', 'title' => 'Certificado', 'body' => 'por terminar', 'color' => '#33415c']);

@@ -5,6 +5,7 @@ import { type AnySettings, isShared } from '../../participation/api';
 import { startShared, toSend } from '../../participation/SharedFields';
 import type { Picked } from '../../questions/QuestionPicker';
 import { toScene } from '../../questions/board/lookOnly';
+import { emptyScorm, type ScormSettings } from '../../scorm/api';
 import type { DraftItem, ItemInput, ItemType, Page, Rule } from '../api';
 import type { PracticeChoice } from '../PracticeFields';
 import { type EditedSlide, startSlides } from '../SlidesField';
@@ -27,6 +28,7 @@ export interface Values {
   task: TaskSettings;
   shared: AnySettings | null;
   practice: PracticeChoice;
+  scorm: ScormSettings;
   rule: Rule;
   repeat: { every: '' | 'WEEK' | 'TWICE'; second: string | null; times: number | '' };
 }
@@ -57,6 +59,7 @@ export const startValues = (type: ItemType, section: string, item: DraftItem | n
   task: type === 'TASK' && item?.graded ? (item.graded as TaskSettings) : emptyTask,
   shared: isShared(type) ? startShared(type, item?.shared) : null,
   practice: { topic: item?.practice?.topic_id ?? '', level: item?.practice?.level ?? null },
+  scorm: item?.scorm ?? emptyScorm,
   // No a todos les es posible asistir a una clase: contarla para el avance es decisión del docente
   rule: item?.rule ?? {
     ...defaultRule,
@@ -104,6 +107,17 @@ export function toInput(type: ItemType, v: Values): ItemInput {
       input.topic_id = v.practice.topic;
       if (v.practice.level) input.level = v.practice.level;
       break;
+    case 'SCORM': {
+      const { package_id, text, attempts, policy, weight } = v.scorm;
+      input.scorm = {
+        package_id,
+        text,
+        policy,
+        weight,
+        attempts: attempts === '' ? null : attempts,
+      };
+      break;
+    }
     default:
       if (isShared(type) && v.shared) input.shared = toSend(type, v.shared);
       if (type === 'LIVE' && v.repeat.every !== '')

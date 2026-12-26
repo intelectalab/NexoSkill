@@ -4,6 +4,7 @@ import { SharedFields } from '../../participation/SharedFields';
 import { moved } from '../../questions/kinds/rows';
 import { Recorder } from '../../questions/audio';
 import { QuestionPicker } from '../../questions/QuestionPicker';
+import { PackageFields } from '../../scorm/PackageFields';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Select } from '../../ui/Select';
@@ -195,6 +196,16 @@ export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, 
           onChange={(task) => set({ task })}
           errors={errors}
           kinder={kinder}
+        />
+      );
+    case 'SCORM':
+      return (
+        <PackageFields
+          courseId={courseId}
+          value={v.scorm}
+          onChange={(change) => onChange((now) => ({ scorm: change(now.scorm) }))}
+          onTitle={(title) => onChange((now) => ({ title: now.title || title.slice(0, 160) }))}
+          errors={errors}
         />
       );
     case 'CERTIFICATE':

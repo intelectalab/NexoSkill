@@ -21,6 +21,8 @@ x-app: &app
     APP_URL: https://${APP_DOMAIN:?}
     APP_DOMAIN: ${APP_DOMAIN}
     DIRECCIONES: ${DIRECCIONES:-subdominios}
+    # Vacío, no se ofrecen los paquetes SCORM
+    CONTENT_URL: ${CONTENT_DOMAIN:+https://${CONTENT_DOMAIN}}
     APP_LOCALE: es
     HASH_DRIVER: argon2id
     LOG_CHANNEL: stderr
@@ -109,7 +111,12 @@ services:
     cap_add: [NET_BIND_SERVICE]
     networks: [datos, salida]
     ports: ['${PUERTO_HTTP:-80}:80', '${PUERTO_HTTPS:-443}:443', '${PUERTO_HTTPS:-443}:443/udp']
-    environment: { APP_DOMAIN: '${APP_DOMAIN}', ACME_EMAIL: '${ALERTAS_CORREO}', TLS_ISSUER: '${TLS_ISSUER:-acme}' }
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      ACME_EMAIL: ${ALERTAS_CORREO}
+      TLS_ISSUER: ${TLS_ISSUER:-acme}
+      CONTENT_URL: ${CONTENT_DOMAIN:+https://${CONTENT_DOMAIN}}
+      SITIO_CONTENIDO: https://${CONTENT_DOMAIN:-contenido.invalid}
     volumes: ['caddy:/data']
     depends_on: { app: { condition: service_healthy } }
     healthcheck:
@@ -166,6 +173,8 @@ services:
     <<: *comun
     image: clamav/clamav:1.4
     networks: [datos, salida]
+    # Un paquete SCORM llega a 200 MB: con menos, no lo revisaría entero
+    environment: { CLAMD_CONF_StreamMaxLength: 210M, CLAMD_CONF_MaxFileSize: 210M, CLAMD_CONF_MaxScanSize: 520M }
     volumes: ['antivirus:/var/lib/clamav']
     healthcheck:
       test: ['CMD', 'clamdcheck.sh']

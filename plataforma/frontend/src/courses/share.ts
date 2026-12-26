@@ -1,4 +1,5 @@
 import { readSource } from '../participation/players';
+import { isPackage } from '../scorm/api';
 import type { ShareInput } from './api';
 import { texts } from './texts';
 
@@ -74,6 +75,7 @@ export const summaryOf = (items: ShareInput[]) =>
 
 /** Cómo se sube un archivo, o por qué no se puede. */
 export function kindOf(file: { name: string; type: string }): 'document' | 'audio' | null {
+  if (isPackage(file)) return null;
   if (file.type.startsWith('video/') || /\.(mp4|mov|avi|mkv)$/i.test(file.name)) return null;
   return file.type.startsWith('audio/') || /\.(mp3|m4a|ogg|wav)$/i.test(file.name)
     ? 'audio'

@@ -17,6 +17,7 @@ import { type Board, type Prompt, type QuestionInput, questions } from '../../qu
 import { toScene } from '../../questions/board/lookOnly';
 import { newSeed, Preview } from '../../questions/Preview';
 import type { Picked } from '../../questions/QuestionPicker';
+import { PackageLook } from '../../scorm/PackageLook';
 import { useSay } from '../../template';
 import { levelOfStudents } from '../../theme/level';
 import { Button } from '../../ui/Button';
@@ -277,6 +278,10 @@ function Shown({
           {v.text && <RichText text={v.text} />}
           <PracticeView courseId={courseId} values={v} />
         </div>
+      );
+    case 'SCORM':
+      return (
+        <PackageLook courseId={courseId} value={v.scorm} title={v.title || texts.types.SCORM[0]} />
       );
     case 'CERTIFICATE':
       return null;

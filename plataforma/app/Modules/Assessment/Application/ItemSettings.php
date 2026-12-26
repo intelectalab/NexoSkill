@@ -78,7 +78,7 @@ final readonly class ItemSettings implements GradedItems
             'mode' => $course->grading_mode, 'pending' => $course->pending_as, 'round' => $course->round_final, 'scale_id' => $course->grade_scale_id,
             'groups' => DB::table('grade_groups')->where('course_id', $courseId)->orderBy('position')->get(['id', 'name', 'weight', 'drop_lowest'])
                 ->map(fn (stdClass $g): array => ['id' => $g->id, 'name' => $g->name, 'weight' => (float) $g->weight, 'drop_lowest' => $g->drop_lowest])->all(),
-            'items' => (object) DB::table('course_activities')->where('course_id', $courseId)->whereNotNull('section_id')->whereIn('type', ['QUIZ', 'TASK'])->get(['id', 'weight', 'grade_group_id', 'is_substitute', 'replaces_activity_id'])
+            'items' => (object) Gradebook::graded(DB::table('course_activities')->where('course_id', $courseId)->whereNotNull('section_id'))->get(['id', 'weight', 'grade_group_id', 'is_substitute', 'replaces_activity_id'])
                 ->mapWithKeys(fn (stdClass $i): array => [$i->id => ['weight' => (float) $i->weight, 'group' => $i->grade_group_id, 'substitute' => $i->is_substitute, 'replaces' => $i->replaces_activity_id]])->all(),
         ];
     }

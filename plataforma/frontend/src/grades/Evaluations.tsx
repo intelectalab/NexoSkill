@@ -64,7 +64,12 @@ function Graded({
   const rewards = useFeature('rewards');
   const rows = course.sections.flatMap((section) =>
     section.items
-      .filter((item) => item.type === 'QUIZ' || item.type === 'TASK')
+      .filter(
+        (item) =>
+          item.type === 'QUIZ' ||
+          item.type === 'TASK' ||
+          (item.type === 'SCORM' && item.scorm?.policy !== 'NONE'),
+      )
       .map((item) => ({ section, item })),
   );
   const key = `${course.id}/${rows.map((r) => r.item.id).join()}`;
@@ -134,7 +139,7 @@ function Graded({
                       <th scope="row" className={`${cell} font-normal`}>
                         <span className="block font-bold break-words">{item.title}</span>
                         <span className="text-muted text-[15px]">
-                          {texts.kinds[item.type as 'QUIZ' | 'TASK']}
+                          {texts.kinds[item.type as keyof typeof texts.kinds]}
                         </span>
                       </th>
                       <td className={cell}>{section.title}</td>

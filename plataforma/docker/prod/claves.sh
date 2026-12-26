@@ -14,6 +14,8 @@ APP_DOMAIN=$dominio
 # Cómo se reparten las direcciones: subdominios (colegio.$dominio, pide el DNS *.$dominio) o rutas ($dominio/colegio).
 # Las dos abren siempre; esto elige cuál llevan los correos y los certificados.
 DIRECCIONES=subdominios
+# Donde se abren los paquetes SCORM. Otro dominio, no un subdominio de $dominio. Vacío, no se ofrecen.
+CONTENT_DOMAIN=
 APP_KEY=base64:$(head -c 32 /dev/urandom | base64 | tr -d '\n')
 DB_ADMIN_PASSWORD=$(clave)
 DB_PASSWORD=$(clave)

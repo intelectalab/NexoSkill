@@ -6,6 +6,7 @@ import type { AnySettings, SharedType } from '../participation/api';
 import type { ActivityState, Level as PracticeLevel } from '../questions/api';
 import type { Scene } from '../questions/board/draft';
 import type { Picked } from '../questions/QuestionPicker';
+import type { ScormSettings } from '../scorm/api';
 
 export type ItemType =
   | 'LABEL'
@@ -20,6 +21,7 @@ export type ItemType =
   | 'QUIZ'
   | 'TASK'
   | 'PRACTICE'
+  | 'SCORM'
   | 'CERTIFICATE'
   | SharedType;
 
@@ -71,6 +73,8 @@ export interface DraftItem {
   graded?: QuizSettings | TaskSettings | null;
   /** Solo en lo que lleva «Participar», los videos y las clases. */
   shared?: (AnySettings & { waiting?: number }) | null;
+  /** Solo en los paquetes. */
+  scorm?: ScormSettings | null;
   rule: Rule;
 }
 
@@ -122,6 +126,8 @@ export type SetupInput = Partial<
 
 export interface Draft {
   id: string;
+  /** Esta instalación tiene dónde abrir paquetes SCORM. */
+  offers_scorm?: boolean;
   title: string;
   summary: string | null;
   sequential: boolean;
@@ -214,6 +220,7 @@ export interface ItemInput {
   repeat?: { every: 'WEEK' | 'TWICE'; second: string | null; times: number | '' };
   topic_id?: string;
   level?: PracticeLevel;
+  scorm?: Omit<ScormSettings, 'package'>;
   rule: Rule;
 }
 

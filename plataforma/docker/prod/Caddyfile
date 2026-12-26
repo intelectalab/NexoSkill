@@ -35,7 +35,7 @@ http://127.0.0.1:8081 {
 (pagina) {
 	# Los sitios de fuera son los reproductores de video que admite una lección
 	# style-src-attr: el editor visual de fórmulas pone medidas en sus elementos; no permite hojas de estilo ni código
-	header Content-Security-Policy "default-src 'none'; script-src 'self' https://www.youtube.com https://player.vimeo.com https://assets.mediadelivery.net; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: https:; connect-src 'self' https://vimeo.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://iframe.mediadelivery.net; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+	header Content-Security-Policy "default-src 'none'; script-src 'self' https://www.youtube.com https://player.vimeo.com https://assets.mediadelivery.net; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: https:; connect-src 'self' https://vimeo.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://iframe.mediadelivery.net {$CONTENT_URL}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 }
 
 # Recibe a los visitantes y pide sus certificados
@@ -70,6 +70,29 @@ http://127.0.0.1:8081 {
 			header Cache-Control "no-cache"
 			file_server
 		}
+	}
+}
+
+# Los paquetes SCORM son programas de otros: se abren en un dominio aparte, sin cookies, sin aula y sin API.
+# Cada archivo se entrega solo con un permiso firmado, y las reglas de lo que puede hacer las pone la aplicación
+{$SITIO_CONTENIDO:http://contenido.invalid} {
+	import {$ENTRADA:directa}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Set-Cookie
+		-Server
+		-X-Powered-By
+	}
+	@contenido {
+		method GET HEAD
+		path /contenido/*
+	}
+	handle @contenido {
+		import php
+	}
+	handle {
+		respond 404
 	}
 }
 

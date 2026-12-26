@@ -17,6 +17,7 @@ import { inCourse, PlaceContext } from '../practice/place';
 import { PracticePages } from '../practice/PracticePages';
 import { Activity } from '../questions/Activity';
 import { hrefOf, navigate } from '../router';
+import { PackageItem } from '../scorm/PackageItem';
 import { useFeature, useSay } from '../template';
 import { useCourseLevel } from '../theme/level';
 import { Button } from '../ui/Button';
@@ -501,6 +502,8 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
             <PracticeItem practice={item.content.practice} done={finished} />
           </PlaceContext>
         </>
+      ) : item.type === 'SCORM' ? (
+        <PackageItem courseId={courseId} itemId={itemId} title={item.title} />
       ) : item.type === 'CERTIFICATE' ? (
         <MyCertificate courseId={courseId} />
       ) : item.content.activity ? (

@@ -20,6 +20,7 @@ use App\Modules\Questions\QuestionsServiceProvider;
 use App\Modules\Reports\ReportsServiceProvider;
 use App\Modules\Rewards\RewardsServiceProvider;
 use App\Modules\Sales\SalesServiceProvider;
+use App\Modules\Scorm\ScormServiceProvider;
 use App\Modules\Support\SupportServiceProvider;
 use App\Modules\Tenancy\TenancyModuleServiceProvider;
 use App\Modules\Training\TrainingServiceProvider;
@@ -48,6 +49,7 @@ return [
     ReportsServiceProvider::class,
     SupportServiceProvider::class,
     SalesServiceProvider::class,
+    ScormServiceProvider::class,
     TenancyModuleServiceProvider::class,
     TrainingServiceProvider::class,
 ];

@@ -9,6 +9,7 @@ use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Domain\Events\CoursePublished;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Participation\Application\Contracts\SharedItems;
+use App\Modules\Scorm\Application\Contracts\ScormItems;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class PublishCourse
 {
-    public function __construct(private CourseDraft $draft, private TenantContext $context, private GradedItems $graded, private SharedItems $shared, private Levels $levels, private PaidModules $modules) {}
+    public function __construct(private CourseDraft $draft, private TenantContext $context, private GradedItems $graded, private SharedItems $shared, private Levels $levels, private PaidModules $modules, private ScormItems $scorm) {}
 
     /** @return int el número de la versión */
     public function __invoke(string $courseId): int
@@ -55,6 +56,11 @@ final readonly class PublishCourse
                     }
                     if ($item['rule']['visible'] && $item['type'] === ItemType::Task->value && trim((string) ($item['graded']['text'] ?? '')) === '') {
                         $problems[] = "«{$item['title']}» todavía no dice qué hay que hacer: escríbelo u ocúltala.";
+                    }
+                    if ($item['type'] === ItemType::Scorm->value) {
+                        $problem = $item['rule']['visible'] ? $this->scorm->problem($item['scorm'] ?? []) : null;
+                        $problem === null || $problems[] = "«{$item['title']}»: $problem";
+                        $shared[$item['id']] = $this->scorm->snapshot($item['scorm'] ?? []);
                     }
                     foreach (array_filter([$item['file'], ...$item['files']]) as $file) {
                         if ($file['status'] !== 'CLEAN') {
@@ -159,7 +165,7 @@ final readonly class PublishCourse
      * Lo que el alumno puede llegar a ver. Lo oculto no entra: así no aparece ni en la respuesta.
      *
      * @param  array<string, mixed>  $item
-     * @param  array<string, mixed>  $shared  lo que publica Participation, si es suyo
+     * @param  array<string, mixed>  $shared  lo que publica el módulo que lo lleva, si no es Courses
      * @return array<string, mixed>
      */
     private static function itemForStudents(array $item, array $shared): array
@@ -190,7 +196,7 @@ final readonly class PublishCourse
                 ItemType::Slides => ['slides' => $item['slides']],
                 // Solo cuáles: su contenido lo entrega el motor, sin la respuesta
                 ItemType::Quiz, ItemType::Task => GradedItemSnapshot::of($item['graded'] ?? []),
-                ItemType::Forum, ItemType::Wall, ItemType::Choice, ItemType::Survey, ItemType::Glossary, ItemType::Video, ItemType::Live => $shared,
+                ItemType::Forum, ItemType::Wall, ItemType::Choice, ItemType::Survey, ItemType::Glossary, ItemType::Video, ItemType::Live, ItemType::Scorm => $shared,
                 ItemType::Practice => ['practice' => $item['practice'], 'text' => $item['text']],
                 ItemType::Certificate => [],
                 ItemType::Activity => ['question_ids' => array_column($item['questions'], 'id')],

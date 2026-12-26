@@ -53,6 +53,21 @@ sed 's/DOMINIO/midominio.com/g; s/PUERTO/8480/g' docker/prod/nginx-compartido.co
 
 **Entrar con Google** es opcional: en console.cloud.google.com crea un cliente web con la dirección de regreso `https://midominio.com/api/v1/google/callback`, escribe `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en `.env.produccion` y repite `up`. Después cada institución lo enciende en Configuración › Institución.
 
+## Paquetes SCORM
+
+Un paquete SCORM es un programa hecho por otros. Se abre en un dominio aparte, para que no alcance las cookies ni la sesión de nadie: por ejemplo `contenido-midominio.com`. Un subdominio de `midominio.com` no sirve igual, porque puede compartir cookies.
+
+1. Apunta el DNS del dominio nuevo a este servidor.
+2. Escribe `CONTENT_DOMAIN=contenido-midominio.com` en `.env.produccion` y repite `up`. Su HTTPS se pide solo la primera vez que alguien abre un paquete.
+3. Detrás de otro nginx hace falta, además, su certificado y su archivo:
+
+```sh
+certbot certonly -n --webroot -w /var/www/letsencrypt -d contenido-midominio.com
+sed 's/DOMINIO/contenido-midominio.com/g; s/PUERTO/8480/g' docker/prod/nginx-compartido.conf > /etc/nginx/sites-available/nexoskill-contenido.conf
+```
+
+Mientras `CONTENT_DOMAIN` está vacío, nadie ve «Paquete SCORM» al armar un curso. Se admiten archivos de hasta 200 MB; suben en partes de 8 MB, así que los límites de 35 MB de Caddy, PHP y nginx no cambian. En ese dominio solo responde `/contenido/`.
+
 ## Subdominios o rutas
 
 `midominio.com` abre la portada, con la lista de instituciones para entrar. El equipo la edita en `midominio.com/admin`, en *Portada*. El estado de los servicios está en `midominio.com/estado`.

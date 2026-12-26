@@ -27,6 +27,7 @@ services:
     environment:
       ENTRADA: detras
       SITIO: 'http://'
+      SITIO_CONTENIDO: http://${CONTENT_DOMAIN:-contenido.invalid}
       PROXY_DE_CONFIANZA: private_ranges
   math: { <<: *ultimo, mem_limit: 384m }
   db:

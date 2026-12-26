@@ -174,6 +174,7 @@ Notas:
 - La práctica no cambia ninguna nota ni el avance del curso. La racha usa el día de la institución (`tenant_settings.timezone`).
 
 ## Participar, video y clases en vivo
+- Los paquetes SCORM viven en `Modules/Scorm`. Se abren en `CONTENT_URL`, un dominio aparte: la página del aula nunca ejecuta su código. `resources/scorm/puente.js` les ofrece la API de SCORM y conversa por mensajes con `frontend/src/scorm/Viewer.tsx`, que comprueba el origen y el marco. El servidor vuelve a filtrar lo que llega (`Domain/Tracking`). Reemplazar un paquete crea otro; quien ya empezó termina con el suyo.
 - Duplicar un elemento o una sección y traer de otro curso pasan por `CopyContent`; copiar el curso entero, por `CopyCourse`. Los dos usan `CopyItems`. «Ver como alumno» se arma en la interfaz (`courses/asStudent.ts`) con las reglas de cierre de `LearnerCourse`: si cambian allí, cambian aquí.
 - Foro, muro, elección, encuesta, glosario, video y clase son elementos del curso. Lo que el docente configura pasa por `SharedItems`; a quién se le abre cada uno lo decide `Rooms`. Quien no está matriculado recibe un 404.
 - Un voto entra solo por `app.choice_vote()`: bloquea el cupo y deja un voto por persona aunque la petición se repita.

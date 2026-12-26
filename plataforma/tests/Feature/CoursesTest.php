@@ -152,7 +152,7 @@ it('rechaza elementos que no sirven', function (array $item, string $field): voi
     'página vacía' => [['type' => 'TEXT', 'text' => ''], 'text'],
     'libro sin páginas' => [['type' => 'BOOK', 'pages' => []], 'pages'],
     'carpeta vacía' => [['type' => 'FOLDER', 'file_ids' => []], 'file_ids'],
-    'tipo inventado' => [['type' => 'SCORM'], 'type'],
+    'tipo inventado' => [['type' => 'INVENTADO'], 'type'],
     'sección de otro curso' => [['type' => 'LINK', 'url' => 'https://a.test', 'section_id' => '00000000-0000-4000-8000-000000000000'], 'section_id'],
     'cierre antes de apertura' => [['type' => 'LINK', 'url' => 'https://a.test', 'rule' => ['opens_at' => '2027-02-01', 'closes_at' => '2027-01-01']], 'rule.closes_at'],
 ]);

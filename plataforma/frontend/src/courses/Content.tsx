@@ -49,6 +49,7 @@ export function Content({
     case 'VIDEO':
     case 'LIVE':
     case 'PRACTICE':
+    case 'SCORM':
     case 'CERTIFICATE':
       return null;
     case 'TEXT':
