@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowDown, ArrowUp, ShoppingCart, UserPlus } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 
 import { request } from '../http';
 import {
@@ -14,16 +14,27 @@ import {
   WORDS,
 } from '../template';
 import { levelNames } from '../theme/levelNames';
+import { usual } from '../theme/look';
+import type { Level } from '../theme/palette';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
+import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
-import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
 import type { Institution } from './api';
+import { EntranceForm } from './EntranceForm';
+import { EntrancePreview } from './EntrancePreview';
 import { menuOf } from './menus';
+import { SitePreview } from './SitePreview';
 import { texts as t } from './templateTexts';
+import { texts } from './texts';
+import { WelcomeForm } from './WelcomeForm';
+
+const box = 'border-box-line bg-box grid content-start gap-4 rounded-2xl border p-5';
+const card =
+  'bg-surface grid content-start justify-items-start gap-1 rounded-2xl border-2 p-4 text-left';
 
 interface Row {
   block: Block;
@@ -43,6 +54,25 @@ const rowsOf = ({ home }: Template): Row[] => [
   ...BLOCKS.filter((block) => !home.includes(block)).map((block) => ({ block, on: false })),
 ];
 
+/** Una muestra, con qué enseña y cómo salir. */
+const Seen = ({
+  note,
+  onClose,
+  children,
+}: {
+  note: string;
+  onClose: () => void;
+  children: ReactNode;
+}) => (
+  <div className="grid gap-4">
+    <p className="text-muted">{note}</p>
+    {children}
+    <Button look="plain" className="justify-self-start" onClick={onClose}>
+      {t.close}
+    </Button>
+  </div>
+);
+
 /** El administrador ajusta lo que trae su tipo de institución: palabras, opciones e inicio del alumno. */
 export function TemplatePage({
   institution,
@@ -56,8 +86,17 @@ export function TemplatePage({
   const [rows, setRows] = useState(() => rowsOf(current));
   const [saved, setSaved] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [seeing, setSeeing] = useState<'entrance' | 'student' | null>(null);
+  const [next, setNext] = useState<Level | null>(null);
+  const inOwnWords = (text: string) => say(draft, text);
+  const sells = uses(draft, 'sales');
   const typeName = levelNames[institution.level];
   const children = institution.level === 'KINDER';
+
+  const menu = menuOf(
+    { role: 'STUDENT', permissions: null },
+    { ...draft, level: institution.level },
+  );
 
   const apply = (template: Template) => {
     setDraft(template);
@@ -88,20 +127,57 @@ export function TemplatePage({
 
   return (
     <section className="grid gap-6">
-      <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
-        <p className="text-lg">
-          <span className="font-semibold">{t.type(typeName)}.</span>{' '}
-          <Link to="/apariencia" className="text-brand-ink font-semibold">
-            {t.changeType}
-          </Link>
+      <header className="grid gap-1">
+        <h1 className="text-4xl font-bold">{t.type(typeName)}</h1>
+        <p className="text-muted max-w-prose text-lg">
+          {t.about[institution.level]} {t.detail}
         </p>
-        <p className="text-muted max-w-prose text-lg">{t.detail}</p>
+        <div className="mt-2 flex flex-wrap gap-3">
+          <Button look="plain" onClick={() => setSeeing('entrance')}>
+            {t.seeEntrance}
+          </Button>
+          {!children && (
+            <Button look="plain" onClick={() => setSeeing('student')}>
+              {inOwnWords(t.seeStudent)}
+            </Button>
+          )}
+        </div>
       </header>
 
-      <form onSubmit={form.onSubmit} noValidate className="grid gap-10">
-        <fieldset className="grid gap-3">
-          <legend className="text-2xl font-bold">{t.words}</legend>
+      <form onSubmit={form.onSubmit} noValidate className="grid items-start gap-5 lg:grid-cols-2">
+        {!children && (
+          <fieldset className="grid gap-3 lg:col-span-2">
+            <legend className="mb-3 text-2xl font-bold">{inOwnWords(t.arrive)}</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className={`${card} border-brand-ink`}>
+                <UserPlus aria-hidden="true" className="text-brand-ink size-6" strokeWidth={1.8} />
+                <b>{t.enrolls[0]}</b>
+                <span className="text-muted">{t.enrolls[1]}</span>
+              </div>
+              <button
+                type="button"
+                aria-pressed={sells}
+                onClick={() =>
+                  change({
+                    off: sells ? [...draft.off, 'sales'] : draft.off.filter((f) => f !== 'sales'),
+                  })
+                }
+                className={`${card} ${sells ? 'border-brand-ink' : 'border-line hover:border-muted'}`}
+              >
+                <ShoppingCart
+                  aria-hidden="true"
+                  className="text-brand-ink size-6"
+                  strokeWidth={1.8}
+                />
+                <b>{t.sells[0]}</b>
+                <span className="text-muted">{t.sells[1]}</span>
+                <span className="text-brand-ink font-semibold">{sells ? t.on : t.off}</span>
+              </button>
+            </div>
+          </fieldset>
+        )}
+        <section className={box}>
+          <h2 className="text-2xl font-bold">{t.words}</h2>
           <p className="text-muted">{t.wordsHint}</p>
           <div className="grid gap-4 sm:grid-cols-2">
             {WORDS.map((word, i) => (
@@ -115,56 +191,15 @@ export function TemplatePage({
               />
             ))}
           </div>
-        </fieldset>
-
-        <div className="grid items-start gap-8 lg:grid-cols-[1fr_16rem]">
-          <fieldset className="grid gap-3">
-            <legend className="text-2xl font-bold">{t.features}</legend>
-            <p className="text-muted">{t.featuresHint}</p>
-            <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-              {FEATURES.filter((feature) => !children || feature !== 'sales').map((feature) => (
-                <Check
-                  key={feature}
-                  checked={uses(draft, feature)}
-                  onChange={(e) =>
-                    change({
-                      off: e.target.checked
-                        ? draft.off.filter((other) => other !== feature)
-                        : [...draft.off, feature],
-                    })
-                  }
-                >
-                  <span className="block font-semibold">{t.feature[feature][0]}</span>
-                  <span className="text-muted block">{t.feature[feature][1]}</span>
-                </Check>
-              ))}
-            </div>
-          </fieldset>
-          {!children && (
-            <section className="border-line bg-surface grid gap-3 rounded-2xl border p-5">
-              <h2 className="font-bold">{t.menu}</h2>
-              <ul className="grid gap-2">
-                {menuOf({ role: 'STUDENT', permissions: null }, draft).map(
-                  ({ path, label, icon: Icon }) => (
-                    <li key={path} className="flex items-center gap-3">
-                      <Icon aria-hidden="true" className="text-muted size-5 shrink-0" />
-                      <span className="min-w-0 break-words">{label}</span>
-                    </li>
-                  ),
-                )}
-              </ul>
-            </section>
-          )}
-        </div>
-
-        <fieldset className="grid gap-3">
-          <legend className="text-2xl font-bold">{say(current, t.home)}</legend>
+        </section>
+        <section className={box}>
+          <h2 className="text-2xl font-bold">{inOwnWords(t.home)}</h2>
           {children ? (
             <p className="text-muted">{t.children}</p>
           ) : (
             <>
               <p className="text-muted">{t.homeHint}</p>
-              <ul className="divide-line border-line max-w-2xl divide-y border-y">
+              <ul className="divide-line border-line divide-y border-y">
                 {rows.map(({ block, on }, i) => {
                   const name = t.block[block];
                   const needs = needed[block];
@@ -198,7 +233,7 @@ export function TemplatePage({
                             aria-label={by < 0 ? t.up(name) : t.down(name)}
                             disabled={rows[i + by] === undefined}
                             onClick={() => move(i, by)}
-                            className="hover:bg-soft grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-30"
+                            className="hover:bg-soft -mt-2 grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-30"
                           >
                             <Icon aria-hidden="true" className="size-5" />
                           </button>
@@ -215,10 +250,48 @@ export function TemplatePage({
               )}
             </>
           )}
-        </fieldset>
+        </section>
+
+        <section className={`${box} lg:col-span-2 lg:grid-cols-[1fr_14rem]`}>
+          <div className="grid content-start gap-3">
+            <h2 className="text-2xl font-bold">{t.features}</h2>
+            <p className="text-muted">{t.featuresHint}</p>
+            <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              {FEATURES.filter((feature) => feature !== 'sales').map((feature) => (
+                <Check
+                  key={feature}
+                  checked={uses(draft, feature)}
+                  onChange={(e) =>
+                    change({
+                      off: e.target.checked
+                        ? draft.off.filter((other) => other !== feature)
+                        : [...draft.off, feature],
+                    })
+                  }
+                >
+                  <span className="block font-semibold">{t.feature[feature][0]}</span>
+                  <span className="text-muted block">{t.feature[feature][1]}</span>
+                </Check>
+              ))}
+            </div>
+          </div>
+          {!children && (
+            <section className="bg-chip grid content-start self-start gap-3 rounded-xl p-4">
+              <h3 className="font-bold">{t.menu}</h3>
+              <ul className="grid gap-2">
+                {menu.map(({ path, label, icon: Icon }) => (
+                  <li key={path} className="flex items-center gap-3">
+                    <Icon aria-hidden="true" className="text-muted size-5 shrink-0" />
+                    <span className="min-w-0 break-words">{label}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </section>
 
         {form.message && <Notice>{form.message}</Notice>}
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4 lg:col-span-2">
           <Button type="submit" disabled={form.busy}>
             {t.save}
           </Button>
@@ -232,6 +305,82 @@ export function TemplatePage({
           </p>
         </div>
       </form>
+
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <EntranceForm institution={institution} onSaved={onSaved} />
+        {!children && <WelcomeForm />}
+      </div>
+
+      <section className={box}>
+        <h2 className="text-2xl font-bold">{t.changeType}</h2>
+        <p className="text-muted">{t.changeHint}</p>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {(Object.keys(levelNames) as Level[]).map((level) => {
+            const mine = level === institution.level;
+            return (
+              <li key={level} className="grid">
+                <button
+                  type="button"
+                  aria-pressed={mine}
+                  onClick={() => !mine && setNext(level)}
+                  className={`${card} border-t-6 ${mine ? 'border-brand-ink' : 'border-line hover:border-muted'}`}
+                  style={{ borderTopColor: usual[level].color }}
+                >
+                  <b className="text-lg leading-tight">{levelNames[level]}</b>
+                  <span className="text-muted">{texts.appearance.levels[level]}</span>
+                  {mine && <span className="text-brand-ink font-semibold">{t.current}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      {seeing === 'entrance' && (
+        <Dialog wide title={t.seeEntrance} onClose={() => setSeeing(null)}>
+          <Seen note={t.sampleEntrance} onClose={() => setSeeing(null)}>
+            <EntrancePreview institution={institution} />
+          </Seen>
+        </Dialog>
+      )}
+      {seeing === 'student' && (
+        <Dialog wide title={inOwnWords(t.seeStudent)} onClose={() => setSeeing(null)}>
+          <Seen note={t.sample} onClose={() => setSeeing(null)}>
+            <SitePreview
+              large
+              name={institution.name}
+              logo={institution.logo ?? null}
+              color={institution.brand_color}
+              level={institution.level}
+              style={institution.style ?? 'COVER'}
+              look={institution.look}
+              menu={menu.map(({ label }) => label)}
+              blocks={home
+                .filter((block) => {
+                  const needs = needed[block];
+                  return !needs || uses(draft, needs);
+                })
+                .map((block) => ({ key: block, title: inOwnWords(t.block[block]) }))}
+            />
+          </Seen>
+        </Dialog>
+      )}
+      {next && (
+        <Confirm
+          title={t.changeTitle(levelNames[next])}
+          detail={t.typeChanged}
+          action={t.changeYes}
+          onConfirm={async () => {
+            const { data } = await request<{ data: { template: Template } }>(
+              'PUT',
+              '/institution/appearance',
+              { body: { brand_color: institution.brand_color, level: next } },
+            );
+            onSaved({ level: next });
+            apply(data.template);
+          }}
+          onClose={() => setNext(null)}
+        />
+      )}
       {asking && (
         <Confirm
           title={t.resetTitle}

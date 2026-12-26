@@ -1,12 +1,13 @@
 import { useState } from 'react';
 
-import { asApiError, request } from '../http';
+import { request } from '../http';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { TextArea } from '../ui/TextArea';
 import { useSubmit } from '../ui/useSubmit';
 import type { Institution } from './api';
+import { PhotoField } from './PhotoField';
 import { texts } from './texts';
 import { welcomeFor } from './welcome';
 
@@ -35,13 +36,20 @@ export function EntranceForm({
   });
 
   return (
-    <section className="border-line grid gap-5 border-t pt-6">
+    <section className="border-box-line bg-box grid content-start gap-4 rounded-2xl border p-5">
       <div>
         <h2 className="text-2xl font-bold">{t.heading}</h2>
         <p className="text-muted">{t.detail}</p>
       </div>
-      <Photo photo={institution.photo ?? null} onSaved={(photo) => onSaved({ photo })} />
-      <form onSubmit={form.onSubmit} className="grid max-w-2xl gap-5" noValidate>
+      <PhotoField
+        photo={institution.photo ?? null}
+        path="/institution/entrance/photo"
+        label={t.photo}
+        hint={t.photoHint}
+        alt={t.photoAlt}
+        onSaved={(photo) => onSaved({ photo })}
+      />
+      <form onSubmit={form.onSubmit} className="grid gap-4" noValidate>
         {form.message && <Notice>{form.message}</Notice>}
         <Field
           label={t.title}
@@ -76,67 +84,5 @@ export function EntranceForm({
         </div>
       </form>
     </section>
-  );
-}
-
-function Photo({
-  photo,
-  onSaved,
-}: {
-  photo: string | null;
-  onSaved: (photo: string | null) => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const send = async (file: File | null) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const path = '/institution/entrance/photo';
-      if (file) {
-        const body = new FormData();
-        body.set('photo', file);
-        onSaved((await request<{ data: { photo: string } }>('POST', path, { body })).data.photo);
-      } else {
-        await request('DELETE', path);
-        onSaved(null);
-      }
-    } catch (e) {
-      const failure = asApiError(e);
-      setError(failure.fields.photo ?? failure.message);
-    }
-    setBusy(false);
-  };
-
-  return (
-    <div className="flex flex-wrap items-center gap-6">
-      {photo && <img src={photo} alt={t.photoAlt} className="h-32 w-48 rounded-xl object-cover" />}
-      <div className="grid gap-2">
-        <Field
-          label={t.photo}
-          hint={t.photoHint}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          disabled={busy}
-          onChange={(e) => {
-            const file = e.target.files?.[0] ?? null;
-            e.target.value = '';
-            if (file) void send(file);
-          }}
-          error={error ?? undefined}
-          className="py-2.5"
-        />
-        {photo && (
-          <Button
-            look="plain"
-            disabled={busy}
-            className="justify-self-start"
-            onClick={() => void send(null)}
-          >
-            {t.removePhoto}
-          </Button>
-        )}
-      </div>
-    </div>
   );
 }

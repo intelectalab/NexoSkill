@@ -104,6 +104,9 @@ final class AuditSentences
         'institution.entrance_changed' => ['institution', 'cambió el mensaje de la entrada'],
         'institution.entrance_photo_changed' => ['institution', 'cambió la foto de la entrada'],
         'institution.entrance_photo_removed' => ['institution', 'quitó la foto de la entrada'],
+        'institution.welcome_changed' => ['institution', 'cambió la bienvenida del inicio'],
+        'institution.welcome_photo_changed' => ['institution', 'cambió la imagen del inicio'],
+        'institution.welcome_photo_removed' => ['institution', 'quitó la imagen del inicio'],
     ];
 
     /** @return list<string> */

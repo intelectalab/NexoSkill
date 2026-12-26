@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Platform\Domain\InstitutionAddress;
+use App\Modules\Tenancy\Application\Look;
 use App\Modules\Tenancy\Application\Template;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\QueryException;
@@ -17,7 +18,7 @@ it('cada dirección muestra solo su institución', function (): void {
 
     foreach ([$a, $b] as $world) {
         $this->getJson("http://{$world->slug}.nexoskill.test/api/v1/institution")
-            ->assertOk()->assertExactJson(['data' => ['name' => "Institución {$world->slug}", 'brand_color' => '#b0124a', 'level' => 'SCHOOL', 'style' => 'COVER', 'template' => Template::of('SCHOOL', null), 'needs_setup' => true, 'logo' => null, 'login_title' => null, 'login_text' => null, 'web' => false, 'photo' => null]]);
+            ->assertOk()->assertExactJson(['data' => ['name' => "Institución {$world->slug}", 'brand_color' => '#b0124a', 'level' => 'SCHOOL', 'style' => 'COVER', 'look' => Look::of(null), 'template' => Template::of('SCHOOL', null), 'needs_setup' => true, 'logo' => null, 'login_title' => null, 'login_text' => null, 'web' => false, 'photo' => null]]);
     }
 
     expect(app(TenantContext::class)->tenantId())->toBeNull();

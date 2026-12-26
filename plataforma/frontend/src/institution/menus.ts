@@ -375,7 +375,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     '/plantilla': {
       icon: SwatchBook,
       label: 'Plantilla',
-      about: 'Las palabras, las opciones y el inicio de los alumnos.',
+      about: 'El tipo de institución, el ingreso, las palabras y el inicio de los alumnos.',
       need: 'institution.manage',
     },
     '/cursos/escala': {
@@ -401,7 +401,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     '/apariencia': {
       icon: Palette,
       label: 'Marca',
-      about: 'El logo, los colores, el diseño y la entrada.',
+      about: 'El logo, los colores, la letra y el diseño.',
       need: 'institution.manage',
     },
   },

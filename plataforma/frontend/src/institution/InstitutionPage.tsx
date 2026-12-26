@@ -15,6 +15,7 @@ import { BookPage } from '../support/Book';
 import { BOOK_PATH, texts as supportTexts } from '../support/texts';
 import { applyBrand, applyNeutral } from '../theme/brand';
 import { applyLevel } from '../theme/level';
+import { drawnAs } from '../theme/look';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import type { PhoneSetup } from '../ui/SecondStep';
@@ -109,8 +110,10 @@ export function InstitutionPage() {
     if (look === null) return;
     // «Crea tu sitio» va en neutro: los colores de la institución se ven solo en la muestra
     if (setup) return applyNeutral();
-    applyBrand(look.brand_color, look.style);
-    applyLevel(child ? 'KINDER' : look.level, staff);
+    // La pantalla de los niños conserva su letra y sus formas
+    const own = child && look.look ? { ...look.look, font: null, corners: null } : look.look;
+    applyBrand(look.brand_color, look.style, own);
+    applyLevel(child ? 'KINDER' : drawnAs(look.level, look.look), staff);
   }, [look, setup, staff, child]);
 
   // El enlace ya se usó o no sirve: que no quede en la dirección ni en el historial.

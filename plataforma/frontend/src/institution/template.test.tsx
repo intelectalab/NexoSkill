@@ -102,7 +102,10 @@ it('el alumno ve su inicio en el orden de la institución', async () => {
 
 it('el administrador cambia palabras, opciones y orden, y ve cómo queda el menú', async () => {
   const onSaved = vi.fn();
-  routes = { 'PUT /institution/template': { ...PLAIN, custom: true } };
+  routes = {
+    'GET /institution/welcome': { text: null, photo: null },
+    'PUT /institution/template': { ...PLAIN, custom: true },
+  };
   render(<TemplatePage institution={{ ...uno, template: PLAIN }} onSaved={onSaved} />);
   expect(screen.queryByRole('button', { name: 'Volver a la de su tipo' })).toBeNull();
 
@@ -119,22 +122,52 @@ it('el administrador cambia palabras, opciones y orden, y ve cómo queda el men�
   await userEvent.click(screen.getByRole('button', { name: 'Guardar plantilla' }));
 
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
-  expect(sent[0]?.body).toEqual({
+  expect(sent.find((s) => s.key === 'PUT /institution/template')?.body).toEqual({
     words: { ...PLAIN.words, courses: 'talleres' },
     off: ['sales', 'mocks'],
     home: ['next', 'practice', 'news', 'soon'],
   });
-  expect(screen.getByRole('status')).toHaveTextContent('Listo');
+  expect(screen.getByText(/^Listo\. Cada persona/)).toBeInTheDocument();
 });
 
 it('volver a la de su tipo avisa antes', async () => {
   const onSaved = vi.fn();
-  routes = { 'DELETE /institution/template': PLAIN };
+  routes = {
+    'GET /institution/welcome': { text: null, photo: null },
+    'DELETE /institution/template': PLAIN,
+  };
   render(<TemplatePage institution={uno} onSaved={onSaved} />);
   await userEvent.click(screen.getByRole('button', { name: 'Volver a la de su tipo' }));
-  expect(sent).toHaveLength(0);
+  expect(sent.map((s) => s.key)).toEqual(['GET /institution/welcome']);
   await userEvent.click(screen.getByRole('button', { name: 'Volver' }));
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ template: PLAIN }));
+  expect(screen.getByLabelText('Quien aprende')).toHaveValue('alumno');
+});
+
+it('cambia de tipo recién al confirmar, y toma la plantilla del nuevo', async () => {
+  const onSaved = vi.fn();
+  routes = {
+    'GET /institution/welcome': { text: 'Hola', photo: null },
+    'PUT /institution/appearance': { template: PLAIN },
+  };
+  render(<TemplatePage institution={uno} onSaved={onSaved} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Ver el ingreso' }));
+  expect(screen.getByRole('dialog', { name: 'Ver el ingreso' })).toHaveTextContent(
+    'Ingresa a tu cuenta',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  // La muestra lleva lo elegido, sin guardar: apagada esa parte, no sale
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Anuncios' }));
+  await userEvent.click(screen.getByRole('button', { name: /^Ver como/ }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('Fracciones');
+  expect(screen.getByRole('dialog')).not.toHaveTextContent('Anuncios');
+  await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  await userEvent.click(screen.getByRole('button', { name: /^Vende/ }));
+  await userEvent.click(screen.getByRole('button', { name: /^Academia/ }));
+  expect(sent.map((s) => s.key)).toEqual(['GET /institution/welcome']);
+  await userEvent.click(screen.getByRole('button', { name: 'Cambiar' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ level: 'ACADEMY' }));
+  expect(sent.at(-1)?.body).toEqual({ brand_color: '#0b6f5a', level: 'ACADEMY' });
   expect(screen.getByLabelText('Quien aprende')).toHaveValue('alumno');
 });
 

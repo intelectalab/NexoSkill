@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Tenancy\Http;
 
 use App\Modules\Files\Application\Contracts\ImageStore;
+use App\Modules\Tenancy\Application\Look;
 use App\Modules\Tenancy\Application\Template;
 use App\Shared\Tenancy\Level;
 use App\Shared\Tenancy\SiteStyle;
@@ -15,33 +16,52 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-/** El administrador de la institución elige su color, su nivel y su diseño. La interfaz ajusta el color para que se lea en cada tema. */
+/** El administrador de la institución elige sus colores, su letra, su nivel y su diseño. La interfaz ajusta el color para que se lea en cada tema. */
 final class AppearanceController
 {
     public function __invoke(Request $request, TenantContext $context): JsonResponse
     {
         $request->merge(['brand_color' => mb_strtolower($request->string('brand_color')->value())]);
+        $look = $request->input('look');
+        if (is_array($look)) {
+            foreach (Look::COLORS as $name) {
+                $look[$name] = is_string($look[$name] ?? null) ? mb_strtolower($look[$name]) : $look[$name] ?? null;
+            }
+            $request->merge(['look' => $look]);
+        }
         $request->validate(
             [
                 'brand_color' => ['required', 'regex:/^#[0-9a-f]{6}$/D'],
                 'level' => ['sometimes', 'required', Rule::enum(Level::class)],
                 'style' => ['sometimes', 'required', Rule::enum(SiteStyle::class)],
+                'look' => ['sometimes', 'array'],
+                'look.frame' => ['nullable', 'regex:/^#[0-9a-f]{6}$/D'],
+                'look.accent' => ['nullable', 'regex:/^#[0-9a-f]{6}$/D'],
+                'look.font' => ['nullable', Rule::in(Look::FONTS)],
+                'look.corners' => ['nullable', Rule::in(Look::CORNERS)],
+                'look.edition' => ['nullable', Rule::in(Look::EDITIONS)],
             ],
-            ['brand_color.*' => 'Elige un color.', 'level.*' => 'Elige un tipo de institución.', 'style.*' => 'Elige un diseño.'],
+            ['brand_color.*' => 'Elige un color.', 'level.*' => 'Elige un tipo de institución.', 'style.*' => 'Elige un diseño.',
+                'look.frame.*' => 'Elige un color.', 'look.accent.*' => 'Elige un color.', 'look.font.*' => 'Elige una letra de la lista.', 'look.corners.*' => 'Elige un borde.', 'look.edition.*' => 'Elige un aspecto.'],
         );
-        /** @var array<string, string> $wanted */
+        /** @var array<string, string|null> $wanted */
         $wanted = $request->only(['brand_color', 'level', 'style']);
+        if ($request->has('look')) {
+            $wanted['look_json'] = Look::toJson($request->array('look'));
+        }
 
         $saved = DB::transaction(function () use ($wanted, $context, $request): array {
             // La base solo deja cambiar la fila de esta institución, y solo a su administrador.
-            $before = (array) DB::table('tenant_settings')->lockForUpdate()->sole(['brand_color', 'level', 'style']);
-            $changes = array_diff_assoc($wanted, $before);
+            $before = (array) DB::table('tenant_settings')->lockForUpdate()->sole(['brand_color', 'level', 'style', 'look_json']);
+            // La base guarda las claves en su orden y con espacios: se comparan escritas igual
+            $before['look_json'] = Look::toJson(Look::of($before['look_json']));
+            $changes = array_filter($wanted, fn (?string $value, string $field): bool => $value !== $before[$field], ARRAY_FILTER_USE_BOTH);
 
             if ($changes !== []) {
                 DB::table('tenant_settings')->update([...$changes, 'updated_at' => now()]);
                 $log = [];
                 foreach ($changes as $field => $value) {
-                    $log[$field] = [$before[$field], $value];
+                    $log[$field] = $field === 'look_json' ? [Look::of($before[$field]), Look::of($value)] : [$before[$field], $value];
                 }
                 $this->audit($context, $request, 'institution.appearance_changed', $log);
             }
@@ -49,7 +69,10 @@ final class AppearanceController
             // Si cambió de tipo, la base ya le puso la plantilla del nuevo.
             $saved = [...$before, ...$changes];
 
-            return [...$saved, 'template' => Template::of((string) $saved['level'], DB::table('tenant_settings')->value('template_json'))];
+            $look = $saved['look_json'];
+            unset($saved['look_json']);
+
+            return [...$saved, 'look' => Look::of($look), 'template' => Template::of((string) $saved['level'], DB::table('tenant_settings')->value('template_json'))];
         });
 
         return new JsonResponse(['data' => $saved]);

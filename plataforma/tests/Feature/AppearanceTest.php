@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\UploadedFile;
 use Tests\Support\School;
 
 beforeEach(function (): void {
@@ -66,4 +67,46 @@ it('«Crea tu sitio» se muestra una sola vez, y solo lo cierra el administrador
     $this->school->call('GET', '/institution')->assertJsonPath('data.needs_setup', false);
     $other->call('GET', '/institution')->assertJsonPath('data.needs_setup', true);
     expect($this->school->audit($this->school->tenant))->toBe(['institution.setup_finished']);
+});
+
+it('guarda barra, acento, letra, bordes y aspecto; repetirlo no deja otra línea y vaciarlo vuelve al de su tipo', function (): void {
+    $this->school->asAdmin();
+    $look = ['frame' => '#0A2A4D', 'accent' => '#5fd0c5', 'font' => 'Lora', 'corners' => 'SQUARE', 'edition' => 'FORMAL'];
+    foreach ([1, 2] as $_) {
+        $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'look' => $look])->assertOk()->assertJsonPath('data.look', [...$look, 'frame' => '#0a2a4d']);
+    }
+    // Quien no manda el aspecto lo conserva
+    $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a'])->assertOk()->assertJsonPath('data.look.font', 'Lora');
+    $this->school->call('GET', '/institution')->assertJsonPath('data.look.frame', '#0a2a4d');
+    expect($this->school->audit($this->school->tenant))->toHaveCount(1);
+
+    $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'look' => array_fill_keys(array_keys($look), null)])->assertOk();
+    $this->school->call('GET', '/institution')->assertJsonPath('data.look', array_fill_keys(array_keys($look), null));
+});
+
+it('del aspecto solo acepta lo que está en sus listas', function (string $field, string $value): void {
+    $this->school->asAdmin()->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'look' => [$field => $value]])->assertJsonValidationErrorFor("look.$field");
+})->with([['frame', 'red'], ['accent', 'url(x)'], ['font', 'Comic Sans'], ['corners', '99px'], ['edition', 'KINDER']]);
+
+it('la bienvenida del inicio la cambia el administrador y la ve solo quien ingresó a esa institución', function (): void {
+    $other = new School($this);
+    $this->school->asAdmin()->call('PUT', '/institution/welcome', ['text' => 'Hola a todos'])->assertOk()->assertJsonPath('data', ['text' => 'Hola a todos', 'photo' => null]);
+    $url = $this->school->call('POST', '/institution/welcome/photo', ['photo' => UploadedFile::fake()->image('patio.jpg', 2000, 1000)])->assertOk()->json('data.photo');
+    expect($url)->toStartWith('/api/v1/institution/welcome/photo?v=');
+    $this->school->call('PUT', '/institution/welcome', ['text' => str_repeat('a', 201)])->assertJsonValidationErrorFor('text');
+    $this->school->call('GET', '/institution')->assertDontSee('Hola a todos');
+
+    $this->school->call('DELETE', '/session');
+    $this->school->call('GET', '/institution/welcome')->assertUnauthorized();
+    $this->school->call('GET', '/institution/welcome/photo')->assertUnauthorized();
+    $this->school->person('STUDENT', 'yo@ejemplo.test');
+    $this->school->signIn('yo@ejemplo.test');
+    $this->school->call('GET', '/institution/welcome')->assertOk()->assertJsonPath('data.text', 'Hola a todos');
+    $this->school->call('GET', '/institution/welcome/photo')->assertOk()->assertHeader('Content-Type', 'image/webp');
+    $this->school->call('PUT', '/institution/welcome', ['text' => 'x'])->assertForbidden();
+    $this->school->call('DELETE', '/institution/welcome/photo')->assertForbidden();
+
+    $other->asAdmin()->call('GET', '/institution/welcome')->assertJsonPath('data', ['text' => null, 'photo' => null]);
+    $this->school->signIn('admin@ejemplo.test');
+    $this->school->call('DELETE', '/institution/welcome/photo')->assertJsonPath('data.photo', null);
 });

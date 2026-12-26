@@ -180,12 +180,23 @@ export const texts = {
     },
   },
   sitePreview: {
-    menu: ['Inicio', 'Mis cursos', 'Mis notas'],
-    hello: 'Hola, Lucía',
+    menus: {
+      student: ['Inicio', 'Mis cursos', 'Calendario'],
+      teacher: ['Panel', 'Mis cursos', 'Por calificar'],
+    },
+    hello: { student: 'Hola, Lucía', teacher: 'Hola, Iván' },
     course: 'Matemática',
+    second: 'Comunicación',
+    lesson: 'Fracciones',
+    courses: 'Mis cursos',
     button: 'Continuar',
-    second: 'Próximos 7 días',
-    detail: 'Entrega de Comunicación, el viernes.',
+    practice: 'Practicar',
+    grade: 'Calificar',
+    figures: [
+      ['Por calificar', '4'],
+      ['Cursos', '2'],
+      ['En riesgo', '1'],
+    ],
   },
   setup: {
     title: 'Crea tu sitio',
@@ -212,9 +223,9 @@ export const texts = {
     preview: 'Así se verá',
     readyTitle: 'Tu sitio está listo',
     readyDetail:
-      'Puedes cambiar todo cuando quieras, en Apariencia. Lo que sigue es sumar a tu gente.',
+      'Puedes cambiar todo cuando quieras, en Marca y en Plantilla. Lo que sigue es sumar a tu gente.',
     readyToSell:
-      'Puedes cambiar todo cuando quieras, en Apariencia. Lo que sigue es preparar lo que vendes.',
+      'Puedes cambiar todo cuando quieras, en Marca y en Plantilla. Lo que sigue es preparar lo que vendes.',
     addCourses: 'Crear tus cursos',
     setPrices: 'Ponerles precio',
     addTeachers: 'Agregar docentes',
@@ -222,7 +233,7 @@ export const texts = {
     enter: 'Entrar a mi sitio',
   },
   entrance: {
-    heading: 'Entrada',
+    heading: 'Pantalla de ingreso',
     detail: 'Lo que ve cualquiera que abre la dirección de tu institución, antes de ingresar.',
     title: 'Mensaje de bienvenida (opcional)',
     text: 'Texto debajo del mensaje (opcional)',
@@ -233,11 +244,9 @@ export const texts = {
     photoHint: 'PNG, JPG o WebP, hasta 10 MB. Reemplaza al dibujo de la entrada.',
     photoAlt: 'Foto actual de la entrada',
     removePhoto: 'Quitar foto',
+    rights: 'Sube solo las que puedas usar: tu institución responde por sus derechos.',
   },
   appearance: {
-    title: 'Apariencia',
-    detail:
-      'El tipo de institución decide cómo ven la plataforma los alumnos. El color aparece en botones, enlaces y el menú de todas las personas.',
     wizard: 'Armar el sitio paso a paso',
     level: 'Tipo de institución',
     levelHint: 'Un curso puede usar otro: se elige en sus ajustes.',
@@ -254,9 +263,9 @@ export const texts = {
     },
     style: 'Diseño',
     styles: {
-      COVER: ['Cuaderno', 'El menú es un cuaderno forrado con tu color.'],
-      CLEAN: ['Claro', 'Fondo blanco, y tu color solo donde importa.'],
-      FORMAL: ['Formal', 'Menú oscuro y esquinas rectas.'],
+      COVER: ['De tu color', 'El menú lleva tu color, oscuro para que se lea.'],
+      CLEAN: ['Claro', 'El menú es blanco, y tu color va solo donde importa.'],
+      FORMAL: ['Sobrio', 'El menú es casi negro.'],
     } satisfies Record<SiteStyle, [name: string, detail: string]>,
     color: 'Color principal',
     fromLogo: 'Colores de tu logo',
@@ -264,15 +273,12 @@ export const texts = {
     use: 'Usar el color',
     adjusted:
       'Con este color algunos textos no se leerían bien. Usamos un tono parecido donde hace falta, como muestra la vista previa.',
-    schemes: { light: 'Colores claros', dark: 'Colores oscuros' },
-    save: 'Guardar apariencia',
     logo: 'Logo',
     logoAlt: 'Logo actual',
     noLogo: 'Todavía no hay logo.',
     logoFile: 'Subir logo',
     logoHint: 'PNG, JPG o WebP, hasta 5 MB. Se ve mejor con fondo blanco o transparente.',
     removeLogo: 'Quitar logo',
-    saved: 'Listo. Todas las personas verán el cambio al volver a abrir la página.',
   },
   roles: {
     STUDENT: ['Alumnos', 'Nuevo alumno', 'alumno', 'alumnos'],

@@ -62,7 +62,7 @@ it('se arma paso a paso, y sin logo también', async () => {
   await press('Seguir sin logo');
   await press('Usar el color #2f6b2f');
   await press('Seguir');
-  await userEvent.click(screen.getByRole('radio', { name: /Formal/ }));
+  await userEvent.click(screen.getByRole('radio', { name: /Sobrio/ }));
   await press('Seguir');
   await userEvent.type(screen.getByRole('textbox'), 'Hola');
   await press('Crear mi sitio');

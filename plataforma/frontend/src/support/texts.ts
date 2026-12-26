@@ -186,7 +186,7 @@ export const questions: Record<Role, [string, string][]> = {
     ],
     [
       '¿Cómo cambio los colores y el logo?',
-      'En «Apariencia». Lo que cambias se ve en todas las pantallas de tu institución.',
+      'En «Marca». Lo que cambias se ve en todas las pantallas de tu institución.',
     ],
   ],
 };

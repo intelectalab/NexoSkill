@@ -21,6 +21,7 @@ import type { Me } from './api';
 import { Hero, heroMain, heroPlain } from './Hero';
 import { screensOf } from './menus';
 import { texts } from './texts';
+import { Welcome } from './HomeWelcome';
 import { Head, Hours, Next, Shelf, todays, toFollow } from './Today';
 
 const t = texts.studentHome;
@@ -104,6 +105,7 @@ export function StudentHome({ me }: { me: Me }) {
           {practices && map !== null && map.streak > 1 && ` · ${t.streak(map.streak)}`}
         </p>
       </header>
+      <Welcome />
       <div className="grid gap-x-8 gap-y-7 lg:grid-cols-2">
         {parts.map((part, i) => (
           <div key={part} className={`min-w-0 empty:hidden ${wide[i] ? 'lg:col-span-2' : ''}`}>

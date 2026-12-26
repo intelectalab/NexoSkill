@@ -10,6 +10,7 @@ use App\Modules\Tenancy\Http\AppearanceController;
 use App\Modules\Tenancy\Http\EntranceController;
 use App\Modules\Tenancy\Http\InstitutionController;
 use App\Modules\Tenancy\Http\TemplateController;
+use App\Modules\Tenancy\Http\WelcomeController;
 use App\Shared\Tenancy\ResolveInstitution;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -28,6 +29,8 @@ final class TenancyModuleServiceProvider extends ServiceProvider
             Route::get('institution', InstitutionController::class);
         });
 
+        Route::get('api/v1/institution/welcome', [WelcomeController::class, 'show'])->middleware(['institution', 'person']);
+
         Route::middleware(['institution', 'person:COORDINATOR', 'may:institution.manage'])->prefix('api/v1')->group(function (): void {
             Route::put('institution/appearance', AppearanceController::class);
             Route::put('institution/template', [TemplateController::class, 'update']);
@@ -38,6 +41,9 @@ final class TenancyModuleServiceProvider extends ServiceProvider
             Route::put('institution/entrance', [EntranceController::class, 'update']);
             Route::post('institution/entrance/photo', [EntranceController::class, 'photo'])->middleware('throttle:uploads');
             Route::delete('institution/entrance/photo', [EntranceController::class, 'removePhoto']);
+            Route::put('institution/welcome', [WelcomeController::class, 'update']);
+            Route::post('institution/welcome/photo', [WelcomeController::class, 'photo'])->middleware('throttle:uploads');
+            Route::delete('institution/welcome/photo', [WelcomeController::class, 'removePhoto']);
         });
     }
 }

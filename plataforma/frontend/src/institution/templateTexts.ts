@@ -1,12 +1,44 @@
 import type { Block, Feature, Word } from '../template';
+import type { Level } from '../theme/palette';
 
 export const texts = {
   title: 'Plantilla',
   tile: 'Cómo llamas a cada persona, qué opciones usas y qué ve el alumno al entrar.',
-  type: (name: string) => `Tipo de institución: ${name}`,
-  detail:
-    'Cada tipo trae sus palabras, sus opciones y su inicio. Aquí cambias lo que necesites. Tus personas y contenidos no se tocan.',
-  changeType: 'Cambiar de tipo',
+  type: (name: string) => `Plantilla: ${name}`,
+  about: {
+    KINDER: 'Los niños entran con dibujos y la familia recibe lo que pasa en el aula.',
+    PRIMARY: 'Los alumnos entran con su código y la familia ve notas, asistencia y comunicados.',
+    SCHOOL: 'Los alumnos entran con su código y la familia ve notas, asistencia y comunicados.',
+    ACADEMY: 'Cada quien elige sus cursos, paga a la academia y aprende a su ritmo.',
+    CENTER: 'Los participantes llevan cursos con horario y reciben su certificado.',
+    HIGHER: 'Los estudiantes llevan sus cursos por ciclo, con evaluaciones y notas.',
+    COMPANY: 'El personal lleva los cursos que la empresa le asigna.',
+  } satisfies Record<Level, string>,
+  detail: 'Aquí cambias lo que necesites. Tus personas y contenidos no se tocan.',
+  close: 'Cerrar',
+  seeEntrance: 'Ver el ingreso',
+  seeStudent: 'Ver como alumno',
+  sample: 'Una muestra con lo que tienes elegido ahora, aunque no lo hayas guardado.',
+  sampleEntrance: 'Una muestra con lo que ya guardaste.',
+  arrive: 'Cómo llegan tus alumnos',
+  enrolls: ['Matricula', 'La institución inscribe a cada persona. Siempre está disponible.'],
+  sells: ['Vende', 'La persona crea su cuenta, elige y paga a la institución.'],
+  on: 'Encendido',
+  off: 'Apagado',
+  welcome: 'Bienvenida del inicio',
+  welcomeHint: 'Lo que tus alumnos ven arriba al entrar. Si la dejas vacía, no aparece.',
+  welcomeText: 'Texto (opcional)',
+  welcomePhoto: 'Imagen (opcional)',
+  welcomePhotoHint:
+    'PNG, JPG o WebP, hasta 10 MB. Sin foto, el texto va con un dibujo de tus colores.',
+  welcomePhotoAlt: 'Imagen actual del inicio',
+  welcomeSave: 'Guardar bienvenida',
+  welcomeSaved: 'Listo. Ya se ve en el inicio.',
+  changeType: 'Cambiar de plantilla',
+  current: 'La que usas ahora',
+  changeHint: 'Cambian los menús, las palabras y el inicio.',
+  changeTitle: (name: string) => `¿Cambiar a ${name}?`,
+  changeYes: 'Cambiar',
   words: 'Cómo los llamas',
   wordsHint: 'Se usa en los menús y en los títulos.',
   word: {
@@ -56,5 +88,5 @@ export const texts = {
     `Se pierden los cambios que hiciste en esta página y queda como viene para ${name}. Tus personas y contenidos se conservan.`,
   resetYes: 'Volver',
   typeChanged:
-    'Al guardar, las palabras, los menús y el inicio pasan a ser los de este tipo. Tus personas y contenidos se conservan.',
+    'Las palabras, las opciones, los menús y el inicio pasan a ser los de este tipo, y se pierde lo que cambiaste en esta página. Tus personas, tus contenidos, tus colores y tu logo se conservan.',
 };

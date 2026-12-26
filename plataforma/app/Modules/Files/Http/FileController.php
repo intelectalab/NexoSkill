@@ -72,22 +72,28 @@ final readonly class FileController
     /** El logo, para cualquiera que abra la dirección de la institución. */
     public function logo(TenantContext $context): StreamedResponse|JsonResponse
     {
-        return self::publicImage($context, 'logo_file_id', 'logo.webp');
+        return self::settingsImage($context, 'logo_file_id', 'logo.webp');
     }
 
     /** La foto de su entrada, también para cualquiera. */
     public function entrancePhoto(TenantContext $context): StreamedResponse|JsonResponse
     {
-        return self::publicImage($context, 'login_photo_id', 'entrada.webp');
+        return self::settingsImage($context, 'login_photo_id', 'entrada.webp');
     }
 
-    private static function publicImage(TenantContext $context, string $column, string $name): StreamedResponse|JsonResponse
+    /** La imagen del inicio del alumno. La ruta exige haber ingresado. */
+    public function welcomePhoto(TenantContext $context): StreamedResponse|JsonResponse
+    {
+        return self::settingsImage($context, 'home_photo_id', 'bienvenida.webp', 'private');
+    }
+
+    private static function settingsImage(TenantContext $context, string $column, string $name, string $cache = 'public'): StreamedResponse|JsonResponse
     {
         $row = $context->elevate(fn () => DB::table('tenant_settings')->join('files', 'files.id', '=', "tenant_settings.$column")
             ->where('files.scan_status', 'CLEAN')->first(['files.disk', 'files.path']));
 
         return $row === null
             ? new JsonResponse(['code' => 'NO_IMAGE', 'message' => 'Sin imagen.'], 404)
-            : Storage::disk($row->disk)->response($row->path, $name, ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=300', 'X-Content-Type-Options' => 'nosniff']);
+            : Storage::disk($row->disk)->response($row->path, $name, ['Content-Type' => 'image/webp', 'Cache-Control' => "$cache, max-age=300", 'X-Content-Type-Options' => 'nosniff']);
     }
 }

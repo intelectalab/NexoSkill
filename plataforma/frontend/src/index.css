@@ -182,6 +182,12 @@
     --radius-button: 0.4375rem;
     --color-accent: #5fd0c5;
     --color-on-accent: #08203a;
+    --color-box: var(--color-surface);
+    --color-box-line: var(--color-line);
+    --color-chip: var(--color-soft);
+    --color-nav-on: var(--color-frame-active);
+    --color-nav-on-ink: var(--color-frame-ink);
+    --nav-mark: var(--color-accent);
   }
 
   [data-level='ACADEMY'] {
@@ -222,6 +228,12 @@
     --radius-button: 0.4375rem;
     --color-accent: #ffd166;
     --color-on-accent: #102a43;
+    --color-box: var(--color-surface);
+    --color-box-line: var(--color-line);
+    --color-chip: var(--color-soft);
+    --color-nav-on: var(--color-frame-active);
+    --color-nav-on-ink: var(--color-frame-ink);
+    --nav-mark: var(--color-accent);
   }
 
   [data-level='COMPANY'] {
@@ -239,6 +251,12 @@
     --radius-button: 0.4375rem;
     --color-accent: #ffb35c;
     --color-on-accent: #102a43;
+    --color-box: var(--color-surface);
+    --color-box-line: var(--color-line);
+    --color-chip: var(--color-soft);
+    --color-nav-on: var(--color-frame-active);
+    --color-nav-on-ink: var(--color-frame-ink);
+    --nav-mark: var(--color-accent);
   }
 
   /* El sitio principal no es de ninguna edición */

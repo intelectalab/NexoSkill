@@ -248,29 +248,48 @@ it('cada rol ve su menú, en el orden del alcance, y una dirección ajena lleva 
   );
 });
 
-it('el administrador guarda el nivel y el color y se aplica sin recargar', async () => {
+it('el administrador arma su marca, y se aplica sin recargar recién al guardar', async () => {
   history.replaceState(null, '', '/apariencia');
   routes = {
     'GET /institution': school,
     'GET /session': () => json(me('COORDINATOR')),
-    'PUT /institution/appearance': () => json({ data: { brand_color: '#ffd400' } }),
+    'PUT /institution/appearance': () => json({ data: {} }),
   };
   render(<InstitutionPage />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Usar el color #b23c0a' }));
+  const code = await screen.findByLabelText('Código de Botones');
   // Quien administra un kinder no trabaja con letras de kinder
   expect(document.documentElement.dataset.level).toBe('SCHOOL');
-  await userEvent.click(screen.getByRole('radio', { name: /Instituto o universidad/ }));
-  expect(screen.queryByText(/no se leerían bien/)).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Usar el color #b0124a' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Guardar apariencia' }));
+  expect(screen.getByRole('button', { name: 'Guardar marca' })).toBeDisabled();
+  await userEvent.clear(code);
+  await userEvent.type(code, '#ffd400');
+  expect(screen.getByText('Ajustamos un color para que se lea bien')).toBeInTheDocument();
+
+  await userEvent.type(
+    screen.getByLabelText(/Pega los colores/),
+    '#b0124a, #3b1239, #f6b91e font-family: Lora',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Aplicar estos estilos' }));
+  expect(code).toHaveValue('#b0124a');
+  expect(screen.getByText(/se leen bien/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('radio', { name: 'Rectos' }));
+  // Hasta guardar, solo cambia la muestra
+  expect(document.documentElement.style.getPropertyValue('--color-brand')).not.toContain('#b0124a');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar marca' }));
 
   expect(await screen.findByText(/verán el cambio/)).toBeInTheDocument();
   expect(sent('PUT /institution/appearance')).toEqual({
     brand_color: '#b0124a',
-    level: 'HIGHER',
     style: 'COVER',
+    look: {
+      frame: '#3b1239',
+      accent: '#f6b91e',
+      font: 'Lora',
+      corners: 'SQUARE',
+      edition: null,
+    },
   });
-  expect(document.documentElement.dataset.level).toBe('HIGHER');
+  expect(document.documentElement.style.getPropertyValue('--font-sans')).toContain('Lora');
+  expect(document.documentElement.style.getPropertyValue('--color-frame')).toBe('#3b1239');
   expect(document.documentElement.style.getPropertyValue('--color-brand')).toContain('#b0124a');
 });
 
@@ -298,10 +317,11 @@ it('la entrada muestra el mensaje de la institución o, sin él, el de su nivel'
 });
 
 it('el administrador escribe el mensaje de la entrada', async () => {
-  history.replaceState(null, '', '/apariencia');
+  history.replaceState(null, '', '/plantilla');
   routes = {
     'GET /institution': school,
     'GET /session': () => json(me('COORDINATOR')),
+    'GET /institution/welcome': () => json({ data: { text: null, photo: null } }),
     'PUT /institution/entrance': () => json({ data: { login_title: 'Hola', login_text: null } }),
   };
   render(<InstitutionPage />);
