@@ -22,6 +22,14 @@ export const day = (iso: string) =>
   new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' }).format(at(iso));
 /** Un día sin hora, como «2026-12-21»: al mediodía, para que ninguna zona lo mueva al anterior. */
 export const plainDay = (date: string) => day(`${date}T12:00:00`);
+/** «12 ene», para una tabla; con el año si no es este. */
+export const briefDay = (date: string, now = new Date()) => {
+  const d = at(`${date}T12:00:00`);
+  const of = (style: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('es-PE', style).format(d).replace('.', '').toLowerCase();
+  const year = d.getFullYear() === now.getFullYear() ? '' : ` ${String(d.getFullYear())}`;
+  return `${String(d.getDate())} ${of({ month: 'short' })}${year}`;
+};
 /** Hoy, como «2026-12-21», en el reloj de quien mira. */
 export const dayOf = (now = new Date()) => toLocal(now.toISOString()).slice(0, 10);
 export const hour = (iso: string) =>

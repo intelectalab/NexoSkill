@@ -35,6 +35,11 @@ export interface Order {
   late: boolean;
   /** Hay un pago en línea del que todavía no se sabe si se cobró. */
   checking: boolean;
+  /** INITIAL y MODULE: se vendió por módulos, y cada pago abre los suyos. */
+  kind: 'NORMAL' | 'INITIAL' | 'MODULE';
+  opens: string[];
+  /** Varias cuotas pagadas en una sola operación: cuántas y cuánto suman. */
+  together: { parts: number; total: string } | null;
   items: { course_id: string | null; title: string; price: string }[];
 }
 export type SaleOrder = Order & { who: string };
@@ -75,6 +80,29 @@ export interface Connection {
   connected_at: string;
 }
 
+/** Un pago por módulo: cuándo, cuánto y qué abre. El 0 es el pago inicial. */
+export interface PlanPart {
+  part: number;
+  /** AAAA-MM-DD */
+  due_on: string;
+  amount: string;
+  opens: string[];
+}
+/** Cómo se paga un curso que se vende por módulos. */
+export interface ModulePlan {
+  initial: string;
+  /** Lo que se paga el día en que se compra. */
+  start: string;
+  calendar: PlanPart[];
+  total: string;
+  /** Pagando todo junto. */
+  full: string;
+  full_discount: number;
+  in_order: boolean;
+  opens_unpaid: boolean;
+  paid_certificate: boolean;
+}
+
 interface ForSale {
   id: string;
   title: string;
@@ -105,6 +133,7 @@ export interface CatalogCourse extends ForSale, AboutCourse {
   free: number;
   /** Ya lo está probando. */
   trial: boolean;
+  modules?: ModulePlan | null;
 }
 export interface CatalogBundle extends ForSale {
   courses: string[];
@@ -134,6 +163,38 @@ export interface Quote {
   price: string;
   discount: string;
   total: string;
+  /** Solo si se vende por módulos. */
+  full?: string;
+  start?: string;
+  calendar?: PlanPart[];
+}
+export type Buyers = 'ALL' | 'PEOPLE' | 'COMPANIES';
+export type FirstPart = 'SAME_DAY' | 'NEXT_MONTH' | 'DATE';
+/** Lo que decide la institución al vender por módulos. */
+export interface ModuleTerms extends Omit<ModulePlan, 'start'> {
+  /** Lo que cuesta cada cuota. */
+  parts: string[];
+  first_part: FirstPart;
+  first_part_on: string | null;
+  due_day: number | null;
+  initial_opens_first: boolean;
+  /** Un módulo por cuota, en orden. */
+  auto: boolean;
+  /** part: el pago que lo abre; null, ninguno. */
+  modules: { id: string; title: string; part: number | null }[];
+}
+export interface ModuleInput extends Omit<
+  ModuleTerms,
+  'initial' | 'parts' | 'auto' | 'modules' | 'calendar' | 'total' | 'full' | 'full_discount'
+> {
+  initial: string;
+  amounts: string[];
+  full_discount: number;
+  sells_to: Buyers;
+  /** Null: un módulo por cuota, en orden. */
+  opens: Record<string, number | null> | null;
+  listed: boolean;
+  featured: boolean;
 }
 export interface Offer {
   id: string;
@@ -149,6 +210,19 @@ export interface Offer {
   sections: number;
   /** Cuántas personas lo prueban hoy. */
   trying: number;
+  sells_to?: Buyers;
+  /** ready: todo lo publicado se abre con algún pago. */
+  modules?: (ModulePlan & { ready: boolean }) | null;
+}
+/** El de un solo curso, con lo que se configura. */
+export interface CourseOffer extends Omit<Offer, 'modules'> {
+  mode: 'WHOLE' | 'MODULES';
+  sells_to: Buyers;
+  /** En kínder, primaria y colegio no se cierra un módulo por un pago. */
+  may_modules: boolean;
+  modules: ModuleTerms | null;
+  /** Cuántas cuotas proponer: una por módulo. */
+  suggested: number;
 }
 export interface Bundle {
   id: string;
@@ -274,6 +348,24 @@ export interface Worker {
   last_seen: string | null;
   /** Null: ya no está en el curso. */
   percent: number | null;
+  /** Dejó la empresa: sale de los cobros que faltan. */
+  left_on: string | null;
+}
+/** Un cobro a la empresa por todo su grupo. */
+export interface Charge {
+  id: string;
+  part: number;
+  parts: number;
+  total: string;
+  due_on: string;
+  status: 'PENDING' | 'PAID' | 'CANCELLED';
+  late: boolean;
+  method: ByHand | null;
+  reference: string | null;
+  paid_at: string | null;
+  reason: string | null;
+  opens: string[];
+  people: { id: string; name: string; amount: string }[];
 }
 /** Lo que contrató: un curso o un paquete, por un solo monto. */
 export interface Deal {
@@ -291,12 +383,16 @@ export interface Deal {
   at: string;
   paid_at: string | null;
   workers: Worker[];
+  /** Los cobros, si lo contrató por módulos. */
+  charges: Charge[] | null;
 }
 export type OpenCompany = Company & { deals: Deal[] };
 export type Enrolled = ImportResult & { enrolled: number };
 export interface EnrollInput {
   product_id: string;
   bundle: boolean;
+  /** Un cobro por mes para todo el grupo. */
+  modules: boolean;
   amount: string;
   due_on: string;
   method: string;
@@ -317,11 +413,40 @@ export interface SalesPage {
   meta: { total: number; page: number; pages: number };
 }
 
+export type DueFilter = 'LATE' | 'WEEK' | 'DUE' | 'PAID';
+/** Una cuota por cobrar, de una persona o de una empresa. */
+export interface Due {
+  id: string;
+  company: boolean;
+  who: string;
+  title: string;
+  kind: Order['kind'] | 'COMPANY';
+  part: number;
+  parts: number;
+  total: string;
+  due_on: string;
+  status: 'PENDING' | 'REVIEW' | 'PAID';
+  late_days: number;
+  paid_at: string | null;
+  /** Hoy ya se le recordó. */
+  reminded: boolean;
+  can_drop: boolean;
+}
+export interface DuesPage {
+  data: Due[];
+  numbers: { late: string; due: string; owing: number };
+  rule: Overdue;
+  meta: SalesPage['meta'];
+}
+
 type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
 
 /** La lista va como archivo, así que todo viaja en un formulario. */
-function workersForm({ file, signed, students }: Who, more: Partial<EnrollInput> = {}): FormData {
+function workersForm(
+  { file, signed, students }: Who,
+  more: Partial<EnrollInput> & { catch_up?: boolean } = {},
+): FormData {
   const body = new FormData();
   if (file) body.set('file', file);
   if (signed) body.set('signed', '1');
@@ -349,11 +474,12 @@ export const companies = {
     request<Data<OpenCompany> & { result: Enrolled }>('POST', `/sales/companies/${id}/deals`, {
       body: workersForm(who, terms),
     }),
-  add: (id: string, deal: string, who: Who) =>
+  /** catchUp: paga también lo que el grupo ya pagó. */
+  add: (id: string, deal: string, who: Who, catchUp: boolean) =>
     request<Data<OpenCompany> & { result: Enrolled }>(
       'POST',
       `/sales/companies/${id}/deals/${deal}/workers`,
-      { body: workersForm(who) },
+      { body: workersForm(who, { catch_up: catchUp }) },
     ),
   take: (id: string, deal: string, student: string) =>
     request<Data<OpenCompany>>(
@@ -401,13 +527,20 @@ export const shop = {
   resumePlan: () => request<Mine>('POST', '/plan/resume'),
   tryOut: (id: string) => request<null>('POST', `/catalog/${id}/trial`),
   mine: (signal: AbortSignal) => request<Mine>('GET', '/purchases', { signal }),
-  report: (id: string, method: Method, reference: string) =>
-    request<Mine>('POST', `/purchases/${id}/payment`, { body: { method, reference } }),
+  report: (id: string, method: Method, reference: string, parts: number) =>
+    request<Mine>('POST', `/purchases/${id}/payment`, {
+      body: { method, reference, ...(parts > 1 ? { parts } : {}) },
+    }),
   cancel: (id: string) => request<Mine>('POST', `/purchases/${id}/cancel`),
-  payForm: (id: string, signal: AbortSignal) =>
-    request<Data<PayForm>>('GET', `/purchases/${id}/online`, { signal }).then(data),
-  pay: (id: string, body: PaySource) =>
-    request<Data<PayResult>>('POST', `/purchases/${id}/online`, { body }).then(data),
+  /** parts: cuántas cuotas seguidas se pagan en una sola operación. */
+  payForm: (id: string, parts: number, signal: AbortSignal) =>
+    request<Data<PayForm>>('GET', `/purchases/${id}/online?parts=${String(parts)}`, {
+      signal,
+    }).then(data),
+  pay: (id: string, body: PaySource, parts: number) =>
+    request<Data<PayResult>>('POST', `/purchases/${id}/online`, {
+      body: { ...body, ...(parts > 1 ? { parts } : {}) },
+    }).then(data),
 };
 
 /** Lo cobrado en un periodo, en soles. */
@@ -446,6 +579,9 @@ export const sales = {
     amount: string;
     method: string;
     reference: string;
+    /** Por módulos: cuántos pagos se cobraron ya, contando el inicial. */
+    modules?: boolean;
+    paid?: number;
   }) => request<Data<SaleOrder>>('POST', '/sales', { body }).then(data),
   confirm: (id: string, how: { method: string; reference: string } | null) =>
     request<Data<SaleOrder>>('POST', `/sales/${id}/confirm`, { body: how ?? {} }).then(data),
@@ -455,7 +591,22 @@ export const sales = {
     request<Data<SaleOrder>>('POST', `/sales/${id}/annul`, { body: { reason } }).then(data),
   offers: (signal: AbortSignal) => request<Offers>('GET', '/sales/offers', { signal }),
   offer: (courseId: string, signal: AbortSignal) =>
-    request<Data<Offer>>('GET', `/sales/offers/${courseId}`, { signal }).then(data),
+    request<Data<CourseOffer>>('GET', `/sales/offers/${courseId}`, { signal }).then(data),
+  modules: (courseId: string, body: ModuleInput) =>
+    request<Data<CourseOffer>>('PUT', `/sales/offers/${courseId}/modules`, { body }).then(data),
+  dues: (show: DueFilter, q: string, page: number, signal: AbortSignal) =>
+    request<DuesPage>(
+      'GET',
+      `/sales/receivables?${new URLSearchParams({ show, q, page: String(page) }).toString()}`,
+      { signal },
+    ),
+  collect: (due: string, body: { method: string; reference: string }) =>
+    request<null>('POST', `/sales/receivables/${due}/pay`, { body }),
+  remind: (due: string) => request<null>('POST', `/sales/receivables/${due}/remind`),
+  move: (due: string, body: { due_on: string; reason: string }) =>
+    request<null>('POST', `/sales/receivables/${due}/move`, { body }),
+  drop: (due: string, reason: string) =>
+    request<null>('POST', `/sales/receivables/${due}/drop`, { body: { reason } }),
   price: (
     courseId: string,
     body: { price: string; parts: number; listed: boolean; free: number; featured: boolean },

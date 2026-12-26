@@ -7,6 +7,7 @@ namespace App\Modules\Courses\Application;
 use App\Modules\Certificates\Application\Contracts\IssuedCertificates;
 use App\Modules\Courses\Application\Contracts\CourseItems;
 use App\Modules\Courses\Application\Contracts\CourseProgress;
+use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Courses\Domain\Completion;
 use App\Modules\Courses\Domain\CourseDates;
@@ -37,7 +38,7 @@ final readonly class LearnerCourse implements CourseItems
     private const array COLUMNS = ['c.id', 'c.starts_on', 'c.ends_on', 'c.access_days', 'c.after_end', 'c.after_days', 'c.mode',
         'e.id as enrollment_id', 'e.status', 'e.free_sections', 'e.enrolled_at', 'e.restarted_at', 'v.snapshot'];
 
-    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates, private Clock $clock, private PracticeBank $practice, private CourseMocks $mocks) {}
+    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates, private Clock $clock, private PracticeBank $practice, private CourseMocks $mocks, private PaidModules $modules) {}
 
     /** @return array<int, array<string, mixed>> */
     public function list(string $studentId): array
@@ -49,9 +50,10 @@ final readonly class LearnerCourse implements CourseItems
 
         $holds = $rows->isEmpty() ? [] : $this->holds->of($studentId);
         $teachers = $this->teachers(array_values($rows->pluck('id')->all()));
-        $courses = $rows->map(function (stdClass $row) use ($studentId, $holds, $teachers): array {
-            $snapshot = $this->seen($row);
+        $paid = $rows->isEmpty() ? [] : $this->modules->of($studentId);
+        $courses = $rows->map(function (stdClass $row) use ($studentId, $holds, $teachers, $paid): array {
             $done = $this->completed($row->enrollment_id);
+            $snapshot = self::gated($this->seen($row), $paid[$row->id] ?? null, $done);
             $dates = $this->clock->dates($row);
             $shut = $dates->lock();
 
@@ -146,6 +148,71 @@ final readonly class LearnerCourse implements CourseItems
     }
 
     /**
+     * Cierra los módulos que todavía no se pagaron y, si así se vendió, los que esperan que termine el anterior.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @param  array{open: list<string>, waits: array<string, array{on: string, company: bool}>, rest: bool, in_order: bool}|null  $gate  null: no se paga por módulos
+     * @param  array<string, true>  $done
+     * @return array<string, mixed>
+     */
+    private static function gated(array $snapshot, ?array $gate, array $done): array
+    {
+        if ($gate === null) {
+            return $snapshot;
+        }
+        $before = null;
+        foreach ($snapshot['sections'] as $i => $section) {
+            if (! self::isShown($section)) {
+                continue;
+            }
+            $wait = $gate['waits'][$section['id']] ?? null;
+            $lock = match (true) {
+                // Pagado o no, primero se dice qué pago falta
+                ! $gate['rest'] && ! in_array($section['id'], $gate['open'], true) => ['reason' => 'MODULE', 'at' => $wait['on'] ?? null, 'company' => $wait['company'] ?? false],
+                $gate['in_order'] && $before !== null && ! self::isDone($before, $done) => ['reason' => 'PREVIOUS', 'item' => $before['title']],
+                default => null,
+            };
+            $before = $section;
+            if ($lock !== null) {
+                $snapshot['sections'][$i]['module'] = $lock;
+                foreach (array_keys($section['items']) as $n) {
+                    $snapshot['sections'][$i]['items'][$n]['module'] = $lock;
+                }
+            }
+        }
+
+        return $snapshot;
+    }
+
+    /**
+     * Terminó todo lo obligatorio del módulo.
+     *
+     * @param  array<string, mixed>  $section
+     * @param  array<string, true>  $done
+     */
+    private static function isDone(array $section, array $done): bool
+    {
+        return array_diff(self::required(['sections' => [$section]]), array_keys($done)) === [];
+    }
+
+    /** @param array<string, mixed> $section */
+    private static function isShown(array $section): bool
+    {
+        return array_filter($section['items'], fn (array $i): bool => ! $i['hidden']) !== [];
+    }
+
+    /**
+     * Los módulos publicados que se ven, en su orden.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @return list<array{id: string, title: string, content: bool}>
+     */
+    public static function modules(array $snapshot): array
+    {
+        return array_values(array_map(fn (array $s): array => ['id' => (string) $s['id'], 'title' => (string) $s['title'], 'content' => true], array_filter($snapshot['sections'], self::isShown(...))));
+    }
+
+    /**
      * Cuántas secciones se abren gratis: nunca todas, aunque el curso se haya vuelto a publicar con menos.
      *
      * @param  array<string, mixed>  $snapshot
@@ -217,7 +284,7 @@ final readonly class LearnerCourse implements CourseItems
     /** @return array<string, mixed> */
     public function show(string $studentId, string $courseId): array
     {
-        [$enrollmentId, $snapshot, $onTrial, $dates] = $this->enrolled($studentId, $courseId);
+        [$enrollmentId, $snapshot, $onTrial, $dates, $byModules] = $this->enrolled($studentId, $courseId);
         $shut = $dates->lock();
         $done = $this->completed($enrollmentId);
         $titles = self::titles($snapshot);
@@ -235,11 +302,14 @@ final readonly class LearnerCourse implements CourseItems
             ...$this->extras($studentId, $courseId, $onTrial || $shut !== null),
             'on_hold' => $hold !== null,
             'on_trial' => $onTrial,
+            'by_modules' => $byModules,
             ...$dates->toArray(),
             'shut' => $shut,
             'sections' => array_values(array_filter(array_map(fn (array $section): array => [
                 'id' => $section['id'],
                 'title' => $section['title'],
+                // En qué quedó cada módulo que se abre con un pago
+                'module' => ! $byModules ? null : ($section['module'] ?? ['reason' => self::isDone($section, $done) ? 'DONE' : 'OPEN']),
                 'items' => array_values(array_map(function (array $item) use ($studentId, $courseId, $snapshot, $done, $titles, $stars, $hold, $shut): array {
                     $lock = $shut ?? self::lock($snapshot, $item, $done, $titles, $hold);
 
@@ -325,7 +395,7 @@ final readonly class LearnerCourse implements CourseItems
             if ($this->clock->dates($row)->lock() !== null) {
                 continue;
             }
-            $snapshot = $this->seen($row);
+            $snapshot = self::gated($this->seen($row), $this->modules->of($studentId)[$row->id] ?? null, $this->completed($row->enrollment_id));
             foreach (array_merge([], ...array_column($snapshot['sections'], 'items')) as $item) {
                 $asked = $item['type'] === ItemType::Practice->value && ! $item['hidden'] ? $item['content']['practice'] : null;
                 if ($asked !== null && $asked['topic_id'] === $topicId && $asked['level'] === $level
@@ -494,7 +564,7 @@ final readonly class LearnerCourse implements CourseItems
         abort_if($item === null, 404);
 
         $lock = $dates->lock() ?? self::lock($snapshot, $item, $this->completed($enrollmentId), self::titles($snapshot), $this->holds->of($studentId)[$courseId] ?? null);
-        if (in_array($lock['reason'] ?? null, ['PAYMENT', 'ENDED'], true) && $item['type'] === ItemType::Quiz->value && $this->quizzes->inProgress($studentId, $itemId)) {
+        if (in_array($lock['reason'] ?? null, ['PAYMENT', 'MODULE', 'PREVIOUS', 'ENDED'], true) && $item['type'] === ItemType::Quiz->value && $this->quizzes->inProgress($studentId, $itemId)) {
             // Un examen que ya empezó se termina
             $lock = null;
         }
@@ -503,7 +573,7 @@ final readonly class LearnerCourse implements CourseItems
         return [$enrollmentId, $snapshot, $item, $dates->isOver()];
     }
 
-    /** @return array{string, array<string, mixed>, bool, CourseDates} matrícula, foto, si solo lo está probando y sus fechas */
+    /** @return array{string, array<string, mixed>, bool, CourseDates, bool} matrícula, foto, si solo lo está probando, sus fechas y si lo paga por módulos */
     private function enrolled(string $studentId, string $courseId): array
     {
         $row = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')
@@ -512,7 +582,9 @@ final readonly class LearnerCourse implements CourseItems
             ->first(self::COLUMNS);
         abort_if($row === null, 404);
 
-        return [$row->enrollment_id, $this->seen($row), $row->status === 'TRIAL', $this->clock->dates($row)];
+        $gate = $this->modules->of($studentId)[$courseId] ?? null;
+
+        return [$row->enrollment_id, self::gated($this->seen($row), $gate, $gate === null ? [] : $this->completed($row->enrollment_id)), $row->status === 'TRIAL', $this->clock->dates($row), $gate !== null];
     }
 
     /** @return array<string, true> */
@@ -528,12 +600,15 @@ final readonly class LearnerCourse implements CourseItems
      * @param  array<string, mixed>  $item
      * @param  array<string, true>  $done
      * @param  array<string, string>  $titles
-     * @return array{reason: string, at?: string, item?: string}|null
+     * @return array{reason: string, at?: string|null, item?: string, company?: bool}|null
      */
     private static function lock(array $snapshot, array $item, array $done, array $titles, ?string $hold): ?array
     {
         if ($item['for_sale'] ?? false) {
             return ['reason' => 'TRIAL'];
+        }
+        if (isset($item['module'])) {
+            return $item['module'];
         }
         if ($hold === SeatHolds::ALL || ($hold === SeatHolds::NEW && ! isset($done[$item['id']]))) {
             return ['reason' => 'PAYMENT'];

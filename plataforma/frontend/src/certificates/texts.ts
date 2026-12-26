@@ -7,6 +7,8 @@ export const texts = {
     switch (m.kind) {
       case 'EMPTY':
         return 'El curso todavía no tiene actividades obligatorias.';
+      case 'PAYMENT':
+        return 'Completar los pagos del curso.';
       case 'ITEMS':
         return `Terminar las ${String(m.total)} actividades obligatorias: ${String(m.done)} de ${String(m.total)}.`;
       case 'REVIEW':

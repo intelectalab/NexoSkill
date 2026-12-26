@@ -5,13 +5,15 @@ import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
+import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type Offer, type Offers, type Overdue, sales } from './api';
+import { money, type Offer, type Offers, type Overdue, sales } from './api';
+import { texts as moduleTexts } from './moduleTexts';
 import { Online } from './Online';
 import { partsOptions } from './Products';
 import { texts as t } from './texts';
@@ -36,7 +38,11 @@ export function Prices() {
               <ul className="grid gap-3">
                 {data.map((offer) => (
                   <li key={offer.id}>
-                    <Price offer={offer} />
+                    {offer.modules ? (
+                      <ByModules offer={offer} plan={offer.modules} />
+                    ) : (
+                      <Price offer={offer} />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -137,6 +143,28 @@ function WhenLate({ overdue, mayPause }: { overdue: Overdue; mayPause: boolean }
         <Saved on={saved} />
       </div>
     </form>
+  );
+}
+
+/** Se configura en los ajustes del curso, donde están sus módulos. */
+function ByModules({ offer, plan }: { offer: Offer; plan: NonNullable<Offer['modules']> }) {
+  return (
+    <div className={card}>
+      <h3 className="text-lg font-bold break-words">{offer.title}</h3>
+      <p>
+        {moduleTexts.register.hows.modules}:{' '}
+        {moduleTexts.about(money(plan.initial), plan.calendar.length - 1, money(plan.total))}.
+      </p>
+      {!plan.ready && <Notice>{moduleTexts.prices.unready}</Notice>}
+      {!offer.listed && <p>{t.notListed}</p>}
+      <Link
+        to={`/cursos/${offer.id}/ajustes`}
+        aria-label={`${moduleTexts.prices.change}: ${offer.title}`}
+        className="text-brand-ink inline-flex min-h-11 items-center justify-self-start font-semibold"
+      >
+        {moduleTexts.prices.change}
+      </Link>
+    </div>
   );
 }
 

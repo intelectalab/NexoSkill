@@ -2,7 +2,8 @@ import { type ReactNode, useState } from 'react';
 
 import { fromLocal } from '../../dates';
 import { Tag } from '../../participation/common';
-import { money, type Offer } from '../../sales/api';
+import { type CourseOffer, money } from '../../sales/api';
+import { texts as moduleTexts } from '../../sales/moduleTexts';
 import { useSay } from '../../template';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
@@ -17,7 +18,7 @@ import { texts } from './texts';
 const t = texts.publish;
 
 /** Lo que está y lo que falta. Nada de esto impide publicar, salvo lo que diga el servidor. */
-function checks(course: Draft, offer: Offer | null): [ready: boolean, text: string][] {
+function checks(course: Draft, offer: CourseOffer | null): [ready: boolean, text: string][] {
   const about: [boolean, string][] =
     course.cover && course.summary
       ? [[true, t.about]]
@@ -40,7 +41,23 @@ function checks(course: Draft, offer: Offer | null): [ready: boolean, text: stri
         ? [[true, t.noSale]]
         : offer.price === null
           ? [[false, t.noPrice]]
-          : [[true, t.price(money(offer.price))]];
+          : offer.mode === 'MODULES' && offer.modules
+            ? [
+                [
+                  true,
+                  t.price(
+                    moduleTexts.about(
+                      money(offer.modules.initial),
+                      offer.modules.parts.length,
+                      money(offer.modules.total),
+                    ),
+                  ),
+                ],
+                ...offer.modules.modules
+                  .filter((m) => m.part === null)
+                  .map((m): [boolean, string] => [false, t.unopened(m.title)]),
+              ]
+            : [[true, t.price(money(offer.price))]];
   return [
     ...about,
     dates,
@@ -63,7 +80,7 @@ export function Publish({
   onLeave,
 }: {
   course: Draft;
-  offer: Offer | null;
+  offer: CourseOffer | null;
   /** Lo que falte guardar, primero. */
   before: () => Promise<void>;
   onSaved: (next: Draft) => void;

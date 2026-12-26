@@ -55,9 +55,9 @@ final readonly class CompanyController
 
     public function enroll(Request $request, string $company): JsonResponse
     {
-        $request->validate([...self::WORKERS, 'product_id' => ['required', 'uuid'], 'bundle' => ['required', 'boolean'], 'amount' => ['required', 'numeric', 'decimal:0,2', 'between:1,9999999'],
+        $request->validate([...self::WORKERS, 'product_id' => ['required', 'uuid'], 'bundle' => ['required', 'boolean'], 'modules' => ['nullable', 'boolean'], 'amount' => ['exclude_if:modules,true,1', 'required', 'numeric', 'decimal:0,2', 'between:1,9999999'],
             'due_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:yesterday'], 'method' => ['nullable', Rule::in(self::METHODS)], 'reference' => ['nullable', 'string', 'max:40']], self::TEXTS);
-        $terms = ['product' => $request->string('product_id')->value(), 'bundle' => $request->boolean('bundle'), 'total' => $request->string('amount')->value(), 'due_on' => $request->string('due_on')->value() ?: null,
+        $terms = ['product' => $request->string('product_id')->value(), 'bundle' => $request->boolean('bundle'), 'modules' => $request->boolean('modules'), 'total' => $request->string('amount')->value(), 'due_on' => $request->string('due_on')->value() ?: null,
             'method' => $request->string('method')->value() ?: null, 'reference' => self::text($request, 'reference')];
 
         return $this->result($company, $this->companies->enroll($company, $terms, ...self::workers($request)));
@@ -65,9 +65,9 @@ final readonly class CompanyController
 
     public function add(Request $request, string $company, string $deal): JsonResponse
     {
-        $request->validate(self::WORKERS, self::TEXTS);
+        $request->validate([...self::WORKERS, 'catch_up' => ['nullable', 'boolean']], self::TEXTS);
 
-        return $this->result($company, $this->companies->add($company, $deal, ...self::workers($request)));
+        return $this->result($company, $this->companies->add($company, $deal, ...[...self::workers($request), $request->boolean('catch_up')]));
     }
 
     public function remove(string $company, string $deal, string $student): JsonResponse

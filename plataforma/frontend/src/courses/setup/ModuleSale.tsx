@@ -1,0 +1,372 @@
+import { useState } from 'react';
+
+import { isPrice, priceOf, short } from '../../sales/amounts';
+import {
+  type Buyers,
+  type CourseOffer,
+  type FirstPart,
+  money,
+  type ModuleInput,
+} from '../../sales/api';
+import { texts } from '../../sales/moduleTexts';
+import { PlanTable } from '../../sales/PlanTable';
+import { Button } from '../../ui/Button';
+import { Check } from '../../ui/Check';
+import { Field } from '../../ui/Field';
+import { Select } from '../../ui/Select';
+import { NumberField, Pair } from './controls';
+
+const t = texts.setup;
+const MOST = 11;
+
+export type Terms = Omit<ModuleInput, 'listed' | 'featured' | 'paid_certificate'>;
+
+/** Vender por módulos: el pago inicial, las cuotas y qué abre cada una. Con todo escrito, se guarda solo. */
+export function ModuleSale({
+  offer,
+  fields,
+  saving,
+  onChange,
+}: {
+  offer: CourseOffer;
+  fields: Record<string, string>;
+  saving: boolean;
+  /** Null: todavía falta escribir algo. */
+  onChange: (terms: Terms | null) => void;
+}) {
+  const saved = offer.modules;
+  const [count, setCount] = useState(String(saved?.parts.length ?? offer.suggested));
+  const [initial, setInitial] = useState(short(saved?.initial ?? ''));
+  // Siempre hay once: quitar una cuota y volver a ponerla no borra lo escrito
+  const [amounts, setAmounts] = useState(() =>
+    Array.from({ length: MOST }, (_, i) => short(saved?.parts[i] ?? saved?.parts.at(-1) ?? '')),
+  );
+  const [differs, setDiffers] = useState(new Set(saved?.parts).size > 1);
+  const [fixed, setFixed] = useState(saved?.due_day != null);
+  const [dueDay, setDueDay] = useState(String(saved?.due_day ?? 1));
+  const [discount, setDiscount] = useState(String(saved?.full_discount ?? 0));
+  const [rest, setRest] = useState({
+    first_part: saved?.first_part ?? ('SAME_DAY' as FirstPart),
+    first_part_on: saved?.first_part_on ?? '',
+    initial_opens_first: saved?.initial_opens_first ?? false,
+    in_order: saved?.in_order ?? false,
+    opens_unpaid: saved?.opens_unpaid ?? false,
+    sells_to: offer.sells_to,
+    opens: saved && !saved.auto ? opensOf(saved.modules) : null,
+  });
+  const whole = (text: string, from: number, to: number) =>
+    /^\d+$/.test(text) && Number(text) >= from && Number(text) <= to ? Number(text) : null;
+
+  /** Lo que se escribe pasa por aquí: se guarda si ya está completo. */
+  const tell = (next: {
+    count?: string;
+    initial?: string;
+    amounts?: string[];
+    differs?: boolean;
+    fixed?: boolean;
+    dueDay?: string;
+    discount?: string;
+    rest?: Partial<typeof rest>;
+  }) => {
+    const n = whole(next.count ?? count, 1, MOST);
+    const first = next.initial ?? initial;
+    const written = next.amounts ?? amounts;
+    const all = { ...rest, ...next.rest };
+    const own = next.differs ?? differs;
+    const parts = Array.from({ length: n ?? 0 }, (_, i) => written[own ? i : 0] ?? '');
+    const day = (next.fixed ?? fixed) ? whole(next.dueDay ?? dueDay, 1, 31) : undefined;
+    const less = whole((next.discount ?? discount) || '0', 0, 90);
+    const { opens } = all;
+    onChange(
+      n === null ||
+        !isPrice(first) ||
+        !parts.every(isPrice) ||
+        day === null ||
+        less === null ||
+        (all.first_part === 'DATE' && all.first_part_on === '')
+        ? null
+        : {
+            ...all,
+            initial: priceOf(first),
+            amounts: parts.map(priceOf),
+            first_part_on: all.first_part === 'DATE' ? all.first_part_on : null,
+            due_day: day ?? null,
+            full_discount: less,
+            opens:
+              opens &&
+              Object.fromEntries(
+                Object.entries(opens).map(([id, part]) => [
+                  id,
+                  part !== null && part > n ? null : part,
+                ]),
+              ),
+          },
+    );
+  };
+  const set = (next: Partial<typeof rest>) => {
+    setRest({ ...rest, ...next });
+    tell({ rest: next });
+  };
+  const n = whole(count, 1, MOST) ?? 0;
+  const write = (i: number, text: string) => {
+    const next = amounts.map((a, k) => ((differs ? k === i : true) ? text : a));
+    setAmounts(next);
+    tell({ amounts: next });
+  };
+  const amountField = (i: number, label: string) => (
+    <Field
+      key={i}
+      label={label}
+      inputMode="decimal"
+      maxLength={9}
+      value={amounts[i] ?? ''}
+      onChange={(e) => write(i, e.target.value)}
+      error={fields[`amounts.${String(i)}`] ?? (i === 0 ? fields.amounts : undefined)}
+    />
+  );
+  const complete =
+    isPrice(initial) &&
+    n > 0 &&
+    Array.from({ length: n }, (_, i) => amounts[differs ? i : 0] ?? '').every(isPrice);
+
+  return (
+    <>
+      <div className="grid items-start gap-5 sm:grid-cols-3">
+        <Field
+          label={t.first}
+          inputMode="decimal"
+          maxLength={9}
+          value={initial}
+          onChange={(e) => {
+            setInitial(e.target.value);
+            tell({ initial: e.target.value });
+          }}
+          error={fields.initial}
+        />
+        <NumberField
+          label={t.count}
+          min={1}
+          max={MOST}
+          value={count}
+          onChange={(text) => {
+            setCount(text);
+            tell({ count: text });
+          }}
+          error={n === 0 && count !== '' ? t.countHint : undefined}
+        />
+        {!differs && amountField(0, t.each)}
+      </div>
+      {differs && (
+        <div className="grid grid-cols-2 items-start gap-5 sm:grid-cols-3">
+          {Array.from({ length: n }, (_, i) => amountField(i, t.eachOf(i + 1)))}
+        </div>
+      )}
+      {n > 1 && (
+        <Check
+          checked={differs}
+          onChange={(e) => {
+            setDiffers(e.target.checked);
+            tell({ differs: e.target.checked });
+          }}
+        >
+          {t.different}
+        </Check>
+      )}
+      <Select
+        label={t.firstPart}
+        options={t.firstParts}
+        value={rest.first_part}
+        onChange={(e) => set({ first_part: e.target.value as FirstPart })}
+        error={fields.first_part}
+      />
+      {rest.first_part === 'DATE' && (
+        <Field
+          label={t.firstOn}
+          type="date"
+          value={rest.first_part_on}
+          onChange={(e) => set({ first_part_on: e.target.value })}
+          error={fields.first_part_on}
+        />
+      )}
+      {rest.opens === null && (
+        <Select
+          label={t.initialOpens}
+          options={t.initialOptions}
+          value={rest.initial_opens_first ? 'yes' : 'no'}
+          onChange={(e) => set({ initial_opens_first: e.target.value === 'yes' })}
+        />
+      )}
+      {complete && saved && (
+        <Warnings
+          terms={saved}
+          onOpenFirst={rest.opens === null ? () => set({ initial_opens_first: true }) : undefined}
+        />
+      )}
+      <section aria-label={texts.buyer} className="border-line grid gap-3 rounded-xl border p-4">
+        <h3 className="font-bold">{texts.buyer}</h3>
+        {!complete ? (
+          <p className="text-muted">{t.write}</p>
+        ) : saved === null ? (
+          <p className="text-muted">{t.waiting}</p>
+        ) : (
+          <div aria-busy={saving} className={saving ? 'opacity-60' : ''}>
+            <PlanTable parts={saved.calendar} total={saved.total} />
+            {saved.full_discount > 0 && <p>{t.full(money(saved.full))}</p>}
+          </div>
+        )}
+      </section>
+      <Pair>
+        <NumberField
+          label={t.discount}
+          min={0}
+          max={90}
+          value={discount}
+          onChange={(text) => {
+            setDiscount(text);
+            tell({ discount: text });
+          }}
+          error={fields.full_discount}
+        />
+        <Select
+          label={t.sellsTo}
+          options={t.buyers}
+          value={rest.sells_to}
+          onChange={(e) => set({ sells_to: e.target.value as Buyers })}
+        />
+      </Pair>
+      <Select
+        label={t.late}
+        options={t.lates}
+        value={rest.opens_unpaid ? 'open' : 'wait'}
+        onChange={(e) => set({ opens_unpaid: e.target.value === 'open' })}
+      />
+      <details className="border-line rounded-xl border px-4">
+        <summary className="min-h-12 cursor-pointer content-center font-semibold">{t.more}</summary>
+        <div className="grid gap-5 pt-2 pb-4">
+          <Select
+            label={t.due}
+            options={t.dues}
+            value={fixed ? 'fixed' : 'same'}
+            onChange={(e) => {
+              const next = e.target.value === 'fixed';
+              setFixed(next);
+              tell({ fixed: next });
+            }}
+          />
+          {fixed && (
+            <NumberField
+              label={t.dueDay}
+              hint={t.dueDayHint}
+              min={1}
+              max={31}
+              value={dueDay}
+              onChange={(text) => {
+                setDueDay(text);
+                tell({ dueDay: text });
+              }}
+              error={fields.due_day}
+            />
+          )}
+          <Select
+            label={t.toOpen}
+            options={t.toOpens}
+            value={rest.in_order ? 'order' : 'pay'}
+            onChange={(e) => set({ in_order: e.target.value === 'order' })}
+          />
+          {saved && saved.modules.length > 0 && (
+            <fieldset className="grid gap-4">
+              <legend className="mb-2 font-bold">{t.which}</legend>
+              <Pair>
+                {saved.modules.map(({ id, title, part }) => {
+                  const own = rest.opens?.[id];
+                  const at = rest.opens === null || own === undefined ? part : own;
+                  return (
+                    <Select
+                      key={id}
+                      label={t.whichOf(title)}
+                      options={Object.fromEntries([
+                        ['none', t.none],
+                        ...Array.from({ length: n + 1 }, (_, p) => [
+                          `p${String(p)}`,
+                          texts.partName(p),
+                        ]),
+                      ])}
+                      value={at === null || at > n ? 'none' : `p${String(at)}`}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        set({
+                          opens: {
+                            ...(rest.opens ?? opensOf(saved.modules)),
+                            [id]: next === 'none' ? null : Number(next.slice(1)),
+                          },
+                        });
+                      }}
+                    />
+                  );
+                })}
+              </Pair>
+              {rest.opens !== null && (
+                <Button
+                  look="plain"
+                  className="justify-self-start"
+                  onClick={() => set({ opens: null })}
+                >
+                  {t.again}
+                </Button>
+              )}
+              {fields.modules && <p className="text-bad font-semibold">{fields.modules}</p>}
+            </fieldset>
+          )}
+        </div>
+      </details>
+      <p className="text-muted">{t.sold}</p>
+    </>
+  );
+}
+
+const opensOf = (modules: { id: string; part: number | null }[]) =>
+  Object.fromEntries(modules.map((m) => [m.id, m.part]));
+
+/** Lo que conviene mirar. Nada de esto impide guardar. */
+function Warnings({
+  terms,
+  onOpenFirst,
+}: {
+  terms: NonNullable<CourseOffer['modules']>;
+  onOpenFirst: (() => void) | undefined;
+}) {
+  const { modules, calendar, first_part, auto, initial_opens_first } = terms;
+  // Con la primera cuota después, el pago inicial tiene que dar algo más que la bienvenida
+  const idle =
+    first_part !== 'SAME_DAY' &&
+    modules.length > 1 &&
+    (auto ? !initial_opens_first : modules.every((m, i) => m.part !== 0 || i === 0));
+  const said = [
+    ...modules.filter((m) => m.part === null).map((m) => t.unopened(m.title)),
+    ...calendar.filter((p) => p.part > 0 && p.opens.length === 0).map((p) => t.empty(p.part)),
+  ];
+  if (!idle && said.length === 0) return null;
+  return (
+    <div
+      role="status"
+      className="bg-warn-soft text-warn grid justify-items-start gap-2 rounded-xl p-4"
+    >
+      {idle && (
+        <p>
+          <b>{t.check}</b> {t.idle}
+        </p>
+      )}
+      {idle && onOpenFirst && (
+        <Button look="plain" onClick={onOpenFirst}>
+          {t.idleYes}
+        </Button>
+      )}
+      {said.map((line, i) => (
+        <p key={line}>
+          {i === 0 && !idle && <b>{t.check} </b>}
+          {line}
+        </p>
+      ))}
+    </div>
+  );
+}

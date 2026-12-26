@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Courses\Application;
 
 use App\Modules\Assessment\Application\Contracts\GradedItems;
+use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Domain\Events\CoursePublished;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Participation\Application\Contracts\SharedItems;
@@ -20,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class PublishCourse
 {
-    public function __construct(private CourseDraft $draft, private TenantContext $context, private GradedItems $graded, private SharedItems $shared, private Levels $levels) {}
+    public function __construct(private CourseDraft $draft, private TenantContext $context, private GradedItems $graded, private SharedItems $shared, private Levels $levels, private PaidModules $modules) {}
 
     /** @return int el número de la versión */
     public function __invoke(string $courseId): int
@@ -69,6 +70,12 @@ final readonly class PublishCourse
                 return ['id' => $section['id'], 'title' => $section['title'], 'items' => $items];
             }, $draft['sections']);
 
+            // Quien paga todo tiene que poder entrar a todo
+            $seen = LearnerCourse::modules(['sections' => $sections]);
+            $titles = array_column($seen, 'title', 'id');
+            foreach ($this->modules->unopened($courseId, $seen) as $closed) {
+                $problems[] = "«{$titles[$closed]}» no se abre con ningún pago: elige cuál lo abre en «Venta y pagos».";
+            }
             if ($problems !== []) {
                 throw ValidationException::withMessages(['publish' => array_values(array_unique($problems))]);
             }

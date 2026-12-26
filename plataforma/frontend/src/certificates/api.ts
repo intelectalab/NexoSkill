@@ -27,6 +27,8 @@ export interface PublicCertificate extends Certificate {
 
 export type Missing =
   | { kind: 'EMPTY' }
+  /** Se vendió por módulos y faltan pagos. */
+  | { kind: 'PAYMENT' }
   | { kind: 'ITEMS'; done: number; total: number }
   | { kind: 'REVIEW'; total: number }
   | { kind: 'GRADE'; grade: string | null; needed: string };

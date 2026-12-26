@@ -67,16 +67,22 @@ const box = 'border-box-line bg-box rounded-2xl border px-4 py-3 sm:px-6 sm:py-4
 export function SectionBox({
   title,
   count,
+  state,
   children,
 }: {
   title: string;
   count: ReactNode;
+  /** Cómo está el módulo, si se abre con un pago. */
+  state?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <details open className={`group ${box}`}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
-        <h2 className="min-w-0 flex-1 text-xl font-bold break-words">{title}</h2>
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 className="min-w-0 text-xl font-bold break-words">{title}</h2>
+          {state}
+        </span>
         <span className="text-muted shrink-0 text-[15px] font-semibold tabular-nums">{count}</span>
         <ChevronDown
           aria-hidden="true"

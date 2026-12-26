@@ -2,10 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Modules\Sales\Application\Calendar;
 use App\Modules\Sales\Application\RemindInstallments;
 use App\Modules\Sales\Domain\Money;
-use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Mail;
 use Tests\Support\School;
 
@@ -117,7 +115,7 @@ it('avisa antes de que venza y cuando ya venció, una vez cada uno', function ()
     $told = fn (): array => School::db()->table('notifications')->where('user_id', $this->luis)->where('dedupe_key', 'like', 'installment:%')->orderBy('created_at')->get()->map(fn (object $n): string => json_decode($n->payload)->title)->all();
     $run = function (string $day): void {
         $this->travelTo("$day 14:00:00");
-        (new RemindInstallments)->handle(app(TenantContext::class), app(Calendar::class));
+        app()->call([new RemindInstallments, 'handle']);
     };
     $run('2027-02-24');
     expect($told())->toBe([]);

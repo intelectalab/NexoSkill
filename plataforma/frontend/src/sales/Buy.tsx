@@ -7,7 +7,9 @@ import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useSubmit } from '../ui/useSubmit';
-import { eachPart, money, type Quote, shop } from './api';
+import { eachPart, type ModulePlan, money, type Quote, shop } from './api';
+import { texts as moduleTexts } from './moduleTexts';
+import { PlanRules, PlanTable } from './PlanTable';
 import { texts } from './texts';
 
 const t = texts.catalog;
@@ -18,14 +20,17 @@ export interface Buying {
   price: string;
   parts: number;
   bundle: boolean;
+  modules?: ModulePlan | null | undefined;
 }
 
 /** Antes de pedirlo: con qué cupón y en cuántas cuotas. */
 export function Buy({ item, onClose }: { item: Buying; onClose: () => void }) {
   const [code, setCode] = useState('');
   const [quote, setQuote] = useState<Quote | null>(null);
-  const [parts, setParts] = useState(1);
-  const total = quote?.total ?? item.price;
+  const plan = item.modules ?? null;
+  const [parts, setParts] = useState(plan ? item.parts : 1);
+  const full = quote?.full ?? plan?.full ?? null;
+  const total = plan && full !== null && parts === 1 ? full : (quote?.total ?? item.price);
   const check = useSubmit(async () => setQuote(await shop.quote(item.id, item.bundle, code)));
   const form = useSubmit(async () => {
     await shop.buy(item.id, item.bundle, { parts, coupon: code.trim() });
@@ -54,7 +59,23 @@ export function Buy({ item, onClose }: { item: Buying; onClose: () => void }) {
             </Button>
           }
         />
-        {item.parts > 1 && (
+        {plan && full !== null && (
+          <>
+            <Select
+              label={moduleTexts.buy.how}
+              options={{
+                [item.parts]: moduleTexts.buy.apart,
+                1: moduleTexts.buy.together(money(full), plan.full_discount),
+              }}
+              value={parts}
+              error={form.fields.parts}
+              onChange={(e) => setParts(Number(e.target.value))}
+            />
+            {parts > 1 && <PlanTable parts={quote?.calendar ?? plan.calendar} total={null} />}
+            <PlanRules plan={plan} />
+          </>
+        )}
+        {!plan && item.parts > 1 && (
           <Select
             label={t.howMany}
             options={Object.fromEntries(
@@ -74,7 +95,8 @@ export function Buy({ item, onClose }: { item: Buying; onClose: () => void }) {
             <span className="font-semibold">{t.total}</span>
             <span className="text-2xl font-bold">{money(total)}</span>
           </p>
-          {parts > 1 && (
+          {plan && parts > 1 && <p>{moduleTexts.buy.today(money(quote?.start ?? plan.start))}</p>}
+          {!plan && parts > 1 && (
             <p>
               {t.monthly} {each !== last && t.lastPart(money(last))}
             </p>

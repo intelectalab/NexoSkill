@@ -166,7 +166,7 @@ function useWaiting(me: Me, items: MenuItem[]): Waiting {
   const [found] = useLoad(async (signal) => {
     const count = (screen: string, load: () => Promise<number>) =>
       shows(screen) ? load().catch(() => 0) : 0;
-    const [grades, tickets, complaints, payments] = await Promise.all([
+    const [grades, tickets, complaints, payments, dues] = await Promise.all([
       me.role === 'TEACHER'
         ? count('/por-calificar', () => grading.queue(signal).then((q) => q.length))
         : 0,
@@ -175,12 +175,14 @@ function useWaiting(me: Me, items: MenuItem[]): Waiting {
       ),
       count('/reclamaciones', () => institutionBook.list(false, 1, signal).then((p) => p.waiting)),
       count('/ventas', () => sales.list('REVIEW', '', 1, signal).then((p) => p.waiting)),
+      count('/ventas/cuotas', () => sales.dues('LATE', '', 1, signal).then((p) => p.meta.total)),
     ]);
     return {
       '/por-calificar': grades,
       '/soporte': tickets,
       '/reclamaciones': complaints,
       '/ventas': payments,
+      '/ventas/cuotas': dues,
     };
   }, path);
   return found ?? {};

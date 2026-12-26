@@ -10,6 +10,7 @@ use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Application\Contracts\StudentIntake;
+use App\Modules\Sales\Domain\Money;
 use App\Shared\Files\UnreadableFile;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder;
@@ -25,7 +26,7 @@ use stdClass;
  */
 final readonly class Companies
 {
-    public function __construct(private TenantContext $context, private Offers $offers, private Coverage $coverage, private Calendar $calendar, private StudentIntake $intake, private StudentDirectory $people, private CourseDirectory $courses, private CourseSeats $seats, private CourseStanding $standing, private AuditTrail $audit) {}
+    public function __construct(private TenantContext $context, private Offers $offers, private Coverage $coverage, private Calendar $calendar, private StudentIntake $intake, private StudentDirectory $people, private CourseDirectory $courses, private CourseSeats $seats, private CourseStanding $standing, private AuditTrail $audit, private CompanyCharges $charges) {}
 
     /** @return array{data: list<array<string, mixed>>, meta: array{total: int, page: int, pages: int}} */
     public function page(string $search): array
@@ -37,7 +38,7 @@ final readonly class Companies
         $ids = array_column($page->items(), 'id');
         $workers = DB::table('sales_company_seats as s')->join('sales_company_deals as d', 'd.id', '=', 's.deal_id')->whereIn('d.company_id', $ids)->where('d.status', '<>', 'ANNULLED')
             ->groupBy('d.company_id')->selectRaw('d.company_id, count(distinct s.student_id) as people')->pluck('people', 'company_id');
-        $owed = DB::table('sales_company_deals')->whereIn('company_id', $ids)->where('status', 'OPEN')
+        $owed = DB::table('sales_company_dues')->whereIn('company_id', $ids)->where('status', 'PENDING')->where('total', '>', 0)
             ->groupBy('company_id')->selectRaw('company_id, sum(total)::text as total, coalesce(bool_or(due_on < ?), false) as late', [$this->calendar->today()])->get()->keyBy('company_id');
 
         return [
@@ -52,7 +53,10 @@ final readonly class Companies
         $company = $this->company($id);
         $deals = DB::table('sales_company_deals')->where('company_id', $id)->orderByDesc('created_at')->get();
         $items = DB::table('sales_company_items')->whereIn('deal_id', $deals->pluck('id'))->orderBy('title')->get(['deal_id', 'title'])->groupBy('deal_id');
-        $seats = DB::table('sales_company_seats')->whereIn('deal_id', $deals->pluck('id'))->get(['deal_id', 'course_id', 'student_id']);
+        $seats = DB::table('sales_company_seats')->whereIn('deal_id', $deals->pluck('id'))->get(['deal_id', 'course_id', 'student_id', 'left_on']);
+        /** @var list<string> $dealIds */
+        $dealIds = $deals->pluck('id')->all();
+        $charges = $this->charges->of($dealIds);
         /** @var list<string> $ids */
         $ids = $seats->pluck('student_id')->unique()->values()->all();
         $people = $this->people->describe($ids);
@@ -66,18 +70,20 @@ final readonly class Companies
         $byDeal = $seats->groupBy('deal_id');
         $today = $this->calendar->today();
 
-        return [...self::told($company), 'deals' => array_values($deals->map(function (stdClass $d) use ($items, $byDeal, $people, $seen, $percent, $today): array {
+        return [...self::told($company), 'deals' => array_values($deals->map(function (stdClass $d) use ($items, $byDeal, $people, $seen, $percent, $today, $charges): array {
             $workers = [];
             foreach (($byDeal->get($d->id) ?? collect())->groupBy('student_id') as $student => $own) {
                 // Sin avance: ya no está en ninguno de esos cursos
                 $going = array_filter($own->map(fn (stdClass $s): ?int => $percent[$s->course_id][$student] ?? null)->all(), is_int(...));
                 $workers[] = ['id' => $student, 'first_name' => $people[$student]['first_name'] ?? '', 'last_name' => $people[$student]['last_name'] ?? '', 'email' => $people[$student]['email'] ?? null, 'code' => $people[$student]['code'] ?? null,
-                    'last_seen' => $seen[$student] ?? null, 'percent' => $going === [] ? null : intdiv(array_sum($going), count($going))];
+                    'left_on' => $own->first()?->left_on, 'last_seen' => $seen[$student] ?? null, 'percent' => $going === [] ? null : intdiv(array_sum($going), count($going))];
             }
             usort($workers, fn (array $a, array $b): int => strcasecmp(Str::ascii("{$a['last_name']} {$a['first_name']}"), Str::ascii("{$b['last_name']} {$b['first_name']}")));
 
-            return ['id' => $d->id, 'title' => $d->title, 'courses' => array_column(($items->get($d->id) ?? collect())->all(), 'title'), 'total' => $d->total, 'status' => $d->status, 'due_on' => $d->due_on, 'late' => $d->status === 'OPEN' && $d->due_on !== null && $d->due_on < $today,
-                'method' => $d->method, 'reference' => $d->reference, 'reason' => $d->reason, 'at' => $d->created_at, 'paid_at' => $d->paid_at, 'workers' => $workers];
+            return ['id' => $d->id, 'title' => $d->title, 'courses' => array_column(($items->get($d->id) ?? collect())->all(), 'title'),
+                // Lo que se contrató no cambia; con quien entra o se retira, manda la suma de los cobros
+                'total' => $d->by_modules ? Money::text(array_sum(array_map(fn (array $c): int => $c['status'] === 'CANCELLED' ? 0 : Money::cents((string) $c['total']), $charges[(string) $d->id] ?? []))) : $d->total, 'status' => $d->status, 'due_on' => $d->due_on, 'late' => $d->status === 'OPEN' && (($d->due_on !== null && $d->due_on < $today) || in_array(true, array_column($charges[(string) $d->id] ?? [], 'late'), true)),
+                'method' => $d->method, 'reference' => $d->reference, 'reason' => $d->reason, 'at' => $d->created_at, 'paid_at' => $d->paid_at, 'workers' => $workers, 'charges' => $d->by_modules ? $charges[(string) $d->id] ?? [] : null];
         })->all())];
     }
 
@@ -118,7 +124,7 @@ final readonly class Companies
     /**
      * Contrata un curso o un paquete para esos trabajadores. Si ninguna fila de la lista sirve, no se contrata nada.
      *
-     * @param  array{product: string, bundle: bool, total: string, due_on: string|null, method: string|null, reference: string|null}  $terms
+     * @param  array{product: string, bundle: bool, modules: bool, total: string, due_on: string|null, method: string|null, reference: string|null}  $terms  modules: con el plan de pagos del curso, por persona; el total sale de ahí
      * @param  list<string>  $studentIds  trabajadores que la empresa ya inscribió antes
      * @param  array{path: string, extension: string}|null  $sheet
      * @return array{enrolled: int, created: int, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>}
@@ -128,6 +134,10 @@ final readonly class Companies
         return $this->reading(function () use ($companyId, $terms, $studentIds, $sheet): array {
             $company = $this->company($companyId);
             $product = $this->offers->any($terms['product'], $terms['bundle']) ?? throw ValidationException::withMessages(['product_id' => 'Elige qué contrata.']);
+            if (! $terms['bundle'] && $this->offers->onlyPeople($product->id)) {
+                throw ValidationException::withMessages(['product_id' => 'Este curso se vende solo a personas. Puedes cambiarlo en «Venta y pagos» del curso.']);
+            }
+            $plan = $terms['modules'] ? $product->plan ?? throw ValidationException::withMessages(['product_id' => 'Este curso no se vende por módulos.']) : null;
             $list = $this->workers($companyId, $studentIds, $sheet);
             if ($list['ids'] === []) {
                 return ['enrolled' => 0, 'created' => 0, 'errors' => $list['errors'], 'keys' => []];
@@ -135,11 +145,17 @@ final readonly class Companies
 
             $deal = (string) Str::uuid();
             $tenant = $this->context->tenantId();
-            $isPaid = $terms['method'] !== null;
-            DB::table('sales_company_deals')->insert(['id' => $deal, 'tenant_id' => $tenant, 'company_id' => $companyId, 'title' => $product->title, 'total' => $terms['total'], 'status' => $isPaid ? 'PAID' : 'OPEN',
-                'due_on' => $isPaid ? null : $terms['due_on'], 'method' => $terms['method'], 'reference' => $isPaid ? $terms['reference'] : null, 'paid_at' => $isPaid ? now() : null]);
+            $isPaid = $terms['method'] !== null && $plan === null;
+            DB::table('sales_company_deals')->insert(['id' => $deal, 'tenant_id' => $tenant, 'company_id' => $companyId, 'title' => $product->title, 'total' => $plan === null ? $terms['total'] : Money::text($plan->total() * count($list['ids'])),
+                'by_modules' => $plan !== null, 'in_order' => $plan->inOrder ?? false, 'opens_unpaid' => $plan->opensUnpaid ?? false, 'paid_certificate' => $plan->paidCertificate ?? false, 'status' => $isPaid ? 'PAID' : 'OPEN',
+                'due_on' => $isPaid || $plan !== null ? null : $terms['due_on'], 'method' => $isPaid ? $terms['method'] : null, 'reference' => $isPaid ? $terms['reference'] : null, 'paid_at' => $isPaid ? now() : null]);
             DB::table('sales_company_items')->insert(array_map(fn (string $id, string $title): array => ['tenant_id' => $tenant, 'deal_id' => $deal, 'course_id' => $id, 'title' => $title], array_keys($product->courses), array_values($product->courses)));
             $entered = $this->seat($deal, array_keys($product->courses), $list['ids']);
+            if ($plan !== null) {
+                $this->charges->open($deal, $plan, $list['ids']);
+                $first = DB::table('sales_company_charges')->where('deal_id', $deal)->where('part', 1)->value('id');
+                $terms['method'] === null || $this->charges->pay((string) $first, $terms['method'], $terms['reference']);
+            }
             $this->audit->note('sale.company_enrolled', 'company', $companyId, ['company' => $company->name, 'name' => $product->title, 'count' => $entered]);
 
             return ['enrolled' => $entered, 'created' => $list['created'], 'errors' => $list['errors'], 'keys' => $list['keys']];
@@ -147,15 +163,15 @@ final readonly class Companies
     }
 
     /**
-     * Más trabajadores a lo ya contratado, por el mismo monto.
+     * Más trabajadores a lo ya contratado, por el mismo monto. Si se paga por módulos, cada uno suma su parte.
      *
      * @param  list<string>  $studentIds
      * @param  array{path: string, extension: string}|null  $sheet
      * @return array{enrolled: int, created: int, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>}
      */
-    public function add(string $companyId, string $dealId, array $studentIds, ?array $sheet): array
+    public function add(string $companyId, string $dealId, array $studentIds, ?array $sheet, bool $catchUp = false): array
     {
-        return $this->reading(function () use ($companyId, $dealId, $studentIds, $sheet): array {
+        return $this->reading(function () use ($companyId, $dealId, $studentIds, $sheet, $catchUp): array {
             $company = $this->company($companyId);
             $deal = $this->locked($companyId, $dealId, ['OPEN', 'PAID']);
             /** @var list<string> $courses */
@@ -165,6 +181,7 @@ final readonly class Companies
             }
             $list = $this->workers($companyId, $studentIds, $sheet);
             $entered = $list['ids'] === [] ? 0 : $this->seat($dealId, $courses, $list['ids']);
+            $deal->by_modules && $list['ids'] !== [] && $this->charges->join($dealId, $list['ids'], $catchUp);
             $entered > 0 && $this->audit->note('sale.company_enrolled', 'company', $companyId, ['company' => $company->name, 'name' => $deal->title, 'count' => $entered]);
 
             return ['enrolled' => $entered, 'created' => $list['created'], 'errors' => $list['errors'], 'keys' => $list['keys']];
@@ -176,6 +193,13 @@ final readonly class Companies
         DB::transaction(function () use ($companyId, $dealId, $studentId): void {
             $company = $this->company($companyId);
             $deal = $this->locked($companyId, $dealId, ['OPEN', 'PAID']);
+            if ($deal->by_modules) {
+                // Dejó la empresa: ya no se cobra por esa persona, y conserva lo que se abrió
+                $this->charges->leave($dealId, $studentId);
+                $this->audit->note('sale.company_worker_left', 'company', $companyId, ['company' => $company->name, 'name' => $deal->title, 'student' => $studentId]);
+
+                return;
+            }
             $seats = DB::table('sales_company_seats')->where('deal_id', $dealId)->where('student_id', $studentId);
             $entered = $seats->clone()->where('enrolled', true)->pluck('course_id');
             abort_if($seats->delete() === 0, 404);
@@ -191,6 +215,9 @@ final readonly class Companies
         DB::transaction(function () use ($companyId, $dealId, $method, $reference): void {
             $company = $this->company($companyId);
             $deal = $this->locked($companyId, $dealId, ['OPEN']);
+            if ($deal->by_modules) {
+                throw ValidationException::withMessages(['deal' => 'Se paga por módulos: registra cada cobro.']);
+            }
             DB::table('sales_company_deals')->where('id', $dealId)->update(['status' => 'PAID', 'method' => $method, 'reference' => $reference, 'paid_at' => now()]);
             $this->audit->note('sale.company_paid', 'company', $companyId, ['company' => $company->name, 'name' => $deal->title]);
         });
@@ -203,6 +230,7 @@ final readonly class Companies
             $company = $this->company($companyId);
             $deal = $this->locked($companyId, $dealId, ['OPEN', 'PAID']);
             DB::table('sales_company_deals')->where('id', $dealId)->update(['status' => 'ANNULLED', 'reason' => $reason, 'closed_at' => now()]);
+            $this->charges->close($dealId, $reason);
             foreach (DB::table('sales_company_seats')->where('deal_id', $dealId)->where('enrolled', true)->get(['course_id', 'student_id']) as $seat) {
                 $this->coverage->release((string) $seat->course_id, (string) $seat->student_id);
             }

@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
+import { Tag } from '../participation/common';
 import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
@@ -80,6 +81,9 @@ export function Participants({ courseId }: { courseId: string }) {
                     {s.last_name}, {s.first_name}
                   </span>
                   <span className="text-muted block break-all">{s.code ?? s.email}</span>
+                  {s.up_to_date != null && (
+                    <Tag warn={!s.up_to_date}>{s.up_to_date ? t.upToDate : t.behind}</Tag>
+                  )}
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="grid gap-1 text-right">

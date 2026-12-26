@@ -1,4 +1,5 @@
 import { dayOf, plainDay, when } from '../dates';
+import { texts as sale } from '../sales/moduleTexts';
 import type { Level } from '../theme/palette';
 import type { ItemType, Lock } from './api';
 import type { MaterialKind } from './materials';
@@ -419,6 +420,8 @@ export const texts = {
     title: 'Alumnos del curso',
     empty: 'Todavía no hay alumnos en este curso.',
     progress: (n: number) => `${String(n)} % de avance`,
+    upToDate: 'Al día con sus pagos',
+    behind: 'Tiene un pago vencido',
     add: 'Agregar alumnos',
     search: 'Buscar alumno por nombre, correo o código',
     noMatch: 'Ningún alumno coincide.',
@@ -521,9 +524,13 @@ export const texts = {
     courseDone: (title: string) => `Terminaste el curso «${title}»`,
     courseDoneDetail: 'Si da certificado, lo encuentras en «Mis certificados».',
     certificates: 'Ver mis certificados',
+    module: { OPEN: 'Abierto', DONE: 'Aprobado' },
+    payModule: 'Pagar',
     locked: (lock: Lock) => {
       if (lock.reason === 'AFTER') return `Primero termina «${lock.item}»`;
       if (lock.reason === 'TRIAL') return 'Se abre al comprar el curso';
+      if (lock.reason === 'MODULE') return sale.learn[lock.company ? 'company' : 'mine'](lock.at);
+      if (lock.reason === 'PREVIOUS') return `Primero termina «${lock.item}»`;
       if (lock.reason === 'PAYMENT') return 'Se abre cuando pagues la cuota vencida';
       if (lock.reason === 'STARTS') return `Empieza el ${plainDay(lock.at)}`;
       if (lock.reason === 'ENDED') return `Terminó el ${plainDay(lock.at)}`;

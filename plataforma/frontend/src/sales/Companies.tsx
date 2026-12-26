@@ -17,18 +17,22 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import {
   companies,
+  type Charge,
   type Company,
   type CompanyInput,
   type CompanyRow,
   type Deal,
   money,
   type OpenCompany,
+  sales,
   type Worker,
 } from './api';
 import { EnrollWorkers } from './EnrollWorkers';
+import { texts as moduleTexts } from './moduleTexts';
 import { byHand, methods, texts } from './texts';
 
 const t = texts.company;
+const m = moduleTexts.company;
 const fullName = (w: Worker) => `${w.first_name} ${w.last_name}`;
 
 /** Las empresas que pagan los cursos de sus trabajadores. */
@@ -117,7 +121,8 @@ function Row({ company, onOpen }: { company: CompanyRow; onOpen: () => void }) {
 type Asking =
   | { what: 'edit' | 'remove' | 'enroll' }
   | { what: 'add' | 'pay' | 'annul'; deal: Deal }
-  | { what: 'take'; deal: Deal; worker: Worker };
+  | { what: 'take'; deal: Deal; worker: Worker }
+  | { what: 'charge'; deal: Deal; charge: Charge };
 
 function Detail({ id, onBack }: { id: string; onBack: () => void }) {
   const [company, error, setCompany] = useLoad((signal) => companies.open(id, signal), id);
@@ -196,11 +201,21 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
                 onClose={close}
               />
             )}
+            {asking?.what === 'charge' && (
+              <Settle
+                company={id}
+                deal={asking.deal}
+                charge={asking.charge}
+                action="pay"
+                onDone={done}
+                onClose={close}
+              />
+            )}
             {asking?.what === 'take' && (
               <Confirm
-                title={t.takeTitle(fullName(asking.worker))}
-                detail={t.takeDetail}
-                action={t.take}
+                title={(asking.deal.charges ? m.leaveTitle : t.takeTitle)(fullName(asking.worker))}
+                detail={asking.deal.charges ? m.leaveDetail : t.takeDetail}
+                action={asking.deal.charges ? m.leave : t.take}
                 onConfirm={async () =>
                   setCompany(await companies.take(id, asking.deal.id, asking.worker.id))
                 }
@@ -243,7 +258,7 @@ function DealBlock({ deal, onAsk }: { deal: Deal; onAsk: (asking: Asking) => voi
       {live && (
         <>
           <div className="flex flex-wrap gap-3">
-            {status === 'OPEN' && (
+            {status === 'OPEN' && deal.charges === null && (
               <Button
                 aria-label={`${t.pay}: ${deal.title}`}
                 onClick={() => onAsk({ what: 'pay', deal })}
@@ -275,6 +290,12 @@ function DealBlock({ deal, onAsk }: { deal: Deal; onAsk: (asking: Asking) => voi
               {t.annul}
             </Button>
           </div>
+          {deal.charges && (
+            <Charges
+              charges={deal.charges}
+              onPay={(charge) => onAsk({ what: 'charge', deal, charge })}
+            />
+          )}
           <p className="font-semibold">
             {workers.length === 0 ? t.workers(0) : t.finished(finished, workers.length)}
           </p>
@@ -284,7 +305,11 @@ function DealBlock({ deal, onAsk }: { deal: Deal; onAsk: (asking: Asking) => voi
                 <div className="grid min-w-0 flex-1 basis-56">
                   <span className="font-semibold break-words">{fullName(worker)}</span>
                   <span className="text-muted">
-                    {worker.last_seen ? t.seen(day(worker.last_seen)) : t.never}
+                    {worker.left_on
+                      ? m.left(plainDay(worker.left_on))
+                      : worker.last_seen
+                        ? t.seen(day(worker.last_seen))
+                        : t.never}
                   </span>
                 </div>
                 {worker.percent === null ? (
@@ -297,18 +322,87 @@ function DealBlock({ deal, onAsk }: { deal: Deal; onAsk: (asking: Asking) => voi
                     <span className="font-semibold">{t.percent(worker.percent)}</span>
                   </div>
                 )}
-                <Button
-                  look="plain"
-                  aria-label={`${t.take}: ${fullName(worker)}`}
-                  onClick={() => onAsk({ what: 'take', deal, worker })}
-                >
-                  {t.take}
-                </Button>
+                {worker.left_on === null && (
+                  <Button
+                    look="plain"
+                    aria-label={`${deal.charges ? m.leave : t.take}: ${fullName(worker)}`}
+                    onClick={() => onAsk({ what: 'take', deal, worker })}
+                  >
+                    {deal.charges ? m.leave : t.take}
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
         </>
       )}
+    </section>
+  );
+}
+
+/** Los cobros al grupo, con quiénes van en cada uno. */
+function Charges({ charges, onPay }: { charges: Charge[]; onPay: (charge: Charge) => void }) {
+  return (
+    <section className="grid gap-2">
+      <h4 className="text-lg font-bold">{m.charges}</h4>
+      <ul className="divide-line border-line divide-y border-y">
+        {charges.map((charge) => {
+          const name = m.charge(charge.part, charge.parts);
+          return (
+            <li key={charge.id} className="grid gap-1 py-3">
+              <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div className="grid min-w-0 flex-1 basis-56">
+                  <span className="font-semibold">{name}</span>
+                  <span>
+                    {charge.status === 'PAID' && charge.paid_at && charge.method
+                      ? t.paid(
+                          day(charge.paid_at),
+                          texts.operation(methods[charge.method], charge.reference),
+                        )
+                      : t.due(plainDay(charge.due_on), charge.late)}
+                  </span>
+                  {charge.opens.length > 0 && (
+                    <span className="text-muted break-words">
+                      {moduleTexts.opens(charge.opens)}
+                    </span>
+                  )}
+                  {charge.reason && (
+                    <span className="break-words">{texts.reason(charge.reason)}</span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-bold tabular-nums">{money(charge.total)}</span>
+                  <Tag warn={charge.late}>{charge.late ? t.late : m.status[charge.status]}</Tag>
+                  {charge.status === 'PENDING' && Number(charge.total) > 0 && (
+                    <Button
+                      look="plain"
+                      aria-label={`${t.pay}: ${name}`}
+                      onClick={() => onPay(charge)}
+                    >
+                      {t.pay}
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {charge.people.length > 0 && (
+                <details>
+                  <summary className="min-h-11 cursor-pointer content-center font-semibold">
+                    {m.people(charge.people.length)}
+                  </summary>
+                  <ul className="grid gap-1 pb-2">
+                    {charge.people.map((p) => (
+                      <li key={p.id} className="flex justify-between gap-4">
+                        <span className="min-w-0 break-words">{p.name}</span>
+                        <span className="shrink-0 tabular-nums">{money(p.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -373,12 +467,15 @@ function Edit({
 function Settle({
   company,
   deal,
+  charge,
   action,
   onDone,
   onClose,
 }: {
   company: string;
   deal: Deal;
+  /** Uno de sus cobros, si lo contrató por módulos. */
+  charge?: Charge;
   action: 'pay' | 'annul';
   onDone: (next: OpenCompany) => void;
   onClose: () => void;
@@ -387,18 +484,21 @@ function Settle({
   const [reference, setReference] = useState('');
   const [reason, setReason] = useState('');
   const paying = action === 'pay';
-  const form = useSubmit(async () =>
+  const form = useSubmit(async () => {
+    if (charge) await sales.collect(charge.id, { method, reference });
     onDone(
-      paying
-        ? await companies.pay(company, deal.id, { method, reference })
-        : await companies.annul(company, deal.id, reason),
-    ),
-  );
-  const problem = form.message ?? form.fields.deal;
+      charge
+        ? await companies.open(company, new AbortController().signal)
+        : paying
+          ? await companies.pay(company, deal.id, { method, reference })
+          : await companies.annul(company, deal.id, reason),
+    );
+  });
+  const problem = form.message ?? form.fields.deal ?? form.fields.due;
   return (
     <Dialog title={paying ? t.payTitle : t.annulTitle(deal.title)} onClose={onClose}>
       <form onSubmit={form.onSubmit} noValidate className="grid gap-4">
-        <p>{paying ? t.payDetail(money(deal.total)) : t.annulDetail}</p>
+        <p>{paying ? t.payDetail(money((charge ?? deal).total)) : t.annulDetail}</p>
         {problem && <Notice>{problem}</Notice>}
         {paying ? (
           <>

@@ -169,6 +169,9 @@ final readonly class WhenToNotify
         [$title, $body, $path] = match ($event->to) {
             'PAID' => $event->isPlan && $event->part === 1 ? ["Tu plan «{$event->title}» ya está activo", 'Elige tus cursos en «Mis compras».', '/catalogo/compras'] : ($event->part > 1 ? [$event->online ? "Recibimos tu pago de «{$event->title}»" : "Confirmaron tu pago de «{$event->title}»", "Es la orden {$event->number}.", '/catalogo/compras']
                 : ["Ya puedes entrar a «{$event->title}»", $event->online ? "Tu pago en línea de la orden {$event->number} se hizo bien." : "La institución confirmó tu pago de la orden {$event->number}.", '/cursos']),
+            'MOVED' => ["Cambió la fecha de {$event->title}", (string) $event->reason, '/catalogo/compras'],
+            'FORGIVEN' => ["Ya no se te cobra {$event->title}", "Motivo: {$event->reason}", '/catalogo/compras'],
+            'UNPAID' => ["Se quitó el pago de {$event->title}", "Motivo: {$event->reason} Está otra vez por pagar. Tu avance se guarda.", '/catalogo/compras'],
             'REJECTED' => ["No encontramos tu pago de «{$event->title}»", "Motivo: {$event->reason} Revisa el número de operación y envíalo otra vez.", '/catalogo/compras'],
             default => ["Se anuló tu compra de «{$event->title}»", "Motivo: {$event->reason}", '/catalogo/compras'],
         };
@@ -191,6 +194,16 @@ final readonly class WhenToNotify
     public function installment(InstallmentDue $event): void
     {
         $day = self::date($event->dueOn);
+        if ($event->name !== null) {
+            $what = "{$event->name} de «{$event->title}»";
+            $body = "Son S/ {$event->amount}.".($event->opens === [] ? '' : ' Con este pago se abre '.implode(', ', array_map(fn (string $m): string => "«{$m}»", $event->opens)).'.').($event->late ? " Venció el $day. Conservas lo que ya abriste. Si ya pagaste, avísalo en «Mis compras»." : " Vence el $day. En «Mis compras» ves cómo pagar.");
+            $when = $event->late ? 'late' : ($event->today ? 'today' : 'soon');
+            $this->notifier->send([$event->studentId], 'SALE', match ($when) {
+                'late' => "Venció $what", 'today' => "Hoy vence $what", default => "Pronto vence $what"
+            }, $body, '/catalogo/compras', "installment:{$event->orderId}:{$event->dueOn}:$when".($event->byHand ? ':'.now()->toDateString() : ''), mail: $when === 'soon' ? AutomaticMail::Installment : null, values: ['curso' => $event->title, 'fecha' => $day]);
+
+            return;
+        }
         $what = $event->parts === 1 ? "el pago de este mes de «{$event->title}»" : "la cuota {$event->part} de {$event->parts} de «{$event->title}»";
         $this->notifier->send([$event->studentId], 'SALE', $event->late ? "Venció $what" : "Pronto vence $what", $event->late ? "Venció el $day. Si ya pagaste, avísalo en «Mis compras»." : "Vence el $day. En «Mis compras» ves cómo pagar.", '/catalogo/compras', "installment:{$event->orderId}:".($event->late ? 'late' : 'soon'),
             mail: $event->late ? null : AutomaticMail::Installment, values: ['curso' => $event->title, 'fecha' => $day]);

@@ -1,6 +1,8 @@
 import { Cover } from '../courses/Cover';
 import { eachPart, money, type WebBundle, type WebCourse } from '../sales/api';
+import { texts as moduleTexts } from '../sales/moduleTexts';
 import { PlanDetail } from '../sales/PlanDetail';
+import { PlanRules, PlanTable } from '../sales/PlanTable';
 import { texts as sale } from '../sales/texts';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
@@ -146,10 +148,26 @@ function Price({
   closed?: string | null | undefined;
   onAsk: () => void;
 }) {
+  const plan = 'modules' in item ? item.modules : null;
   return (
     <div className="grid justify-items-start gap-2 self-end">
-      <span className="text-2xl font-bold">{money(item.price)}</span>
-      {item.parts > 1 && (
+      <span className="text-2xl font-bold">
+        {plan ? moduleTexts.from(money(plan.start)) : money(item.price)}
+      </span>
+      {plan && (
+        <>
+          <span>{moduleTexts.toStart}</span>
+          <span className="text-muted">{moduleTexts.whole(money(plan.total), item.parts - 1)}</span>
+          <details className="w-full">
+            <summary className="min-h-11 cursor-pointer content-center font-semibold">
+              {moduleTexts.buyer}
+            </summary>
+            <PlanTable parts={plan.calendar} total={plan.total} />
+            <PlanRules plan={plan} />
+          </details>
+        </>
+      )}
+      {!plan && item.parts > 1 && (
         <span>{sale.catalog.upTo(item.parts, money(eachPart(item.price, item.parts)[0]))}</span>
       )}
       {closed && <span className="font-semibold">{closed}</span>}

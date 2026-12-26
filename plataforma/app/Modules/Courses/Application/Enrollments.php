@@ -216,6 +216,16 @@ final readonly class Enrollments implements CourseSeats
         return $covers ? $this->scenes->linked($courses, $open) : $courses;
     }
 
+    public function modules(string $courseId): array
+    {
+        $filled = DB::table('course_items')->where('course_id', $courseId)->distinct()->pluck('section_id')->flip();
+        $draft = DB::table('course_sections')->where('course_id', $courseId)->where('is_hidden', false)->orderBy('position')->orderBy('id')->get(['id', 'title'])
+            ->map(fn (object $s): array => ['id' => (string) $s->id, 'title' => (string) $s->title, 'content' => $filled->has($s->id)])->all();
+        $snapshot = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->where('c.id', $courseId)->value('v.snapshot');
+
+        return ['draft' => array_values($draft), 'published' => is_string($snapshot) ? LearnerCourse::modules(LearnerCourse::decode($snapshot)) : []];
+    }
+
     /** @return array<int, array<string, mixed>> */
     public function participants(string $courseId): array
     {

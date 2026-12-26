@@ -3,12 +3,17 @@ import { type ReactNode, useState } from 'react';
 import { CertificateSettings } from '../../certificates/CourseCertificate';
 import { Weights } from '../../grades/Weights';
 import { useMay } from '../../permissions';
-import { eachPart, money, type Offer, sales } from '../../sales/api';
+import { inputOf } from '../../sales/amounts';
+import { type CourseOffer, eachPart, money, sales } from '../../sales/api';
+import { texts as moduleTexts } from '../../sales/moduleTexts';
 import { useFeature, useSay } from '../../template';
 import { levelOfStudents } from '../../theme/level';
 import { Button } from '../../ui/Button';
+import { Check } from '../../ui/Check';
+import { Notice } from '../../ui/Notice';
 import { useAutosave } from '../../ui/useAutosave';
 import { useLoad } from '../../ui/useLoad';
+import { useSubmit } from '../../ui/useSubmit';
 import { courses, type Draft } from '../api';
 import { CourseCard } from '../CourseCard';
 import { factsOf } from '../facts';
@@ -48,10 +53,11 @@ export function Setup({
 
   const sells = useFeature('sales');
   const prices = useMay('sales.manage') && sells;
-  const [offer, , setOffer] = useLoad<Offer | null>(
+  const [offer, , setOffer] = useLoad<CourseOffer | null>(
     (signal) => (prices ? sales.offer(course.id, signal) : Promise.resolve(null)),
     course.id,
   );
+  const byModules = offer?.mode === 'MODULES' && offer.listed;
   const [known] = useLoad((signal) => courses.cards('', signal), 'categorias');
   const weighs = useMay('grades.change');
   const certifies = useMay('certificates.manage');
@@ -72,7 +78,9 @@ export function Setup({
   const props = { course, v, set, fields: auto.fields, onSaved };
   const pages: Record<Step, () => ReactNode> = {
     basic: () => <Basic {...props} categories={known?.categories ?? []} />,
-    study: () => <Study {...props} />,
+    study: () => (
+      <Study {...props} byPay={offer?.may_modules ? byModules : null} onByPay={() => go('sale')} />
+    ),
     dates: () => <Dates {...props} />,
     sale: () => offer && <Sale offer={offer} onChange={setOffer} />,
     entry: () => <Entry {...props} onSale={offer && offer.listed && offer.price !== null} />,
@@ -91,6 +99,7 @@ export function Setup({
         {certificates && (
           <section className="grid gap-3">
             <h3 className="text-xl font-bold">{texts.grades.certificate}</h3>
+            {offer && byModules && <PaidCertificate offer={offer} onChange={setOffer} />}
             <CertificateSettings courseId={course.id} />
           </section>
         )}
@@ -153,8 +162,15 @@ export function Setup({
           </CourseCard>
           {onSale && (
             <p>
-              <b>{money(onSale)}</b>
-              {(offer?.parts ?? 1) > 1 && (
+              <b>
+                {byModules && offer.modules
+                  ? moduleTexts.from(money(startOf(offer.modules)))
+                  : money(onSale)}
+              </b>
+              {byModules && (
+                <span className="text-muted block text-[15px]">{moduleTexts.toStart}</span>
+              )}
+              {!byModules && (offer?.parts ?? 1) > 1 && (
                 <span className="text-muted block text-[15px]">
                   {texts.sale.each(
                     offer?.parts ?? 1,
@@ -185,5 +201,38 @@ export function Setup({
         )}
       </div>
     </Frame>
+  );
+}
+
+/** Lo que se paga el primer día. */
+const startOf = ({ calendar }: NonNullable<CourseOffer['modules']>) =>
+  calendar
+    .filter((p) => p.due_on === calendar[0]?.due_on)
+    .reduce((sum, p) => sum + Number(p.amount), 0)
+    .toFixed(2);
+
+/** Con la venta por módulos, el certificado puede esperar a que se completen los pagos. */
+function PaidCertificate({
+  offer,
+  onChange,
+}: {
+  offer: CourseOffer;
+  onChange: (offer: CourseOffer) => void;
+}) {
+  const t = moduleTexts.setup;
+  const [on, setOn] = useState(offer.modules?.paid_certificate ?? false);
+  const save = useSubmit(async () => {
+    const terms = inputOf(offer);
+    if (terms) onChange(await sales.modules(offer.id, { ...terms, paid_certificate: !on }));
+    setOn(!on);
+  });
+  return (
+    <div className="grid gap-1">
+      {save.message && <Notice>{save.message}</Notice>}
+      <Check checked={on} disabled={save.busy} onChange={save.run}>
+        {t.certificate}
+      </Check>
+      <p className="text-muted">{t.certificateHint}</p>
+    </div>
   );
 }

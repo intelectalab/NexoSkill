@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
-import { eachPart, money, type Offer, sales } from '../../sales/api';
+import { inputOf, isPrice, priceOf } from '../../sales/amounts';
+import { type CourseOffer, eachPart, money, type ModuleInput, sales } from '../../sales/api';
 import { partsOptions } from '../../sales/Products';
 import { texts as saleTexts } from '../../sales/texts';
 import { useSay } from '../../template';
@@ -10,44 +11,80 @@ import { Notice } from '../../ui/Notice';
 import { Select } from '../../ui/Select';
 import { useAutosave } from '../../ui/useAutosave';
 import { Options } from './controls';
+import { ModuleSale, type Terms } from './ModuleSale';
 import { texts } from './texts';
 
 const t = texts.sale;
 type Kind = keyof typeof t.kinds;
 
-/** «100», «100.5» o «100,50». */
-const isPrice = (text: string) =>
-  /^\d{1,6}([.,]\d{1,2})?$/.test(text.trim()) && Number(text.replace(',', '.')) > 0;
+/** Lo que se envía: el precio del curso entero, o lo que se decidió por módulos. */
+type Saving = { price: string; parts: number; free: number } & ModuleInput & {
+    mode: CourseOffer['mode'];
+  };
 
 /** Cuánto cuesta y en cuántas veces se paga. El mismo precio que se ve en «Ventas». */
-export function Sale({ offer, onChange }: { offer: Offer; onChange: (offer: Offer) => void }) {
+export function Sale({
+  offer,
+  onChange,
+}: {
+  offer: CourseOffer;
+  onChange: (offer: CourseOffer) => void;
+}) {
   const say = useSay();
   const [kind, setKind] = useState<Kind>(
-    offer.price === null || !offer.listed ? 'none' : offer.parts > 1 ? 'parts' : 'one',
+    offer.price === null || !offer.listed
+      ? 'none'
+      : offer.mode === 'MODULES'
+        ? 'modules'
+        : offer.parts > 1
+          ? 'parts'
+          : 'one',
   );
+  const [terms, setTerms] = useState<Terms | null>(null);
   const [price, setPrice] = useState(offer.price ?? '');
-  const { change, fields, message } = useAutosave<Offer>(
+  const { change, fields, message, state } = useAutosave<Saving>(
     async (next) => {
-      const { price: cost, parts = 1, listed = false, free = 0, featured = false } = next;
-      if (!cost) return;
-      await sales.price(offer.id, { price: cost, parts, listed, free, featured });
+      const { mode, price: cost, parts = 1, listed = false, free = 0, featured = false } = next;
+      if (mode === 'MODULES')
+        // El calendario y el total los devuelve el servidor: son los mismos que verá quien compra
+        onChange(await sales.modules(offer.id, next as Saving));
+      else if (cost) await sales.price(offer.id, { price: cost, parts, listed, free, featured });
     },
     { together: true },
   );
-  const set = (next: Partial<Offer>, cost = price) => {
-    const whole = { ...offer, ...next };
+  const set = (next: Partial<CourseOffer>, cost = price) => {
+    const whole: CourseOffer = { ...offer, mode: 'WHOLE', ...next };
     onChange(whole);
-    if (isPrice(cost)) change({ ...whole, price: cost.trim().replace(',', '.') });
+    if (!isPrice(cost)) return;
+    const { mode, parts, listed, free, featured } = whole;
+    change({ mode, parts, listed, free, featured, price: priceOf(cost) });
   };
-  const known = isPrice(price) ? price.trim().replace(',', '.') : null;
+  const sell = (next: Terms | null, featured = offer.featured) => {
+    setTerms(next);
+    if (next)
+      change({
+        ...next,
+        mode: 'MODULES',
+        listed: true,
+        featured,
+        paid_certificate: offer.modules?.paid_certificate ?? false,
+      });
+  };
+  const known = isPrice(price) ? priceOf(price) : null;
+  const { modules, ...others } = t.kinds;
   return (
     <>
       <Options
         label={texts.names.sale}
-        options={t.kinds}
+        options={offer.may_modules ? { ...others, modules } : others}
         value={kind}
         onPick={(next: Kind) => {
           setKind(next);
+          if (next === 'modules') {
+            const saved = inputOf(offer);
+            if (saved) sell(saved);
+            return;
+          }
           set({
             listed: next !== 'none',
             parts: next === 'parts' ? Math.max(2, offer.parts) : 1,
@@ -56,7 +93,27 @@ export function Sale({ offer, onChange }: { offer: Offer; onChange: (offer: Offe
         }}
       />
       {message && <Notice>{message}</Notice>}
-      {kind !== 'none' && (
+      {kind === 'modules' && (
+        <>
+          <ModuleSale
+            offer={offer}
+            fields={fields}
+            saving={state === 'saving'}
+            onChange={(next) => sell(next)}
+          />
+          <Check
+            checked={offer.featured}
+            onChange={(e) => {
+              onChange({ ...offer, featured: e.target.checked });
+              const now = terms ?? inputOf(offer);
+              if (now) sell(now, e.target.checked);
+            }}
+          >
+            {say(saleTexts.featured)}
+          </Check>
+        </>
+      )}
+      {(kind === 'one' || kind === 'parts') && (
         <>
           <div className="grid items-start gap-5 sm:grid-cols-2">
             <Field

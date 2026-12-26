@@ -23,6 +23,7 @@ import {
 } from './api';
 import { Buy, type Buying } from './Buy';
 import { PlanDetail } from './PlanDetail';
+import { texts as moduleTexts } from './moduleTexts';
 import { texts } from './texts';
 
 const t = texts.catalog;
@@ -211,6 +212,7 @@ function Offer({
 }) {
   const say = useSay();
   const closed = 'closed' in item ? item.closed : null;
+  const plan = 'modules' in item ? item.modules : null;
   // Con cuotas por pagar se sigue viendo cómo pagarlas, aunque ya esté dentro
   if (item.enrolled && item.order === null)
     return (
@@ -224,8 +226,18 @@ function Offer({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="grid">
-        <span className="text-2xl font-bold">{money(item.price)}</span>
-        {item.parts > 1 && (
+        <span className="text-2xl font-bold">
+          {plan ? moduleTexts.from(money(plan.start)) : money(item.price)}
+        </span>
+        {plan && (
+          <>
+            <span>{moduleTexts.toStart}</span>
+            <span className="text-muted">
+              {moduleTexts.whole(money(plan.total), item.parts - 1)}
+            </span>
+          </>
+        )}
+        {!plan && item.parts > 1 && (
           <span>{t.upTo(item.parts, money(eachPart(item.price, item.parts)[0]))}</span>
         )}
       </span>
@@ -235,7 +247,14 @@ function Offer({
         <Button
           aria-label={`${t.buy}: ${item.title}`}
           onClick={() =>
-            onBuy({ id: item.id, title: item.title, price: item.price, parts: item.parts, bundle })
+            onBuy({
+              id: item.id,
+              title: item.title,
+              price: item.price,
+              parts: item.parts,
+              bundle,
+              modules: plan,
+            })
           }
         >
           {t.buy}

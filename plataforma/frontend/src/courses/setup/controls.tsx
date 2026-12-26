@@ -46,7 +46,11 @@ export function Options<Key extends string>({
 }) {
   const say = useSay();
   return (
-    <div role="group" aria-label={label} className="grid gap-3 sm:grid-cols-3">
+    <div
+      role="group"
+      aria-label={label}
+      className={`grid gap-3 ${Object.keys(options).length > 3 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3'}`}
+    >
       {(Object.entries(options) as [Key, readonly string[]][]).map(([key, [name, detail]]) => (
         <button
           key={key}

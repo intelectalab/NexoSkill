@@ -13,6 +13,8 @@ import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { companies, type Deal, type Enrolled, type OpenCompany, sales, type Worker } from './api';
+import { texts as moduleTexts } from './moduleTexts';
+import { PlanTable } from './PlanTable';
 import { byHand, texts } from './texts';
 
 const t = texts.company;
@@ -48,13 +50,18 @@ export function EnrollWorkers({
     method: '',
     reference: '',
   });
+  const [whole, setWhole] = useState(false);
+  const [catchUp, setCatchUp] = useState(false);
+  const courses = (offers?.data ?? []).filter((c) => c.sells_to !== 'PEOPLE');
+  const offered = courses.find((c) => c.id === terms.product_id)?.modules ?? null;
+  const plan = whole ? null : offered;
   const [result, setResult] = useState<Enrolled | null>(null);
   const form = useSubmit(async () => {
     const who = { file, signed, students };
     const bundle = bundles.some((b) => b.id === terms.product_id);
     const saved = deal
-      ? await companies.add(company.id, deal.id, who)
-      : await companies.enroll(company.id, { ...terms, bundle }, who);
+      ? await companies.add(company.id, deal.id, who, catchUp)
+      : await companies.enroll(company.id, { ...terms, bundle, modules: plan !== null }, who);
     onSaved(saved.data);
     setResult(saved.result);
   });
@@ -81,18 +88,41 @@ export function EnrollWorkers({
       <form onSubmit={form.onSubmit} noValidate className="grid gap-4">
         {problem && <Notice>{problem}</Notice>}
         {deal ? (
-          <p className="break-words">{t.addDetail(deal.title)}</p>
+          deal.charges === null && <p className="break-words">{t.addDetail(deal.title)}</p>
         ) : (
           <Select
             label={t.product}
             options={{
               '': say(texts.chooseProduct),
-              ...Object.fromEntries((offers?.data ?? []).map((c) => [c.id, c.title])),
+              ...Object.fromEntries(courses.map((c) => [c.id, c.title])),
               ...Object.fromEntries(bundles.map((b) => [b.id, texts.bundleName(b.title)])),
             }}
             value={terms.product_id}
             error={form.fields.product_id}
             onChange={(e) => change({ product_id: e.target.value })}
+          />
+        )}
+        {!deal && offered && (
+          <Select
+            label={moduleTexts.register.how}
+            options={moduleTexts.company.hows}
+            value={whole ? 'whole' : 'modules'}
+            onChange={(e) => setWhole(e.target.value === 'whole')}
+          />
+        )}
+        {!deal && plan && (
+          <div className="grid gap-2">
+            <p className="font-semibold">{moduleTexts.company.each}</p>
+            <PlanTable parts={plan.calendar} total={plan.total} />
+            <p className="text-muted">{moduleTexts.company.oneCharge}</p>
+          </div>
+        )}
+        {deal?.charges && (
+          <Select
+            label={moduleTexts.company.joins}
+            options={moduleTexts.company.join}
+            value={catchUp ? 'catchUp' : 'now'}
+            onChange={(e) => setCatchUp(e.target.value === 'catchUp')}
           />
         )}
         {known.length > 0 && (
@@ -150,7 +180,7 @@ export function EnrollWorkers({
             {t.signed}
           </Check>
         )}
-        {!deal && (
+        {!deal && !plan && (
           <>
             <Field
               label={t.amount}

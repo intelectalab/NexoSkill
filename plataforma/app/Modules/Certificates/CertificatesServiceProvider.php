@@ -15,6 +15,7 @@ use App\Modules\Courses\Domain\Events\CourseCopied;
 use App\Modules\Courses\Domain\Events\CoursePublished;
 use App\Modules\Courses\Domain\Events\WorkFinished;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
+use App\Modules\Sales\Domain\Events\PaymentsCompleted;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -32,7 +33,7 @@ final class CertificatesServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        foreach ([WorkFinished::class, GradeChanged::class, AnswersGraded::class, CoursePublished::class] as $event) {
+        foreach ([WorkFinished::class, GradeChanged::class, AnswersGraded::class, CoursePublished::class, PaymentsCompleted::class] as $event) {
             Event::listen($event, [WhenSomethingChanges::class, 'handle']);
         }
 

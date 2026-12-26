@@ -28,7 +28,9 @@ final readonly class OverduePayments implements SeatHolds
             if (! in_array($policy, ['KEEP_DONE', 'CLOSE_COURSE'], true) || ! $this->features->mayPause()) {
                 return [];
             }
-            $late = DB::table('sales_orders')->where('student_id', $studentId)->where('status', 'PENDING')->where('due_on', '<', $this->calendar->today(-self::GRACE))->select('plan_id');
+            $late = DB::table('sales_orders')->where('student_id', $studentId)->where('status', 'PENDING')
+                // Por módulos, lo que espera es el módulo sin pagar: no las dos reglas a la vez
+                ->where('kind', 'NORMAL')->where('due_on', '<', $this->calendar->today(-self::GRACE))->select('plan_id');
             // Solo los cursos a los que entró con esa compra
             $courses = DB::table('sales_orders as o')->join('sales_order_items as i', 'i.order_id', '=', 'o.id')->where('o.student_id', $studentId)->whereIn('o.plan_id', $late)->where('i.enrolled', true)->whereNotNull('i.course_id')
                 // Lo que ahora paga su empresa, o su plan por mes, no espera por su deuda

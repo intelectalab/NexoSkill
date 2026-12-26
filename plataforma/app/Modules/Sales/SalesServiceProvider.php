@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales;
 
+use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Courses\Domain\Events\CourseCopied;
 use App\Modules\Sales\Application\CheckOnlinePayments;
@@ -11,6 +12,7 @@ use App\Modules\Sales\Application\Contracts\PaymentDates;
 use App\Modules\Sales\Application\CopyOffer;
 use App\Modules\Sales\Application\DuePayments;
 use App\Modules\Sales\Application\LeadMail;
+use App\Modules\Sales\Application\ModuleAccess;
 use App\Modules\Sales\Application\OverduePayments;
 use App\Modules\Sales\Application\RemindInstallments;
 use App\Modules\Sales\Application\RenewPlans;
@@ -40,6 +42,7 @@ final class SalesServiceProvider extends ServiceProvider
     {
         $this->app->tag(LeadMail::class, OutboxHandler::TAG);
         $this->app->bind(SeatHolds::class, OverduePayments::class);
+        $this->app->bind(PaidModules::class, ModuleAccess::class);
         $this->app->bind(PaymentDates::class, DuePayments::class);
         $this->app->bind(OnlineGateway::class, Culqi::class);
     }
@@ -99,6 +102,14 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::get('offers', [SalesController::class, 'offers']);
                 Route::get('offers/{course}', [SalesController::class, 'offer'])->whereUuid('course');
                 Route::put('offers/{course}', [SalesController::class, 'price'])->whereUuid('course');
+                Route::put('offers/{course}/modules', [SalesController::class, 'modules'])->whereUuid('course');
+                Route::get('receivables', [SalesController::class, 'receivables']);
+                Route::prefix('receivables/{due}')->whereUuid('due')->group(function (): void {
+                    Route::post('pay', [SalesController::class, 'collect']);
+                    Route::post('remind', [SalesController::class, 'remind']);
+                    Route::post('move', [SalesController::class, 'move']);
+                    Route::post('drop', [SalesController::class, 'drop']);
+                });
                 Route::put('instructions', [SalesController::class, 'explain']);
                 Route::get('online', [OnlineController::class, 'show']);
                 Route::put('online', [OnlineController::class, 'connect']);

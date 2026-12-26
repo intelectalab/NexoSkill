@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Http;
 
+use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Application\CourseAccess;
 use App\Modules\Courses\Application\Enrollments;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class ParticipantController
 {
-    public function __construct(private CourseAccess $access, private Enrollments $enrollments) {}
+    public function __construct(private CourseAccess $access, private Enrollments $enrollments, private PaidModules $modules) {}
 
     public function index(string $course): JsonResponse
     {
@@ -21,7 +22,11 @@ final readonly class ParticipantController
         $groups = DB::table('course_groups')->join('groups', 'groups.id', '=', 'course_groups.group_id')
             ->where('course_groups.course_id', $course)->orderBy('groups.name')->get(['groups.id', 'groups.name']);
 
-        return new JsonResponse(['data' => ['students' => $this->enrollments->participants($course), 'groups' => $groups]]);
+        // Quién está al día para avanzar, sin montos: un docente nunca los ve
+        $paid = $this->modules->upToDate($course);
+        $students = array_map(fn (array $s): array => [...$s, 'up_to_date' => $paid[$s['id']] ?? null], $this->enrollments->participants($course));
+
+        return new JsonResponse(['data' => ['students' => $students, 'groups' => $groups]]);
     }
 
     public function store(Request $request, string $course, StudentDirectory $people): JsonResponse

@@ -11,6 +11,8 @@ import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { eachPart, money, type SaleOrder, sales } from './api';
+import { texts as moduleTexts } from './moduleTexts';
+import { PlanTable } from './PlanTable';
 import { byHand, texts as t } from './texts';
 
 /** Una venta que se cobró fuera de la plataforma. */
@@ -31,7 +33,11 @@ export function Register({
     parts: 1,
     method: '',
     reference: '',
+    whole: false,
+    paid: 1,
   });
+  const offered = offers?.data.find((c) => c.id === draft.product)?.modules ?? null;
+  const plan = draft.whole ? null : offered;
   const form = useSubmit(async () =>
     onDone(
       await sales.register({
@@ -42,6 +48,7 @@ export function Register({
         parts: draft.parts,
         method: draft.method,
         reference: draft.reference,
+        ...(plan ? { modules: true, paid: draft.paid } : {}),
       }),
     ),
   );
@@ -93,28 +100,64 @@ export function Register({
             const price = [...(offers?.data ?? []), ...bundles].find(
               (p) => p.id === e.target.value,
             )?.price;
-            change({ product: e.target.value, ...(price ? { amount: price } : {}) });
+            change({ product: e.target.value, paid: 1, ...(price ? { amount: price } : {}) });
           }}
         />
-        <Field
-          label={t.amount}
-          inputMode="decimal"
-          value={draft.amount}
-          maxLength={8}
-          error={form.fields.amount}
-          onChange={(e) => change({ amount: e.target.value })}
-        />
-        <Select
-          label={t.parts}
-          options={Object.fromEntries(
-            Array.from({ length: 12 }, (_, i) => [i + 1, t.partsOption(i + 1)]),
-          )}
-          value={draft.parts}
-          error={form.fields.parts}
-          onChange={(e) => change({ parts: Number(e.target.value) })}
-        />
-        {draft.parts > 1 && Number(draft.amount) > 0 && (
-          <p>{t.firstPart(money(eachPart(draft.amount, draft.parts)[0]))}</p>
+        {offered && (
+          <Select
+            label={moduleTexts.register.how}
+            options={moduleTexts.register.hows}
+            value={draft.whole ? 'whole' : 'modules'}
+            onChange={(e) => change({ whole: e.target.value === 'whole' })}
+          />
+        )}
+        {plan ? (
+          <>
+            <PlanTable parts={plan.calendar} total={plan.total} />
+            <Select
+              label={moduleTexts.register.paid}
+              options={Object.fromEntries(
+                plan.calendar.map((_, i) => [
+                  i + 1,
+                  moduleTexts.register.paidOption(
+                    i + 1,
+                    money(
+                      plan.calendar
+                        .slice(0, i + 1)
+                        .reduce((sum, p) => sum + Number(p.amount), 0)
+                        .toFixed(2),
+                    ),
+                  ),
+                ]),
+              )}
+              value={draft.paid}
+              error={form.fields.paid}
+              onChange={(e) => change({ paid: Number(e.target.value) })}
+            />
+          </>
+        ) : (
+          <>
+            <Field
+              label={t.amount}
+              inputMode="decimal"
+              value={draft.amount}
+              maxLength={8}
+              error={form.fields.amount}
+              onChange={(e) => change({ amount: e.target.value })}
+            />
+            <Select
+              label={t.parts}
+              options={Object.fromEntries(
+                Array.from({ length: 12 }, (_, i) => [i + 1, t.partsOption(i + 1)]),
+              )}
+              value={draft.parts}
+              error={form.fields.parts}
+              onChange={(e) => change({ parts: Number(e.target.value) })}
+            />
+            {draft.parts > 1 && Number(draft.amount) > 0 && (
+              <p>{t.firstPart(money(eachPart(draft.amount, draft.parts)[0]))}</p>
+            )}
+          </>
         )}
         <Select
           label={t.method}

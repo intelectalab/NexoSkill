@@ -28,6 +28,9 @@ const order = (more = {}) => ({
   due_on: null,
   late: false,
   checking: false,
+  kind: 'NORMAL',
+  opens: [],
+  together: null,
   items: [{ course_id: 'c1', title: 'Álgebra', price: '1250.50' }],
   ...more,
 });
@@ -494,6 +497,7 @@ const worker = (id: string, first_name: string, percent: number | null) => ({
   code: null,
   last_seen: null,
   percent,
+  left_on: null,
 });
 const deal = (more = {}) => ({
   id: 'd1',
@@ -509,6 +513,7 @@ const deal = (more = {}) => ({
   at: '2026-11-01 15:00:00+00',
   paid_at: null,
   workers: [worker('w1', 'Nora', 100), worker('w2', 'Ciro', 40)],
+  charges: null,
   ...more,
 });
 const company = (deals: unknown[] = [deal()]) => ({

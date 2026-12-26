@@ -251,7 +251,11 @@ export type Lock =
   /** Hay una cuota vencida. */
   | { reason: 'PAYMENT' }
   /** Solo lo está probando: se abre al comprarlo. */
-  | { reason: 'TRIAL' };
+  | { reason: 'TRIAL' }
+  /** Se vende por módulos y falta su pago. `at` es el día en que vence; null, falta completar los pagos. */
+  | { reason: 'MODULE'; at: string | null; company: boolean }
+  /** Primero se aprueba el módulo anterior. */
+  | { reason: 'PREVIOUS'; item: string };
 
 export interface LearnItem {
   id: string;
@@ -290,7 +294,18 @@ export interface LearnCourse extends WorldLook {
   /** El último día en que se ve. */
   last_day?: string | null;
   shut?: Lock | null;
-  sections: { id: string; title: string; items: LearnItem[] }[];
+  /** Se vende por módulos: cada sección dice cómo está. */
+  by_modules?: boolean;
+  sections: {
+    id: string;
+    title: string;
+    items: LearnItem[];
+    module?:
+      | { reason: 'DONE' }
+      | { reason: 'OPEN' }
+      | Extract<Lock, { reason: 'MODULE' | 'PREVIOUS' }>
+      | null;
+  }[];
 }
 
 /** Un curso del alumno, en su lista. */
@@ -426,7 +441,10 @@ export const courses = {
     ),
   participants: (id: string, signal?: AbortSignal) =>
     request<
-      Data<{ students: (Person & { progress: number })[]; groups: { id: string; name: string }[] }>
+      Data<{
+        students: (Person & { progress: number; up_to_date?: boolean | null })[];
+        groups: { id: string; name: string }[];
+      }>
     >('GET', `/courses/${id}/participants`, signal ? { signal } : {}).then(data),
   enroll: (id: string, body: { student_ids: string[] } | { list: string }) =>
     request<Data<AddResult>>('POST', `/courses/${id}/participants`, { body }).then(data),

@@ -19,7 +19,7 @@ final class Takings
         $today = now($trend->zone)->toDateString();
 
         $paid = DB::select("select paid_at as at, total as value, method from sales_orders where status = 'PAID' and paid_at >= ?
-            union all select paid_at, total, method from sales_company_deals where status = 'PAID' and paid_at >= ?", [$since, $since]);
+            union all select paid_at, total, method from sales_company_dues where status = 'PAID' and paid_at >= ?", [$since, $since]);
 
         $methods = [];
         foreach ($paid as $row) {
@@ -35,7 +35,7 @@ final class Takings
                 where o.status = 'PAID' and o.paid_at >= :start group by 1, 2
             ) x group by title order by total desc, title limit 6", ['start' => $start->toIso8601String()]);
         $late = DB::selectOne("select count(*) as total, coalesce(sum(total), 0) as amount from (
-                select total from sales_orders where status = 'PENDING' and due_on < ? union all select total from sales_company_deals where status = 'OPEN' and due_on < ?
+                select total from sales_orders where status = 'PENDING' and due_on < ? union all select total from sales_company_dues where status = 'PENDING' and due_on < ?
             ) x", [$today, $today]);
         $subscribers = DB::selectOne("select count(*) filter (where renews_on >= :today) as paying, coalesce(sum(price) filter (where not cancelling), 0) as monthly, count(*) filter (where renews_on < :today2) as late from sales_subscriptions where status = 'ACTIVE'", ['today' => $today, 'today2' => $today]);
 

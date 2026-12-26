@@ -17,6 +17,7 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { MyPlan } from './MyPlan';
 import { type Method, type Mine, money, type MyOrder, nameOf, type Order, shop } from './api';
+import { texts as moduleTexts } from './moduleTexts';
 import { methods, payPath, remote, texts } from './texts';
 
 const t = texts.mine;
@@ -92,6 +93,9 @@ function Purchase({
     orders.find((o) => o.status === 'REVIEW' || o.status === 'PENDING') ??
     orders.at(-1) ??
     orders[0];
+  // Por módulos se puede adelantar: las que siguen sin pagar, en su orden
+  const next = order.kind === 'NORMAL' ? [order] : orders.filter((o) => o.status === 'PENDING');
+  const [count, setCount] = useState(1);
   const inside = orders.some((o) => o.status === 'PAID');
   const [first] = order.items;
   const { status, reason } = order;
@@ -110,10 +114,14 @@ function Purchase({
           </p>
           {order.parts > 1 && order.due_on && (
             <p>
-              {texts.part(order.part, order.parts)}
+              {moduleTexts.orderPart(order)}
               {status === 'PENDING' && `, ${texts.due(plainDay(order.due_on), order.late)}`}
             </p>
           )}
+          {order.opens.length > 0 && status !== 'PAID' && (
+            <p className="text-muted break-words">{moduleTexts.opens(order.opens)}</p>
+          )}
+          {order.together && <p>{moduleTexts.pay.together(order.together.parts)}</p>}
           {order.subscription_id && (
             <p>
               {texts.monthOfPlan}
@@ -125,7 +133,7 @@ function Purchase({
           {orders[0].coupon && <p>{texts.discount(orders[0].coupon, money(orders[0].discount))}</p>}
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
-          <span className="text-xl font-bold">{money(order.total)}</span>
+          <span className="text-xl font-bold">{money(order.together?.total ?? order.total)}</span>
           <Tag warn={status === 'PENDING'}>
             {order.checking ? t.checking : order.late ? texts.expired : t.status[status]}
           </Tag>
@@ -137,14 +145,26 @@ function Purchase({
           {reason && <Notice>{t.rejected(reason)}</Notice>}
           {order.online && (
             <div className="grid justify-items-start gap-2">
+              {next.length > 1 && (
+                <HowMany
+                  label={moduleTexts.pay.count}
+                  orders={next}
+                  value={count}
+                  onChange={setCount}
+                />
+              )}
               {/* Sin Link: la página de pago se carga entera */}
               <a
-                href={hrefOf(payPath(order.id))}
+                href={hrefOf(payPath(order.id, Math.min(count, next.length)))}
                 className="rounded-button bg-brand text-on-brand inline-flex min-h-12 items-center px-6 font-semibold no-underline hover:brightness-110"
               >
                 {t.payOnline}
               </a>
-              {!order.subscription_id && <p className="text-muted">{say(t.payOnlineHint)}</p>}
+              {!order.subscription_id && (
+                <p className="text-muted">
+                  {inside ? moduleTexts.pay.opened : say(t.payOnlineHint)}
+                </p>
+              )}
             </div>
           )}
           <div className="bg-soft grid gap-1 rounded-xl p-4">
@@ -175,16 +195,21 @@ function Purchase({
         </>
       )}
       {orders.length > 1 && (
-        <details>
+        <details open={order.kind !== 'NORMAL'}>
           <summary className="min-h-11 cursor-pointer content-center font-semibold">
             {t.installments}
           </summary>
           <ul className="grid gap-2 pb-2">
             {orders.map((o) => (
               <li key={o.id} className="flex flex-wrap justify-between gap-x-4">
-                <span>
-                  {texts.part(o.part, o.parts)}
+                <span className="min-w-0 break-words">
+                  {moduleTexts.orderPart(o)}
                   {o.due_on && `, ${plainDay(o.due_on)}`}
+                  {o.opens.length > 0 && (
+                    <span className="text-muted block text-[15px]">
+                      {moduleTexts.opens(o.opens)}
+                    </span>
+                  )}
                 </span>
                 <span>
                   {money(o.total)} · {o.late ? texts.expired : t.status[o.status]}
@@ -206,7 +231,16 @@ function Purchase({
         <p className="break-words">{texts.reason(reason)}</p>
       )}
       {open === 'report' && (
-        <Report order={order} onSent={onChange} onClose={() => setOpen(null)} />
+        <Report
+          order={order}
+          next={
+            order.kind === 'NORMAL'
+              ? [order]
+              : orders.filter((o) => o.part >= order.part && o.status !== 'PAID')
+          }
+          onSent={onChange}
+          onClose={() => setOpen(null)}
+        />
       )}
       {open === 'cancel' && (
         <Confirm
@@ -222,19 +256,62 @@ function Purchase({
   );
 }
 
+/** Cuántas cuotas seguidas se pagan en una sola operación, y cuánto suman. */
+function HowMany({
+  label,
+  orders,
+  value,
+  error,
+  onChange,
+}: {
+  label: string;
+  orders: Order[];
+  value: number;
+  error?: string | undefined;
+  onChange: (count: number) => void;
+}) {
+  const [first] = orders;
+  return (
+    first && (
+      <Select
+        label={label}
+        options={Object.fromEntries(
+          orders.map((last, i) => [
+            i + 1,
+            moduleTexts.pay.option(
+              moduleTexts.pay.span(moduleTexts.orderPart(first), moduleTexts.orderPart(last)),
+              money(sumOf(orders.slice(0, i + 1))),
+            ),
+          ]),
+        )}
+        value={Math.min(value, orders.length)}
+        error={error}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+    )
+  );
+}
+
+const sumOf = (orders: Order[]) =>
+  (orders.reduce((sum, o) => sum + Math.round(Number(o.total) * 100), 0) / 100).toFixed(2);
+
 function Report({
   order,
+  next,
   onSent,
   onClose,
 }: {
   order: Order;
+  /** Las que puede haber pagado en esa operación, empezando por esta. */
+  next: Order[];
   onSent: (next: Mine) => void;
   onClose: () => void;
 }) {
   const [method, setMethod] = useState<Method>(order.method ?? 'YAPE');
   const [reference, setReference] = useState(order.reference ?? '');
+  const [count, setCount] = useState(order.together?.parts ?? 1);
   const form = useSubmit(async () => {
-    onSent(await shop.report(order.id, method, reference));
+    onSent(await shop.report(order.id, method, reference, Math.min(count, next.length)));
     onClose();
   });
   const problem = form.message ?? form.fields.order;
@@ -242,6 +319,15 @@ function Report({
     <Dialog title={t.reportTitle} onClose={onClose}>
       <form onSubmit={form.onSubmit} noValidate className="grid gap-4">
         {problem && <Notice>{problem}</Notice>}
+        {next.length > 1 && (
+          <HowMany
+            label={moduleTexts.pay.countReported}
+            orders={next}
+            value={count}
+            error={form.fields.parts}
+            onChange={setCount}
+          />
+        )}
         <Select
           label={t.method}
           options={remote}

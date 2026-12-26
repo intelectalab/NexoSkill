@@ -20,11 +20,11 @@ final readonly class OnlineController
 
     public function __construct(private OnlinePayments $online, private CurrentPerson $person, private ChildClassrooms $classrooms) {}
 
-    public function form(string $order): JsonResponse
+    public function form(Request $request, string $order): JsonResponse
     {
         $this->notAChild();
 
-        return new JsonResponse(['data' => $this->online->form($order)]);
+        return new JsonResponse(['data' => $this->online->form($order, self::parts($request))]);
     }
 
     public function pay(Request $request, string $order): JsonResponse
@@ -32,7 +32,7 @@ final readonly class OnlineController
         $this->notAChild();
         $this->notTooOften();
 
-        return self::result($this->online->pay($order, ...self::source($request, 'live')));
+        return self::result($this->online->pay($order, ...self::source($request, 'live'), parts: self::parts($request)));
     }
 
     public function show(): JsonResponse
@@ -63,6 +63,14 @@ final readonly class OnlineController
         $this->notTooOften();
 
         return self::result($this->online->test(...self::source($request, 'test')));
+    }
+
+    /** Cuántas cuotas seguidas paga de una vez. */
+    private static function parts(Request $request): int
+    {
+        $request->validate(['parts' => ['nullable', 'integer', 'between:1,12']], ['parts.*' => 'Elige cuántas cuotas pagas.']);
+
+        return $request->integer('parts', 1) ?: 1;
     }
 
     /** @return array{sourceId: string, email: string, deviceId: string|null, challenge: array<string, string>} */

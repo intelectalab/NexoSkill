@@ -18,6 +18,8 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Filter, money, nameOf, type SaleOrder, sales } from './api';
 import { Companies } from './Companies';
+import { Dues } from './Dues';
+import { texts as moduleTexts } from './moduleTexts';
 import { Plans } from './Plans';
 import { Prices } from './Prices';
 import { Bundles, Coupons } from './Products';
@@ -25,6 +27,7 @@ import { Register } from './Register';
 import { byHand, methods, texts as t } from './texts';
 
 const parts = {
+  cuotas: Dues,
   precios: Prices,
   paquetes: Bundles,
   planes: Plans,
@@ -45,6 +48,9 @@ export function Sales({ part, title }: { part: string | undefined; title: string
 }
 
 type Action = 'confirm' | 'reject' | 'annul';
+
+/** Lo que se pagó en esa operación: puede cubrir varias cuotas. */
+const totalOf = (order: SaleOrder) => order.together?.total ?? order.total;
 
 function Orders() {
   const say = useSay();
@@ -179,10 +185,14 @@ function Row({ order, onAsk }: { order: SaleOrder; onAsk: (action: Action) => vo
           )}
           {order.parts > 1 && order.due_on && (
             <p>
-              {t.part(order.part, order.parts)}
+              {moduleTexts.orderPart(order)}
               {status === 'PENDING' && `, ${t.due(plainDay(order.due_on), order.late)}`}
             </p>
           )}
+          {order.opens.length > 0 && (
+            <p className="text-muted break-words">{moduleTexts.opens(order.opens)}</p>
+          )}
+          {order.together && <p>{moduleTexts.pay.together(order.together.parts)}</p>}
           {order.subscription_id && (
             <p>
               {t.monthOfPlan}
@@ -202,7 +212,7 @@ function Row({ order, onAsk }: { order: SaleOrder; onAsk: (action: Action) => vo
           {order.checking && <p>{t.checkingHelp}</p>}
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
-          <span className="text-xl font-bold">{money(order.total)}</span>
+          <span className="text-xl font-bold">{money(totalOf(order))}</span>
           <Tag warn={status === 'REVIEW' || order.late || order.checking}>
             {order.checking ? t.checking : order.late ? t.expired : t.status[status]}
           </Tag>
@@ -265,7 +275,7 @@ function Ask({
       reported
         ? t.confirmReported(
             order.who,
-            money(order.total),
+            money(totalOf(order)),
             t.operation(methods[reported], order.reference),
           )
         : (plan ? t.plan : t).confirmAsk(order.who, money(order.total)),

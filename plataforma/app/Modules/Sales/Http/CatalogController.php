@@ -129,9 +129,9 @@ final readonly class CatalogController
 
     public function report(Request $request, string $order): JsonResponse
     {
-        $request->validate(['method' => ['required', Rule::in(self::REMOTE)], 'reference' => ['required', 'string', 'max:40', 'regex:/^[\p{L}\p{N} .\/-]+$/uD']],
-            ['method.*' => 'Elige cómo pagaste.', 'reference.*' => 'Escribe el número de operación que aparece en tu constancia.']);
-        $this->orders->report($order, $request->string('method')->value(), $request->string('reference')->squish()->value());
+        $request->validate(['parts' => ['nullable', 'integer', 'between:1,12'], 'method' => ['required', Rule::in(self::REMOTE)], 'reference' => ['required', 'string', 'max:40', 'regex:/^[\p{L}\p{N} .\/-]+$/uD']],
+            ['parts.*' => 'Elige cuántas cuotas pagaste.', 'method.*' => 'Elige cómo pagaste.', 'reference.*' => 'Escribe el número de operación que aparece en tu constancia.']);
+        $this->orders->report($order, $request->string('method')->value(), $request->string('reference')->squish()->value(), $request->integer('parts', 1) ?: 1);
 
         return $this->purchases();
     }

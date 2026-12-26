@@ -53,8 +53,10 @@ final readonly class Coupons
      */
     public function apply(Product $product, int $parts, string $code): Terms
     {
+        // Por módulos cada pago tiene su monto; pagando todo junto, la institución puede dar un descuento
+        $price = $product->plan !== null && $parts === 1 ? $product->plan->full() : $product->price;
         if ($code === '') {
-            return new Terms($product->price, $parts);
+            return new Terms($price, $parts);
         }
         $today = $this->calendar->today();
         $coupon = DB::table('sales_coupons')->where('code', mb_strtoupper($code))->first();
@@ -69,9 +71,9 @@ final readonly class Coupons
         if ($coupon === null || $problem !== null) {
             throw ValidationException::withMessages(['coupon' => $problem]);
         }
-        $discount = Money::percent($product->price, $coupon->percent_off);
+        $total = $product->plan !== null && $parts > 1 ? $product->plan->less($coupon->percent_off)->total() : $price - Money::percent($price, $coupon->percent_off);
 
-        return new Terms($product->price - $discount, $parts, $discount, $coupon->id, $coupon->code);
+        return new Terms($total, $parts, $price - $total, $coupon->id, $coupon->code, $coupon->percent_off);
     }
 
     /** @return array<string, int> una compra en cuotas cuenta una vez */

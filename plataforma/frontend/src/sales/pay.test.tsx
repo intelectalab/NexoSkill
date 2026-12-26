@@ -27,6 +27,9 @@ const order = {
   due_on: null,
   late: false,
   checking: false,
+  kind: 'NORMAL',
+  opens: [],
+  together: null,
   online: true,
   items: [{ course_id: 'c1', title: 'Álgebra', price: '120.50' }],
 };

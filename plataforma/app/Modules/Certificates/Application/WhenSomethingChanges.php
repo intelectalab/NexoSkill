@@ -8,6 +8,7 @@ use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Courses\Domain\Events\CoursePublished;
 use App\Modules\Courses\Domain\Events\WorkFinished;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
+use App\Modules\Sales\Domain\Events\PaymentsCompleted;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 
@@ -16,7 +17,7 @@ final readonly class WhenSomethingChanges
 {
     public function __construct(private TenantContext $context) {}
 
-    public function handle(WorkFinished|GradeChanged|AnswersGraded|CoursePublished $event): void
+    public function handle(WorkFinished|GradeChanged|AnswersGraded|CoursePublished|PaymentsCompleted $event): void
     {
         $student = $event instanceof CoursePublished ? null : $event->studentId;
         // Casi siempre no hay nada que mirar: se sabe con una consulta, sin encolar

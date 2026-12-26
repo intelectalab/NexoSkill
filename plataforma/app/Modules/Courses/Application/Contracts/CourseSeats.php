@@ -44,4 +44,11 @@ interface CourseSeats
      * @return array<string, array{id: string, title: string, summary: string|null, cover: array<string, mixed>|null, drawing: string|null, world: int|null, sections: list<array{title: string, items: int}>, category: string|null, difficulty: string|null, goals: string|null, mode: string|null, hours: int|null, starts_on: string|null, over: bool}> over: terminó o se archivó
      */
     public function brochure(?array $courseIds = null, bool $covers = false, bool $open = false): array;
+
+    /**
+     * Los módulos de un curso, en su orden y sin los ocultos. content: tiene algo que estudiar.
+     *
+     * @return array{draft: list<array{id: string, title: string, content: bool}>, published: list<array{id: string, title: string, content: bool}>}
+     */
+    public function modules(string $courseId): array;
 }

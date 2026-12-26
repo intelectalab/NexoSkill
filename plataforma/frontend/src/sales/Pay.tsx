@@ -29,7 +29,9 @@ function Out({ to, children }: { to: string; children: ReactNode }) {
 /** Pagar una orden con tarjeta o Yape. */
 export function Pay({ id }: { id: string }) {
   const say = useSay();
-  const [form, error] = useLoad((signal) => shop.payForm(id, signal), id);
+  // Cuántas cuotas seguidas se pagan de una vez
+  const parts = Number(new URLSearchParams(location.search).get('cuotas')) || 1;
+  const [form, error] = useLoad((signal) => shop.payForm(id, parts, signal), id);
   return (
     <section className="grid max-w-2xl gap-6">
       <h1 className="text-4xl font-bold">{t.title}</h1>
@@ -37,7 +39,7 @@ export function Pay({ id }: { id: string }) {
         {(form) => (
           <Checkout
             form={form}
-            send={(source) => shop.pay(id, source)}
+            send={(source) => shop.pay(id, source, parts)}
             paid={
               <>
                 <h2 className="text-2xl font-bold">{t.paid}</h2>

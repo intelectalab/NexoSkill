@@ -17,13 +17,26 @@ import type { StepProps, Values } from './values';
 const t = texts.study;
 type How = keyof typeof t.how;
 
-export function Study({ course, v, set, fields, onSaved }: StepProps) {
+export function Study({
+  course,
+  v,
+  set,
+  fields,
+  onSaved,
+  byPay,
+  onByPay,
+}: StepProps & {
+  /** El curso se vende por módulos; null: aquí no se puede. */
+  byPay: boolean | null;
+  onByPay: () => void;
+}) {
   const say = useSay();
   const [how, setHow] = useState<How>(
     Object.keys(v.openings).length > 0 ? 'date' : v.sequential ? 'order' : 'start',
   );
   const tabs = { practice: useFeature('practice'), mocks: useFeature('mocks') };
   const { MOCKS, ...lessons } = t.modes;
+  const { start, pay, ...ways } = t.how;
   const only = v.mode === 'MOCKS';
   return (
     <>
@@ -70,15 +83,17 @@ export function Study({ course, v, set, fields, onSaved }: StepProps) {
         <>
           <Select
             label={t.opens}
-            options={t.how}
-            value={how}
+            options={{ ...(byPay ? {} : { start }), ...ways, ...(byPay === null ? {} : { pay }) }}
+            value={byPay && how === 'start' ? 'pay' : how}
             onChange={(e) => {
               const next = e.target.value as How;
-              setHow(next);
+              setHow(next === 'pay' ? 'start' : next);
               set({ sequential: next === 'order', openings: {} });
+              if (next === 'pay' && !byPay) onByPay();
             }}
             error={fields.sequential}
           />
+          {byPay && <p className="text-muted -mt-2">{t.payHint}</p>}
           {how === 'date' && (
             <div className="grid gap-4">
               <p className="text-muted -mt-2">{t.opensHint}</p>

@@ -299,12 +299,39 @@ function LearnerContent({ course }: { course: LearnCourse }) {
         {!course.on_trial && <MyAttendance courseId={id} />}
         {course.sections.map((section) => {
           const { done, total } = countOf(section);
+          const { module = null, items } = section;
+          // Pagado, pero el curso aún no empieza: lo dice cada elemento, no «Abierto»
+          const shut =
+            items.some((i) => i.type !== 'LABEL') &&
+            items.every((i) => i.type === 'LABEL' || i.lock);
+          const at = module?.reason === 'OPEN' && shut ? null : module;
+          const waits = at?.reason === 'MODULE' || at?.reason === 'PREVIOUS';
           return (
             <SectionBox
               key={section.id}
               title={section.title}
               count={total > 0 ? t.counted(done, total) : null}
+              state={
+                at && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[15px] font-semibold ${at.reason === 'DONE' ? 'bg-ok-soft text-ok' : waits ? 'bg-warn-soft text-warn' : 'bg-chip text-brand-ink'}`}
+                  >
+                    {at.reason === 'DONE' || at.reason === 'OPEN'
+                      ? t.module[at.reason]
+                      : t.locked(at)}
+                  </span>
+                )
+              }
             >
+              {at?.reason === 'MODULE' && !at.company && (
+                <Link
+                  to="/catalogo/compras"
+                  aria-label={`${t.payModule}: ${section.title}`}
+                  className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
+                >
+                  {t.payModule}
+                </Link>
+              )}
               <ul className="divide-line divide-y">
                 {section.items.map((item) =>
                   item.type === 'LABEL' ? (
@@ -329,7 +356,8 @@ function LearnerContent({ course }: { course: LearnCourse }) {
                         locked={item.lock !== null}
                         isNew={item.new ?? false}
                         notes={
-                          item.lock ? (
+                          // Lo que cierra el módulo entero ya está dicho arriba, una sola vez
+                          item.lock && !waits ? (
                             t.locked(item.lock)
                           ) : (
                             <>

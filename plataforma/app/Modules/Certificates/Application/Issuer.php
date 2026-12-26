@@ -8,6 +8,7 @@ use App\Modules\Assessment\Application\Contracts\CourseResults;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
+use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -17,14 +18,14 @@ use stdClass;
  * Cuándo un curso está terminado, y su certificado. El alumno que pregunta qué le falta y el servidor que
  * lo entrega usan el mismo cálculo.
  *
- * @phpstan-type Missing array{kind: 'EMPTY'|'ITEMS'|'GRADE'|'REVIEW', done?: int, total?: int, grade?: string|null, needed?: string|null}
+ * @phpstan-type Missing array{kind: 'EMPTY'|'ITEMS'|'GRADE'|'REVIEW'|'PAYMENT', done?: int, total?: int, grade?: string|null, needed?: string|null}
  */
 final readonly class Issuer
 {
     /** Sin letras que se confunden al dictarlas: I, L, O ni 0, 1. */
     private const string LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-    public function __construct(private TenantContext $context, private CourseStanding $standing, private CourseResults $results, private CourseDirectory $courses, private StudentDirectory $people, private Templates $templates) {}
+    public function __construct(private TenantContext $context, private CourseStanding $standing, private CourseResults $results, private CourseDirectory $courses, private StudentDirectory $people, private Templates $templates, private PaidModules $modules) {}
 
     /** Da el certificado a quien ya cumple y nunca tuvo uno. A quien se lo anularon, solo su docente puede darle otro. */
     public function issue(string $courseId, ?string $studentId = null): int
@@ -64,6 +65,7 @@ final readonly class Issuer
         $passMark = $this->results->passMark($courseId);
         $finals = $passMark === null ? [] : $this->results->finals($courseId, array_column($students, 'student_id'), closing: true);
 
+        $owing = array_flip($this->modules->owing($courseId));
         $missing = [];
         foreach ($students as $s) {
             $final = $finals[$s['student_id']] ?? null;
@@ -78,6 +80,8 @@ final readonly class Issuer
             } elseif ($settings->needs_pass && $passMark !== null && ! ($final['passes'] ?? false)) {
                 $list[] = ['kind' => 'GRADE', 'grade' => $final['shown'] ?? null, 'needed' => $passMark];
             }
+            // Se lo dijeron antes de comprar: se entrega al completar los pagos
+            isset($owing[$s['student_id']]) && $list[] = ['kind' => 'PAYMENT'];
             $missing[$s['student_id']] = ['list' => $list, 'grade' => $final['shown'] ?? null];
         }
 
