@@ -1,0 +1,65 @@
+export const texts = {
+  title: 'Conexión con Moodle',
+  about:
+    'Para Moodle 5.2 en adelante. El alumno entra desde su curso de siempre y la nota vuelve sola.',
+  whole: {
+    title: 'Examen completo en esta plataforma',
+    about: 'Sin instalar nada en Moodle. Es la recomendada para exámenes.',
+    steps: [
+      'Copia este enlace de registro',
+      'En Moodle, abre Administración del sitio → Extensiones → Herramienta externa → Gestionar herramientas',
+      'Pega el enlace en «URL de la herramienta» y pulsa «Agregar LTI Advantage»',
+      'Revisa los permisos y pulsa «Activar»',
+      'En el curso, el docente agrega la actividad «NexoSkill» y pulsa «Seleccionar contenido»',
+    ],
+    needsAdmin: 'Necesita el permiso de administrador.',
+    permissions: 'Solo poner notas. Ni el nombre ni el correo de tus alumnos salen de Moodle.',
+    make: 'Crear el enlace',
+    another: 'Crear otro enlace',
+    once: (hours: number) =>
+      `Sirve una sola vez y vence en ${String(hours)} horas. Al crear otro, este deja de servir.`,
+  },
+  names:
+    'Aquí cada alumno se ve como «Participante M-4F2A1C», porque su nombre se queda en Moodle. Su nota le llega a la persona correcta.',
+  connected: 'Moodle conectados',
+  none: 'Todavía no hay ninguno.',
+  open: 'Conectado',
+  closed: 'Conexión cortada',
+  activities: (n: number) => (n === 1 ? '1 actividad' : `${String(n)} actividades`),
+  lastUse: (when: string) => `Último ingreso: ${when}`,
+  neverUsed: 'Nadie entró todavía',
+  rename: 'Cambiar el nombre',
+  name: 'Nombre',
+  nameHint: 'Para reconocerlo aquí. En Moodle no cambia.',
+  save: 'Guardar',
+  close: 'Cerrar',
+  scores: 'Notas enviadas',
+  pause: 'Cortar',
+  resume: 'Volver a conectar',
+  pauseTitle: (name: string) => `¿Cortar la conexión con ${name}?`,
+  pauseDetail:
+    'Quienes están dentro salen ahora y nadie puede entrar desde ese Moodle. Lo que hicieron y sus notas se conservan, y puedes volver a conectarlo.',
+  sent: {
+    none: 'Aún no hay. Aparecen cuando un alumno termina algo que tiene nota.',
+    outOf: (grade: number) => `${String(grade)} de 20`,
+    review: 'Por revisar',
+    waiting: 'Se enviará sola',
+    stopped: 'No se pudo enviar',
+    again: 'Volver a enviar',
+    asked: 'Se están enviando otra vez.',
+    unknown: 'Actividad retirada',
+  },
+  choose: {
+    title: 'Elige una actividad para Moodle',
+    about: (moodle: string) =>
+      `Se agrega a tu curso de ${moodle}. Aparecen las evaluaciones, tareas y paquetes con nota de tus cursos publicados.`,
+    none: 'Todavía no tienes una actividad con nota en un curso publicado. Créala, publica el curso y vuelve a intentarlo desde Moodle.',
+    kinds: { QUIZ: 'Evaluación', TASK: 'Tarea', SCORM: 'Paquete SCORM', EXTERNAL: 'Herramienta' },
+    use: 'Usar esta',
+    done: 'Listo. Ya puedes volver a Moodle',
+    doneAbout:
+      'La ventana de Moodle ya la tiene. Ahí solo falta guardar. Puedes cerrar esta pestaña.',
+    toCourses: 'Ir a mis cursos',
+  },
+  account: 'Entraste desde Moodle. Para volver, abre la actividad en tu curso.',
+};

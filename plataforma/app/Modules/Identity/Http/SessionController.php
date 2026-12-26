@@ -465,6 +465,7 @@ final readonly class SessionController
             'drawing' => $drawing, 'entrance' => $entrance,
             'role' => $person->role->value, 'min_password' => $person->role->minPasswordLength(),
             'guest' => SignedInPerson::asGuest($request->session()),
+            'moodle' => SignedInPerson::fromMoodle($request->session()),
             'role_name' => $person->roleName, 'permissions' => $person->permissions,
         ];
     }

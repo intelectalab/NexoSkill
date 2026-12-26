@@ -9,6 +9,7 @@ use App\Modules\Identity\Infrastructure\ClassroomDoors;
 use App\Modules\Identity\Infrastructure\GuestBook;
 use App\Modules\Identity\Infrastructure\PersonFinder;
 use App\Modules\Identity\Infrastructure\SupportVisits;
+use App\Modules\Lti\Application\Contracts\MoodleDoor;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
@@ -18,20 +19,21 @@ final readonly class SignedInPerson
 {
     public const string KEY = 'person';
 
-    public function __construct(private PersonFinder $people, private ClassroomDoors $doors, private GuestBook $guests, private SupportVisits $visits, private TenantContext $context) {}
+    public function __construct(private PersonFinder $people, private ClassroomDoors $doors, private GuestBook $guests, private SupportVisits $visits, private TenantContext $context, private MoodleDoor $moodle) {}
 
     /**
      * @param  string|null  $door  la puerta por la que entró un niño, si tocó su dibujo
      * @param  Person|null  $guardian  quien le abrió su espacio en casa
      * @param  string|null  $guestOf  el enlace por el que entró un invitado, con su apodo
+     * @param  string|null  $moodle  el Moodle desde el que llegó un alumno, sin nombre ni contraseña
      * @param  string|null  $visit  la visita de soporte: alguien de NexoSkill mira con los permisos de esta persona
      */
-    public function open(Session $session, Person $person, ?string $door = null, ?Person $guardian = null, ?string $guestOf = null, ?string $visit = null): void
+    public function open(Session $session, Person $person, ?string $door = null, ?Person $guardian = null, ?string $guestOf = null, ?string $visit = null, ?string $moodle = null): void
     {
         $session->invalidate();
         $session->regenerateToken();
         $session->put(self::KEY, ['tenant' => $this->context->tenantId(), 'id' => $person->id, 'stamp' => $person->sessionStamp, 'door' => $door,
-            'guardian' => $guardian?->id, 'guardian_stamp' => $guardian?->sessionStamp, 'guest' => $guestOf, 'visit' => $visit]);
+            'guardian' => $guardian?->id, 'guardian_stamp' => $guardian?->sessionStamp, 'guest' => $guestOf, 'visit' => $visit, 'moodle' => $moodle]);
     }
 
     /** Se comprueba en cada petición: suspender, retirar la autorización o cambiar la contraseña surten efecto de inmediato. */
@@ -51,6 +53,8 @@ final readonly class SignedInPerson
             isset($saved['guardian']) => $person?->canEnterByDrawing() && $this->stillGuardian($saved),
             // Al cerrarse el enlace, sale
             isset($saved['guest']) => $person?->canUseAccount() && $this->guests->isOpen($saved['guest']),
+            // Al cortarse la conexión con ese Moodle, sale
+            isset($saved['moodle']) => $person?->canUseAccount() && $this->moodle->isOpen($saved['moodle']),
             // La cortaron o se cumplieron los 60 minutos: sale
             isset($saved['visit']) => $person?->canUseAccount() && $this->visits->until($saved['visit']) !== null,
             default => $person?->canUseAccount(),
@@ -77,6 +81,12 @@ final readonly class SignedInPerson
     public static function asGuest(Session $session): bool
     {
         return isset(self::saved($session)['guest']);
+    }
+
+    /** Llegó desde un curso de Moodle. */
+    public static function fromMoodle(Session $session): bool
+    {
+        return isset(self::saved($session)['moodle']);
     }
 
     /** La visita de soporte por la que se está mirando el aula. */
@@ -106,10 +116,10 @@ final readonly class SignedInPerson
             && $this->context->elevate(fn (): bool => DB::table('guardian_links')->where('guardian_user_id', $guardian->id)->where('student_user_id', $saved['id'])->whereNotNull('verified_at')->exists());
     }
 
-    /** @return array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null, guest?: string|null, visit?: string|null}|null */
+    /** @return array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null, guest?: string|null, visit?: string|null, moodle?: string|null}|null */
     private static function saved(Session $session): ?array
     {
-        /** @var array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null, guest?: string|null, visit?: string|null}|null */
+        /** @var array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null, guest?: string|null, visit?: string|null, moodle?: string|null}|null */
         return $session->get(self::KEY);
     }
 }

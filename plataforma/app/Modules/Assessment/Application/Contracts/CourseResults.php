@@ -14,6 +14,20 @@ interface CourseResults
      */
     public function finals(string $courseId, array $studentIds, bool $closing = false): array;
 
+    /**
+     * Lo que lleva nota en la versión publicada, en su orden.
+     *
+     * @return list<array{id: string, type: string, title: string}>
+     */
+    public function graded(string $courseId): array;
+
+    /**
+     * La nota de un alumno en cada cosa que se califica, de 0 a 100.
+     *
+     * @return array<string, array{percent: float|null, state: string}> state: REVIEW espera al docente
+     */
+    public function marks(string $courseId, string $studentId): array;
+
     /** Con qué nota se aprueba, como se muestra. Null si el curso no tiene nada calificado. */
     public function passMark(string $courseId): ?string;
 

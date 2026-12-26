@@ -63,6 +63,8 @@ export interface Me {
   child?: boolean;
   /** Entró con un apodo, por el enlace de su docente. */
   guest?: boolean;
+  /** Llegó desde su curso de Moodle: aquí no tiene contraseña ni nombre. */
+  moodle?: boolean;
   /** Es de NexoSkill y mira el aula para ayudar, hasta esa hora. */
   visit?: { until: string | null } | null;
   /** El dibujo con el que entró, si no usó contraseña. */

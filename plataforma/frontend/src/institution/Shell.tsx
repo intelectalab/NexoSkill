@@ -237,7 +237,7 @@ export function Shell({
   const items = menuOf(me, institution.template);
   const path = usePath();
   // Quien entró con un apodo o mira para ayudar no busca, no crea ni recibe avisos
-  const guest = me.guest === true || Boolean(me.visit);
+  const guest = me.guest === true || me.moodle === true || Boolean(me.visit);
   const staff = !me.visit && (me.role === 'TEACHER' || me.role === 'COORDINATOR');
   const waiting = useWaiting(me, items);
 

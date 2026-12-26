@@ -72,6 +72,10 @@ final class AuditSentences
         'institution.grade_scale_changed' => ['grades', 'cambió la escala de notas'],
         'institution.substitute_rule_changed' => ['grades', 'cambió la regla del sustitutorio'],
 
+        'moodle.connected' => ['institution', 'conectó un Moodle: {name}'],
+        'moodle.paused' => ['institution', 'cortó la conexión con el Moodle {name}'],
+        'moodle.resumed' => ['institution', 'volvió a abrir la conexión con el Moodle {name}'],
+        'moodle.activity' => ['courses', 'puso «{name}» en un curso de Moodle'],
         'question.published' => ['questions', 'publicó una pregunta'],
         'question.archived' => ['questions', 'archivó una pregunta'],
         'image.withdrawn' => ['questions', 'retiró por un reclamo la imagen «{name}»'],

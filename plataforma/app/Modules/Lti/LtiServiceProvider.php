@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Lti;
+
+use App\Modules\Assessment\Domain\Events\GradeChanged;
+use App\Modules\Courses\Domain\Events\WorkFinished;
+use App\Modules\Lti\Application\Arrivals;
+use App\Modules\Lti\Application\Contracts\MoodleDoor;
+use App\Modules\Lti\Application\RetryScores;
+use App\Modules\Lti\Application\WhenGradesChange;
+use App\Modules\Lti\Http\LaunchController;
+use App\Modules\Lti\Http\MoodleController;
+use App\Modules\Questions\Domain\Events\AnswersGraded;
+use App\Shared\Tenancy\ResolveInstitution;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ServiceProvider;
+
+/** Conexión con otras plataformas por LTI 1.3. */
+final class LtiServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(MoodleDoor::class, Arrivals::class);
+    }
+
+    public function boot(): void
+    {
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RetryScores)->everyMinute()->withoutOverlapping(5));
+        foreach ([WorkFinished::class, GradeChanged::class, AnswersGraded::class] as $event) {
+            Event::listen($event, WhenGradesChange::class);
+        }
+        // Un salón entero sale a internet por la misma dirección
+        RateLimiter::for('lti', fn (Request $request): Limit => Limit::perMinute(1200)->by("lti|{$request->ip()}"));
+
+        // Sin sesión: Moodle las llama desde otro sitio, y abrir aquí una sesión nueva cerraría la que la persona ya tiene
+        Route::prefix('api/v1/lti')->middleware(['throttle:lti', ResolveInstitution::class])->group(function (): void {
+            Route::get('keys', [LaunchController::class, 'keys']);
+            Route::get('register', [LaunchController::class, 'register'])->middleware('throttle:20,1');
+            Route::match(['GET', 'POST'], 'login', [LaunchController::class, 'login']);
+            Route::post('launch', [LaunchController::class, 'launch']);
+            Route::get('choice/{wait}', [LaunchController::class, 'answer'])->where('wait', '[A-Za-z0-9]{48}');
+        });
+
+        Route::prefix('api/v1')->middleware('institution')->group(function (): void {
+            Route::middleware(['person:COORDINATOR', 'may:institution.manage'])->prefix('moodle')->whereUuid('platform')->group(function (): void {
+                Route::get('/', [MoodleController::class, 'index']);
+                Route::post('link', [MoodleController::class, 'invite'])->middleware(['plan:MOODLE', 'throttle:20,1']);
+                Route::put('{platform}', [MoodleController::class, 'update']);
+                Route::get('{platform}/scores', [MoodleController::class, 'scores']);
+                Route::post('{platform}/scores', [MoodleController::class, 'again'])->middleware('throttle:10,1');
+            });
+            Route::middleware(['person:TEACHER,COORDINATOR', 'may:courses.edit', 'plan:MOODLE', 'throttle:60,1'])->group(function (): void {
+                Route::post('moodle-choice/look', [MoodleController::class, 'options']);
+                Route::post('moodle-choice', [MoodleController::class, 'choose']);
+            });
+        });
+    }
+}

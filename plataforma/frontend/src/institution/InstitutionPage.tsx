@@ -6,6 +6,8 @@ import { type Faces, kids } from '../kids/api';
 import { FacesPage, GardenDoor } from '../kids/FacesPage';
 import { KidsHome } from '../kids/KidsHome';
 import { texts as kidsTexts } from '../kids/texts';
+import { moodle } from '../moodle/api';
+import { ChooseForMoodle } from '../moodle/ChooseForMoodle';
 import { landingUrl } from '../place';
 import { currentPath, hrefOf, navigate, usePath } from '../router';
 import { fileToInstitution } from '../support/api';
@@ -109,6 +111,19 @@ async function withVisit(link: string): Promise<View> {
   }
 }
 
+/** Un alumno llega desde su curso de Moodle, directo a su actividad. */
+async function withMoodle(code: string): Promise<View> {
+  history.replaceState(null, '', hrefOf('/'));
+  try {
+    const { path } = await moodle.enter(code);
+    const me = await api.me();
+    if (me) history.replaceState(null, '', hrefOf(path));
+    return me ? { kind: 'home', me } : { kind: 'sign-in' };
+  } catch (e) {
+    return { kind: 'sign-in', problem: asApiError(e).message };
+  }
+}
+
 /** Un invitado que vuelve en el mismo equipo sigue donde estaba, sin buscar su enlace. */
 const knownGuest = () =>
   guestDoor.back().then(
@@ -136,6 +151,8 @@ export function InstitutionPage() {
   const [entry] = useState(() => secretAt('/entrar'));
   const [visit] = useState(() => secretAt('/ver-aula'));
   const [shown] = useState(() => secretAt('/presentacion'));
+  const [fromMoodle] = useState(() => secretAt('/moodle'));
+  const [picking, setPicking] = useState(() => secretAt('/elegir-para-moodle'));
   const answered = useRef<Promise<View> | null>(null);
   const code = codeIn(path);
 
@@ -148,16 +165,25 @@ export function InstitutionPage() {
         api.institution(controller.signal),
         link === null && currentPath() !== '/aula' ? api.me() : null,
       ]);
-      const known = institution.personal && !found && !entry && !visit && !invited && link === null;
-      const me = entry || visit ? null : known ? await knownGuest() : found;
+      const known =
+        institution.personal &&
+        !found &&
+        !entry &&
+        !visit &&
+        !fromMoodle &&
+        !invited &&
+        link === null;
+      const me = entry || visit || fromMoodle ? null : known ? await knownGuest() : found;
       // Una sola vez aunque la pantalla se monte dos: el código ya no serviría
       const entered = entry
         ? await (answered.current ??= withEntry(entry, institution.personal === true))
         : visit
           ? await (answered.current ??= withVisit(visit))
-          : google && !me
-            ? await (answered.current ??= withGoogle(google))
-            : null;
+          : fromMoodle
+            ? await (answered.current ??= withMoodle(fromMoodle))
+            : google && !me
+              ? await (answered.current ??= withGoogle(google))
+              : null;
       const room =
         link === null && !me && !entered && !institution.personal ? await classroom() : null;
       if (controller.signal.aborted) return;
@@ -182,7 +208,7 @@ export function InstitutionPage() {
       setState(problems[asApiError(error).code ?? ''] ?? { kind: 'error' });
     });
     return () => controller.abort();
-  }, [attempt, google, entry, visit]);
+  }, [attempt, google, entry, visit, fromMoodle]);
 
   const look = state.kind === 'ready' ? state.institution : null;
   // La pantalla de los niños se ve así aunque la institución tenga también colegio
@@ -314,6 +340,16 @@ export function InstitutionPage() {
 
   switch (view.kind) {
     case 'home':
+      if (picking && view.me.role !== 'STUDENT')
+        return (
+          <ChooseForMoodle
+            code={picking}
+            onLeave={() => {
+              navigate('/cursos', { replace: true });
+              setPicking(null);
+            }}
+          />
+        );
       if (setup)
         return (
           <Setup

@@ -34,7 +34,7 @@ final class PlanKeys
     ];
 
     /** Todavía no funcionan: la página de precios no las ofrece. */
-    public const array NOT_YET = ['AI_CREDITS', 'EXAM_AT_ONCE', 'OWN_DOMAIN', 'MOODLE'];
+    public const array NOT_YET = ['AI_CREDITS', 'EXAM_AT_ONCE', 'OWN_DOMAIN'];
 
     /** @return list<string> */
     public static function all(): array

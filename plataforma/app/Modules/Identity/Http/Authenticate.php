@@ -50,6 +50,11 @@ final readonly class Authenticate
             return new JsonResponse(['code' => 'FORBIDDEN', 'message' => 'Esto no está disponible para quien entra como invitado.'], 403);
         }
 
+        // Quien llegó desde Moodle estudia y entrega. Su cuenta, sus compras y sus certificados no son de aquí
+        if (SignedInPerson::fromMoodle($request->session()) && self::ofAnAccount($request)) {
+            return new JsonResponse(['code' => 'FORBIDDEN', 'message' => 'Esto no está disponible para quien entra desde Moodle.'], 403);
+        }
+
         $this->context->setActor($person->id, $person->role->value);
         $request->attributes->set(Person::class, $person);
 
@@ -103,9 +108,15 @@ final readonly class Authenticate
         return $response;
     }
 
+    /** Lo que pide tener una cuenta propia. */
+    private static function ofAnAccount(Request $request): bool
+    {
+        return $request->is('api/v1/learn/courses/join', 'api/v1/learn/certificates', 'api/v1/catalog', 'api/v1/catalog/*', 'api/v1/purchases', 'api/v1/purchases/*', 'api/v1/plan/*', 'api/v1/training/*', 'api/v1/support', 'api/v1/support/*', 'api/v1/calendar/link', 'api/v1/me/*');
+    }
+
     private static function forGuests(Request $request): bool
     {
-        if ($request->is('api/v1/learn/courses/join', 'api/v1/learn/certificates', 'api/v1/catalog', 'api/v1/catalog/*', 'api/v1/purchases', 'api/v1/purchases/*', 'api/v1/plan/*', 'api/v1/training/*', 'api/v1/support', 'api/v1/support/*', 'api/v1/calendar/link', 'api/v1/me/*')) {
+        if (self::ofAnAccount($request)) {
             return false;
         }
 

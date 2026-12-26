@@ -118,14 +118,20 @@ http://127.0.0.1:8081 {
 		-Server
 		-X-Powered-By
 	}
+	# Lo que Moodle abre en un marco o en su propia ventana: cada respuesta dice con frame-ancestors qué Moodle puede
+	@lti path_regexp ^(/[a-z0-9-]+)?/api/v1/lti/(register|login|launch)$
+	header @lti -Cross-Origin-Opener-Policy
 	# Un PDF se mira dentro de la propia página; nada más se puede poner en un marco
 	@verpdf {
 		path_regexp ^(/[a-z0-9-]+)?/api/v1/files/[0-9a-f-]+/download$
 		query view=1
 	}
-	@sinmarco not {
-		path_regexp ^(/[a-z0-9-]+)?/api/v1/files/[0-9a-f-]+/download$
-		query view=1
+	@sinmarco {
+		not {
+			path_regexp ^(/[a-z0-9-]+)?/api/v1/files/[0-9a-f-]+/download$
+			query view=1
+		}
+		not path_regexp ^(/[a-z0-9-]+)?/api/v1/lti/(register|login|launch)$
 	}
 	header @verpdf X-Frame-Options SAMEORIGIN
 	header @sinmarco X-Frame-Options DENY

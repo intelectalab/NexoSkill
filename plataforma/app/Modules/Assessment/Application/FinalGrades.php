@@ -31,6 +31,18 @@ final readonly class FinalGrades implements CourseResults
         return $finals;
     }
 
+    public function graded(string $courseId): array
+    {
+        return array_map(fn (array $i): array => ['id' => $i['id'], 'type' => $i['type'], 'title' => $i['title']], $this->book->rules($courseId)['items'] ?? []);
+    }
+
+    public function marks(string $courseId, string $studentId): array
+    {
+        $rules = $this->book->rules($courseId);
+
+        return $rules === null ? [] : array_map(fn (array $c): array => ['percent' => $c['percent'], 'state' => $c['state']], $this->book->cells($courseId, $rules, [$studentId])[$studentId] ?? []);
+    }
+
     public function passMark(string $courseId): ?string
     {
         $rules = $this->book->rules($courseId);

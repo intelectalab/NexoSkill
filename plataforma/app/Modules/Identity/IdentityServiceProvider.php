@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Identity;
 
 use App\Modules\Identity\Application\AccessMail;
+use App\Modules\Identity\Application\AddOutsideStudent;
 use App\Modules\Identity\Application\Contracts\AccountOpener;
 use App\Modules\Identity\Application\Contracts\AdministratorInviter;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\Contracts\OnBehalfOf;
+use App\Modules\Identity\Application\Contracts\OutsideStudents;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Application\Contracts\StudentIntake;
 use App\Modules\Identity\Application\Families;
@@ -27,6 +29,7 @@ use App\Modules\Identity\Http\GoogleReturnController;
 use App\Modules\Identity\Http\GuestController;
 use App\Modules\Identity\Http\GuestLinkController;
 use App\Modules\Identity\Http\InstitutionSession;
+use App\Modules\Identity\Http\MoodleEntryController;
 use App\Modules\Identity\Http\PeopleController;
 use App\Modules\Identity\Http\PersonalAccount;
 use App\Modules\Identity\Http\RequirePermission;
@@ -58,6 +61,7 @@ final class IdentityServiceProvider extends ServiceProvider
         $this->app->bind(StudentDirectory::class, StudentQueries::class);
         $this->app->bind(StudentIntake::class, ImportStudents::class);
         $this->app->bind(CurrentPerson::class, RequestPerson::class);
+        $this->app->bind(OutsideStudents::class, AddOutsideStudent::class);
         $this->app->bind(OnBehalfOf::class, RunAsPerson::class);
         $this->app->tag(AccessMail::class, OutboxHandler::TAG);
 
@@ -105,6 +109,7 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::post('session/google', [SessionController::class, 'google']);
             Route::post('session/google/enter', [SessionController::class, 'enterWithGoogle']);
             Route::post('session/visit', [SessionController::class, 'enterVisit']);
+            Route::post('session/moodle', MoodleEntryController::class)->middleware('throttle:600,1');
             Route::post('session/guest/look', [GuestController::class, 'look']);
             Route::post('session/guest', [GuestController::class, 'enter']);
             Route::post('session/guest/back', [GuestController::class, 'back']);

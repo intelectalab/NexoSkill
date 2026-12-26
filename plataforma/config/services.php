@@ -41,6 +41,8 @@ return [
     'clamav' => ['host' => env('CLAMAV_HOST', 'antivirus'), 'port' => (int) env('CLAMAV_PORT', 3310)],
     'math' => ['url' => env('MATH_URL', 'http://math:8000'), 'token' => env('MATH_TOKEN', '')],
     // Las llaves no van aquí: cada institución conecta su cuenta
+    // Solo para probar contra un Moodle del propio equipo: deja salir a direcciones internas y sin https
+    'outside' => ['private' => (bool) env('OUTSIDE_PRIVATE', false)],
     // Entrar con Google: las crea NexoSkill en console.cloud.google.com, con la dirección <dominio>/api/v1/google/callback
     'google' => ['client_id' => (string) env('GOOGLE_CLIENT_ID', ''), 'client_secret' => (string) env('GOOGLE_CLIENT_SECRET', '')],
     // Bancos de imágenes libres. Wikimedia exige decir quién consulta: un nombre y una dirección de contacto. Sin eso no se ofrece.

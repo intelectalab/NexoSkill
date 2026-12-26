@@ -247,5 +247,5 @@ it('la página de precios muestra los planes publicados y vuelve a los escritos 
     School::db()->table('plans')->where('code', 'BUSINESS')->update(['is_public' => true]);
     $plan = $offered()[0];
     School::db()->table('plans')->where('code', 'BUSINESS')->update(['is_public' => false]);
-    expect($plan)->toMatchArray(['title' => 'Business', 'price' => 'S/ 1,190 al mes'])->and($plan['text'])->toContain('Hasta 1,000 alumnos')->toContain('Certificados')->not->toContain('Moodle')->not->toContain('IA');
+    expect($plan)->toMatchArray(['title' => 'Business', 'price' => 'S/ 1,190 al mes'])->and($plan['text'])->toContain('Hasta 1,000 alumnos')->toContain('Certificados')->toContain('Conexión con Moodle')->not->toContain('Dominio')->not->toContain('IA');
 });

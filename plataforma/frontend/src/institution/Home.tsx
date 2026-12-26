@@ -63,6 +63,7 @@ import { movedTo, OldMocks } from './Moved';
 import { Audit } from './people/Audit';
 import { People } from './people/People';
 import { PlanPage } from '../billing/PlanPage';
+import { MoodlePage } from '../moodle/MoodlePage';
 import { Roles } from './people/Roles';
 import { Shell } from './Shell';
 import { StudentHome } from './StudentHome';
@@ -90,6 +91,8 @@ export function Home({
   const given = institution.template ?? PLAIN;
   const personal = institution.personal === true;
   const guest = me.guest === true;
+  /** Entró sin cuenta propia: por el enlace de un docente o desde Moodle. */
+  const outsider = guest || me.moodle === true;
   const visiting = Boolean(me.visit);
   // En primaria compra la familia, no el niño: a él no se le muestran precios
   const hidesPrices = me.role === 'STUDENT' && institution.level === 'PRIMARY';
@@ -97,7 +100,7 @@ export function Home({
     ...given,
     off: [
       ...given.off,
-      ...(guest ? NOT_GUEST : personal ? NOT_PERSONAL : []),
+      ...(outsider ? NOT_GUEST : personal ? NOT_PERSONAL : []),
       ...(hidesPrices ? (['sales'] as const) : []),
     ],
     personal,
@@ -118,7 +121,7 @@ export function Home({
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
   // «Ayuda» está arriba, junto a los avisos.
   const inside =
-    (!guest && !visiting && /^\/ayuda(\/|$)/.test(path)) ||
+    (!outsider && !visiting && /^\/ayuda(\/|$)/.test(path)) ||
     (!visiting && path.startsWith('/banco/nueva/')) ||
     (path.startsWith(`${item.path}/`) &&
       [
@@ -150,7 +153,7 @@ export function Home({
   const page = (() => {
     if (moved !== null) return null;
     if (oldMocks) return <OldMocks attempt={itemId} />;
-    if (!guest && !visiting && path.startsWith('/ayuda'))
+    if (!outsider && !visiting && path.startsWith('/ayuda'))
       return <Help role={me.role} ticketId={courseId} />;
     if (at === '/anuncios') return <Announcements role={me.role} />;
     if (at === '/mensajes') return <Messages role={me.role} threadId={courseId} />;
@@ -190,6 +193,7 @@ export function Home({
       return me.role === 'COORDINATOR' ? <CertificatesAdmin /> : <MyCertificates />;
     if (at === '/correos') return <Mails />;
     if (at === '/plan-y-consumo') return <PlanPage personal={personal} />;
+    if (at === '/moodle') return <MoodlePage />;
     if (at === '/presentar') return <Present />;
     if (at === '/llevar-cursos') return <Carry />;
     if (at === '/traslados') return <Received />;

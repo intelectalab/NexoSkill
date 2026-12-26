@@ -21,6 +21,7 @@ import {
   GraduationCap,
   KeyRound,
   Landmark,
+  Link2,
   LayoutDashboard,
   type LucideIcon,
   Map,
@@ -451,6 +452,12 @@ const screens: Record<Role, Record<string, Screen>> = {
       about: 'Los que se envían solos: su texto, y cuáles van apagados.',
       need: 'institution.manage',
     },
+    '/moodle': {
+      icon: Link2,
+      label: 'Conexión con Moodle',
+      about: 'El alumno entra desde su curso de siempre y la nota vuelve sola.',
+      need: 'institution.manage',
+    },
     '/plan-y-consumo': {
       icon: Gauge,
       label: 'Plan y consumo',
@@ -597,6 +604,7 @@ const settings: Entry[] = [
   '/sedes',
   '/apariencia',
   '/correos',
+  '/moodle',
   '/plan-y-consumo',
 ];
 const everyone: Entry[] = ['/alumnos', '/docentes', '/familias', '/mensajes', ...accounts];

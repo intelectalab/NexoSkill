@@ -99,6 +99,12 @@ final class World
         $this->add('survey_files', null, [...$inCourse, 'activity_id' => $this->id['encuesta'], 'file_id' => $this->id['archivo']]);
         $this->add('class_sessions', 'sala', [...$inCourse, 'activity_id' => $this->id['clase'], 'starts_at' => now(), 'duration_minutes' => 60, 'provider' => 'MEET', 'join_url' => 'https://meet.google.com/x']);
         $this->add('class_session_joins', null, ['class_session_id' => $this->id['sala'], 'user_id' => $this->id['ana']]);
+        $this->add('lti_keys', null, ['public_jwk' => '{}', 'private_enc' => 'x']);
+        $this->add('lti_platforms', 'moodle', ['name' => 'x', 'issuer' => 'https://aula.test', 'client_id' => 'x', 'auth_url' => 'x', 'token_url' => 'x', 'jwks_url' => 'x', 'created_by' => $this->id['admin']]);
+        $this->add('lti_registrations', null, ['token_hash' => hash('sha256', Str::random()), 'expires_at' => now()->addDay(), 'created_by' => $this->id['admin']]);
+        $this->add('lti_people', null, ['platform_id' => $this->id['moodle'], 'subject' => '1', 'user_id' => $this->id['ana']]);
+        $this->add('lti_links', 'enlace_moodle', ['platform_id' => $this->id['moodle'], 'course_id' => $this->id['curso'], 'item_id' => (string) Str::uuid(), 'created_by' => $this->id['docente']]);
+        $this->add('lti_seats', null, ['link_id' => $this->id['enlace_moodle'], 'user_id' => $this->id['ana'], 'placement' => '1']);
         $this->add('scorm_packages', 'paquete', ['course_id' => $this->id['curso'], 'file_id' => $this->id['archivo'], 'directory' => (string) Str::uuid(), 'uploaded_by' => $this->id['docente']]);
         $this->add('scorm_attempts', null, [...$inCourse, 'activity_id' => $this->id['video'], 'package_id' => $this->id['paquete'], 'student_id' => $this->id['ana'], 'number' => 1]);
         $this->add('attendance_sheets', 'lista', [...$inCourse, 'held_on' => '2026-12-21', 'taken_by' => $this->id['docente']]);
