@@ -25,7 +25,7 @@ final readonly class Preview
     public function of(Request $request, Closure $check, Closure $link, ?array $input = null): array
     {
         $seed = $request->integer('seed');
-        $version = Variants::pick($this->questions->compose($input ?? $request->all(), $seed)['version'], $seed);
+        $version = Variants::pick($this->questions->compose($input ?? $request->all(), $seed, $input !== null || ! $request->boolean('unexplained'))['version'], $seed);
         $check($version);
         $shown = ['kind' => $version['kind'], 'prompt' => $link($this->judge->present($version, $seed))];
 

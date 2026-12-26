@@ -10,12 +10,13 @@ import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { Tick } from '../ui/Pen';
 import { plain } from '../ui/plain';
-import { RichText } from '../ui/RichText';
+import { RichText, WithFormulas } from '../ui/RichText';
 import type { Board, Played, Prompt, Result, Review } from './api';
 import { ReviewNote } from '../grades/ReviewNote';
 import { kinds } from './kinds';
 import type { AnyKind } from './kinds/define';
 import { StageContext } from './stage';
+import { Stem } from './Stem';
 import { texts } from './texts';
 
 const t = texts.player;
@@ -68,15 +69,16 @@ export function Player({
     if (checks > 0) panel.current?.focus();
   }, [checks]);
   const child = useContext(ChildContext);
+  const read = plain(prompt.case ? `${prompt.case}\n\n${prompt.stem}` : prompt.stem);
   const closed = result !== null && result.state !== 'RETRY';
   // A un niño la pregunta se le lee al llegar, y después cómo le fue
   const spoken = useRef(-1);
   useEffect(() => {
     if (!child || spoken.current === checks) return;
     spoken.current = checks;
-    if (result === null) say(plain(prompt.stem));
+    if (result === null) say(read);
     else if (checks > 0) say(spokenResult(result));
-  }, [child, checks, result, prompt.stem]);
+  }, [child, checks, result, read]);
   const discarded = result?.state === 'RETRY' ? result.discarded : [];
 
   const stage = useContext(StageContext);
@@ -130,8 +132,8 @@ export function Player({
           child ? 'flex items-center gap-3 text-xl leading-snug font-bold sm:text-2xl' : 'text-lg'
         }
       >
-        {child && <SayButton text={plain(prompt.stem)} />}
-        <RichText text={prompt.stem} />
+        {child && <SayButton text={read} />}
+        <Stem prompt={prompt} />
       </div>
       {view.Play && board !== undefined && (
         <view.Play
@@ -191,7 +193,11 @@ const spokenResult = (result: Result) =>
   ].join(' ');
 
 function Feedback({ items }: { items: string[] }) {
-  return items.map((text) => <p key={text}>{text}</p>);
+  return items.map((text) => (
+    <p key={text}>
+      <WithFormulas text={text} />
+    </p>
+  ));
 }
 
 function Retry({ result }: { result: Extract<Result, { state: 'RETRY' }> }) {
@@ -267,10 +273,12 @@ export function Closed({
         </div>
       )}
       {view.Extra && <view.Extra solution={result.solution} />}
-      <div>
-        {!child && <p className="font-semibold">{t.explanation}</p>}
-        <RichText text={result.explanation} />
-      </div>
+      {result.explanation !== '' && (
+        <div>
+          {!child && <p className="font-semibold">{t.explanation}</p>}
+          <RichText text={result.explanation} />
+        </div>
+      )}
     </div>
   );
 }

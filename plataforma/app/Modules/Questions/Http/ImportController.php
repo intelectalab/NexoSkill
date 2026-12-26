@@ -5,16 +5,22 @@ declare(strict_types=1);
 namespace App\Modules\Questions\Http;
 
 use App\Modules\Questions\Application\Banks;
+use App\Modules\Questions\Application\Import\ExportQuestions;
 use App\Modules\Questions\Application\Import\ImportQuestions;
 use App\Modules\Questions\Application\Import\QuestionSheet;
+use App\Modules\Questions\Application\Import\QuestionText;
+use App\Modules\Questions\Application\Import\Wanted;
+use App\Modules\Questions\Application\QuestionImages;
 use App\Shared\Files\UnreadableFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-/** Preguntas que vienen en un archivo de Moodle, Excel o CSV. */
+/** Preguntas que vienen en un archivo de Moodle, de texto, Excel o CSV, o pegadas. */
 final readonly class ImportController
 {
     /** Sin «save» solo dice qué pasaría: el docente lo ve antes de aceptar. */
@@ -22,24 +28,64 @@ final readonly class ImportController
     {
         $banks->authorize($bank);
         $request->validate([
-            'file' => ['required', 'file', 'max:20480', 'extensions:xml,xlsx,csv'],
-            'level' => ['required', 'integer', 'between:1,5'],
-            'unit' => ['required', 'string', 'max:150'],
+            'file' => ['required_without:text', 'file', 'max:20480', 'extensions:xml,txt,xlsx,csv'],
+            'text' => ['nullable', 'string', 'max:300000'],
+            'level' => [Rule::requiredIf($request->boolean('save')), 'nullable', 'integer', 'between:1,5'],
+            'unit' => ['nullable', 'string', 'max:150'],
+            'topic' => ['nullable', 'uuid'],
+            'repeated' => ['nullable', Rule::in(['skip', 'replace', 'keep'])],
+            'image_author' => ['nullable', 'string', 'max:200'],
+            'image_license' => ['nullable', Rule::in(QuestionImages::LICENSES)],
+            'case' => ['nullable', 'string', 'max:4000'],
+            'case_for' => ['array', 'list', 'max:'.ImportQuestions::MAX], 'case_for.*' => ['integer'],
+            'openings' => ['array', 'list', 'max:'.ImportQuestions::MAX], 'openings.*' => ['integer'],
             'save' => ['boolean'],
         ], [
-            'file.*' => 'Sube un archivo de Moodle (.xml), Excel (.xlsx) o CSV, de hasta 20 MB.',
+            'file.*' => 'Sube un archivo de Moodle (.xml), de texto (.txt), Excel (.xlsx) o CSV, de hasta 20 MB.',
+            'text.*' => 'Es demasiado texto junto. Tráelo en varias partes.',
             'level.*' => 'Elige un nivel del 1 al 5.',
-            'unit.*' => 'Escribe la materia o unidad, de hasta 150 letras.',
+            'unit.*' => 'La materia o unidad admite hasta 150 letras.',
+            'topic.*' => 'Elige un tema del banco.',
+            'image_author.*' => 'Escribe quién hizo las imágenes, en hasta 200 letras.',
+            'image_license.*' => 'Elige la licencia de las imágenes.',
+            'case.*' => 'El caso admite hasta 4000 letras.',
         ]);
+        set_time_limit(120);
         $file = $request->file('file');
-        assert($file instanceof UploadedFile);
+        $name = $file instanceof UploadedFile ? $file->getClientOriginalName() : '';
+        $numbers = fn (string $field): array => array_values(array_map(intval(...), (array) $request->input($field, [])));
+        $wanted = new Wanted(
+            save: $request->boolean('save'),
+            level: $request->filled('level') ? $request->integer('level') : null,
+            unit: $request->string('unit')->squish()->value() ?: 'Preguntas importadas',
+            topicId: $request->input('topic'),
+            // Sin tema, se propone el nombre del archivo
+            topic: Str::limit(Str::squish(strtr(pathinfo($name, PATHINFO_FILENAME), '_', ' ')), 150, '') ?: 'Importadas',
+            repeated: $request->input('repeated') ?? 'skip',
+            source: Str::limit($name, 500, ''),
+            imageAuthor: $request->string('image_author')->squish()->value(),
+            imageLicense: $request->string('image_license')->value(),
+            case: $request->string('case')->replace("\r\n", "\n")->trim()->value(),
+            caseFor: $numbers('case_for'),
+            openings: $numbers('openings'),
+        );
 
         try {
-            return new JsonResponse(['data' => $import($bank, $file->getPathname(), mb_strtolower($file->getClientOriginalExtension()),
-                $request->integer('level'), $request->string('unit')->squish()->value(), $request->boolean('save'))]);
+            $found = $file instanceof UploadedFile ? ImportQuestions::open($file->getPathname(), mb_strtolower($file->getClientOriginalExtension())) : QuestionText::read($request->string('text')->value());
+
+            return new JsonResponse(['data' => $import($bank, $found, $wanted)]);
         } catch (UnreadableFile $e) {
             throw ValidationException::withMessages(['file' => $e->getMessage()]);
         }
+    }
+
+    /** Para llevárselas a otra plataforma, con lo que no cabe en ese formato. */
+    public function export(Request $request, string $bank, Banks $banks, ExportQuestions $export): JsonResponse
+    {
+        $banks->authorize($bank);
+        $request->validate(['format' => ['required', Rule::in(['xml', 'aiken'])]], ['format.*' => 'Elige Moodle XML o Aiken.']);
+
+        return new JsonResponse(['data' => $export($bank, $request->string('format')->value())]);
     }
 
     public function template(): BinaryFileResponse

@@ -33,6 +33,8 @@ final readonly class Judge
     {
         return [
             'stem' => $version['prompt']['stem'],
+            ...(isset($version['prompt']['case']) ? ['case' => $version['prompt']['case']] : []),
+            ...(isset($version['prompt']['figures']) ? ['figures' => array_map(fn (array $f): array => ['image' => $f['image']], $version['prompt']['figures'])] : []),
             ...KindCatalog::get($version['kind'])->present($version['prompt'], $version['secret'], new Randomizer(new Mt19937($seed))),
         ];
     }

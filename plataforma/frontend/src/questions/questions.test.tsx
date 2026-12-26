@@ -30,7 +30,7 @@ class FakeRecorder {
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-let routes: Record<string, () => Response>;
+let routes: Record<string, (body?: unknown) => Response>;
 const calls: { key: string; url: string; body: unknown }[] = [];
 
 beforeEach(() => {
@@ -56,13 +56,12 @@ beforeEach(() => {
   vi.stubGlobal('MediaRecorder', FakeRecorder);
   vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
     const key = `${init.method ?? 'GET'} ${url.replace('/api/v1', '').split('?')[0] ?? ''}`;
-    calls.push({
-      key,
-      url,
-      body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
-    });
+    const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
+    calls.push({ key, url, body });
     const route = routes[key];
-    return route ? Promise.resolve(route()) : Promise.reject(new Error(`Sin respuesta: ${key}`));
+    return route
+      ? Promise.resolve(route(body))
+      : Promise.reject(new Error(`Sin respuesta: ${key}`));
   });
 });
 
@@ -1355,48 +1354,144 @@ it('el docente crea una pregunta desde el ejemplo y ve los errores en su campo',
   expect(sent[1]).toMatchObject({ publish: false });
 });
 
-it('importa un archivo: primero dice qué trae, y luego se publican los borradores juntos', async () => {
-  const user = userEvent.setup();
-  const result = {
-    saved: false,
-    ready: [
-      { number: 2, name: 'Área', kind: 'single', topic: 'Geometría', notes: [] },
-      { number: 3, name: 'Fuerza', kind: 'match', topic: 'Física', notes: ['Lleva una imagen.'] },
+const taken = (number: number, over: object = {}) => ({
+  number,
+  line: null,
+  name: `Pregunta ${String(number)}`,
+  kind: 'single',
+  topic: 'Geometría',
+  notes: [],
+  before: '',
+  kept: [],
+  images: 0,
+  traits: [],
+  print: `huella-${String(number)}`,
+  shown: {
+    stem: `¿Traída ${String(number)}?`,
+    case: '',
+    explanation: '',
+    lines: [
+      { text: 'Bien', right: true },
+      { text: 'Mal', right: false },
     ],
-    errors: [{ number: 4, name: 'Suma', message: 'No se trae este tipo: Calculada.' }],
-    repeated: 1,
-    new_topics: ['Mate · Geometría'],
+  },
+  preview: null,
+  ...over,
+});
+const found = (over: object = {}) => ({
+  saved: false,
+  ready: [],
+  errors: [],
+  repeated: 0,
+  repeats: [],
+  replaced: 0,
+  new_topics: [],
+  images: 0,
+  ...over,
+});
+const imports = () =>
+  calls.filter((c) => c.key === 'POST /banks/b/import').map((c) => c.body as FormData);
+
+it('sube varios archivos: uno que falla no detiene a los demás, y nada se guarda hasta aceptarlo', async () => {
+  const user = userEvent.setup();
+  localStorage.clear();
+  const unread = {
+    number: 4,
+    line: 9,
+    name: '¿Y esta?',
+    message: 'No marcaste la correcta: pon un asterisco (*) en su línea.',
+    before: '¿Y esta?\n- Una\n- Otra',
   };
+  const first = found({
+    ready: [
+      taken(1, { traits: ['NO_CASE', 'NO_OPENING'], images: 1 }),
+      taken(2, { traits: ['LAST'], notes: ['La opción E estaba vacía. Se quitó.'] }),
+      taken(3, { traits: ['NO_OPENING'] }),
+    ],
+    errors: [unread],
+    repeated: 1,
+    repeats: [{ number: 5, line: null, name: 'Vieja' }],
+    new_topics: ['Mate · Geometría'],
+    images: 1,
+  });
   routes = {
     'GET /bank': () => json({ data: { id: 'b', course_id: null, topics: [topic] } }),
     'GET /banks/b/questions': () => page(),
-    'POST /banks/b/import': () => json({ data: result }),
+    'POST /banks/b/import': (body) => {
+      const file = (body as FormData).get('file') as File | null;
+      if (file?.name === 'roto.xml') return json({ errors: { file: ['Está roto.'] } }, 422);
+      if (file?.name === 'otro.txt') return json({ data: found({ ready: [taken(1)] }) });
+      return json({
+        data: file === null ? found() : { ...first, saved: (body as FormData).get('save') === '1' },
+      });
+    },
     'POST /questions/publish': () => new Response(null, { status: 204 }),
   };
   render(<BankView />);
-  await user.click(await screen.findByRole('button', { name: 'Importar' }));
-  expect(screen.getByRole('button', { name: 'Revisar el archivo' })).toBeDisabled();
-  await user.upload(screen.getByLabelText('Archivo'), new File(['<quiz/>'], 'banco.xml'));
-  await user.type(screen.getByLabelText('Materia o unidad'), 'Mate');
-  await user.click(screen.getByRole('button', { name: 'Revisar el archivo' }));
+  await user.click(await screen.findByRole('button', { name: 'Traer preguntas' }));
+  // La primera vez se abre la guía
+  expect(screen.getByRole('tab', { name: 'Guía' })).toHaveAttribute('aria-selected', 'true');
+  await user.click(screen.getByRole('button', { name: 'Subir archivos' }));
+  await user.upload(screen.getByLabelText('Elegir archivos', { selector: 'input' }), [
+    new File(['x'], 'roto.xml'),
+    new File(['x'], 'banco.xml'),
+    new File(['x'], 'otro.txt'),
+  ]);
 
-  expect(await screen.findByText('Se pueden traer 2 preguntas.')).toBeInTheDocument();
-  expect(screen.getByText('1 ya estaba en el banco y no se repite.')).toBeInTheDocument();
-  expect(screen.getByRole('list', { name: '1 no se puede traer' })).toHaveTextContent('Calculada');
-  expect(screen.getByRole('list', { name: '1 necesita un arreglo tuyo' })).toHaveTextContent(
-    '3. Fuerza',
-  );
+  // La misma en dos archivos es repetida
+  const figure = (name: string) => screen.getByText(name, { selector: 'dt' }).nextSibling;
+  await vi.waitFor(() => expect(figure('Encontradas')).toHaveTextContent('6'));
+  expect(figure('Listas')).toHaveTextContent('3');
+  expect(figure('Por revisar')).toHaveTextContent('1');
+  expect(figure('Repetidas')).toHaveTextContent('2');
+  expect(screen.getByText('Está roto.')).toBeInTheDocument();
+  expect(screen.getByText('Temas nuevos: Mate · Geometría.')).toBeInTheDocument();
+  expect(imports().every((b) => b.get('save') === null)).toBe(true);
 
-  routes['POST /banks/b/import'] = () => json({ data: { ...result, saved: true } });
+  // Falta decir el nivel y de quién son las imágenes
+  const save = screen.getByRole('button', { name: 'Guardar las 3 listas' });
+  expect(save).toBeDisabled();
+  await user.selectOptions(screen.getByLabelText('Nivel de las que no lo traen'), '3');
+  await user.type(screen.getByLabelText('Quién las hizo'), 'Rosa');
+  expect(save).toBeDisabled();
+  await user.selectOptions(screen.getByLabelText('Licencia'), 'OWN');
+  expect(save).toBeEnabled();
+
+  await user.click(screen.getByRole('button', { name: /^Ver: 1 pregunta menciona un caso/ }));
+  await user.type(screen.getByLabelText('Texto del caso'), 'Una empresa.');
+  expect(screen.getByRole('checkbox', { name: '¿Traída 1?' })).toBeChecked();
+  await user.click(screen.getByRole('button', { name: 'Listo' }));
+  // El «¿» se acepta una por una
+  await user.click(screen.getByRole('button', { name: /^Ver: A 2 les falta/ }));
+  expect(screen.getByRole('checkbox', { name: '¿Traída 1?' })).not.toBeChecked();
+  await user.click(screen.getByRole('checkbox', { name: '¿Traída 3?' }));
+  await user.click(screen.getByRole('button', { name: 'Listo' }));
+
+  await user.click(save);
+  expect(await screen.findByText('3 preguntas guardadas como borrador')).toBeInTheDocument();
+  const sent = imports().at(-1);
+  expect(imports()).toHaveLength(4);
+  expect((sent?.get('file') as File).name).toBe('banco.xml');
+  expect(sent?.get('level')).toBe('3');
+  expect(sent?.get('repeated')).toBe('skip');
+  expect(sent?.get('image_author')).toBe('Rosa');
+  expect(sent?.get('case')).toBe('Una empresa.');
+  expect(sent?.getAll('case_for[]')).toEqual(['1']);
+  expect(sent?.getAll('openings[]')).toEqual(['3']);
+
+  // La que falta se corrige escribiendo
+  await user.click(screen.getByRole('button', { name: 'Corregir: ¿Y esta?' }));
+  expect(screen.getByLabelText('Preguntas')).toHaveValue(unread.before);
+  await user.click(screen.getByRole('tab', { name: 'Revisar' }));
+  expect(screen.queryByRole('button', { name: /^Corregir/ })).toBeNull();
+
   routes['GET /banks/b/questions'] = () =>
     page(
       row('q1', { status: 'DRAFT' }),
       row('q2', { status: 'DRAFT' }),
       row('q3', { status: 'DRAFT', can_change: false }),
     );
-  await user.click(screen.getByRole('button', { name: 'Traer 2 preguntas' }));
-  await user.click(await screen.findByRole('button', { name: 'Revisar los borradores' }));
-
+  await user.click(screen.getByRole('button', { name: 'Revisar los borradores' }));
   const all = await screen.findByRole('button', { name: 'Elegir las de esta página' });
   expect(calls.at(-1)?.url).toContain('status=DRAFT');
   expect(screen.queryByRole('checkbox', { name: 'Elegir: Pregunta q3' })).toBeNull();
@@ -1408,6 +1503,94 @@ it('importa un archivo: primero dice qué trae, y luego se publican los borrador
       question_ids: ['q1'],
     }),
   );
+});
+
+it('escribe o pega, y ve cómo quedan mientras lo hace', async () => {
+  const user = userEvent.setup();
+  localStorage.setItem('traer-preguntas-guia', '1');
+  routes = {
+    'GET /bank': () => json({ data: { id: 'b', course_id: null, topics: [topic] } }),
+    'GET /banks/b/questions': () => page(),
+    'POST /banks/b/import': (body) =>
+      json({
+        data: found({
+          saved: (body as FormData).get('save') === '1',
+          ready: [
+            taken(1, {
+              shown: { ...taken(1).shown, case: 'Una empresa.', explanation: 'Porque sí' },
+            }),
+            taken(3, {
+              kind: 'essay',
+              shown: { ...taken(3).shown, case: 'Una empresa.', lines: [] },
+            }),
+          ],
+          errors: [
+            { number: 2, line: 7, name: '¿Cuál?', message: 'Tiene una sola opción.', before: '' },
+          ],
+        }),
+      }),
+  };
+  render(<BankView />);
+  await user.click(await screen.findByRole('button', { name: 'Traer preguntas' }));
+  const area = screen.getByLabelText('Preguntas');
+  expect((area as HTMLTextAreaElement).value).toContain('Tema: Seguridad en el trabajo');
+  // El ejemplo no se guarda por descuido
+  expect(await screen.findByText('2 listas')).toBeInTheDocument();
+  expect(screen.getByText(/Es un ejemplo/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Guardar/ })).toBeNull();
+
+  await user.click(area);
+  await user.paste('¿Una?\n* Sí\n- No');
+  expect(area).toHaveValue('¿Una?\n* Sí\n- No');
+  const save = await screen.findByRole('button', { name: 'Guardar las 2 listas' });
+  await vi.waitFor(() => expect(save).toBeEnabled());
+  expect(screen.getAllByText('Una empresa.')).toHaveLength(1);
+  expect(screen.getByText('Línea 7:')).toBeInTheDocument();
+  expect(screen.getByText('1 por corregir')).toBeInTheDocument();
+  expect(screen.getByText(/La califica el docente/)).toBeInTheDocument();
+  await user.click(save);
+  expect(await screen.findByText('2 preguntas guardadas como borrador')).toBeInTheDocument();
+  expect(
+    imports()
+      .find((b) => b.get('save') === '1')
+      ?.get('text'),
+  ).toBe('¿Una?\n* Sí\n- No');
+});
+
+it('el enunciado lleva su caso y sus figuras, y una explicación vacía no se anuncia', async () => {
+  const image = (id: string) => ({
+    image: { id, ratio: 1.5, url: `/${id}.webp`, alt: `Foto ${id}` },
+  });
+  render(
+    <Player
+      kind="single"
+      prompt={{
+        stem: 'Mira\n\n[[figura 2]]\n\n¿Cuánto es \\(\\frac{1}{2}\\)?',
+        case: 'Una empresa de agua.',
+        figures: [image('a'), image('b')],
+        options: [{ id: 'x', text: '\\(x^2\\)' }],
+      }}
+      response={{ selected: 'x' }}
+      result={{
+        state: 'WRONG',
+        fraction: 0,
+        feedback: [],
+        solution: { selected: 'x' },
+        explanation: '',
+      }}
+      onCheck={() => Promise.reject(new Error('no'))}
+    />,
+  );
+  await vi.waitFor(() => expect(document.querySelector('mfrac')).not.toBeNull());
+  expect(screen.getByText('Una empresa de agua.')).toBeInTheDocument();
+  // La segunda va donde la nombra el texto; la otra, al final
+  expect(screen.getAllByRole('img').map((x) => x.getAttribute('alt'))).toEqual([
+    'Foto b',
+    'Foto a',
+  ]);
+  expect(document.body.textContent).not.toContain('[[figura');
+  expect(document.querySelectorAll('msup').length).toBe(2);
+  expect(screen.queryByText('Explicación')).toBeNull();
 });
 
 it('una pregunta de otro docente se abre solo para verla', async () => {

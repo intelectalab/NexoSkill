@@ -20,6 +20,10 @@ describe('abrir y guardar sin tocar', () => {
       'Mira [este *video*](https://a.pe/x?y=1) o https://b.pe/z. Y [esto](curso:' + id + ')',
     ],
     ['fórmulas', 'Si `x^2 + 1` y `sqrt(a*b)` entonces **`y`**'.replace('**`y`**', '`y`')],
+    [
+      'fórmulas de LaTeX',
+      'Si \\(\\frac{a_1*b}{c*d}\\) y **no** \\(|x|\\)\n\n| a | \\(|x|\\) |\n| \\(\\sqrt[3]{8}\\) | 2 |',
+    ],
     ['listas', '- uno\n- dos\n  - dentro\n  - más\n    1. hondo\n- tres\n\n3. tres\n4. cuatro'],
     ['cita', '> Primero\n> sigue\n>\n> Segundo'],
     ['tabla', '| País | Capital |\n|---|---|\n| Perú | **Lima** |\n| a \\| b | uno{br}dos |'],
@@ -96,4 +100,12 @@ test('sin marcas, para leerlo en voz alta', () => {
     'Hola\nuno\ndos\nUn gato',
   );
   expect(plain('::: aviso\nTrae `x^2`\n:::')).toBe('Trae x^2');
+});
+
+test('una fórmula de LaTeX se lee entera, y en voz alta es «fórmula»', () => {
+  expect(readBlocks('Halla \\(a*b*\n\\frac{1}{2}\\) ya')[0]?.block).toEqual({
+    type: 'paragraph',
+    of: [{ text: 'Halla ' }, { formula: 'a*b* \\frac{1}{2}', latex: true }, { text: ' ya' }],
+  });
+  expect(plain('Mira \\(x^2\\)\n\n[[figura 1]]\n\ny `x^2`')).toBe('Mira fórmula\ny x^2');
 });

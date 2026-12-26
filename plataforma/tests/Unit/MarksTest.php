@@ -15,6 +15,7 @@ it('un correo o un aviso no lleva marcas', function (string $text, string $plain
     ["::: aviso\nTrae `x^2`\n:::\n\n| a | b |\n|---|---|\n| c | d{br}e |", "Trae x^2\n\na | b\nc | d\ne"],
     ['5 * 3 = 15 y \*tal cual\*', '5 * 3 = 15 y *tal cual*'],
     ["> Cita\n>\n> Dos", "Cita\n\nDos"],
+    ["Halla \\(\\frac{a*b}{2}\\)\n\n[[figura 1]]\n\n¿Cuál es?", "Halla fórmula\n\n¿Cuál es?"],
 ]);
 
 it('sabe qué archivos muestra un texto', function (): void {

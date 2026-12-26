@@ -9,10 +9,12 @@ use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Domain\Built;
 use App\Modules\Questions\Domain\Calculated;
 use App\Modules\Questions\Domain\FormulaError;
+use App\Modules\Questions\Domain\FormulaText;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\KindCatalog;
 use App\Modules\Questions\Domain\Variants;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -33,20 +35,28 @@ final readonly class QuestionStore
      * Valida y separa lo visible de lo secreto, sin guardar nada. También arma la vista previa.
      *
      * @param  array<string, mixed>  $data
+     * @param  bool  $explained  si tiene que llevar explicación. Una que vino de un archivo puede no traerla
      * @return array{version: Version, max_points: float}
      */
-    public function compose(array $data, int $seed): array
+    public function compose(array $data, int $seed, bool $explained = true): array
     {
         $common = validator($data, [
             'kind' => ['required', Rule::in(KindCatalog::codes())],
             'stem' => ['required', 'string', 'max:4000'],
             'hint' => ['nullable', 'string', 'max:1000'],
-            'explanation' => ['required', 'string', 'max:4000'],
+            'explanation' => [$explained ? 'required' : 'nullable', 'string', 'max:4000'],
+            'case' => ['nullable', 'string', 'max:4000'],
+            'figures' => ['nullable', 'array', 'list', 'max:4'],
+            'figures.*.image.id' => ['required', 'uuid'],
+            'figures.*.image.ratio' => ['required', 'numeric', 'between:0.001,1000'],
+            'figures.*.print' => ['nullable', 'string', 'regex:/^[0-9a-f]{16}$/'],
             'content' => ['required', 'array'],
         ], [
             'kind.*' => 'Elige un tipo de actividad.',
             'stem.*' => 'Escribe la pregunta, de hasta 4000 letras.',
             'hint.*' => 'La pista admite hasta 1000 letras.',
+            'case.*' => 'El caso admite hasta 4000 letras.',
+            'figures.*' => 'Una pregunta admite hasta 4 imágenes. Elígelas de la biblioteca.',
             'explanation.*' => 'Escribe la explicación: el alumno la lee al terminar la pregunta.',
         ]);
 
@@ -62,10 +72,16 @@ final readonly class QuestionStore
         }
         // Lo que va entre llaves en los textos comunes tiene que poder calcularse en todas las variantes
         $values = array_column($built->secret['variants'] ?? [], 'values');
-        foreach (['stem', 'hint', 'explanation'] as $field) {
-            $problem = is_string($data[$field] ?? null) ? Variants::problem($data[$field], $values) : null;
+        foreach (['stem', 'case', 'hint', 'explanation'] as $field) {
+            $problem = is_string($data[$field] ?? null) ? FormulaText::problem($data[$field]) ?? Variants::problem($data[$field], $values) : null;
             if ($problem !== null) {
                 $errors[$field] = [$problem];
+            }
+        }
+        foreach (Arr::dot(is_array($data['content'] ?? null) ? $data['content'] : []) as $at => $text) {
+            $problem = is_string($text) ? FormulaText::problem($text) : null;
+            if ($problem !== null) {
+                $errors["content.$at"] ??= [$problem];
             }
         }
         if ($errors !== [] || ! $built instanceof Built) {
@@ -74,12 +90,26 @@ final readonly class QuestionStore
 
         return ['max_points' => $built->maxPoints, 'version' => [
             'kind' => $data['kind'],
-            'prompt' => ['stem' => trim($data['stem']), ...$built->prompt],
+            'prompt' => ['stem' => trim($data['stem']), ...self::around($data), ...$built->prompt],
             'secret' => $this->prepare($data['kind'], $built->secret),
             'feedback' => $built->feedback,
             'hint' => trim((string) ($data['hint'] ?? '')),
-            'explanation' => trim($data['explanation']),
+            'explanation' => trim((string) ($data['explanation'] ?? '')),
         ]];
+    }
+
+    /**
+     * El caso que comparte con otras y las imágenes del enunciado, si los lleva.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function around(array $data): array
+    {
+        $case = trim((string) ($data['case'] ?? ''));
+        $figures = array_map(fn (array $f): array => ['image' => ['id' => $f['image']['id'], 'ratio' => (float) $f['image']['ratio']], ...(isset($f['print']) ? ['print' => $f['print']] : [])], $data['figures'] ?? []);
+
+        return [...($case === '' ? [] : ['case' => $case]), ...($figures === [] ? [] : ['figures' => $figures])];
     }
 
     /**
@@ -111,15 +141,17 @@ final readonly class QuestionStore
      *
      * @param  array<string, mixed>  $data
      */
-    public function save(string $bankId, ?string $questionId, array $data): string
+    public function save(string $bankId, ?string $questionId, array $data, bool $explained = true): string
     {
-        return DB::transaction(function () use ($bankId, $questionId, $data): string {
+        return DB::transaction(function () use ($bankId, $questionId, $data, $explained): string {
             $latest = null;
             if ($questionId !== null) {
                 DB::table('questions')->where('id', $questionId)->lockForUpdate()->value('id');
                 $latest = $this->latest($questionId);
                 // El tipo no cambia: sería otra pregunta
                 $data['kind'] = $latest->kind;
+                // Si vino de un archivo sin explicación, se puede corregir sin tener que inventar una
+                $explained = $explained && $latest->explanation_text !== '';
             }
 
             $place = validator($data, [
@@ -129,13 +161,14 @@ final readonly class QuestionStore
                 'exam_only' => ['boolean'],
             ], ['topic_id.*' => 'Elige un tema.', 'level.*' => 'Elige un nivel del 1 al 5.']);
             try {
-                $composed = $this->compose($data, random_int(1, PHP_INT_MAX));
+                $composed = $this->compose($data, random_int(1, PHP_INT_MAX), $explained);
             } catch (ValidationException $e) {
                 throw ValidationException::withMessages([...$place->errors()->toArray(), ...$e->errors()]);
             }
             $clean = $place->validate();
             $this->audio->check($composed['version']['prompt'], (bool) ($clean['publish'] ?? false));
             $this->images->check($data['content'], sample: false);
+            $this->images->check($composed['version']['prompt']['figures'] ?? [], sample: false);
 
             $row = ['skill_id' => $clean['topic_id'], 'complexity_level' => (int) $clean['level'], ...(isset($clean['exam_only']) ? ['exam_only' => (bool) $clean['exam_only']] : [])];
             if ($questionId === null) {
@@ -176,6 +209,8 @@ final readonly class QuestionStore
             'stem' => $version['prompt']['stem'],
             'hint' => $version['hint'],
             'explanation' => $version['explanation'],
+            'case' => $version['prompt']['case'] ?? '',
+            'figures' => $this->images->linked(array_values($version['prompt']['figures'] ?? []), $this->person->id()),
             'content' => $this->images->linked(KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback']), $this->person->id()),
         ];
     }

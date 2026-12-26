@@ -2,6 +2,8 @@ import { Check, Scale, X } from 'lucide-react';
 import { useId } from 'react';
 
 import { Field } from '../../ui/Field';
+import { plain } from '../../ui/plain';
+import { WithFormulas } from '../../ui/RichText';
 import { texts } from '../texts';
 import { type Chip, define, removeAt, replaceAt } from './define';
 import { Rows } from './rows';
@@ -136,9 +138,11 @@ export const trueFalse = define<
     <ol className="grid gap-5">
       {prompt.statements.map((s) => (
         <li key={s.id} className="grid gap-2">
-          <p className="break-words">{s.text}</p>
+          <p className="break-words">
+            <WithFormulas text={s.text} />
+          </p>
           <Pair
-            label={s.text}
+            label={plain(s.text)}
             value={value?.values[s.id] ?? null}
             disabled={disabled}
             onChange={(side) => onChange({ values: { ...value?.values, [s.id]: side } })}
@@ -152,7 +156,7 @@ export const trueFalse = define<
     <ul className="grid gap-1">
       {prompt.statements.map((s) => (
         <li key={s.id}>
-          {s.text} <strong>{solution.values[s.id] ? t.true : t.false}</strong>
+          <WithFormulas text={s.text} /> <strong>{solution.values[s.id] ? t.true : t.false}</strong>
         </li>
       ))}
     </ul>

@@ -5,6 +5,7 @@ import { fromLocal, toLocal } from '../dates';
 import { card } from '../participation/common';
 import { numberOrEmpty } from '../questions/kinds/define';
 import { QuestionPicker } from '../questions/QuestionPicker';
+import { WithFormulas } from '../ui/RichText';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
@@ -347,7 +348,9 @@ function AreaFields({
         locked ? (
           <ol className="list-decimal pl-6">
             {area.questions.map((q) => (
-              <li key={q.id}>{q.stem}</li>
+              <li key={q.id}>
+                <WithFormulas text={q.stem} />
+              </li>
             ))}
           </ol>
         ) : (

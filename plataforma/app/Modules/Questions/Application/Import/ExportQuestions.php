@@ -1,0 +1,177 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Questions\Application\Import;
+
+use App\Modules\Files\Application\Contracts\ImageStore;
+use App\Modules\Questions\Application\Judge;
+use App\Modules\Questions\Application\QuestionStore;
+use App\Modules\Questions\Domain\FormulaText;
+use App\Modules\Questions\Domain\KindCatalog;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Las preguntas de un banco en Moodle XML o en Aiken, para que nadie quede encerrado aquí. Lo que no cabe en ese
+ * formato se cuenta por tipo: nada se omite en silencio.
+ *
+ * @phpstan-import-type Version from Judge
+ */
+final readonly class ExportQuestions
+{
+    public function __construct(private ImageStore $images) {}
+
+    /** @return array{name: string, text: string, count: int, left_out: array<string, int>} */
+    public function __invoke(string $bankId, string $format): array
+    {
+        $rows = DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')
+            ->join('question_versions as v', fn ($j) => $j->on('v.question_id', '=', 'q.id')->whereRaw('v.version_number = (select max(x.version_number) from question_versions x where x.question_id = q.id)'))
+            ->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')
+            ->where('t.bank_id', $bankId)->where('q.status', '<>', 'ARCHIVED')->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('q.created_at')->orderBy('q.id')
+            ->get(['t.unit_title', 't.title', 'v.kind', 'v.prompt_json', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
+
+        [$out, $count, $left, $place] = ['', 0, [], ''];
+        foreach ($rows as $row) {
+            $version = QuestionStore::decode($row);
+            $content = KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback']);
+            $parts = $format === 'xml' ? $this->xml($version, $content) : self::aiken($version, $content);
+            if ($parts === []) {
+                $left[$version['kind']] = ($left[$version['kind']] ?? 0) + 1;
+
+                continue;
+            }
+            $here = '$course$/top/'.str_replace('/', '//', $row->unit_title).'/'.str_replace('/', '//', $row->title);
+            if ($format === 'xml' && $here !== $place) {
+                $place = $here;
+                $out .= '<question type="category"><category><text>'.self::escaped($here)."</text></category></question>\n";
+            }
+            $out .= implode('', $parts);
+            $count++;
+        }
+
+        return ['name' => $format === 'xml' ? 'preguntas-moodle.xml' : 'preguntas-aiken.txt', 'count' => $count, 'left_out' => $left,
+            'text' => $format === 'xml' ? "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<quiz>\n$out</quiz>\n" : $out];
+    }
+
+    /**
+     * @param  Version  $version
+     * @param  array<string, mixed>  $content
+     * @return list<string> vacía si no cabe en Aiken
+     */
+    private static function aiken(array $version, array $content): array
+    {
+        $line = fn (string $text): string => Str::squish(strtr($text, ['**' => '', '`' => '']));
+        $case = isset($version['prompt']['case']) ? $version['prompt']['case'].' ' : '';
+        if (isset($version['prompt']['figures'])) {
+            return [];
+        }
+        if ($version['kind'] === 'tf') {
+            return array_values(array_map(fn (array $s): string => $line($case.$s['text'])."\nA. Verdadero\nB. Falso\nANSWER: ".($s['value'] ? 'A' : 'B')."\n\n", $content['statements']));
+        }
+        if ($version['kind'] !== 'single') {
+            return [];
+        }
+        $text = $line($case.$version['prompt']['stem'])."\n";
+        $right = 'A';
+        foreach ($content['options'] as $i => $option) {
+            $text .= chr(65 + $i).'. '.$line($option['text'])."\n";
+            $right = $option['correct'] ? chr(65 + $i) : $right;
+        }
+
+        return ["{$text}ANSWER: $right\n\n"];
+    }
+
+    /**
+     * @param  Version  $version
+     * @param  array<string, mixed>  $content
+     * @return list<string> vacía si Moodle no tiene ese tipo
+     */
+    private function xml(array $version, array $content): array
+    {
+        $answer = fn (int|float $points, string $text, string $feedback = '', string $more = ''): string => '<answer fraction="'.$points.'" format="html">'.self::text($text)."$more<feedback format=\"html\">".self::text($feedback)."</feedback></answer>\n";
+        $stem = $version['prompt']['stem'];
+        [$type, $inside] = match ($version['kind']) {
+            'single' => ['multichoice', "<single>true</single><shuffleanswers>1</shuffleanswers>\n".implode('', array_map(fn (array $o): string => $answer($o['correct'] ? 100 : 0, $o['text'], $o['feedback']), $content['options']))],
+            'multi' => ['multichoice', "<single>false</single><shuffleanswers>1</shuffleanswers>\n".implode('', array_map(fn (array $o): string => $answer(($o['correct'] ? 1 : -1) * round(100 / count(array_filter($content['options'], fn (array $x): bool => $x['correct'] === $o['correct'])), 5), $o['text'], $o['feedback']), $content['options']))],
+            'short_text' => ['shortanswer', '<usecase>'.($content['case_sensitive'] ? 1 : 0)."</usecase>\n".implode('', array_map(fn (string $a): string => '<answer fraction="100" format="plain_text"><text>'.self::escaped(str_replace('*', '\*', $a))."</text></answer>\n", $content['accepted']))],
+            'numeric' => ['numerical', '<answer fraction="100" format="plain_text"><text>'.self::escaped($content['value']).'</text><tolerance>'.self::escaped($content['tolerance'] === '' ? '0' : $content['tolerance'])."</tolerance></answer>\n"],
+            'quantity' => $content['variables'] === [] && is_numeric($content['formula']) ? ['numerical', '<answer fraction="100" format="plain_text"><text>'.self::escaped((string) $content['formula']).'</text><tolerance>'.(abs((float) $content['formula']) * (float) $content['tolerance'] / 100)."</tolerance></answer>\n"
+                .($content['unit'] === '' ? '' : '<units><unit><multiplier>1</multiplier><unit_name>'.self::escaped($content['unit'])."</unit_name></unit></units>\n")] : ['', ''],
+            'match' => ['matching', "<shuffleanswers>true</shuffleanswers>\n".implode('', array_map(fn (array $p): string => '<subquestion format="html">'.self::text($p['left']).'<answer><text>'.self::escaped($p['right'])."</text></answer></subquestion>\n",
+                [...$content['pairs'], ...array_map(fn (string $e): array => ['left' => '', 'right' => $e], $content['extras'])]))],
+            'essay' => ['essay', '<responseformat>editor</responseformat><graderinfo format="html">'.self::text((string) ($content['model_answer'] ?? ''))."</graderinfo>\n"],
+            'tf' => ['truefalse', ''],
+            default => ['', ''],
+        };
+        if ($type === '') {
+            return [];
+        }
+        // Allá cada afirmación es una pregunta
+        $each = $type === 'truefalse' ? array_map(fn (array $s): array => [$s['text'], $answer($s['value'] ? 100 : 0, 'true', $s['value'] ? '' : $s['feedback']).$answer($s['value'] ? 0 : 100, 'false', $s['value'] ? $s['feedback'] : '')], $content['statements']) : [[$stem, $inside]];
+
+        return array_values(array_map(fn (array $one): string => "<question type=\"$type\">\n<name>".self::text(Str::limit(Found::nameOf($one[0]), 80))."</name>\n"
+            .$this->stem($version['prompt'], $one[0])."\n<generalfeedback format=\"html\">".self::text($version['explanation'])."</generalfeedback>\n$one[1]"
+            .($version['hint'] === '' ? '' : '<hint format="html">'.self::text($version['hint'])."</hint>\n")."</question>\n", $each));
+    }
+
+    /** @param array<string, mixed> $prompt */
+    private function stem(array $prompt, string $stem): string
+    {
+        $files = '';
+        $html = self::html(isset($prompt['case']) ? "{$prompt['case']}\n\n$stem" : $stem);
+        foreach ($prompt['figures'] ?? [] as $i => $figure) {
+            $row = DB::table('file_annotations')->where('file_id', $figure['image']['id'])->first(['alt_text', 'author', 'license', 'source']);
+            $webp = $this->images->pictureContent($figure['image']['id']);
+            if ($row === null || $webp === null) {
+                continue;
+            }
+            $name = 'figura-'.($i + 1).'.webp';
+            $files .= "<file name=\"$name\" path=\"/\" encoding=\"base64\">".base64_encode($webp).'</file>';
+            $tag = "<img src=\"@@PLUGINFILE@@/$name\" alt=\"".self::escaped($row->alt_text).'">';
+            $mark = '[[figura '.($i + 1).']]';
+            $html = str_contains($html, $mark) ? str_replace($mark, $tag, $html) : "$html<p>$tag</p>";
+        }
+
+        return '<questiontext format="html"><text><![CDATA['.str_replace(']]>', ']]]]><![CDATA[>', $html)."]]></text>$files</questiontext>";
+    }
+
+    private static function text(string $text): string
+    {
+        return '<text>'.self::escaped(self::html($text, inline: true)).'</text>';
+    }
+
+    /** De las marcas de aquí a HTML. Las fórmulas van igual: Moodle también las lee entre \( y \). */
+    private static function html(string $text, bool $inline = false): string
+    {
+        $marks = fn (string $line): string => FormulaText::inside(FormulaText::outside($line, fn (string $part): string => (string) preg_replace(['/\*\*(?=\S)(.+?)(?<=\S)\*\*/u', '/`([^`]+)`/u'], ['<strong>$1</strong>', '$1'], self::escaped($part))), self::escaped(...));
+        if ($inline) {
+            return str_replace("\n", '<br>', $marks($text));
+        }
+        $out = '';
+        foreach (preg_split('/\n{2,}/', trim($text)) ?: [] as $block) {
+            $lines = explode("\n", $block);
+            if (! array_all($lines, fn (string $l): bool => str_starts_with($l, '|') && str_ends_with($l, '|'))) {
+                $out .= '<p>'.str_replace("\n", '<br>', $marks($block)).'</p>';
+
+                continue;
+            }
+            $header = preg_match('/^\|(-{3,}\|)+$/', $lines[1] ?? '') === 1;
+            $rows = array_values(array_filter($lines, fn (string $l): bool => preg_match('/^\|(-{3,}\|)+$/', $l) !== 1));
+            $out .= '<table>'.implode('', array_map(function (string $row, int $i) use ($header, $marks): string {
+                $tag = $header && $i === 0 ? 'th' : 'td';
+                // Dentro de una fórmula, la barra es parte de ella
+                $cells = preg_split('/(?<!\\\\)\|/', substr(FormulaText::inside($row, fn (string $f): string => strtr($f, '|', "\x01")), 1, -1)) ?: [];
+
+                return '<tr>'.implode('', array_map(fn (string $c): string => "<$tag>".$marks(strtr(trim($c), ['\|' => '|', "\x01" => '|']))."</$tag>", $cells)).'</tr>';
+            }, $rows, array_keys($rows))).'</table>';
+        }
+
+        return $out;
+    }
+
+    private static function escaped(string $text): string
+    {
+        return htmlspecialchars((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $text), ENT_QUOTES | ENT_XML1, 'UTF-8');
+    }
+}

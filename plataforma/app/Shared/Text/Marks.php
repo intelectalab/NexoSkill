@@ -12,6 +12,8 @@ final class Marks
     /** Sin marcas, para un correo, un aviso o un resumen. */
     public static function plain(string $text): string
     {
+        // Una fórmula de LaTeX no se entiende escrita, y una figura no se ve
+        $text = (string) preg_replace(['/\\\\\(.+?\\\\\)/su', '/\[\[figura \d\]\]/'], ['fórmula', ''], $text);
         $text = (string) preg_replace([
             // Imágenes, archivos y videos, en su propio renglón
             '/^!\[((?:\\\\.|[^\\\\\]])*)\]\((?:imagen|dibujo):[^)]*\)$/mu', '/^\[\[(?:archivo|audio):[^|\]]*\|([^\]]*)\]\]$/mu', '/^\[\[video:(https:[^\]\s]+)\]\]$/mu',

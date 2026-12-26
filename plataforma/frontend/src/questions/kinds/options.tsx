@@ -1,10 +1,11 @@
 import { CheckSquare, CircleDot } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 
+import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { WithFormulas } from '../../ui/RichText';
 import { texts } from '../texts';
-import { type Chip, define, removeAt, textOf } from './define';
+import { type Chip, define, removeAt, replaceAt, textOf } from './define';
 import { Rows } from './rows';
 
 const t = texts.options;
@@ -13,9 +14,13 @@ export interface Option {
   text: string;
   correct: boolean;
   feedback?: string;
+  /** Se queda al final al mezclar: «Todas las anteriores». */
+  last?: true;
 }
 export interface OptionList {
   options: Option[];
+  /** No se mezcla: una opción nombra a las otras por su letra. */
+  fixed?: true;
 }
 interface Prompt {
   options: Chip[];
@@ -35,6 +40,7 @@ export function OptionsForm({
   many,
   max,
   explain = true,
+  mixes = false,
 }: {
   value: OptionList;
   onChange: (next: OptionList) => void;
@@ -43,11 +49,16 @@ export function OptionsForm({
   max: number;
   /** ¿Cada opción incorrecta lleva su mensaje? */
   explain?: boolean;
+  /** ¿Se elige qué opciones no se mezclan? */
+  mixes?: boolean;
 }) {
   const name = useId();
   const set = (at: number, change: Partial<Option>) =>
-    onChange({ options: value.options.map((o, i) => (i === at ? { ...o, ...change } : o)) });
-  return (
+    onChange({
+      ...value,
+      options: value.options.map((o, i) => (i === at ? { ...o, ...change } : o)),
+    });
+  const list = (
     <Rows
       label={t.label}
       hint={many ? t.hintMany : t.hintOne}
@@ -56,8 +67,8 @@ export function OptionsForm({
       min={2}
       max={max}
       add={t.add}
-      onAdd={() => onChange({ options: [...value.options, blank] })}
-      onRemove={(i) => onChange({ options: removeAt(value.options, i) })}
+      onAdd={() => onChange({ ...value, options: [...value.options, blank] })}
+      onRemove={(i) => onChange({ ...value, options: removeAt(value.options, i) })}
     >
       {(i) => {
         const row = value.options[i] ?? blank;
@@ -79,6 +90,7 @@ export function OptionsForm({
                   many
                     ? set(i, { correct: e.target.checked })
                     : onChange({
+                        ...value,
                         options: value.options.map((o, j) => ({ ...o, correct: i === j })),
                       })
                 }
@@ -86,6 +98,28 @@ export function OptionsForm({
               />
               {t.correct}
             </label>
+            {mixes && !value.fixed && (
+              <Check
+                checked={row.last ?? false}
+                onChange={(e) => {
+                  const rest = {
+                    text: row.text,
+                    correct: row.correct,
+                    feedback: row.feedback ?? '',
+                  };
+                  onChange({
+                    ...value,
+                    options: replaceAt(
+                      value.options,
+                      i,
+                      e.target.checked ? { ...rest, last: true } : rest,
+                    ),
+                  });
+                }}
+              >
+                {t.last}
+              </Check>
+            )}
             {explain && !row.correct && (
               <Field
                 label={t.feedback}
@@ -99,6 +133,21 @@ export function OptionsForm({
         );
       }}
     </Rows>
+  );
+  if (!mixes) return list;
+  return (
+    <>
+      {list}
+      <Check
+        checked={value.fixed ?? false}
+        onChange={(e) =>
+          onChange({ options: value.options, ...(e.target.checked ? { fixed: true } : {}) })
+        }
+      >
+        <span className="block font-semibold">{t.fixed}</span>
+        <span className="text-muted block">{t.fixedHint}</span>
+      </Check>
+    </>
   );
 }
 
@@ -180,7 +229,7 @@ export const single = define<OptionList, Prompt, { selected: string }, { selecte
       ],
     },
   },
-  Form: (props) => <OptionsForm {...props} many={false} max={6} />,
+  Form: (props) => <OptionsForm {...props} many={false} max={6} mixes />,
   Answer: ({ value, onChange, ...props }) => (
     <OptionsAnswer
       {...props}
@@ -212,7 +261,7 @@ export const multi = define<OptionList, Prompt, { selected: string[] }, { select
       ],
     },
   },
-  Form: (props) => <OptionsForm {...props} many max={8} />,
+  Form: (props) => <OptionsForm {...props} many max={8} mixes />,
   Answer: ({ value, onChange, ...props }) => {
     const chosen = value?.selected ?? [];
     return (
@@ -234,7 +283,9 @@ export const multi = define<OptionList, Prompt, { selected: string[] }, { select
       {prompt.options
         .filter((o) => solution.selected.includes(o.id))
         .map((o) => (
-          <li key={o.id}>{o.text}</li>
+          <li key={o.id}>
+            <WithFormulas text={o.text} />
+          </li>
         ))}
     </ul>
   ),

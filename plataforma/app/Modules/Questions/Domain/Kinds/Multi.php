@@ -24,7 +24,7 @@ final class Multi implements Kind
             self::fail('options', 'Deja al menos una opción incorrecta.');
         }
 
-        return new Built(['options' => $options], ['correct' => $correct], $feedback);
+        return new Built(['options' => $options, ...self::order($content)], ['correct' => $correct], $feedback);
     }
 
     public function form(array $prompt, array $secret, array $feedback): array

@@ -14,7 +14,7 @@ trait OneCorrect
 
     /**
      * @param  array<string, mixed>  $content
-     * @return array{list<array{id: string, text: string}>, string, array<string, string>} opciones, correcta y mensajes
+     * @return array{list<array{id: string, text: string, last?: true}>, string, array<string, string>} opciones, correcta y mensajes
      */
     private static function readOne(array $content, Ids $ids): array
     {

@@ -68,42 +68,213 @@ export const texts = {
       n === 0 ? 'Publicar las elegidas' : `Publicar ${plural(n, 'elegida', 'elegidas')}`,
   },
   import: {
-    open: 'Importar',
-    title: 'Importar preguntas',
-    detail:
-      'De Moodle, Excel o CSV. Entran como borrador: tus alumnos no las ven hasta que las publiques.',
-    moodle: 'En Moodle: Banco de preguntas, Exportar, «Formato Moodle XML».',
-    template: 'Descargar la plantilla de Excel',
-    file: 'Archivo',
-    fileHint: 'Hasta 500 preguntas y 20 MB. Las imágenes no se traen.',
-    unit: 'Materia o unidad',
-    unitHint: 'Para los temas nuevos que no la digan.',
-    level: 'Nivel de las que no lo digan',
-    check: 'Revisar el archivo',
-    checking: 'Revisando…',
-    found: (n: number) =>
-      n === 0
-        ? 'No hay preguntas para traer.'
-        : `Se pueden traer ${plural(n, 'pregunta', 'preguntas')}.`,
+    open: 'Traer preguntas',
+    title: 'Traer preguntas',
+    subtitle: 'Escríbelas de la forma más simple, o sube lo que ya tienes.',
+    back: 'Volver al banco',
+    tabs: {
+      guide: 'Guía',
+      write: 'Escribir o pegar',
+      upload: 'Subir archivos',
+      review: 'Revisar',
+    },
+    guide: {
+      choose: 'Elige según lo que tienes',
+      moodle: {
+        tag: 'Lo más completo',
+        title: 'Vengo de Moodle',
+        text: 'Exporta tu banco en **Moodle XML** y súbelo. Trae imágenes, fórmulas y categorías.',
+        action: 'Ver cómo exportar',
+      },
+      paper: {
+        tag: 'Lo más fácil',
+        title: 'Tengo mis preguntas en Word o en papel',
+        text: 'Cópialas y pégalas. Marca la correcta con un **asterisco**. Ves el resultado al instante.',
+        action: 'Escribir o pegar',
+      },
+      many: {
+        tag: 'Lo más rápido',
+        title: 'Tengo muchos archivos',
+        text: 'Moodle XML, TXT, Excel o CSV: hasta 50 a la vez.',
+        action: 'Subir archivos',
+      },
+      easy: 'El formato fácil, en cuatro reglas',
+      sample:
+        '¿Qué equipo protege la vista?\n- Casco\n* Lentes de seguridad\n- Guantes\n\nEl casco vence.\nVerdadero',
+      rules: [
+        'Una **línea en blanco** separa las preguntas.',
+        'Las opciones empiezan con un **guion** (-).',
+        'La correcta empieza con un **asterisco** (\\*).',
+        'Verdadero o falso: escribe **Verdadero** o **Falso** debajo.',
+      ],
+      word: 'Sin letras, sin números y sin palabras en inglés. **En Word**, que cambia los asteriscos por viñetas, pon la correcta en **negrita** y pega: se reconoce sola.',
+      other: '¿Las tienes en otra plataforma?',
+      from: (name: string) => `Traer preguntas desde ${name}`,
+      template: 'Descargar plantilla',
+      upload: 'Subir mi archivo',
+      exports: 'Llévate tus preguntas',
+      exportsDetail: 'Tus preguntas son tuyas: descárgalas para usarlas en otra plataforma.',
+      xml: 'Descargar en Moodle XML',
+      aiken: 'Descargar en Aiken',
+      exported: (n: number) =>
+        n === 0
+          ? 'No hay preguntas para descargar.'
+          : `Se descargaron ${plural(n, 'pregunta', 'preguntas')}.`,
+      leftOut: (names: string) => `No caben en ese formato: ${names}.`,
+    },
+    sources: {
+      moodle: {
+        name: 'Moodle',
+        detail: 'XML: lo más completo',
+        steps: [
+          'En tu curso de Moodle, abre **Banco de preguntas**.',
+          'Elige **Exportar** y luego **Formato Moodle XML**.',
+          'Elige la categoría y descarga el archivo.',
+          'Súbelo aquí.',
+        ],
+        text: 'Los nombres pueden variar según la versión y el idioma.',
+      },
+      txt: {
+        name: 'TXT de Moodle',
+        detail: 'Aiken o GIFT',
+        steps: [],
+        text: 'Sube tal cual el TXT que ya subes a Moodle, en formato Aiken o GIFT. Puedes elegir varios a la vez.',
+      },
+      excel: {
+        name: 'Excel',
+        detail: 'Una pregunta por fila',
+        steps: [],
+        text: 'Una pregunta por fila. Columnas: pregunta, opciones, correcta, tema, nivel y explicación. La plantilla ya las trae, con ejemplos.',
+      },
+    },
+    templateFile: 'plantilla-preguntas.txt',
+    write: {
+      title: 'Escribe o pega aquí',
+      label: 'Preguntas',
+      examples: 'Ejemplos',
+      names: [
+        'Ejemplo: básico',
+        'Ejemplo: todos los tipos',
+        'Ejemplo: con un caso',
+        'Pegado de Moodle (Aiken)',
+      ],
+      own: 'Tu texto',
+      more: 'Más cosas que puedes escribir',
+      rows: [
+        ['* en varias opciones', 'Varias respuestas correctas'],
+        ['= 15 días', 'Respuesta corta o número. Con «|» aceptas otra: = 15 | quince'],
+        ['Perú -> Lima', 'Relacionar: una pareja por línea'],
+        ['Lentes de seguridad *', 'El asterisco también vale al final'],
+        ['> Porque…', 'Explicación que se ve al responder'],
+        ['Tema: Seguridad', 'Vale para las que siguen'],
+        ['Caso: …', 'Texto que comparten las preguntas que siguen'],
+        ['Fin del caso', 'Las que siguen ya no usan el caso'],
+      ],
+      result: 'Así quedan',
+      ready: (n: number) => (n === 1 ? '1 lista' : `${String(n)} listas`),
+      wrong: (n: number) => `${String(n)} por corregir`,
+      repeated: (n: number) =>
+        n === 1 ? '1 ya está en tu banco' : `${String(n)} ya están en tu banco`,
+      empty: 'Escribe tu primera pregunta y aparecerá aquí.',
+      isExample: 'Es un ejemplo. Bórralo y escribe o pega tus preguntas.',
+      level: 'Nivel',
+    },
+    card: {
+      case: 'Caso',
+      noText: '(sin texto)',
+      essay: 'La califica el docente. Si debía tener opciones, escríbelas debajo con un guion.',
+      explanation: (text: string) => `Explicación: ${text}`,
+      last: 'Esa opción se queda al final al mezclar.',
+      line: (n: number) => `Línea ${String(n)}:`,
+      right: 'Correcta:',
+    },
+    upload: {
+      drop: 'Arrastra aquí tus archivos',
+      limits: 'Hasta 50 archivos de 20 MB: Moodle XML, TXT, Excel o CSV',
+      choose: 'Elegir archivos',
+      topic: 'Van al tema',
+      detect: 'Detectar por el archivo',
+      level: 'Nivel',
+      later: 'Lo decido al revisar',
+      exists: 'Si ya existe',
+      ways: {
+        ask: 'Avisarme',
+        skip: 'Omitir la repetida',
+        replace: 'Reemplazar la del banco',
+        keep: 'Conservar las dos',
+      },
+      privacy: 'No subas exámenes con nombres o notas de alumnos.',
+      tooMany: 'Son más de 50 archivos. Se tomaron los primeros 50.',
+      kind: 'Ese archivo no se puede leer. Usa Moodle XML, TXT, Excel (.xlsx) o CSV.',
+      size: 'Pesa más de 20 MB. Divídelo en varios.',
+    },
+    review: {
+      empty: 'Todavía no hay nada por revisar. Sube tus archivos y aquí verás cómo llegan.',
+      reading: (at: number, of: number) => `Leyendo ${String(at)} de ${String(of)}…`,
+      savingFiles: (at: number, of: number) => `Guardando ${String(at)} de ${String(of)}…`,
+      found: 'Encontradas',
+      ready: 'Listas',
+      wrong: 'Por revisar',
+      repeated: 'Repetidas',
+      see: 'Ver',
+      columns: ['Pregunta', 'Archivo', 'Qué pasa', 'Acción'],
+      fix: 'Corregir',
+      fixOne: (name: string) => `Corregir: ${name}`,
+      whole: 'Todo el archivo',
+      notRead: 'No se pudo leer',
+      tips: 'Consejos para mejorar tu examen',
+      longest: (n: number, of: number) =>
+        `La respuesta correcta es la más larga en ${String(n)} de ${String(of)} preguntas`,
+      longestDetail:
+        'Un alumno atento puede acertar sin saber. Alarga las otras opciones o acorta la correcta.',
+      noCase: (n: number) =>
+        n === 1
+          ? '1 pregunta menciona un caso que no vino en el archivo'
+          : `${String(n)} preguntas mencionan un caso que no vino en el archivo`,
+      noCaseDetail: 'Pega el texto del caso y se mostrará junto a ellas.',
+      last: (n: number) =>
+        n === 1
+          ? '1 termina en «Todas las anteriores»'
+          : `${String(n)} terminan en «Todas las anteriores»`,
+      lastDetail: 'Se quedarán al final cuando se mezclen las opciones.',
+      negative: (n: number) =>
+        n === 1 ? '1 pide lo que «no» es' : `${String(n)} piden lo que «no» es`,
+      negativeDetail:
+        'Muchos alumnos pasan por alto el «no» o el «excepto». Al revisar el borrador puedes ponerlo en negrita.',
+      noOpening: (n: number) =>
+        n === 1 ? 'A 1 le falta el «¿»' : `A ${String(n)} les falta el «¿»`,
+      noOpeningDetail: 'Marca a cuáles se lo agregamos.',
+      noteDetail: (n: number) => plural(n, 'pregunta', 'preguntas'),
+      caseText: 'Texto del caso',
+      caseFor: 'Se muestra junto a',
+      openFor: 'Agregar el «¿» a',
+      all: 'Marcar todas',
+      done: 'Listo',
+      images: 'Las imágenes',
+      imagesDetail: (n: number) =>
+        n === 1
+          ? 'Llega 1 imagen. Quedará en la biblioteca de tu institución.'
+          : `Llegan ${String(n)} imágenes. Quedarán en la biblioteca de tu institución.`,
+      author: 'Quién las hizo',
+      license: 'Licencia',
+      level: 'Nivel de las que no lo traen',
+      chooseLevel: 'Elige un nivel',
+      topics: (names: string) => `Temas nuevos: ${names}.`,
+      report: 'Descargar el informe',
+      reportFile: 'informe-preguntas.csv',
+      reportColumns: ['Archivo', 'Número', 'Línea', 'Pregunta', 'Qué pasa'],
+      alreadyThere: 'Ya está en tu banco',
+      onlyFirst: (n: number) => `Se muestran las primeras ${String(n)}.`,
+      clear: 'Empezar de nuevo',
+    },
+    save: (n: number) => (n === 1 ? 'Guardar la lista' : `Guardar las ${String(n)} listas`),
+    saving: 'Guardando…',
     saved: (n: number) =>
       n === 1
-        ? 'Se trajo 1 pregunta como borrador.'
-        : `Se trajeron ${String(n)} preguntas como borrador.`,
-    repeated: (n: number) =>
-      n === 1
-        ? '1 ya estaba en el banco y no se repite.'
-        : `${String(n)} ya estaban en el banco y no se repiten.`,
-    topics: (names: string) => `Temas nuevos: ${names}.`,
-    errors: (n: number) => (n === 1 ? '1 no se puede traer' : `${String(n)} no se pueden traer`),
-    notes: (n: number) =>
-      n === 1 ? '1 necesita un arreglo tuyo' : `${String(n)} necesitan un arreglo tuyo`,
-    save: (n: number) => `Traer ${plural(n, 'pregunta', 'preguntas')}`,
-    saving: 'Trayendo…',
-    other: 'Elegir otro archivo',
-    report: 'Descargar esta lista',
-    reportFile: 'importacion.csv',
-    reportColumns: ['Número', 'Pregunta', 'Qué revisar'],
-    review: 'Revisar los borradores',
+        ? '1 pregunta guardada como borrador'
+        : `${String(n)} preguntas guardadas como borrador`,
+    savedDetail: 'Tus alumnos no las ven hasta que las publiques.',
+    drafts: 'Revisar los borradores',
   },
   topics: {
     detail: 'Los temas ordenan las preguntas. Después, el alumno practica y ve su avance por tema.',
@@ -271,6 +442,13 @@ export const texts = {
     },
     stem: 'Pregunta',
     stemHint: 'Para dar formato: **negrita**, *cursiva*, - lista',
+    bold: (word: string) => `Poner «${word}» en negrita`,
+    boldHint: 'Muchos alumnos lo pasan por alto.',
+    extras: 'Caso e imágenes de la pregunta (opcional)',
+    case: 'Caso',
+    caseHint: 'Un texto que se lee antes de la pregunta. Varias preguntas pueden llevar el mismo.',
+    figure: (n: number) => `Imagen ${String(n)}`,
+    figureHint: 'Van debajo de la pregunta. Para ponerla en otro lugar, escribe ahí [[figura 1]].',
     hint: 'Pista (opcional)',
     hintHint: 'La ve quien falla la primera vez, antes de volver a intentar.',
     explanation: 'Explicación',
@@ -293,6 +471,7 @@ export const texts = {
     problems: 'Revisa lo que está marcado en rojo.',
   },
   player: {
+    case: 'Caso',
     check: 'Comprobar',
     send: 'Enviar respuesta',
     checking: 'Revisando…',
@@ -948,6 +1127,9 @@ export const texts = {
     needed: 'Exámenes que hacían falta:',
   },
   options: {
+    last: 'Mantener al final al mezclar',
+    fixed: 'No mezclar esta pregunta',
+    fixedHint: 'Para opciones como «A y B son correctas», que nombran a las otras por su letra.',
     label: 'Opciones',
     hintOne: 'Marca la correcta. Al alumno le llegan en otro orden.',
     hintMany:

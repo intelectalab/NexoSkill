@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Domain\Kinds;
 
+use App\Modules\Questions\Domain\FormulaText;
 use App\Modules\Questions\Domain\InvalidResponse;
 
 /** Lo que se repite entre los tipos. */
@@ -43,6 +44,8 @@ trait Common
      */
     private static function brackets(string $text, string $field): array
     {
+        // Los corchetes de una fórmula, como \sqrt[3]{x}, no son espacios para completar
+        $text = FormulaText::inside($text, fn (string $latex): string => strtr($latex, ['[' => "\u{E010}", ']' => "\u{E011}"]));
         $parts = preg_split('/\[([^\[\]]*)\]/u', trim($text), flags: PREG_SPLIT_DELIM_CAPTURE) ?: [];
 
         foreach ($parts as $i => $part) {
@@ -54,7 +57,7 @@ trait Common
             }
         }
 
-        return $parts;
+        return array_map(fn (string $part): string => strtr($part, ["\u{E010}" => '[', "\u{E011}" => ']']), $parts);
     }
 
     /**

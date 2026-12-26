@@ -21,6 +21,7 @@ use App\Modules\Questions\Application\RunActivity;
 use App\Modules\Questions\Application\RunChallenge;
 use App\Modules\Questions\Application\RunMock;
 use App\Modules\Questions\Application\RunPractice;
+use App\Modules\Questions\Console\ListMixedOptions;
 use App\Modules\Questions\Http\AudioController;
 use App\Modules\Questions\Http\BankController;
 use App\Modules\Questions\Http\ImageController;
@@ -53,10 +54,15 @@ final class QuestionsServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if ($this->app->runningInConsole()) {
+            $this->commands([ListMixedOptions::class]);
+        }
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->job(new CloseQuizzes)->everyFifteenSeconds();
         });
 
+        // Hasta 50 archivos juntos, que se revisan y después se guardan; y mientras escribe, una por pausa
+        RateLimiter::for('imports', fn (Request $request): Limit => Limit::perMinute(240)->by('imports|'.$request->session()->getId()));
         // Un juego manda una petición por jugada
         RateLimiter::for('samples', fn (Request $request): Limit => Limit::perMinute(240)->by('samples|'.$request->ip()));
         Route::post('api/v1/landing/activities/{kind}', SampleController::class)->where('kind', '[a-z0-9_]{1,24}')->middleware('throttle:samples');
@@ -92,7 +98,8 @@ final class QuestionsServiceProvider extends ServiceProvider
                 Route::post('topics', [BankController::class, 'addTopic'])->middleware('may:bank.edit');
                 Route::get('questions', [QuestionController::class, 'index']);
                 Route::post('questions', [QuestionController::class, 'store'])->middleware('may:bank.edit');
-                Route::post('import', [ImportController::class, 'store'])->middleware('throttle:uploads')->middleware('may:bank.edit');
+                Route::post('import', [ImportController::class, 'store'])->middleware('throttle:imports')->middleware('may:bank.edit');
+                Route::get('export', [ImportController::class, 'export']);
             });
             Route::put('topics/{topic}', [BankController::class, 'updateTopic'])->whereUuid('topic')->middleware('may:bank.edit');
             Route::delete('topics/{topic}', [BankController::class, 'deleteTopic'])->whereUuid('topic')->middleware('may:bank.edit');

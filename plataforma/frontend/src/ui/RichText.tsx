@@ -15,6 +15,21 @@ import {
   type Run,
 } from './text/read';
 
+// La librería que las dibuja solo se baja donde hay una
+const LatexFormula = lazy(() =>
+  import('./LatexFormula').then((m) => ({ default: m.LatexFormula })),
+);
+
+/** Una fórmula de LaTeX; mientras llega, como está escrita. */
+export const Latex = ({ text }: { text: string }) => (
+  <Suspense fallback={<span className="font-mono break-words">{text}</span>}>
+    {/* La envoltura, porque a <math> no todo navegador le puede ocultar el contenido mientras espera */}
+    <span>
+      <LatexFormula latex={text} />
+    </span>
+  </Suspense>
+);
+
 const Media = lazy(() => import('./text/Media').then((m) => ({ default: m.Media })));
 
 /**
@@ -32,11 +47,25 @@ export function RichText({ text }: { text: string }) {
   );
 }
 
-/** Para una lista: el texto tal cual, solo con sus fórmulas dibujadas. */
+/** Para una lista o una opción: el texto tal cual, solo con sus fórmulas y negritas. De un enunciado con tabla o figuras, lo demás. */
 export function WithFormulas({ text }: { text: string }) {
-  return text
-    .split(/`([^`]+)`/)
-    .map((part, i) => (i % 2 === 1 ? <Formula key={i} text={part} /> : part));
+  const bare = text
+    .replace(/\[\[figura \d\]\]/g, '')
+    .replace(/^\|.*\|$/gm, '')
+    .trim();
+  return (bare || text).split(/(\\\(.+?\\\)|`[^`]+`|\*\*(?=\S).+?(?<=\S)\*\*)/s).map((part, i) =>
+    i % 2 === 0 ? (
+      part
+    ) : part.startsWith('`') ? (
+      <Formula key={i} text={part.slice(1, -1)} />
+    ) : part.startsWith('*') ? (
+      <strong key={i}>
+        <WithFormulas text={part.slice(2, -2)} />
+      </strong>
+    ) : (
+      <Latex key={i} text={part.slice(2, -2)} />
+    ),
+  );
 }
 
 const inner = 'flow-root space-y-3';
@@ -217,7 +246,17 @@ function List({ list }: { list: ListBlock }) {
 const Line = ({ of }: { of: Inline[] }) =>
   of.map((run, i) => (
     <Fragment key={i}>
-      {'line' in run ? <br /> : 'formula' in run ? <Formula text={run.formula} /> : marked(run)}
+      {'line' in run ? (
+        <br />
+      ) : 'formula' in run ? (
+        run.latex ? (
+          <Latex text={run.formula} />
+        ) : (
+          <Formula text={run.formula} />
+        )
+      ) : (
+        marked(run)
+      )}
     </Fragment>
   ));
 

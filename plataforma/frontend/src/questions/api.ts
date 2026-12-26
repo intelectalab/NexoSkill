@@ -1,4 +1,5 @@
 import { request } from '../http';
+import type { Image } from './images';
 
 export type Level = 1 | 2 | 3 | 4 | 5;
 export type Status = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
@@ -44,6 +45,17 @@ export interface QuestionInput {
   hint: string;
   explanation: string;
   content: unknown;
+  /** Un texto que se lee antes; varias preguntas pueden llevar el mismo. */
+  case?: string;
+  figures?: Figure[];
+  /** Se trajo de un archivo sin explicación, y así se puede probar. */
+  unexplained?: boolean;
+}
+
+export interface Figure {
+  image: Image;
+  /** De qué archivo salió: así no se trae dos veces. */
+  print?: string;
 }
 
 export interface Question extends QuestionInput {
@@ -93,7 +105,7 @@ export interface Review {
   criteria: { id: string; text: string; points: number; met: boolean }[];
 }
 
-export type Prompt = { stem: string } & Record<string, unknown>;
+export type Prompt = { stem: string; case?: string; figures?: Figure[] } & Record<string, unknown>;
 
 export interface ActivityQuestion {
   id: string;
@@ -140,13 +152,77 @@ export interface Filter {
   page?: number;
 }
 
-/** Lo que venía en un archivo de Moodle, Excel o CSV. Sin guardar, dice qué pasaría. */
+/** Lo que conviene mirar de una pregunta traída. No impide guardarla. */
+export type Trait = 'LONGEST' | 'NO_CASE' | 'LAST' | 'NEGATIVE' | 'NO_OPENING';
+
+/** Cómo queda una pregunta traída, con su respuesta. */
+export interface Shown {
+  stem: string;
+  case: string;
+  explanation: string;
+  /** right: null si no es correcta ni incorrecta. `to` es la pareja. */
+  lines: { text: string; right: boolean | null; to?: string }[];
+}
+
+export interface ReadyQuestion {
+  number: number;
+  /** En qué línea empieza, si es texto. */
+  line: number | null;
+  name: string;
+  kind: string;
+  topic: string;
+  notes: string[];
+  before: string;
+  /** Lo que llegó entero: FORMULA, IMAGE, TABLE, UNIT, VARIABLES. */
+  kept: string[];
+  images: number;
+  traits: Trait[];
+  /** La misma en dos archivos lleva la misma huella. */
+  print: string;
+  shown: Shown;
+  preview: { kind: string; prompt: Prompt } | null;
+}
+export interface UnreadQuestion {
+  number: number;
+  line: number | null;
+  name: string;
+  message: string;
+  /** Lo que decía, para corregirlo. */
+  before: string;
+}
+
+/** Lo que venía en un archivo o en un texto pegado. Sin guardar, dice qué pasaría. */
 export interface Imported {
   saved: boolean;
-  ready: { number: number; name: string; kind: string; topic: string; notes: string[] }[];
-  errors: { number: number; name: string; message: string }[];
+  ready: ReadyQuestion[];
+  errors: UnreadQuestion[];
   repeated: number;
+  repeats: { number: number; line: number | null; name: string }[];
+  replaced: number;
   new_topics: string[];
+  images: number;
+}
+
+export type Repeated = 'skip' | 'replace' | 'keep';
+
+export interface ImportOptions {
+  save?: boolean;
+  level?: string;
+  topic?: string;
+  repeated?: Repeated;
+  image_author?: string;
+  image_license?: string;
+  case?: string;
+  case_for?: number[];
+  openings?: number[];
+}
+
+export interface Exported {
+  name: string;
+  text: string;
+  count: number;
+  /** Cuántas no caben en ese formato, por tipo. */
+  left_out: Record<string, number>;
 }
 
 type Data<T> = { data: T };
@@ -185,14 +261,21 @@ export const questions = {
     request<Data<Question>>('PUT', `/questions/${id}`, { body }).then(data),
   publishMany: (question_ids: string[]) =>
     request<undefined>('POST', '/questions/publish', { body: { question_ids } }),
-  import: (bank: string, file: File, level: string, unit: string, save: boolean) => {
+  import: (bank: string, from: File | string, options: ImportOptions, signal?: AbortSignal) => {
     const body = new FormData();
-    body.set('file', file);
-    body.set('level', level);
-    body.set('unit', unit);
-    if (save) body.set('save', '1');
-    return request<Data<Imported>>('POST', `/banks/${bank}/import`, { body }).then(data);
+    if (typeof from === 'string') body.set('text', from);
+    else body.set('file', from);
+    for (const [key, value] of Object.entries(options)) {
+      if (Array.isArray(value)) value.forEach((v) => body.append(`${key}[]`, String(v)));
+      else if (value !== '' && value !== false) body.set(key, value === true ? '1' : String(value));
+    }
+    return request<Data<Imported>>('POST', `/banks/${bank}/import`, {
+      body,
+      ...(signal ? { signal } : {}),
+    }).then(data);
   },
+  export: (bank: string, format: 'xml' | 'aiken') =>
+    request<Data<Exported>>('GET', `/banks/${bank}/export?format=${format}`).then(data),
   remove: (id: string) => request<undefined>('DELETE', `/questions/${id}`),
   restore: (id: string) => request<undefined>('POST', `/questions/${id}/restore`),
   makeGeneral: (id: string, topic_id: string) =>

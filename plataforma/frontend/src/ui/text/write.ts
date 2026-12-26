@@ -55,7 +55,7 @@ function writeRuns(runs: Inline[], care: Care, line: string): string {
   for (let i = 0; i < runs.length;) {
     const run = runs[i];
     if (!run) break;
-    if ('formula' in run) out += `\`${run.formula}\``;
+    if ('formula' in run) out += run.latex ? `\\(${run.formula}\\)` : `\`${run.formula}\``;
     if ('line' in run) out += line;
     if (!('text' in run)) {
       i++;

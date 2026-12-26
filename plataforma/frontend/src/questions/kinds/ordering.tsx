@@ -2,6 +2,8 @@ import { ArrowDown, ArrowUp, GripVertical, ListOrdered } from 'lucide-react';
 import { type PointerEvent, useRef, useState } from 'react';
 
 import { Field } from '../../ui/Field';
+import { plain } from '../../ui/plain';
+import { WithFormulas } from '../../ui/RichText';
 import { texts } from '../texts';
 import { type Chip, define, removeAt, replaceAt, textOf } from './define';
 import { moved, Rows } from './rows';
@@ -105,14 +107,16 @@ export const ordering = define<{ items: string[] }, { items: Chip[] }, Sequence,
                   <GripVertical aria-hidden="true" className="text-muted size-5 shrink-0" />
                 )}
                 <span className="text-muted tabular-nums">{i + 1}.</span>
-                <span className="min-w-0 font-semibold break-words">{text}</span>
+                <span className="min-w-0 font-semibold break-words">
+                  <WithFormulas text={text} />
+                </span>
               </span>
               {!disabled && (
                 <span className="flex shrink-0">
                   <button
                     type="button"
                     className={icon}
-                    aria-label={t.up(text)}
+                    aria-label={t.up(plain(text))}
                     disabled={i === 0}
                     onClick={() => step(id, i - 1)}
                   >
@@ -121,7 +125,7 @@ export const ordering = define<{ items: string[] }, { items: Chip[] }, Sequence,
                   <button
                     type="button"
                     className={icon}
-                    aria-label={t.down(text)}
+                    aria-label={t.down(plain(text))}
                     disabled={i === sequence.length - 1}
                     onClick={() => step(id, i + 1)}
                   >
@@ -140,7 +144,9 @@ export const ordering = define<{ items: string[] }, { items: Chip[] }, Sequence,
   Solution: ({ prompt, solution }) => (
     <ol className="list-decimal pl-6">
       {solution.sequence.map((id) => (
-        <li key={id}>{textOf(prompt.items, id)}</li>
+        <li key={id}>
+          <WithFormulas text={textOf(prompt.items, id)} />
+        </li>
       ))}
     </ol>
   ),

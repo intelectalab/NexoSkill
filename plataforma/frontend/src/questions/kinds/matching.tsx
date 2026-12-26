@@ -1,6 +1,7 @@
 import { Cable } from 'lucide-react';
 
 import { Field } from '../../ui/Field';
+import { WithFormulas } from '../../ui/RichText';
 import { texts } from '../texts';
 import { Pool, Slot } from './chips';
 import { type Chip, define, removeAt, replaceAt, textOf } from './define';
@@ -111,7 +112,9 @@ export const matching = define<Content, Prompt, Pairs, Pairs>({
         <ul className="grid gap-3">
           {prompt.left.map((l) => (
             <li key={l.id} className="grid items-center gap-2 sm:grid-cols-2 sm:gap-4">
-              <span className="font-semibold break-words">{l.text}</span>
+              <span className="font-semibold break-words">
+                <WithFormulas text={l.text} />
+              </span>
               <Slot
                 chips={chips}
                 id={l.id}
@@ -132,7 +135,10 @@ export const matching = define<Content, Prompt, Pairs, Pairs>({
     <ul className="grid gap-1">
       {prompt.left.map((l) => (
         <li key={l.id}>
-          {l.text} → <strong>{textOf(prompt.right, solution.pairs[l.id])}</strong>
+          <WithFormulas text={l.text} /> →{' '}
+          <strong>
+            <WithFormulas text={textOf(prompt.right, solution.pairs[l.id])} />
+          </strong>
         </li>
       ))}
     </ul>

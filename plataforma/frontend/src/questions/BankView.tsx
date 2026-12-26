@@ -9,6 +9,7 @@ import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { plain } from '../ui/plain';
 import { WithFormulas } from '../ui/RichText';
 import { Select } from '../ui/Select';
 import { tabLook, tabRow } from '../ui/tab';
@@ -22,7 +23,7 @@ import {
   questions,
   type Topic,
 } from './api';
-import { ImportQuestions } from './ImportQuestions';
+import { TakeQuestions } from './import/TakeQuestions';
 import { KindCards } from './KindCards';
 import { kinds } from './kinds';
 import { QuestionEditor } from './QuestionEditor';
@@ -50,6 +51,7 @@ export function BankView({
   const [editing, setEditing] = useState<Editing | null>(
     startWith !== null && kinds[startWith] ? { id: null, kind: startWith } : null,
   );
+  const [taking, setTaking] = useState(false);
   const [version, setVersion] = useState(0);
   // Aquí y no en la lista: al volver de una pregunta se sigue donde estaba
   const [filter, setFilter] = useState<Filter>({});
@@ -70,6 +72,27 @@ export function BankView({
           onStarted?.();
           window.scrollTo(0, 0);
         }}
+      />
+    );
+  }
+
+  if (taking) {
+    const back = (next?: Filter) => {
+      if (next) {
+        setFilter(next);
+        setTab('questions');
+      }
+      setTaking(false);
+      setVersion(version + 1);
+      window.scrollTo(0, 0);
+    };
+    return (
+      <TakeQuestions
+        bank={bank}
+        // Pueden traer temas nuevos
+        onSaved={() => void questions.bank(courseId).then(setBank, () => undefined)}
+        onBack={() => back()}
+        onDrafts={() => back({ status: 'DRAFT' })}
       />
     );
   }
@@ -102,7 +125,10 @@ export function BankView({
           filter={filter}
           onFilter={setFilter}
           onOpen={setEditing}
-          onTopics={async () => setBank(await questions.bank(courseId))}
+          onTake={() => {
+            setTaking(true);
+            window.scrollTo(0, 0);
+          }}
         />
       ) : (
         <Topics bank={bank} onBank={setBank} />
@@ -113,7 +139,7 @@ export function BankView({
 
 type Asking =
   | { kind: 'remove' | 'take-out' | 'general'; question: QuestionRow }
-  | { kind: 'gallery' | 'bring' | 'import' };
+  | { kind: 'gallery' | 'bring' };
 
 function Questions({
   bank,
@@ -121,15 +147,14 @@ function Questions({
   filter,
   onFilter,
   onOpen,
-  onTopics,
+  onTake,
 }: {
   bank: Bank;
   courseId: string | null;
   filter: Filter;
   onFilter: (filter: Filter) => void;
   onOpen: (editing: Editing) => void;
-  /** Una importación puede traer temas nuevos. */
-  onTopics: () => Promise<void>;
+  onTake: () => void;
 }) {
   const [page, setPage] = useState<QuestionPage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -190,7 +215,7 @@ function Questions({
               {t.bring}
             </Button>
           )}
-          <Button look="plain" onClick={() => setAsking({ kind: 'import' })}>
+          <Button look="plain" onClick={onTake}>
             <Upload aria-hidden="true" className="-ml-1 inline size-5" /> {texts.import.open}
           </Button>
         </div>
@@ -309,20 +334,6 @@ function Questions({
           </Button>
         </Dialog>
       )}
-      {asking?.kind === 'import' && (
-        <ImportQuestions
-          bank={bank.id}
-          onSaved={() => {
-            void onTopics();
-            reload();
-          }}
-          onReview={() => {
-            setAsking(null);
-            change({ q: '', topic: '', kind: '', status: 'DRAFT' });
-          }}
-          onClose={() => setAsking(null)}
-        />
-      )}
       {asking?.kind === 'bring' && courseId !== null && (
         <Bring
           courseId={courseId}
@@ -398,12 +409,12 @@ function Row({
     <li className="hover:bg-soft flex flex-wrap items-center gap-x-4 px-2">
       {chosen !== null && (
         <Check checked={chosen} onChange={onChoose}>
-          <span className="sr-only">{texts.drafts.choose(q.stem)}</span>
+          <span className="sr-only">{texts.drafts.choose(plain(q.stem))}</span>
         </Check>
       )}
       <button
         type="button"
-        aria-label={t.open(q.stem)}
+        aria-label={t.open(plain(q.stem))}
         onClick={() => onOpen({ id: q.id, kind: null })}
         className="group flex min-h-16 min-w-0 flex-1 basis-60 items-center gap-4 py-3 text-left"
       >
@@ -461,7 +472,7 @@ function Row({
                 <button
                   type="button"
                   className={small}
-                  aria-label={`${t.archive}: ${q.stem}`}
+                  aria-label={`${t.archive}: ${plain(q.stem)}`}
                   onClick={() => onAsk({ kind: 'remove', question: q })}
                 >
                   {t.archive}

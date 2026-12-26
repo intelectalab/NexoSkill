@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { asApiError } from '../http';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { plain } from '../ui/plain';
 import { WithFormulas } from '../ui/RichText';
 import { Select } from '../ui/Select';
 import { type QuestionRow, questions } from './api';
@@ -114,7 +115,7 @@ export function QuestionPicker({
                 <button
                   type="button"
                   className={icon}
-                  aria-label={t.up(q.stem)}
+                  aria-label={t.up(plain(q.stem))}
                   disabled={i === 0}
                   onClick={() => onChange(moved(picked, i, i - 1))}
                 >
@@ -123,7 +124,7 @@ export function QuestionPicker({
                 <button
                   type="button"
                   className={icon}
-                  aria-label={t.down(q.stem)}
+                  aria-label={t.down(plain(q.stem))}
                   disabled={i === picked.length - 1}
                   onClick={() => onChange(moved(picked, i, i + 1))}
                 >
@@ -132,7 +133,7 @@ export function QuestionPicker({
                 <button
                   type="button"
                   className={icon}
-                  aria-label={t.remove(q.stem)}
+                  aria-label={t.remove(plain(q.stem))}
                   onClick={() => onChange(picked.filter((p) => p.id !== q.id))}
                 >
                   <X aria-hidden="true" className="size-5" />
@@ -178,7 +179,7 @@ export function QuestionPicker({
               <li key={q.id}>
                 <button
                   type="button"
-                  aria-label={`${t.add}: ${q.stem}`}
+                  aria-label={`${t.add}: ${plain(q.stem)}`}
                   onClick={() => onChange([...picked, { id: q.id, kind: q.kind, stem: q.stem }])}
                   className="hover:bg-soft flex min-h-14 w-full items-center gap-3 px-2 py-2 text-left"
                 >

@@ -3,7 +3,7 @@
  *   # Título · ## Subtítulo · - lista · 1. lista · > cita · | tabla | · ![qué se ve](imagen:…) · [[archivo:…|nombre]]
  *   ::: aviso … ::: · ::: columnas … +++ … ::: · ``` código ```
  * Dentro de una línea:
- *   **negrita** · *cursiva* · {_subrayado_} · [texto](https://…) · `x^2 + 1` · {br} · \* para escribir el signo tal cual
+ *   \(\frac{1}{2}\) una fórmula de LaTeX · **negrita** · *cursiva* · {_subrayado_} · [texto](https://…) · `x^2 + 1` · {br} · \* para escribir el signo tal cual
  */
 export interface Run {
   text: string;
@@ -13,7 +13,8 @@ export interface Run {
   /** https://… o curso:identificador, otra parte del mismo curso. */
   href?: string;
 }
-export type Inline = Run | { formula: string } | { line: true };
+/** Con `latex`, la fórmula está escrita entre \( y \); si no, entre comillas invertidas. */
+export type Inline = Run | { formula: string; latex?: true } | { line: true };
 
 export type ImageSize = 'chica' | 'mediana' | 'grande';
 export type ImagePlace = 'izquierda' | 'centro' | 'derecha';
@@ -68,6 +69,7 @@ const WORD = `[\\p{L}\\p{N}_*]`;
 
 const TOKEN = new RegExp(
   [
+    '\\\\\\((.+?)\\\\\\)',
     `\\\\([${ESCAPABLE}])`,
     '`([^`]+)`',
     `\\*\\*(?=\\S)(${ANY}+?)(?<=\\S)\\*\\*(?!\\*)`,
@@ -112,8 +114,10 @@ function readLine(text: string, marks: Marks): Inline[] {
   let last = 0;
   for (const match of text.matchAll(TOKEN)) {
     out.push({ ...marks, text: text.slice(last, match.index) });
-    const [all, escaped, formula, bold, inWord, under, italic, line, label, href, bare] = match;
-    if (escaped !== undefined) out.push({ ...marks, text: escaped });
+    const [all, latex, escaped, formula, bold, inWord, under, italic, line, label, href, bare] =
+      match;
+    if (latex !== undefined) out.push({ formula: latex, latex: true });
+    else if (escaped !== undefined) out.push({ ...marks, text: escaped });
     else if (formula !== undefined) out.push({ formula });
     else if (bold !== undefined) out.push(...readLine(bold, { ...marks, bold: true }));
     else if (under !== undefined) out.push(...readLine(under, { ...marks, under: true }));
@@ -133,6 +137,8 @@ function readLine(text: string, marks: Marks): Inline[] {
 export const readInline = (text: string): Inline[] =>
   join(
     text
+      // Una fórmula puede ocupar varios renglones
+      .replace(/\\\(.+?\\\)/gs, (all) => all.replace(/\s*\n\s*/g, ' '))
       .split('\n')
       .flatMap((l, i) => [...(i > 0 ? [{ line: true as const }] : []), ...readLine(l, {})]),
   );
@@ -167,7 +173,7 @@ function readList(lines: string[]): ListBlock | null {
 
 const splitRow = (line: string) => {
   const cells: string[] = [''];
-  for (const part of line.slice(1, -1).match(/\\.|`[^`]*`|\||[^\\|`]+|[\\`]/gu) ?? [])
+  for (const part of line.slice(1, -1).match(/\\\(.*?\\\)|\\.|`[^`]*`|\||[^\\|`]+|[\\`]/gu) ?? [])
     if (part === '|') cells.push('');
     else cells[cells.length - 1] += part;
   return cells.map((c) => c.trim());
@@ -287,7 +293,9 @@ function readColumns(lines: string[]): Block[][] {
 }
 
 const words = (of: Inline[]): string =>
-  of.map((r) => ('text' in r ? r.text : 'formula' in r ? r.formula : '\n')).join('');
+  of
+    .map((r) => ('text' in r ? r.text : 'formula' in r ? (r.latex ? 'fórmula' : r.formula) : '\n'))
+    .join('');
 
 const plainBlock = (b: Block): string => {
   switch (b.type) {
@@ -316,9 +324,12 @@ const plainBlock = (b: Block): string => {
   }
 };
 
+/** Dónde va cada figura de una pregunta. */
+const FIGURE = /\[\[figura \d\]\]/g;
+
 /** Un texto sin las marcas de formato, para leerlo en voz alta o mostrarlo en una tarjeta. */
 export const plain = (text: string) =>
-  readBlocks(text)
+  readBlocks(text.replace(FIGURE, ''))
     .map((r) => plainBlock(r.block))
     .filter((t) => t !== '')
     .join('\n');

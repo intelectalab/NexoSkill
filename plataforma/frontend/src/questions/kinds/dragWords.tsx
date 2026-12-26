@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 
 import { Field } from '../../ui/Field';
 import { TextArea } from '../../ui/TextArea';
+import { WithFormulas } from '../../ui/RichText';
 import { texts } from '../texts';
 import { Pool, Slot } from './chips';
 import { type Chip, define, removeAt, replaceAt, textOf } from './define';
@@ -22,6 +23,15 @@ interface Prompt {
 interface Slots {
   slots: Record<string, string>;
 }
+
+/** WithFormulas quita los espacios de los extremos, y aquí separan el texto de las fichas. */
+const Written = ({ text }: { text: string }) => (
+  <>
+    {/^\s*/.exec(text)?.[0]}
+    <WithFormulas text={text} />
+    {text.trim() === '' ? '' : /\s*$/.exec(text)?.[0]}
+  </>
+);
 
 export const dragWords = define<Content, Prompt, Slots, Slots>({
   name: 'Completar espacios',
@@ -87,7 +97,9 @@ export const dragWords = define<Content, Prompt, Slots, Slots>({
         <p className="leading-loose whitespace-pre-line">
           {prompt.segments.map((s, i) =>
             typeof s === 'string' ? (
-              <Fragment key={i}>{s}</Fragment>
+              <Fragment key={i}>
+                <Written text={s} />
+              </Fragment>
             ) : (
               <Slot
                 key={s.slot}
@@ -112,9 +124,13 @@ export const dragWords = define<Content, Prompt, Slots, Slots>({
     <p className="whitespace-pre-line">
       {prompt.segments.map((s, i) =>
         typeof s === 'string' ? (
-          <Fragment key={i}>{s}</Fragment>
+          <Fragment key={i}>
+            <Written text={s} />
+          </Fragment>
         ) : (
-          <strong key={i}>{textOf(prompt.bank, solution.slots[s.slot])}</strong>
+          <strong key={i}>
+            <WithFormulas text={textOf(prompt.bank, solution.slots[s.slot])} />
+          </strong>
         ),
       )}
     </p>

@@ -8,10 +8,10 @@ import { kinds } from '../questions/kinds';
 import type { AnyKind } from '../questions/kinds/define';
 import { Closed } from '../questions/Player';
 import { type Stage, StageContext } from '../questions/stage';
+import { Stem } from '../questions/Stem';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Notice } from '../ui/Notice';
-import { RichText } from '../ui/RichText';
 import { clock, useCountdown } from '../ui/useClock';
 import { useSubmit } from '../ui/useSubmit';
 import { quiz, type QuizAttempt, type QuizCover, type QuizQuestion } from './api';
@@ -435,7 +435,7 @@ function Answering({
   return (
     <>
       <div className="text-lg">
-        <RichText text={question.prompt.stem} />
+        <Stem prompt={question.prompt} />
       </div>
       <view.Answer
         prompt={question.prompt}
@@ -489,7 +489,7 @@ export function Seen({
       </p>
       <StageContext value={{ ...stage, renewAudio: null }}>
         <div className="text-lg">
-          <RichText text={question.prompt.stem} />
+          <Stem prompt={question.prompt} />
         </div>
         {question.response === null ? (
           <p className="font-semibold">{t.blankAnswer}</p>

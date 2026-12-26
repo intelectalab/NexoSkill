@@ -58,6 +58,16 @@ interface ImageStore
      */
     public function toWebp(UploadedFile $upload, int $maxSide, string $field): string;
 
+    /**
+     * Quita del disco las que se acaban de guardar en una transacción que no terminó: su fila ya no existe.
+     *
+     * @param  list<string>  $fileIds  de storePicture
+     */
+    public function forgetPictures(array $fileIds): void;
+
+    /** El contenido de una imagen de pregunta, en WebP. Null si no está. */
+    public function pictureContent(string $fileId): ?string;
+
     /** Borra una imagen de pregunta. Quien llama ya comprobó que nadie la usa. */
     public function deletePicture(string $fileId): void;
 }

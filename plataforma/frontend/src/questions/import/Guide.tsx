@@ -1,0 +1,188 @@
+import { useState } from 'react';
+
+import { hrefOf } from '../../router';
+import { Button } from '../../ui/Button';
+import { download } from '../../ui/csv';
+import { Dialog } from '../../ui/Dialog';
+import { Notice } from '../../ui/Notice';
+import { WithFormulas } from '../../ui/RichText';
+import { useSubmit } from '../../ui/useSubmit';
+import { type Exported, questions } from '../api';
+import { kinds } from '../kinds';
+import { texts } from '../texts';
+import { examples } from './examples';
+
+const t = texts.import.guide;
+const sources = texts.import.sources;
+type Source = keyof typeof sources;
+const card = 'border-line bg-surface grid content-start gap-4 rounded-2xl border p-5';
+
+export function Guide({
+  bank,
+  onWrite,
+  onUpload,
+}: {
+  bank: string;
+  onWrite: () => void;
+  onUpload: () => void;
+}) {
+  const [from, setFrom] = useState<Source | null>(null);
+  const ways = [
+    { ...t.moodle, go: () => setFrom('moodle') },
+    { ...t.paper, go: onWrite },
+    { ...t.many, go: onUpload },
+  ];
+  return (
+    <div className="grid gap-5">
+      <section className={card}>
+        <h2 className="text-xl font-bold">{t.choose}</h2>
+        <div className="grid gap-4 lg:grid-cols-3">
+          {ways.map((way) => (
+            <div
+              key={way.title}
+              className="border-line grid grid-rows-[auto_auto_1fr_auto] justify-items-start gap-3 rounded-xl border p-4"
+            >
+              <span className="bg-chip text-brand-ink rounded-full px-2.5 py-0.5 text-[15px] font-semibold">
+                {way.tag}
+              </span>
+              <h3 className="text-lg font-bold">{way.title}</h3>
+              <p>
+                <WithFormulas text={way.text} />
+              </p>
+              <Button className="self-end" onClick={way.go}>
+                {way.action}
+              </Button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className={card}>
+        <h2 className="text-xl font-bold">{t.easy}</h2>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <pre className="border-line rounded-xl border p-4 font-mono text-[15px] whitespace-pre-wrap">
+            {t.sample}
+          </pre>
+          <ol className="grid list-decimal content-around gap-2 pl-6">
+            {t.rules.map((rule) => (
+              <li key={rule}>
+                <WithFormulas text={rule.replace('\\*', '*')} />
+              </li>
+            ))}
+          </ol>
+        </div>
+        <p className="text-muted">
+          <WithFormulas text={t.word} />
+        </p>
+      </section>
+
+      <section className={card}>
+        <h2 className="text-xl font-bold">{t.other}</h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {(Object.keys(sources) as Source[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setFrom(key)}
+              className="border-line hover:border-brand-ink grid min-h-14 gap-0.5 rounded-xl border p-4 text-left"
+            >
+              <strong>{sources[key].name}</strong>
+              <span className="text-muted">{sources[key].detail}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <Exports bank={bank} />
+
+      {from !== null && (
+        <Dialog title={t.from(sources[from].name)} onClose={() => setFrom(null)}>
+          <div className="grid gap-5">
+            {sources[from].steps.length > 0 && (
+              <ol className="grid list-decimal gap-2 pl-6">
+                {sources[from].steps.map((step) => (
+                  <li key={step}>
+                    <WithFormulas text={step} />
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p className={sources[from].steps.length > 0 ? 'text-muted' : ''}>
+              {sources[from].text}
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              {from === 'excel' ? (
+                <a
+                  href={hrefOf('/api/v1/questions/import/template')}
+                  download
+                  className="border-line hover:bg-soft rounded-button flex min-h-12 items-center border-2 px-6 font-semibold no-underline"
+                >
+                  {t.template}
+                </a>
+              ) : (
+                <Button
+                  look="plain"
+                  onClick={() =>
+                    download(texts.import.templateFile, `\uFEFF${examples[1] ?? ''}`, 'text/plain')
+                  }
+                >
+                  {t.template}
+                </Button>
+              )}
+              <Button
+                onClick={() => {
+                  setFrom(null);
+                  onUpload();
+                }}
+              >
+                {t.upload}
+              </Button>
+              <Button look="plain" onClick={() => setFrom(null)}>
+                {texts.close}
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+/** Lo que entra también puede salir. */
+function Exports({ bank }: { bank: string }) {
+  const [done, setDone] = useState<Exported | null>(null);
+  const take = async (format: 'xml' | 'aiken') => {
+    setDone(null);
+    const out = await questions.export(bank, format);
+    if (out.count > 0) download(out.name, out.text, format === 'xml' ? 'text/xml' : 'text/plain');
+    setDone(out);
+  };
+  const xml = useSubmit(() => take('xml'));
+  const aiken = useSubmit(() => take('aiken'));
+  const busy = xml.busy || aiken.busy;
+  const left = Object.entries(done?.left_out ?? {});
+  const problem = xml.message ?? aiken.message;
+  return (
+    <section className={card}>
+      <h2 className="text-xl font-bold">{t.exports}</h2>
+      <p>{t.exportsDetail}</p>
+      <div className="flex flex-wrap gap-3">
+        <Button look="plain" disabled={busy} onClick={xml.run}>
+          {t.xml}
+        </Button>
+        <Button look="plain" disabled={busy} onClick={aiken.run}>
+          {t.aiken}
+        </Button>
+      </div>
+      <div role="status" className="empty:hidden">
+        {done && <p>{t.exported(done.count)}</p>}
+        {left.length > 0 && (
+          <p className="text-warn">
+            {t.leftOut(left.map(([k, n]) => `${kinds[k]?.name ?? k} (${String(n)})`).join(', '))}
+          </p>
+        )}
+      </div>
+      {problem && <Notice>{problem}</Notice>}
+    </section>
+  );
+}

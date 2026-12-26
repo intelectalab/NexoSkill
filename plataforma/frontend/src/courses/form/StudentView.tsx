@@ -330,8 +330,25 @@ function Questions({ list }: { list: Picked[] }) {
   const open = async (id: string) => {
     setProblem(null);
     try {
-      const { kind, stem, hint, explanation, content } = await questions.get(id);
-      const input = { kind, stem, hint, explanation, content };
+      const {
+        kind,
+        stem,
+        hint,
+        explanation,
+        content,
+        case: story = '',
+        figures = [],
+      } = await questions.get(id);
+      const input: QuestionInput = {
+        kind,
+        stem,
+        hint,
+        explanation,
+        content,
+        case: story,
+        figures,
+        unexplained: true,
+      };
       const seed = newSeed();
       const { prompt, board } = await questions.preview(input, seed);
       setTrying({ input, prompt, board, seed });

@@ -17,7 +17,7 @@ final class Single implements Kind
     {
         [$options, $correct, $feedback] = self::readOne($content, $ids);
 
-        return new Built(['options' => $options], ['correct' => $correct], $feedback);
+        return new Built(['options' => $options, ...self::order($content)], ['correct' => $correct], $feedback);
     }
 
     public function form(array $prompt, array $secret, array $feedback): array

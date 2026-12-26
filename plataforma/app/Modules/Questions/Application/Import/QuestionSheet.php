@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application\Import;
 
+use App\Modules\Questions\Domain\FormulaText;
+use App\Modules\Questions\Domain\OptionOrder;
 use App\Shared\Files\SheetReader;
 use App\Shared\Files\UnreadableFile;
-use Illuminate\Support\Str;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer;
 
@@ -97,7 +98,8 @@ final class QuestionSheet
     private static function found(int $number, array $row): Found
     {
         $get = fn (string $field): string => $row[$field] ?? '';
-        $name = Str::limit($get('stem'), 80);
+        $name = Found::nameOf($get('stem'));
+        $before = implode("\n", array_filter($row, fn (string $cell): bool => $cell !== ''));
         $level = null;
         $notes = [];
         try {
@@ -105,14 +107,13 @@ final class QuestionSheet
                 $level = preg_match('/^[1-5]$/', $get('level')) === 1 ? (int) $get('level') : throw new NotConverted('El nivel va del 1 al 5.');
             }
             $kind = self::kind($get('kind'));
-            [$content, $correct] = self::content($kind, $row, $notes);
+            $content = self::content($kind, $row, $notes);
             if ($get('image') !== '') {
                 $notes[] = "Lleva la imagen «{$get('image')}», que no se trae. Agrégala o cambia la pregunta.";
             }
             $explanation = $get('explanation');
-            if ($explanation === '') {
-                $explanation = $correct;
-                $notes[] = 'No traía explicación. Escribe por qué es esa la respuesta.';
+            if ($explanation === '' && $kind !== 'essay') {
+                $notes[] = QuestionText::NO_REASON;
             }
             if ($kind === 'quantity') {
                 $explanation = str_replace('{ans}', '{'.$get('formula').'}', $explanation);
@@ -121,12 +122,12 @@ final class QuestionSheet
             return new Found($number, $name, $get('topic'), $get('unit'), $level, [
                 'kind' => $kind,
                 'stem' => match ($kind) {
-                    'tf' => '¿Verdadero o falso?', 'drag_words' => 'Completa el texto.', default => $get('stem')
+                    'tf' => '¿Verdadero o falso?', 'drag_words' => 'Completa el texto.', default => FormulaText::normal($get('stem'))
                 },
                 'hint' => $get('hint'), 'explanation' => $explanation, 'content' => $content,
-            ], $notes);
+            ], $notes, before: mb_substr($before, 0, 600), kept: str_contains($before, '\\(') || str_contains($before, '$$') ? ['FORMULA'] : []);
         } catch (NotConverted $e) {
-            return new Found($number, $name, $get('topic'), $get('unit'), $level, error: $e->getMessage());
+            return new Found($number, $name, $get('topic'), $get('unit'), $level, error: $e->getMessage(), before: mb_substr($before, 0, 4000));
         }
     }
 
@@ -143,7 +144,7 @@ final class QuestionSheet
     /**
      * @param  array<string, string>  $row
      * @param  list<string>  $notes
-     * @return array{array<string, mixed>, string} el contenido, y la respuesta en palabras
+     * @return array<string, mixed>
      */
     private static function content(string $kind, array $row, array &$notes): array
     {
@@ -167,20 +168,17 @@ final class QuestionSheet
                     throw new NotConverted('Tiene más de una correcta. Cambia el tipo a «Varias respuestas».');
                 }
 
-                return [
-                    ['options' => array_map(fn (string $l, string $text): array => ['text' => $text, 'correct' => in_array($l, $marked, true), 'feedback' => $row["feedback_$l"] ?? ''], array_keys($options), array_values($options))],
-                    'La respuesta correcta es: '.implode('; ', array_intersect_key($options, array_flip($marked))).'.',
-                ];
+                return OptionOrder::content(array_map(fn (string $l, string $text): array => ['text' => FormulaText::normal($text), 'correct' => in_array($l, $marked, true), 'feedback' => $row["feedback_$l"] ?? ''], array_keys($options), array_values($options)));
             case 'tf':
                 $value = match (SheetReader::plain($correct)) {
                     'v', 'verdadero', 'true' => true, 'f', 'falso', 'false' => false, default => throw new NotConverted('En «Correcta» escribe V o F.')
                 };
 
-                return [['statements' => [['text' => $row['stem'] ?? '', 'value' => $value, 'feedback' => ($row['feedback_a'] ?? '') ?: ($row['feedback_b'] ?? '')]]], $value ? 'Es verdadero.' : 'Es falso.'];
+                return ['statements' => [['text' => FormulaText::normal($row['stem'] ?? ''), 'value' => $value, 'feedback' => ($row['feedback_a'] ?? '') ?: ($row['feedback_b'] ?? '')]]];
             case 'drag_words':
-                return [['text' => $row['stem'] ?? '', 'distractors' => array_values($options)], strtr($row['stem'] ?? '', ['[' => '', ']' => ''])];
+                return ['text' => FormulaText::normal($row['stem'] ?? ''), 'distractors' => array_values($options)];
             case 'order':
-                return [['items' => array_values($options)], 'El orden es: '.implode('; ', $options).'.'];
+                return ['items' => array_values($options)];
             case 'match':
                 $pairs = $extras = [];
                 foreach ($options as $text) {
@@ -195,17 +193,17 @@ final class QuestionSheet
                     throw new NotConverted('Cada pareja va en una opción, así: Fuerza => newton.');
                 }
 
-                return [['pairs' => $pairs, 'extras' => $extras], implode('; ', array_map(fn (array $p): string => "{$p['left']}: {$p['right']}", $pairs)).'.'];
+                return ['pairs' => $pairs, 'extras' => $extras];
             case 'numeric':
-                return [['value' => $correct, 'tolerance' => $row['tolerance'] ?? ''], "La respuesta correcta es: $correct."];
+                return ['value' => $correct, 'tolerance' => $row['tolerance'] ?? ''];
             case 'short_text':
                 $accepted = array_values(array_filter(array_map(trim(...), explode('|', $correct)), fn (string $t): bool => $t !== ''));
 
-                return [['accepted' => $accepted], 'La respuesta correcta es: '.($accepted[0] ?? '').'.'];
+                return ['accepted' => $accepted];
             case 'essay':
                 $notes[] = 'Escribe con qué criterios la vas a calificar.';
 
-                return [['criteria' => [['text' => 'Responde lo que se pide', 'points' => 5]], 'model_answer' => $correct], 'La califica tu docente.'];
+                return ['criteria' => [['text' => 'Responde lo que se pide', 'points' => 5]], 'model_answer' => $correct];
             default:
                 $tolerance = str_replace([' ', '%'], '', $row['tolerance'] ?? '');
                 if ($tolerance !== '' && ! str_contains($row['tolerance'] ?? '', '%')) {
@@ -214,7 +212,7 @@ final class QuestionSheet
                 }
                 [$variables, $rules] = self::variables($row['variables'] ?? '');
 
-                return [['variables' => $variables, 'rules' => $rules, 'formula' => $row['formula'] ?? '', 'unit' => '', 'others' => [], 'tolerance' => is_numeric($tolerance) ? (float) $tolerance : $tolerance], 'La respuesta es {ans}.'];
+                return ['variables' => $variables, 'rules' => $rules, 'formula' => $row['formula'] ?? '', 'unit' => '', 'others' => [], 'tolerance' => is_numeric($tolerance) ? (float) $tolerance : $tolerance];
         }
     }
 
@@ -290,7 +288,8 @@ final class QuestionSheet
         $missing = array_diff(self::REQUIRED, $columns);
         if ($missing !== []) {
             $names = implode(', ', array_map(fn (string $f): string => '«'.self::COLUMNS[$f].'»', $missing));
-            throw new UnreadableFile("Faltan estas columnas en la primera fila: $names. Usa la plantilla.");
+            $people = array_any($titles, fn (string $t): bool => preg_match('/^(notas?|promedio|dni|codigo|apellidos.*|nombres?|alumnos?|estudiantes?|participantes?)$/', SheetReader::plain($t)) === 1);
+            throw new UnreadableFile("Faltan estas columnas en la primera fila: $names. ".($people ? 'Parece una lista de alumnos o de notas: no se guardó nada de ella.' : 'Usa la plantilla.'));
         }
 
         return $columns;

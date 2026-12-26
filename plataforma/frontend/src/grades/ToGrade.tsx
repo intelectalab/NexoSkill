@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { when } from '../dates';
 import { Listen } from '../questions/audio';
 import { CriteriaList } from '../questions/kinds/criteria';
+import { Stem } from '../questions/Stem';
 import { navigate } from '../router';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
@@ -291,7 +292,7 @@ function AnswersForm({ review }: { review: AnswerReview }) {
           <section key={a.id} className={`${card} items-start lg:grid-cols-[3fr_2fr] lg:gap-8`}>
             <div className="grid min-w-0 gap-5">
               <div className="text-lg">
-                <RichText text={a.prompt.stem} />
+                <Stem prompt={a.prompt} />
               </div>
               <div className="bg-soft grid gap-2 rounded-xl p-4">
                 <p className="font-semibold">{t.answer}</p>

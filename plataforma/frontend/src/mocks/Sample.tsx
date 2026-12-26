@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { kinds } from '../questions/kinds';
 import type { AnyKind } from '../questions/kinds/define';
 import { StageContext } from '../questions/stage';
+import { Stem } from '../questions/Stem';
 import { Dialog } from '../ui/Dialog';
 import { Loaded } from '../ui/Loaded';
-import { RichText } from '../ui/RichText';
 import { useLoad } from '../ui/useLoad';
 import { type Mock, mocks, type SampleQuestion } from './api';
 import { texts } from './texts';
@@ -54,7 +54,7 @@ function Question({ question: q }: { question: SampleQuestion }) {
       }}
     >
       <div className="text-lg">
-        <RichText text={q.prompt.stem} />
+        <Stem prompt={q.prompt} />
       </div>
       <view.Answer
         prompt={q.prompt}

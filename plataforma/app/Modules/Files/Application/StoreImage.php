@@ -55,6 +55,19 @@ final readonly class StoreImage implements ImageStore
         return ['id' => $id, 'name' => "$name.webp", 'size' => (int) $this->context->elevate(fn () => DB::table('files')->where('id', $id)->value('size_bytes')), 'mime' => 'image/webp', 'status' => 'CLEAN'];
     }
 
+    public function forgetPictures(array $fileIds): void
+    {
+        $tenant = (string) $this->context->tenantId();
+        Storage::disk(config()->string('filesystems.files_disk'))->delete(array_map(fn (string $id): string => "$tenant/".self::PICTURE."/$id.webp", $fileIds));
+    }
+
+    public function pictureContent(string $fileId): ?string
+    {
+        $file = DB::table('files')->where('id', $fileId)->where('purpose', self::PICTURE)->first(['disk', 'path']);
+
+        return $file === null ? null : Storage::disk($file->disk)->get($file->path);
+    }
+
     public function deletePicture(string $fileId): void
     {
         $this->context->elevate(function () use ($fileId): void {

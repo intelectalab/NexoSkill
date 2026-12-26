@@ -6,7 +6,8 @@ import { type Block, type Embed, type Inline, join, type ListBlock, type Run } f
 const inlineTo = (of: Inline[]): JSONContent[] =>
   of.map((r) => {
     if ('line' in r) return { type: 'hardBreak' };
-    if ('formula' in r) return { type: 'formula', attrs: { text: r.formula } };
+    if ('formula' in r)
+      return { type: 'formula', attrs: { text: r.formula, latex: r.latex ?? false } };
     const marks = [
       ...(r.href === undefined ? [] : [{ type: 'link', attrs: { href: r.href } }]),
       ...(r.bold ? [{ type: 'bold' }] : []),
@@ -74,7 +75,10 @@ const inlineFrom = (nodes: JSONContent[]): Inline[] =>
   join(
     nodes.flatMap((n): Inline[] => {
       if (n.type === 'hardBreak') return [{ line: true }];
-      if (n.type === 'formula') return [{ formula: String((n.attrs as { text: string }).text) }];
+      if (n.type === 'formula') {
+        const { text, latex } = n.attrs as { text: string; latex?: boolean };
+        return [latex ? { formula: text, latex } : { formula: text }];
+      }
       const run: Run = { text: n.text ?? '' };
       for (const mark of n.marks ?? []) {
         if (mark.type === 'bold') run.bold = true;

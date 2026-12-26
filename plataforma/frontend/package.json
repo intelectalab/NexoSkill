@@ -38,7 +38,8 @@
     "@tiptap/starter-kit": "^3.35.3",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "temml": "^0.14.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,0 +1,435 @@
+import { useState } from 'react';
+
+import { Button } from '../../ui/Button';
+import { Check } from '../../ui/Check';
+import { csv, download } from '../../ui/csv';
+import { Dialog } from '../../ui/Dialog';
+import { Field } from '../../ui/Field';
+import { WithFormulas } from '../../ui/RichText';
+import { Select } from '../../ui/Select';
+import { TextArea } from '../../ui/TextArea';
+import type { UnreadQuestion } from '../api';
+import type { License } from '../images';
+import { texts } from '../texts';
+import { ReadyCard, Story } from './Card';
+import { Saved } from './Saved';
+import { gather, keyOf, type Listed, type Settings, type Source, withTrait } from './sources';
+
+const t = texts.import.review;
+const card = 'border-line bg-surface rounded-2xl border p-5';
+
+/** Lo que el docente decide al revisar, y se manda al guardar. */
+export interface Choices {
+  author: string;
+  license: License | '';
+  story: string;
+  storyFor: ReadonlySet<string>;
+  openings: ReadonlySet<string>;
+}
+export const noChoices: Choices = {
+  author: '',
+  license: '',
+  story: '',
+  storyFor: new Set(),
+  openings: new Set(),
+};
+
+type Seeing = { title: string; list: Listed[]; asks?: 'story' | 'openings' };
+
+/** Cómo llegó cada archivo, antes de guardar nada. */
+export function Review({
+  sources,
+  busy,
+  saved,
+  settings,
+  onSettings,
+  choices,
+  onChoices,
+  fixed,
+  onFix,
+  onSave,
+  onDrafts,
+  onClear,
+}: {
+  sources: Source[];
+  /** Qué se está leyendo o guardando. */
+  busy: string | null;
+  saved: number;
+  settings: Settings;
+  onSettings: (next: Settings) => void;
+  choices: Choices;
+  onChoices: (next: Choices) => void;
+  /** Las que ya se llevó a corregir. */
+  fixed: ReadonlySet<string>;
+  onFix: (key: string, question: UnreadQuestion) => void;
+  onSave: () => void;
+  onDrafts: () => void;
+  onClear: () => void;
+}) {
+  const [seeing, setSeeing] = useState<Seeing | null>(null);
+  if (sources.length === 0) return <p className="text-muted">{t.empty}</p>;
+
+  const { ready, repeated } = gather(sources, settings.repeated === 'keep');
+  const open = sources.filter((s) => s.state !== 'saved');
+  const wrong = sources.flatMap((source) =>
+    (source.result?.errors ?? [])
+      .map((question) => ({ key: keyOf(source, question.number), source, question }))
+      .filter((x) => !fixed.has(x.key)),
+  );
+  const failed = sources.filter((s) => s.problem !== null);
+  // Con «Reemplazar» o «Conservar», las del banco también se guardan
+  const again = settings.repeated === 'replace' || settings.repeated === 'keep';
+  const toSave =
+    ready.length + (again ? open.reduce((n, s) => n + (s.result?.repeats.length ?? 0), 0) : 0);
+  const images = open.reduce((n, s) => n + (s.result?.images ?? 0), 0);
+  const topics = [...new Set(open.flatMap((s) => s.result?.new_topics ?? []))];
+  const missing =
+    settings.level === '' ||
+    (images > 0 && (choices.author.trim() === '' || choices.license === ''));
+
+  const figures = [
+    { name: t.found, n: ready.length + wrong.length + repeated, list: null },
+    { name: t.ready, n: ready.length, list: ready },
+    { name: t.wrong, n: wrong.length, list: null },
+    { name: t.repeated, n: repeated, list: null },
+  ];
+
+  const report = () =>
+    download(
+      t.reportFile,
+      csv([
+        t.reportColumns,
+        ...failed.map((s) => [s.file.name, '', '', '', s.problem ?? '']),
+        ...sources.flatMap((s) => [
+          ...(s.result?.errors ?? []).map((q) => [
+            s.file.name,
+            String(q.number),
+            q.line === null ? '' : String(q.line),
+            q.name,
+            q.message,
+          ]),
+          ...(s.result?.repeats ?? []).map((q) => [
+            s.file.name,
+            String(q.number),
+            q.line === null ? '' : String(q.line),
+            q.name,
+            t.alreadyThere,
+          ]),
+          ...(s.result?.ready ?? [])
+            .filter((q) => q.notes.length > 0)
+            .map((q) => [
+              s.file.name,
+              String(q.number),
+              q.line === null ? '' : String(q.line),
+              q.name,
+              q.notes.join(' '),
+            ]),
+        ]),
+      ]),
+    );
+
+  return (
+    <div className="grid gap-5">
+      {busy && (
+        <p role="status" className="bg-soft rounded-xl px-4 py-3 font-semibold">
+          {busy}
+        </p>
+      )}
+      {saved > 0 && !busy && <Saved count={saved} onDrafts={onDrafts} />}
+      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {figures.map(({ name, n, list }) => (
+          <div key={name} className={`${card} grid content-start gap-1`}>
+            <dt className="text-muted">{name}</dt>
+            <dd className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-4xl font-bold tabular-nums">{n}</span>
+              {list !== null && n > 0 && (
+                <Button
+                  look="plain"
+                  className="px-4"
+                  aria-label={`${t.see}: ${name}`}
+                  onClick={() => setSeeing({ title: name, list })}
+                >
+                  {t.see}
+                </Button>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      {wrong.length + failed.length > 0 && (
+        <div
+          className={`${card} relative overflow-x-auto`}
+          tabIndex={0}
+          role="group"
+          aria-label={t.wrong}
+        >
+          <table className="w-full text-left max-sm:block">
+            <thead className="max-sm:sr-only">
+              <tr className="text-[15px]">
+                {t.columns.map((c, i) => (
+                  <th key={c} scope="col" className="pr-4 pb-2">
+                    {i === 3 ? <span className="sr-only">{c}</span> : c}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="max-sm:block">
+              {failed.map((s) => (
+                <tr
+                  key={s.id}
+                  className="border-line border-t align-top max-sm:grid max-sm:gap-2 max-sm:py-3"
+                >
+                  <td className="max-sm:p-0 py-3 pr-4 font-bold">{t.whole}</td>
+                  <td className="max-sm:p-0 py-3 pr-4 break-words">{s.file.name}</td>
+                  <td className="max-sm:p-0 py-3 pr-4" colSpan={2}>
+                    <Problem text={s.problem ?? t.notRead} />
+                  </td>
+                </tr>
+              ))}
+              {wrong.map(({ key, source, question: q }) => (
+                <tr
+                  key={key}
+                  className="border-line border-t align-top max-sm:grid max-sm:gap-2 max-sm:py-3"
+                >
+                  <td className="max-sm:p-0 py-3 pr-4 font-bold break-words">
+                    {q.number}. <WithFormulas text={q.name || texts.import.card.noText} />
+                  </td>
+                  <td className="max-sm:p-0 py-3 pr-4 break-words">{source.file.name}</td>
+                  <td className="max-sm:p-0 py-3 pr-4">
+                    <Problem
+                      text={
+                        q.line === null
+                          ? q.message
+                          : `${texts.import.card.line(q.line)} ${q.message}`
+                      }
+                    />
+                  </td>
+                  <td className="py-2 max-sm:p-0 sm:text-right">
+                    {q.before !== '' && (
+                      <Button
+                        look="plain"
+                        className="px-4"
+                        aria-label={t.fixOne(q.name)}
+                        onClick={() => onFix(key, q)}
+                      >
+                        {t.fix}
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <Tips list={ready} onSee={setSeeing} />
+
+      {ready.length > 0 && images > 0 && (
+        <section className={`${card} grid gap-4`}>
+          <h2 className="text-lg font-bold">{t.images}</h2>
+          <p>{t.imagesDetail(images)}</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label={t.author}
+              value={choices.author}
+              maxLength={200}
+              onChange={(e) => onChoices({ ...choices, author: e.target.value })}
+            />
+            <Select
+              label={t.license}
+              options={{ '': texts.images.chooseLicense, ...texts.images.licenseNames }}
+              value={choices.license}
+              onChange={(e) => onChoices({ ...choices, license: e.target.value as License | '' })}
+            />
+          </div>
+        </section>
+      )}
+
+      {toSave + repeated > 0 && (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Select
+            label={t.level}
+            options={{
+              ...(settings.level === '' ? { '': t.chooseLevel } : {}),
+              ...Object.fromEntries(Object.entries(texts.levels)),
+            }}
+            value={settings.level}
+            onChange={(e) => onSettings({ ...settings, level: e.target.value })}
+          />
+          {repeated > 0 && (
+            <Select
+              label={texts.import.upload.exists}
+              options={texts.import.upload.ways}
+              value={settings.repeated}
+              onChange={(e) =>
+                onSettings({ ...settings, repeated: e.target.value as Settings['repeated'] })
+              }
+            />
+          )}
+        </div>
+      )}
+      {topics.length > 0 && settings.topic === '' && ready.length > 0 && (
+        <p className="text-muted">{t.topics(topics.join(', '))}</p>
+      )}
+      <div className="flex flex-wrap gap-3">
+        {toSave > 0 && (
+          <Button onClick={onSave} disabled={busy !== null || missing}>
+            {texts.import.save(toSave)}
+          </Button>
+        )}
+        <Button look="plain" onClick={report} disabled={busy !== null}>
+          {t.report}
+        </Button>
+        <Button look="plain" onClick={onClear} disabled={busy !== null}>
+          {t.clear}
+        </Button>
+      </div>
+
+      {seeing && (
+        <See {...seeing} choices={choices} onChoices={onChoices} onClose={() => setSeeing(null)} />
+      )}
+    </div>
+  );
+}
+
+const Problem = ({ text }: { text: string }) => (
+  <span className="bg-warn-soft text-warn inline-block rounded-xl px-2.5 py-0.5 text-[15px] font-semibold">
+    {text}
+  </span>
+);
+
+/** Son sugerencias: no cambian nada ni impiden guardar. */
+function Tips({ list, onSee }: { list: Listed[]; onSee: (what: Seeing) => void }) {
+  const single = list.filter((x) => x.question.kind === 'single');
+  const longest = withTrait(single, 'LONGEST');
+  const tips: { title: string; detail: string; list: Listed[]; asks?: 'story' | 'openings' }[] = [];
+  if (single.length >= 10 && longest.length > single.length * 0.6)
+    tips.push({
+      title: t.longest(longest.length, single.length),
+      detail: t.longestDetail,
+      list: longest,
+    });
+  const noCase = withTrait(list, 'NO_CASE');
+  if (noCase.length > 0)
+    tips.push({
+      title: t.noCase(noCase.length),
+      detail: t.noCaseDetail,
+      list: noCase,
+      asks: 'story',
+    });
+  const last = withTrait(list, 'LAST');
+  if (last.length > 0) tips.push({ title: t.last(last.length), detail: t.lastDetail, list: last });
+  const negative = withTrait(list, 'NEGATIVE');
+  if (negative.length > 0)
+    tips.push({ title: t.negative(negative.length), detail: t.negativeDetail, list: negative });
+  const noOpening = withTrait(list, 'NO_OPENING');
+  if (noOpening.length > 0)
+    tips.push({
+      title: t.noOpening(noOpening.length),
+      detail: t.noOpeningDetail,
+      list: noOpening,
+      asks: 'openings',
+    });
+  // Lo que se cambió o faltó al traerlas, una vez por aviso
+  for (const note of new Set(list.flatMap((x) => x.question.notes))) {
+    const with_ = list.filter((x) => x.question.notes.includes(note));
+    tips.push({ title: note, detail: t.noteDetail(with_.length), list: with_ });
+  }
+  if (tips.length === 0) return null;
+  return (
+    <section className={`${card} grid gap-4`}>
+      <h2 className="text-lg font-bold">{t.tips}</h2>
+      <ul className="grid gap-4">
+        {tips.map((tip) => (
+          <li key={tip.title} className="flex items-center justify-between gap-4">
+            <p className="max-w-[70ch] min-w-0">
+              <strong className="block">{tip.title}</strong>
+              <span className="text-muted">{tip.detail}</span>
+            </p>
+            <Button
+              look="plain"
+              className="shrink-0 px-4"
+              aria-label={`${t.see}: ${tip.title}`}
+              onClick={() => onSee(tip)}
+            >
+              {t.see}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const SHOWN = 50;
+
+function See({
+  title,
+  list,
+  asks,
+  choices,
+  onChoices,
+  onClose,
+}: Seeing & { choices: Choices; onChoices: (next: Choices) => void; onClose: () => void }) {
+  const chosen = asks === 'story' ? choices.storyFor : choices.openings;
+  const set = (next: ReadonlySet<string>) =>
+    onChoices({ ...choices, ...(asks === 'story' ? { storyFor: next } : { openings: next }) });
+  const toggle = (key: string) => {
+    const next = new Set(chosen);
+    if (!next.delete(key)) next.add(key);
+    set(next);
+  };
+  // Para elegir a cuáles, se tienen que ver todas
+  const visible = asks ? list : list.slice(0, SHOWN);
+  return (
+    <Dialog title={title} onClose={onClose} wide>
+      <div className="grid gap-5">
+        {asks === 'story' && (
+          <TextArea
+            label={t.caseText}
+            rows={6}
+            maxLength={4000}
+            value={choices.story}
+            onChange={(e) =>
+              onChoices({
+                ...choices,
+                story: e.target.value,
+                // Al empezar, se proponen todas
+                storyFor:
+                  choices.story === '' && choices.storyFor.size === 0
+                    ? new Set(list.map((x) => x.key))
+                    : choices.storyFor,
+              })
+            }
+          />
+        )}
+        {asks && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="font-semibold">{asks === 'story' ? t.caseFor : t.openFor}</p>
+            <Button look="plain" onClick={() => set(new Set(list.map((x) => x.key)))}>
+              {t.all}
+            </Button>
+          </div>
+        )}
+        {list.length > visible.length && <p className="text-muted">{t.onlyFirst(SHOWN)}</p>}
+        {visible.map(({ key, question }) =>
+          asks ? (
+            <Check key={key} checked={chosen.has(key)} onChange={() => toggle(key)}>
+              <WithFormulas text={question.shown.stem} />
+            </Check>
+          ) : (
+            <div key={key} className="grid gap-3">
+              {question.shown.case && <Story text={question.shown.case} />}
+              <ReadyCard question={question} />
+            </div>
+          ),
+        )}
+        <Button look={asks ? 'main' : 'plain'} className="justify-self-start" onClick={onClose}>
+          {asks ? t.done : texts.close}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

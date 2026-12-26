@@ -108,7 +108,7 @@ it('de Moodle trae la materia y el tema de cada categoría', function (): void {
     $category = fn (string $path): string => "<question type=\"category\"><category><text>$path</text></category></question>";
     $question = fn (string $text): string => "<question type=\"numerical\"><name><text>N</text></name><questiontext><text>$text</text></questiontext><answer fraction=\"100\"><text>120</text><tolerance>0.01</tolerance></answer></question>";
     ($this->import)(moodle($question('Uno').$category('$course$/top/Física/Velocidad y km//h').$question('Dos').$category('$course$/Geometría plana').$question('Tres')))->assertOk()
-        ->assertJsonPath('data.new_topics', ['Mi materia · Importadas', 'Física · Velocidad y km/h', 'Mi materia · Geometría plana']);
+        ->assertJsonPath('data.new_topics', ['Mi materia · banco', 'Física · Velocidad y km/h', 'Mi materia · Geometría plana']);
 });
 
 it('convierte cada tipo de Moodle', function (): void {
@@ -117,7 +117,7 @@ it('convierte cada tipo de Moodle', function (): void {
         ->and($single['content']['options'])->toBe([['text' => '60 cm²', 'correct' => false, 'feedback' => 'Faltó dividir.'], ['text' => '30 cm²', 'correct' => true, 'feedback' => '']]);
 
     $multi = ($this->one)('multichoice', '<single>false</single>'.answers([['50', '2'], ['50', '3'], ['-100', '4']]));
-    expect($multi['kind'])->toBe('multi')->and(array_column($multi['content']['options'], 'correct'))->toBe([true, true, false])->and($multi['explanation'])->toBe('La respuesta correcta es: 2; 3.');
+    expect($multi['kind'])->toBe('multi')->and(array_column($multi['content']['options'], 'correct'))->toBe([true, true, false])->and($multi['explanation'])->toBe('')->and($multi['notes'][0])->toContain('No traía explicación');
 
     $tf = ($this->one)('truefalse', answers([['0', 'true', 'Refleja la del Sol.'], ['100', 'false']]), 'La Luna tiene luz propia.');
     expect($tf['content']['statements'])->toBe([['text' => 'La Luna tiene luz propia.', 'value' => false, 'feedback' => 'Refleja la del Sol.']]);
@@ -141,15 +141,16 @@ it('convierte cada tipo de Moodle', function (): void {
         ->and(($this->table)('audit_events')->where('action', 'question.imported')->count())->toBe(9);
 });
 
-it('avisa lo que no llega: imágenes, fórmulas y tipos que aquí no existen', function (): void {
+it('avisa lo que no llega: imágenes dañadas y tipos que aquí no existen', function (): void {
     $question = fn (string $type, string $text, string $extra = ''): string => "<question type=\"$type\"><name><text>De $type</text></name><questiontext format=\"html\"><text><![CDATA[$text]]></text>$extra</questiontext><generalfeedback><text>Porque sí.</text></generalfeedback>".answers([['100', '5']]).'</question>';
     $done = ($this->import)(moodle(
         $question('numerical', '<img src="@@PLUGINFILE@@/a.png"> ¿Cuántos ves?', '<file name="a.png" encoding="base64">AAAA</file>')
-        .$question('numerical', 'Halla \\(\\frac{10}{2}\\)').$question('calculated', 'Suma {a}+{b}').$question('raro', 'Hola')
+        .$question('numerical', 'Halla «math»«mfrac»«mn»10«/mn»«/mfrac»«/math»').$question('calculated', 'Suma {a}+{b}').$question('raro', 'Hola')
     ))->assertOk()->json('data');
 
     expect($done['ready'][0]['notes'])->toHaveCount(1)->and($done['ready'][0]['notes'][0])->toContain('imagen')->and($done['ready'][1]['notes'][0])->toContain('fórmula')
-        ->and($done['errors'])->toBe([['number' => 3, 'name' => 'De calculated', 'message' => 'No se trae este tipo: Calculada.'], ['number' => 4, 'name' => 'De raro', 'message' => 'No se trae este tipo: «raro».']]);
+        ->and($done['errors'])->toBe([['number' => 3, 'line' => null, 'name' => 'Suma {a}+{b}', 'message' => 'Es una calculada y no trae los valores de sus variables. Expórtala de nuevo desde Moodle.', 'before' => 'Suma {a}+{b}'],
+            ['number' => 4, 'line' => null, 'name' => 'Hola', 'message' => 'No se trae este tipo: «raro».', 'before' => 'Hola']]);
 });
 
 it('rechaza un archivo peligroso, roto o vacío, y no guarda nada', function (string $content, string $name, string $message): void {
@@ -163,7 +164,7 @@ it('rechaza un archivo peligroso, roto o vacío, y no guarda nada', function (st
     'sin preguntas' => ['<quiz></quiz>', 'a.xml', 'no tiene preguntas'],
     'sin columnas' => ["Nombre;Nota\nAna;15", 'a.csv', 'Faltan estas columnas'],
     'no es un Excel' => ['hola', 'a.xlsx', 'No se pudo leer'],
-    'otro formato' => ['%PDF-1.4', 'a.pdf', 'Moodle (.xml), Excel'],
+    'otro formato' => ['%PDF-1.4', 'a.pdf', 'Moodle (.xml), de texto (.txt), Excel'],
     'demasiadas' => ["Tipo;Tema;Enunciado\n".str_repeat("Ordenar;T;E\n", 501), 'a.csv', 'más de 500'],
 ]);
 

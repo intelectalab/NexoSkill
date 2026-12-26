@@ -8,9 +8,20 @@ import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type Bank, type Board, type Level, type Prompt, type Question, questions } from './api';
+import {
+  type Bank,
+  type Board,
+  type Figure,
+  type Level,
+  type Prompt,
+  type Question,
+  type QuestionInput,
+  questions,
+} from './api';
 import { kinds } from './kinds';
 import type { AnyKind } from './kinds/define';
+import { ImageField } from './ImageField';
+import { emphasized } from './advice';
 import { newSeed, Preview } from './Preview';
 import { texts } from './texts';
 import { TopicForm } from './TopicForm';
@@ -62,6 +73,8 @@ function EditorForm({
   const [level, setLevel] = useState<Level>(question?.level ?? 1);
   const [examOnly, setExamOnly] = useState(question?.exam_only ?? false);
   const [stem, setStem] = useState(question?.stem ?? '');
+  const [story, setStory] = useState(question?.case ?? '');
+  const [figures, setFigures] = useState<Figure[]>(question?.figures ?? []);
   const [hint, setHint] = useState(question?.hint ?? '');
   const [explanation, setExplanation] = useState(question?.explanation ?? '');
   const [content, setContent] = useState<unknown>(question?.content ?? kind.empty);
@@ -76,7 +89,17 @@ function EditorForm({
   // Qué botón envió el formulario. No se pinta: no hace falta que sea estado
   const action = useRef<'publish' | 'draft' | 'preview'>('publish');
 
-  const input = { kind: code, stem, hint, explanation, content };
+  const input: QuestionInput = {
+    kind: code,
+    stem,
+    hint,
+    explanation,
+    content,
+    case: story,
+    figures,
+    unexplained: question?.explanation === '',
+  };
+  const stronger = code === 'single' || code === 'multi' ? emphasized(stem) : null;
   const saving = useSubmit(async () => {
     if (action.current === 'preview') {
       const seed = newSeed();
@@ -194,6 +217,54 @@ function EditorForm({
             onChange={(e) => setStem(e.target.value)}
             error={fields.stem}
           />
+          {stronger && !readOnly && (
+            <p className="text-muted -mt-4 flex flex-wrap items-center gap-x-3">
+              <button
+                type="button"
+                onClick={() => setStem(stronger.text)}
+                className="text-brand-ink min-h-11 font-semibold underline"
+              >
+                {t.bold(stronger.word)}
+              </button>
+              {t.boldHint}
+            </p>
+          )}
+          <details
+            className="border-line rounded-xl border px-4"
+            open={story !== '' || figures.length > 0 || undefined}
+          >
+            <summary className="cursor-pointer py-3 font-semibold">{t.extras}</summary>
+            <div className="grid gap-5 pt-2 pb-4">
+              <TextArea
+                label={t.case}
+                hint={t.caseHint}
+                rows={4}
+                maxLength={4000}
+                value={story}
+                onChange={(e) => setStory(e.target.value)}
+                error={fields.case}
+              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                {[...figures, ...(figures.length < 4 ? [null] : [])].map((figure, i) => (
+                  <ImageField
+                    key={i}
+                    label={t.figure(i + 1)}
+                    optional
+                    value={figure?.image ?? null}
+                    error={fields[`figures.${String(i)}.image`] ?? fields[`figures.${String(i)}`]}
+                    onChange={(image) =>
+                      setFigures(
+                        image === null
+                          ? figures.filter((_, j) => j !== i)
+                          : [...figures.slice(0, i), { image }, ...figures.slice(i + 1)],
+                      )
+                    }
+                  />
+                ))}
+              </div>
+              <p className="text-muted">{t.figureHint}</p>
+            </div>
+          </details>
           <kind.Form
             value={content}
             onChange={setContent}

@@ -67,6 +67,58 @@ final readonly class QuestionImages
     }
 
     /**
+     * Una que venía dentro de otro archivo. Quien llama borra las suyas del disco si después no se guarda nada.
+     *
+     * @param  array<string, mixed>  $about  alt, author, license y source
+     * @return array{id: string, ratio: float}
+     */
+    public function addFrom(string $bytes, array $about): array
+    {
+        $about = self::about($about);
+        $picture = self::withFile($bytes, $this->images->storePicture(...));
+        DB::table('file_annotations')->insert([...$about, 'tenant_id' => $this->context->tenantId(), 'file_id' => $picture['id'], 'ratio' => $picture['ratio']]);
+
+        return $picture;
+    }
+
+    /**
+     * Para mostrarla antes de guardarla: chica y dentro de la misma respuesta.
+     *
+     * @return array{id: string, ratio: float, url: string, alt: string}
+     */
+    public function shownFrom(string $bytes, string $alt): array
+    {
+        $webp = self::withFile($bytes, fn (UploadedFile $file): string => $this->images->toWebp($file, 800, 'file'));
+        [$width, $height] = getimagesizefromstring($webp) ?: [1, 1];
+
+        return ['id' => '', 'ratio' => max(0.001, round($width / max(1, $height), 3)), 'url' => 'data:image/webp;base64,'.base64_encode($webp), 'alt' => $alt];
+    }
+
+    /** @param list<string> $ids */
+    public function forget(array $ids): void
+    {
+        $this->images->forgetPictures($ids);
+    }
+
+    /**
+     * @template T
+     *
+     * @param  \Closure(UploadedFile): T  $use
+     * @return T
+     */
+    private static function withFile(string $bytes, \Closure $use): mixed
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'imagen');
+        try {
+            file_put_contents($path, $bytes);
+
+            return $use(new UploadedFile($path, 'imagen', test: true));
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */

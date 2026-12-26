@@ -1,3 +1,5 @@
+import { plain } from '../../ui/plain';
+import { WithFormulas } from '../../ui/RichText';
 import { texts } from '../texts';
 import { type Chip, textOf } from './define';
 import type { useChips } from './useChips';
@@ -39,7 +41,7 @@ export function Pool({
               {...chips.chipProps(c.id)}
               className={`${look} bg-surface max-w-full cursor-grab ${chips.held === c.id ? 'border-brand-ink' : 'border-muted'}`}
             >
-              {c.text}
+              <WithFormulas text={c.text} />
             </button>
           </li>
         ))}
@@ -72,7 +74,7 @@ export function Slot({
       <button
         type="button"
         disabled={disabled}
-        aria-label={`${label}: ${text || t.empty}`}
+        aria-label={`${plain(label)}: ${plain(text) || t.empty}`}
         onClick={() => chips.tapSlot(id)}
         {...(chip && !disabled ? chips.chipProps(chip) : {})}
         className={`${look} ${inline ? 'mx-1 my-1 min-w-24 max-w-full' : 'w-full'} ${
@@ -81,7 +83,11 @@ export function Slot({
             : `border-dashed ${chips.held ? 'border-brand-ink bg-soft' : 'border-muted'}`
         }`}
       >
-        {text || <span className="text-muted font-normal">{inline ? '…' : t.dropHere}</span>}
+        {text ? (
+          <WithFormulas text={text} />
+        ) : (
+          <span className="text-muted font-normal">{inline ? '…' : t.dropHere}</span>
+        )}
       </button>
     </span>
   );

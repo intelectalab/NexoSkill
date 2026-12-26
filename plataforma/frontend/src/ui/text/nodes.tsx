@@ -7,7 +7,7 @@ import { StarterKit } from '@tiptap/starter-kit';
 import { createContext, useContext } from 'react';
 
 import { Formula } from '../Formula';
-import { EmbedView } from '../RichText';
+import { EmbedView, Latex } from '../RichText';
 import { type Embed, readBlocks } from './read';
 import { texts as t } from './texts';
 import { writeBlock } from './write';
@@ -47,13 +47,20 @@ function EmbedBox({ node, getPos, deleteNode, selected }: NodeViewProps) {
 
 function FormulaBox({ node, getPos, selected }: NodeViewProps) {
   const edit = useContext(EditThis);
-  const text = String((node.attrs as { text: unknown }).text);
+  const { text, latex } = node.attrs as { text: string; latex: boolean };
+  const look = `bg-soft inline rounded px-1.5 ${selected ? 'outline-brand-ink outline-2' : ''}`;
+  if (latex)
+    return (
+      <NodeViewWrapper as="span" contentEditable={false} className={look}>
+        <Latex text={text} />
+      </NodeViewWrapper>
+    );
   return (
     <NodeViewWrapper as="span" contentEditable={false}>
       <button
         type="button"
         aria-label={`${t.formula}: ${text}`}
-        className={`bg-soft inline rounded px-1.5 ${selected ? 'outline-brand-ink outline-2' : ''}`}
+        className={look}
         onClick={() => edit({ formula: text }, getPos() ?? 0)}
       >
         <Formula text={text} />
@@ -104,6 +111,11 @@ const FormulaNode = Node.create({
       default: '',
       parseHTML: (el: HTMLElement) => (el.getAttribute('data-formula') ?? '').replace(/[`\n]/g, ''),
       renderHTML: (attrs: { text?: string }) => ({ 'data-formula': attrs.text ?? '' }),
+    },
+    latex: {
+      default: false,
+      parseHTML: (el: HTMLElement) => el.hasAttribute('data-latex'),
+      renderHTML: (attrs: { latex?: boolean }) => (attrs.latex ? { 'data-latex': '' } : {}),
     },
   }),
   parseHTML: () => [{ tag: 'span[data-formula]' }],

@@ -84,11 +84,22 @@ final class Variants
     public static function fill(string $text, array $values): string
     {
         $names = array_keys($values);
-        $put = fn (string $text, bool $tidy): string => (string) preg_replace_callback('/\{([^{}]+)\}/', function (array $m) use ($values, $names): string {
-            $value = Formula::parse($m[1], $names)->value($values) ?? 0.0;
+        $number = function (string $inside) use ($values, $names): string {
+            $value = Formula::parse($inside, $names)->value($values) ?? 0.0;
 
             return fmod($value, 1) == 0.0 ? Formula::show($value, 15) : Formula::show($value, max(6, 3 + (int) floor(log10(abs($value)))));
-        }, $tidy ? self::guardSigns($text, $values) : $text);
+        };
+
+        return FormulaText::map($text, fn (string $plain): string => self::fillPlain($plain, $values, $number), $number);
+    }
+
+    /**
+     * @param  Values  $values
+     * @param  \Closure(string): string  $number
+     */
+    private static function fillPlain(string $text, array $values, \Closure $number): string
+    {
+        $put = fn (string $text, bool $tidy): string => (string) preg_replace_callback('/\{([^{}]+)\}/', fn (array $m): string => $number($m[1]), $tidy ? self::guardSigns($text, $values) : $text);
 
         // Los pares están fuera de las comillas invertidas; los impares, dentro
         $parts = explode('`', $text);
@@ -107,8 +118,19 @@ final class Variants
     public static function problem(string $text, array $rows): ?string
     {
         $names = array_keys($rows[0] ?? []);
-        preg_match_all('/\{([^{}]*)\}/', $text, $found);
-        foreach ($names === [] ? [] : $found[1] as $inside) {
+        $wanted = [];
+        // Dentro de una fórmula visual las llaves son de LaTeX: solo cuenta lo que va en \var{…}
+        FormulaText::map($text, function (string $plain) use (&$wanted): string {
+            preg_match_all('/\{([^{}]*)\}/', $plain, $found);
+            $wanted = [...$wanted, ...$found[1]];
+
+            return '';
+        }, function (string $inside) use (&$wanted): string {
+            $wanted[] = $inside;
+
+            return '';
+        });
+        foreach ($names === [] ? [] : $wanted as $inside) {
             try {
                 $formula = Formula::parse($inside, $names);
             } catch (FormulaError $e) {

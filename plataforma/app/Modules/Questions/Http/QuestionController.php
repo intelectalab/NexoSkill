@@ -104,6 +104,7 @@ final readonly class QuestionController
                 $audio->check($version['prompt'], false);
             }
             $images->check($request->input('content'), sample: true);
+            $images->check($version['prompt']['figures'] ?? [], sample: true);
         }, fn (array $shown): array => $images->linked($audio->linked($shown, $person->id()), $person->id()))]);
     }
 }
