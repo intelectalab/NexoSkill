@@ -7,6 +7,7 @@ namespace App\Modules\Platform;
 use App\Modules\Platform\Application\CheckServices;
 use App\Modules\Platform\Console\SavePlatformAdmin;
 use App\Modules\Platform\Console\WatchPlatform;
+use App\Modules\Platform\Domain\SiteImage;
 use App\Modules\Platform\Http\AddressController;
 use App\Modules\Platform\Http\ComplaintController;
 use App\Modules\Platform\Http\EnsurePlatformAdmin;
@@ -69,7 +70,7 @@ final class PlatformServiceProvider extends ServiceProvider
         // Un colegio entero sale a Internet con la misma dirección: el límite es más amplio
         Route::middleware('throttle:900,1')->prefix('api/v1/landing')->group(function (): void {
             Route::get('', [LandingController::class, 'show']);
-            Route::get('image', [LandingController::class, 'image']);
+            Route::get('images/{box}', [LandingController::class, 'image'])->whereIn('box', SiteImage::BOXES);
             Route::post('leads', [LeadController::class, 'ask'])->middleware('throttle:leads');
             Route::get('posts', [PostController::class, 'index']);
             Route::get('posts/images/{name}', [PostController::class, 'image'])->whereUuid('name');
@@ -89,8 +90,9 @@ final class PlatformServiceProvider extends ServiceProvider
 
                 Route::middleware(EnsurePlatformAdmin::class)->group(function (): void {
                     Route::put('landing', [LandingController::class, 'update']);
-                    Route::post('landing/image', [LandingController::class, 'storeImage']);
-                    Route::delete('landing/image', [LandingController::class, 'removeImage']);
+                    Route::post('landing/images/{box}', [LandingController::class, 'storeImage'])->whereIn('box', SiteImage::BOXES);
+                    Route::put('landing/images/{box}', [LandingController::class, 'describeImage'])->whereIn('box', SiteImage::BOXES);
+                    Route::delete('landing/images/{box}', [LandingController::class, 'removeImage'])->whereIn('box', SiteImage::BOXES);
                     Route::get('institutions', [InstitutionController::class, 'index']);
                     Route::post('institutions', [InstitutionController::class, 'store']);
                     Route::put('institutions/{institution}', [InstitutionController::class, 'update'])->whereUuid('institution');

@@ -1,10 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 import { addressFor } from './address';
 import type { Door, Landing } from './api';
 import { LandingPage } from './LandingPage';
+import { freeMonths } from './Plans';
 import { findDoors } from './search';
 
 const door = (name: string): Door => ({
@@ -15,22 +16,33 @@ const door = (name: string): Door => ({
   logo: null,
 });
 const landing = (more: Partial<Landing> = {}): Landing => ({
-  title: 'Bienvenidos',
-  subtitle: null,
+  title: 'Tu aula virtual',
+  subtitle: 'Con {tipos} tipos de actividad',
+  first_button: 'Pedir demo',
+  second_button: 'Así funciona',
   notice: null,
-  features_title: null,
-  features: [],
+  video_url: null,
   contact_email: null,
   contact_phone: null,
+  whatsapp: null,
   plans: [],
   questions: [],
   quotes: [],
-  form: false,
+  form: true,
+  hidden: [],
+  ready: [],
   posts: [],
-  image: null,
+  images: {},
+  kinds: 58,
   institutions: [door('Colegio San Martín'), door('Nido Sol')],
   ...more,
 });
+/** Abre el sitio en esa dirección. */
+const open = (path: string, data: Partial<Landing> = {}) => {
+  history.replaceState(null, '', path);
+  serve(landing(data));
+  return render(<LandingPage />);
+};
 const serve = (data: Landing) =>
   vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify({ data }))));
 
@@ -44,60 +56,114 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('lleva a cada institución', async () => {
-  serve(landing({ notice: 'Matrícula abierta', contact_phone: '+51 (1) 234-567' }));
-  render(<LandingPage />);
-  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Bienvenidos');
-  expect(screen.getByRole('link', { name: /Nido Sol/ })).toHaveAttribute(
+it('la portada cuenta los tipos de actividad y tiene sus partes', async () => {
+  open('/', {
+    notice: 'Matrícula abierta',
+    contact_phone: '+51 (1) 234-567',
+    whatsapp: '987 654 321',
+  });
+  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Tu aula virtual');
+  expect(screen.getByText('Con 58 tipos de actividad')).toBeVisible();
+  expect(screen.getByText('Matrícula abierta')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Pedir demo' })).toHaveAttribute(
     'href',
-    'https://nexoskill.test/nido-sol',
+    '/solicitar-demo',
   );
-  expect(screen.getByText('Matrícula abierta')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /234-567/ })).toHaveAttribute('href', 'tel:+511234567');
+  expect(screen.getByRole('link', { name: 'Escribir por WhatsApp' })).toHaveAttribute(
+    'href',
+    'https://wa.me/51987654321',
+  );
 });
 
-it('con muchas instituciones se busca en la misma página', async () => {
-  serve(
-    landing({ institutions: Array.from({ length: 12 }, (_, i) => door(`Colegio ${String(i)}`)) }),
+it('lo que no funciona todavía no se menciona, y al activarlo aparece', async () => {
+  const { unmount } = open('/', { title: 'Uno' });
+  await screen.findByRole('heading', { level: 1 });
+  const page = () => document.body.textContent;
+  expect(page()).not.toMatch(/SCORM|Moodle 5|tuinstitucion\.pe|dominio/);
+  unmount();
+  open('/', { ready: ['scorm', 'moodle', 'domain', 'export'] });
+  await screen.findByRole('heading', { level: 1 });
+  for (const said of ['SCORM 1.2 y 2004', 'Moodle 5.2 o superior', 'aula.tuinstitucion.pe'])
+    expect(page()).toContain(said);
+  expect(screen.getByText('¿Puedo usar mi propio dominio?')).toBeInTheDocument();
+  expect(screen.getByText('¿Qué pasa con mis datos si me voy?')).toBeInTheDocument();
+});
+
+it('una parte oculta o vacía no se ve ni se ofrece en el menú', async () => {
+  open('/', { hidden: ['try', 'tour'], form: false });
+  const menu = await screen.findByRole('navigation', { name: 'Sitio' });
+  expect(within(menu).getByRole('link', { name: 'Cómo funciona' })).toBeInTheDocument();
+  for (const name of ['Actividades', 'Precios'])
+    expect(screen.queryByRole('link', { name })).toBeNull();
+  expect(screen.queryByRole('link', { name: /demo/i })).toBeNull();
+  expect(screen.queryByText('Prueba una actividad como alumno')).toBeNull();
+  // Sin video queda el panel de muestra, y dice que sus datos lo son
+  expect(
+    screen.getByRole('img', { name: /panel de empresas, con datos de ejemplo/ }),
+  ).toBeVisible();
+});
+
+it('la dirección de cada solución abre la portada en ella', async () => {
+  open('/soluciones/colegios');
+  expect(await screen.findByRole('button', { name: 'Colegios' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
   );
-  render(<LandingPage />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Iniciar sesión' }));
-  expect(screen.getByRole('searchbox')).toHaveFocus();
-  expect(screen.getAllByRole('link', { name: /Colegio/ })).toHaveLength(6);
+  expect(screen.getByRole('img', { name: /panel de colegios/ })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Empresas' }));
+  expect(
+    screen.getByRole('img', { name: 'Dos profesionales preparan una capacitación' }),
+  ).toBeVisible();
+});
+
+it('la imagen que pone el equipo reemplaza a la inicial, con su encuadre', async () => {
+  open('/soluciones/colegios', {
+    images: { school: { url: '/api/v1/landing/images/school?v=1', alt: 'Un aula', x: 20, y: 80 } },
+  });
+  const photo = await screen.findByRole('img', { name: 'Un aula' });
+  expect(photo).toHaveAttribute('src', '/api/v1/landing/images/school?v=1');
+  expect(photo).toHaveStyle({ objectPosition: '20% 80%' });
+});
+
+it('el recorrido se adelanta y dice lo que se ve', async () => {
+  open('/');
+  const bar = await screen.findByRole('slider', { name: 'Avance del video' });
+  expect(screen.getByText('NexoSkill en 50 segundos')).toBeVisible();
+  fireEvent.change(bar, { target: { value: '16' } });
+  expect(screen.getByText(/Cada uno se abre al terminar el anterior/)).toBeVisible();
+  expect(screen.getByText('16 / 50 s')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Reproducir' }));
+  expect(screen.getByRole('button', { name: 'Pausar' })).toBeInTheDocument();
+});
+
+it('el reto se responde sin cuenta y explica por qué', async () => {
+  open('/');
+  await userEvent.click(await screen.findByRole('button', { name: 'Circuitos' }));
+  await userEvent.click(screen.getByRole('button', { name: '8 A' }));
+  expect(screen.getByText('No es esa.')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: '3 A' }));
+  expect(screen.getByText(/12 ÷ 4 = 3 A/)).toBeVisible();
+});
+
+it('en Ingresar se busca la institución', async () => {
+  open('/ingresar', {
+    institutions: Array.from({ length: 12 }, (_, i) => door(`Colegio ${String(i)}`)),
+  });
+  const box = await screen.findByRole('searchbox');
+  expect(screen.getAllByRole('link', { name: /Colegio \d/ })).toHaveLength(6);
   expect(screen.getByText(/Hay 6 más/)).toBeVisible();
-  await userEvent.type(screen.getByRole('searchbox'), '11');
-  expect(screen.getAllByRole('link', { name: /Colegio/ })).toHaveLength(1);
+  await userEvent.type(box, '11');
   expect(screen.getByRole('link', { name: /Colegio 11/ })).toHaveAttribute(
     'href',
     'https://nexoskill.test/colegio-11',
   );
-});
-
-it('la que no figura entra con su dirección', async () => {
-  serve(landing());
-  render(<LandingPage />);
-  await userEvent.type(await screen.findByRole('searchbox'), 'instituto-sur');
+  await userEvent.clear(box);
+  await userEvent.type(box, 'instituto-sur');
   expect(screen.getByRole('button', { name: 'Abrir esa dirección' })).toBeInTheDocument();
-  await userEvent.type(screen.getByRole('searchbox'), ' ñ');
+  await userEvent.type(box, ' ñ');
   expect(screen.queryByRole('button', { name: 'Abrir esa dirección' })).toBeNull();
   expect(screen.getByText(/Ninguna institución coincide/)).toBeVisible();
-});
-
-it('el ejercicio de la portada se corrige y dice por qué', async () => {
-  serve(landing());
-  render(<LandingPage />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Marca 3 de 8' }));
-  expect(screen.getByText(/Más allá/)).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Marca 6 de 8' }));
-  expect(screen.getByText(/¡Bien!/)).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Lenguaje' }));
-  await userEvent.click(screen.getByRole('button', { name: 'subió' }));
-  expect(screen.getByText(/está bien escrita/)).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'camion' }));
-  expect(screen.getByRole('button', { name: 'camión' })).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Kinder' }));
-  await userEvent.click(screen.getByRole('button', { name: '5' }));
-  expect(screen.getByText(/Son cinco/)).toBeVisible();
 });
 
 it('entiende la dirección como la hayan copiado', () => {
@@ -113,6 +179,7 @@ it('entiende la dirección como la hayan copiado', () => {
     '',
     'ab',
     'admin',
+    'ingresar',
     'mi colegio',
     'https://otro.test/mi-colegio',
     'otro.test',
@@ -127,51 +194,76 @@ it('busca sin tildes y en cualquier orden', () => {
   expect(findDoors(doors, ' ')).toHaveLength(2);
 });
 
-it('muestra planes, preguntas, opiniones y artículos solo si hay', async () => {
-  serve(landing());
-  const { unmount } = render(<LandingPage />);
-  await screen.findByRole('heading', { level: 1 });
-  for (const name of [
-    'Planes',
-    'Preguntas frecuentes',
-    'Últimos artículos',
-    'Pide una demostración',
-  ])
-    expect(screen.queryByRole('heading', { name })).toBeNull();
-  unmount();
-  serve(
-    landing({
-      plans: [{ title: 'Básico', price: 'S/ 99 al mes', text: null }],
-      questions: [{ title: '¿Hay prueba?', text: 'Sí, de un mes.' }],
-      quotes: [{ title: 'Ana Paz', text: 'Muy claro' }],
-      posts: [
-        {
-          id: 'p1',
-          slug: 'como-empezar',
-          title: 'Cómo empezar',
-          summary: 'Tres pasos.',
-          category: 'Guías',
-          image: null,
-          published_at: '2027-01-10T12:00:00+00:00',
-        },
-      ],
-    }),
+it('los planes se ven por mes o por año', async () => {
+  const plan = { text: 'Hasta 150 alumnos\nTu marca', featured: false };
+  open('/', {
+    plans: [
+      { ...plan, title: 'Inicial', price: 'S/ 290 al mes', yearly: 'S/ 2,900 al año' },
+      {
+        ...plan,
+        title: 'Profesional',
+        price: 'S/ 590 al mes',
+        yearly: 'S/ 5,900 al año',
+        featured: true,
+      },
+    ],
+    quotes: [{ title: 'Ana Paz', text: 'Muy claro' }],
+  });
+  expect(await screen.findByText('S/ 290')).toBeVisible();
+  expect(screen.getAllByText('Hasta 150 alumnos')).toHaveLength(2);
+  await userEvent.click(screen.getByRole('button', { name: 'Anual, 2 meses gratis' }));
+  expect(screen.getByText('S/ 2,900')).toBeVisible();
+  expect(screen.getByText('Muy claro')).toBeVisible();
+});
+
+it('solo promete meses gratis si es así en todos los planes', () => {
+  const plan = (price: string, yearly: string | null) => ({
+    title: 'x',
+    text: null,
+    featured: false,
+    price,
+    yearly,
+  });
+  expect(freeMonths([plan('S/ 100 al mes', 'S/ 1,000 al año')])).toBe(2);
+  expect(freeMonths([plan('S/ 100', 'S/ 1,000'), plan('S/ 200', 'S/ 2,300')])).toBeNull();
+  expect(freeMonths([plan('S/ 100', 'S/ 1,150')])).toBeNull();
+  expect(freeMonths([plan('Conversemos', 'S/ 1,000')])).toBeNull();
+});
+
+it('los artículos llevan al blog dentro del mismo sitio', async () => {
+  const post = {
+    id: 'p1',
+    slug: 'como-empezar',
+    title: 'Cómo empezar',
+    summary: 'Tres pasos.',
+    category: 'Guías',
+    image: null,
+    published_at: '2027-01-10T12:00:00+00:00',
+  };
+  history.replaceState(null, '', '/');
+  vi.stubGlobal('fetch', (url: string) =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify({
+          data: url.includes('como-empezar')
+            ? { ...post, body: 'Primero, el temario.' }
+            : landing({ posts: [post] }),
+        }),
+      ),
+    ),
   );
   render(<LandingPage />);
-  expect(await screen.findByText('S/ 99 al mes')).toBeVisible();
-  expect(screen.getByText('¿Hay prueba?')).toBeVisible();
-  expect(screen.getByText('«Muy claro»')).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Cómo empezar' })).toHaveAttribute(
-    'href',
-    '/blog/como-empezar',
-  );
+  await userEvent.click(await screen.findByRole('link', { name: /Leer artículo/ }));
+  expect(await screen.findByText('Primero, el temario.')).toBeVisible();
+  expect(location.pathname).toBe('/blog/como-empezar');
+  expect(screen.getByRole('navigation', { name: 'Sitio' })).toBeInTheDocument();
 });
 
 it('se puede pedir una demostración, y sin permiso no se envía', async () => {
   const sent: unknown[] = [];
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
     if (init?.method !== 'POST')
-      return Promise.resolve(new Response(JSON.stringify({ data: landing({ form: true }) })));
+      return Promise.resolve(new Response(JSON.stringify({ data: landing() })));
     const body = JSON.parse(init.body as string) as { consent: boolean };
     sent.push([url, body]);
     return Promise.resolve(
@@ -185,6 +277,7 @@ it('se puede pedir una demostración, y sin permiso no se envía', async () => {
           ),
     );
   });
+  history.replaceState(null, '', '/solicitar-demo');
   render(<LandingPage />);
   await userEvent.type(await screen.findByLabelText('Nombre'), 'Ana');
   await userEvent.type(screen.getByLabelText('Correo'), 'ana@ejemplo.test');

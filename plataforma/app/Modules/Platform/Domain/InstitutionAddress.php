@@ -12,5 +12,8 @@ final class InstitutionAddress
     public const array RESERVED = [
         'www', 'app', 'api', 'admin', 'demo', 'blog', 'mail', 'correo', 'soporte', 'ayuda', 'pagos', 'status',
         'estado', 'aulas', 'nexoskill', 'cuenta', 'cdn', 'static', 'assets', 'libro-de-reclamaciones',
+        // Las páginas del sitio de ventas
+        'soluciones', 'como-funciona', 'plataforma', 'videos', 'actividades', 'precios', 'nosotros', 'marca', 'contacto', 'ingresar',
+        'recuperar-acceso', 'solicitar-demo', 'terminos', 'privacidad', 'comprobar-certificado', 'prueba', 'docentes',
     ];
 }

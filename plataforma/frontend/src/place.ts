@@ -1,5 +1,28 @@
-/** Qué se abre según la dirección: la portada, el equipo de NexoSkill, una institución, la pantalla de estado, el blog o el Libro de Reclamaciones de NexoSkill. */
-export type Place = 'landing' | 'platform' | 'institution' | 'status' | 'book' | 'blog';
+/** Qué se abre según la dirección: el sitio de ventas, el equipo de NexoSkill, una institución, la pantalla de estado o el Libro de Reclamaciones de NexoSkill. */
+export type Place = 'landing' | 'platform' | 'institution' | 'status' | 'book';
+
+/** Las páginas del sitio de ventas. Ninguna institución puede llamarse así: están reservadas. */
+const SITE = [
+  'soluciones',
+  'como-funciona',
+  'plataforma',
+  'videos',
+  'actividades',
+  'precios',
+  'blog',
+  'nosotros',
+  'marca',
+  'contacto',
+  'ayuda',
+  'ingresar',
+  'recuperar-acceso',
+  'solicitar-demo',
+  'terminos',
+  'privacidad',
+  'comprobar-certificado',
+  'prueba',
+  'docentes',
+];
 
 /**
  * Una institución abre en colegio.dominio y también en dominio/colegio.
@@ -15,7 +38,7 @@ export function placeFor(
     if (slug === undefined) return { place: 'landing', base: '' };
     // Ninguna institución puede llamarse así: están reservados
     if (slug === 'estado') return { place: 'status', base: '' };
-    if (slug === 'blog') return { place: 'blog', base: '' };
+    if (SITE.includes(slug)) return { place: 'landing', base: '' };
     if (slug === 'libro-de-reclamaciones') return { place: 'book', base: '' };
     return { place: slug === 'admin' ? 'platform' : 'institution', base: `/${slug}` };
   }

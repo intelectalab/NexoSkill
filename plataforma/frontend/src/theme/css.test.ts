@@ -58,6 +58,11 @@ it('la etiqueta también', () => {
   expect(css).toContain(`--color-paper-soft: ${palette.paper.soft};`);
 });
 
+it('y los del sitio de ventas', () => {
+  for (const [name, color] of Object.entries(palette.site))
+    expect(css).toContain(`--color-site-${name}: ${color};`);
+});
+
 it('el color de NexoSkill es el que se calcula para cualquier institución', () => {
   for (const [name, value] of Object.entries(brandVariables(NEUTRAL)))
     expect(css).toContain(`${name}: ${value};`);

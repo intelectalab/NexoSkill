@@ -95,6 +95,11 @@ final readonly class QuestionList implements QuestionCatalog
         ], $general));
     }
 
+    public function kinds(): int
+    {
+        return count(KindCatalog::codes());
+    }
+
     public function fitsInVideo(string $kind): bool
     {
         return ! KindCatalog::get($kind) instanceof Game;

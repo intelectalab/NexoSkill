@@ -1,5 +1,12 @@
 import { request } from '../http';
-import { fetchLanding, type Landing, type LandingContent, type Post } from '../landing/api';
+import {
+  type Box,
+  fetchLanding,
+  type Landing,
+  type LandingContent,
+  type Post,
+  type SiteImage,
+} from '../landing/api';
 import type { Level } from '../theme/palette';
 import type { PhoneSetup } from '../ui/SecondStep';
 
@@ -62,15 +69,21 @@ export const api = {
   landing: (signal: AbortSignal) => fetchLanding(signal),
   saveLanding: (body: LandingContent) =>
     request<{ data: Landing }>('PUT', '/platform/landing', { body }).then(({ data }) => data),
-  saveLandingImage: (file: File) => {
+  saveLandingImage: (box: Box, file: File) => {
     const body = new FormData();
     body.set('image', file);
-    return request<{ data: Landing }>('POST', '/platform/landing/image', { body }).then(
+    return request<{ data: Landing }>('POST', `/platform/landing/images/${box}`, { body }).then(
       ({ data }) => data,
     );
   },
-  removeLandingImage: () =>
-    request<{ data: Landing }>('DELETE', '/platform/landing/image').then(({ data }) => data),
+  describeLandingImage: (box: Box, { alt, x, y }: SiteImage) =>
+    request<{ data: Landing }>('PUT', `/platform/landing/images/${box}`, {
+      body: { alt, x, y },
+    }).then(({ data }) => data),
+  resetLandingImage: (box: Box) =>
+    request<{ data: Landing }>('DELETE', `/platform/landing/images/${box}`).then(
+      ({ data }) => data,
+    ),
   posts: (signal: AbortSignal) =>
     request<{ data: Post[] }>('GET', '/platform/posts', { signal }).then(({ data }) => data),
   savePost: (id: string | null, body: PostInput) =>

@@ -67,6 +67,31 @@
   --color-paper-ink: #2b0f2b;
   --color-paper-soft: #6d566c;
 
+  /* El sitio de ventas: no los usa ninguna aula */
+  --color-site-plum: #3b1239;
+  --color-site-deep: #2b0f2b;
+  --color-site-night: #21091f;
+  --color-site-carmine: #b0124a;
+  --color-site-amber: #f6b91e;
+  --color-site-mint: #35d3b4;
+  --color-site-coral: #ff5c75;
+  --color-site-violet: #9b8cff;
+  --color-site-sea: #0f5c8a;
+  --color-site-leaf: #0b7d66;
+  --color-site-lilac: #eadbe8;
+  --color-site-mist: #f7f3f7;
+  --color-site-veil: #efe6ee;
+  --color-site-hair: #eadfe9;
+  --color-site-edge: #cdbfcc;
+  --color-site-text: #5c4a5c;
+  --color-site-faint: #6d566c;
+  --color-site-rust: #8a2f0b;
+  --color-site-rust-soft: #fde3d8;
+  --color-site-leaf-soft: #d5f4ec;
+  --color-site-leaf-ink: #0b5e4c;
+  --color-site-clay: #c2410c;
+  --color-site-bone: #d9cfd8;
+
   /* Antes de conocer la institución: el color de NexoSkill */
   --color-brand: light-dark(#33415c, #828a9b);
   --color-on-brand: light-dark(#ffffff, #1f2328);
@@ -102,6 +127,28 @@
  * adultos, blancas con una línea. Vale para la página entera (theme/level.ts) o para una parte, como la vista previa.
  */
 @layer theme {
+  /* El sitio de ventas de NexoSkill: siempre claro, y con su propia letra. Vale también para su vista previa. */
+  .site {
+    color-scheme: light;
+    --font-sans: 'Inter Variable', system-ui, sans-serif;
+    --font-display: 'Inter Variable', system-ui, sans-serif;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --radius-lg: 0.4375rem;
+    --radius-xl: 0.4375rem;
+    --radius-2xl: 0.75rem;
+    --radius-button: 0.4375rem;
+    --color-page: #ffffff;
+    --color-surface: #ffffff;
+    --color-soft: var(--color-site-veil);
+    --color-ink: var(--color-site-deep);
+    --color-muted: var(--color-site-text);
+    --color-line: #dccfda;
+    --color-brand: var(--color-site-carmine);
+    --color-on-brand: #ffffff;
+    --color-brand-ink: var(--color-site-carmine);
+  }
+
   [data-level='KINDER'] {
     --font-sans: 'Baloo 2 Variable', system-ui, sans-serif;
     --font-display: 'Baloo 2 Variable', system-ui, sans-serif;

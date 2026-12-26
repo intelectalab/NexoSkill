@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Platform\Infrastructure;
 
 use App\Modules\Platform\Domain\Landing;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -26,35 +27,58 @@ final class LandingStore
     /** @param array<string, mixed> $content */
     public function save(array $content, string $adminId): void
     {
-        $this->write(['content_json' => json_encode($content, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)], $adminId);
+        $this->db()->table('platform_landing')->updateOrInsert(['id' => 1], [
+            'content_json' => json_encode($content, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'updated_by' => $adminId, 'updated_at' => now(),
+        ]);
     }
 
-    public function imagePath(): ?string
+    /**
+     * Las que cambió el equipo; las demás muestran la inicial.
+     *
+     * @return array<string, array{url: string, alt: string, x: int, y: int}>
+     */
+    public function images(): array
     {
-        $path = $this->db()->table('platform_landing')->value('image_path');
+        return $this->db()->table('platform_images')->get(['box', 'path', 'alt', 'x', 'y'])->mapWithKeys(fn (object $row): array => [$row->box => [
+            // Cambia con cada imagen nueva: el navegador no muestra una guardada de antes
+            'url' => "/api/v1/landing/images/{$row->box}?v=".basename($row->path, '.webp'),
+            'alt' => $row->alt, 'x' => $row->x, 'y' => $row->y,
+        ]])->all();
+    }
+
+    public function imagePath(string $box): ?string
+    {
+        $path = $this->db()->table('platform_images')->where('box', $box)->value('path');
 
         return is_string($path) ? $path : null;
     }
 
-    /** Reemplaza la imagen, o la quita si no llega ninguna. */
-    public function saveImage(?string $webp, string $adminId): void
+    public function saveImage(string $box, string $webp, string $adminId): void
     {
-        $disk = Storage::disk(config()->string('filesystems.files_disk'));
-        $path = $webp === null ? null : 'platform/landing/'.Str::uuid7().'.webp';
-
-        if ($path !== null) {
-            $disk->put($path, (string) $webp);
-        }
-
-        $before = $this->db()->transaction(function () use ($path, $adminId): ?string {
-            $before = $this->db()->table('platform_landing')->lockForUpdate()->value('image_path');
-            $this->write(['image_path' => $path], $adminId);
+        $path = 'platform/landing/'.Str::uuid7().'.webp';
+        $this->disk()->put($path, $webp);
+        $before = $this->db()->transaction(function () use ($box, $path, $adminId): ?string {
+            $before = $this->db()->table('platform_images')->where('box', $box)->lockForUpdate()->value('path');
+            $this->db()->table('platform_images')->updateOrInsert(['box' => $box], ['path' => $path, 'alt' => '', 'x' => 50, 'y' => 50, 'updated_by' => $adminId, 'updated_at' => now()]);
 
             return is_string($before) ? $before : null;
         });
-
         if ($before !== null) {
-            $disk->delete($before);
+            $this->disk()->delete($before);
+        }
+    }
+
+    public function describeImage(string $box, string $alt, int $x, int $y, string $adminId): void
+    {
+        $found = $this->db()->table('platform_images')->where('box', $box)->update(['alt' => $alt, 'x' => $x, 'y' => $y, 'updated_by' => $adminId, 'updated_at' => now()]);
+        abort_if($found === 0, 404);
+    }
+
+    public function removeImage(string $box): void
+    {
+        $path = $this->imagePath($box);
+        if ($path !== null && $this->db()->table('platform_images')->where('box', $box)->where('path', $path)->delete() > 0) {
+            $this->disk()->delete($path);
         }
     }
 
@@ -79,10 +103,9 @@ final class LandingStore
             ])->all());
     }
 
-    /** @param array<string, string|null> $values */
-    private function write(array $values, string $adminId): void
+    private function disk(): Filesystem
     {
-        $this->db()->table('platform_landing')->updateOrInsert(['id' => 1], [...$values, 'updated_by' => $adminId, 'updated_at' => now()]);
+        return Storage::disk(config()->string('filesystems.files_disk'));
     }
 
     private function db(): Connection

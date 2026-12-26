@@ -12,17 +12,11 @@ import '@fontsource-variable/source-sans-3';
 import '@fontsource-variable/work-sans';
 import './index.css';
 
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { InstitutionPage } from './institution/InstitutionPage';
-import { BlogPage } from './landing/BlogPage';
-import { LandingPage } from './landing/LandingPage';
 import { mainDomain, placeFor } from './place';
-import { PlatformApp } from './platform/PlatformApp';
 import { setBase } from './router';
-import { StatusPage } from './status/StatusPage';
-import { PlatformBookPage } from './support/Book';
 import { applyNeutral } from './theme/brand';
 import { applyScheme } from './theme/scheme';
 
@@ -33,13 +27,15 @@ applyNeutral();
 const root = document.getElementById('root');
 if (!root) throw new Error('Falta #root en index.html');
 
+// Cada una se baja aparte: quien visita la portada no espera por el aula entera
 const pages = {
-  landing: LandingPage,
-  platform: PlatformApp,
-  institution: InstitutionPage,
-  status: StatusPage,
-  book: PlatformBookPage,
-  blog: BlogPage,
+  landing: lazy(() => import('./landing/LandingPage').then((m) => ({ default: m.LandingPage }))),
+  platform: lazy(() => import('./platform/PlatformApp').then((m) => ({ default: m.PlatformApp }))),
+  institution: lazy(() =>
+    import('./institution/InstitutionPage').then((m) => ({ default: m.InstitutionPage })),
+  ),
+  status: lazy(() => import('./status/StatusPage').then((m) => ({ default: m.StatusPage }))),
+  book: lazy(() => import('./support/Book').then((m) => ({ default: m.PlatformBookPage }))),
 };
 const { place, base } = placeFor(location.hostname, location.pathname, mainDomain());
 setBase(base);
@@ -47,6 +43,8 @@ const Page = pages[place];
 
 createRoot(root).render(
   <StrictMode>
-    <Page />
+    <Suspense>
+      <Page />
+    </Suspense>
   </StrictMode>,
 );

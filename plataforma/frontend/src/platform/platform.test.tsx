@@ -153,9 +153,15 @@ it('el administrador general cambia la portada y ve cómo queda', async () => {
   const landing = {
     title: 'Antes',
     subtitle: null,
+    first_button: 'Pedir',
+    second_button: 'Ver',
     notice: null,
-    features_title: null,
-    features: [{ title: 'Uno', text: null }],
+    video_url: null,
+    whatsapp: null,
+    hidden: [],
+    ready: [],
+    images: {},
+    kinds: 58,
     contact_email: null,
     contact_phone: null,
     plans: [],
@@ -163,7 +169,6 @@ it('el administrador general cambia la portada y ve cómo queda', async () => {
     quotes: [],
     form: false,
     posts: [],
-    image: null,
     institutions: [],
   };
   routes = {
@@ -171,6 +176,9 @@ it('el administrador general cambia la portada y ve cómo queda', async () => {
     'GET /institutions': () => list(school),
     'GET /landing': () => json({ data: landing }),
     'PUT /landing': () => json({ data: { ...landing, title: 'Después' } }),
+    'POST /landing/images/school': () =>
+      json({ data: { ...landing, images: { school: { url: '/foto', alt: '', x: 50, y: 50 } } } }),
+    'PUT /landing/images/school': () => json({ data: landing }),
   };
   render(<PlatformApp />);
   await userEvent.click(await screen.findByRole('link', { name: 'Portada' }));
@@ -179,13 +187,31 @@ it('el administrador general cambia la portada y ve cómo queda', async () => {
   await userEvent.clear(title);
   await userEvent.type(title, 'Después');
   expect(within(screen.getByTestId('preview')).getByText('Después')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Quitar el bloque 1' }));
+  const preview = within(screen.getByTestId('preview'));
+  expect(preview.queryByText('SCORM 1.2 y 2004')).toBeNull();
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Paquetes SCORM' }));
+  expect(preview.getByText('SCORM 1.2 y 2004')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Actividad para probar' }));
+  expect(preview.queryByText('Prueba una actividad como alumno')).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Guardar y publicar' }));
 
   expect(await screen.findByText('Listo, ya se ve en la portada.')).toBeInTheDocument();
   expect(calls.at(-1)).toMatchObject({
     key: 'PUT /landing',
-    body: { title: 'Después', features: [] },
+    body: { title: 'Después', ready: ['scorm'], hidden: ['try'] },
+  });
+
+  const photo = within(screen.getByRole('region', { name: 'Colegios' }));
+  await userEvent.upload(
+    photo.getByLabelText(/poner una imagen/),
+    new File(['x'], 'aula.png', { type: 'image/png' }),
+  );
+  const again = within(screen.getByRole('region', { name: 'Colegios' }));
+  await userEvent.type(await again.findByLabelText('Qué se ve en la foto'), 'Un aula');
+  await userEvent.click(again.getByRole('button', { name: 'Guardar encuadre' }));
+  expect(calls.at(-1)).toMatchObject({
+    key: 'PUT /landing/images/school',
+    body: { alt: 'Un aula', x: 50, y: 50 },
   });
   await userEvent.click(screen.getByRole('link', { name: 'Instituciones' }));
   expect(await screen.findByText('Colegio Uno')).toBeInTheDocument();

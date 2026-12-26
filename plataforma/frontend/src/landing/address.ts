@@ -1,4 +1,4 @@
-import { landingUrl, mainDomain } from '../place';
+import { landingUrl, mainDomain, placeFor } from '../place';
 
 /** Lo que alguien copió o recuerda de su dirección: «colegio-uno», «dominio/colegio-uno» o «colegio-uno.dominio». */
 export function addressFor(typed: string): string | null {
@@ -18,7 +18,9 @@ export function addressFor(typed: string): string | null {
       : parts.length === 1
         ? host
         : undefined;
-  return slug !== undefined && /^[a-z0-9-]{3,63}$/.test(slug) && !['admin', 'estado'].includes(slug)
+  return slug !== undefined &&
+    /^[a-z0-9-]{3,63}$/.test(slug) &&
+    placeFor(mainDomain(), `/${slug}`, mainDomain()).place === 'institution'
     ? `${landingUrl()}${slug}`
     : null;
 }

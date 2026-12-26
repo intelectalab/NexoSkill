@@ -1,8 +1,10 @@
 import { useState } from 'react';
 
 import { asApiError } from '../http';
-import type { Feature, Landing, LandingContent } from '../landing/api';
+import type { Box, Entry, Landing, LandingContent, SiteImage } from '../landing/api';
+import { Frame } from '../landing/Frame';
 import { LandingView } from '../landing/LandingView';
+import { hasPhoto, Photo } from '../landing/parts';
 import { landingUrl } from '../place';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
@@ -16,7 +18,7 @@ import { api } from './api';
 import { texts } from './texts';
 
 const t = texts.landing;
-const MAX_FEATURES = 6;
+const keys = <K extends string>(record: Record<K, unknown>) => Object.keys(record) as K[];
 
 export function LandingEditor({ onLeave }: { onLeave: () => void }) {
   const [landing, error, setLanding] = useLoad(api.landing, '');
@@ -46,15 +48,24 @@ export function LandingEditor({ onLeave }: { onLeave: () => void }) {
 const contentOf = (landing: Landing): LandingContent => ({
   title: landing.title,
   subtitle: landing.subtitle,
+  first_button: landing.first_button,
+  second_button: landing.second_button,
   notice: landing.notice,
-  features_title: landing.features_title,
-  features: landing.features,
+  video_url: landing.video_url,
   contact_email: landing.contact_email,
   contact_phone: landing.contact_phone,
-  plans: landing.plans,
+  whatsapp: landing.whatsapp,
+  // Los que se guardaron antes no tenían precio por año
+  plans: landing.plans.map((plan) => ({
+    ...plan,
+    yearly: plan.yearly ?? '',
+    featured: plan.featured,
+  })),
   questions: landing.questions,
   quotes: landing.quotes,
   form: landing.form,
+  hidden: landing.hidden,
+  ready: landing.ready,
 });
 
 function Form({
@@ -83,8 +94,9 @@ function Form({
     setDraft((current) => ({ ...current, ...changes }));
     setSaved(false);
   };
-  const setFeature = (index: number, changes: Partial<Feature>) =>
-    set({ features: draft.features.map((f, i) => (i === index ? { ...f, ...changes } : f)) });
+  /** Agrega o quita de una lista. */
+  const flip = <T,>(list: T[], one: T, on: boolean) =>
+    on ? [...list, one] : list.filter((other) => other !== one);
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
@@ -114,51 +126,61 @@ function Form({
             error={form.fields.notice}
           />
 
-          <fieldset className="border-line grid gap-5 border-t pt-5">
-            <legend className="sr-only">{t.features}</legend>
+          <div className="grid gap-5 sm:grid-cols-2">
             <Field
-              label={t.featuresTitle}
-              value={draft.features_title ?? ''}
-              maxLength={90}
-              onChange={(e) => set({ features_title: e.target.value })}
-              error={form.fields.features_title}
+              label={t.firstButton}
+              hint={t.firstButtonHint}
+              value={draft.first_button}
+              maxLength={30}
+              onChange={(e) => set({ first_button: e.target.value })}
+              error={form.fields.first_button}
             />
-            {draft.features.map((feature, i) => (
-              <div key={i} className="border-line grid gap-3 rounded-2xl border p-4">
-                <Field
-                  label={t.featureTitle(i + 1)}
-                  value={feature.title}
-                  maxLength={60}
-                  onChange={(e) => setFeature(i, { title: e.target.value })}
-                  error={form.fields[`features.${String(i)}.title`]}
-                />
-                <TextArea
-                  label={t.featureText(i + 1)}
-                  value={feature.text ?? ''}
-                  maxLength={240}
-                  rows={2}
-                  onChange={(e) => setFeature(i, { text: e.target.value })}
-                  error={form.fields[`features.${String(i)}.text`]}
-                />
-                <Button
-                  look="plain"
-                  className="justify-self-start"
-                  aria-label={t.removeFeature(i + 1)}
-                  onClick={() => set({ features: draft.features.filter((_, j) => j !== i) })}
-                >
-                  {t.remove}
-                </Button>
-              </div>
-            ))}
-            {draft.features.length < MAX_FEATURES && (
-              <Button
-                look="plain"
-                className="justify-self-start"
-                onClick={() => set({ features: [...draft.features, { title: '', text: '' }] })}
+            <Field
+              label={t.secondButton}
+              hint={t.secondButtonHint}
+              value={draft.second_button}
+              maxLength={30}
+              onChange={(e) => set({ second_button: e.target.value })}
+              error={form.fields.second_button}
+            />
+          </div>
+          <Field
+            label={t.video}
+            hint={t.videoHint}
+            type="url"
+            value={draft.video_url ?? ''}
+            maxLength={300}
+            onChange={(e) => set({ video_url: e.target.value })}
+            error={form.fields.video_url}
+          />
+
+          <fieldset className="border-line grid gap-1 border-t pt-5">
+            <legend className="sr-only">{t.sections.title}</legend>
+            <h2 className="mb-2 text-xl font-bold">{t.sections.title}</h2>
+            {keys(t.sections.list).map((section) => (
+              <Check
+                key={section}
+                checked={!draft.hidden.includes(section)}
+                onChange={(e) => set({ hidden: flip(draft.hidden, section, !e.target.checked) })}
               >
-                {t.addFeature}
-              </Button>
-            )}
+                {t.sections.list[section]}
+              </Check>
+            ))}
+          </fieldset>
+
+          <fieldset className="border-line grid gap-1 border-t pt-5">
+            <legend className="sr-only">{t.ready.title}</legend>
+            <h2 className="text-xl font-bold">{t.ready.title}</h2>
+            <p className="text-muted mb-2">{t.ready.hint}</p>
+            {keys(t.ready.list).map((what) => (
+              <Check
+                key={what}
+                checked={draft.ready.includes(what)}
+                onChange={(e) => set({ ready: flip(draft.ready, what, e.target.checked) })}
+              >
+                {t.ready.list[what]}
+              </Check>
+            ))}
           </fieldset>
 
           <fieldset className="border-line grid gap-5 border-t pt-5">
@@ -177,6 +199,14 @@ function Form({
               onChange={(e) => set({ contact_phone: e.target.value })}
               error={form.fields.contact_phone}
             />
+            <Field
+              label={t.whatsapp}
+              hint={t.whatsappHint}
+              type="tel"
+              value={draft.whatsapp ?? ''}
+              onChange={(e) => set({ whatsapp: e.target.value })}
+              error={form.fields.whatsapp}
+            />
             <Check checked={draft.form} onChange={(e) => set({ form: e.target.checked })}>
               {t.form}
             </Check>
@@ -188,7 +218,7 @@ function Form({
             max={4}
             name="plans"
             errors={form.fields}
-            blank={{ title: '', price: '', text: '' }}
+            blank={{ title: '', price: '', yearly: '', text: '', featured: false }}
             onChange={(plans) => set({ plans })}
           />
           <Rows
@@ -221,7 +251,7 @@ function Form({
             </p>
           </div>
         </form>
-        <ImageForm image={landing.image} onSaved={onSaved} />
+        <Images landing={landing} onSaved={onSaved} />
         <p className="text-muted border-line border-t pt-5">{t.institutions}</p>
       </div>
 
@@ -233,7 +263,9 @@ function Form({
           className="border-line max-h-[80dvh] overflow-y-auto rounded-2xl border-2"
           data-testid="preview"
         >
-          <LandingView landing={{ ...landing, ...draft }} />
+          <Frame landing={{ ...landing, ...draft }} preview>
+            <LandingView landing={{ ...landing, ...draft }} />
+          </Frame>
         </div>
       </figure>
     </div>
@@ -241,7 +273,7 @@ function Form({
 }
 
 /** Una lista de la portada: planes, preguntas u opiniones. */
-function Rows<T extends Feature & { price?: string }>({
+function Rows<T extends Entry & { price?: string; yearly?: string | null; featured?: boolean }>({
   words,
   list,
   max,
@@ -288,14 +320,32 @@ function Rows<T extends Feature & { price?: string }>({
               onChange={(e) => put(i, { price: e.target.value } as Partial<T>)}
             />
           )}
+          {row.yearly !== undefined && (
+            <Field
+              label={label(t.planYearly, i)}
+              hint={t.planYearlyHint}
+              value={row.yearly ?? ''}
+              maxLength={60}
+              error={error(i, 'yearly')}
+              onChange={(e) => put(i, { yearly: e.target.value } as Partial<T>)}
+            />
+          )}
           <TextArea
             label={label(words.text, i)}
             value={row.text ?? ''}
-            maxLength={name === 'questions' ? 800 : 400}
+            maxLength={{ plans: 600, questions: 800, quotes: 400 }[name]}
             rows={3}
             error={error(i, 'text')}
             onChange={(e) => put(i, { text: e.target.value } as Partial<T>)}
           />
+          {row.featured !== undefined && (
+            <Check
+              checked={row.featured}
+              onChange={(e) => put(i, { featured: e.target.checked } as Partial<T>)}
+            >
+              {t.planFeatured}
+            </Check>
+          )}
           <Button
             look="plain"
             className="justify-self-start"
@@ -319,51 +369,121 @@ function Rows<T extends Feature & { price?: string }>({
   );
 }
 
-function ImageForm({
-  image,
+/** Cada imagen del sitio: se cambia, se encuadra, se describe o vuelve a la inicial. */
+function Images({ landing, onSaved }: { landing: Landing; onSaved: (landing: Landing) => void }) {
+  return (
+    <section className="border-line grid gap-4 border-t pt-5">
+      <div>
+        <h2 className="text-xl font-bold">{t.images.title}</h2>
+        <p className="text-muted">{t.images.hint}</p>
+      </div>
+      {keys(t.images.list).map((box) => (
+        <ImageBox
+          // Con otra foto, su descripción y su encuadre empiezan de nuevo
+          key={`${box}${landing.images[box]?.url ?? ''}`}
+          box={box}
+          landing={landing}
+          onSaved={onSaved}
+        />
+      ))}
+    </section>
+  );
+}
+
+function ImageBox({
+  box,
+  landing,
   onSaved,
 }: {
-  image: string | null;
+  box: Box;
+  landing: Landing;
   onSaved: (landing: Landing) => void;
 }) {
+  const own = landing.images[box];
+  const [draft, setDraft] = useState<SiteImage | undefined>(own);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const send = async (file: File | null) => {
+  const [name, size] = t.images.list[box];
+  const run = async (work: () => Promise<Landing>) => {
     setBusy(true);
     setError(null);
     try {
-      onSaved(await (file ? api.saveLandingImage(file) : api.removeLandingImage()));
+      onSaved(await work());
     } catch (e) {
       const failure = asApiError(e);
-      setError(failure.fields.image ?? failure.message);
+      setError(failure.fields.image ?? failure.fields.alt ?? failure.message);
     }
     setBusy(false);
   };
+  const shown = draft ? { ...landing, images: { ...landing.images, [box]: draft } } : landing;
+  const changed = own && draft && (own.alt !== draft.alt || own.x !== draft.x || own.y !== draft.y);
   return (
-    <section className="border-line grid gap-3 border-t pt-5">
+    <section aria-label={name} className="border-line grid gap-3 rounded-2xl border p-4">
+      <div>
+        <h3 className="font-bold">{name}</h3>
+        <p className="text-muted">{t.images.size(size)}</p>
+      </div>
+      {own || (box !== 'tour' && hasPhoto(landing, box)) ? (
+        <Photo
+          landing={shown}
+          box={box}
+          className={`w-full rounded-xl ${box === 'tour' ? 'aspect-2/1' : 'aspect-3/2'}`}
+        />
+      ) : (
+        <p className="bg-soft rounded-xl p-4">{box === 'tour' ? t.images.drawn : t.images.panel}</p>
+      )}
       <Field
-        label={t.image}
-        hint={t.imageHint}
+        label={`${name}: ${own ? t.images.change : t.images.choose}`}
+        hint={t.images.file}
         type="file"
         accept="image/png,image/jpeg,image/webp"
         disabled={busy}
         onChange={(e) => {
-          const file = e.target.files?.[0] ?? null;
+          const file = e.target.files?.[0];
           e.target.value = '';
-          if (file) void send(file);
+          if (file) void run(() => api.saveLandingImage(box, file));
         }}
         error={error ?? undefined}
         className="py-2.5"
       />
-      {image !== null && (
-        <Button
-          look="plain"
-          disabled={busy}
-          className="justify-self-start"
-          onClick={() => void send(null)}
-        >
-          {t.removeImage}
-        </Button>
+      {draft && (
+        <>
+          <Field
+            label={t.images.alt}
+            hint={t.images.altHint}
+            value={draft.alt}
+            maxLength={200}
+            onChange={(e) => setDraft({ ...draft, alt: e.target.value })}
+          />
+          {(['x', 'y'] as const).map((side) => (
+            <label key={side} className="grid gap-1">
+              <span className="font-semibold">{t.images[side]}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={draft[side]}
+                onChange={(e) => setDraft({ ...draft, [side]: Number(e.target.value) })}
+                className="accent-brand h-11 w-full"
+              />
+            </label>
+          ))}
+          <div className="flex flex-wrap gap-3">
+            <Button
+              disabled={busy || !changed}
+              onClick={() => void run(() => api.describeLandingImage(box, draft))}
+            >
+              {t.images.save}
+            </Button>
+            <Button
+              look="plain"
+              disabled={busy}
+              onClick={() => void run(() => api.resetLandingImage(box))}
+            >
+              {t.images.reset}
+            </Button>
+          </div>
+        </>
       )}
     </section>
   );

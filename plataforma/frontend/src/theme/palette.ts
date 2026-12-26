@@ -55,6 +55,32 @@ export const palette = {
   label: { background: '#ffffff', ink: '#17234f' },
   /** La hoja de un certificado, igual en los dos temas. */
   paper: { background: '#fffdf7', ink: '#2b0f2b', soft: '#6d566c' },
+  /** El sitio de ventas de NexoSkill, siempre claro. No los usa ninguna aula. */
+  site: {
+    plum: '#3b1239',
+    deep: '#2b0f2b',
+    night: '#21091f',
+    carmine: '#b0124a',
+    amber: '#f6b91e',
+    mint: '#35d3b4',
+    coral: '#ff5c75',
+    violet: '#9b8cff',
+    sea: '#0f5c8a',
+    leaf: '#0b7d66',
+    lilac: '#eadbe8',
+    mist: '#f7f3f7',
+    veil: '#efe6ee',
+    hair: '#eadfe9',
+    edge: '#cdbfcc',
+    text: '#5c4a5c',
+    faint: '#6d566c',
+    rust: '#8a2f0b',
+    'rust-soft': '#fde3d8',
+    'leaf-soft': '#d5f4ec',
+    'leaf-ink': '#0b5e4c',
+    clay: '#c2410c',
+    bone: '#d9cfd8',
+  },
 } as const;
 
 export type Colors = Record<keyof (typeof palette)['light'], string>;

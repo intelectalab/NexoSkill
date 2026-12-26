@@ -1,4 +1,4 @@
-import { type RefObject, useState } from 'react';
+import { useState } from 'react';
 
 import { levelNames } from '../theme/levelNames';
 import { Button } from '../ui/Button';
@@ -13,13 +13,7 @@ const t = texts.finder;
 const SHOWN = 6;
 
 /** Iniciar sesión: se elige la institución y cada una abre su propia entrada. */
-export function Finder({
-  doors,
-  field,
-}: {
-  doors: Door[];
-  field: RefObject<HTMLInputElement | null>;
-}) {
+export function Finder({ doors }: { doors: Door[] }) {
   const [query, setQuery] = useState('');
   const found = findDoors(doors, query);
   const typed = query.trim() !== '';
@@ -36,7 +30,6 @@ export function Finder({
       }}
     >
       <input
-        ref={field}
         type="search"
         aria-label={t.label}
         aria-describedby="direccion"
@@ -47,7 +40,7 @@ export function Finder({
         maxLength={200}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        className="border-ink bg-surface placeholder:text-muted h-15 w-full scroll-mt-28 rounded-sm border-2 px-4 text-xl"
+        className="border-ink bg-surface placeholder:text-muted h-15 w-full rounded-sm border-2 px-4 text-xl"
       />
       <p id="direccion" className="text-muted">
         {t.hint}

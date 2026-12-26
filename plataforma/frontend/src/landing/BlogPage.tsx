@@ -1,104 +1,88 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useEffect } from 'react';
 
 import { day } from '../dates';
-import { hrefOf, usePath } from '../router';
+import { hrefOf } from '../router';
 import { Loaded } from '../ui/Loaded';
 import { RichText } from '../ui/RichText';
 import { useLoad } from '../ui/useLoad';
-import { fetchPost, fetchPosts, type Post, type PostCard } from './api';
+import { fetchPost, fetchPosts, type Landing, type Post, type PostCard } from './api';
+import { Closing } from './LandingView';
+import { pages } from './pages';
+import { Go, Label, WIDE } from './parts';
 import { texts } from './texts';
 
 const t = texts.blog;
 
-/** El blog de NexoSkill: la lista, o un artículo. */
-export function BlogPage() {
-  const slug = usePath().split('/')[2] ?? '';
-  return (
-    <div className="bg-page text-ink min-h-dvh">
-      <header className="bg-side text-side-ink">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 px-5 py-3 sm:px-8">
-          <a
-            href="/"
-            className="font-display mr-auto flex min-h-11 items-center text-xl font-bold no-underline"
-          >
-            {texts.brand}
-          </a>
-          <a href="/blog" className="flex min-h-11 items-center px-2 font-semibold no-underline">
-            {t.title}
-          </a>
-        </div>
-      </header>
-      <main className="@container mx-auto max-w-6xl px-5 py-10 sm:px-8">
-        {slug === '' ? <List /> : <Article slug={slug} />}
-      </main>
-    </div>
-  );
-}
+const HEAD = 'text-[clamp(2.125rem,4.6cqw,3.625rem)] leading-[1.06] font-bold tracking-[-0.035em]';
 
-function List() {
+/** Todos los artículos publicados. */
+export function PostList() {
   const [posts, error] = useLoad(fetchPosts, 'posts');
   useHead(`${t.title} · NexoSkill`, t.about);
   return (
-    <div className="grid gap-8">
-      <div className="grid gap-2">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
-        <p className="text-muted text-lg">{t.about}</p>
-      </div>
-      <Loaded value={posts} error={error}>
-        {(list) => (list.length === 0 ? <p>{t.empty}</p> : <PostCards posts={list} />)}
-      </Loaded>
-    </div>
+    <>
+      <section className="bg-site-plum pt-12.5 pb-11.5 text-white @[820px]:pt-19 @[820px]:pb-16.5">
+        <div className={WIDE}>
+          <Label className="text-site-amber">{t.title}</Label>
+          <h1 className={`${HEAD} max-w-[20ch]`}>{t.ideas}</h1>
+          <p className="text-site-lilac mt-4.5 max-w-[60ch] text-xl">{t.about}</p>
+        </div>
+      </section>
+      <section className={`${WIDE} py-14.5 @[820px]:py-22`}>
+        <Loaded value={posts} error={error}>
+          {(list) => (list.length === 0 ? <p>{t.empty}</p> : <PostCards posts={list} />)}
+        </Loaded>
+      </section>
+    </>
   );
 }
 
 export function PostCards({ posts, under = 'h2' }: { posts: PostCard[]; under?: 'h2' | 'h3' }) {
   const Heading = under;
   return (
-    <ul className="divide-line border-line divide-y border-y">
+    <ul className="grid gap-5 @[820px]:grid-cols-3">
       {posts.map((post) => (
-        <li
-          key={post.id}
-          className="grid items-start gap-x-8 gap-y-4 py-6 @2xl:grid-cols-[1fr_16rem]"
-        >
-          {post.image && (
-            <img
-              src={hrefOf(post.image)}
-              alt=""
-              loading="lazy"
-              className="aspect-video w-full object-cover @2xl:order-last"
-            />
-          )}
-          <div className="grid max-w-prose gap-2">
-            <p className="text-muted flex flex-wrap gap-x-4">
-              <span>{post.category}</span>
-              {post.published_at && <span>{day(post.published_at)}</span>}
-            </p>
-            <Heading className="text-2xl leading-tight font-bold break-words">
-              <a href={`/blog/${post.slug}`} className="no-underline hover:underline">
-                {post.title}
-              </a>
+        <li key={post.id} className="grid">
+          <Go
+            to={`${pages.blog}/${post.slug}`}
+            className="group border-line border-t-site-amber bg-surface hover:border-brand flex flex-col gap-2 rounded-xl border border-t-4 p-6.5 no-underline"
+          >
+            <span className="text-brand-ink text-sm font-semibold">{post.category}</span>
+            <Heading className="text-[1.3rem] leading-tight font-bold tracking-[-0.02em] break-words">
+              {post.title}
             </Heading>
-            <p className="break-words">{post.summary}</p>
-          </div>
+            <span className="text-muted break-words">{post.summary}</span>
+            <span className="text-brand-ink mt-auto flex min-h-11 items-center gap-2 font-semibold">
+              {t.read}
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </span>
+          </Go>
         </li>
       ))}
     </ul>
   );
 }
 
-function Article({ slug }: { slug: string }) {
+/** Un artículo, y otros para seguir leyendo. */
+export function Article({ slug, landing }: { slug: string; landing: Landing }) {
   const [post, error] = useLoad((signal) => fetchPost(slug, signal), slug);
   useHead(post ? `${post.title} · NexoSkill` : 'NexoSkill', post?.summary ?? '');
   return (
-    <div className="mx-auto grid max-w-2xl gap-6">
-      <a href="/blog" className="flex min-h-11 items-center gap-2 justify-self-start underline">
-        <ArrowLeft aria-hidden="true" className="size-5" /> {t.all}
-      </a>
-      <Loaded value={post} error={error}>
-        {(shown) => <PostView post={shown} />}
-      </Loaded>
-    </div>
+    <>
+      <div className="mx-auto grid max-w-200 gap-4.5 px-[max(1.125rem,4cqw)] pt-14 pb-17.5">
+        <Go
+          to={pages.blog}
+          className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold no-underline"
+        >
+          <ArrowLeft aria-hidden="true" className="size-5" /> {t.all}
+        </Go>
+        <Loaded value={post} error={error}>
+          {(shown) => <PostView post={shown} />}
+        </Loaded>
+      </div>
+      <Closing landing={landing} />
+    </>
   );
 }
 
