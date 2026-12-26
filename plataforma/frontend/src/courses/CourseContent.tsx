@@ -196,7 +196,8 @@ export function CourseContent({
   const pathOf = (item: DraftItem) =>
     (((isShared(item.type) && item.type !== 'VIDEO') ||
       item.type === 'SCORM' ||
-      item.type === 'TASK') &&
+      item.type === 'TASK' ||
+      item.type === 'QUIZ') &&
       course.version !== null) ||
     isMaterial(item.type)
       ? `/cursos/${course.id}/${item.id}`

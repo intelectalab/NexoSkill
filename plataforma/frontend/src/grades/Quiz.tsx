@@ -1,24 +1,24 @@
-import { CircleAlert, CircleCheck, Clock } from 'lucide-react';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { when } from '../dates';
-import { scanned } from '../files';
 import { asApiError } from '../http';
 import { kinds } from '../questions/kinds';
 import type { AnyKind } from '../questions/kinds/define';
 import { Closed } from '../questions/Player';
-import { type Stage, StageContext } from '../questions/stage';
+import { StageContext } from '../questions/stage';
 import { Stem } from '../questions/Stem';
 import { Button } from '../ui/Button';
-import { Confirm } from '../ui/Confirm';
+import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
-import { clock, useCountdown } from '../ui/useClock';
 import { useSubmit } from '../ui/useSubmit';
-import { quiz, type QuizAttempt, type QuizCover, type QuizQuestion } from './api';
+import { type EndReason, quiz, type QuizAttempt, type QuizCover, type QuizQuestion } from './api';
+import { examTexts } from './examTexts';
 import { ReviewNote } from './ReviewNote';
+import { Running } from './Running';
 import { texts } from './texts';
 
 const t = texts.quiz;
+const x = examTexts.cover;
 const card = 'border-line bg-surface grid gap-5 rounded-2xl border p-5 sm:p-8';
 
 /** Un cuestionario: la portada, el intento en marcha y su resultado. */
@@ -71,7 +71,9 @@ export function Quiz({ courseId, itemId }: { courseId: string; itemId: string })
   if (attempt?.running) {
     return (
       <Running
-        key={attempt.id}
+        // Otra página, o ya solo entregar: empieza de nuevo con lo que dice el servidor
+        key={`${attempt.id}/${String(attempt.page)}/${String(attempt.grace)}`}
+        watch
         attempt={attempt}
         renew={(question) =>
           quiz
@@ -88,8 +90,8 @@ export function Quiz({ courseId, itemId }: { courseId: string; itemId: string })
       <Cover
         cover={cover}
         shown={attempt?.id ?? null}
-        onStart={async () => {
-          await quiz.start(courseId, itemId);
+        onStart={async (code) => {
+          await quiz.start(courseId, itemId, code);
           await load(null);
         }}
         onSee={(id) => load(id)}
@@ -107,11 +109,22 @@ export function Cover({
 }: {
   cover: QuizCover;
   shown: string | null;
-  onStart: () => Promise<void>;
+  onStart: (code: string | null) => Promise<void>;
   onSee: (id: string) => Promise<void>;
 }) {
-  const start = useSubmit(onStart);
+  const [code, setCode] = useState('');
+  const start = useSubmit(() => onStart(cover.needs_code ? code : null));
   const can = cover.attempts_left > 0 && !cover.closed;
+  const { rules } = cover;
+  const told = [
+    rules.extra && x.extra,
+    rules.expired === 'GRACE' && rules.grace !== null && x.grace(rules.grace),
+    rules.expired === 'DISCARD' && x.discard,
+    rules.sequential && x.forward,
+    rules.behaviour !== 'DEFERRED' && x[rules.behaviour],
+    rules.wrong_penalty > 0 && x.penalty(rules.wrong_penalty),
+    rules.max_exits === null ? x.noted : x.exits(rules.max_exits),
+  ].filter((text) => text !== false);
   return (
     <section className={card}>
       <div className="grid gap-1 text-lg">
@@ -125,14 +138,39 @@ export function Cover({
           cover.closes_at && <p>{t.closes(when(cover.closes_at))}</p>
         )}
       </div>
-      {start.message && <Notice>{start.message}</Notice>}
       {can && (
-        <div className="grid justify-items-start gap-2">
-          <Button onClick={start.run} disabled={start.busy}>
+        <section className="grid gap-2">
+          <h2 className="font-semibold">{x.rules}</h2>
+          <ul className="grid list-disc gap-1 pl-6">
+            {told.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {cover.message && <p className="bg-soft rounded-xl p-4 text-lg">{cover.message}</p>}
+      {can && cover.outside && <Notice>{x.outside}</Notice>}
+      {can && cover.next_at && <p className="font-semibold">{x.next(when(cover.next_at))}</p>}
+      {start.message && <Notice>{start.message}</Notice>}
+      {can && !cover.outside && !cover.next_at && (
+        <form className="grid justify-items-start gap-3" noValidate onSubmit={start.onSubmit}>
+          {cover.needs_code && (
+            <Field
+              label={x.code}
+              hint={x.codeHint}
+              maxLength={40}
+              autoComplete="off"
+              autoCapitalize="characters"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              error={start.fields.code}
+            />
+          )}
+          <Button type="submit" disabled={start.busy || (cover.needs_code && code.trim() === '')}>
             {cover.attempts.length === 0 ? t.start : t.another}
           </Button>
           <p className="text-muted">{t.startNote}</p>
-        </div>
+        </form>
       )}
       {cover.attempts.length > 0 && (
         <section className="grid gap-2">
@@ -142,11 +180,11 @@ export function Cover({
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
                   <p className="font-semibold">
-                    {t.attempt(a.number)} · {a.percent === null ? t.pending : t.good(a.percent)}
+                    {t.attempt(a.number)} · {scoreOf(a)}
                   </p>
                   <p className="text-muted">
                     {when(a.finished_at)}
-                    {a.reason === 'TIME' && ` · ${t.byTime}`}
+                    {examTexts.reasons[a.reason] && ` · ${String(examTexts.reasons[a.reason])}`}
                   </p>
                 </div>
                 <Button
@@ -166,287 +204,12 @@ export function Cover({
   );
 }
 
-/** El intento en marcha: lo usan un cuestionario y un simulacro. */
-export function Running({
-  attempt,
-  renew,
-  onDone,
-  words = t,
-}: {
-  attempt: QuizAttempt;
-  renew: (question: string) => Promise<string>;
-  words?: Pick<typeof t, 'confirm' | 'missing'>;
-  onDone: () => Promise<void>;
-}) {
-  const [left, sync] = useCountdown(attempt.seconds_left);
-  const [questions, setQuestions] = useState(attempt.questions);
-  const [values, setValues] = useState<Record<string, unknown>>(() =>
-    Object.fromEntries(attempt.questions.map((q) => [q.id, q.response])),
-  );
-  const [at, setAt] = useState(0);
-  const [asking, setAsking] = useState(false);
-  const [saving, setSaving] = useState<'saved' | 'saving' | 'unsaved'>('saved');
-  const [problem, setProblem] = useState<string | null>(null);
-  const [ending, setEnding] = useState(false);
-
-  // Lo que falta guardar, por pregunta. Se envía de a uno y en orden: así nunca queda una versión vieja encima
-  const waiting = useRef(new Map<string, unknown>());
-  const line = useRef<Promise<void>>(Promise.resolve());
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  const stage = (id: string): Stage => ({
-    record: async (audio) => {
-      const file = await quiz.record(attempt.id, id, audio);
-      await scanned(file);
-      return file;
-    },
-    renewAudio: () => renew(id),
-    voice: '',
-  });
-
-  const flush = (): Promise<void> => {
-    clearTimeout(timer.current);
-    line.current = line.current
-      .catch(() => undefined)
-      .then(async () => {
-        for (const [id, value] of [...waiting.current]) {
-          const question = questions.find((q) => q.id === id);
-          const view = kinds[question?.kind ?? ''] as AnyKind;
-          // Una grabación a medias todavía no es una respuesta
-          const ready = !view.prepare || view.ready(question?.prompt, value);
-          const response = ready && view.prepare ? await view.prepare(value, stage(id)) : value;
-          const saved = await quiz.save(attempt.id, id, ready ? response : null);
-          if (waiting.current.get(id) === value) waiting.current.delete(id);
-          sync(saved.seconds_left);
-          setQuestions((all) =>
-            all.map((q) =>
-              q.id === id ? { ...q, answered: saved.answered, problem: saved.problem } : q,
-            ),
-          );
-        }
-        setSaving(waiting.current.size === 0 ? 'saved' : 'saving');
-        setProblem(null);
-      });
-    return line.current;
-  };
-  const save = () => {
-    flush().catch((e: unknown) => {
-      const error = asApiError(e);
-      if (error.code === 'QUIZ_FINISHED') {
-        void onDone();
-        return;
-      }
-      setProblem(Object.values(error.fields)[0] ?? null);
-      setSaving('unsaved');
-      // Sin red se insiste solo; un dato que el servidor rechaza espera a que lo cambie
-      if (error.status === 0 || error.status >= 500) timer.current = setTimeout(save, 4000);
-    });
-  };
-
-  const end = async (timeUp = false) => {
-    setEnding(true);
-    try {
-      await flush();
-    } catch (e) {
-      // Con el tiempo vencido vale lo guardado hasta aquí
-      if (!timeUp && asApiError(e).code !== 'QUIZ_FINISHED') {
-        setEnding(false);
-        setSaving('unsaved');
-        throw e;
-      }
-    }
-    try {
-      await quiz.finish(attempt.id);
-      await onDone();
-    } catch (e) {
-      setEnding(false);
-      throw e;
-    }
-  };
-  // Al llegar a cero se entrega solo. Si falla, el servidor lo cierra igual: al volver se ve el resultado
-  const up = left === 0;
-  const endNow = useRef(end);
-  useEffect(() => {
-    endNow.current = end;
-  });
-  useEffect(() => {
-    if (up) endNow.current(true).catch((e: unknown) => setProblem(asApiError(e).message));
-  }, [up]);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  // Si cierra la pestaña con algo sin guardar, el navegador pregunta antes
-  useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => {
-      if (waiting.current.size > 0) e.preventDefault();
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, []);
-
-  const view = useRef<HTMLElement>(null);
-  const shown = useRef(at);
-  useEffect(() => {
-    if (shown.current !== at) view.current?.focus();
-    shown.current = at;
-  }, [at]);
-
-  const go = (to: number) => {
-    if (waiting.current.size > 0) save();
-    setAt(to);
-  };
-  const question = questions[at];
-  const total = questions.length;
-  const blank = questions.filter((q) => !q.answered).length;
-  const incomplete = questions.filter((q) => q.answered && q.problem !== null).length;
-  const minutes = left === null ? null : Math.ceil(left / 60);
-
-  return (
-    <div className="grid gap-5">
-      <div className="border-line bg-surface sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
-        {left === null ? (
-          <span>{t.noLimit}</span>
-        ) : (
-          <p
-            role="timer"
-            aria-label={t.left}
-            className={`flex items-center gap-2 text-2xl font-bold tabular-nums ${left <= 60 ? 'text-bad' : ''}`}
-          >
-            <Clock aria-hidden="true" className="size-6" /> {clock(left)}
-          </p>
-        )}
-        <Button onClick={() => setAsking(true)} disabled={ending}>
-          {t.finish}
-        </Button>
-        <span role="status" className="sr-only">
-          {(minutes === 5 || minutes === 1) && left !== 0 && t.warn(minutes)}
-        </span>
-      </div>
-      <nav aria-label={t.go}>
-        <ol className="flex flex-wrap gap-2">
-          {questions.map((q, i) => {
-            const state = q.problem !== null ? 'incomplete' : q.answered ? 'answered' : 'blank';
-            return (
-              <li key={q.id}>
-                <button
-                  type="button"
-                  aria-current={i === at ? 'step' : undefined}
-                  aria-label={`${t.question(i + 1, total)}, ${t[state]}`}
-                  onClick={() => go(i)}
-                  className={`aria-[current=step]:outline-brand-ink grid size-11 place-items-center rounded-full border-2 font-bold tabular-nums aria-[current=step]:outline-3 aria-[current=step]:outline-offset-2 ${
-                    state === 'answered'
-                      ? 'bg-brand text-on-brand border-brand'
-                      : state === 'incomplete'
-                        ? 'bg-warn-soft text-warn border-warn'
-                        : 'text-ink border-muted'
-                  }`}
-                >
-                  {i + 1}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
-
-      {left === 0 && !problem && <p role="status">{t.timeUp}</p>}
-      {problem && <Notice>{problem}</Notice>}
-      {question && (
-        <section ref={view} tabIndex={-1} className={`${card} scroll-mt-28 outline-none`}>
-          <p className="text-muted">
-            {t.question(at + 1, total)} · {t.worth(question.points)}
-          </p>
-          <StageContext value={stage(question.id)}>
-            <Answering
-              key={question.id}
-              question={question}
-              value={values[question.id] ?? null}
-              disabled={ending || left === 0}
-              onChange={(next) => {
-                setValues((all) => ({ ...all, [question.id]: next }));
-                waiting.current.set(question.id, next);
-                setSaving('saving');
-                clearTimeout(timer.current);
-                timer.current = setTimeout(save, 700);
-              }}
-            />
-          </StageContext>
-          {question.problem && (
-            <p className="text-warn flex items-start gap-2 font-semibold">
-              <CircleAlert aria-hidden="true" className="mt-1 size-5 shrink-0" />
-              {question.problem}
-            </p>
-          )}
-          <p
-            role="status"
-            className={`flex items-center gap-2 ${saving === 'unsaved' ? 'text-bad font-semibold' : 'text-muted'}`}
-          >
-            {saving === 'saved' && question.answered && (
-              <CircleCheck aria-hidden="true" className="size-5" />
-            )}
-            {saving === 'saved' ? question.answered && t.saved : t[saving]}
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Button look="plain" disabled={at === 0} onClick={() => go(at - 1)}>
-              {t.previous}
-            </Button>
-            {at < total - 1 ? (
-              <Button onClick={() => go(at + 1)}>{t.next}</Button>
-            ) : (
-              <Button onClick={() => setAsking(true)} disabled={ending}>
-                {t.finish}
-              </Button>
-            )}
-          </div>
-        </section>
-      )}
-      {asking && !up && (
-        <Confirm
-          title={words.confirm}
-          detail={
-            blank + incomplete === 0
-              ? t.allDone
-              : [blank > 0 && words.missing(blank), incomplete > 0 && t.unfinished(incomplete)]
-                  .filter(Boolean)
-                  .join(' ')
-          }
-          action={t.hand}
-          cancel={t.keep}
-          onConfirm={() => end()}
-          onClose={() => setAsking(false)}
-        />
-      )}
-    </div>
-  );
-}
-
-function Answering({
-  question,
-  value,
-  disabled,
-  onChange,
-}: {
-  question: QuizQuestion;
-  value: unknown;
-  disabled: boolean;
-  onChange: (next: unknown) => void;
-}) {
-  const view = kinds[question.kind] as AnyKind;
-  const [start] = useState(() => view.start?.(question.prompt) ?? null);
-  return (
-    <>
-      <div className="text-lg">
-        <Stem prompt={question.prompt} />
-      </div>
-      <view.Answer
-        prompt={question.prompt}
-        value={value ?? start}
-        onChange={onChange}
-        disabled={disabled}
-        discarded={[]}
-      />
-    </>
-  );
-}
+const scoreOf = (a: { percent: number | null; reason: EndReason | null }) =>
+  a.reason === 'DISCARDED'
+    ? examTexts.notCounted
+    : a.percent === null
+      ? t.pending
+      : t.good(a.percent);
 
 function Finished({ attempt }: { attempt: QuizAttempt }) {
   const title = useRef<HTMLHeadingElement>(null);
@@ -457,11 +220,14 @@ function Finished({ attempt }: { attempt: QuizAttempt }) {
         <h2 ref={title} tabIndex={-1} className="text-2xl font-bold outline-none">
           {t.result} · {t.attempt(attempt.number)}
         </h2>
-        <p className="text-3xl font-bold tabular-nums">
-          {attempt.percent === null ? t.pending : t.good(attempt.percent)}
-        </p>
-        {attempt.reason === 'TIME' && <p>{t.byTime}</p>}
-        {!attempt.answers_shown && <p className="text-muted">{t.hidden[attempt.answers]}</p>}
+        <p className="text-3xl font-bold tabular-nums">{scoreOf(attempt)}</p>
+        {attempt.reason && examTexts.reasons[attempt.reason] && (
+          <p>{examTexts.reasons[attempt.reason]}</p>
+        )}
+        {attempt.message && <p className="text-lg">{attempt.message}</p>}
+        {!attempt.answers_shown && attempt.reason !== 'DISCARDED' && (
+          <p className="text-muted">{t.hidden[attempt.answers]}</p>
+        )}
       </section>
       {attempt.questions.map((q) => (
         <Seen key={q.id} question={q} total={attempt.total} shown={attempt.answers_shown} />
@@ -502,7 +268,7 @@ export function Seen({
             discarded={[]}
           />
         )}
-        {result && (
+        {result && result.state !== 'RETRY' && (
           <Closed view={view} prompt={question.prompt} result={result} reviewed={Boolean(review)} />
         )}
         {shown && !result && <p>{t.correcting}</p>}

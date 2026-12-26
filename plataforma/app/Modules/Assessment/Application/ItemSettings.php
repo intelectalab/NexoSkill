@@ -12,6 +12,7 @@ use App\Modules\Questions\Application\Contracts\QuizResults;
 use App\Shared\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +27,9 @@ final readonly class ItemSettings implements GradedItems
     /** Con qué se subieron las guías de una tarea. */
     private const string GUIDE = 'task_guide';
 
+    /** Los exámenes que se guardaron antes de tener estas opciones siguen igual. */
+    private const array RULES = ['behaviour' => 'DEFERRED', 'per_page' => 1, 'sequential' => false, 'expired' => 'SUBMIT', 'grace' => null, 'delay' => 0, 'wrong_penalty' => 0, 'partial' => true, 'bands' => [], 'picks' => []];
+
     public function __construct(private TenantContext $context, private QuestionCatalog $questions, private QuizResults $results, private FileCatalog $files) {}
 
     public function load(string $courseId, array $ids): array
@@ -39,11 +43,17 @@ final readonly class ItemSettings implements GradedItems
         $byQuiz = $chosen->groupBy('assessment_id');
         $settings = [];
 
+        $access = $this->context->elevate(fn (): Collection => DB::table('assessment_access')->whereIn('assessment_id', $ids)
+            ->selectRaw('assessment_id, code_hash is not null as has_code, to_json(networks) as networks, max_exits')->get()->keyBy('assessment_id'));
         foreach (DB::table('assessments')->whereIn('id', $ids)->get() as $q) {
+            $door = $access->get($q->id);
             $settings[$q->id] = [
                 'weight' => (float) $weights[$q->id],
                 'questions' => $byQuiz->get($q->id)?->map(fn (stdClass $c): ?array => isset($usable[$c->question_id]) ? [...$usable[$c->question_id], 'points' => (float) $c->points] : null)->filter()->values()->all() ?? [],
                 'minutes' => $q->duration_minutes, 'attempts' => $q->max_attempts ?? 1, 'policy' => $q->grading_policy, 'shuffle' => $q->shuffle_questions, 'answers' => $q->show_answers,
+                'behaviour' => $q->behaviour, 'per_page' => $q->questions_per_page, 'sequential' => $q->navigation === 'SEQUENTIAL', 'expired' => $q->on_time_expired, 'grace' => $q->grace_minutes, 'delay' => $q->delay_after_first_min,
+                'wrong_penalty' => (float) $q->wrong_penalty_pct, 'partial' => $q->partial_credit, 'bands' => json_decode($q->feedback_bands_json, true), 'picks' => json_decode($q->selection_json ?? '[]', true),
+                'has_code' => $door->has_code ?? false, 'networks' => json_decode($door->networks ?? '[]', true), 'max_exits' => $door?->max_exits,
             ];
         }
         $guides = DB::table('task_files')->whereIn('task_id', $ids)->orderBy('position')->get(['task_id', 'file_id'])->groupBy('task_id');
@@ -65,6 +75,21 @@ final readonly class ItemSettings implements GradedItems
     public function save(string $courseId, string $itemId, string $type, array $data): void
     {
         $type === 'QUIZ' ? $this->saveQuiz($courseId, $itemId, $data) : $this->saveTask($itemId, $data);
+    }
+
+    public function problem(string $courseId, array $settings, ?string $opensAt, ?string $closesAt): ?string
+    {
+        if ($closesAt !== null && $opensAt !== null) {
+            $window = Carbon::parse($opensAt)->diffInMinutes(Carbon::parse($closesAt), false);
+            if ($window <= 0) {
+                return 'cierra antes de abrir. Cambia sus fechas.';
+            }
+            if (($settings['minutes'] ?? 0) > $window) {
+                return "dura {$settings['minutes']} minutos y solo está abierto ".(int) $window.'. Amplía el cierre o baja la duración.';
+            }
+        }
+
+        return $this->results->shortage($courseId, $settings['picks'] ?? [], array_column($settings['questions'] ?? [], 'id'));
     }
 
     public function moveDue(string $itemId, CarbonImmutable $to): void
@@ -115,9 +140,10 @@ final readonly class ItemSettings implements GradedItems
     /** @param array<string, mixed> $data */
     private function saveQuiz(string $courseId, string $itemId, array $data): void
     {
-        $clean = self::validate($data, [
+        $picked = ($data['picks'] ?? []) !== [];
+        $clean = self::validate([...self::RULES, ...$data], [
             // Desde el calendario nace sin preguntas; no se publica hasta que las tenga
-            'questions' => [($data['later'] ?? false) === true ? 'present' : 'required', 'array', 'max:100'],
+            'questions' => [($data['later'] ?? false) === true || $picked ? 'present' : 'required', 'array', 'max:100'],
             'questions.*.id' => ['required', 'uuid', 'distinct'],
             'questions.*.points' => ['required', 'decimal:0,2', 'between:0.25,100'],
             'minutes' => ['nullable', 'integer', 'between:1,600'],
@@ -125,13 +151,65 @@ final readonly class ItemSettings implements GradedItems
             'policy' => ['required', 'in:BEST,AVERAGE,LAST,FIRST'],
             'shuffle' => ['boolean'],
             'answers' => ['required', 'in:END,CLOSE,NEVER'],
+            'behaviour' => ['required', 'in:DEFERRED,IMMEDIATE,INTERACTIVE'],
+            'per_page' => ['required', 'integer', 'between:0,50'],
+            'sequential' => ['boolean'],
+            'expired' => ['required', 'in:SUBMIT,GRACE,DISCARD'],
+            'grace' => ['required_if:expired,GRACE', 'nullable', 'integer', 'between:1,60'],
+            'delay' => ['required', 'integer', 'between:0,10080'],
+            'wrong_penalty' => ['required', 'decimal:0,2', 'between:0,100'],
+            'partial' => ['boolean'],
+            'bands' => ['array', 'max:8'],
+            'bands.*.from' => ['required', 'integer', 'between:0,100', 'distinct'],
+            'bands.*.text' => ['required', 'string', 'max:500'],
+            'picks' => ['array', 'max:30'],
+            'picks.*.topic' => ['required', 'uuid'],
+            'picks.*.level' => ['nullable', 'integer', 'between:1,5'],
+            'picks.*.count' => ['required', 'integer', 'between:1,100'],
+            'picks.*.points' => ['required', 'decimal:0,2', 'between:0.25,100'],
+            'code' => ['nullable', 'string', 'min:4', 'max:40'],
+            'has_code' => ['boolean'],
+            'access_from' => ['nullable', 'uuid'],
+            'networks' => ['array', 'max:20'],
+            'networks.*' => ['nullable', 'string', 'max:50'],
+            'max_exits' => ['nullable', 'integer', 'between:1,20'],
         ], [
             'questions.required' => 'Elige al menos una pregunta.',
             'questions.max' => 'Un cuestionario lleva hasta 100 preguntas.',
             'questions.*.points.*' => 'De 0.25 a 100 puntos.',
             'minutes.*' => 'De 1 a 600 minutos, o vacío para no poner límite.',
             'attempts.*' => 'De 1 a 10 intentos.',
+            'per_page.*' => 'De 1 a 50, o 0 para todas juntas.',
+            'grace.*' => 'De 1 a 60 minutos.',
+            'delay.*' => 'De 0 a 10 080 minutos (7 días).',
+            'wrong_penalty.*' => 'De 0 a 100 %.',
+            'bands.*.from.*' => 'De 0 a 100 %, sin repetir.',
+            'bands.*.text.*' => 'Escribe el mensaje.',
+            'bands.max' => 'Hasta 8 mensajes.',
+            'picks.*.topic.*' => 'Elige un tema.',
+            'picks.*.count.*' => 'De 1 a 100 preguntas.',
+            'picks.*.points.*' => 'De 0.25 a 100 puntos.',
+            'picks.max' => 'Hasta 30 pedidos al azar.',
+            'code.*' => 'La clave lleva de 4 a 40 letras o números.',
+            'networks.max' => 'Hasta 20 redes.',
+            'max_exits.*' => 'De 1 a 20 salidas, o vacío para solo registrarlas.',
         ]);
+        /** @var list<array{topic: string, level?: int|string|null, count: int|string, points: int|float|string}> $picks */
+        $picks = array_values($clean['picks']);
+        $picks = array_map(fn (array $p): array => ['topic' => $p['topic'], 'level' => ($p['level'] ?? null) === null ? null : (int) $p['level'], 'count' => (int) $p['count'], 'points' => (float) $p['points']], $picks);
+        $topics = $picks === [] ? [] : array_column($this->results->topics($courseId), 'id');
+        foreach ($picks as $i => $pick) {
+            if (! in_array($pick['topic'], $topics, true)) {
+                throw ValidationException::withMessages(["graded.picks.$i.topic" => 'Ese tema ya no tiene preguntas publicadas. Elige otro.']);
+            }
+        }
+        if (count($clean['questions']) + array_sum(array_column($picks, 'count')) > 100) {
+            throw ValidationException::withMessages(['graded.questions' => 'Un cuestionario lleva hasta 100 preguntas, contando las que salen al azar.']);
+        }
+        if ($clean['expired'] !== 'SUBMIT' && ($clean['minutes'] ?? null) === null) {
+            throw ValidationException::withMessages(['graded.minutes' => 'Pon cuánto dura: lo que elegiste pasa al acabarse el tiempo.']);
+        }
+        $networks = $this->networks(array_values($clean['networks'] ?? []));
         /** @var list<array{id: string, points: int|float|string}> $questions */
         $questions = array_values($clean['questions']);
         $ids = array_column($questions, 'id');
@@ -141,17 +219,78 @@ final readonly class ItemSettings implements GradedItems
         }
 
         $tenant = $this->context->tenantId();
+        $rules = [
+            'behaviour' => $clean['behaviour'], 'questions_per_page' => $clean['per_page'], 'navigation' => $clean['sequential'] ? 'SEQUENTIAL' : 'FREE', 'on_time_expired' => $clean['expired'],
+            'grace_minutes' => $clean['expired'] === 'GRACE' ? $clean['grace'] : null, 'delay_after_first_min' => $clean['delay'], 'delay_after_later_min' => $clean['delay'], 'wrong_penalty_pct' => $clean['wrong_penalty'],
+            'partial_credit' => (bool) $clean['partial'], 'feedback_bands_json' => json_encode(array_map(fn (array $b): array => ['from' => (int) $b['from'], 'text' => trim($b['text'])], array_values($clean['bands'])), JSON_THROW_ON_ERROR),
+            'selection_json' => $picks === [] ? null : json_encode($picks, JSON_THROW_ON_ERROR),
+        ];
         DB::table('assessments')->upsert([
             'id' => $itemId, 'tenant_id' => $tenant, 'course_activity_id' => $itemId, 'title' => DB::table('course_activities')->where('id', $itemId)->value('title'), 'mode' => 'QUIZ', 'status' => 'PUBLISHED',
             'duration_minutes' => $clean['minutes'] ?? null, 'max_attempts' => $clean['attempts'], 'grading_policy' => $clean['policy'],
             'shuffle_questions' => (bool) ($clean['shuffle'] ?? true), 'show_answers' => $clean['answers'], 'created_by' => $this->context->userId(),
-        ], ['tenant_id', 'id'], ['title', 'duration_minutes', 'max_attempts', 'grading_policy', 'shuffle_questions', 'show_answers']);
+            ...$rules,
+        ], ['tenant_id', 'id'], ['title', 'duration_minutes', 'max_attempts', 'grading_policy', 'shuffle_questions', 'show_answers', ...array_keys($rules)]);
+        $this->saveAccess($itemId, $clean, $networks);
         DB::table('assessment_items')->where('assessment_id', $itemId)->delete();
         DB::table('assessment_items')->insert(array_map(fn (array $q, int $i): array => [
             'tenant_id' => $tenant, 'assessment_id' => $itemId, 'position' => $i + 1, 'question_id' => $q['id'], 'points' => $q['points'],
         ], $questions, array_keys($questions)));
         $this->questions->bring($courseId, $ids);
         $this->saveWeight($itemId, $clean);
+    }
+
+    /**
+     * Quien manda una clave la cambia; sin mandarla, queda la que había.
+     *
+     * @param  array<string, mixed>  $clean
+     * @param  list<string>  $networks
+     */
+    private function saveAccess(string $itemId, array $clean, array $networks): void
+    {
+        $code = trim((string) ($clean['code'] ?? ''));
+        $keeps = (bool) ($clean['has_code'] ?? false);
+        $this->context->elevate(function () use ($itemId, $clean, $networks, $code, $keeps): void {
+            $hash = match (true) {
+                ! $keeps => null,
+                $code !== '' => $this->results->hashCode($code),
+                default => DB::table('assessment_access')->where('assessment_id', $itemId)->value('code_hash') ?? DB::table('assessment_access')->where('assessment_id', $clean['access_from'] ?? null)->value('code_hash'),
+            };
+            if ($keeps && $hash === null) {
+                throw ValidationException::withMessages(['graded.code' => 'Escribe la clave: de 4 a 40 letras o números.']);
+            }
+            DB::statement('insert into assessment_access (tenant_id, assessment_id, code_hash, networks, max_exits) values (?, ?, ?, ?::cidr[], ?)
+                on conflict (tenant_id, assessment_id) do update set code_hash = excluded.code_hash, networks = excluded.networks, max_exits = excluded.max_exits',
+                [$this->context->tenantId(), $itemId, $hash, '{'.implode(',', $networks).'}', $clean['max_exits'] ?? null]);
+        });
+    }
+
+    /**
+     * «192.168.1.20/24» se guarda como su red, «192.168.1.0/24»; una sola dirección vale por ella misma.
+     *
+     * @param  list<string|null>  $raw
+     * @return list<string>
+     */
+    private function networks(array $raw): array
+    {
+        $networks = [];
+        foreach ($raw as $i => $text) {
+            $text = trim((string) $text);
+            if ($text === '') {
+                continue;
+            }
+            $parts = explode('/', $text, 2);
+            $ip = $parts[0];
+            $bits = $parts[1] ?? null;
+            $max = str_contains($ip, ':') ? 128 : 32;
+            // Con /0 entraría cualquiera, y parecería protegido
+            if (filter_var($ip, FILTER_VALIDATE_IP) === false || ($bits !== null && (! ctype_digit($bits) || (int) $bits < 1 || (int) $bits > $max))) {
+                throw ValidationException::withMessages(["graded.networks.$i" => 'Escríbela así: 192.168.1.0/24, o una sola dirección.']);
+            }
+            $networks[] = (string) DB::scalar('select network(?::inet)::text', [$ip.'/'.($bits ?? $max)]);
+        }
+
+        return array_values(array_unique($networks));
     }
 
     /** @param array<string, mixed> $data */

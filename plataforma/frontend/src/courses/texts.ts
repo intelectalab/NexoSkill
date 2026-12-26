@@ -415,6 +415,8 @@ export const texts = {
       noDate: 'Escribe cuándo empieza la clase para verla aquí.',
       noVideo: 'Pega la dirección del video para verlo aquí.',
       noQuestions: 'Agrega una pregunta para verla aquí.',
+      random: (n: number) =>
+        n === 1 ? 'Además, 1 pregunta al azar.' : `Además, ${String(n)} preguntas al azar.`,
       noTopic: 'Elige el tema y el nivel para verlo aquí.',
       noFile: 'Sube un archivo para verlo aquí.',
       noLink: 'Escribe la dirección para verlo aquí.',

@@ -1,3 +1,4 @@
+import { ended } from '../dates';
 import type { CellState, QuizSettings, TaskSettings, WorkStatus, WorkType } from './api';
 
 const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
@@ -117,7 +118,7 @@ export const texts = {
       LAST: 'Vale tu último intento.',
       FIRST: 'Vale tu primer intento.',
     } satisfies Record<QuizSettings['policy'], string>,
-    closes: (at: string) => `Cierra el ${at}.`,
+    closes: (at: string) => ended(`Cierra el ${at}`),
     closed: 'Este cuestionario ya cerró.',
     start: 'Empezar',
     another: 'Empezar otro intento',
@@ -297,7 +298,7 @@ export const texts = {
     } satisfies Record<WorkStatus | 'NONE', string>,
     moreTitle: 'Dar más plazo',
     newDate: 'Puede entregar hasta',
-    dateHint: (at: string) => `Los demás entregan hasta el ${at}.`,
+    dateHint: (at: string) => ended(`Los demás entregan hasta el ${at}`),
     reason: 'Motivo (opcional)',
     reasonHint: 'Solo lo ve el personal. El alumno ve su fecha; sus compañeros, nada.',
     give: 'Dar más plazo',

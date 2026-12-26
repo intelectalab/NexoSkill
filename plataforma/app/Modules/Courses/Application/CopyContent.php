@@ -79,6 +79,7 @@ final readonly class CopyContent
             $asked = $topics = [];
             foreach ($chosen as $item) {
                 array_push($asked, ...array_column($item['questions'], 'id'), ...array_column($item['graded']['questions'] ?? [], 'id'), ...array_filter(array_column($item['shared']['pauses'] ?? [], 'question_id')));
+                array_push($topics, ...array_column($item['graded']['picks'] ?? [], 'topic'));
                 $item['practice'] === null || $topics[] = $item['practice']['topic_id'];
             }
             $map = $this->banks->bring($from, $to, array_values(array_unique($asked)), array_values(array_unique($topics)));

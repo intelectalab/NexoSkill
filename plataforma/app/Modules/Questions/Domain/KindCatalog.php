@@ -144,6 +144,16 @@ final class KindCatalog
         return array_values(array_filter(self::codes(), fn (string $code): bool => ! is_a(self::KINDS[$code], Game::class, true) && ! is_a(self::KINDS[$code], Reviewed::class, true)));
     }
 
+    /**
+     * Los que sirven para evaluar: un juego dice al momento si acertó.
+     *
+     * @return list<string>
+     */
+    public static function examinable(): array
+    {
+        return array_values(array_filter(self::codes(), fn (string $code): bool => ! is_a(self::KINDS[$code], Game::class, true)));
+    }
+
     public static function get(string $code): Kind
     {
         $class = self::KINDS[$code] ?? throw new InvalidArgumentException("Tipo de actividad desconocido: $code");

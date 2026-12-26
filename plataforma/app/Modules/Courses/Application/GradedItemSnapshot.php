@@ -18,6 +18,8 @@ final class GradedItemSnapshot
             $questions = $settings['questions'];
             $settings['questions'] = array_map(fn (array $q): array => ['id' => $q['id'], 'points' => $q['points']], $questions);
         }
+        // La clave, la red y las salidas valen apenas se guardan: no van en la foto
+        unset($settings['has_code'], $settings['networks'], $settings['max_exits']);
         if (isset($settings['files'])) {
             /** @var list<array{id: string, name: string, size: int, mime: string}> $files */
             $files = $settings['files'];

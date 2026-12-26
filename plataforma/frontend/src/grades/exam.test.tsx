@@ -1,0 +1,360 @@
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import type { ExamRules, ExamState, QuizAttempt, QuizCover, QuizSettings } from './api';
+import { preset, summary, warnings } from './exam';
+import { ExamBoard } from './ExamBoard';
+import { Quiz } from './Quiz';
+import { emptyQuiz, QuizFields } from './QuizFields';
+
+let routes: Record<string, () => Response> = {};
+let calls: { key: string; body: unknown }[] = [];
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const data = (value: unknown) => () => json({ data: value });
+const done = () => new Response(null, { status: 204 });
+const sent = (key: string) => calls.filter((c) => c.key === key).map((c) => c.body);
+
+beforeEach(() => {
+  calls = [];
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+    const key = `${init.method ?? 'GET'} ${url.replace('/api/v1', '')}`;
+    calls.push({ key, body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body });
+    const route = routes[key];
+    return route ? Promise.resolve(route()) : Promise.reject(new Error(`Sin respuesta: ${key}`));
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const path = '/learn/courses/c/quizzes/i';
+const plainRules: ExamRules = {
+  behaviour: 'DEFERRED',
+  per_page: 1,
+  sequential: false,
+  expired: 'SUBMIT',
+  wrong_penalty: 0,
+  partial: true,
+  max_exits: null,
+};
+const cover = (rules: Partial<QuizCover['rules']> = {}, over: Partial<QuizCover> = {}) => ({
+  questions: 3,
+  minutes: 30,
+  policy: 'BEST',
+  attempts_max: 1,
+  attempts_left: 1,
+  answers: 'END',
+  closes_at: null,
+  closed: false,
+  open: null,
+  percent: null,
+  attempts: [],
+  message: null,
+  rules: { ...plainRules, grace: null, extra: false, ...rules },
+  needs_code: false,
+  outside: false,
+  next_at: null,
+  ...over,
+});
+const question = (id: string, position: number, over = {}) => ({
+  id,
+  kind: 'single',
+  points: 2,
+  position,
+  prompt: {
+    stem: `Pregunta ${id}`,
+    options: [
+      { id: 'l', text: 'Lima' },
+      { id: 'c', text: 'Cusco' },
+    ],
+  },
+  response: null,
+  answered: false,
+  problem: null,
+  ...over,
+});
+const attempt = (rules: Partial<ExamRules> = {}, over: Partial<QuizAttempt> = {}) => ({
+  id: 'a',
+  number: 1,
+  running: true,
+  reason: null,
+  answers_shown: false,
+  answers: 'END',
+  percent: null,
+  seconds_left: 1800,
+  grace: false,
+  rules: { ...plainRules, ...rules },
+  page: null,
+  exits: 0,
+  total: 3,
+  questions: [question('p', 1), question('q', 2), question('r', 3)],
+  ...over,
+});
+const running = (rules: Partial<ExamRules>, over: Partial<QuizAttempt> = {}) => {
+  routes = {
+    [`GET ${path}`]: data(cover({}, { open: 'a' })),
+    [`GET ${path}/attempts/a`]: data(attempt(rules, over)),
+  };
+};
+
+it('avisa las reglas antes de empezar y pide la clave', async () => {
+  routes = {
+    [`GET ${path}`]: data(
+      cover({ sequential: true, max_exits: 3, wrong_penalty: 25 }, { needs_code: true }),
+    ),
+    [`POST ${path}/attempts`]: () =>
+      json({ code: 'WRONG_CODE', message: 'Esa no es la clave. Pídesela a tu docente.' }, 409),
+  };
+  render(<Quiz courseId="c" itemId="i" />);
+  expect(await screen.findByText(/no podrás volver a una página/)).toBeTruthy();
+  expect(screen.getByText(/sales de esta ventana 3 veces, el examen se entrega solo/)).toBeTruthy();
+  expect(screen.getByText(/resta 25 % del puntaje/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Empezar' })).toBeDisabled();
+  await userEvent.type(screen.getByLabelText('Clave'), 'turno1{Enter}');
+  expect(await screen.findByText(/Esa no es la clave/)).toBeTruthy();
+  expect(sent(`POST ${path}/attempts`)).toEqual([{ code: 'turno1' }]);
+});
+
+it('varias por página: muestra dos y pasa a la que falta', async () => {
+  running({ per_page: 2 });
+  render(<Quiz courseId="c" itemId="i" />);
+  expect(await screen.findByText('Pregunta q')).toBeTruthy();
+  expect(screen.getByText('Página 1 de 2')).toBeTruthy();
+  expect(screen.queryByText('Pregunta r')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: /^Pregunta 3 de 3/ }));
+  expect(screen.getByText('Pregunta r')).toBeTruthy();
+  expect(screen.queryByText('Pregunta p')).toBeNull();
+});
+
+it('si solo avanza, no hay mapa y pregunta antes de dejar una en blanco', async () => {
+  running({ sequential: true }, { page: 1, questions: [question('p', 1)] as never });
+  routes['POST /quiz-attempts/a/advance'] = done;
+  render(<Quiz courseId="c" itemId="i" />);
+  await screen.findByText('Pregunta p');
+  expect(screen.queryByRole('navigation', { name: 'Preguntas' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+  expect(screen.getByText(/Dejas 1 pregunta sin responder y no podrás volver/)).toBeTruthy();
+  routes[`GET ${path}/attempts/a`] = data(
+    attempt({ sequential: true }, { page: 2, questions: [question('q', 2)] as never }),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, pasar' }));
+  expect(await screen.findByText('Pregunta q')).toBeTruthy();
+  expect(sent('POST /quiz-attempts/a/advance')).toEqual([{ from: 1 }]);
+  await userEvent.click(screen.getByRole('button', { name: 'Terminar y entregar' }));
+  expect(screen.getByText(/Te falta ver 1 pregunta/)).toBeTruthy();
+});
+
+it('con reintentos, comprueba, descarta la que no era y al acertar ya no se cambia', async () => {
+  running({ behaviour: 'INTERACTIVE' });
+  const check = 'POST /quiz-attempts/a/questions/p/check';
+  routes[check] = data({
+    state: 'RETRY',
+    fraction: 0,
+    feedback: [],
+    hint: 'Está en la costa',
+    discarded: ['c'],
+  });
+  render(<Quiz courseId="c" itemId="i" />);
+  expect(await screen.findByRole('button', { name: 'Comprobar' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('radio', { name: /Cusco/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }));
+  expect(await screen.findByText('Está en la costa')).toBeTruthy();
+  routes[check] = data({
+    state: 'CORRECT',
+    fraction: 1,
+    feedback: [],
+    explanation: 'Es Lima',
+    solution: { correct: 'l' },
+  });
+  await userEvent.click(screen.getByRole('radio', { name: /Lima/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Comprobar otra vez' }));
+  expect(await screen.findByText('Es Lima')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Comprobar/ })).toBeNull();
+  const keys = sent(check).map((b) => (b as { key: string }).key);
+  expect(new Set(keys).size).toBe(2);
+});
+
+it('si la red falla al comprobar, repite con la misma clave', async () => {
+  running({ behaviour: 'IMMEDIATE' });
+  render(<Quiz courseId="c" itemId="i" />);
+  await userEvent.click(await screen.findByRole('radio', { name: /Lima/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }));
+  await screen.findByRole('alert');
+  await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }));
+  const keys = sent('POST /quiz-attempts/a/questions/p/check').map(
+    (b) => (b as { key: string }).key,
+  );
+  expect(keys).toHaveLength(2);
+  expect(new Set(keys).size).toBe(1);
+});
+
+it('en los minutos de gracia ya no responde, pero entrega', async () => {
+  running({ expired: 'GRACE' }, { grace: true, seconds_left: 120 });
+  render(<Quiz courseId="c" itemId="i" />);
+  expect(await screen.findByText(/Se acabó el tiempo para responder/)).toBeTruthy();
+  expect(screen.getByRole('radio', { name: /Lima/ })).toBeDisabled();
+  expect(screen.getAllByRole('button', { name: 'Terminar y entregar' })[0]).toBeEnabled();
+});
+
+it('anota la salida solo si dura más de un segundo, y al volver también', async () => {
+  running({ max_exits: 3 });
+  const events = 'POST /quiz-attempts/a/events';
+  routes[events] = data({ exits: 1, finished: false });
+  render(<Quiz courseId="c" itemId="i" />);
+  await screen.findByText('Pregunta p');
+  const see = vi.spyOn(document, 'visibilityState', 'get');
+  const turn = (to: 'hidden' | 'visible') => {
+    see.mockReturnValue(to);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  };
+  turn('hidden');
+  turn('visible');
+  expect(sent(events)).toEqual([]);
+  turn('hidden');
+  await act(() => new Promise((next) => setTimeout(next, 1100)));
+  turn('visible');
+  expect(await screen.findByText(/Saliste de la ventana 1 de 3 veces/)).toBeTruthy();
+  await vi.waitFor(() =>
+    expect(sent(events).map((b) => (b as { kind: string }).kind)).toEqual(['LEFT', 'BACK']),
+  );
+  see.mockRestore();
+});
+
+it('el punto de partida no toca las preguntas ni la clave', () => {
+  const mine: QuizSettings = {
+    ...emptyQuiz,
+    questions: [{ id: 'p', points: 3 }] as never,
+    has_code: true,
+    code: 'abcd',
+  };
+  const final = preset(mine, 'final', true);
+  expect(final).toMatchObject({ minutes: 120, sequential: true, max_exits: 3, answers: 'CLOSE' });
+  expect(final.questions).toBe(mine.questions);
+  expect(final.code).toBe('abcd');
+  expect(preset(final, 'admission', false)).toMatchObject({
+    wrong_penalty: 25,
+    max_exits: null,
+    sequential: false,
+    answers: 'END',
+  });
+});
+
+it('dice en frases cómo queda y qué falta corregir', () => {
+  const at = (h: number) => new Date(Date.UTC(2027, 0, 5, h)).toISOString();
+  const quiz: QuizSettings = {
+    ...emptyQuiz,
+    minutes: 90,
+    picks: [{ topic: 't', level: 2, count: 5, points: 2 }],
+    wrong_penalty: 25,
+  };
+  const always = { opens_at: null, closes_at: null };
+  expect(summary(quiz, always)).toBe(
+    'Está siempre abierto. Cada alumno tiene 1 h 30 min. Un solo intento. 5 preguntas, 10 puntos. Cada error resta 25 % de su valor.',
+  );
+  expect(warnings(quiz, always)).toEqual({ fix: [], review: [] });
+  expect(warnings(quiz, { opens_at: at(10), closes_at: at(11) }).fix[0]).toContain(
+    'solo está abierto 1 h',
+  );
+  expect(warnings({ ...quiz, minutes: 5 }, always).review[0]).toContain('1.0 minutos por pregunta');
+  expect(warnings(emptyQuiz, always).fix).toHaveLength(1);
+});
+
+it('arma preguntas al azar con las que hay por nivel', async () => {
+  routes = {
+    'GET /courses/c/exam-topics': data([
+      { id: 't', unit: 'Física', title: 'Cinemática', course: false, counts: { 1: 4, 2: 9 } },
+    ]),
+  };
+  let now = emptyQuiz;
+  function Form() {
+    const [value, setValue] = useState(emptyQuiz);
+    now = value;
+    return (
+      <QuizFields
+        courseId="c"
+        value={value}
+        onChange={setValue}
+        errors={{}}
+        window={{ opens_at: null, closes_at: null }}
+      />
+    );
+  }
+  render(<Form />);
+  await userEvent.click(screen.getByRole('button', { name: 'Agregar preguntas al azar' }));
+  await screen.findByRole('option', { name: 'Física: Cinemática' });
+  await userEvent.selectOptions(screen.getByLabelText('Tema'), 't');
+  await userEvent.selectOptions(screen.getByLabelText('Nivel'), 'Nivel 2 (hay 9)');
+  expect(now.picks).toEqual([{ topic: 't', level: 2, count: 5, points: 1 }]);
+  expect(screen.getByText(/5 preguntas, 5 puntos/)).toBeTruthy();
+});
+
+const board = (): ExamState => ({
+  opens_at: null,
+  closes_at: null,
+  minutes: 60,
+  attempts: 1,
+  has_code: true,
+  max_exits: 3,
+  students: [
+    {
+      id: 'ana',
+      name: 'Ríos, Ana',
+      attempts: 1,
+      exception: null,
+      last: {
+        id: 'a1',
+        number: 1,
+        status: 'IN_PROGRESS',
+        reason: null,
+        finished_at: null,
+        percent: null,
+        answered: 2,
+        total: 5,
+        seconds_left: 600,
+        exits: 1,
+        cuts: 0,
+      },
+    },
+    { id: 'beto', name: 'Soto, Beto', attempts: 0, exception: null, last: null },
+  ],
+});
+
+it('el tablero dice cómo va cada quien, da más tiempo y cierra con motivo', async () => {
+  const at = '/courses/c/exams/i';
+  routes = {
+    [`GET ${at}`]: data(board()),
+    [`PUT ${at}/exceptions`]: data(board()),
+    [`POST ${at}/attempts/a1/close`]: data(board()),
+  };
+  render(<ExamBoard courseId="c" itemId="i" />);
+  const row = (await screen.findByRole('rowheader', { name: /Ana/ })).closest('tr') as HTMLElement;
+  expect(within(row).getByText('Rindiendo')).toBeTruthy();
+  expect(within(row).getByText('2 / 5')).toBeTruthy();
+  expect(within(row).getByText('Quedan 10:00')).toBeTruthy();
+  expect(within(row).getByText(/1 salida/)).toBeTruthy();
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Marcar a Soto, Beto' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Dar más tiempo (1)' }));
+  const percent = screen.getByLabelText('Tiempo de más, en %');
+  await userEvent.clear(percent);
+  await userEvent.type(percent, '50');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  expect(sent(`PUT ${at}/exceptions`)).toEqual([
+    { student_ids: ['beto'], extra_percent: 50, extra_attempts: 0, closes_at: null, reason: '' },
+  ]);
+  await userEvent.click(screen.getByRole('button', { name: 'Cerrar el examen de Ríos, Ana' }));
+  expect(screen.getByRole('button', { name: 'Sí, cerrarlo' })).toBeDisabled();
+  await userEvent.type(screen.getByLabelText('Por qué lo cierras'), 'Cambio de turno');
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, cerrarlo' }));
+  expect(sent(`POST ${at}/attempts/a1/close`)).toEqual([{ reason: 'Cambio de turno' }]);
+});

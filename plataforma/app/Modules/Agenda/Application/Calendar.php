@@ -40,7 +40,8 @@ final readonly class Calendar
         $courses += array_column($drafts, 'course', 'course_id');
         if ($this->person->role() === 'STUDENT') {
             $dues = $this->dates->dues(array_values($items), $this->person->id());
-            $items = array_map(fn (array $i): array => [...$i, 'due_at' => $dues[$i['id']]], $items);
+            $closes = $this->dates->closes(array_values($items), $this->person->id());
+            $items = array_map(fn (array $i): array => [...$i, 'due_at' => $dues[$i['id']], 'closes_at' => $closes[$i['id']]], $items);
         }
         $items += $drafts;
         $ids = array_keys($courses);

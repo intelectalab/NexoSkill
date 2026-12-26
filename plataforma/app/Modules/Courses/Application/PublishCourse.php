@@ -40,7 +40,7 @@ final readonly class PublishCourse
             $problems = [];
             $kinder = $this->levels->isKinder($course->level);
 
-            $sections = array_map(function (array $section) use (&$files, &$problems, $shared, $kinder, $since): array {
+            $sections = array_map(function (array $section) use (&$files, &$problems, $shared, $kinder, $since, $courseId): array {
                 $items = [];
                 foreach ($section['items'] as $item) {
                     $item['rule']['visible'] = $item['rule']['visible'] && ! $section['hidden'];
@@ -51,9 +51,11 @@ final readonly class PublishCourse
                         $problems[] = "«{$item['title']}» no va en un curso de kinder: ocúltalo o quítalo.";
                     }
                     // Los que se crearon desde el calendario y nadie completó
-                    if ($item['rule']['visible'] && $item['type'] === ItemType::Quiz->value && ($item['graded']['questions'] ?? []) === []) {
+                    if ($item['rule']['visible'] && $item['type'] === ItemType::Quiz->value && ($item['graded']['questions'] ?? []) === [] && ($item['graded']['picks'] ?? []) === []) {
                         $problems[] = "«{$item['title']}» todavía no tiene preguntas: agrégalas u ocúltalo.";
                     }
+                    $exam = $item['rule']['visible'] && $item['type'] === ItemType::Quiz->value ? $this->graded->problem($courseId, $item['graded'] ?? [], $item['rule']['opens_at'], $item['rule']['closes_at']) : null;
+                    $exam === null || $problems[] = "«{$item['title']}»: $exam";
                     if ($item['rule']['visible'] && $item['type'] === ItemType::Task->value && trim((string) ($item['graded']['text'] ?? '')) === '') {
                         $problems[] = "«{$item['title']}» todavía no dice qué hay que hacer: escríbelo u ocúltala.";
                     }

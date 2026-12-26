@@ -24,6 +24,7 @@ use App\Modules\Questions\Application\RunPractice;
 use App\Modules\Questions\Console\ListMixedOptions;
 use App\Modules\Questions\Http\AudioController;
 use App\Modules\Questions\Http\BankController;
+use App\Modules\Questions\Http\ExamController;
 use App\Modules\Questions\Http\FormulaController;
 use App\Modules\Questions\Http\ImageController;
 use App\Modules\Questions\Http\ImportController;
@@ -77,6 +78,9 @@ final class QuestionsServiceProvider extends ServiceProvider
             Route::prefix('quiz-attempts/{attempt}')->whereUuid('attempt')->group(function (): void {
                 Route::put('questions/{question}', [QuizController::class, 'save'])->whereUuid('question');
                 Route::post('questions/{question}/recording', [QuizController::class, 'record'])->whereUuid('question')->middleware('throttle:uploads');
+                Route::post('questions/{question}/check', [QuizController::class, 'check'])->whereUuid('question');
+                Route::post('advance', [QuizController::class, 'advance']);
+                Route::post('events', [QuizController::class, 'note']);
                 Route::post('finish', [QuizController::class, 'finish']);
             });
         });
@@ -90,6 +94,17 @@ final class QuestionsServiceProvider extends ServiceProvider
         Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT,TEACHER,COORDINATOR'])->post('formulas/line', FormulaController::class);
 
         Route::prefix('api/v1')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
+            Route::prefix('courses/{course}')->whereUuid('course')->group(function (): void {
+                Route::get('exam-topics', [ExamController::class, 'topics']);
+                Route::prefix('exams/{item}')->whereUuid('item')->group(function (): void {
+                    Route::get('/', [ExamController::class, 'show']);
+                    Route::get('analysis', [ExamController::class, 'analysis']);
+                    Route::put('exceptions', [ExamController::class, 'except'])->middleware('may:grades.change');
+                    Route::put('code', [ExamController::class, 'code'])->middleware('may:courses.edit');
+                    Route::get('attempts/{attempt}/events', [ExamController::class, 'events'])->whereUuid('attempt');
+                    Route::post('attempts/{attempt}/close', [ExamController::class, 'close'])->whereUuid('attempt')->middleware('may:grades.change');
+                });
+            });
             Route::get('bank', [BankController::class, 'general']);
             Route::prefix('courses/{course}/bank')->whereUuid('course')->group(function (): void {
                 Route::get('/', [BankController::class, 'course']);

@@ -15,7 +15,7 @@ use stdClass;
 
 final readonly class ReadQuizResults implements QuizResults
 {
-    public function __construct(private TenantContext $context, private QuestionList $questions) {}
+    public function __construct(private TenantContext $context, private QuestionList $questions, private ExamPool $pool) {}
 
     public function unusable(string $courseId, string ...$questionIds): ?array
     {
@@ -30,13 +30,43 @@ final readonly class ReadQuizResults implements QuizResults
         return $games === [] ? null : ['questions' => $games, 'message' => 'Los juegos y los casos por pasos dicen al momento si acertó: úsalos en una Actividad, no en un cuestionario.'];
     }
 
+    public function topics(string $courseId): array
+    {
+        return $this->pool->topics($courseId);
+    }
+
+    public function shortage(string $courseId, array $picks, array $fixed): ?string
+    {
+        return $this->pool->shortage($courseId, $picks, $fixed);
+    }
+
+    public function hashCode(string $code): string
+    {
+        return ExamAccess::hash($code);
+    }
+
+    public function closings(array $itemIds, ?string $studentId = null): array
+    {
+        if ($itemIds === []) {
+            return [];
+        }
+        $rows = $this->context->elevate(fn (): Collection => DB::table('assessment_exceptions')->whereIn('assessment_id', $itemIds)->whereNotNull('closes_at')
+            ->when($studentId !== null, fn ($q) => $q->where('student_id', $studentId))->get(['assessment_id', 'student_id', 'closes_at']));
+        $closings = [];
+        foreach ($rows as $row) {
+            $closings[$row->assessment_id][$row->student_id] = $row->closes_at;
+        }
+
+        return $closings;
+    }
+
     public function grades(array $policies, ?array $studentIds): array
     {
         if ($policies === []) {
             return [];
         }
         // Con permiso de servidor: quien llama ya decidió de quién se puede ver la nota
-        $rows = $this->context->elevate(fn (): Collection => DB::table('submissions')->whereIn('course_item_id', array_keys($policies))->where('mode', 'QUIZ')->where('status', '<>', 'VOIDED')
+        $rows = $this->context->elevate(fn (): Collection => DB::table('submissions')->whereIn('course_item_id', array_keys($policies))->where('mode', 'QUIZ')->whereNotIn('status', ['VOIDED', 'EXPIRED'])
             ->when($studentIds !== null, fn ($q) => $q->whereIn('user_id', $studentIds ?? []))
             ->orderBy('attempt_number')->get(['course_item_id', 'user_id', 'status', 'grade_percent']));
 

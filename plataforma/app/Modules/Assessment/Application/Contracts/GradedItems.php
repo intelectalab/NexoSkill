@@ -23,6 +23,13 @@ interface GradedItems
      */
     public function save(string $courseId, string $itemId, string $type, array $data): void;
 
+    /**
+     * Por qué un examen todavía no se puede publicar, dicho para el docente. Null: está bien.
+     *
+     * @param  array<string, mixed>  $settings
+     */
+    public function problem(string $courseId, array $settings, ?string $opensAt, ?string $closesAt): ?string;
+
     /** El plazo de una tarea. */
     public function moveDue(string $itemId, CarbonImmutable $to): void;
 

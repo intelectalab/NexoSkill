@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 
 import type { LearnerTask, QuizCover } from '../../grades/api';
+import { questionsIn } from '../../grades/exam';
 import { Cover } from '../../grades/Quiz';
 import { Task } from '../../grades/Task';
 import { asApiError } from '../../http';
@@ -240,7 +241,7 @@ function Shown({
       return <SurveyView survey={v.shared as SharedSettings['SURVEY']} />;
     case 'QUIZ': {
       const cover: QuizCover = {
-        questions: v.quiz.questions.length,
+        questions: questionsIn(v.quiz),
         minutes: Number(v.quiz.minutes) || null,
         policy: v.quiz.policy,
         attempts_max: Number(v.quiz.attempts) || 1,
@@ -251,6 +252,21 @@ function Shown({
         open: null,
         percent: null,
         attempts: [],
+        message: null,
+        needs_code: v.quiz.has_code,
+        outside: false,
+        next_at: null,
+        rules: {
+          behaviour: v.quiz.behaviour,
+          per_page: Number(v.quiz.per_page),
+          sequential: v.quiz.sequential,
+          expired: Number(v.quiz.minutes) ? v.quiz.expired : 'SUBMIT',
+          grace: Number(v.quiz.grace) || null,
+          wrong_penalty: Number(v.quiz.wrong_penalty),
+          partial: v.quiz.partial,
+          max_exits: Number(v.quiz.max_exits) || null,
+          extra: false,
+        },
       };
       const nothing = () => Promise.resolve();
       return (
@@ -258,7 +274,12 @@ function Shown({
           <Still>
             <Cover cover={cover} shown={null} onStart={nothing} onSee={nothing} />
           </Still>
-          <Questions list={v.quiz.questions} />
+          {v.quiz.picks.length > 0 && (
+            <p className="text-muted">{t.random(questionsIn(v.quiz) - v.quiz.questions.length)}</p>
+          )}
+          {(v.quiz.questions.length > 0 || v.quiz.picks.length === 0) && (
+            <Questions list={v.quiz.questions} />
+          )}
         </div>
       );
     }

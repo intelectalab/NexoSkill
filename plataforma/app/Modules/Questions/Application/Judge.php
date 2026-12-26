@@ -42,11 +42,12 @@ final readonly class Judge
     /**
      * @param  Version  $version
      * @param  array<array-key, mixed>  $raw
+     * @param  int|null  $tries  cuántas oportunidades tiene; null: las de su tipo
      * @return array{response: array<string, mixed>, fraction: float|null, closed: bool, result: array<string, mixed>}
      *
      * @throws ValidationException si está vacía o no corresponde: no gasta el intento
      */
-    public function check(array $version, array $raw, int $try): array
+    public function check(array $version, array $raw, int $try, ?int $tries = null): array
     {
         $kind = KindCatalog::get($version['kind']);
 
@@ -63,7 +64,7 @@ final readonly class Judge
             $response = self::orReject(fn (): array => $kind->checked($response, $results));
         }
 
-        return $this->verdict($version, $response, $try);
+        return $this->verdict($version, $response, $try, $tries);
     }
 
     /**
@@ -126,7 +127,7 @@ final readonly class Judge
      * @param  array<string, mixed>  $response  ya comprobada
      * @return array{response: array<string, mixed>, fraction: float|null, closed: bool, result: array<string, mixed>}
      */
-    public function verdict(array $version, array $response, int $try): array
+    public function verdict(array $version, array $response, int $try, ?int $tries = null): array
     {
         $kind = KindCatalog::get($version['kind']);
         $fraction = $kind->grade($version['prompt'], $version['secret'], $response);
@@ -136,7 +137,7 @@ final readonly class Judge
         }
 
         // Primer fallo con otra oportunidad: la pista y su error, nunca cuál era la correcta
-        if ($fraction !== null && $fraction < 1 && $try < $kind->tries($version['prompt'])) {
+        if ($fraction !== null && $fraction < 1 && $try < ($tries ?? $kind->tries($version['prompt']))) {
             return ['response' => $response, 'fraction' => $fraction, 'closed' => false, 'result' => [
                 'state' => 'RETRY', 'fraction' => round($fraction, 5), 'feedback' => $feedback, 'hint' => $version['hint'],
                 'discarded' => in_array($version['kind'], ['single', 'audio_single', 'compare_slider', 'heart_sound', 'param_single', 'surface_3d'], true) ? [$response['selected']] : [],

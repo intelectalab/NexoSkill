@@ -87,7 +87,9 @@ final readonly class ChildOverview
         $list = [];
         $items = $this->standing->items(array_keys($titles));
         $dues = $this->dates->dues($items, $studentId);
+        $closes = $this->dates->closes($items, $studentId);
         foreach ($items as $item) {
+            $item['closes_at'] = $closes[$item['id']];
             $at = $dues[$item['id']] ?? $item['closes_at'];
             if (! $item['required'] || in_array($item['id'], $standing[$item['course_id']]['done'] ?? [], true) || ($at === null && ! in_array($item['type'], self::WORK, true)) || ($item['opens_at'] !== null && ! $past($item['opens_at']))) {
                 continue;

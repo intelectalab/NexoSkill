@@ -34,6 +34,11 @@ final readonly class CopyItems
         if (isset($graded['questions'])) {
             $graded['questions'] = array_map(fn (array $q): array => [...$q, 'id' => $question($q['id'])], $graded['questions']);
         }
+        if (isset($graded['picks'])) {
+            $graded['picks'] = array_map(fn (array $p): array => [...$p, 'topic' => $map['topics'][$p['topic']] ?? $p['topic']], $graded['picks']);
+            // La clave no se puede leer para copiarla: se lleva tal como está guardada
+            $graded['access_from'] = $item['id'];
+        }
         if (isset($graded['due_at'])) {
             $graded['due_at'] = $moment($graded['due_at']);
         }

@@ -1,3 +1,4 @@
+import { ended } from '../dates';
 import type { AnswersWhen, AreaLevel, AreaResult, MockState } from './api';
 
 const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
@@ -26,8 +27,8 @@ export const texts = {
       ? 'Los errores no restan.'
       : `Cada error resta ${score(n)}. En blanco no suma ni resta.`,
   pass: (n: number) => `Puntaje mínimo: ${score(n)}.`,
-  opens: (at: string) => `Empieza el ${at}.`,
-  closes: (at: string) => `Cierra el ${at}.`,
+  opens: (at: string) => ended(`Empieza el ${at}`),
+  closes: (at: string) => ended(`Cierra el ${at}`),
   left: (left: number | null, max: number | null) =>
     max === null || left === null
       ? 'Puedes rendirlo las veces que quieras.'

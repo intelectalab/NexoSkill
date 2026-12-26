@@ -1,0 +1,408 @@
+import { useState } from 'react';
+
+import { numberOrEmpty, removeAt, replaceAt } from '../questions/kinds/define';
+import { Rows } from '../questions/kinds/rows';
+import { QuestionPicker } from '../questions/QuestionPicker';
+import { useSay } from '../template';
+import { Button } from '../ui/Button';
+import { Check } from '../ui/Check';
+import { Field } from '../ui/Field';
+import { Select } from '../ui/Select';
+import { TextArea } from '../ui/TextArea';
+import { useLoad } from '../ui/useLoad';
+import { exam, type QuizSettings } from './api';
+import { pointsIn, preset, summary, warnings, type Window } from './exam';
+import { examTexts } from './examTexts';
+import { texts } from './texts';
+import { Weight } from './Weight';
+
+const q = texts.quizForm;
+const t = examTexts.form;
+
+export const emptyQuiz: QuizSettings = {
+  weight: 10,
+  questions: [],
+  minutes: '',
+  attempts: 1,
+  policy: 'BEST',
+  shuffle: true,
+  answers: 'END',
+  picks: [],
+  behaviour: 'DEFERRED',
+  per_page: 1,
+  sequential: false,
+  expired: 'SUBMIT',
+  grace: null,
+  delay: 0,
+  wrong_penalty: 0,
+  partial: true,
+  bands: [],
+  has_code: false,
+  networks: [],
+  max_exits: null,
+};
+
+interface Props {
+  courseId: string;
+  value: QuizSettings;
+  onChange: (next: QuizSettings) => void;
+  errors: Record<string, string>;
+  window: Window;
+}
+
+/** Lo que está dentro de «Más opciones»: si algo de ahí falla, se abre solo. */
+const hidden =
+  /^graded\.(per_page|behaviour|expired|grace|delay|wrong_penalty|bands|code|networks|max_exits|weight)/;
+
+export function QuizFields({ courseId, value, onChange, errors, window }: Props) {
+  const say = useSay();
+  const set = (next: Partial<QuizSettings>) => onChange({ ...value, ...next });
+  // Un número que se puede dejar escribir a medias
+  const number = (
+    key: keyof QuizSettings,
+    label: string,
+    min: number,
+    max: number,
+    hint?: string,
+    empty: '' | null = '',
+  ) => (
+    <Field
+      label={label}
+      hint={hint}
+      type="number"
+      min={min}
+      max={max}
+      value={(value[key] as number | '' | null) ?? ''}
+      onChange={(e) => {
+        const next = numberOrEmpty(e.target.value);
+        set({ [key]: next === '' ? empty : next });
+      }}
+      error={errors[`graded.${key}`]}
+    />
+  );
+  const wrong = Object.keys(errors).some((name) => hidden.test(name));
+  const { fix, review } = warnings(value, window);
+  const timed = Number(value.minutes) > 0;
+  const names = Object.keys(t.presetNames) as (keyof typeof t.presetNames)[];
+  return (
+    <>
+      <fieldset className="grid gap-3">
+        <legend className="mb-1 font-semibold">{t.presets}</legend>
+        <p className="text-muted">{t.presetsHint}</p>
+        <div className="flex flex-wrap gap-2.5">
+          {names.map((name) => (
+            <Button
+              key={name}
+              look="plain"
+              onClick={() => onChange(preset(value, name, window.closes_at !== null))}
+            >
+              {t.presetNames[name]}
+            </Button>
+          ))}
+        </div>
+      </fieldset>
+      <QuestionPicker
+        courseId={courseId}
+        label={q.questions}
+        games={false}
+        max={100}
+        picked={value.questions}
+        onChange={(next) =>
+          set({
+            questions: next.map((p) => ({
+              ...p,
+              points: value.questions.find((x) => x.id === p.id)?.points ?? 1,
+            })),
+          })
+        }
+        error={errors['graded.questions']}
+      />
+      <p className="text-muted">{q.noGames}</p>
+      {value.questions.length > 0 && (
+        <fieldset className="grid gap-3">
+          <legend className="mb-2 font-semibold">{q.points}</legend>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {value.questions.map((x, i) => (
+              <Field
+                key={x.id}
+                label={q.pointsOf(i + 1)}
+                type="number"
+                min={0.25}
+                max={100}
+                step="any"
+                value={x.points}
+                onChange={(e) =>
+                  set({
+                    questions: replaceAt(value.questions, i, {
+                      ...x,
+                      points: numberOrEmpty(e.target.value),
+                    }),
+                  })
+                }
+                error={errors[`graded.questions.${String(i)}.points`]}
+              />
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <Picks courseId={courseId} value={value} set={set} errors={errors} />
+      {(value.questions.length > 0 || value.picks.length > 0) && (
+        <p className="text-muted">{q.total(pointsIn(value))}</p>
+      )}
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        {number('minutes', q.minutes, 1, 600, say(q.minutesHint))}
+        {number('attempts', q.attempts, 1, 10)}
+      </div>
+      {Number(value.attempts) > 1 && (
+        <Select
+          label={q.policy}
+          options={q.policies}
+          value={value.policy}
+          onChange={(e) => set({ policy: e.target.value as QuizSettings['policy'] })}
+        />
+      )}
+      <Check checked={value.shuffle} onChange={(e) => set({ shuffle: e.target.checked })}>
+        {say(q.shuffle)}
+      </Check>
+      <Select
+        label={q.answers}
+        options={q.answersAre}
+        value={value.answers}
+        onChange={(e) => set({ answers: e.target.value as QuizSettings['answers'] })}
+        error={errors['graded.answers']}
+      />
+      <details key={String(wrong)} open={wrong} className="border-line border-y py-2">
+        <summary className="min-h-11 cursor-pointer content-center font-semibold">{t.more}</summary>
+        <div className="grid gap-5 py-3">
+          <Select
+            label={t.behaviour}
+            options={t.behaviours}
+            value={value.behaviour}
+            onChange={(e) => set({ behaviour: e.target.value as QuizSettings['behaviour'] })}
+          />
+          {value.behaviour === 'INTERACTIVE' && <p className="text-muted">{t.tries}</p>}
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            {number('per_page', t.perPage, 0, 50, t.perPageHint)}
+            {number('wrong_penalty', t.penalty, 0, 100, t.penaltyHint)}
+          </div>
+          <Check checked={value.sequential} onChange={(e) => set({ sequential: e.target.checked })}>
+            {t.sequential}
+          </Check>
+          <Check checked={value.partial} onChange={(e) => set({ partial: e.target.checked })}>
+            {t.partial}
+          </Check>
+          {timed && (
+            <Select
+              label={t.expired}
+              options={t.expireds}
+              value={value.expired}
+              onChange={(e) =>
+                set({
+                  expired: e.target.value as QuizSettings['expired'],
+                  grace: value.grace ?? 5,
+                })
+              }
+            />
+          )}
+          {timed && value.expired === 'GRACE' && number('grace', t.grace, 1, 60)}
+          {Number(value.attempts) > 1 && number('delay', t.delay, 0, 10080)}
+          <Bands value={value} set={set} errors={errors} />
+          <Access value={value} set={set} errors={errors}>
+            {number('max_exits', t.maxExits, 1, 20, t.maxExitsHint, null)}
+          </Access>
+          <Weight
+            value={value.weight}
+            onChange={(weight) => set({ weight })}
+            error={errors['graded.weight']}
+          />
+        </div>
+      </details>
+      <section className="bg-soft grid gap-2 rounded-2xl p-5" aria-label={t.summary}>
+        <p className="font-semibold">{t.summary}</p>
+        <p>{say(summary(value, window))}</p>
+        {fix.map((text) => (
+          <p key={text} className="text-bad">
+            <b>{t.fix}</b> {text}
+          </p>
+        ))}
+        {review.map((text) => (
+          <p key={text} className="text-warn">
+            <b>{t.review}</b> {text}
+          </p>
+        ))}
+      </section>
+    </>
+  );
+}
+
+interface PartProps {
+  value: QuizSettings;
+  set: (next: Partial<QuizSettings>) => void;
+  errors: Record<string, string>;
+}
+
+/** «5 de Cinemática, nivel 2». */
+function Picks({ courseId, value, set, errors }: PartProps & { courseId: string }) {
+  const say = useSay();
+  return (
+    <Rows
+      label={t.picks}
+      hint={say(t.picksHint)}
+      error={errors['graded.picks']}
+      count={value.picks.length}
+      min={0}
+      max={30}
+      add={t.addPick}
+      onAdd={() =>
+        set({ picks: [...value.picks, { topic: '', level: null, count: 5, points: 1 }] })
+      }
+      onRemove={(i) => set({ picks: removeAt(value.picks, i) })}
+    >
+      {(i) => <Pick courseId={courseId} at={i} value={value} set={set} errors={errors} />}
+    </Rows>
+  );
+}
+
+function Pick({ courseId, at, value, set, errors }: PartProps & { courseId: string; at: number }) {
+  const [topics] = useLoad((signal) => exam.topics(courseId, signal), courseId);
+  const pick = value.picks[at];
+  if (pick === undefined) return null;
+  const change = (next: Partial<typeof pick>) =>
+    set({ picks: replaceAt(value.picks, at, { ...pick, ...next }) });
+  const counts = topics?.find((x) => x.id === pick.topic)?.counts ?? {};
+  const all = Object.values(counts).reduce((n, x) => n + x, 0);
+  const error = (name: string) => errors[`graded.picks.${String(at)}.${name}`];
+  if (topics?.length === 0) return <p>{t.noTopics}</p>;
+  return (
+    <>
+      <Select
+        label={t.topic}
+        // Sin cargar todavía, el número cambia de nombre al llegar la lista
+        options={{
+          '': topics === null ? texts.loading : t.noTopic,
+          ...Object.fromEntries((topics ?? []).map((x) => [x.id, `${x.unit}: ${x.title}`])),
+        }}
+        value={pick.topic}
+        onChange={(e) => change({ topic: e.target.value, level: null })}
+        error={error('topic')}
+      />
+      <div className="grid items-start gap-3 sm:grid-cols-3">
+        <Select
+          label={t.level}
+          options={{
+            '': t.anyLevel(all),
+            ...Object.fromEntries(
+              Object.entries(counts).map(([level, n]) => [level, t.levelOf(Number(level), n)]),
+            ),
+          }}
+          value={pick.level ?? ''}
+          onChange={(e) => change({ level: e.target.value === '' ? null : Number(e.target.value) })}
+          error={error('level')}
+        />
+        <Field
+          label={t.count}
+          type="number"
+          min={1}
+          max={100}
+          value={pick.count}
+          onChange={(e) => change({ count: numberOrEmpty(e.target.value) })}
+          error={error('count')}
+        />
+        <Field
+          label={t.each}
+          type="number"
+          min={0.25}
+          max={100}
+          step="any"
+          value={pick.points}
+          onChange={(e) => change({ points: numberOrEmpty(e.target.value) })}
+          error={error('points')}
+        />
+      </div>
+    </>
+  );
+}
+
+function Bands({ value, set, errors }: PartProps) {
+  return (
+    <Rows
+      label={t.bands}
+      error={errors['graded.bands']}
+      count={value.bands.length}
+      min={0}
+      max={8}
+      add={t.addBand}
+      onAdd={() =>
+        set({ bands: [...value.bands, { from: value.bands.length ? '' : 0, text: '' }] })
+      }
+      onRemove={(i) => set({ bands: removeAt(value.bands, i) })}
+    >
+      {(i) => {
+        const band = value.bands[i] ?? { from: 0, text: '' };
+        return (
+          <div className="grid items-start gap-3 sm:grid-cols-[8rem_1fr]">
+            <Field
+              label={t.from}
+              type="number"
+              min={0}
+              max={100}
+              value={band.from}
+              onChange={(e) =>
+                set({
+                  bands: replaceAt(value.bands, i, {
+                    ...band,
+                    from: numberOrEmpty(e.target.value),
+                  }),
+                })
+              }
+              error={errors[`graded.bands.${String(i)}.from`]}
+            />
+            <Field
+              label={t.message}
+              maxLength={500}
+              value={band.text}
+              onChange={(e) =>
+                set({ bands: replaceAt(value.bands, i, { ...band, text: e.target.value }) })
+              }
+              error={errors[`graded.bands.${String(i)}.text`]}
+            />
+          </div>
+        );
+      }}
+    </Rows>
+  );
+}
+
+function Access({ value, set, errors, children }: PartProps & { children: React.ReactNode }) {
+  const [kept] = useState(value.has_code);
+  const network = Object.entries(errors).find(([name]) => name.startsWith('graded.networks'));
+  return (
+    <fieldset className="grid gap-4">
+      <legend className="mb-1 font-semibold">{t.access}</legend>
+      <p className="text-muted">{t.accessNow}</p>
+      <Check checked={value.has_code} onChange={(e) => set({ has_code: e.target.checked })}>
+        {t.hasCode}
+      </Check>
+      {value.has_code && (
+        <Field
+          label={t.code}
+          hint={kept ? t.codeKept : t.codeHint}
+          maxLength={40}
+          autoComplete="off"
+          value={value.code ?? ''}
+          onChange={(e) => set({ code: e.target.value })}
+          error={errors['graded.code']}
+        />
+      )}
+      <TextArea
+        label={t.networks}
+        hint={t.networksHint}
+        rows={2}
+        value={value.networks.join('\n')}
+        onChange={(e) => set({ networks: e.target.value === '' ? [] : e.target.value.split('\n') })}
+        error={network?.[1]}
+      />
+      {children}
+    </fieldset>
+  );
+}

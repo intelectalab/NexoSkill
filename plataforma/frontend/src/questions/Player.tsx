@@ -209,7 +209,8 @@ function Feedback({ items }: { items: string[] }) {
   ));
 }
 
-function Retry({ result }: { result: Extract<Result, { state: 'RETRY' }> }) {
+/** No era, y puede volver a probar. */
+export function Retry({ result }: { result: Extract<Result, { state: 'RETRY' }> }) {
   return (
     <div className="bg-warn-soft grid gap-2 rounded-2xl p-5">
       <p className="text-warn font-bold">

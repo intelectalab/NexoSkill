@@ -8,6 +8,7 @@ use App\Modules\Courses\Application\Contracts\CourseProgress;
 use App\Modules\Courses\Domain\Events\WorkFinished;
 use App\Modules\Files\Application\Contracts\AudioStore;
 use App\Modules\Questions\Domain\AttemptPolicy;
+use App\Modules\Questions\Domain\ExamRules;
 use App\Shared\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -26,7 +27,7 @@ use stdClass;
  * Cerrar y corregir son dos pasos. Cerrar es inmediato y pasa una sola vez, aunque lleguen veinte pedidos.
  * Corregir puede esperar: si el servicio de matemática no responde, el intento queda entregado y se termina después.
  *
- * @phpstan-type Config array{questions: list<array{id: string, points: float}>, minutes: int|null, attempts: int, policy: string, shuffle: bool, answers: string}
+ * @phpstan-type Config array{questions: list<array{id: string, points: float}>, minutes: int|null, attempts: int, policy: string, shuffle: bool, answers: string, behaviour?: string, per_page?: int, sequential?: bool, expired?: string, grace?: int|null, delay?: int, wrong_penalty?: float, partial?: bool, bands?: list<array{from: int, text: string}>, picks?: list<array{topic: string, level: int|null, count: int, points: float}>, extra?: int}
  */
 final readonly class RunQuiz
 {
@@ -35,10 +36,29 @@ final readonly class RunQuiz
 
     private const int MAX_DRAFT = 65536;
 
+    private const int MAX_EVENTS = 500;
+
     /** Un simulacro se rinde igual: cambian sus preguntas, su puntaje y su resultado (RunMock). */
     private const array MODES = ['QUIZ', 'MOCK'];
 
-    public function __construct(private TenantContext $context, private Judge $judge, private Attempts $attempts, private QuestionAudio $audio, private AudioStore $audios, private CourseProgress $progress) {}
+    public function __construct(private TenantContext $context, private Judge $judge, private Attempts $attempts, private QuestionAudio $audio, private AudioStore $audios, private CourseProgress $progress, private ExamPool $pool, private ExamAccess $access) {}
+
+    /**
+     * Lo publicado, con el tiempo y los intentos de más que tiene esta persona.
+     *
+     * @param  Config  $config
+     * @return Config
+     */
+    public function personal(string $studentId, string $itemId, array $config): array
+    {
+        $own = $this->context->elevate(fn (): ?stdClass => DB::table('assessment_exceptions')->where('assessment_id', $itemId)->where('student_id', $studentId)->first(['extra_percent', 'extra_attempts']));
+        if ($own === null) {
+            return $config;
+        }
+        $more = fn (?int $minutes): ?int => $minutes === null ? null : (int) ceil($minutes * (100 + $own->extra_percent) / 100);
+
+        return [...$config, 'minutes' => $more($config['minutes']), 'grace' => $more($config['grace'] ?? null), 'attempts' => $config['attempts'] + $own->extra_attempts, 'extra' => $own->extra_percent];
+    }
 
     /**
      * La portada: cuánto dura, qué intentos hizo y si tiene uno a medias.
@@ -46,21 +66,26 @@ final readonly class RunQuiz
      * @param  Config  $config
      * @return array<string, mixed>
      */
-    public function overview(string $studentId, string $itemId, array $config, ?string $closesAt): array
+    public function overview(string $studentId, string $itemId, array $config, ?string $closesAt, ?string $ip): array
     {
         $this->closeLate($studentId, $itemId);
 
-        return $this->context->elevate(function () use ($studentId, $itemId, $config, $closesAt): array {
+        return $this->context->elevate(function () use ($studentId, $itemId, $config, $closesAt, $ip): array {
             $attempts = $this->all($studentId, $itemId);
+            $access = $this->access->of($itemId);
             $open = $attempts->firstWhere('status', 'IN_PROGRESS');
             $graded = array_values($attempts->whereNotNull('grade_percent')->map(fn (stdClass $a): float => (float) $a->grade_percent)->all());
 
+            $percent = $attempts->contains('status', 'IN_REVIEW') ? null : AttemptPolicy::from($config['policy'])->pick($graded);
+
             return [
-                'questions' => count($config['questions']), 'minutes' => $config['minutes'], 'policy' => $config['policy'],
+                'questions' => count($config['questions']) + array_sum(array_column($config['picks'] ?? [], 'count')), 'minutes' => $config['minutes'], 'policy' => $config['policy'],
                 'attempts_max' => $config['attempts'], 'attempts_left' => max(0, $config['attempts'] - $this->used($studentId, $attempts)),
                 'answers' => $config['answers'], 'closes_at' => $closesAt, 'closed' => self::isPast($closesAt),
                 'open' => $open?->id,
-                'percent' => $attempts->contains('status', 'IN_REVIEW') ? null : AttemptPolicy::from($config['policy'])->pick($graded),
+                'percent' => $percent, 'message' => ExamRules::message($config['bands'] ?? [], $percent),
+                'rules' => ['grace' => $config['grace'] ?? null, 'extra' => ($config['extra'] ?? 0) > 0, ...ExamRules::of([...$config, 'max_exits' => $access['max_exits']])->toArray()],
+                'needs_code' => $access['code'] !== null, 'outside' => ! $this->access->allows($access['networks'], $ip), 'next_at' => self::nextAt($attempts, $config['delay'] ?? 0),
                 'attempts' => array_values($attempts->where('status', '<>', 'IN_PROGRESS')->map(fn (stdClass $a): array => [
                     'id' => $a->id, 'number' => $a->attempt_number, 'finished_at' => $a->finished_at, 'reason' => $a->end_reason,
                     'percent' => $a->grade_percent === null ? null : (float) $a->grade_percent,
@@ -75,11 +100,11 @@ final readonly class RunQuiz
      * @param  Config  $config
      * @return string el intento
      */
-    public function start(string $studentId, string $courseId, string $itemId, array $config, ?string $closesAt): string
+    public function start(string $studentId, string $courseId, string $itemId, array $config, ?string $closesAt, ?string $code = null, ?string $ip = null): string
     {
         $this->closeLate($studentId, $itemId);
 
-        return $this->asServer(function () use ($studentId, $courseId, $itemId, $config, $closesAt): string {
+        return $this->asServer(function () use ($studentId, $courseId, $itemId, $config, $closesAt, $code, $ip): string {
             $attempts = $this->all($studentId, $itemId);
             $open = $attempts->firstWhere('status', 'IN_PROGRESS');
             if ($open !== null) {
@@ -91,6 +116,10 @@ final readonly class RunQuiz
             if ($this->used($studentId, $attempts) >= $config['attempts']) {
                 self::refuse('NO_ATTEMPTS', 'Ya usaste todos tus intentos.');
             }
+            if (self::nextAt($attempts, $config['delay'] ?? 0) !== null) {
+                self::refuse('TOO_SOON', 'Todavía no puedes empezar otro intento: hay que esperar un poco entre uno y otro.');
+            }
+            $this->access->check($studentId, $itemId, $code, $ip);
 
             $points = array_column($config['questions'], 'points', 'id');
             $rows = DB::table('questions as q')->join('question_versions as v', 'v.id', '=', 'q.current_version_id')
@@ -103,6 +132,14 @@ final readonly class RunQuiz
                     $chosen[] = $row;
                 }
             }
+            $picks = $config['picks'] ?? [];
+            $hands = $this->pool->hand($courseId, $picks, array_keys($points));
+            foreach ($hands as $k => $hand) {
+                if (count($hand) < $picks[$k]['count']) {
+                    self::refuse('NOT_ENOUGH_QUESTIONS', 'Este examen se quedó sin preguntas suficientes. Avísale a tu docente.');
+                }
+                array_push($chosen, ...$hand);
+            }
             abort_if($chosen === [], 404);
             if ($config['shuffle']) {
                 shuffle($chosen);
@@ -112,9 +149,12 @@ final readonly class RunQuiz
             $now = Carbon::now();
             // Lo que ocurra primero: se acaba su tiempo o cierra el cuestionario
             $limits = array_filter([$config['minutes'] === null ? null : $now->copy()->addMinutes($config['minutes']), $closesAt === null ? null : Carbon::parse($closesAt)]);
+            $ends = $limits === [] ? null : min($limits);
+            $rules = ExamRules::of([...$config, 'max_exits' => $this->access->of($itemId)['max_exits']]);
             $created = DB::table('submissions')->insertOrIgnore([
                 'id' => $id, 'tenant_id' => $this->context->tenantId(), 'user_id' => $studentId, 'mode' => 'QUIZ', 'assessment_id' => $itemId, 'course_id' => $courseId, 'course_item_id' => $itemId,
-                'attempt_number' => (int) $attempts->max('attempt_number') + 1, 'started_at' => $now, 'expires_at' => $limits === [] ? null : min($limits),
+                'attempt_number' => (int) $attempts->max('attempt_number') + 1, 'started_at' => $now, 'expires_at' => $ends,
+                'grace_until' => $ends !== null && $rules->expired === 'GRACE' ? $ends->copy()->addMinutes($config['grace'] ?? 1) : null, 'rules_json' => json_encode($rules->toArray(), JSON_THROW_ON_ERROR),
             ]);
             if ($created === 1) {
                 $this->attempts->add($id, $studentId, $chosen);
@@ -140,7 +180,9 @@ final readonly class RunQuiz
             abort_if($attempt === null, 404);
             // Con otro intento abierto podría copiarlas. Y después del cierre todavía se reciben respuestas unos segundos
             $free = ! $attempts->contains('status', 'IN_PROGRESS');
-            $closed = $closesAt !== null && self::isPast(Carbon::parse($closesAt)->addSeconds(self::TOLERANCE + 1)->toIso8601String());
+            // Si alguien tiene otra fecha, las respuestas esperan a que termine la última persona
+            $last = $closesAt === null ? null : collect([$closesAt, DB::table('assessment_exceptions')->where('assessment_id', $itemId)->max('closes_at')])->filter()->map(fn (mixed $at): Carbon => Carbon::parse((string) $at))->max();
+            $closed = $last !== null && self::isPast($last->copy()->addSeconds(self::TOLERANCE + 1)->toIso8601String());
             $noneLeft = $config !== null && $this->used($studentId, $attempts) >= $config['attempts'];
             $shown = $free && match ($config['answers'] ?? 'NEVER') {
                 'END' => $noneLeft || $closed,
@@ -148,7 +190,8 @@ final readonly class RunQuiz
                 default => false,
             };
 
-            return ['answers' => $config['answers'] ?? 'NEVER', ...$this->paper($attempt, $studentId, $shown)];
+            return ['answers' => $config['answers'] ?? 'NEVER', 'message' => ExamRules::message($config['bands'] ?? [], $attempt->grade_percent === null ? null : (float) $attempt->grade_percent),
+                ...$this->paper($attempt, $studentId, $shown && $attempt->status !== 'EXPIRED')];
         });
     }
 
@@ -162,21 +205,28 @@ final readonly class RunQuiz
     {
         $running = $attempt->status === 'IN_PROGRESS';
         $items = $this->attempts->items($attempt->id);
+        $rules = self::rules($attempt);
+        $live = $rules->behaviour !== 'DEFERRED';
+        $inGrace = $running && ($attempt->grace_until ?? null) !== null && self::isPast($attempt->expires_at);
         $ids = $items->pluck('id')->all();
-        $results = $running ? collect() : DB::table('submission_answers')->whereIn('submission_item_id', $ids)->get(['submission_item_id', 'response_json', 'response_body'])->keyBy('submission_item_id');
+        $results = $running && ! $live ? collect() : DB::table('submission_answers')->whereIn('submission_item_id', $ids)->orderBy('attempt_number')->get(['submission_item_id', 'response_json', 'response_body'])->keyBy('submission_item_id');
         $reviews = $running ? [] : $this->attempts->reviews($ids);
         // Una respuesta abierta calificada se ve siempre: ahí está el comentario del docente
-        $visible = $items->filter(fn (stdClass $i): bool => $running || $shown || isset($reviews[$i->id]));
+        $visible = $items->filter(fn (stdClass $i): bool => $running
+            // Si solo se avanza, recibe la página en la que está: ni las que pasó ni las que vienen
+            ? ! $rules->sequential || $rules->page($i->position) === $attempt->page
+            : $shown || isset($reviews[$i->id]));
 
         return [
             'id' => $attempt->id, 'number' => $attempt->attempt_number, 'running' => $running, 'reason' => $attempt->end_reason, 'answers_shown' => $shown,
             'percent' => $attempt->grade_percent === null ? null : (float) $attempt->grade_percent,
-            'seconds_left' => $running && $attempt->expires_at !== null ? self::secondsLeft($attempt->expires_at) : null,
+            'seconds_left' => $running && $attempt->expires_at !== null ? self::secondsLeft($inGrace ? $attempt->grace_until : $attempt->expires_at) : null,
+            'grace' => $inGrace, 'rules' => $rules->toArray(), 'page' => $running && $rules->sequential ? $attempt->page : null, 'exits' => $running ? $this->exits($attempt->id) : 0,
             'total' => $items->count(),
             'questions' => array_values($visible->map(fn (stdClass $item): array => [
                 'id' => $item->id, 'kind' => $item->kind, 'points' => (float) $item->max_points, 'position' => $items->search($item) + 1,
                 'prompt' => $this->attempts->prompt($item, $studentId),
-                ...($running ? $this->draftOf($item, $studentId) : $this->resultOf($item, $results->get($item->id), $reviews[$item->id] ?? null, $shown, $studentId)),
+                ...($running ? $this->draftOf($item, $studentId, $results->get($item->id)) : $this->resultOf($item, $results->get($item->id), $reviews[$item->id] ?? null, $shown, $studentId)),
             ])->all()),
         ];
     }
@@ -191,11 +241,7 @@ final readonly class RunQuiz
     {
         return $this->asServer(function () use ($studentId, $attemptId, $questionItemId, $response): array {
             $attempt = $this->locked($studentId, $attemptId);
-            if ($attempt->status !== 'IN_PROGRESS' || self::isLate($attempt)) {
-                self::refuse('QUIZ_FINISHED', 'Se acabó el tiempo. Lo que guardaste antes ya está entregado.');
-            }
-            $item = $this->attempts->items($attemptId)->firstWhere('id', $questionItemId);
-            abort_if($item === null, 404);
+            $item = $this->answerable($attempt, $questionItemId);
 
             unset($response['url']);
             if ($item->kind !== 'speak') {
@@ -218,15 +264,109 @@ final readonly class RunQuiz
         });
     }
 
+    /**
+     * Comprueba una pregunta sin entregar todo, si el docente lo permite. Repetir la petición con la misma clave no gasta otra oportunidad.
+     *
+     * @param  array<array-key, mixed>  $response
+     * @return array<string, mixed> cómo le fue
+     */
+    public function check(string $studentId, string $attemptId, string $questionItemId, string $key, array $response): array
+    {
+        return $this->asServer(function () use ($studentId, $attemptId, $questionItemId, $key, $response): array {
+            $attempt = $this->locked($studentId, $attemptId);
+            $rules = self::rules($attempt);
+            if ($rules->behaviour === 'DEFERRED') {
+                self::refuse('AT_THE_END', 'Este cuestionario se corrige al entregar.');
+            }
+            $before = DB::table('submission_answers')->where('submission_item_id', $questionItemId)->where('user_id', $studentId)->orderBy('attempt_number')->get(['attempt_number', 'idempotency_key', 'response_body', 'points_obtained']);
+            $same = $before->firstWhere('idempotency_key', $key);
+            if ($same !== null) {
+                /** @var array<string, mixed> $result */
+                $result = json_decode($same->response_body, true, flags: JSON_THROW_ON_ERROR);
+
+                return $result;
+            }
+            $item = $this->answerable($attempt, $questionItemId);
+            unset($response['url']);
+            $json = json_encode($response, JSON_THROW_ON_ERROR);
+            if (strlen($json) > self::MAX_DRAFT) {
+                throw ValidationException::withMessages(['response' => 'Tu respuesta es muy larga: acórtala.']);
+            }
+            $checked = $this->judge->check(Attempts::version($item), $response, $rules->behaviour === 'IMMEDIATE' ? PHP_INT_MAX : $before->count() + 1, ExamRules::TRIES);
+            if (isset($checked['response']['recording'])) {
+                $this->audio->checkRecording($checked['response']['recording'], $studentId);
+            }
+            $this->attempts->write($item, $studentId, $checked, $before, $key, hash('sha256', $json));
+            DB::table('submission_items')->where('id', $item->id)->update(['draft_json' => $json]);
+            if ($checked['closed'] && $checked['fraction'] !== null) {
+                $this->weigh($item, $rules);
+            }
+
+            return $checked['result'];
+        });
+    }
+
+    /** Pasa a la página siguiente cuando no se puede volver. Pedirlo dos veces no salta ninguna. */
+    public function advance(string $studentId, string $attemptId, int $from): void
+    {
+        $this->asServer(function () use ($studentId, $attemptId, $from): void {
+            $attempt = $this->locked($studentId, $attemptId);
+            self::stillAnswers($attempt);
+            $rules = self::rules($attempt);
+            $last = $rules->page((int) DB::table('submission_items')->where('submission_id', $attemptId)->max('position'));
+            if ($rules->sequential && $attempt->page === $from && $from < $last) {
+                DB::table('submissions')->where('id', $attemptId)->update(['page' => $from + 1]);
+            }
+        });
+    }
+
+    /**
+     * Anota que salió de la ventana o se le cortó la conexión. Es un indicio para el docente. Si el examen tiene un
+     * límite de salidas, que el alumno conoce desde antes de empezar, al llegar a él se entrega lo que tiene.
+     *
+     * @param  int  $ago  hace cuántos segundos pasó: un corte se avisa recién al volver
+     * @return array{exits: int, finished: bool}
+     */
+    public function note(string $studentId, string $attemptId, string $kind, int $ago): array
+    {
+        [$exits, $over] = $this->asServer(function () use ($studentId, $attemptId, $kind, $ago): array {
+            $attempt = $this->locked($studentId, $attemptId);
+            if ($attempt->status !== 'IN_PROGRESS') {
+                return [$this->exits($attemptId), false];
+            }
+            $at = Carbon::now()->subSeconds($ago)->max(Carbon::parse($attempt->started_at));
+            $events = DB::table('exam_events')->where('submission_id', $attemptId);
+            // Con dos pestañas llegan dos avisos de la misma salida
+            if ($events->clone()->count() < self::MAX_EVENTS && $events->clone()->where('kind', $kind)->where('at', '>', $at->copy()->subSeconds(2))->doesntExist()) {
+                $this->log($attemptId, $kind, $at);
+            }
+            $exits = $this->exits($attemptId);
+            $limit = self::rules($attempt)->maxExits;
+
+            return [$exits, $limit !== null && $exits >= $limit];
+        });
+        if ($over) {
+            $this->close($attemptId, reason: 'EXITS');
+            $this->grade($attemptId);
+        }
+
+        return ['exits' => $exits, 'finished' => $over];
+    }
+
+    /** Lo cierra su docente. Quien llama ya comprobó que el intento es de su curso. */
+    public function closeByTeacher(string $attemptId): void
+    {
+        $this->close($attemptId, reason: 'TEACHER');
+        $this->grade($attemptId);
+    }
+
     /** Guarda la voz del alumno para responder una pregunta de «Hablar». Devuelve el archivo. */
     public function record(string $studentId, string $attemptId, string $questionItemId, UploadedFile $recording): string
     {
         $this->asServer(function () use ($studentId, $attemptId, $questionItemId): void {
             $attempt = $this->locked($studentId, $attemptId);
             abort_unless($this->attempts->items($attemptId)->contains(fn (stdClass $i): bool => $i->id === $questionItemId && $i->kind === 'speak'), 404);
-            if ($attempt->status !== 'IN_PROGRESS' || self::isLate($attempt)) {
-                self::refuse('QUIZ_FINISHED', 'Se acabó el tiempo. Lo que guardaste antes ya está entregado.');
-            }
+            self::stillAnswers($attempt);
         });
 
         return $this->audios->storeRecording($recording);
@@ -247,18 +387,26 @@ final readonly class RunQuiz
         $this->grade($attemptId);
     }
 
-    private function close(string $attemptId, bool $onlyLate = false): void
+    private function close(string $attemptId, bool $onlyLate = false, ?string $reason = null): void
     {
-        $this->asServer(function () use ($attemptId, $onlyLate): void {
-            $attempt = DB::table('submissions')->where('id', $attemptId)->whereIn('mode', self::MODES)->lockForUpdate()->first(['id', 'user_id', 'status', 'expires_at', 'course_id', 'course_item_id']);
+        $this->asServer(function () use ($attemptId, $onlyLate, $reason): void {
+            $attempt = DB::table('submissions')->where('id', $attemptId)->whereIn('mode', self::MODES)->lockForUpdate()->first(['id', 'user_id', 'status', 'expires_at', 'grace_until', 'rules_json', 'course_id', 'course_item_id']);
             // Quien llega segundo encuentra el intento ya cerrado
             if ($attempt === null || $attempt->status !== 'IN_PROGRESS' || ($onlyLate && ! self::isLate($attempt))) {
                 return;
             }
-            $onTime = $attempt->expires_at === null || Carbon::now()->lt(Carbon::parse($attempt->expires_at));
+            $ends = $attempt->grace_until ?? $attempt->expires_at;
+            if (self::isLate($attempt) && self::rules($attempt)->expired !== 'SUBMIT') {
+                // Había que entregar antes de que se acabara: el intento se gastó, pero no tiene nota
+                DB::table('submissions')->where('id', $attemptId)->update(['status' => 'EXPIRED', 'end_reason' => 'DISCARDED', 'finished_at' => $ends]);
+
+                return;
+            }
+            $onTime = $ends === null || Carbon::now()->lt(Carbon::parse($ends));
             DB::table('submissions')->where('id', $attemptId)->update([
-                'status' => 'IN_REVIEW', 'end_reason' => $onTime ? 'SUBMITTED' : 'TIME', 'finished_at' => $onTime ? now() : $attempt->expires_at,
+                'status' => 'IN_REVIEW', 'end_reason' => $reason ?? ($onTime ? 'SUBMITTED' : 'TIME'), 'finished_at' => $onTime ? now() : $ends,
             ]);
+            $this->log($attemptId, 'SENT', Carbon::now());
             if ($attempt->course_item_id !== null) {
                 $this->progress->complete($attempt->user_id, $attempt->course_id, $attempt->course_item_id);
             }
@@ -268,19 +416,27 @@ final readonly class RunQuiz
     private function grade(string $attemptId): void
     {
         $this->asServer(function () use ($attemptId): void {
-            $attempt = DB::table('submissions')->where('id', $attemptId)->lockForUpdate()->first(['user_id', 'status', 'course_id', 'penalty']);
+            $attempt = DB::table('submissions')->where('id', $attemptId)->lockForUpdate()->first(['user_id', 'status', 'course_id', 'penalty', 'rules_json']);
+            $rules = $attempt === null ? new ExamRules : self::rules($attempt);
             if ($attempt === null || $attempt->status !== 'IN_REVIEW') {
                 return;
             }
             $items = $this->attempts->items($attemptId);
+            $tried = $rules->behaviour === 'DEFERRED' ? collect() : DB::table('submission_answers')->whereIn('submission_item_id', $items->pluck('id')->all())->orderBy('attempt_number')
+                ->get(['submission_item_id', 'attempt_number', 'points_obtained', 'response_json'])->groupBy('submission_item_id');
             $byTeacher = DB::table('manual_reviews')->whereIn('submission_item_id', $items->pluck('id')->all())->pluck('submission_item_id')->all();
 
             foreach ($items as $item) {
-                if ($item->points_obtained !== null || in_array($item->id, $byTeacher, true)) {
+                if ($item->points_obtained !== null || $item->answered_at !== null || in_array($item->id, $byTeacher, true)) {
                     continue;
                 }
                 $draft = $item->draft_json === null ? null : json_decode($item->draft_json, true, flags: JSON_THROW_ON_ERROR);
                 $version = Attempts::version($item);
+                $before = $tried->get($item->id) ?? collect();
+                if ($before->isNotEmpty() && (! is_array($draft) || $this->judge->draft($version, $draft) === null)) {
+                    // Ya había probado y la dejó a medias: se cierra con lo último que comprobó
+                    $draft = json_decode((string) $before->last()?->response_json, true, flags: JSON_THROW_ON_ERROR);
+                }
                 if (! is_array($draft) || $this->judge->draft($version, $draft) === null) {
                     DB::table('submission_items')->where('id', $item->id)->update(['points_obtained' => 0, 'score_fraction' => 0, 'is_correct' => false]);
 
@@ -292,7 +448,10 @@ final readonly class RunQuiz
                     // Falló un servicio, no el alumno: queda sin puntaje y se vuelve a intentar en unos segundos
                     continue;
                 }
-                $this->attempts->write($item, $attempt->user_id, $checked, collect(), (string) Str::uuid7(), hash('sha256', $item->draft_json));
+                $this->attempts->write($item, $attempt->user_id, $checked, $before, (string) Str::uuid7(), hash('sha256', json_encode($draft, JSON_THROW_ON_ERROR)));
+                if ($attempt->rules_json !== null && $checked['fraction'] !== null) {
+                    $this->weigh($item, $rules);
+                }
             }
             if ((float) $attempt->penalty > 0) {
                 // Solo lo respondido y fallado por completo resta. En blanco, nunca
@@ -316,13 +475,83 @@ final readonly class RunQuiz
         }
     }
 
-    /** @return array<string, mixed> */
-    private function draftOf(stdClass $item, string $studentId): array
+    /** Pone lo que vale una pregunta cerrada, con las reglas del intento. */
+    private function weigh(stdClass $item, ExamRules $rules): void
     {
+        $max = (float) $item->max_points;
+        $fractions = array_values(DB::table('submission_answers')->where('submission_item_id', $item->id)->whereNotNull('points_obtained')->orderBy('attempt_number')->pluck('points_obtained')->map(fn (mixed $p): float => (float) $p / $max)->all());
+        $worth = $rules->worth($fractions);
+        DB::table('submission_items')->where('id', $item->id)->update(['points_obtained' => round($worth * $max, 2), 'score_fraction' => round($worth, 5)]);
+    }
+
+    /** La pregunta, si ese intento todavía la puede responder. */
+    private function answerable(stdClass $attempt, string $questionItemId): stdClass
+    {
+        self::stillAnswers($attempt);
+        $item = $this->attempts->items($attempt->id)->firstWhere('id', $questionItemId);
+        abort_if($item === null, 404);
+        $rules = self::rules($attempt);
+        if ($rules->sequential && $rules->page($item->position) !== $attempt->page) {
+            self::refuse('NAVIGATION_LOCKED', 'Ya pasaste esa pregunta: en este examen no se vuelve atrás.');
+        }
+        if ($item->answered_at !== null) {
+            self::refuse('ALREADY_ANSWERED', 'Esta pregunta ya se corrigió. Recarga la página para ver tu resultado.');
+        }
+
+        return $item;
+    }
+
+    private static function stillAnswers(stdClass $attempt): void
+    {
+        if ($attempt->status !== 'IN_PROGRESS' || self::isLate($attempt)) {
+            self::refuse('QUIZ_FINISHED', 'Se acabó el tiempo. Lo que guardaste antes ya está entregado.');
+        }
+        if ($attempt->grace_until !== null && Carbon::now()->gt(Carbon::parse($attempt->expires_at)->addSeconds(self::TOLERANCE))) {
+            self::refuse('ONLY_HAND_IN', 'Se acabó el tiempo para responder. Lo que guardaste sigue ahí: entrégalo ahora.');
+        }
+    }
+
+    private static function rules(stdClass $attempt): ExamRules
+    {
+        $rules = $attempt->rules_json ?? null;
+
+        return $rules === null ? new ExamRules : ExamRules::of(json_decode($rules, true, flags: JSON_THROW_ON_ERROR));
+    }
+
+    private function log(string $attemptId, string $kind, Carbon $at): void
+    {
+        DB::table('exam_events')->insert(['tenant_id' => $this->context->tenantId(), 'submission_id' => $attemptId, 'kind' => $kind, 'at' => $at]);
+    }
+
+    private function exits(string $attemptId): int
+    {
+        return DB::table('exam_events')->where('submission_id', $attemptId)->where('kind', 'LEFT')->count();
+    }
+
+    /**
+     * Desde cuándo puede empezar otro intento. Null: ya puede.
+     *
+     * @param  Collection<int, stdClass>  $attempts
+     */
+    private static function nextAt(Collection $attempts, int $delay): ?string
+    {
+        $last = $attempts->max('finished_at');
+        $next = $last === null || $delay === 0 ? null : Carbon::parse($last)->addMinutes($delay);
+
+        return $next?->isFuture() ? $next->toIso8601String() : null;
+    }
+
+    /** @return array<string, mixed> */
+    private function draftOf(stdClass $item, string $studentId, ?stdClass $answer): array
+    {
+        $result = $answer === null ? null : json_decode($answer->response_body, true, flags: JSON_THROW_ON_ERROR);
+        if ($item->answered_at !== null && $answer !== null) {
+            return ['response' => $this->attempts->response(json_decode($answer->response_json, true, flags: JSON_THROW_ON_ERROR), $studentId), 'answered' => true, 'problem' => null, 'result' => $result];
+        }
         $draft = $item->draft_json === null ? null : json_decode($item->draft_json, true, flags: JSON_THROW_ON_ERROR);
         $state = is_array($draft) ? $this->judge->draft(Attempts::version($item), $draft) : null;
 
-        return ['response' => is_array($draft) ? $this->attempts->response($draft, $studentId) : null, 'answered' => $state !== null, 'problem' => $state['problem'] ?? null];
+        return ['response' => is_array($draft) ? $this->attempts->response($draft, $studentId) : null, 'answered' => $state !== null, 'problem' => $state['problem'] ?? null, ...($result === null ? [] : ['result' => $result])];
     }
 
     /**
@@ -347,7 +576,7 @@ final readonly class RunQuiz
     private function all(string $studentId, string $itemId): Collection
     {
         return DB::table('submissions')->where('user_id', $studentId)->where('course_item_id', $itemId)->where('mode', 'QUIZ')->orderBy('attempt_number')
-            ->get(['id', 'attempt_number', 'status', 'end_reason', 'grade_percent', 'started_at', 'expires_at', 'finished_at', 'course_id']);
+            ->get(['id', 'attempt_number', 'status', 'end_reason', 'grade_percent', 'started_at', 'expires_at', 'grace_until', 'rules_json', 'page', 'finished_at', 'course_id']);
     }
 
     /**
@@ -364,12 +593,12 @@ final readonly class RunQuiz
 
     private function locked(string $studentId, string $attemptId): stdClass
     {
-        return DB::table('submissions')->where('id', $attemptId)->where('user_id', $studentId)->whereIn('mode', self::MODES)->lockForUpdate()->first(['id', 'status', 'expires_at']) ?? abort(404);
+        return DB::table('submissions')->where('id', $attemptId)->where('user_id', $studentId)->whereIn('mode', self::MODES)->lockForUpdate()->first(['id', 'status', 'started_at', 'expires_at', 'grace_until', 'rules_json', 'page']) ?? abort(404);
     }
 
     private static function isLate(stdClass $attempt): bool
     {
-        return $attempt->expires_at !== null && Carbon::now()->gt(Carbon::parse($attempt->expires_at)->addSeconds(self::TOLERANCE));
+        return $attempt->expires_at !== null && Carbon::now()->gt(Carbon::parse($attempt->grace_until ?? $attempt->expires_at)->addSeconds(self::TOLERANCE));
     }
 
     private static function isPast(?string $moment): bool

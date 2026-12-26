@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import type { Book, LearnerTask, QuizAttempt, QuizCover, Weights } from './api';
+import type { Book, ExamRules, LearnerTask, QuizAttempt, QuizCover, Weights } from './api';
 import { GradeBook } from './GradeBook';
 import { CourseGrades } from './MyGrades';
 import { Quiz } from './Quiz';
@@ -39,6 +39,15 @@ afterEach(() => {
 });
 
 const path = '/learn/courses/c/quizzes/i';
+const rules: ExamRules = {
+  behaviour: 'DEFERRED',
+  per_page: 1,
+  sequential: false,
+  expired: 'SUBMIT',
+  wrong_penalty: 0,
+  partial: true,
+  max_exits: null,
+};
 const cover = (over: Partial<QuizCover> = {}): QuizCover => ({
   questions: 2,
   minutes: 30,
@@ -51,6 +60,11 @@ const cover = (over: Partial<QuizCover> = {}): QuizCover => ({
   open: 'a',
   percent: null,
   attempts: [],
+  message: null,
+  rules: { ...rules, grace: null, extra: false },
+  needs_code: false,
+  outside: false,
+  next_at: null,
   ...over,
 });
 const question = (id: string, position: number, over = {}) => ({
@@ -73,6 +87,10 @@ const attempt = (over: Partial<QuizAttempt> = {}): QuizAttempt => ({
   answers: 'END',
   percent: null,
   seconds_left: 1800,
+  grace: false,
+  rules,
+  page: null,
+  exits: 0,
   total: 2,
   questions: [question('p', 1, { response: { text: 'Lima' }, answered: true }), question('q', 2)],
   ...over,

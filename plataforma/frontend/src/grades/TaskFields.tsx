@@ -1,28 +1,18 @@
 import { fromLocal, toLocal } from '../dates';
 import { FileRow, Upload } from '../courses/form/Uploads';
-import { numberOrEmpty, replaceAt } from '../questions/kinds/define';
-import { QuestionPicker } from '../questions/QuestionPicker';
+import { numberOrEmpty } from '../questions/kinds/define';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
 import { Select } from '../ui/Select';
 import { TextEditor } from '../ui/TextEditor';
-import type { QuizSettings, TaskSettings, WorkType } from './api';
+import type { TaskSettings, WorkType } from './api';
 import { useSay } from '../template';
 import { RubricForm } from './RubricForm';
 import { texts } from './texts';
+import { Weight } from './Weight';
 
-const q = texts.quizForm;
 const t = texts.taskForm;
 
-export const emptyQuiz: QuizSettings = {
-  weight: 10,
-  questions: [],
-  minutes: '',
-  attempts: 1,
-  policy: 'BEST',
-  shuffle: true,
-  answers: 'END',
-};
 export const emptyTask: TaskSettings = {
   weight: 10,
   text: '',
@@ -43,135 +33,6 @@ interface Props<T> {
   value: T;
   onChange: (next: T) => void;
   errors: Record<string, string>;
-}
-
-function Weight({
-  value,
-  onChange,
-  error,
-}: {
-  value: number | '';
-  onChange: (n: number | '') => void;
-  error: string | undefined;
-}) {
-  return (
-    <Field
-      label={q.weight}
-      hint={q.weightHint}
-      type="number"
-      min={0}
-      max={1000}
-      step="any"
-      value={value}
-      onChange={(e) => onChange(numberOrEmpty(e.target.value))}
-      error={error}
-    />
-  );
-}
-
-export function QuizFields({
-  courseId,
-  value,
-  onChange,
-  errors,
-}: Props<QuizSettings> & { courseId: string }) {
-  const total = value.questions.reduce((sum, x) => sum + Number(x.points), 0);
-  return (
-    <>
-      <QuestionPicker
-        courseId={courseId}
-        label={q.questions}
-        games={false}
-        max={100}
-        picked={value.questions}
-        onChange={(next) =>
-          onChange({
-            ...value,
-            questions: next.map((p) => ({
-              ...p,
-              points: value.questions.find((x) => x.id === p.id)?.points ?? 1,
-            })),
-          })
-        }
-        error={errors['graded.questions']}
-      />
-      <p className="text-muted">{q.noGames}</p>
-      {value.questions.length > 0 && (
-        <fieldset className="grid gap-3">
-          <legend className="mb-2 font-semibold">{q.points}</legend>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {value.questions.map((x, i) => (
-              <Field
-                key={x.id}
-                label={q.pointsOf(i + 1)}
-                type="number"
-                min={0.25}
-                max={100}
-                step="any"
-                value={x.points}
-                onChange={(e) =>
-                  onChange({
-                    ...value,
-                    questions: replaceAt(value.questions, i, {
-                      ...x,
-                      points: numberOrEmpty(e.target.value),
-                    }),
-                  })
-                }
-                error={errors[`graded.questions.${String(i)}.points`]}
-              />
-            ))}
-          </div>
-          <p className="text-muted">{q.total(Math.round(total * 100) / 100)}</p>
-        </fieldset>
-      )}
-      <Field
-        label={q.minutes}
-        hint={q.minutesHint}
-        type="number"
-        min={1}
-        max={600}
-        value={value.minutes ?? ''}
-        onChange={(e) => onChange({ ...value, minutes: numberOrEmpty(e.target.value) })}
-        error={errors['graded.minutes']}
-      />
-      <Field
-        label={q.attempts}
-        type="number"
-        min={1}
-        max={10}
-        value={value.attempts}
-        onChange={(e) => onChange({ ...value, attempts: numberOrEmpty(e.target.value) })}
-        error={errors['graded.attempts']}
-      />
-      {Number(value.attempts) > 1 && (
-        <Select
-          label={q.policy}
-          options={q.policies}
-          value={value.policy}
-          onChange={(e) => onChange({ ...value, policy: e.target.value as QuizSettings['policy'] })}
-        />
-      )}
-      <Check
-        checked={value.shuffle}
-        onChange={(e) => onChange({ ...value, shuffle: e.target.checked })}
-      >
-        {q.shuffle}
-      </Check>
-      <Select
-        label={q.answers}
-        options={q.answersAre}
-        value={value.answers}
-        onChange={(e) => onChange({ ...value, answers: e.target.value as QuizSettings['answers'] })}
-        error={errors['graded.answers']}
-      />
-      <Weight
-        value={value.weight}
-        onChange={(weight) => onChange({ ...value, weight })}
-        error={errors['graded.weight']}
-      />
-    </>
-  );
 }
 
 const more = ['graded.types', 'graded.max_files', 'graded.max_mb', 'graded.weight'];

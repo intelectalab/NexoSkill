@@ -61,7 +61,7 @@ final class RemindStudents implements ShouldBeUnique, ShouldQueue
         $items = [];
         $all = array_values(array_filter($standing->items(array_keys($standing->published())), fn (array $i): bool => $i['type'] !== 'LIVE'));
         // Quien tiene más plazo recibe el aviso el día antes del suyo, no del de todos
-        $own = $dates->extended(array_column(array_filter($all, fn (array $i): bool => $i['due_at'] !== null), 'id'));
+        $own = $dates->extended(array_column(array_filter($all, fn (array $i): bool => ($i['due_at'] ?? $i['closes_at']) !== null), 'id'));
         $general = [];
         foreach ($all as $item) {
             $general[$item['id']] = $item['due_at'] ?? $item['closes_at'];

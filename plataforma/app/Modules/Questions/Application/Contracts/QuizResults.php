@@ -10,6 +10,28 @@ interface QuizResults
     /** @return array{questions: list<string>, message: string}|null los que no sirven en un cuestionario */
     public function unusable(string $courseId, string ...$questionIds): ?array;
 
+    /** @return list<array{id: string, unit: string, title: string, course: bool, counts: array<int, int>}> de qué temas se puede pedir al azar, con cuántas por nivel */
+    public function topics(string $courseId): array;
+
+    /**
+     * Qué falta para sacar esas preguntas al azar, dicho para el docente. Null: alcanza.
+     *
+     * @param  list<array{topic: string, level: int|null, count: int, points: float|int|string}>  $picks
+     * @param  list<string>  $fixed  las que van siempre
+     */
+    public function shortage(string $courseId, array $picks, array $fixed): ?string;
+
+    /** Cómo se guarda la clave de un examen: nadie la vuelve a ver. */
+    public function hashCode(string $code): string;
+
+    /**
+     * Hasta cuándo puede rendir quien tiene otra fecha. Quien llama ya comprobó de quién puede preguntar.
+     *
+     * @param  list<string>  $itemIds
+     * @return array<string, array<string, string>> por elemento y alumno
+     */
+    public function closings(array $itemIds, ?string $studentId = null): array;
+
     /**
      * La nota de cada alumno en cada cuestionario, según qué intento vale. Mientras falte calificar un intento no hay nota.
      *

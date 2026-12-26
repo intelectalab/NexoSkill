@@ -9,6 +9,9 @@ const at = (iso: string) =>
 export const when = (iso: string) =>
   new Intl.DateTimeFormat('es-PE', { dateStyle: 'long', timeStyle: 'short' }).format(at(iso));
 
+/** Cierra la frase sin repetir el punto de «p. m.». */
+export const ended = (text: string) => (text.endsWith('.') ? text : `${text}.`);
+
 /** «2027-03-12T08:00:00-05:00» ↔ lo que muestra un campo de fecha y hora del navegador. */
 export const toLocal = (iso: string | null) => {
   if (!iso) return '';

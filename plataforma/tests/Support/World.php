@@ -130,6 +130,8 @@ final class World
         $this->add('course_resources', 'actividad', ['course_id' => $this->id['curso'], 'section_id' => $this->id['unidad'], 'type' => 'ACTIVITY', 'title' => 'Actividad']);
         $this->add('resource_questions', null, ['resource_id' => $this->id['actividad'], 'question_id' => $this->id['pregunta'], 'position' => 1]);
         $this->add('assessments', 'examen', ['bank_id' => $this->id['banco'], 'title' => 'Examen', 'mode' => 'EXAM', 'complexity_level' => 1, 'status' => 'PUBLISHED']);
+        $this->add('assessment_access', null, ['assessment_id' => $this->id['examen'], 'max_exits' => 3]);
+        $this->add('assessment_exceptions', null, ['assessment_id' => $this->id['examen'], 'student_id' => $this->id['ana'], 'extra_percent' => 25, 'created_by' => $this->id['docente']]);
         $this->add('assessment_items', null, ['assessment_id' => $this->id['examen'], 'position' => 1, 'question_id' => $this->id['pregunta']]);
 
         $this->add('badges', 'insignia', ['name' => 'Fracciones', 'drawing' => 'medal', 'color' => 1]);
@@ -144,6 +146,7 @@ final class World
         foreach (['ana', 'beto'] as $student) {
             $user = ['user_id' => $this->id[$student]];
             $this->add('submissions', "intento_$student", [...$user, 'mode' => 'EXAM', 'assessment_id' => $this->id['examen'], 'status' => 'FINISHED', 'finished_at' => now(), 'grade_percent' => 70]);
+            $this->add('exam_events', null, ['submission_id' => $this->id["intento_$student"], 'kind' => 'LEFT']);
             $this->add('grade_overrides', null, ['submission_id' => $this->id["intento_$student"], 'previous_percent' => 60, 'new_percent' => 70, 'reason' => 'x', 'created_by' => $this->id['docente']]);
             $this->add('submission_items', "item_$student", [...$user, 'submission_id' => $this->id["intento_$student"], 'position' => 1, 'question_version_id' => $this->id['version'], 'max_points' => 1]);
             $this->add('submission_answers', null, [...$user, 'submission_item_id' => $this->id["item_$student"], 'attempt_number' => 1, 'response_json' => '{}', 'is_correct' => true, 'points_obtained' => 1, 'idempotency_key' => (string) Str::uuid(), 'request_hash' => 'x', 'response_body' => '{}']);

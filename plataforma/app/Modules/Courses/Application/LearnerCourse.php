@@ -36,7 +36,7 @@ use stdClass;
 final readonly class LearnerCourse implements CourseItems
 {
     private const array COLUMNS = ['c.id', 'c.starts_on', 'c.ends_on', 'c.access_days', 'c.after_end', 'c.after_days', 'c.mode',
-        'e.id as enrollment_id', 'e.status', 'e.free_sections', 'e.enrolled_at', 'e.restarted_at', 'v.snapshot'];
+        'e.id as enrollment_id', 'e.student_id', 'e.status', 'e.free_sections', 'e.enrolled_at', 'e.restarted_at', 'v.snapshot'];
 
     public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates, private Clock $clock, private PracticeBank $practice, private CourseMocks $mocks, private PaidModules $modules) {}
 
@@ -76,7 +76,7 @@ final readonly class LearnerCourse implements CourseItems
     {
         $standing = [];
         $rows = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
-            ->where('e.student_id', $studentId)->whereIn('c.id', $courseIds)->get(['c.id', 'e.id as enrollment_id', 'e.status', 'e.free_sections', 'v.snapshot']);
+            ->where('e.student_id', $studentId)->whereIn('c.id', $courseIds)->get(['c.id', 'e.id as enrollment_id', 'e.student_id', 'e.status', 'e.free_sections', 'v.snapshot']);
         foreach ($rows as $row) {
             $progress = self::progress($this->seen($row), $this->completed($row->enrollment_id));
             $state = match (true) {
@@ -122,9 +122,31 @@ final readonly class LearnerCourse implements CourseItems
      */
     private function seen(stdClass $enrollment): array
     {
-        $snapshot = $this->forStudent($enrollment->snapshot);
+        $snapshot = $this->withOwnClosings($this->forStudent($enrollment->snapshot), $enrollment->student_id);
 
         return $enrollment->status === 'TRIAL' ? self::sample($snapshot, (int) $enrollment->free_sections) : $snapshot;
+    }
+
+    /**
+     * Quien tiene otra fecha para un examen lo ve abierto hasta la suya.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @return array<string, mixed>
+     */
+    private function withOwnClosings(array $snapshot, string $studentId): array
+    {
+        $exams = array_filter(array_merge([], ...array_column($snapshot['sections'], 'items')), fn (array $i): bool => $i['type'] === ItemType::Quiz->value && $i['closes_at'] !== null);
+        $own = $this->quizzes->closings(array_column($exams, 'id'), $studentId);
+        foreach ($own === [] ? [] : $snapshot['sections'] as $i => $section) {
+            foreach ($section['items'] as $n => $item) {
+                $at = $own[$item['id']][$studentId] ?? null;
+                if ($at !== null && Carbon::parse($at)->gt(Carbon::parse($item['closes_at']))) {
+                    $snapshot['sections'][$i]['items'][$n]['closes_at'] = Carbon::parse($at)->toIso8601String();
+                }
+            }
+        }
+
+        return $snapshot;
     }
 
     /**

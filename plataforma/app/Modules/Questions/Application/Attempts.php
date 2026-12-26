@@ -30,7 +30,7 @@ final readonly class Attempts
         return DB::table('submission_items as i')->join('question_versions as v', 'v.id', '=', 'i.question_version_id')
             ->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')
             ->where('i.submission_id', $attemptId)->orderBy('i.position')
-            ->get(['i.id', 'i.seed', 'i.max_points', 'i.points_obtained', 'i.draft_json', 'i.answered_at', 'v.question_id', 'v.kind', 'v.max_points as rubric', 'v.prompt_json',
+            ->get(['i.id', 'i.position', 'i.seed', 'i.max_points', 'i.points_obtained', 'i.draft_json', 'i.answered_at', 'v.question_id', 'v.kind', 'v.max_points as rubric', 'v.prompt_json',
                 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
     }
 

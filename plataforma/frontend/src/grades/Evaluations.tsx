@@ -137,7 +137,7 @@ function Graded({
                   return (
                     <tr key={item.id}>
                       <th scope="row" className={`${cell} font-normal`}>
-                        {item.type === 'TASK' && known ? (
+                        {(item.type === 'TASK' || item.type === 'QUIZ') && known ? (
                           <Link
                             to={`/cursos/${course.id}/${item.id}`}
                             className="text-brand-ink block font-bold break-words"

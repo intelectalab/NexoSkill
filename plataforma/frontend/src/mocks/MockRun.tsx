@@ -1,6 +1,7 @@
 import { Trophy } from 'lucide-react';
 
-import { Running, Seen } from '../grades/Quiz';
+import { Seen } from '../grades/Quiz';
+import { Running } from '../grades/Running';
 import { card } from '../participation/common';
 import { Bar } from '../ui/Bar';
 import { Link } from '../ui/Link';

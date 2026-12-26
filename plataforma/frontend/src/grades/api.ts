@@ -13,7 +13,41 @@ export interface QuizSettings {
   policy: 'BEST' | 'AVERAGE' | 'LAST' | 'FIRST';
   shuffle: boolean;
   answers: 'END' | 'CLOSE' | 'NEVER';
+  picks: RandomPick[];
+  behaviour: 'DEFERRED' | 'IMMEDIATE' | 'INTERACTIVE';
+  per_page: number | '';
+  sequential: boolean;
+  expired: 'SUBMIT' | 'GRACE' | 'DISCARD';
+  grace: number | '' | null;
+  /** Minutos entre un intento y otro. */
+  delay: number | '';
+  wrong_penalty: number | '';
+  partial: boolean;
+  bands: { from: number | ''; text: string }[];
+  has_code: boolean;
+  /** Solo se envía: la que ya hay nunca se devuelve. */
+  code?: string;
+  networks: string[];
+  max_exits: number | '' | null;
 }
+/** Preguntas al azar de un tema. */
+interface RandomPick {
+  topic: string;
+  level: number | null;
+  count: number | '';
+  points: number | '';
+}
+/** Con qué reglas se rinde un intento. */
+export interface ExamRules {
+  behaviour: QuizSettings['behaviour'];
+  per_page: number;
+  sequential: boolean;
+  expired: QuizSettings['expired'];
+  wrong_penalty: number;
+  partial: boolean;
+  max_exits: number | null;
+}
+export type EndReason = 'SUBMITTED' | 'TIME' | 'TEACHER' | 'EXITS' | 'DISCARDED';
 export type WorkType = 'PDF' | 'IMAGE' | 'WORD' | 'EXCEL' | 'ZIP';
 /** Una frase, o un criterio con niveles que suman puntos. */
 export type Criterion = string | { name: string; levels: Level[] };
@@ -59,11 +93,17 @@ export interface QuizCover {
   /** El intento a medias. */
   open: string | null;
   percent: number | null;
+  /** Lo que su docente quiso decir según la nota. */
+  message: string | null;
+  rules: ExamRules & { grace: number | null; extra: boolean };
+  needs_code: boolean;
+  outside: boolean;
+  next_at: string | null;
   attempts: {
     id: string;
     number: number;
     finished_at: string;
-    reason: 'SUBMITTED' | 'TIME';
+    reason: EndReason;
     percent: number | null;
   }[];
 }
@@ -77,18 +117,25 @@ export interface QuizQuestion {
   answered: boolean;
   /** Por qué lo guardado todavía no sirve: faltan palabras, por ejemplo. */
   problem: string | null;
-  result?: Exclude<Result, { state: 'RETRY' }> | null;
+  result?: Result | null;
   review?: Review | null;
 }
 export interface QuizAttempt {
   id: string;
   number: number;
   running: boolean;
-  reason: 'SUBMITTED' | 'TIME' | null;
+  reason: EndReason | null;
   answers_shown: boolean;
   answers: QuizSettings['answers'];
   percent: number | null;
+  message?: string | null;
   seconds_left: number | null;
+  /** Ya no responde: solo le queda entregar. */
+  grace: boolean;
+  rules: ExamRules;
+  /** En cuál va, si no puede volver. */
+  page: number | null;
+  exits: number;
   total: number;
   questions: QuizQuestion[];
 }
@@ -304,8 +351,8 @@ const upload = <T>(path: string, file: Blob, name: string) => {
 export const quiz = {
   cover: (course: string, item: string, signal?: AbortSignal) =>
     get<QuizCover>(`/learn/courses/${course}/quizzes/${item}`, signal),
-  start: (course: string, item: string) =>
-    send<QuizAttempt>('POST', `/learn/courses/${course}/quizzes/${item}/attempts`),
+  start: (course: string, item: string, code: string | null) =>
+    send<QuizAttempt>('POST', `/learn/courses/${course}/quizzes/${item}/attempts`, { code }),
   attempt: (course: string, item: string, id: string) =>
     get<QuizAttempt>(`/learn/courses/${course}/quizzes/${item}/attempts/${id}`),
   save: (attempt: string, question: string, response: unknown) =>
@@ -317,6 +364,102 @@ export const quiz = {
       'grabacion',
     ).then((r) => r.id),
   finish: (attempt: string) => request<undefined>('POST', `/quiz-attempts/${attempt}/finish`),
+  check: (attempt: string, question: string, key: string, response: unknown) =>
+    send<Result>('POST', `/quiz-attempts/${attempt}/questions/${question}/check`, {
+      key,
+      response,
+    }),
+  advance: (attempt: string, from: number) =>
+    request<undefined>('POST', `/quiz-attempts/${attempt}/advance`, { body: { from } }),
+  note: (attempt: string, kind: ExamEvent['kind'], ago: number) =>
+    send<{ exits: number; finished: boolean }>('POST', `/quiz-attempts/${attempt}/events`, {
+      kind,
+      ago,
+    }),
+};
+
+export interface ExamEvent {
+  kind: 'LEFT' | 'BACK' | 'OFFLINE' | 'ONLINE' | 'SENT';
+  at: string;
+}
+export interface ExamTopic {
+  id: string;
+  unit: string;
+  title: string;
+  course: boolean;
+  /** Cuántas preguntas hay por nivel. */
+  counts: Record<string, number>;
+}
+export interface ExamPerson {
+  id: string;
+  name: string;
+  attempts: number;
+  exception: {
+    extra_percent: number;
+    extra_attempts: number;
+    closes_at: string | null;
+    reason: string | null;
+  } | null;
+  last: {
+    id: string;
+    number: number;
+    status: 'IN_PROGRESS' | 'IN_REVIEW' | 'FINISHED' | 'EXPIRED' | 'VOIDED';
+    reason: EndReason | null;
+    finished_at: string | null;
+    percent: number | null;
+    answered: number;
+    total: number;
+    seconds_left: number | null;
+    exits: number;
+    cuts: number;
+  } | null;
+}
+export interface ExamState {
+  opens_at: string | null;
+  closes_at: string | null;
+  minutes: number | null;
+  attempts: number;
+  has_code: boolean;
+  max_exits: number | null;
+  students: ExamPerson[];
+}
+export interface ExamAnalysis {
+  enough: number;
+  questions: {
+    id: string;
+    kind: string;
+    stem: string;
+    answers: number;
+    right: number | null;
+    tells: number | null;
+    chosen: { text: string; percent: number } | null;
+  }[];
+}
+const examAt = (course: string, item: string) => `/courses/${course}/exams/${item}`;
+export const exam = {
+  topics: (course: string, signal?: AbortSignal) =>
+    get<ExamTopic[]>(`/courses/${course}/exam-topics`, signal),
+  get: (course: string, item: string, signal?: AbortSignal) =>
+    get<ExamState>(examAt(course, item), signal),
+  analysis: (course: string, item: string, signal?: AbortSignal) =>
+    get<ExamAnalysis>(`${examAt(course, item)}/analysis`, signal),
+  except: (
+    course: string,
+    item: string,
+    body: {
+      student_ids: string[];
+      extra_percent: number;
+      extra_attempts: number;
+      closes_at: string | null;
+      reason: string;
+    },
+  ) => send<ExamState>('PUT', `${examAt(course, item)}/exceptions`, body),
+  code: (course: string, item: string, code: string | null) =>
+    send<ExamState>('PUT', `${examAt(course, item)}/code`, { code }),
+  events: (course: string, item: string, attempt: string, signal?: AbortSignal) =>
+    get<ExamEvent[]>(`${examAt(course, item)}/attempts/${attempt}/events`, signal),
+  close: (course: string, item: string, attempt: string, reason: string) =>
+    send<ExamState>('POST', `${examAt(course, item)}/attempts/${attempt}/close`, { reason }),
 };
 
 export const task = {

@@ -21,17 +21,18 @@ final readonly class QuizController
 {
     public function __construct(private RunQuiz $quiz, private CourseItems $items, private CurrentPerson $person) {}
 
-    public function show(string $course, string $item): JsonResponse
+    public function show(Request $request, string $course, string $item): JsonResponse
     {
         [$config, $closesAt] = $this->config($course, $item);
 
-        return new JsonResponse(['data' => $this->quiz->overview($this->person->id(), $item, $config, $closesAt)]);
+        return new JsonResponse(['data' => $this->quiz->overview($this->person->id(), $item, $config, $closesAt, $request->ip())]);
     }
 
-    public function start(string $course, string $item): JsonResponse
+    public function start(Request $request, string $course, string $item): JsonResponse
     {
+        $request->validate(['code' => ['nullable', 'string', 'max:40']], ['code.*' => 'Esa no es la clave.']);
         [$config, $closesAt] = $this->config($course, $item);
-        $attempt = $this->quiz->start($this->person->id(), $course, $item, $config, $closesAt);
+        $attempt = $this->quiz->start($this->person->id(), $course, $item, $config, $closesAt, $request->string('code')->value() ?: null, $request->ip());
 
         return new JsonResponse(['data' => $this->quiz->show($this->person->id(), $item, $attempt, $config, $closesAt)]);
     }
@@ -50,6 +51,30 @@ final readonly class QuizController
         $response = $request->input('response');
 
         return new JsonResponse(['data' => $this->quiz->save($this->person->id(), $attempt, $question, $response)]);
+    }
+
+    public function check(Request $request, string $attempt, string $question): JsonResponse
+    {
+        $request->validate(['key' => ['required', 'uuid'], 'response' => ['required', 'array']]);
+        /** @var array<array-key, mixed> $response */
+        $response = $request->input('response');
+
+        return new JsonResponse(['data' => $this->quiz->check($this->person->id(), $attempt, $question, $request->string('key')->value(), $response)]);
+    }
+
+    public function advance(Request $request, string $attempt): JsonResponse
+    {
+        $request->validate(['from' => ['required', 'integer', 'min:1']]);
+        $this->quiz->advance($this->person->id(), $attempt, $request->integer('from'));
+
+        return new JsonResponse(null, 204);
+    }
+
+    public function note(Request $request, string $attempt): JsonResponse
+    {
+        $request->validate(['kind' => ['required', 'in:LEFT,BACK,OFFLINE,ONLINE'], 'ago' => ['integer', 'between:0,86400']]);
+
+        return new JsonResponse(['data' => $this->quiz->note($this->person->id(), $attempt, $request->string('kind')->value(), $request->integer('ago'))]);
     }
 
     public function record(Request $request, string $attempt, string $question): JsonResponse
@@ -75,6 +100,6 @@ final readonly class QuizController
         /** @var Config $config */
         $config = $open['content'];
 
-        return [$config, $open['closes_at']];
+        return [$this->quiz->personal($this->person->id(), $item, $config), $open['closes_at']];
     }
 }

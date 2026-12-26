@@ -1,4 +1,5 @@
-import { QuizFields, TaskFields } from '../../grades/ItemFields';
+import { QuizFields } from '../../grades/QuizFields';
+import { TaskFields } from '../../grades/TaskFields';
 import { isShared } from '../../participation/api';
 import { SharedFields } from '../../participation/SharedFields';
 import { moved } from '../../questions/kinds/rows';
@@ -186,6 +187,7 @@ export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, 
           courseId={courseId}
           value={v.quiz}
           onChange={(quiz) => set({ quiz })}
+          window={v.rule}
           errors={errors}
         />
       );

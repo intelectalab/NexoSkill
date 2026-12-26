@@ -1,6 +1,7 @@
 import type { FileInfo } from '../../files';
 import type { QuizSettings, TaskSettings } from '../../grades/api';
-import { emptyQuiz, emptyTask } from '../../grades/ItemFields';
+import { emptyQuiz } from '../../grades/QuizFields';
+import { emptyTask } from '../../grades/TaskFields';
 import { type AnySettings, isShared } from '../../participation/api';
 import { startShared, toSend } from '../../participation/SharedFields';
 import type { Picked } from '../../questions/QuestionPicker';
