@@ -138,6 +138,19 @@ test('pegar desde Word conserva títulos, listas, tablas y negrita, y quita el r
   expect(await screen.findByRole('alert')).toHaveTextContent('Una imagen de lo que pegaste');
 });
 
+test('lo pegado con código escondido llega como simple texto', async () => {
+  const box = await open('');
+  paste(box, {
+    'text/html': `<html xmlns:o="urn:schemas-microsoft-com:office:office"><body>
+      <p class=MsoNormal onclick="alert(1)">Lee <a href="javascript:alert(1)">esto</a></p>
+      <iframe src="https://malo.test"></iframe><svg onload="alert(1)"></svg>
+      <script>alert(1)</script><img src=x onerror="alert(1)"><o:p></o:p></body></html>`,
+  });
+  await waitFor(() => expect(said).toHaveBeenCalled());
+  expect(last()?.trim()).toBe('Lee esto');
+  expect(box.innerHTML).not.toMatch(/javascript:|onclick|onerror|onload|<script|<iframe/i);
+});
+
 test('la imagen pegada se sube y queda en su sitio', async () => {
   const box = await open('');
   paste(box, {

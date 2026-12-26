@@ -174,6 +174,7 @@ Notas:
 - La práctica no cambia ninguna nota ni el avance del curso. La racha usa el día de la institución (`tenant_settings.timezone`).
 
 ## Participar, video y clases en vivo
+- Duplicar un elemento o una sección y traer de otro curso pasan por `CopyContent`; copiar el curso entero, por `CopyCourse`. Los dos usan `CopyItems`. «Ver como alumno» se arma en la interfaz (`courses/asStudent.ts`) con las reglas de cierre de `LearnerCourse`: si cambian allí, cambian aquí.
 - Foro, muro, elección, encuesta, glosario, video y clase son elementos del curso. Lo que el docente configura pasa por `SharedItems`; a quién se le abre cada uno lo decide `Rooms`. Quien no está matriculado recibe un 404.
 - Un voto entra solo por `app.choice_vote()`: bloquea el cupo y deja un voto por persona aunque la petición se repita.
 - En una encuesta anónima se guarda quién respondió por un lado y las respuestas por otro, sin nada que las una. El docente ve resultados desde 3 respuestas.

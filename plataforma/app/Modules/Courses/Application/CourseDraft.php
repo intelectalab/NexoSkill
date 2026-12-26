@@ -193,6 +193,19 @@ final readonly class CourseDraft
         $this->touch($courseId);
     }
 
+    /** La suelta en otro lugar del curso. */
+    public function placeSection(string $sectionId, int $position): void
+    {
+        $courseId = $this->courseOfSection($sectionId);
+        /** @var list<string> $ids */
+        $ids = DB::table('course_sections')->where('course_id', $courseId)->where('id', '<>', $sectionId)->orderBy('position')->orderBy('id')->pluck('id')->all();
+        array_splice($ids, $position, 0, [$sectionId]);
+        foreach ($ids as $at => $id) {
+            DB::table('course_sections')->where('id', $id)->update(['position' => $at]);
+        }
+        $this->touch($courseId);
+    }
+
     public function moveItem(string $itemId, int $direction): void
     {
         $sectionId = (string) DB::table('course_items')->where('id', $itemId)->value('section_id');

@@ -24,6 +24,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
 import { CourseBand } from './CourseBand';
 import { CourseContent } from './CourseContent';
+import { CoursePreview } from './CoursePreview';
 import { ItemForm } from './ItemForm';
 import { Participants } from './Participants';
 import { Setup } from './setup/Setup';
@@ -56,6 +57,7 @@ export function CourseEditor({ id }: { id: string }) {
   const certificates = useFeature('certificates');
   const [pick, setTab] = useCourseTab<Tab>(id);
   const [editing, setEditing] = useState(false);
+  const [seeing, setSeeing] = useState(false);
   const [form, setForm] = useState<{
     section: string;
     type: ItemType;
@@ -173,6 +175,7 @@ export function CourseEditor({ id }: { id: string }) {
                 on={editing}
                 onChange={(on) => {
                   setEditing(on);
+                  setSeeing(false);
                   if (on) setTab('content');
                 }}
               />
@@ -180,7 +183,10 @@ export function CourseEditor({ id }: { id: string }) {
           }
           tabs={tabs}
           tab={tab}
-          onTab={setTab}
+          onTab={(next) => {
+            setSeeing(false);
+            setTab(next);
+          }}
         />
 
         {tab === (only ? 'evaluations' : 'content') && edits && (
@@ -194,10 +200,19 @@ export function CourseEditor({ id }: { id: string }) {
                     : t.upToDate,
               )}
             </p>
-            {course.has_changes && (
-              <Button onClick={publish.run} disabled={publish.busy}>
-                {t.publish}
-              </Button>
+            {!seeing && (
+              <div className="flex flex-wrap gap-3">
+                {!only && (
+                  <Button look="plain" onClick={() => setSeeing(true)}>
+                    {say(t.seeCourse)}
+                  </Button>
+                )}
+                {course.has_changes && (
+                  <Button onClick={publish.run} disabled={publish.busy}>
+                    {t.publish}
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         )}
@@ -209,7 +224,10 @@ export function CourseEditor({ id }: { id: string }) {
           <Notice>{setupTexts.publish.problem(course.publish_problem)}</Notice>
         )}
 
-        {tab === 'content' && (
+        {tab === 'content' && seeing && (
+          <CoursePreview course={course} onClose={() => setSeeing(false)} />
+        )}
+        {tab === 'content' && !seeing && (
           <CourseContent
             course={course}
             level={level}

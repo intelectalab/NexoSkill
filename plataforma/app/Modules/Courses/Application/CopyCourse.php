@@ -11,7 +11,6 @@ use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 /** Empezar un curso desde otro: se copia todo lo que se armó y nada de lo que hicieron los alumnos. */
 final readonly class CopyCourse
@@ -19,7 +18,7 @@ final readonly class CopyCourse
     /** Lo que es de esa edición y no se repite: su clave, su publicación y sus inscripciones. */
     private const array LEFT_OUT = ['id', 'title', 'status', 'published_version_id', 'created_by', 'created_at', 'draft_changed_at', 'enroll_key', 'publish_at', 'publish_by', 'publish_problem', 'everyone'];
 
-    public function __construct(private TenantContext $context, private CourseDraft $draft, private BankCopies $banks, private GradedItems $graded) {}
+    public function __construct(private TenantContext $context, private CourseDraft $draft, private CopyItems $copies, private BankCopies $banks, private GradedItems $graded) {}
 
     /**
      * Las fechas se corren lo mismo que el inicio. Si uno de los dos no tiene inicio, se copian iguales.
@@ -57,7 +56,6 @@ final readonly class CopyCourse
     private function content(string $from, string $to, array $map, int $days): array
     {
         $moment = fn (?string $at): ?string => $at === null ? null : Carbon::parse($at)->addDays($days)->utc()->toIso8601String();
-        $question = fn (string $id): string => $map['questions'][$id] ?? $id;
         $new = $after = [];
         foreach ($this->draft->read($from)['sections'] as $section) {
             $sectionId = $this->draft->addSection($to, $section['title']);
@@ -69,55 +67,15 @@ final readonly class CopyCourse
                 if ($item['rule']['after'] !== null) {
                     $after[$item['id']] = $item['rule']['after'];
                 }
-                $graded = $item['graded'];
-                $shared = $item['shared'];
-                if (isset($graded['questions'])) {
-                    $graded['questions'] = array_map(fn (array $q): array => [...$q, 'id' => $question($q['id'])], $graded['questions']);
-                }
-                if (isset($graded['due_at'])) {
-                    $graded['due_at'] = $moment($graded['due_at']);
-                }
-                if (isset($shared['starts_at'])) {
-                    $shared['starts_at'] = $moment($shared['starts_at']);
-                    // La grabación es de la clase que ya se dio
-                    $shared['recording_url'] = $days === 0 ? $shared['recording_url'] : null;
-                }
-                if (isset($shared['pauses'])) {
-                    $shared['pauses'] = array_map(fn (array $p): array => [...$p, 'question_id' => ($p['question_id'] ?? null) === null ? null : $question($p['question_id'])], $shared['pauses']);
-                }
-                $practice = $item['practice'];
-                try {
-                    $new[$item['id']] = $this->draft->saveItem($to, null, [
-                        'type' => $item['type'], 'section_id' => $sectionId, 'title' => $item['title'], 'text' => $item['text'], 'new_tab' => $item['new_tab'], 'download' => $item['download'], 'url' => $item['url'],
-                        'file_id' => $item['file']['id'] ?? null, 'file_ids' => array_column($item['files'], 'id'), 'pages' => $item['pages'], 'slides' => $item['slides'],
-                        'question_ids' => array_map($question, array_column($item['questions'], 'id')),
-                        'topic_id' => $practice === null ? null : ($map['topics'][$practice['topic_id']] ?? $practice['topic_id']), 'level' => $practice['level'] ?? null,
-                        'graded' => $graded, 'shared' => $shared,
-                        'rule' => [...$item['rule'], 'after' => null, 'opens_at' => $moment($item['rule']['opens_at']), 'closes_at' => $moment($item['rule']['closes_at'])],
-                    ]);
-                } catch (ValidationException $e) {
-                    throw ValidationException::withMessages(['copy' => "No se pudo copiar «{$item['title']}»: ".collect($e->errors())->flatten()->first().' Corrígelo en el curso original y vuelve a intentar.']);
-                }
+                $new[$item['id']] = $this->copies->copy($item, $to, $sectionId, $map, $days);
             }
         }
-        $this->conditions($new, $after);
+        $waiting = [];
+        foreach ($after as $item => $required) {
+            isset($new[$required]) && $waiting[$new[$item]] = $new[$required];
+        }
+        $this->copies->conditions($waiting);
 
         return $new;
-    }
-
-    /**
-     * Lo que se abre después de otra cosa. Al final, cuando ya están todos.
-     *
-     * @param  array<string, string>  $new
-     * @param  array<string, string>  $after
-     */
-    private function conditions(array $new, array $after): void
-    {
-        $rules = DB::table('course_item_rules')->whereRaw('coalesce(resource_id, activity_id) = any(?::uuid[])', ['{'.implode(',', $new).'}'])
-            ->selectRaw('id, tenant_id, coalesce(resource_id, activity_id) as item_id')->get()->keyBy('item_id');
-        foreach ($after as $item => $required) {
-            $rule = $rules[$new[$item]];
-            isset($new[$required]) && DB::table('course_item_prerequisites')->insert(['tenant_id' => $rule->tenant_id, 'rule_id' => $rule->id, 'required_rule_id' => $rules[$new[$required]]->id]);
-        }
     }
 }

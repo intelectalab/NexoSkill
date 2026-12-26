@@ -104,6 +104,7 @@ final class CoursesServiceProvider extends ServiceProvider
                     Route::post('items', [ContentController::class, 'addItem'])->middleware('may:courses.edit');
                     Route::post('form-files/book', [ContentController::class, 'readWord'])->middleware('may:courses.edit');
                     Route::post('share', [ContentController::class, 'share'])->middleware('may:courses.edit');
+                    Route::post('bring', [ContentController::class, 'bring'])->middleware('may:courses.edit');
                     Route::get('practice-topics', [ContentController::class, 'practiceTopics'])->middleware('may:courses.edit');
                     Route::get('participants', [ParticipantController::class, 'index']);
                     Route::post('participants', [ParticipantController::class, 'store'])->middleware('may:courses.enroll');
@@ -117,12 +118,14 @@ final class CoursesServiceProvider extends ServiceProvider
                     Route::delete('/', [ContentController::class, 'deleteSection'])->middleware('may:courses.edit');
                     Route::put('visibility', [ContentController::class, 'hideSection'])->middleware('may:courses.edit');
                     Route::post('move', [ContentController::class, 'moveSection'])->middleware('may:courses.edit');
+                    Route::post('copy', [ContentController::class, 'copySection'])->middleware('may:courses.edit');
                 });
 
                 Route::prefix('items/{item}')->whereUuid('item')->group(function (): void {
                     Route::put('/', [ContentController::class, 'updateItem'])->middleware('may:courses.edit');
                     Route::delete('/', [ContentController::class, 'deleteItem'])->middleware('may:courses.edit');
                     Route::post('move', [ContentController::class, 'moveItem'])->middleware('may:courses.edit');
+                    Route::post('copy', [ContentController::class, 'copyItem'])->middleware('may:courses.edit');
                 });
             });
 

@@ -247,7 +247,14 @@ function MyMarks({ courseId }: { courseId: string }) {
   );
 }
 
-function LearnerContent({ course }: { course: LearnCourse }) {
+/** El contenido del curso como lo ve el alumno. Con `onLook`, lo mira un docente: nada se abre ni se registra. */
+export function LearnerContent({
+  course,
+  onLook,
+}: {
+  course: LearnCourse;
+  onLook?: (item: string) => void;
+}) {
   const say = useSay();
   const { id } = course;
   const resume = resumeAt(course);
@@ -291,12 +298,12 @@ function LearnerContent({ course }: { course: LearnCourse }) {
         {resume && (
           <Button
             className="max-w-full justify-self-start py-2 text-left break-words"
-            onClick={() => navigate(`/cursos/${id}/${resume.id}`)}
+            onClick={() => (onLook ? onLook(resume.id) : navigate(`/cursos/${id}/${resume.id}`))}
           >
             {started(course) ? t.resume(resume.title) : t.start}
           </Button>
         )}
-        {!course.on_trial && <MyAttendance courseId={id} />}
+        {!course.on_trial && !onLook && <MyAttendance courseId={id} />}
         {course.sections.map((section) => {
           const { done, total } = countOf(section);
           const { module = null, items } = section;
@@ -351,7 +358,9 @@ function LearnerContent({ course }: { course: LearnCourse }) {
                         id={item.id}
                         type={item.type}
                         title={item.title}
-                        to={item.lock ? null : `/cursos/${id}/${item.id}`}
+                        to={item.lock || onLook ? null : `/cursos/${id}/${item.id}`}
+                        // Lo cerrado también se puede mirar: es su propio curso
+                        onOpen={onLook ? () => onLook(item.id) : null}
                         done={item.done}
                         locked={item.lock !== null}
                         isNew={item.new ?? false}

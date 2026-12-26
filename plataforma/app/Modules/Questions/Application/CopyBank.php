@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Questions\Application;
 
 use App\Modules\Questions\Application\Contracts\BankCopies;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use stdClass;
@@ -12,6 +15,8 @@ use stdClass;
 /** El banco de un curso, copiado en otro. Lo archivado se queda: ya no se usaba. */
 final readonly class CopyBank implements BankCopies
 {
+    public function __construct(private Banks $banks) {}
+
     public function copy(string $fromCourse, string $toCourse): array
     {
         return DB::transaction(function () use ($fromCourse, $toCourse): array {
@@ -38,6 +43,47 @@ final readonly class CopyBank implements BankCopies
         });
     }
 
+    public function bring(string $fromCourse, string $toCourse, array $questionIds, array $topicIds): array
+    {
+        return DB::transaction(function () use ($fromCourse, $toCourse, $questionIds, $topicIds): array {
+            $rows = DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
+                ->where('b.course_id', $fromCourse)->where('q.status', 'PUBLISHED')
+                ->where(fn (Builder $w) => $w->whereIn('q.id', $questionIds)->orWhereIn('q.skill_id', $topicIds))->get('q.*');
+            if ($rows->isEmpty()) {
+                return ['questions' => [], 'topics' => []];
+            }
+            $bankId = $this->banks->idFor($toCourse);
+            // Dos a la vez no crean el mismo tema dos veces
+            DB::table('question_banks')->where('id', $bankId)->lockForUpdate()->value('id');
+            $topics = [];
+            foreach (DB::table('skills')->whereIn('id', $rows->pluck('skill_id')->unique()->all())->orderBy('order_index')->get() as $s) {
+                $there = DB::table('skills')->where('bank_id', $bankId)->where('status', 'ACTIVE')->where('unit_title', $s->unit_title)->where('title', $s->title)->value('id');
+                $topics[$s->id] = is_string($there) ? $there : (string) Str::uuid7();
+                $there === null && DB::table('skills')->insert([...(array) $s, 'id' => $topics[$s->id], 'bank_id' => $bankId,
+                    'order_index' => (int) DB::table('skills')->where('bank_id', $bankId)->max('order_index') + 1]);
+            }
+            $same = $this->same($rows->pluck('id')->all(), array_values($topics));
+
+            return ['questions' => [...$same, ...$this->write($rows->reject(fn (stdClass $q): bool => isset($same[$q->id])), $topics)], 'topics' => $topics];
+        });
+    }
+
+    /**
+     * Las que ya están, publicadas y con la misma respuesta.
+     *
+     * @param  array<array-key, mixed>  $ids
+     * @param  list<string>  $topics
+     * @return array<string, string>
+     */
+    private function same(array $ids, array $topics): array
+    {
+        return DB::table('questions as q')->join('question_versions as v', 'v.id', '=', 'q.current_version_id')->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')
+            ->join('question_versions as w', fn (JoinClause $j) => $j->on('w.kind', '=', 'v.kind')->on('w.prompt_json', '=', 'v.prompt_json'))
+            ->join('question_version_secrets as x', fn (JoinClause $j) => $j->on('x.question_version_id', '=', 'w.id')->on('x.answer_key_json', '=', 's.answer_key_json'))
+            ->join('questions as p', 'p.current_version_id', '=', 'w.id')
+            ->whereIn('q.id', $ids)->whereIn('p.skill_id', $topics)->where('p.status', 'PUBLISHED')->select(['q.id as mine', 'p.id as there'])->pluck('there', 'mine')->all();
+    }
+
     /**
      * De cada una, la versión publicada; de un borrador, la última.
      *
@@ -46,7 +92,16 @@ final readonly class CopyBank implements BankCopies
      */
     private function questions(array $topics): array
     {
-        $rows = DB::table('questions')->whereIn('skill_id', array_keys($topics))->where('status', '<>', 'ARCHIVED')->get();
+        return $this->write(DB::table('questions')->whereIn('skill_id', array_keys($topics))->where('status', '<>', 'ARCHIVED')->get(), $topics);
+    }
+
+    /**
+     * @param  Collection<int, stdClass>  $rows
+     * @param  array<string, string>  $topics
+     * @return array<string, string>
+     */
+    private function write(Collection $rows, array $topics): array
+    {
         $ids = self::fresh($rows->pluck('id')->all());
         foreach ($rows->chunk(200) as $chunk) {
             $versions = DB::table('question_versions')->whereIn('question_id', $chunk->pluck('id'))->orderBy('version_number')->get()->groupBy('question_id');

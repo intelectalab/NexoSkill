@@ -400,6 +400,17 @@ export const courses = {
   deleteSection: (id: string) => request<Data<Draft>>('DELETE', `/sections/${id}`).then(draft),
   moveSection: (id: string, direction: 'up' | 'down') =>
     request<Data<Draft>>('POST', `/sections/${id}/move`, { body: { direction } }).then(draft),
+  /** La suelta en otro lugar. */
+  placeSection: (id: string, position: number) =>
+    request<Data<Draft>>('POST', `/sections/${id}/move`, { body: { position } }).then(draft),
+  /** Las copias quedan debajo del original. */
+  copySection: (id: string) => request<Data<Draft>>('POST', `/sections/${id}/copy`).then(draft),
+  copyItem: (id: string) => request<Data<Draft>>('POST', `/items/${id}/copy`).then(draft),
+  /** Elementos de otro curso, con sus preguntas. */
+  bring: (id: string, from: string, section_id: string, items: string[]) =>
+    request<Data<Draft>>('POST', `/courses/${id}/bring`, {
+      body: { from, section_id, items },
+    }).then(draft),
   hideSection: (id: string, hidden: boolean) =>
     request<Data<Draft>>('PUT', `/sections/${id}/visibility`, { body: { hidden } }).then(draft),
   /** Todo junto o nada. `shown`: si los alumnos ya lo ven. */

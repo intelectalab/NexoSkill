@@ -1,4 +1,14 @@
-import { ArrowDown, ArrowUp, EyeOff, Lock, type LucideIcon, Plus, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  EyeOff,
+  GripVertical,
+  Lock,
+  type LucideIcon,
+  Plus,
+  X,
+} from 'lucide-react';
 import { type DragEvent, type ReactNode, useState } from 'react';
 
 import { asApiError } from '../http';
@@ -11,6 +21,7 @@ import { Notice } from '../ui/Notice';
 import { RichText } from '../ui/RichText';
 import { AddDialog } from './AddDialog';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
+import { BringDialog } from './BringDialog';
 import { isMaterial } from './Content';
 import { MaterialDialog } from './MaterialDialog';
 import { materialsReady } from './materials';
@@ -22,6 +33,7 @@ import { send } from './uploads';
 
 const t = texts.editor;
 const MOVING = 'application/x-nexoskill-item';
+const SECTION = 'application/x-nexoskill-section';
 
 function IconButton({
   label,
@@ -51,7 +63,7 @@ function IconButton({
 type Section = Draft['sections'][number];
 type Open =
   | { kind: 'pick'; section: Section }
-  | { kind: 'write'; section: Section }
+  | { kind: 'write' | 'bring'; section: Section }
   | { kind: 'delete-section' | 'delete-item'; id: string; title: string };
 
 /** El contenido del curso para quien lo dicta: se comparte siempre, y con el modo edición se arma. */
@@ -127,6 +139,13 @@ export function CourseContent({
         );
       })
       .finally(() => setReceiving(null));
+  };
+  /** Una sección se suelta sobre otra y ocupa su lugar. */
+  const dropSection = (event: DragEvent, s: number) => {
+    const moving = event.dataTransfer.getData(SECTION);
+    if (!moving) return;
+    event.preventDefault();
+    if (course.sections[s]?.id !== moving) change(courses.placeSection(moving, s));
   };
   const accepts = (event: DragEvent) => {
     const { types } = event.dataTransfer;
@@ -212,8 +231,29 @@ export function CourseContent({
   );
 
   const changing = (section: Section, s: number) => (
-    <EditBox key={section.id}>
+    <EditBox
+      key={section.id}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes(SECTION)) e.preventDefault();
+      }}
+      onDrop={(e) => dropSection(e, s)}
+    >
       <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+        {/* Con teclado o lector de pantalla se mueve con «Subir» y «Bajar» */}
+        <span
+          aria-hidden="true"
+          title={t.drag}
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.setData(SECTION, section.id);
+            e.dataTransfer.effectAllowed = 'move';
+            const whole = e.currentTarget.closest('section');
+            if (whole) e.dataTransfer.setDragImage(whole, 20, 20);
+          }}
+          className="text-muted grid min-h-11 cursor-grab place-items-center active:cursor-grabbing max-sm:hidden"
+        >
+          <GripVertical className="size-5" />
+        </span>
         <SectionName
           key={section.title}
           title={section.title}
@@ -231,6 +271,11 @@ export function CourseContent({
           icon={ArrowDown}
           disabled={s === course.sections.length - 1}
           onClick={() => change(courses.moveSection(section.id, 'down'))}
+        />
+        <IconButton
+          label={`${t.copy}: ${section.title}`}
+          icon={Copy}
+          onClick={() => change(courses.copySection(section.id))}
         />
         <button
           type="button"
@@ -274,6 +319,13 @@ export function CourseContent({
                   disabled={i === section.items.length - 1}
                   onClick={() => change(courses.moveItem(item.id, 'down'))}
                 />
+                {item.type !== 'CERTIFICATE' && (
+                  <IconButton
+                    label={`${t.copy}: ${item.title}`}
+                    icon={Copy}
+                    onClick={() => change(courses.copyItem(item.id))}
+                  />
+                )}
                 <Button
                   look="plain"
                   className="min-h-11 px-4"
@@ -314,6 +366,14 @@ export function CourseContent({
             {t.write}
           </button>
         )}
+        <button
+          type="button"
+          aria-label={`${t.bring}: ${section.title}`}
+          onClick={() => setOpen({ kind: 'bring', section })}
+          className="text-brand-ink min-h-11 font-semibold hover:underline"
+        >
+          {t.bring}
+        </button>
         <span className="text-muted max-sm:hidden" role="status">
           {receiving === section.id ? t.receiving : t.dropHere}
         </span>
@@ -374,6 +434,18 @@ export function CourseContent({
           onPick={(type) => {
             setOpen(null);
             onForm(open.section.id, type, null);
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open?.kind === 'bring' && (
+        <BringDialog
+          course={course}
+          section={open.section}
+          level={level}
+          onBrought={(draft) => {
+            onChange(draft);
+            setOpen(null);
           }}
           onClose={() => setOpen(null)}
         />

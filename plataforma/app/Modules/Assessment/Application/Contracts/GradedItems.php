@@ -42,4 +42,11 @@ interface GradedItems
      * @param  array<string, string>  $items  el elemento nuevo de cada uno
      */
     public function copyGrading(string $fromCourse, string $toCourse, array $items): void;
+
+    /**
+     * Lo duplicado en el mismo curso queda en el grupo de notas del original.
+     *
+     * @param  array<string, string>  $items  la copia de cada uno
+     */
+    public function copyGroups(array $items): void;
 }

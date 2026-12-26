@@ -96,6 +96,13 @@ final readonly class ItemSettings implements GradedItems
         }
     }
 
+    public function copyGroups(array $items): void
+    {
+        foreach (DB::table('course_activities')->whereIn('id', array_keys($items))->whereNotNull('grade_group_id')->pluck('grade_group_id', 'id') as $id => $group) {
+            DB::table('course_activities')->where('id', $items[$id])->update(['grade_group_id' => $group]);
+        }
+    }
+
     /** @param array<string, mixed> $data */
     private function saveQuiz(string $courseId, string $itemId, array $data): void
     {

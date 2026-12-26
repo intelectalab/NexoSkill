@@ -1,5 +1,5 @@
 import { Check, ChevronDown, Lock } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import { Link } from '../ui/Link';
 import type { ItemType } from './api';
@@ -95,8 +95,10 @@ export function SectionBox({
 }
 
 /** La misma caja, abierta para cambiarla. */
-export const EditBox = ({ children }: { children: ReactNode }) => (
-  <section className={`${box} grid gap-3`}>{children}</section>
+export const EditBox = ({ children, ...drag }: ComponentProps<'section'>) => (
+  <section {...drag} className={`${box} grid gap-3`}>
+    {children}
+  </section>
 );
 
 /** Lo que se ve de un elemento en su renglón. Con `to` se abre; con `onOpen`, se edita. */

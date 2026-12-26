@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Http;
 
+use App\Modules\Courses\Application\CopyContent;
 use App\Modules\Courses\Application\CourseAccess;
 use App\Modules\Courses\Application\CourseDraft;
 use App\Modules\Courses\Application\RepeatClass;
@@ -88,9 +89,49 @@ final readonly class ContentController
     public function moveSection(Request $request, string $section): JsonResponse
     {
         $course = $this->courseOf('course_sections', $section);
-        DB::transaction(fn () => $this->draft->moveSection($section, self::direction($request)));
+        if ($request->has('position')) {
+            $request->validate(['position' => ['required', 'integer', 'between:0,1000']]);
+            DB::transaction(fn () => $this->draft->placeSection($section, $request->integer('position')));
+        } else {
+            DB::transaction(fn () => $this->draft->moveSection($section, self::direction($request)));
+        }
 
         return $this->respond($course);
+    }
+
+    public function copySection(string $section, CopyContent $copy): JsonResponse
+    {
+        $course = $this->courseOf('course_sections', $section);
+        $copy->section($course, $section);
+
+        return $this->respond($course, 201);
+    }
+
+    public function copyItem(string $item, CopyContent $copy): JsonResponse
+    {
+        $course = $this->courseOf('course_items', $item);
+        $copy->item($course, $item);
+
+        return $this->respond($course, 201);
+    }
+
+    /** Elementos de otro curso que también puede editar. */
+    public function bring(Request $request, string $course, CopyContent $copy): JsonResponse
+    {
+        $this->access->authorize($course);
+        $request->validate([
+            'from' => ['required', 'uuid', Rule::notIn([$course])],
+            'section_id' => ['required', 'uuid', Rule::exists('course_sections', 'id')->where('course_id', $course)],
+            'items' => ['required', 'array', 'list', 'max:50'],
+            'items.*' => ['uuid', 'distinct'],
+        ], ['from.*' => 'Elige otro curso.', 'section_id.*' => 'Elige una sección de este curso.', 'items.max' => 'Trae hasta 50 cosas a la vez.', 'items.*' => 'Elige qué traer.']);
+        $from = $request->string('from')->value();
+        $this->access->authorize($from);
+        /** @var list<string> $items */
+        $items = $request->input('items');
+        $copy->bring($from, $course, $request->string('section_id')->value(), $items);
+
+        return $this->respond($course, 201);
     }
 
     public function addItem(Request $request, string $course, RepeatClass $repeat): JsonResponse
