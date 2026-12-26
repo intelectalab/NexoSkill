@@ -1,4 +1,5 @@
 import {
+  Award,
   BookA,
   BookOpen,
   ChartColumn,
@@ -13,6 +14,7 @@ import {
   ListChecks,
   MessagesSquare,
   Puzzle,
+  SlidersVertical,
   Type,
   Video,
   Vote,
@@ -40,4 +42,6 @@ export const icons: Record<ItemType, LucideIcon> = {
   GLOSSARY: BookA,
   VIDEO: CirclePlay,
   LIVE: Video,
+  PRACTICE: SlidersVertical,
+  CERTIFICATE: Award,
 };

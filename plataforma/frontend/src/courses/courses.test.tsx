@@ -51,6 +51,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
 });
 
@@ -96,18 +97,19 @@ it('el docente agrega un enlace y ve que hay cambios sin publicar', async () => 
     'POST /courses/c1/publish': () => json({ data: { version: 1 } }),
   };
   render(<CourseEditor id="c1" />);
-  expect(
-    await screen.findByText('Todavía no se publicó: los alumnos no lo ven.'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('Borrador, los alumnos no lo ven')).toBeInTheDocument();
+  // Sin el modo edición solo se lee y se comparte
+  expect(screen.queryByRole('button', { name: /^Añadir/ })).toBeNull();
 
-  await userEvent.click(screen.getByRole('button', { name: /^Agregar: / }));
+  await userEvent.click(screen.getByRole('switch', { name: 'Modo edición' }));
+  await userEvent.click(screen.getByRole('button', { name: /^Añadir actividad o recurso: / }));
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Enlace/ }));
   const form = within(screen.getByRole('dialog'));
   await userEvent.type(form.getByLabelText('Título'), 'Video');
   await userEvent.type(form.getByLabelText('Dirección'), 'https://a.test');
   await userEvent.click(form.getByRole('button', { name: 'Guardar' }));
 
-  expect(await screen.findByText('Video')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Editar: Video' })).toBeInTheDocument();
   expect(calls.find((c) => c.key === 'POST /courses/c1/items')?.body).toMatchObject({
     type: 'LINK',
     title: 'Video',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses;
 
+use App\Modules\Courses\Application\CompletePractice;
 use App\Modules\Courses\Application\Completions;
 use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Courses\Application\Contracts\CourseCompletion;
@@ -24,6 +25,8 @@ use App\Modules\Courses\Http\GroupController;
 use App\Modules\Courses\Http\LearnController;
 use App\Modules\Courses\Http\ParticipantController;
 use App\Modules\Courses\Http\PathController;
+use App\Modules\Practice\Domain\Events\PracticeFinished;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -42,6 +45,8 @@ final class CoursesServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(PracticeFinished::class, [CompletePractice::class, 'handle']);
+
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::middleware('person:STUDENT')->prefix('learn/courses')->group(function (): void {
                 Route::get('/', [LearnController::class, 'index']);
@@ -82,6 +87,8 @@ final class CoursesServiceProvider extends ServiceProvider
                     Route::get('files/{file}', [CourseController::class, 'fileLink'])->whereUuid('file');
                     Route::post('sections', [ContentController::class, 'addSection'])->middleware('may:courses.edit');
                     Route::post('items', [ContentController::class, 'addItem'])->middleware('may:courses.edit');
+                    Route::post('share', [ContentController::class, 'share'])->middleware('may:courses.edit');
+                    Route::get('practice-topics', [ContentController::class, 'practiceTopics'])->middleware('may:courses.edit');
                     Route::get('participants', [ParticipantController::class, 'index']);
                     Route::post('participants', [ParticipantController::class, 'store'])->middleware('may:courses.enroll');
                     Route::delete('participants/{student}', [ParticipantController::class, 'destroy'])->whereUuid('student')->middleware('may:courses.enroll');
@@ -92,6 +99,7 @@ final class CoursesServiceProvider extends ServiceProvider
                 Route::prefix('sections/{section}')->whereUuid('section')->group(function (): void {
                     Route::put('/', [ContentController::class, 'updateSection'])->middleware('may:courses.edit');
                     Route::delete('/', [ContentController::class, 'deleteSection'])->middleware('may:courses.edit');
+                    Route::put('visibility', [ContentController::class, 'hideSection'])->middleware('may:courses.edit');
                     Route::post('move', [ContentController::class, 'moveSection'])->middleware('may:courses.edit');
                 });
 

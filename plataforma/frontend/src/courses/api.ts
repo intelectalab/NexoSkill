@@ -3,7 +3,7 @@ import type { QuizSettings, TaskSettings } from '../grades/api';
 import { request } from '../http';
 import type { Level } from '../theme/palette';
 import type { AnySettings, SharedType } from '../participation/api';
-import type { ActivityState } from '../questions/api';
+import type { ActivityState, Level as PracticeLevel } from '../questions/api';
 import type { Scene } from '../questions/board/draft';
 import type { Picked } from '../questions/QuestionPicker';
 
@@ -19,6 +19,8 @@ export type ItemType =
   | 'ACTIVITY'
   | 'QUIZ'
   | 'TASK'
+  | 'PRACTICE'
+  | 'CERTIFICATE'
   | SharedType;
 
 export interface Page {
@@ -40,6 +42,13 @@ export interface Rule {
   after: string | null;
 }
 
+/** Lo que pide una «Práctica por niveles». */
+export interface PracticeSettings {
+  topic_id: string;
+  topic: string;
+  level: PracticeLevel;
+}
+
 export interface DraftItem {
   id: string;
   section_id: string;
@@ -51,6 +60,7 @@ export interface DraftItem {
   files: FileInfo[];
   pages: Page[];
   slides?: Slide[];
+  practice?: PracticeSettings | null;
   questions: Picked[];
   /** Solo en cuestionarios y tareas. */
   graded?: QuizSettings | TaskSettings | null;
@@ -81,9 +91,11 @@ export interface Draft {
   version: number | null;
   published_at: string | null;
   has_changes: boolean;
-  sections: { id: string; title: string; items: DraftItem[] }[];
+  sections: { id: string; title: string; hidden?: boolean; items: DraftItem[] }[];
   teachers?: Person[];
   can_choose_teachers?: boolean;
+  /** Los tipos que más usa quien lo abre. */
+  frequent?: ItemType[];
 }
 
 export interface CourseSummary {
@@ -111,7 +123,17 @@ export interface ItemInput {
   question_ids?: string[];
   graded?: QuizSettings | TaskSettings;
   shared?: AnySettings;
+  topic_id?: string;
+  level?: PracticeLevel;
   rule: Rule;
+}
+
+/** Lo que se comparte de una vez. Va con las reglas de siempre. */
+export interface ShareInput extends Pick<
+  ItemInput,
+  'title' | 'text' | 'url' | 'file_id' | 'shared'
+> {
+  type: 'LABEL' | 'LINK' | 'VIDEO' | 'DOCUMENT' | 'AUDIO';
 }
 
 export interface Group {
@@ -149,6 +171,8 @@ export interface LearnItem {
   done: boolean;
   lock: Lock | null;
   stars?: StarCount | null;
+  /** Se publicó hace poco y todavía no lo abre. */
+  new?: boolean;
   text: string | null;
 }
 
@@ -161,6 +185,9 @@ export interface LearnCourse extends WorldLook {
   title: string;
   summary: string | null;
   level: Level | null;
+  cover?: Scene | null;
+  /** Sus nombres. */
+  teachers?: string[];
   progress: number;
   sections: { id: string; title: string; items: LearnItem[] }[];
 }
@@ -179,6 +206,7 @@ export interface OpenItem {
     files?: FileInfo[];
     pages?: Page[];
     slides?: Slide[];
+    practice?: PracticeSettings;
     activity?: ActivityState;
   };
 }
@@ -226,6 +254,19 @@ export const courses = {
   deleteSection: (id: string) => request<Data<Draft>>('DELETE', `/sections/${id}`).then(draft),
   moveSection: (id: string, direction: 'up' | 'down') =>
     request<Data<Draft>>('POST', `/sections/${id}/move`, { body: { direction } }).then(draft),
+  hideSection: (id: string, hidden: boolean) =>
+    request<Data<Draft>>('PUT', `/sections/${id}/visibility`, { body: { hidden } }).then(draft),
+  /** Todo junto o nada. `shown`: si los alumnos ya lo ven. */
+  share: (course: string, section_id: string, items: ShareInput[], publish: boolean) =>
+    request<Data<Draft> & { shown: boolean }>('POST', `/courses/${course}/share`, {
+      body: { section_id, items, publish },
+    }).then(({ data: next, shown }) => ({ draft: next, shown })),
+  practiceTopics: (course: string, signal: AbortSignal) =>
+    request<Data<{ id: string; unit: string; title: string; levels: PracticeLevel[] }[]>>(
+      'GET',
+      `/courses/${course}/practice-topics`,
+      { signal },
+    ).then(data),
   addItem: (course: string, input: ItemInput) =>
     request<Data<Draft>>('POST', `/courses/${course}/items`, { body: input }).then(draft),
   updateItem: (id: string, input: ItemInput) =>
@@ -233,6 +274,11 @@ export const courses = {
   deleteItem: (id: string) => request<Data<Draft>>('DELETE', `/items/${id}`).then(draft),
   moveItem: (id: string, direction: 'up' | 'down') =>
     request<Data<Draft>>('POST', `/items/${id}/move`, { body: { direction } }).then(draft),
+  /** Lo lleva a otro lugar, también de otra sección. */
+  placeItem: (id: string, section_id: string, position: number) =>
+    request<Data<Draft>>('POST', `/items/${id}/move`, { body: { section_id, position } }).then(
+      draft,
+    ),
   fileLink: (course: string, file: string) =>
     request<Data<{ url: string }>>('GET', `/courses/${course}/files/${file}`).then(
       ({ data: { url } }) => url,

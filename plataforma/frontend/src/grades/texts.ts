@@ -11,6 +11,21 @@ export const texts = {
   retry: 'Volver a intentar',
   kinds: { QUIZ: 'Cuestionario', TASK: 'Tarea' },
   percent: (n: number) => `${String(Math.round(n * 10) / 10)}${nbsp}%`,
+  evaluations: {
+    title: 'Evaluaciones',
+    newQuiz: 'Crear cuestionario',
+    newTask: 'Crear tarea',
+    mocks: 'Simulacros de este curso',
+    empty: 'Este curso todavía no evalúa',
+    emptyDetail:
+      'Crea un cuestionario o una tarea: aparecerá aquí con su cierre, sus entregas y su peso.',
+    columns: ['Evaluación', 'Sección', 'Cierra', 'Entregas', 'Peso', 'Acciones'],
+    noDate: 'Sin fecha',
+    waiting: (n: number) => `${String(n)} por calificar`,
+    grade: 'Calificar',
+    edit: 'Editar',
+    where: 'Los pesos se cambian en Calificaciones.',
+  },
   quizForm: {
     questions: 'Preguntas del cuestionario',
     noGames: 'Los juegos y los casos por pasos no aparecen: dicen al momento si acertó.',

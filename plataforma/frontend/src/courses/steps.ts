@@ -40,7 +40,10 @@ export function placeOf(course: LearnCourse, itemId: string): Place | null {
 
 /** Por dónde seguir: lo primero que falta y ya se abre. */
 export const resumeAt = (course: LearnCourse): LearnItem | null =>
-  course.sections.flatMap(steps).find((i) => !i.done && !i.lock) ?? null;
+  course.sections
+    .flatMap(steps)
+    // El certificado llega solo, al cumplir lo demás
+    .find((i) => !i.done && !i.lock && i.type !== 'CERTIFICATE') ?? null;
 
 export const started = (course: LearnCourse) =>
   course.sections.flatMap(steps).some((item) => item.done);

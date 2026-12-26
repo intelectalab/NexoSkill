@@ -353,595 +353,6 @@
    ]
   }
  },
- "drag_classify": {
-  "stem": "Lleva cada animal a su grupo.",
-  "hint": "Los mamíferos toman leche al nacer.",
-  "explanation": "El delfín y el murciélago son mamíferos, aunque uno nade y el otro vuele.",
-  "content": {
-   "groups": [
-    {
-     "name": "Mamíferos",
-     "items": [
-      "Delfín",
-      "Murciélago",
-      "Vicuña"
-     ]
-    },
-    {
-     "name": "Aves",
-     "items": [
-      "Pingüino",
-      "Colibrí"
-     ]
-    },
-    {
-     "name": "Reptiles",
-     "items": [
-      "Tortuga",
-      "Iguana"
-     ]
-    }
-   ]
-  }
- },
- "mark_words": {
-  "stem": "Marca los verbos.",
-  "hint": "Un verbo dice lo que alguien hace.",
-  "explanation": "«Corre», «salta» y «descansa» dicen lo que hace el perro.",
-  "content": {
-   "text": "El perro [corre] por el parque, [salta] la cerca y [descansa] bajo un árbol."
-  }
- },
- "crossword": {
-  "stem": "Resuelve el crucigrama del cuerpo humano.",
-  "hint": "Empieza por la pista que te parezca más fácil: sus letras ayudan con las demás.",
-  "explanation": "El corazón, los pulmones y los riñones trabajan juntos para limpiar la sangre.",
-  "content": {
-   "words": [
-    {
-     "answer": "corazón",
-     "clue": "Bombea la sangre"
-    },
-    {
-     "answer": "pulmón",
-     "clue": "Toma el oxígeno del aire"
-    },
-    {
-     "answer": "riñón",
-     "clue": "Filtra la sangre"
-    },
-    {
-     "answer": "piel",
-     "clue": "Cubre todo el cuerpo"
-    },
-    {
-     "answer": "hueso",
-     "clue": "Forma el esqueleto"
-    }
-   ]
-  }
- },
- "wordsearch": {
-  "stem": "Encuentra los animales del Perú.",
-  "hint": "También pueden estar en diagonal.",
-  "explanation": "La vicuña está en el escudo del Perú, y el gallito de las rocas es su ave nacional.",
-  "content": {
-   "words": [
-    {
-     "word": "puma",
-     "clue": "Felino de los Andes"
-    },
-    {
-     "word": "vicuña",
-     "clue": "Está en el escudo nacional"
-    },
-    {
-     "word": "cóndor",
-     "clue": ""
-    },
-    {
-     "word": "llama",
-     "clue": ""
-    }
-   ]
-  }
- },
- "memory_pairs": {
-  "stem": "Junta cada animal con su cría.",
-  "hint": "",
-  "explanation": "Muchas crías tienen un nombre propio: el cordero, el potro, el ternero.",
-  "content": {
-   "pairs": [
-    {
-     "a": "Vaca",
-     "b": "Ternero"
-    },
-    {
-     "a": "Oveja",
-     "b": "Cordero"
-    },
-    {
-     "a": "Caballo",
-     "b": "Potro"
-    },
-    {
-     "a": "Gallina",
-     "b": "Pollito"
-    }
-   ]
-  }
- },
- "recall_cards": {
-  "stem": "Repasa los símbolos químicos.",
-  "hint": "",
-  "explanation": "Algunos símbolos vienen del latín: Na de «natrium», Fe de «ferrum».",
-  "content": {
-   "cards": [
-    {
-     "front": "Na",
-     "back": "Sodio"
-    },
-    {
-     "front": "Fe",
-     "back": "Hierro"
-    },
-    {
-     "front": "K",
-     "back": "Potasio"
-    },
-    {
-     "front": "Au",
-     "back": "Oro"
-    }
-   ]
-  }
- },
- "time_attack": {
-  "stem": "Resuelve todas las que puedas antes de que se acabe el tiempo.",
-  "hint": "",
-  "explanation": "Practicar un minuto al día ayuda a calcular más rápido.",
-  "content": {
-   "operations": [
-    "add",
-    "multiply"
-   ],
-   "level": 1,
-   "seconds": 60,
-   "goal": 8
-  }
- },
- "branched_story": {
-  "stem": "Hay humo en el colegio. Decide qué hacer.",
-  "hint": "",
-  "explanation": "Primero avisa, después sal agachado por la ruta señalada, y nunca vuelvas por tus cosas.",
-  "content": {
-   "scenes": [
-    {
-     "image": {
-      "id": "00000000-0000-0000-0000-000000000008",
-      "ratio": 1.6
-     },
-     "text": "Sales al pasillo y ves humo al fondo. No hay ningún adulto cerca.",
-     "ending": "",
-     "options": [
-      {
-       "text": "Toco la alarma y aviso",
-       "result": "Suena la alarma y todos se enteran.",
-       "to": 1
-      },
-      {
-       "text": "Me acerco a ver qué se quema",
-       "result": "El humo te hace toser y casi no ves.",
-       "to": 2
-      }
-     ]
-    },
-    {
-     "image": null,
-     "text": "Empiezan a salir de los salones. Dejaste tu mochila adentro.",
-     "ending": "",
-     "options": [
-      {
-       "text": "Salgo agachado por la salida señalada",
-       "result": "Abajo el aire está más limpio.",
-       "to": 3
-      },
-      {
-       "text": "Vuelvo por mi mochila",
-       "result": "Pierdes un minuto y el pasillo se llena de humo.",
-       "to": 4
-      }
-     ]
-    },
-    {
-     "image": null,
-     "text": "Respiraste mucho humo y tuvieron que ir a buscarte.",
-     "ending": "bad",
-     "options": []
-    },
-    {
-     "image": {
-      "id": "00000000-0000-0000-0000-000000000009",
-      "ratio": 1.6
-     },
-     "text": "Llegas al punto de reunión. Los bomberos apagan el fuego y nadie sale herido.",
-     "ending": "good",
-     "options": []
-    },
-    {
-     "image": null,
-     "text": "Lograste salir, pero con ayuda. La mochila no valía el riesgo.",
-     "ending": "fair",
-     "options": []
-    }
-   ]
-  }
- },
- "paused_scene": {
-  "stem": "Sigue el viaje del agua y responde en cada pausa.",
-  "hint": "",
-  "explanation": "El agua se evapora, se condensa en nubes, cae como lluvia y vuelve al mar por los ríos.",
-  "content": {
-   "scenes": [
-    {
-     "image": {
-      "id": "00000000-0000-0000-0000-000000000005",
-      "ratio": 1.6
-     },
-     "text": "El sol calienta el mar durante todo el día.",
-     "question": {
-      "text": "¿Qué le pasa a una parte del agua?",
-      "feedback": "Con el calor, el agua líquida pasa a vapor: se evapora.",
-      "options": [
-       {
-        "text": "Se evapora y sube",
-        "correct": true,
-        "feedback": ""
-       },
-       {
-        "text": "Se congela",
-        "correct": false,
-        "feedback": ""
-       },
-       {
-        "text": "Se hunde",
-        "correct": false,
-        "feedback": ""
-       }
-      ]
-     }
-    },
-    {
-     "image": {
-      "id": "00000000-0000-0000-0000-000000000006",
-      "ratio": 1.6
-     },
-     "text": "El vapor sube, se enfría y se junta en gotitas. Así se forma una nube.",
-     "question": null
-    },
-    {
-     "image": {
-      "id": "00000000-0000-0000-0000-000000000007",
-      "ratio": 1.6
-     },
-     "text": "El viento empuja la nube hacia la montaña, donde hace más frío.",
-     "question": {
-      "text": "¿Adónde irá el agua que cae?",
-      "feedback": "Baja por los ríos hasta el mar, y el ciclo empieza otra vez.",
-      "options": [
-       {
-        "text": "Vuelve al mar por los ríos",
-        "correct": true,
-        "feedback": ""
-       },
-       {
-        "text": "Desaparece",
-        "correct": false,
-        "feedback": ""
-       },
-       {
-        "text": "Se queda siempre en la montaña",
-        "correct": false,
-        "feedback": ""
-       }
-      ]
-     }
-    }
-   ]
-  }
- },
- "find_image": {
-  "stem": "Encuentra los 3 peligros de esta cocina.",
-  "hint": "Mira el piso, el borde de la mesa y la hornilla.",
-  "explanation": "El piso mojado hace resbalar, el cuchillo puede caer y el mango de la olla se engancha con la ropa.",
-  "content": {
-   "image": {
-    "id": "00000000-0000-0000-0000-000000000004",
-    "ratio": 1.6
-   },
-   "spots": [
-    {
-     "name": "Piso mojado",
-     "x": 37.5,
-     "y": 91,
-     "r": 13
-    },
-    {
-     "name": "Cuchillo al borde de la mesa",
-     "x": 9,
-     "y": 42,
-     "r": 9
-    },
-    {
-     "name": "Mango de la olla hacia afuera",
-     "x": 66,
-     "y": 36,
-     "r": 9
-    }
-   ]
-  }
- },
- "compare_slider": {
-  "stem": "Compara el nevado en los dos años. ¿Qué cambió?",
-  "hint": "Fíjate en la parte blanca de la montaña.",
-  "explanation": "Con más calor el glaciar pierde hielo. Al principio el río crece, pero después baja menos agua.",
-  "content": {
-   "before": {
-    "image": {
-     "id": "00000000-0000-0000-0000-000000000002",
-     "ratio": 1.6
-    },
-    "label": "1990"
-   },
-   "after": {
-    "image": {
-     "id": "00000000-0000-0000-0000-000000000003",
-     "ratio": 1.6
-    },
-    "label": "2020"
-   },
-   "options": [
-    {
-     "text": "El glaciar perdió hielo y el río lleva menos agua",
-     "correct": true,
-     "feedback": ""
-    },
-    {
-     "text": "Hay más hielo que antes",
-     "correct": false,
-     "feedback": "Compara cuánta nieve cubre la cumbre."
-    },
-    {
-     "text": "La montaña es más baja",
-     "correct": false,
-     "feedback": "La forma de la montaña es la misma."
-    }
-   ]
-  }
- },
- "timeline": {
-  "stem": "Ubica cada hecho en la línea del tiempo.",
-  "hint": "La batalla de Ayacucho fue después de la proclamación de la independencia.",
-  "explanation": "San Martín proclamó la independencia en 1821. Las batallas de Junín y Ayacucho la aseguraron en 1824.",
-  "content": {
-   "events": [
-    {
-     "text": "Rebelión de Túpac Amaru II",
-     "year": 1780
-    },
-    {
-     "text": "Proclamación de la independencia del Perú",
-     "year": 1821
-    },
-    {
-     "text": "Batalla de Ayacucho",
-     "year": 1824
-    }
-   ],
-   "from": 1770,
-   "to": 1830,
-   "margin": 1
-  }
- },
- "build_chart": {
-  "stem": "En la biblioteca se prestaron **40 libros en marzo**, **el doble en abril** y **10 menos que en abril en mayo**. Arma el gráfico.",
-  "hint": "Primero calcula abril: el doble de 40.",
-  "explanation": "Marzo: 40. Abril: 2 × 40 = 80. Mayo: 80 − 10 = 70.",
-  "content": {
-   "bars": [
-    {
-     "label": "Marzo",
-     "value": 40
-    },
-    {
-     "label": "Abril",
-     "value": 80
-    },
-    {
-     "label": "Mayo",
-     "value": 70
-    }
-   ],
-   "max": 100,
-   "step": 10,
-   "unit": "Libros prestados"
-  }
- },
- "hotspot": {
-  "stem": "Señala cada parte del paisaje.",
-  "hint": "El río cruza la parte de abajo.",
-  "explanation": "El agua baja de la montaña al río, y de ahí riega el valle.",
-  "content": {
-   "image": {
-    "id": "00000000-0000-0000-0000-000000000001",
-    "ratio": 1.6
-   },
-   "spots": [
-    {
-     "name": "Sol",
-     "x": 84,
-     "y": 18,
-     "r": 8
-    },
-    {
-     "name": "Montaña",
-     "x": 31,
-     "y": 45,
-     "r": 13
-    },
-    {
-     "name": "Nube",
-     "x": 62,
-     "y": 23,
-     "r": 9
-    },
-    {
-     "name": "Casa",
-     "x": 19,
-     "y": 71,
-     "r": 11
-    },
-    {
-     "name": "Árbol",
-     "x": 86,
-     "y": 68,
-     "r": 9
-    },
-    {
-     "name": "Río",
-     "x": 59,
-     "y": 84,
-     "r": 9
-    }
-   ]
-  }
- },
- "branched_clinical": {
-  "stem": "¿Qué explica mejor el cansancio de Rosa? Pide solo los exámenes que hagan falta.",
-  "hint": "",
-  "explanation": "La hemoglobina y la ferritina bajas muestran anemia por falta de hierro. La radiografía no aportaba nada.",
-  "content": {
-   "image": {
-    "id": "00000000-0000-0000-0000-000000000010",
-    "ratio": 1.6
-   },
-   "text": "Rosa tiene 20 años. Hace dos meses se cansa al subir escaleras y la notan pálida. No tuvo fiebre ni golpes.",
-   "exams": [
-    {
-     "name": "Hemograma",
-     "result": "Hemoglobina: 9 g/dL (lo normal es 12 o más)",
-     "useful": true
-    },
-    {
-     "name": "Ferritina en sangre",
-     "result": "Baja: quedan pocas reservas de hierro",
-     "useful": true
-    },
-    {
-     "name": "Radiografía de rodilla",
-     "result": "Normal",
-     "useful": false
-    },
-    {
-     "name": "Prueba de audición",
-     "result": "Normal",
-     "useful": false
-    }
-   ],
-   "options": [
-    {
-     "text": "Anemia por falta de hierro",
-     "correct": true,
-     "feedback": ""
-    },
-    {
-     "text": "Una fractura",
-     "correct": false,
-     "feedback": "No hubo golpes ni dolor en un hueso."
-    },
-    {
-     "text": "Una infección",
-     "correct": false,
-     "feedback": "No tuvo fiebre, y el hemograma apunta a otra cosa."
-    }
-   ]
-  }
- },
- "slider_lab": {
-  "stem": "Vas a apoyar una escalera a 4 metros de altura. ¿Cuánto separas la base de la pared?",
-  "hint": "Por cada 4 metros de altura, 1 metro de separación.",
-  "explanation": "Muy cerca, la escalera cae hacia atrás; muy lejos, la base resbala. La regla es 4 a 1.",
-  "content": {
-   "height": 4,
-   "margin": 0.2
-  }
- },
- "board": {
-  "stem": "Lleva las frutas a la canasta.",
-  "hint": "Las frutas se comen.",
-  "explanation": "La manzana, el plátano y las uvas son frutas. La pelota es un juguete.",
-  "content": {
-   "background": "room",
-   "image": null,
-   "elements": [
-    {
-     "key": "n1",
-     "type": "drawing",
-     "drawing": "basket",
-     "x": 50,
-     "y": 74,
-     "size": 34,
-     "turn": 0,
-     "role": "target",
-     "to": null
-    },
-    {
-     "key": "n2",
-     "type": "drawing",
-     "drawing": "apple",
-     "x": 13,
-     "y": 26,
-     "size": 16,
-     "turn": 0,
-     "role": "move",
-     "to": null
-    },
-    {
-     "key": "n3",
-     "type": "drawing",
-     "drawing": "ball",
-     "x": 38,
-     "y": 24,
-     "size": 16,
-     "turn": 0,
-     "role": "wrong",
-     "to": null
-    },
-    {
-     "key": "n4",
-     "type": "drawing",
-     "drawing": "banana",
-     "x": 62,
-     "y": 24,
-     "size": 16,
-     "turn": 0,
-     "role": "move",
-     "to": null
-    },
-    {
-     "key": "n5",
-     "type": "drawing",
-     "drawing": "grapes",
-     "x": 87,
-     "y": 26,
-     "size": 16,
-     "turn": 0,
-     "role": "move",
-     "to": null
-    }
-   ]
-  }
- },
  "symbolic": {
   "stem": "Desarrolla y simplifica: `(x + {a})^2 - {a*a}`",
   "hint": "El cuadrado de una suma es `(m + n)^2 = m^2 + 2*m*n + n^2`.",
@@ -1669,6 +1080,55 @@
    "expected": "2*e^(3*x)"
   }
  },
+ "hotspot": {
+  "stem": "Señala cada parte del paisaje.",
+  "hint": "El río cruza la parte de abajo.",
+  "explanation": "El agua baja de la montaña al río, y de ahí riega el valle.",
+  "content": {
+   "image": {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "ratio": 1.6
+   },
+   "spots": [
+    {
+     "name": "Sol",
+     "x": 84,
+     "y": 18,
+     "r": 8
+    },
+    {
+     "name": "Montaña",
+     "x": 31,
+     "y": 45,
+     "r": 13
+    },
+    {
+     "name": "Nube",
+     "x": 62,
+     "y": 23,
+     "r": 9
+    },
+    {
+     "name": "Casa",
+     "x": 19,
+     "y": 71,
+     "r": 11
+    },
+    {
+     "name": "Árbol",
+     "x": 86,
+     "y": 68,
+     "r": 9
+    },
+    {
+     "name": "Río",
+     "x": 59,
+     "y": 84,
+     "r": 9
+    }
+   ]
+  }
+ },
  "trace_mark": {
   "stem": "Toca todos los latidos que veas.",
   "hint": "Busca los picos altos y delgados.",
@@ -1714,6 +1174,546 @@
    "rate": 60,
    "pr": 0.16,
    "margin": 1
+  }
+ },
+ "branched_clinical": {
+  "stem": "¿Qué explica mejor el cansancio de Rosa? Pide solo los exámenes que hagan falta.",
+  "hint": "",
+  "explanation": "La hemoglobina y la ferritina bajas muestran anemia por falta de hierro. La radiografía no aportaba nada.",
+  "content": {
+   "image": {
+    "id": "00000000-0000-0000-0000-000000000010",
+    "ratio": 1.6
+   },
+   "text": "Rosa tiene 20 años. Hace dos meses se cansa al subir escaleras y la notan pálida. No tuvo fiebre ni golpes.",
+   "exams": [
+    {
+     "name": "Hemograma",
+     "result": "Hemoglobina: 9 g/dL (lo normal es 12 o más)",
+     "useful": true
+    },
+    {
+     "name": "Ferritina en sangre",
+     "result": "Baja: quedan pocas reservas de hierro",
+     "useful": true
+    },
+    {
+     "name": "Radiografía de rodilla",
+     "result": "Normal",
+     "useful": false
+    },
+    {
+     "name": "Prueba de audición",
+     "result": "Normal",
+     "useful": false
+    }
+   ],
+   "options": [
+    {
+     "text": "Anemia por falta de hierro",
+     "correct": true,
+     "feedback": ""
+    },
+    {
+     "text": "Una fractura",
+     "correct": false,
+     "feedback": "No hubo golpes ni dolor en un hueso."
+    },
+    {
+     "text": "Una infección",
+     "correct": false,
+     "feedback": "No tuvo fiebre, y el hemograma apunta a otra cosa."
+    }
+   ]
+  }
+ },
+ "slider_lab": {
+  "stem": "Vas a apoyar una escalera a 4 metros de altura. ¿Cuánto separas la base de la pared?",
+  "hint": "Por cada 4 metros de altura, 1 metro de separación.",
+  "explanation": "Muy cerca, la escalera cae hacia atrás; muy lejos, la base resbala. La regla es 4 a 1.",
+  "content": {
+   "height": 4,
+   "margin": 0.2
+  }
+ },
+ "drag_classify": {
+  "stem": "Lleva cada animal a su grupo.",
+  "hint": "Los mamíferos toman leche al nacer.",
+  "explanation": "El delfín y el murciélago son mamíferos, aunque uno nade y el otro vuele.",
+  "content": {
+   "groups": [
+    {
+     "name": "Mamíferos",
+     "items": [
+      "Delfín",
+      "Murciélago",
+      "Vicuña"
+     ]
+    },
+    {
+     "name": "Aves",
+     "items": [
+      "Pingüino",
+      "Colibrí"
+     ]
+    },
+    {
+     "name": "Reptiles",
+     "items": [
+      "Tortuga",
+      "Iguana"
+     ]
+    }
+   ]
+  }
+ },
+ "mark_words": {
+  "stem": "Marca los verbos.",
+  "hint": "Un verbo dice lo que alguien hace.",
+  "explanation": "«Corre», «salta» y «descansa» dicen lo que hace el perro.",
+  "content": {
+   "text": "El perro [corre] por el parque, [salta] la cerca y [descansa] bajo un árbol."
+  }
+ },
+ "crossword": {
+  "stem": "Resuelve el crucigrama del cuerpo humano.",
+  "hint": "Empieza por la pista que te parezca más fácil: sus letras ayudan con las demás.",
+  "explanation": "El corazón, los pulmones y los riñones trabajan juntos para limpiar la sangre.",
+  "content": {
+   "words": [
+    {
+     "answer": "corazón",
+     "clue": "Bombea la sangre"
+    },
+    {
+     "answer": "pulmón",
+     "clue": "Toma el oxígeno del aire"
+    },
+    {
+     "answer": "riñón",
+     "clue": "Filtra la sangre"
+    },
+    {
+     "answer": "piel",
+     "clue": "Cubre todo el cuerpo"
+    },
+    {
+     "answer": "hueso",
+     "clue": "Forma el esqueleto"
+    }
+   ]
+  }
+ },
+ "wordsearch": {
+  "stem": "Encuentra los animales del Perú.",
+  "hint": "También pueden estar en diagonal.",
+  "explanation": "La vicuña está en el escudo del Perú, y el gallito de las rocas es su ave nacional.",
+  "content": {
+   "words": [
+    {
+     "word": "puma",
+     "clue": "Felino de los Andes"
+    },
+    {
+     "word": "vicuña",
+     "clue": "Está en el escudo nacional"
+    },
+    {
+     "word": "cóndor",
+     "clue": ""
+    },
+    {
+     "word": "llama",
+     "clue": ""
+    }
+   ]
+  }
+ },
+ "memory_pairs": {
+  "stem": "Junta cada animal con su cría.",
+  "hint": "",
+  "explanation": "Muchas crías tienen un nombre propio: el cordero, el potro, el ternero.",
+  "content": {
+   "pairs": [
+    {
+     "a": "Vaca",
+     "b": "Ternero"
+    },
+    {
+     "a": "Oveja",
+     "b": "Cordero"
+    },
+    {
+     "a": "Caballo",
+     "b": "Potro"
+    },
+    {
+     "a": "Gallina",
+     "b": "Pollito"
+    }
+   ]
+  }
+ },
+ "recall_cards": {
+  "stem": "Repasa los símbolos químicos.",
+  "hint": "",
+  "explanation": "Algunos símbolos vienen del latín: Na de «natrium», Fe de «ferrum».",
+  "content": {
+   "cards": [
+    {
+     "front": "Na",
+     "back": "Sodio"
+    },
+    {
+     "front": "Fe",
+     "back": "Hierro"
+    },
+    {
+     "front": "K",
+     "back": "Potasio"
+    },
+    {
+     "front": "Au",
+     "back": "Oro"
+    }
+   ]
+  }
+ },
+ "time_attack": {
+  "stem": "Resuelve todas las que puedas antes de que se acabe el tiempo.",
+  "hint": "",
+  "explanation": "Practicar un minuto al día ayuda a calcular más rápido.",
+  "content": {
+   "operations": [
+    "add",
+    "multiply"
+   ],
+   "level": 1,
+   "seconds": 60,
+   "goal": 8
+  }
+ },
+ "branched_story": {
+  "stem": "Hay humo en el colegio. Decide qué hacer.",
+  "hint": "",
+  "explanation": "Primero avisa, después sal agachado por la ruta señalada, y nunca vuelvas por tus cosas.",
+  "content": {
+   "scenes": [
+    {
+     "image": {
+      "id": "00000000-0000-0000-0000-000000000008",
+      "ratio": 1.6
+     },
+     "text": "Sales al pasillo y ves humo al fondo. No hay ningún adulto cerca.",
+     "ending": "",
+     "options": [
+      {
+       "text": "Toco la alarma y aviso",
+       "result": "Suena la alarma y todos se enteran.",
+       "to": 1
+      },
+      {
+       "text": "Me acerco a ver qué se quema",
+       "result": "El humo te hace toser y casi no ves.",
+       "to": 2
+      }
+     ]
+    },
+    {
+     "image": null,
+     "text": "Empiezan a salir de los salones. Dejaste tu mochila adentro.",
+     "ending": "",
+     "options": [
+      {
+       "text": "Salgo agachado por la salida señalada",
+       "result": "Abajo el aire está más limpio.",
+       "to": 3
+      },
+      {
+       "text": "Vuelvo por mi mochila",
+       "result": "Pierdes un minuto y el pasillo se llena de humo.",
+       "to": 4
+      }
+     ]
+    },
+    {
+     "image": null,
+     "text": "Respiraste mucho humo y tuvieron que ir a buscarte.",
+     "ending": "bad",
+     "options": []
+    },
+    {
+     "image": {
+      "id": "00000000-0000-0000-0000-000000000009",
+      "ratio": 1.6
+     },
+     "text": "Llegas al punto de reunión. Los bomberos apagan el fuego y nadie sale herido.",
+     "ending": "good",
+     "options": []
+    },
+    {
+     "image": null,
+     "text": "Lograste salir, pero con ayuda. La mochila no valía el riesgo.",
+     "ending": "fair",
+     "options": []
+    }
+   ]
+  }
+ },
+ "paused_scene": {
+  "stem": "Sigue el viaje del agua y responde en cada pausa.",
+  "hint": "",
+  "explanation": "El agua se evapora, se condensa en nubes, cae como lluvia y vuelve al mar por los ríos.",
+  "content": {
+   "scenes": [
+    {
+     "image": {
+      "id": "00000000-0000-0000-0000-000000000005",
+      "ratio": 1.6
+     },
+     "text": "El sol calienta el mar durante todo el día.",
+     "question": {
+      "text": "¿Qué le pasa a una parte del agua?",
+      "feedback": "Con el calor, el agua líquida pasa a vapor: se evapora.",
+      "options": [
+       {
+        "text": "Se evapora y sube",
+        "correct": true,
+        "feedback": ""
+       },
+       {
+        "text": "Se congela",
+        "correct": false,
+        "feedback": ""
+       },
+       {
+        "text": "Se hunde",
+        "correct": false,
+        "feedback": ""
+       }
+      ]
+     }
+    },
+    {
+     "image": {
+      "id": "00000000-0000-0000-0000-000000000006",
+      "ratio": 1.6
+     },
+     "text": "El vapor sube, se enfría y se junta en gotitas. Así se forma una nube.",
+     "question": null
+    },
+    {
+     "image": {
+      "id": "00000000-0000-0000-0000-000000000007",
+      "ratio": 1.6
+     },
+     "text": "El viento empuja la nube hacia la montaña, donde hace más frío.",
+     "question": {
+      "text": "¿Adónde irá el agua que cae?",
+      "feedback": "Baja por los ríos hasta el mar, y el ciclo empieza otra vez.",
+      "options": [
+       {
+        "text": "Vuelve al mar por los ríos",
+        "correct": true,
+        "feedback": ""
+       },
+       {
+        "text": "Desaparece",
+        "correct": false,
+        "feedback": ""
+       },
+       {
+        "text": "Se queda siempre en la montaña",
+        "correct": false,
+        "feedback": ""
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "find_image": {
+  "stem": "Encuentra los 3 peligros de esta cocina.",
+  "hint": "Mira el piso, el borde de la mesa y la hornilla.",
+  "explanation": "El piso mojado hace resbalar, el cuchillo puede caer y el mango de la olla se engancha con la ropa.",
+  "content": {
+   "image": {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "ratio": 1.6
+   },
+   "spots": [
+    {
+     "name": "Piso mojado",
+     "x": 37.5,
+     "y": 91,
+     "r": 13
+    },
+    {
+     "name": "Cuchillo al borde de la mesa",
+     "x": 9,
+     "y": 42,
+     "r": 9
+    },
+    {
+     "name": "Mango de la olla hacia afuera",
+     "x": 66,
+     "y": 36,
+     "r": 9
+    }
+   ]
+  }
+ },
+ "compare_slider": {
+  "stem": "Compara el nevado en los dos años. ¿Qué cambió?",
+  "hint": "Fíjate en la parte blanca de la montaña.",
+  "explanation": "Con más calor el glaciar pierde hielo. Al principio el río crece, pero después baja menos agua.",
+  "content": {
+   "before": {
+    "image": {
+     "id": "00000000-0000-0000-0000-000000000002",
+     "ratio": 1.6
+    },
+    "label": "1990"
+   },
+   "after": {
+    "image": {
+     "id": "00000000-0000-0000-0000-000000000003",
+     "ratio": 1.6
+    },
+    "label": "2020"
+   },
+   "options": [
+    {
+     "text": "El glaciar perdió hielo y el río lleva menos agua",
+     "correct": true,
+     "feedback": ""
+    },
+    {
+     "text": "Hay más hielo que antes",
+     "correct": false,
+     "feedback": "Compara cuánta nieve cubre la cumbre."
+    },
+    {
+     "text": "La montaña es más baja",
+     "correct": false,
+     "feedback": "La forma de la montaña es la misma."
+    }
+   ]
+  }
+ },
+ "timeline": {
+  "stem": "Ubica cada hecho en la línea del tiempo.",
+  "hint": "La batalla de Ayacucho fue después de la proclamación de la independencia.",
+  "explanation": "San Martín proclamó la independencia en 1821. Las batallas de Junín y Ayacucho la aseguraron en 1824.",
+  "content": {
+   "events": [
+    {
+     "text": "Rebelión de Túpac Amaru II",
+     "year": 1780
+    },
+    {
+     "text": "Proclamación de la independencia del Perú",
+     "year": 1821
+    },
+    {
+     "text": "Batalla de Ayacucho",
+     "year": 1824
+    }
+   ],
+   "from": 1770,
+   "to": 1830,
+   "margin": 1
+  }
+ },
+ "build_chart": {
+  "stem": "En la biblioteca se prestaron **40 libros en marzo**, **el doble en abril** y **10 menos que en abril en mayo**. Arma el gráfico.",
+  "hint": "Primero calcula abril: el doble de 40.",
+  "explanation": "Marzo: 40. Abril: 2 × 40 = 80. Mayo: 80 − 10 = 70.",
+  "content": {
+   "bars": [
+    {
+     "label": "Marzo",
+     "value": 40
+    },
+    {
+     "label": "Abril",
+     "value": 80
+    },
+    {
+     "label": "Mayo",
+     "value": 70
+    }
+   ],
+   "max": 100,
+   "step": 10,
+   "unit": "Libros prestados"
+  }
+ },
+ "board": {
+  "stem": "Lleva las frutas a la canasta.",
+  "hint": "Las frutas se comen.",
+  "explanation": "La manzana, el plátano y las uvas son frutas. La pelota es un juguete.",
+  "content": {
+   "background": "room",
+   "image": null,
+   "elements": [
+    {
+     "key": "n1",
+     "type": "drawing",
+     "drawing": "basket",
+     "x": 50,
+     "y": 74,
+     "size": 34,
+     "turn": 0,
+     "role": "target",
+     "to": null
+    },
+    {
+     "key": "n2",
+     "type": "drawing",
+     "drawing": "apple",
+     "x": 13,
+     "y": 26,
+     "size": 16,
+     "turn": 0,
+     "role": "move",
+     "to": null
+    },
+    {
+     "key": "n3",
+     "type": "drawing",
+     "drawing": "ball",
+     "x": 38,
+     "y": 24,
+     "size": 16,
+     "turn": 0,
+     "role": "wrong",
+     "to": null
+    },
+    {
+     "key": "n4",
+     "type": "drawing",
+     "drawing": "banana",
+     "x": 62,
+     "y": 24,
+     "size": 16,
+     "turn": 0,
+     "role": "move",
+     "to": null
+    },
+    {
+     "key": "n5",
+     "type": "drawing",
+     "drawing": "grapes",
+     "x": 87,
+     "y": 26,
+     "size": 16,
+     "turn": 0,
+     "role": "move",
+     "to": null
+    }
+   ]
   }
  }
 }

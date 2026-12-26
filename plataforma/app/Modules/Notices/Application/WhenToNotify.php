@@ -10,6 +10,7 @@ use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Courses\Domain\Events\MaterialShared;
 use App\Modules\Courses\Domain\Events\StudentsEnrolled;
 use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -61,6 +62,12 @@ final readonly class WhenToNotify
             $this->notifier->send($event->studentIds, 'COURSE', "Ya estás en «{$event->courseTitle}»", 'Empieza cuando quieras.', "/cursos/{$event->courseId}", "enrolled:{$event->courseId}:".now()->toDateString(),
                 mail: AutomaticMail::Enrolled, values: ['curso' => $event->courseTitle]);
         }
+    }
+
+    /** Uno por publicación, no uno por archivo. */
+    public function material(MaterialShared $event): void
+    {
+        $this->notifier->send($this->courses->students($event->courseId), 'COURSE', "Hay material nuevo en «{$event->courseTitle}»", Str::limit(implode(' · ', $event->titles), 180), "/cursos/{$event->courseId}", 'material:'.Str::uuid(), email: false);
     }
 
     public function certificate(CertificateIssued|CertificateRevoked $event): void

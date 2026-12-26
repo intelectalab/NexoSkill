@@ -1,30 +1,38 @@
-import { ArrowLeft, Check, ChevronRight, Download, ExternalLink, Lock } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { MyAttendance } from '../agenda/Attendance';
+import { MyCertificate } from '../certificates/MyCertificate';
+import { mine } from '../grades/api';
+import { CourseMarks } from '../grades/MyGrades';
 import { Quiz } from '../grades/Quiz';
 import { Task } from '../grades/Task';
 import { isShared } from '../participation/api';
 import { SharedView } from '../participation/SharedView';
 import { Activity } from '../questions/Activity';
-import { SceneView } from '../questions/board/SceneView';
 import { onSent } from '../http';
 import { hrefOf, navigate } from '../router';
-import { useSay } from '../template';
+import { useFeature, useSay } from '../template';
 import { useCourseLevel } from '../theme/level';
 import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
+import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { RichText } from '../ui/RichText';
+import { Ring } from '../ui/Ring';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { learn, type LearnCourse, type OpenItem } from './api';
+import { learn, type LearnCourse } from './api';
+import { Content } from './Content';
+import { CourseBand } from './CourseBand';
 import { CourseRow } from './CourseRow';
-import { icons } from './icons';
 import { PathsLink } from './MyPaths';
+import { PracticeItem } from './PracticeItem';
+import { columns, CourseIndex, ItemLine, SectionBox } from './sections';
 import { countOf, placeOf, resumeAt, started } from './steps';
 import { StepNav, StepsBar } from './StepNav';
-import { size, texts } from './texts';
+import { useCourseTab } from './tabs';
+import { texts } from './texts';
 
 const t = texts.learn;
 
@@ -89,32 +97,67 @@ export function MyCourses() {
   );
 }
 
+type Tab = 'content' | 'marks' | 'certificate';
+
 export function CourseView({ id }: { id: string }) {
   const say = useSay();
+  const certificates = useFeature('certificates');
+  const [pick, setTab] = useCourseTab<Tab>(id);
   const [shown, error] = useLoad((signal) => learn.course(id, signal), id);
   useCourseLevel(id, shown?.level);
 
   if (shown === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
 
-  const resume = resumeAt(shown);
-
+  const tabs = (Object.keys(t.tabs) as Tab[])
+    .filter((key) => key !== 'certificate' || certificates)
+    .map((key) => ({ key, label: t.tabs[key] }));
+  const tab = pick(tabs);
   return (
-    <section className="grid gap-8">
-      <a
-        href={hrefOf('/cursos')}
-        onClick={go('/cursos')}
-        className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
-      >
-        <ArrowLeft aria-hidden="true" className="size-5" /> {say(t.backAll)}
-      </a>
-      <header className="grid gap-3">
-        <h1 className="text-4xl font-bold break-words">{shown.title}</h1>
-        {shown.summary && <p className="text-muted text-lg">{shown.summary}</p>}
-        <div className="max-w-md">
-          <Progress value={shown.progress} />
-        </div>
-        {shown.on_hold && (
+    <section>
+      <CourseBand
+        title={shown.title}
+        back={say(t.backAll)}
+        cover={shown.cover}
+        lines={shown.teachers?.length ? [shown.teachers.join(', ')] : []}
+        aside={<Ring band label={t.progress(shown.progress)} percent={shown.progress} />}
+        tabs={tabs}
+        tab={tab}
+        onTab={setTab}
+      />
+      {tab === 'content' && <LearnerContent course={shown} />}
+      {tab === 'marks' && <MyMarks courseId={id} />}
+      {tab === 'certificate' && <MyCertificate courseId={id} />}
+    </section>
+  );
+}
+
+function MyMarks({ courseId }: { courseId: string }) {
+  const [marks, error] = useLoad((signal) => mine.course(courseId, signal), courseId);
+  return (
+    <div className="grid gap-6">
+      <Loaded value={marks} error={error}>
+        {(shown) => <CourseMarks shown={shown} />}
+      </Loaded>
+    </div>
+  );
+}
+
+function LearnerContent({ course }: { course: LearnCourse }) {
+  const say = useSay();
+  const { id } = course;
+  const resume = resumeAt(course);
+  return (
+    <div className={columns}>
+      <CourseIndex
+        sections={course.sections.map((s) => ({
+          ...s,
+          items: s.items.filter((i) => i.type !== 'LABEL'),
+        }))}
+      />
+      <div className="grid content-start gap-4">
+        {course.summary && <p className="text-lg">{course.summary}</p>}
+        {course.on_hold && (
           <div className="bg-warn-soft text-warn grid justify-items-start gap-1 rounded-2xl p-5">
             <p>{say(t.onHold)}</p>
             <Link
@@ -125,7 +168,7 @@ export function CourseView({ id }: { id: string }) {
             </Link>
           </div>
         )}
-        {shown.on_trial && (
+        {course.on_trial && (
           <div className="bg-soft grid justify-items-start gap-1 rounded-2xl p-5">
             <p>{say(t.onTrial)}</p>
             <Link
@@ -141,88 +184,62 @@ export function CourseView({ id }: { id: string }) {
             className="max-w-full justify-self-start py-2 text-left break-words"
             onClick={() => navigate(`/cursos/${id}/${resume.id}`)}
           >
-            {started(shown) ? t.resume(resume.title) : t.start}
+            {started(course) ? t.resume(resume.title) : t.start}
           </Button>
         )}
-      </header>
-      {!shown.on_trial && <MyAttendance courseId={id} />}
-      {shown.sections.map((section) => (
-        <section
-          key={section.id}
-          className="border-line grid gap-x-10 gap-y-3 border-t pt-5 lg:grid-cols-[14rem_1fr]"
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 lg:grid lg:content-start">
-            <h2 className="text-2xl font-bold break-words">{section.title}</h2>
-            <SectionCount section={section} />
-          </div>
-          <ul className="divide-line min-w-0 divide-y">
-            {section.items.map((item) => {
-              if (item.type === 'LABEL') {
-                return item.text === null ? null : (
-                  <li key={item.id} className="px-3 py-4">
-                    <RichText text={item.text} />
-                  </li>
-                );
-              }
-              const Icon = item.lock ? Lock : icons[item.type];
-              const body = (
-                <>
-                  <Icon
-                    aria-hidden="true"
-                    className={`size-6 shrink-0 ${item.lock ? 'text-lock' : 'text-brand-ink'}`}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold break-words">{item.title}</span>
-                    <span className={`block text-[15px] ${item.lock ? 'text-lock' : 'text-muted'}`}>
-                      {item.lock ? t.locked(item.lock) : texts.types[item.type][0]}
-                    </span>
-                  </span>
-                  {item.done ? (
-                    <span className="text-ok flex shrink-0 items-center gap-1 font-semibold">
-                      <Check aria-hidden="true" className="size-5" />
-                      {t.done}
-                    </span>
-                  ) : (
-                    !item.lock && (
-                      <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
+        {!course.on_trial && <MyAttendance courseId={id} />}
+        {course.sections.map((section) => {
+          const { done, total } = countOf(section);
+          return (
+            <SectionBox
+              key={section.id}
+              title={section.title}
+              count={total > 0 ? t.counted(done, total) : null}
+            >
+              <ul className="divide-line divide-y">
+                {section.items.map((item) =>
+                  item.type === 'LABEL' ? (
+                    item.text !== null && (
+                      <li key={item.id} id={`elemento-${item.id}`} className="grid gap-2 py-4">
+                        {item.new && (
+                          <span className="bg-accent text-on-accent justify-self-start rounded-full px-2 text-[13px] font-bold">
+                            {t.isNew}
+                          </span>
+                        )}
+                        <RichText text={item.text} />
+                      </li>
                     )
-                  )}
-                </>
-              );
-              const here = item.id === resume?.id;
-              return (
-                <li key={item.id} aria-current={here ? 'step' : undefined}>
-                  {item.lock ? (
-                    <div className="flex min-h-16 items-center gap-4 px-3 py-3">{body}</div>
                   ) : (
-                    <a
-                      href={hrefOf(`/cursos/${id}/${item.id}`)}
-                      onClick={go(`/cursos/${id}/${item.id}`)}
-                      className={`hover:bg-soft flex min-h-16 items-center gap-4 px-3 py-3 no-underline ${here ? 'bg-surface border-brand-ink border-l-6' : ''}`}
-                    >
-                      {body}
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
-    </section>
-  );
-}
-
-function SectionCount({ section }: { section: Parameters<typeof countOf>[0] }) {
-  const { done, total } = countOf(section);
-  if (total === 0) return null;
-  return done === total ? (
-    <span className="text-ok flex items-center gap-1 font-semibold">
-      <Check aria-hidden="true" className="size-5" />
-      {t.done}
-    </span>
-  ) : (
-    <span className="text-muted tabular-nums">{t.counted(done, total)}</span>
+                    <li key={item.id} aria-current={item.id === resume?.id ? 'step' : undefined}>
+                      <ItemLine
+                        id={item.id}
+                        type={item.type}
+                        title={item.title}
+                        to={item.lock ? null : `/cursos/${id}/${item.id}`}
+                        done={item.done}
+                        locked={item.lock !== null}
+                        isNew={item.new ?? false}
+                        notes={
+                          item.lock ? (
+                            t.locked(item.lock)
+                          ) : (
+                            <>
+                              {texts.types[item.type][0]}
+                              {!item.required && ` · ${texts.editor.optional.toLowerCase()}`}
+                              {item.done && <span className="sr-only">, {t.done}</span>}
+                            </>
+                          )
+                        }
+                      />
+                    </li>
+                  ),
+                )}
+              </ul>
+            </SectionBox>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -313,6 +330,10 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
         <Task courseId={courseId} itemId={itemId} />
       ) : isShared(item.type) ? (
         <SharedView type={item.type} title={item.title} courseId={courseId} itemId={itemId} />
+      ) : item.content.practice ? (
+        <PracticeItem practice={item.content.practice} done={finished} />
+      ) : item.type === 'CERTIFICATE' ? (
+        <MyCertificate courseId={courseId} />
       ) : item.content.activity ? (
         <Activity courseId={courseId} itemId={itemId} initial={item.content.activity} />
       ) : (
@@ -352,161 +373,3 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
     </section>
   );
 }
-
-function Content({
-  item,
-  page,
-  setPage,
-}: {
-  item: OpenItem;
-  page: number;
-  setPage: (n: number) => void;
-}) {
-  const { content } = item;
-  const card = 'border-line bg-surface rounded-2xl border p-5 sm:p-8';
-
-  switch (item.type) {
-    case 'ACTIVITY':
-    case 'QUIZ':
-    case 'TASK':
-    case 'FORUM':
-    case 'WALL':
-    case 'CHOICE':
-    case 'SURVEY':
-    case 'GLOSSARY':
-    case 'VIDEO':
-    case 'LIVE':
-      return null;
-    case 'TEXT':
-    case 'LABEL':
-      return (
-        <div className={card}>
-          <RichText text={content.text ?? ''} />
-        </div>
-      );
-    case 'LINK':
-      return (
-        <div className={`${card} grid justify-items-start gap-3`}>
-          <p className="text-muted break-all">{content.url && new URL(content.url).hostname}</p>
-          <a
-            href={content.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-brand text-on-brand flex min-h-12 items-center gap-2 rounded-full px-6 font-semibold no-underline"
-          >
-            {t.openLink} <ExternalLink aria-hidden="true" className="size-5" />
-          </a>
-          <p className="text-muted text-[15px]">{t.linkNote}</p>
-        </div>
-      );
-    case 'AUDIO':
-      return content.file?.url ? (
-        <div className={`${card} grid gap-3`}>
-          <audio controls preload="metadata" src={content.file.url} className="w-full" />
-          <p className="text-muted">{content.file.name}</p>
-        </div>
-      ) : null;
-    case 'DOCUMENT':
-    case 'FOLDER': {
-      const list = content.file ? [content.file] : (content.files ?? []);
-      return (
-        <ul className="divide-line border-line divide-y border-y">
-          {list.map((file) => (
-            <li key={file.id}>
-              <a
-                href={file.url}
-                download={file.name}
-                className="hover:bg-soft flex min-h-16 items-center gap-4 px-2 py-3 no-underline"
-              >
-                <Download aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold break-all">{file.name}</span>
-                  <span className="text-muted block text-[15px]">{size(file.size)}</span>
-                </span>
-                <span className="sr-only">{t.download}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      );
-    }
-    case 'BOOK': {
-      const current = content.pages?.[page];
-      return (
-        <div className="grid gap-4">
-          {current && (
-            <article className={`${card} grid gap-4`}>
-              <h2 className="text-2xl font-bold">{current.title}</h2>
-              <RichText text={current.body} />
-            </article>
-          )}
-          <Pages
-            title={item.title}
-            at={page}
-            total={content.pages?.length ?? 0}
-            go={setPage}
-            previous={t.previous}
-            next={t.next}
-            pageOf={t.pageOf}
-          />
-        </div>
-      );
-    }
-    case 'SLIDES': {
-      const total = content.slides?.length ?? 0;
-      const current = content.slides?.[page];
-      return (
-        <div className="grid gap-4">
-          {current && (
-            <article key={page} className={`${card} grid gap-4`}>
-              <SceneView scene={current} />
-              {current.text && <p className="text-lg whitespace-pre-wrap">{current.text}</p>}
-            </article>
-          )}
-          {total > 1 && (
-            <Pages
-              title={item.title}
-              at={page}
-              total={total}
-              go={setPage}
-              previous={texts.slides.previous}
-              next={texts.slides.next}
-              pageOf={texts.slides.of}
-            />
-          )}
-        </div>
-      );
-    }
-  }
-}
-
-/** Pasar páginas o láminas. */
-const Pages = ({
-  title,
-  at,
-  total,
-  go: open,
-  previous,
-  next,
-  pageOf,
-}: {
-  title: string;
-  at: number;
-  total: number;
-  go: (n: number) => void;
-  previous: string;
-  next: string;
-  pageOf: (n: number, total: number) => string;
-}) => (
-  <nav className="flex flex-wrap items-center gap-3" aria-label={title}>
-    <Button look="plain" disabled={at === 0} onClick={() => open(at - 1)}>
-      {previous}
-    </Button>
-    <span role="status" className="tabular-nums">
-      {pageOf(at + 1, total)}
-    </span>
-    <Button look="plain" disabled={at >= total - 1} onClick={() => open(at + 1)}>
-      {next}
-    </Button>
-  </nav>
-);

@@ -100,7 +100,7 @@ export const certificates = {
   mine: (signal: AbortSignal) =>
     request<
       Data<{
-        issued: (Certificate & { reason: string | null })[];
+        issued: (Certificate & { course_id?: string; reason: string | null })[];
         pending: { course_id: string; title: string; missing: Missing[] }[];
       }>
     >('GET', '/learn/certificates', { signal }).then(data),

@@ -9,6 +9,7 @@ import { CourseEditor } from '../courses/CourseEditor';
 import { CourseList } from '../courses/CourseList';
 import { Groups } from '../courses/Groups';
 import { CourseView, ItemView, MyCourses } from '../courses/Learn';
+import { isTab } from '../courses/tabs';
 import { FamilyPages } from '../family/FamilyPages';
 import { CourseGrades, MyGradesList } from '../grades/MyGrades';
 import { ScalesPage } from '../grades/ScalesPage';
@@ -167,14 +168,15 @@ export function Home({
     if (at === '/cursos') {
       if (me.role === 'STUDENT') {
         if (courseId === 'rutas') return <MyPaths />;
-        if (courseId && itemId)
+        if (courseId && itemId && !isTab(itemId))
           return <ItemView key={itemId} courseId={courseId} itemId={itemId} />;
         if (courseId) return <CourseView key={courseId} id={courseId} />;
         return <MyCourses />;
       }
       if (courseId === 'rutas' && may('courses.edit')) return <Paths />;
       if (courseId === 'escala' && may('institution.manage')) return <ScalesPage />;
-      if (courseId && itemId) return <StaffItem key={itemId} courseId={courseId} itemId={itemId} />;
+      if (courseId && itemId && !isTab(itemId))
+        return <StaffItem key={itemId} courseId={courseId} itemId={itemId} />;
       return courseId ? (
         <CourseEditor key={courseId} id={courseId} />
       ) : (

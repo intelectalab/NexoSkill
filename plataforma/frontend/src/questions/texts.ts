@@ -254,10 +254,10 @@ export const texts = {
     stop: 'Terminar',
   },
   types: {
-    title: 'Tipos de actividad',
-    detail: 'Pruébalos como los ve un alumno y crea los tuyos.',
+    title: (n: number) => `${String(n)} maneras de preguntar`,
+    detail: 'Toca «Probar» para responder como alumno. No se guarda nada.',
     try: 'Probar',
-    use: 'Crear una',
+    use: 'Crear',
     pending: 'Pronto',
   },
   editor: {

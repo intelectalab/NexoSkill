@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 
 import { when } from '../dates';
+import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
@@ -16,6 +17,7 @@ const t = texts.book;
 
 /** Las notas del curso: una fila por alumno. La primera columna se queda quieta al desplazarse. */
 export function GradeBook({ courseId }: { courseId: string }) {
+  const say = useSay();
   const [book, error, setBook] = useLoad((signal) => grading.book(courseId, signal), courseId);
   const [open, setOpen] = useState<{ student: string; item: string } | null>(null);
   const [saved, setSaved] = useState(false);
@@ -28,7 +30,7 @@ export function GradeBook({ courseId }: { courseId: string }) {
       : book.students.length === 0
         ? t.noStudents
         : null;
-  if (empty) return <p className="text-muted text-lg">{empty}</p>;
+  if (empty) return <p className="text-muted text-lg">{say(empty)}</p>;
 
   const student = book.students.find((s) => s.id === open?.student);
   const item = book.items.find((i) => i.id === open?.item);
@@ -52,7 +54,7 @@ export function GradeBook({ courseId }: { courseId: string }) {
           <thead>
             <tr>
               <th scope="col" className={`bg-surface sticky left-0 z-1 min-w-32 ${head}`}>
-                {t.student}
+                {say(t.student)}
               </th>
               <th scope="col" className={head}>
                 {t.final}

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 
@@ -49,7 +49,11 @@ const open = (path: string, data: Partial<Landing> = {}) => {
   return render(<LandingPage />);
 };
 const serve = (data: Landing) =>
-  vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify({ data }))));
+  vi.stubGlobal('fetch', (url: string) =>
+    Promise.resolve(
+      new Response(JSON.stringify({ data: url.endsWith('/landing/posts') ? data.posts : data })),
+    ),
+  );
 
 // jsdom no desplaza
 beforeAll(() => {
@@ -315,7 +319,8 @@ it.each([
   });
   expect(await screen.findByRole('heading', { level: 1 })).toBeVisible();
   expect(screen.queryByText('Esta página no existe')).toBeNull();
-  expect(document.title).toBe(`${headOf(path, landing()).title} · NexoSkill`);
+  // El título cambia justo después de pintarse la página
+  await waitFor(() => expect(document.title).toBe(`${headOf(path, landing()).title} · NexoSkill`));
 });
 
 it.each(['/precios', '/terminos', '/prueba', '/soluciones/bancos'])(

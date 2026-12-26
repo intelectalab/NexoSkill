@@ -26,16 +26,18 @@ final readonly class PublishCourse
     {
         return DB::transaction(function () use ($courseId): int {
             // Dos publicaciones a la vez darían el mismo número: la segunda espera a la primera
-            $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['tenant_id', 'title', 'summary', 'sequential', 'level', 'drawing', 'world']);
+            $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['tenant_id', 'title', 'summary', 'sequential', 'level', 'drawing', 'world', 'published_version_id']);
+            $since = $this->since($course->published_version_id);
             $draft = $this->draft->read($courseId);
             $shared = $this->shared->publish($courseId, self::shared($draft['sections']));
             $files = [];
             $problems = [];
             $kinder = $this->levels->isKinder($course->level);
 
-            $sections = array_map(function (array $section) use (&$files, &$problems, $shared, $kinder): array {
+            $sections = array_map(function (array $section) use (&$files, &$problems, $shared, $kinder, $since): array {
                 $items = [];
                 foreach ($section['items'] as $item) {
+                    $item['rule']['visible'] = $item['rule']['visible'] && ! $section['hidden'];
                     if ($kinder && $item['rule']['visible'] && ! ItemType::from($item['type'])->isForChildren()) {
                         $problems[] = "«{$item['title']}» no va en un curso de kinder: ocúltalo o quítalo.";
                     }
@@ -47,7 +49,7 @@ final readonly class PublishCourse
                         }
                         $files[] = ['item_id' => $item['id'], 'file_id' => $file['id']];
                     }
-                    $items[] = self::itemForStudents($item, $shared[$item['id']] ?? []);
+                    $items[] = [...self::itemForStudents($item, $shared[$item['id']] ?? []), 'since' => $since === null ? null : ($since[$item['id']] ?? now()->toIso8601String())];
                 }
 
                 return ['id' => $section['id'], 'title' => $section['title'], 'items' => $items];
@@ -85,6 +87,28 @@ final readonly class PublishCourse
 
             return $number;
         });
+    }
+
+    /**
+     * Desde cuándo está a la vista cada elemento, para marcar lo nuevo. En la primera publicación nada lo es.
+     *
+     * @return array<string, string|false>|null false: ya estaba y nunca fue nuevo
+     */
+    private function since(?string $versionId): ?array
+    {
+        if ($versionId === null) {
+            return null;
+        }
+        $snapshot = LearnerCourse::decode((string) DB::table('course_versions')->where('id', $versionId)->value('snapshot'));
+        $shown = [];
+        foreach (array_merge([], ...array_column($snapshot['sections'], 'items')) as $item) {
+            // Lo que estaba oculto y ahora se muestra es nuevo para el alumno
+            if (! $item['hidden']) {
+                $shown[$item['id']] = $item['since'] ?? false;
+            }
+        }
+
+        return $shown;
     }
 
     /**
@@ -137,6 +161,8 @@ final readonly class PublishCourse
                 // Solo cuáles: su contenido lo entrega el motor, sin la respuesta
                 ItemType::Quiz, ItemType::Task => GradedItemSnapshot::of($item['graded'] ?? []),
                 ItemType::Forum, ItemType::Wall, ItemType::Choice, ItemType::Survey, ItemType::Glossary, ItemType::Video, ItemType::Live => $shared,
+                ItemType::Practice => ['practice' => $item['practice']],
+                ItemType::Certificate => [],
                 ItemType::Activity => ['question_ids' => array_column($item['questions'], 'id')],
             },
         ];

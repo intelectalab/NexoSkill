@@ -1,6 +1,8 @@
 import { ArrowLeft } from 'lucide-react';
+import { useState } from 'react';
 
-import { courses } from '../courses/api';
+import { courses, type DraftItem } from '../courses/api';
+import { Content, isMaterial } from '../courses/Content';
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
@@ -42,10 +44,48 @@ export function SharedView({
   }
 }
 
-/** Lo mismo que ve el alumno, para su docente: con quién participó y qué falta revisar. */
+/** Lo que se lee o se mira, tal como está en el borrador. */
+function Material({ courseId, item }: { courseId: string; item: DraftItem }) {
+  const [page, setPage] = useState(0);
+  const own = item.file ? [item.file] : item.files;
+  const [links, error] = useLoad(
+    () => Promise.all(own.map((file) => courses.fileLink(courseId, file.id))),
+    `${item.id}/${own.map((file) => file.id).join()}`,
+  );
+  if (links === null)
+    return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
+  const files = own.map((file, i) => ({ ...file, url: links[i] ?? '' }));
+  const [first] = files;
+  return (
+    <Content
+      page={page}
+      setPage={setPage}
+      item={{
+        id: item.id,
+        level: null,
+        type: item.type,
+        title: item.title,
+        completion: item.rule.completion,
+        done: false,
+        content: {
+          files,
+          pages: item.pages,
+          ...(item.text !== null && { text: item.text }),
+          ...(item.url !== null && { url: item.url }),
+          ...(item.file && first && { file: first }),
+          ...(item.slides && { slides: item.slides }),
+        },
+      }}
+    />
+  );
+}
+
+/** Lo mismo que ve el alumno, para su docente: el material, o con quién participó y qué falta revisar. */
 export function StaffItem({ courseId, itemId }: { courseId: string; itemId: string }) {
   const [course, error] = useLoad((signal) => courses.get(courseId, signal), courseId);
   const item = course?.sections.flatMap((s) => s.items).find((i) => i.id === itemId);
+  const material = item !== undefined && isMaterial(item.type);
+  const shared = item && isShared(item.type) && item.type !== 'VIDEO' ? item.type : null;
   return (
     <section className="grid gap-6">
       <Link
@@ -56,13 +96,15 @@ export function StaffItem({ courseId, itemId }: { courseId: string; itemId: stri
       </Link>
       {error && <Notice>{error}</Notice>}
       {course === null && !error && <p role="status">{texts.loading}</p>}
-      {course && (!item || !isShared(item.type) || item.type === 'VIDEO') && (
-        <Notice>{texts.notPublished}</Notice>
-      )}
-      {item && isShared(item.type) && item.type !== 'VIDEO' && (
+      {course && !material && shared === null && <Notice>{texts.notPublished}</Notice>}
+      {item && (material || shared) && (
         <>
           <h1 className="text-4xl font-bold break-words">{item.title}</h1>
-          <SharedView type={item.type} title={item.title} courseId={courseId} itemId={itemId} />
+          {shared ? (
+            <SharedView type={shared} title={item.title} courseId={courseId} itemId={itemId} />
+          ) : (
+            <Material courseId={courseId} item={item} />
+          )}
         </>
       )}
     </section>

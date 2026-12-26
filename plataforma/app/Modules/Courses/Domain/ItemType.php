@@ -25,18 +25,20 @@ enum ItemType: string
     case Glossary = 'GLOSSARY';
     case Video = 'VIDEO';         // Con preguntas en sus pausas
     case Live = 'LIVE';           // Clase por videollamada, en un enlace externo
+    case Practice = 'PRACTICE';   // Un tema del banco, en un nivel
+    case Certificate = 'CERTIFICATE'; // Lo que falta para recibirlo, o el certificado
 
-    /** Un texto a la vista no se «completa»: no cuenta para el avance. */
+    /** Un texto a la vista y el certificado no se «completan»: no cuentan para el avance. */
     public function counts(): bool
     {
-        return $this !== self::Text;
+        return $this !== self::Text && $this !== self::Certificate;
     }
 
     /** Cómo se completa lo que hay que hacer: ni abrirlo ni marcarlo alcanza. Null si lo decide el docente. */
     public function completion(): ?Completion
     {
         return match ($this) {
-            self::Activity, self::Quiz, self::Task, self::Choice, self::Survey, self::Live => Completion::Submit,
+            self::Activity, self::Quiz, self::Task, self::Choice, self::Survey, self::Live, self::Practice, self::Certificate => Completion::Submit,
             self::Forum, self::Wall, self::Glossary => Completion::Post,
             self::Video => Completion::Watch,
             default => null,

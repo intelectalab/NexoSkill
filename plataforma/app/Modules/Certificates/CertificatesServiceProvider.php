@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Certificates;
 
 use App\Modules\Assessment\Domain\Events\GradeChanged;
+use App\Modules\Certificates\Application\Contracts\IssuedCertificates;
+use App\Modules\Certificates\Application\IssuedLookup;
 use App\Modules\Certificates\Application\WhenSomethingChanges;
 use App\Modules\Certificates\Http\CertificateController;
 use App\Modules\Certificates\Http\TemplateController;
@@ -21,6 +23,11 @@ use Illuminate\Support\ServiceProvider;
 /** El certificado de un curso terminado y la página que lo comprueba. */
 final class CertificatesServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(IssuedCertificates::class, IssuedLookup::class);
+    }
+
     public function boot(): void
     {
         foreach ([WorkFinished::class, GradeChanged::class, AnswersGraded::class, CoursePublished::class] as $event) {

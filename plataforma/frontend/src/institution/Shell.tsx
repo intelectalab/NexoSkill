@@ -20,6 +20,7 @@ import type { Level } from '../theme/level';
 import { Link } from '../ui/Link';
 import { useLoad } from '../ui/useLoad';
 import type { Institution, Me } from './api';
+import { BandSlot } from './band';
 import { Create } from './Create';
 import { type Group, groupIcons, groupName, type MenuItem, menuOf } from './menus';
 import { Finder } from './Finder';
@@ -226,6 +227,7 @@ export function Shell({
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<'find' | 'create' | null>(null);
   const [small, setSmall] = useState(() => localStorage.getItem(SMALL) === '1');
+  const [band, setBand] = useState<HTMLElement | null>(null);
   const drawer = useRef<HTMLDialogElement>(null);
   const items = menuOf(me, institution.template);
   const path = usePath();
@@ -387,8 +389,11 @@ export function Shell({
             <span className="sr-only">{t.account}</span>
           </button>
         </header>
-        <main id="contenido" className="mx-auto w-full max-w-7xl px-4 pt-7 pb-16 lg:px-[5%]">
-          {children}
+        <main id="contenido" className="min-w-0">
+          <div ref={setBand} />
+          <div className="mx-auto w-full max-w-7xl px-4 pt-7 pb-16 lg:px-[5%]">
+            <BandSlot value={band}>{children}</BandSlot>
+          </div>
         </main>
       </div>
       {dialog === 'find' && (

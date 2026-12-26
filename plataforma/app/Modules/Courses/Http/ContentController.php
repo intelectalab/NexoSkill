@@ -6,9 +6,13 @@ namespace App\Modules\Courses\Http;
 
 use App\Modules\Courses\Application\CourseAccess;
 use App\Modules\Courses\Application\CourseDraft;
+use App\Modules\Courses\Application\ShareMaterial;
+use App\Modules\Courses\Domain\ItemType;
+use App\Modules\Questions\Application\Contracts\PracticeBank;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /** Secciones y elementos del borrador. Cada cambio devuelve el curso entero, para pintarlo de nuevo. */
 final readonly class ContentController
@@ -29,6 +33,42 @@ final readonly class ContentController
         $this->draft->renameSection($section, self::title($request));
 
         return $this->respond($course);
+    }
+
+    public function hideSection(Request $request, string $section): JsonResponse
+    {
+        $course = $this->courseOf('course_sections', $section);
+        $request->validate(['hidden' => ['required', 'boolean']]);
+        $this->draft->hideSection($section, $request->boolean('hidden'));
+
+        return $this->respond($course);
+    }
+
+    /** Un texto, enlaces, videos, archivos y grabaciones, todo junto. */
+    public function share(Request $request, string $course, ShareMaterial $share): JsonResponse
+    {
+        $this->access->authorize($course);
+        $request->validate([
+            'section_id' => ['required', 'uuid', Rule::exists('course_sections', 'id')->where('course_id', $course)],
+            'publish' => ['required', 'boolean'],
+            'items' => ['required', 'array', 'list', 'max:20'],
+            'items.*' => ['array'],
+            'items.*.type' => ['required', Rule::enum(ItemType::class)->only(ShareMaterial::TYPES)],
+        ], ['section_id.*' => 'Elige una sección de este curso.', 'items.required' => 'Escribe algo o adjunta un archivo.', 'items.max' => 'Comparte hasta 20 cosas a la vez.', 'items.*' => 'Eso no se puede compartir desde aquí.']);
+        /** @var list<array<string, mixed>> $items */
+        $items = $request->input('items');
+        $shown = $share($course, $request->string('section_id')->value(), $items, $request->boolean('publish'));
+
+        return new JsonResponse(['data' => $this->draft->show($course), 'shown' => $shown], 201);
+    }
+
+    /** Los temas con preguntas para practicar: los del curso primero, después los del banco general. */
+    public function practiceTopics(string $course, PracticeBank $bank): JsonResponse
+    {
+        $this->access->authorize($course);
+        $topics = collect($bank->topics([$course]))->sortByDesc(fn (array $t): bool => $t['course_id'] !== null || $t['brought_by'] !== []);
+
+        return new JsonResponse(['data' => $topics->map(fn (array $t): array => ['id' => $t['id'], 'unit' => $t['unit'], 'title' => $t['title'], 'levels' => $t['levels']])->values()->all()]);
     }
 
     public function deleteSection(string $section): JsonResponse
@@ -74,7 +114,15 @@ final readonly class ContentController
     public function moveItem(Request $request, string $item): JsonResponse
     {
         $course = $this->courseOf('course_items', $item);
-        DB::transaction(fn () => $this->draft->moveItem($item, self::direction($request)));
+        if ($request->has('section_id')) {
+            $request->validate([
+                'section_id' => ['required', 'uuid', Rule::exists('course_sections', 'id')->where('course_id', $course)],
+                'position' => ['required', 'integer', 'between:0,1000'],
+            ]);
+            DB::transaction(fn () => $this->draft->placeItem($item, $request->string('section_id')->value(), $request->integer('position')));
+        } else {
+            DB::transaction(fn () => $this->draft->moveItem($item, self::direction($request)));
+        }
 
         return $this->respond($course);
     }

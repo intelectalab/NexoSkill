@@ -23,7 +23,7 @@ import {
   type Topic,
 } from './api';
 import { ImportQuestions } from './ImportQuestions';
-import { KindGallery } from './KindGallery';
+import { KindCards } from './KindCards';
 import { kinds } from './kinds';
 import { QuestionEditor } from './QuestionEditor';
 import { type Picked, QuestionPicker } from './QuestionPicker';
@@ -303,7 +303,7 @@ function Questions({
 
       {asking?.kind === 'gallery' && (
         <Dialog title={texts.gallery.title} onClose={() => setAsking(null)} wide>
-          <KindGallery onPick={(kind) => onOpen({ id: null, kind })} />
+          <KindCards heading="h3" onCreate={(kind) => onOpen({ id: null, kind })} />
           <Button look="plain" className="mt-5" onClick={() => setAsking(null)}>
             {texts.cancel}
           </Button>

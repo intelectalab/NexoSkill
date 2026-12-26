@@ -37,7 +37,7 @@ import { timeFunction } from './wave';
 import { wordSearch } from './wordSearch';
 import { essay, numeric, shortText } from './written';
 
-/** Los grupos, con sus 58 tipos. */
+/** Los grupos, con sus 58 tipos. Las básicas van primero. */
 export const groups: { name: string; kinds: Record<string, AnyKind> }[] = [
   {
     name: 'Para cualquier curso',
@@ -58,7 +58,52 @@ export const groups: { name: string; kinds: Record<string, AnyKind> }[] = [
     kinds: { reading, audio_single: audioSingle, dictation, audio_dialog: audioDialog, speak },
   },
   {
-    name: 'Juegos',
+    name: 'Matemática',
+    kinds: {
+      symbolic,
+      stepwise,
+      balance,
+      paint_parts: paintParts,
+      curve_drag: curveDrag,
+      quantity,
+      multi_stage: multiStage,
+      match_chart: matchChart,
+      worked_solution: workedSolution,
+      multi_part: circuit,
+      fold_box: foldBox,
+      tangent,
+    },
+  },
+  {
+    name: 'Ingeniería',
+    kinds: {
+      integral,
+      letter_formula: letterFormula,
+      split_quantity: splitQuantity,
+      param_single: typicalOptions,
+      param_tf: caseTrueFalse,
+      matrix,
+      value_set: valueSet,
+      interval,
+      diagram_draw: beamDiagram,
+      surface_3d: surface,
+      time_function: timeFunction,
+      satisfies: equationFunction,
+    },
+  },
+  {
+    name: 'Salud y trabajo',
+    kinds: {
+      hotspot: touchImage,
+      trace_mark: traceMark,
+      heart_sound: heartSound,
+      trace_measure: traceMeasure,
+      branched_clinical: clinicalCase,
+      slider_lab: safeLadder,
+    },
+  },
+  {
+    name: 'Juegos que enseñan',
     kinds: {
       drag_classify: classify,
       mark_words: markWords,
@@ -78,49 +123,8 @@ export const groups: { name: string; kinds: Record<string, AnyKind> }[] = [
       compare_slider: compareImages,
       timeline,
       build_chart: buildChart,
-      hotspot: touchImage,
-      branched_clinical: clinicalCase,
-      slider_lab: safeLadder,
       board,
     },
-  },
-  {
-    name: 'Matemática y ciencias',
-    kinds: {
-      symbolic,
-      stepwise,
-      balance,
-      paint_parts: paintParts,
-      curve_drag: curveDrag,
-      quantity,
-      multi_stage: multiStage,
-      match_chart: matchChart,
-      worked_solution: workedSolution,
-      multi_part: circuit,
-      fold_box: foldBox,
-      tangent,
-    },
-  },
-  {
-    name: 'Cálculo e ingeniería',
-    kinds: {
-      integral,
-      letter_formula: letterFormula,
-      split_quantity: splitQuantity,
-      param_single: typicalOptions,
-      param_tf: caseTrueFalse,
-      matrix,
-      value_set: valueSet,
-      interval,
-      diagram_draw: beamDiagram,
-      surface_3d: surface,
-      time_function: timeFunction,
-      satisfies: equationFunction,
-    },
-  },
-  {
-    name: 'Salud',
-    kinds: { trace_mark: traceMark, heart_sound: heartSound, trace_measure: traceMeasure },
   },
 ];
 

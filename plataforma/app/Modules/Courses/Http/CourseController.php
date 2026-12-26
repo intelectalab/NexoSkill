@@ -75,7 +75,20 @@ final readonly class CourseController
             ...$this->draft->show($course),
             'teachers' => collect($people->describe($teachers))->map(fn (array $p, string $id): array => ['id' => $id, ...$p])->values()->all(),
             'can_choose_teachers' => $this->access->person()->isAdministrator(),
+            'frequent' => $this->frequent(),
         ]]);
+    }
+
+    /** @return list<string> lo que más usa quien pregunta, en los cursos que dicta; el administrador, en todos */
+    private function frequent(): array
+    {
+        $person = $this->access->person();
+
+        /** @var list<string> */
+        return DB::table('course_items as i')
+            ->when(! $person->isAdministrator(), fn (Builder $q) => $q->whereExists(fn (Builder $t) => $t->from('course_teachers')
+                ->whereColumn('course_teachers.course_id', 'i.course_id')->where('course_teachers.user_id', $person->id())))
+            ->groupBy('i.type')->orderByRaw('count(*) desc, i.type')->limit(8)->pluck('i.type')->all();
     }
 
     public function update(Request $request, string $course): JsonResponse

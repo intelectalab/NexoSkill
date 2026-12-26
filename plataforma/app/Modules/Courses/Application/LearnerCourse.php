@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Certificates\Application\Contracts\IssuedCertificates;
 use App\Modules\Courses\Application\Contracts\CourseItems;
 use App\Modules\Courses\Application\Contracts\CourseProgress;
 use App\Modules\Courses\Application\Contracts\SeatHolds;
@@ -11,9 +12,11 @@ use App\Modules\Courses\Domain\Completion;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Courses\Domain\Stars;
 use App\Modules\Files\Application\Contracts\FileCatalog;
+use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use App\Modules\Questions\Application\Contracts\QuizResults;
 use App\Modules\Questions\Application\Contracts\Scenes;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
@@ -28,7 +31,7 @@ use stdClass;
  */
 final readonly class LearnerCourse implements CourseItems
 {
-    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes) {}
+    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates) {}
 
     /** @return array<int, array<string, mixed>> */
     public function list(string $studentId): array
@@ -118,7 +121,7 @@ final readonly class LearnerCourse implements CourseItems
         foreach ($snapshot['sections'] as $i => $section) {
             foreach ($section['items'] as $n => $item) {
                 $type = ItemType::from($item['type']);
-                $snapshot['sections'][$i]['items'][$n]['for_sale'] = $left === 0 || ($type->isActivity() && $type !== ItemType::Video);
+                $snapshot['sections'][$i]['items'][$n]['for_sale'] = $left === 0 || ($type->isActivity() && $type !== ItemType::Video) || $type === ItemType::Practice;
             }
             $left -= $left > 0 && self::hasContent($section) ? 1 : 0;
         }
@@ -206,6 +209,7 @@ final readonly class LearnerCourse implements CourseItems
 
         return [
             ...self::world($snapshot, $stars),
+            ...$this->front($courseId, $snapshot),
             'id' => $courseId,
             'title' => $snapshot['course']['title'],
             'summary' => $snapshot['course']['summary'],
@@ -216,19 +220,63 @@ final readonly class LearnerCourse implements CourseItems
             'sections' => array_values(array_filter(array_map(fn (array $section): array => [
                 'id' => $section['id'],
                 'title' => $section['title'],
-                'items' => array_values(array_map(function (array $item) use ($snapshot, $done, $titles, $stars, $hold): array {
+                'items' => array_values(array_map(function (array $item) use ($studentId, $courseId, $snapshot, $done, $titles, $stars, $hold): array {
                     $lock = self::lock($snapshot, $item, $done, $titles, $hold);
 
                     return [
                         'id' => $item['id'], 'type' => $item['type'], 'title' => $item['title'], 'required' => $item['required'],
-                        'completion' => $item['completion'], 'done' => isset($done[$item['id']]), 'lock' => $lock,
+                        'completion' => $item['completion'], 'done' => isset($done[$item['id']]) || ($item['type'] === ItemType::Certificate->value && $this->certificates->has($studentId, $courseId)), 'lock' => $lock,
                         'stars' => $stars[$item['id']] ?? null,
+                        'new' => self::isNew($item) && ! isset($done[$item['id']]),
                         // El texto a la vista va dentro de la sección; lo demás se abre aparte
                         'text' => $lock === null && $item['type'] === ItemType::Text->value ? $item['content']['text'] : null,
                     ];
                 }, array_filter($section['items'], fn (array $item): bool => ! $item['hidden']))),
             ], $snapshot['sections']), fn (array $section): bool => $section['items'] !== [])),
         ];
+    }
+
+    /**
+     * Lo de la cabecera: su portada y quién lo dicta.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @return array{cover: mixed, teachers: list<string>}
+     */
+    private function front(string $courseId, array $snapshot): array
+    {
+        $people = $this->context->elevate(fn (): array => $this->people->describe(array_values(DB::table('course_teachers')->where('course_id', $courseId)->pluck('user_id')->all())));
+
+        return [
+            'cover' => $this->scenes->linked(['cover' => $snapshot['course']['cover'] ?? []])['cover'] ?: null,
+            'teachers' => array_values(array_map(fn (array $p): string => trim("{$p['first_name']} {$p['last_name']}"), $people)),
+        ];
+    }
+
+    /**
+     * Los primeros tres días, o hasta que lo termine.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    private static function isNew(array $item): bool
+    {
+        return is_string($item['since'] ?? null) && Carbon::parse($item['since'])->gt(Carbon::now()->subDays(3));
+    }
+
+    /** Terminó una práctica: se completa donde un curso suyo la pide y ya está abierta. */
+    public function practiced(string $studentId, string $topicId, int $level): void
+    {
+        $rows = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
+            ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->get(['c.id', 'e.id as enrollment_id', 'e.status', 'e.free_sections', 'v.snapshot']);
+        foreach ($rows as $row) {
+            $snapshot = $this->seen($row);
+            foreach (array_merge([], ...array_column($snapshot['sections'], 'items')) as $item) {
+                $asked = $item['type'] === ItemType::Practice->value && ! $item['hidden'] ? $item['content']['practice'] : null;
+                if ($asked !== null && $asked['topic_id'] === $topicId && $asked['level'] === $level
+                    && self::lock($snapshot, $item, $this->completed($row->enrollment_id), self::titles($snapshot), $this->holds->of($studentId)[$row->id] ?? null) === null) {
+                    $this->progress->complete($studentId, $row->id, $item['id']);
+                }
+            }
+        }
     }
 
     /**

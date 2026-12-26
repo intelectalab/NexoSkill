@@ -1,0 +1,63 @@
+import { texts as questions } from '../questions/texts';
+import type { Level } from '../questions/api';
+import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
+import { useLoad } from '../ui/useLoad';
+import { courses } from './api';
+import { texts } from './texts';
+
+const t = texts.practice;
+
+export interface PracticeChoice {
+  topic: string;
+  level: Level | null;
+}
+
+/** De qué tema y en qué nivel. Solo salen los que hoy tienen preguntas. */
+export function PracticeFields({
+  courseId,
+  value,
+  onChange,
+  errors,
+}: {
+  courseId: string;
+  value: PracticeChoice;
+  onChange: (next: PracticeChoice) => void;
+  errors: Record<string, string>;
+}) {
+  const [topics, error] = useLoad((signal) => courses.practiceTopics(courseId, signal), courseId);
+  if (topics === null)
+    return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
+  if (topics.length === 0) return <Notice>{t.none}</Notice>;
+  const levels = topics.find((x) => x.id === value.topic)?.levels ?? [];
+  return (
+    <div className="grid gap-4">
+      <Select
+        label={t.topic}
+        options={{
+          '': t.choose,
+          ...Object.fromEntries(topics.map((x) => [x.id, `${x.title} · ${x.unit}`])),
+        }}
+        value={value.topic}
+        onChange={(e) => {
+          const next = topics.find((x) => x.id === e.target.value);
+          onChange({ topic: e.target.value, level: next?.levels[0] ?? null });
+        }}
+        error={errors.topic_id}
+      />
+      <Select
+        label={t.level}
+        options={{
+          ...(value.level === null && { '': t.chooseLevel }),
+          ...Object.fromEntries(levels.map((n) => [n, questions.levels[n]])),
+        }}
+        value={value.level ?? ''}
+        onChange={(e) =>
+          onChange({ ...value, level: levels.find((n) => String(n) === e.target.value) ?? null })
+        }
+        error={errors.level}
+      />
+      <p className="text-muted">{t.hint}</p>
+    </div>
+  );
+}

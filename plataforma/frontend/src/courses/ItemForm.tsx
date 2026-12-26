@@ -26,6 +26,7 @@ import {
   type Page,
   type Rule,
 } from './api';
+import { PracticeFields } from './PracticeFields';
 import { SlidesField, startSlides } from './SlidesField';
 import { size, texts } from './texts';
 
@@ -129,7 +130,9 @@ export function ItemForm({
   onSaved: (draft: Draft) => void;
   onClose: () => void;
 }) {
-  const [title, setTitle] = useState(item?.title ?? '');
+  const [title, setTitle] = useState(
+    item?.title ?? (type === 'CERTIFICATE' ? texts.types.CERTIFICATE[0] : ''),
+  );
   const [text, setText] = useState(item?.text ?? '');
   const [url, setUrl] = useState(item?.url ?? '');
   const [file, setFile] = useState<FileInfo | null>(item?.file ?? null);
@@ -152,12 +155,21 @@ export function ItemForm({
     // No a todos les es posible asistir a una clase: contarla para el avance es decisión del docente
     item?.rule ?? { ...defaultRule, required: type !== 'LIVE' },
   );
-  const counts = type !== 'LABEL';
+  const [practice, setPractice] = useState({
+    topic: item?.practice?.topic_id ?? '',
+    level: item?.practice?.level ?? null,
+  });
+  const counts = type !== 'LABEL' && type !== 'CERTIFICATE';
   // Se da por terminado al entregar, no al abrirlo
-  const solved = type === 'ACTIVITY' || type === 'QUIZ' || type === 'TASK' || isShared(type);
+  const solved =
+    type === 'ACTIVITY' ||
+    type === 'QUIZ' ||
+    type === 'TASK' ||
+    type === 'PRACTICE' ||
+    isShared(type);
   const others = course.sections
     .flatMap((s) => s.items)
-    .filter((i) => i.id !== item?.id && i.type !== 'LABEL');
+    .filter((i) => i.id !== item?.id && i.type !== 'LABEL' && i.type !== 'CERTIFICATE');
 
   const form = useSubmit(async () => {
     const input: ItemInput = { section_id: item?.section_id ?? sectionId, type, title, rule };
@@ -168,6 +180,10 @@ export function ItemForm({
       input.graded = { ...quiz, minutes: quiz.minutes === '' ? null : quiz.minutes };
     if (type === 'TASK') input.graded = task;
     if (isShared(type) && shared) input.shared = toSend(type, shared);
+    if (type === 'PRACTICE') {
+      input.topic_id = practice.topic;
+      if (practice.level) input.level = practice.level;
+    }
     if (type === 'FOLDER') input.file_ids = folder.map((f) => f.id);
     if (type === 'BOOK') input.pages = pages;
     if (type === 'SLIDES')
@@ -320,6 +336,16 @@ export function ItemForm({
             error={form.fields.question_ids}
           />
         )}
+
+        {type === 'PRACTICE' && (
+          <PracticeFields
+            courseId={course.id}
+            value={practice}
+            onChange={setPractice}
+            errors={form.fields}
+          />
+        )}
+        {type === 'CERTIFICATE' && <p className="text-muted">{texts.certificate}</p>}
 
         {type === 'QUIZ' && (
           <QuizFields courseId={course.id} value={quiz} onChange={setQuiz} errors={form.fields} />

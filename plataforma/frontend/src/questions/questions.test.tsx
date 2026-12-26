@@ -75,11 +75,11 @@ it('la página de tipos muestra los grupos y las cantidades aprobadas', () => {
   expect(groups.map((group) => [group.name, Object.keys(group.kinds).length])).toEqual([
     ['Para cualquier curso', 9],
     ['Lectura e idiomas', 5],
-    ['Juegos', 7],
-    ['Explorar y decidir', 10],
-    ['Matemática y ciencias', 12],
-    ['Cálculo e ingeniería', 12],
-    ['Salud', 3],
+    ['Matemática', 12],
+    ['Ingeniería', 12],
+    ['Salud y trabajo', 6],
+    ['Juegos que enseñan', 7],
+    ['Explorar y decidir', 7],
   ]);
 });
 
@@ -1340,7 +1340,7 @@ it('el docente crea una pregunta desde el ejemplo y ve los errores en su campo',
   render(<BankView courseId="c" />);
   expect(await screen.findByText(/Todavía no hay preguntas/)).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Crear pregunta' }));
-  await user.click(screen.getByRole('button', { name: /Opción múltiple/ }));
+  await user.click(screen.getByRole('button', { name: 'Crear: Opción múltiple' }));
   await user.click(screen.getByRole('button', { name: 'Llenar con un ejemplo' }));
   await user.click(screen.getByRole('button', { name: 'Publicar' }));
   expect(await screen.findByText('Escribe esta opción.')).toBeInTheDocument();

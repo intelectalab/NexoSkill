@@ -7,6 +7,7 @@ namespace App\Modules\Practice\Application;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Practice\Domain\Answer;
 use App\Modules\Practice\Domain\Events\LevelMastered;
+use App\Modules\Practice\Domain\Events\PracticeFinished;
 use App\Modules\Practice\Domain\LevelState;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Shared\Tenancy\TenantContext;
@@ -69,6 +70,14 @@ final readonly class Practice
                 $this->learn($studentId, $done['topic_id'], $done['level'], $answer);
                 $this->errors->record($studentId, $done['question_id'], $questionItemId, $answer);
                 $this->countToday($studentId, $answer);
+            }
+
+            if ($done['finished'] && $done['counts']) {
+                $practice = $this->bank->open($studentId, $practiceId);
+                // Un repaso de errores no tiene tema
+                if ($practice['topic_id'] !== null && $practice['level'] !== null) {
+                    event(new PracticeFinished($studentId, $practice['topic_id'], $practice['level']));
+                }
             }
 
             return ['result' => $done['result'], 'finished' => $done['finished'], 'counted' => $answer?->value, 'state' => $this->state($studentId, $done['topic_id'], $done['level'])];

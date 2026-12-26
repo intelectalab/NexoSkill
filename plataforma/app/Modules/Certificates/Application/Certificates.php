@@ -40,7 +40,7 @@ final readonly class Certificates
             $pending[] = ['course_id' => $course, 'title' => $title, 'missing' => $this->issuer->missing($course, $me)[$me]['list'] ?? []];
         }
 
-        return ['issued' => array_values($issued->map(fn (stdClass $c): array => [...self::present($c), 'reason' => $c->revoke_reason])->all()), 'pending' => $pending];
+        return ['issued' => array_values($issued->map(fn (stdClass $c): array => [...self::present($c), 'course_id' => $c->course_id, 'reason' => $c->revoke_reason])->all()), 'pending' => $pending];
     }
 
     /** @return array<string, mixed> */

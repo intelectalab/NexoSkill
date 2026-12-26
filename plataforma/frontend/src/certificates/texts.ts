@@ -83,6 +83,7 @@ export const texts = {
     title: 'Mis certificados',
     empty: 'Todavía no tienes certificados. Aparecen aquí cuando terminas un curso que los da.',
     pending: 'En camino',
+    notGiven: 'Este curso no entrega certificado.',
     see: 'Ver certificado',
     given: (iso: string) => `Lo recibiste el ${day(iso)}`,
     reason: (r: string) => `Motivo: ${r}`,
