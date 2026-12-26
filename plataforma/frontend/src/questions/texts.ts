@@ -513,6 +513,8 @@ export const texts = {
   activity: {
     question: (n: number, total: number) => `Pregunta ${String(n)} de ${String(total)}`,
     go: 'Preguntas',
+    exit: 'Salir',
+    start: (n: number) => `Empezar: ${n === 1 ? '1 ejercicio' : `${String(n)} ejercicios`}`,
     next: 'Siguiente',
     finish: 'Ver resultado',
     done: 'Terminaste',

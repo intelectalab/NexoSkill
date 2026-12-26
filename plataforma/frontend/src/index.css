@@ -603,6 +603,35 @@
   margin-inline: -0.15em;
 }
 
+/* Los pasos de un ejemplo: cada número en su círculo */
+@utility numbered {
+  & ol {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+    counter-reset: paso;
+  }
+  & ol > li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    counter-increment: paso;
+  }
+  & ol > li::before {
+    content: counter(paso);
+    flex: none;
+    width: 1.6rem;
+    line-height: 1.6rem;
+    border-radius: 999px;
+    text-align: center;
+    font-size: 0.85rem;
+    font-weight: 700;
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+  }
+}
+
 /* El texto mientras se escribe: igual a como lo dibuja RichText */
 .text-editor {
   padding: 0.75rem 1rem;

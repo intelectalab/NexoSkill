@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LearningMap, PracticeSession, State, Topic } from './api';
 import { ErrorReview, Errors } from './Errors';
 import { MyPath } from './MyPath';
+import { ideaOf } from './ideaOf';
 import { inCourse } from './place';
 import { Practice } from './Practice';
 import { PracticePages } from './PracticePages';
@@ -201,6 +202,7 @@ it('da la pista al primer fallo, y al terminar dice cómo quedó el nivel', asyn
     'POST /sessions': data(session({ id: 'otra' })),
   };
   render(<Session id="p" />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Empezar: 1 ejercicio' }));
   await userEvent.type(await screen.findByRole('textbox'), 'Cusco{Enter}');
   expect(await screen.findByText('Está en la costa.')).toBeInTheDocument();
   expect(screen.queryByText('Se fundó en 1535.')).not.toBeInTheDocument();
@@ -229,6 +231,7 @@ it('si domina el nivel, ofrece subir al siguiente que tiene preguntas', async ()
     'POST /sessions': data(session({ id: 'otra' })),
   };
   render(<Session id="p" />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Empezar: 1 ejercicio' }));
   await userEvent.type(await screen.findByRole('textbox'), 'Lima{Enter}');
   expect(await screen.findByText('Nivel dominado')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Ver resultado' }));
@@ -301,4 +304,63 @@ it('el cuaderno de errores de un curso trae y repasa solo los suyos', async () =
   render(<PracticePages place={inCourse('c')} />);
   await userEvent.click(await screen.findByRole('button', { name: 'Repasar 1 pregunta' }));
   expect(location.pathname).toBe('/cursos/c/practicar/sesion/p');
+});
+
+const CONCEPT =
+  'Deriva término a término.\n\n## Ejemplo\n\n1. 2x + 7\n2. 2\n\n## Recuerda\n\nUn número solo desaparece.';
+
+it('separa el ejemplo de la idea, y sin ejemplo no inventa uno', () => {
+  expect(ideaOf(CONCEPT)).toEqual({
+    idea: 'Deriva término a término.\n\n## Recuerda\n\nUn número solo desaparece.',
+    example: '1. 2x + 7\n2. 2',
+  });
+  expect(ideaOf('Solo la idea').example).toBe('');
+});
+
+it('primero la idea; durante el ejercicio se vuelve a mirar sin perder lo escrito', async () => {
+  const topic = { id: 'a', title: 'Derivadas', unit: 'Cálculo', concept: CONCEPT };
+  routes = { 'GET /sessions/p': data(session({ topic })) };
+  render(<Session id="p" />);
+  expect(await screen.findByText('Ejemplo')).toBeInTheDocument();
+  expect(screen.getByText('Derivadas · Nivel 2')).toBeInTheDocument();
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Empezar: 1 ejercicio' }));
+  await userEvent.type(screen.getByRole('textbox'), 'Li');
+  await userEvent.click(screen.getByText('Ver la idea y un ejemplo'));
+  expect(screen.getByText('Ejemplo')).toBeVisible();
+  expect(screen.getByRole('textbox')).toHaveValue('Li');
+  expect(screen.getByRole('link', { name: 'Salir' })).toHaveAttribute('href', '/mi-ruta');
+});
+
+it('sin explicación, o al repasar errores, empieza directo en el primer ejercicio', async () => {
+  routes = { 'GET /sessions/p': data(session({ topic: null, level: null })) };
+  render(<Session id="p" />);
+  expect(await screen.findByRole('textbox')).toBeInTheDocument();
+  expect(screen.queryByText('Ver la idea')).not.toBeInTheDocument();
+});
+
+it('se completa solo con teclado', async () => {
+  routes = {
+    'GET /sessions/p': data(session()),
+    'POST /sessions/p/questions/q': data({
+      result: closed('CORRECT'),
+      finished: true,
+      counted: 'CLEAN',
+      state: 'STARTED',
+    }),
+  };
+  render(<Session id="p" />);
+  screen
+    .getByRole('button', {
+      name: await screen.findByText('Empezar: 1 ejercicio').then((b) => b.textContent),
+    })
+    .focus();
+  await userEvent.keyboard('{Enter}');
+  while (document.activeElement?.tagName !== 'INPUT') await userEvent.tab();
+  await userEvent.keyboard('Lima{Enter}');
+  expect(await screen.findByText('Se fundó en 1535.')).toBeInTheDocument();
+  await userEvent.tab();
+  expect(screen.getByRole('button', { name: 'Ver resultado' })).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  expect(screen.getByText('1 de 1 correctas')).toBeInTheDocument();
 });

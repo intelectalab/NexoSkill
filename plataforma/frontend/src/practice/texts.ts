@@ -68,7 +68,9 @@ export const texts = {
     toPath: 'Volver a mi ruta',
     topics: 'Ver los temas',
     drill: 'Errores por repasar',
-    concept: 'Repasar el tema antes de empezar',
+    idea: 'Ver la idea',
+    ideaAndExample: 'Ver la idea y un ejemplo',
+    example: 'Ejemplo',
     counted: {
       WRONG: 'La guardamos en tus errores por repasar.',
       HELPED: 'Con la pista también se aprende. Para dominar el nivel, acierta a la primera.',

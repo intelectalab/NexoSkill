@@ -136,6 +136,10 @@ export function Home({
   }, [item.path, path, inside, moved, oldMocks]);
   const [, , courseId, itemId, ...rest] = path.split('/');
 
+  // Una práctica es una cosa a la vez: sin menú ni encabezado
+  const bare =
+    me.role === 'STUDENT' && /^\/(mi-ruta|cursos\/[^/]+\/practicar)\/sesion\/[^/]+$/.test(path);
+
   const page = (() => {
     if (moved !== null) return null;
     if (oldMocks) return <OldMocks attempt={itemId} />;
@@ -251,35 +255,39 @@ export function Home({
               {me.visit?.until && (
                 <VisitBand until={me.visit.until} name={institution.name} onLeave={onLeave} />
               )}
-              <Shell
-                institution={{ ...institution, template }}
-                me={me}
-                current={item.path}
-                onAccount={() => setDialog('account')}
-              >
-                <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
-                  {notice}
-                </p>
-                {page}
-                {dialog === 'account' && (
-                  <Account
-                    me={me}
-                    onChangePassword={() => setDialog('password')}
-                    onSignOut={signOut}
-                    onClose={() => setDialog(null)}
-                  />
-                )}
-                {dialog === 'password' && (
-                  <ChangePassword
-                    me={me}
-                    onSaved={() => {
-                      setDialog(null);
-                      setNotice(texts.change.done);
-                    }}
-                    onClose={() => setDialog(null)}
-                  />
-                )}
-              </Shell>
+              {bare ? (
+                page
+              ) : (
+                <Shell
+                  institution={{ ...institution, template }}
+                  me={me}
+                  current={item.path}
+                  onAccount={() => setDialog('account')}
+                >
+                  <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
+                    {notice}
+                  </p>
+                  {page}
+                  {dialog === 'account' && (
+                    <Account
+                      me={me}
+                      onChangePassword={() => setDialog('password')}
+                      onSignOut={signOut}
+                      onClose={() => setDialog(null)}
+                    />
+                  )}
+                  {dialog === 'password' && (
+                    <ChangePassword
+                      me={me}
+                      onSaved={() => {
+                        setDialog(null);
+                        setNotice(texts.change.done);
+                      }}
+                      onClose={() => setDialog(null)}
+                    />
+                  )}
+                </Shell>
+              )}
             </TemplateContext>
           </Permissions>
         </PersonId>

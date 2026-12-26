@@ -7,6 +7,7 @@ import { say } from '../kids/say';
 import { texts as kidsTexts } from '../kids/texts';
 import { ChildContext } from '../theme/child';
 import { Button } from '../ui/Button';
+import { Dock, DockContext } from '../ui/Dock';
 import { Notice } from '../ui/Notice';
 import { Tick } from '../ui/Pen';
 import { plain } from '../ui/plain';
@@ -163,7 +164,7 @@ export function Player({
         discarded={discarded}
       />
 
-      <div ref={panel} tabIndex={-1} className="grid gap-4 outline-none empty:hidden">
+      <div ref={panel} tabIndex={-1} className="grid scroll-mb-28 gap-4 outline-none empty:hidden">
         {result?.state === 'RETRY' && <Retry result={result} />}
         {result !== null && result.state !== 'RETRY' && (
           <Closed view={view} prompt={prompt} result={result} reviewed={review !== null} />
@@ -173,21 +174,23 @@ export function Player({
       {error && <Notice>{error}</Notice>}
 
       {closed ? (
-        children
+        children && <Dock>{children}</Dock>
       ) : view.Play || still ? null : (
-        <Button
-          type="submit"
-          className="justify-self-start"
-          disabled={busy || value === null || !view.ready(prompt, value)}
-        >
-          {busy
-            ? t.checking
-            : view.byTeacher
-              ? t.send
-              : result?.state === 'RETRY'
-                ? t.again
-                : t.check}
-        </Button>
+        <Dock>
+          <Button
+            type="submit"
+            className="justify-self-start"
+            disabled={busy || value === null || !view.ready(prompt, value)}
+          >
+            {busy
+              ? t.checking
+              : view.byTeacher
+                ? t.send
+                : result?.state === 'RETRY'
+                  ? t.again
+                  : t.check}
+          </Button>
+        </Dock>
       )}
     </form>
   );
@@ -212,7 +215,9 @@ function Feedback({ items }: { items: string[] }) {
 /** No era, y puede volver a probar. */
 export function Retry({ result }: { result: Extract<Result, { state: 'RETRY' }> }) {
   return (
-    <div className="bg-warn-soft grid gap-2 rounded-2xl p-5">
+    <div
+      className={`bg-warn-soft grid gap-2 p-5 ${useContext(DockContext) ? '-mx-5 sm:-mx-8 sm:px-8' : 'rounded-2xl'}`}
+    >
       <p className="text-warn font-bold">
         {useContext(ChildContext)
           ? kidsTexts.answers.RETRY

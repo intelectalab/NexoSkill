@@ -5,9 +5,10 @@ import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { PenScore } from '../ui/Pen';
-import { RichText } from '../ui/RichText';
 import { useLoad } from '../ui/useLoad';
 import { practice, type PracticeOutcome, type PracticeSession } from './api';
+import { Idea } from './Idea';
+import { ideaOf } from './ideaOf';
 import { Back, usePlace } from './place';
 import { texts } from './texts';
 import { useStart } from './topics';
@@ -17,16 +18,13 @@ const t = texts.session;
 export function Session({ id }: { id: string }) {
   const { base, course } = usePlace();
   const [session, error, setSession] = useLoad((signal) => practice.open(id, signal), id);
-  return (
-    <section className="grid gap-6">
+  return session === null ? (
+    <main className="mx-auto grid max-w-3xl gap-6 p-4">
       <Back to={base}>{course === null ? t.toPath : t.back}</Back>
-      {error && <Notice>{error}</Notice>}
-      {session === null ? (
-        !error && <p role="status">{texts.loading}</p>
-      ) : (
-        <Run session={session} onChange={setSession} />
-      )}
-    </section>
+      {error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>}
+    </main>
+  ) : (
+    <Run session={session} onChange={setSession} />
   );
 }
 
@@ -40,24 +38,38 @@ function Run({
   const { topic, level } = session;
   // Solo de las que respondió ahora: al recargar, el resumen dice cómo quedó el nivel
   const [outcomes, setOutcomes] = useState<Record<string, PracticeOutcome>>({});
+  const { base } = usePlace();
+  const title = topic?.title ?? (level === null ? t.drill : texts.practice.title);
+  const concept = topic?.concept.trim() ?? '';
 
   return (
     <>
-      <header className="grid gap-1">
-        <h1 className="text-3xl font-bold break-words sm:text-4xl">
-          {topic?.title ?? (level === null ? t.drill : texts.practice.title)}
-        </h1>
-        {level !== null && <p className="text-muted text-lg">{texts.level(level)}</p>}
-      </header>
-      {topic?.concept && (
-        <details className="border-line border-y">
-          <summary className="min-h-12 cursor-pointer px-2 py-3 font-semibold">{t.concept}</summary>
-          <div className="px-2 pb-5">
-            <RichText text={topic.concept} />
-          </div>
-        </details>
-      )}
+      <h1 className="sr-only">{title}</h1>
       <QuestionRun
+        whole={{
+          exit: base,
+          place: level === null ? title : `${title} · ${texts.level(level)}`,
+          ...(topic &&
+            concept !== '' && {
+              before: (
+                <>
+                  <p className="text-muted">{topic.unit}</p>
+                  <h2 className="text-3xl font-bold break-words">{title}</h2>
+                  <Idea concept={concept} />
+                </>
+              ),
+              aside: (
+                <details className="border-line rounded-xl border">
+                  <summary className="text-brand-ink min-h-11 cursor-pointer px-4 py-2.5 font-semibold">
+                    {ideaOf(concept).example === '' ? t.idea : t.ideaAndExample}
+                  </summary>
+                  <div className="px-4 pb-4">
+                    <Idea concept={concept} />
+                  </div>
+                </details>
+              ),
+            }),
+        }}
         questions={session.questions}
         finished={session.finished}
         stage={(question) => ({
