@@ -39,7 +39,9 @@ function firstTab(): Tab {
 
 const unreadable = (file: File) =>
   !ACCEPT.split(',').some((end) => file.name.toLowerCase().endsWith(end))
-    ? t.upload.kind
+    ? file.name.toLowerCase().endsWith('.doc')
+      ? t.upload.oldWord
+      : t.upload.kind
     : file.size > MAX_BYTES
       ? t.upload.size
       : null;
@@ -64,6 +66,8 @@ export function TakeQuestions({
   const [fixed, setFixed] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [saved, setSaved] = useState(0);
+  /** Cuántos archivos se terminaron de leer, para avisar a quien siguió en otra pestaña. */
+  const [finished, setFinished] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const nextId = useRef(1);
   const alive = useRef<AbortController | null>(null);
@@ -80,6 +84,7 @@ export function TakeQuestions({
     if (busy !== null) return;
     setProblem(files.length > MAX_FILES ? t.upload.tooMany : null);
     setSaved(0);
+    setFinished(0);
     setTab('review');
     const added = files.slice(0, MAX_FILES).map((file): Source => {
       const reason = unreadable(file);
@@ -105,6 +110,7 @@ export function TakeQuestions({
       }
     }
     setBusy(null);
+    setFinished(good.length);
   };
 
   const save = async () => {
@@ -161,7 +167,10 @@ export function TakeQuestions({
             type="button"
             role="tab"
             aria-selected={tab === key}
-            onClick={() => setTab(key)}
+            onClick={() => {
+              if (key === 'review' && busy === null) setFinished(0);
+              setTab(key);
+            }}
             className={tabLook(tab === key)}
           >
             {t.tabs[key]}
@@ -169,6 +178,25 @@ export function TakeQuestions({
         ))}
       </div>
       {problem && <Notice>{problem}</Notice>}
+      {tab !== 'review' && (busy !== null || finished > 0) && (
+        <div
+          role="status"
+          className="bg-soft flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3"
+        >
+          <p className="font-semibold">{busy ?? t.review.finished(finished)}</p>
+          {busy === null && (
+            <Button
+              look="plain"
+              onClick={() => {
+                setFinished(0);
+                setTab('review');
+              }}
+            >
+              {t.review.goSee}
+            </Button>
+          )}
+        </div>
+      )}
       {tab === 'guide' && (
         <Guide bank={bank.id} onWrite={() => setTab('write')} onUpload={() => setTab('upload')} />
       )}

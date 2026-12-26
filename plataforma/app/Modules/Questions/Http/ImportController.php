@@ -10,6 +10,7 @@ use App\Modules\Questions\Application\Import\ImportQuestions;
 use App\Modules\Questions\Application\Import\QuestionSheet;
 use App\Modules\Questions\Application\Import\QuestionText;
 use App\Modules\Questions\Application\Import\Wanted;
+use App\Modules\Questions\Application\Import\WordTemplate;
 use App\Modules\Questions\Application\QuestionImages;
 use App\Shared\Files\UnreadableFile;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-/** Preguntas que vienen en un archivo de Moodle, de texto, Excel o CSV, o pegadas. */
+/** Preguntas que vienen en un archivo de Moodle, de Word, de texto, Excel o CSV, o pegadas. */
 final readonly class ImportController
 {
     /** Sin «save» solo dice qué pasaría: el docente lo ve antes de aceptar. */
@@ -28,7 +29,7 @@ final readonly class ImportController
     {
         $banks->authorize($bank);
         $request->validate([
-            'file' => ['required_without:text', 'file', 'max:20480', 'extensions:xml,txt,xlsx,csv'],
+            'file' => ['required_without:text', 'file', 'max:20480', 'extensions:xml,txt,docx,xlsx,csv'],
             'text' => ['nullable', 'string', 'max:300000'],
             'level' => [Rule::requiredIf($request->boolean('save')), 'nullable', 'integer', 'between:1,5'],
             'unit' => ['nullable', 'string', 'max:150'],
@@ -41,7 +42,7 @@ final readonly class ImportController
             'openings' => ['array', 'list', 'max:'.ImportQuestions::MAX], 'openings.*' => ['integer'],
             'save' => ['boolean'],
         ], [
-            'file.*' => 'Sube un archivo de Moodle (.xml), de texto (.txt), Excel (.xlsx) o CSV, de hasta 20 MB.',
+            'file.*' => 'Sube un archivo de Moodle (.xml), Word (.docx), de texto (.txt), Excel (.xlsx) o CSV, de hasta 20 MB.',
             'text.*' => 'Es demasiado texto junto. Tráelo en varias partes.',
             'level.*' => 'Elige un nivel del 1 al 5.',
             'unit.*' => 'La materia o unidad admite hasta 150 letras.',
@@ -88,11 +89,12 @@ final readonly class ImportController
         return new JsonResponse(['data' => $export($bank, $request->string('format')->value())]);
     }
 
-    public function template(): BinaryFileResponse
+    public function template(Request $request): BinaryFileResponse
     {
         $path = (string) tempnam(sys_get_temp_dir(), 'plantilla');
-        QuestionSheet::template($path);
+        $isWord = $request->query('format') === 'docx';
+        $isWord ? WordTemplate::write($path) : QuestionSheet::template($path);
 
-        return response()->download($path, 'plantilla-preguntas.xlsx')->deleteFileAfterSend();
+        return response()->download($path, 'plantilla-preguntas.'.($isWord ? 'docx' : 'xlsx'))->deleteFileAfterSend();
     }
 }

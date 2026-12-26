@@ -1473,6 +1473,12 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
   expect(seen.queryByRole('button', { name: 'Comprobar' })).toBeNull();
   await user.click(seen.getByRole('button', { name: 'Cerrar' }));
 
+  // Quien siguió en otra pestaña se entera de que ya terminó
+  await user.click(screen.getByRole('tab', { name: 'Subir archivos' }));
+  expect(screen.getByRole('status')).toHaveTextContent('Terminamos de leer 3 archivos.');
+  await user.click(screen.getByRole('button', { name: 'Ver cómo llegaron' }));
+  expect(screen.queryByText('Terminamos de leer 3 archivos.')).toBeNull();
+
   // Falta decir el nivel y de quién son las imágenes
   const save = screen.getByRole('button', { name: 'Guardar las 3 listas' });
   expect(save).toBeDisabled();

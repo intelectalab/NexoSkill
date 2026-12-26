@@ -398,7 +398,7 @@ it('no guarda una lista de alumnos con notas', function (): void {
 it('lee los exámenes reales como dice su resultado esperado', function (): void {
     $folder = (string) getenv('NEXO_CASOS');
     $expected = fn (string $name): array => json_decode((string) file_get_contents("$folder/$name"), true, flags: JSON_THROW_ON_ERROR);
-    foreach (['Modelo_examen_lote0001.txt' => 'resultado_esperado.json', 'Banco_moodle.xml' => 'Banco_moodle_esperado.json'] as $file => $result) {
+    foreach (['Modelo_examen_lote0001.txt' => 'resultado_esperado.json', 'Modelo_examen_lote.docx' => 'resultado_esperado.json', 'Banco_moodle.xml' => 'Banco_moodle_esperado.json'] as $file => $result) {
         $found = ImportQuestions::open("$folder/$file", pathinfo($file, PATHINFO_EXTENSION));
         foreach ($expected($result)['preguntas'] as $i => $want) {
             $data = $found[$i]->data;

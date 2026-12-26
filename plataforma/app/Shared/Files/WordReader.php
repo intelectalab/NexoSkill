@@ -91,7 +91,7 @@ final class WordReader
     }
 
     /** Un .docx es un ZIP: se mira cuánto ocupa abierto, contando, antes de leerlo. */
-    private static function part(ZipArchive $zip, string $name): ?DOMXPath
+    public static function part(ZipArchive $zip, string $name): ?DOMXPath
     {
         $stream = $zip->getStream($name);
         if ($stream === false) {

@@ -164,7 +164,7 @@ it('rechaza un archivo peligroso, roto o vacío, y no guarda nada', function (st
     'sin preguntas' => ['<quiz></quiz>', 'a.xml', 'no tiene preguntas'],
     'sin columnas' => ["Nombre;Nota\nAna;15", 'a.csv', 'Faltan estas columnas'],
     'no es un Excel' => ['hola', 'a.xlsx', 'No se pudo leer'],
-    'otro formato' => ['%PDF-1.4', 'a.pdf', 'Moodle (.xml), de texto (.txt), Excel'],
+    'otro formato' => ['%PDF-1.4', 'a.pdf', 'Moodle (.xml), Word (.docx), de texto (.txt), Excel'],
     'demasiadas' => ["Tipo;Tema;Enunciado\n".str_repeat("Ordenar;T;E\n", 501), 'a.csv', 'más de 500'],
 ]);
 

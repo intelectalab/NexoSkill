@@ -48,6 +48,7 @@ final readonly class ImportQuestions
         return match ($extension) {
             'xml' => MoodleXml::read($path),
             'txt' => QuestionText::read((string) file_get_contents($path)),
+            'docx' => QuestionWord::read($path),
             default => QuestionSheet::read($path, $extension),
         };
     }

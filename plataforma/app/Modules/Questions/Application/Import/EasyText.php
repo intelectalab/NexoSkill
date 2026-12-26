@@ -121,8 +121,9 @@ final class EasyText
         // El asterisco vale con o sin espacio; dos seguidos son una negrita
         if (preg_match('/^(?:([-–•·○▪])(?:\s+|(?=\p{L}))|(\*)(?!\*)\s*)(.*)$/u', $line, $m) === 1) {
             $this->start($number, $line);
-            $end = preg_match('/^(.*?)\s*(?<!\*)\*$/u', $m[3], $star) === 1;
-            $this->now['options'][] = ['text' => $end ? $star[1] : $m[3], 'correct' => $m[2] === '*' || $end];
+            [$text, $marked] = $this->unmarked($m[3]);
+            $end = preg_match('/^(.*?)\s*(?<!\*)\*$/u', $text, $star) === 1;
+            $this->now['options'][] = ['text' => $end ? $star[1] : $text, 'correct' => $marked || $m[2] === '*' || $end];
 
             return;
         }
@@ -136,7 +137,9 @@ final class EasyText
                 }
                 $this->start($number, $line);
                 $this->now['letters'] = true;
-                $this->now['options'][] = ['text' => $clean, 'correct' => false];
+                [$clean, $marked] = $this->unmarked($clean);
+                $end = preg_match('/^(.+?)\s*(?<!\*)\*$/u', $clean, $star) === 1;
+                $this->now['options'][] = ['text' => $end ? $star[1] : $clean, 'correct' => $marked || $end];
 
                 return;
             }
@@ -178,6 +181,23 @@ final class EasyText
         $this->now['stem'][] = $line;
     }
 
+    /**
+     * Lo que un Word dice sin escribirlo: cuál va en negrita, resaltada o de color, y si algo no cuadra.
+     *
+     * @return array{string, bool} el texto, y si es la correcta
+     */
+    private function unmarked(string $text): array
+    {
+        assert($this->now !== null);
+        if (str_contains($text, QuestionWord::DOUBTFUL)) {
+            $this->now['error'] = 'Unas opciones están marcadas de una forma y otras de otra: negrita, color, resaltado o asterisco. Deja marcada solo la correcta.';
+        } elseif (str_contains($text, QuestionWord::MISPLACED)) {
+            $this->now['error'] = 'En tu Word las letras de estas opciones no empiezan en A. Corrige su numeración y sube el archivo otra vez.';
+        }
+
+        return [trim((string) preg_replace('/[\x{E010}-\x{E013}]/u', '', $text)), str_contains($text, QuestionWord::MARKED)];
+    }
+
     private function start(int $number, string $line): void
     {
         $this->now ??= ['line' => $number, 'raw' => [], 'stem' => [], 'options' => [], 'pairs' => [], 'answer' => null, 'value' => null, 'why' => '', 'letters' => false, 'loose' => false, 'notes' => [], 'error' => '', 'at' => null];
@@ -189,7 +209,9 @@ final class EasyText
     {
         assert($this->now !== null);
         $at = preg_match('/^[A-Za-z]$/', $letter) === 1 ? ord(strtoupper($letter)) - 65 : -1;
-        if (($this->now['options'][$at]['text'] ?? '') === '') {
+        if ($this->now['error'] !== '') {
+            // Lo que no cuadra en el Word se dice antes: con las letras corridas, la respuesta sería otra
+        } elseif (($this->now['options'][$at]['text'] ?? '') === '') {
             $this->now['error'] = "«{$letter}» no es la letra de una opción con texto. Revisa cuál es la correcta.";
             $this->now['at'] = $number;
         } elseif (array_any($this->now['options'], fn (array $o, int $i): bool => $o['correct'] && $i !== $at)) {

@@ -42,6 +42,12 @@ final readonly class Found
         public ?int $line = null,
     ) {}
 
+    /** @param array<string, mixed> $changes por el nombre de cada dato */
+    public function with(array $changes): self
+    {
+        return new self(...[...get_object_vars($this), ...$changes]);
+    }
+
     /** El enunciado en un renglón. Si hay que cortarlo, sin dejar una fórmula por la mitad. */
     public static function nameOf(string $stem): string
     {

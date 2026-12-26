@@ -18,7 +18,7 @@ export interface Settings {
 
 export const MAX_FILES = 50;
 export const MAX_BYTES = 20 * 1024 * 1024;
-export const ACCEPT = '.xml,.txt,.xlsx,.csv';
+export const ACCEPT = '.docx,.xml,.txt,.xlsx,.csv';
 
 /** Cada pregunta se nombra con su archivo y su número. */
 export const keyOf = (source: Source, number: number) => `${String(source.id)}:${String(number)}`;

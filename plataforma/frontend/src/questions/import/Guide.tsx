@@ -29,7 +29,7 @@ export function Guide({
   const [from, setFrom] = useState<Source | null>(null);
   const ways = [
     { ...t.moodle, go: () => setFrom('moodle') },
-    { ...t.paper, go: onWrite },
+    { ...t.paper, go: onUpload, write: onWrite },
     { ...t.many, go: onUpload },
   ];
   return (
@@ -49,9 +49,14 @@ export function Guide({
               <p>
                 <WithFormulas text={way.text} />
               </p>
-              <Button className="self-end" onClick={way.go}>
-                {way.action}
-              </Button>
+              <div className="flex flex-wrap gap-3 self-end">
+                <Button onClick={way.go}>{way.action}</Button>
+                {'write' in way && (
+                  <Button look="plain" onClick={way.write}>
+                    {t.paper.write}
+                  </Button>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -74,6 +79,16 @@ export function Guide({
         <p className="text-muted">
           <WithFormulas text={t.word} />
         </p>
+        <p className="text-muted">
+          <WithFormulas text={t.letters} />
+        </p>
+        <a
+          href={hrefOf('/api/v1/questions/import/template?format=docx')}
+          download
+          className="border-line hover:bg-soft rounded-button flex min-h-12 items-center justify-self-start border-2 px-6 font-semibold no-underline"
+        >
+          {t.wordTemplate}
+        </a>
       </section>
 
       <section className={card}>
