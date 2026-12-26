@@ -34,7 +34,8 @@ http://127.0.0.1:8081 {
 # Lo que puede cargar una página
 (pagina) {
 	# Los sitios de fuera son los reproductores de video que admite una lección
-	header Content-Security-Policy "default-src 'none'; script-src 'self' https://www.youtube.com https://player.vimeo.com https://assets.mediadelivery.net; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: https:; connect-src 'self' https://vimeo.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://iframe.mediadelivery.net; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+	# style-src-attr: el editor visual de fórmulas pone medidas en sus elementos; no permite hojas de estilo ni código
+	header Content-Security-Policy "default-src 'none'; script-src 'self' https://www.youtube.com https://player.vimeo.com https://assets.mediadelivery.net; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: https:; connect-src 'self' https://vimeo.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://iframe.mediadelivery.net; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 }
 
 # Recibe a los visitantes y pide sus certificados

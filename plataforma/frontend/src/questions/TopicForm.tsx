@@ -5,7 +5,7 @@ import { Check } from '../ui/Check';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
-import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import { useSubmit } from '../ui/useSubmit';
 import { type Bank, questions, type Topic } from './api';
 import { texts } from './texts';
@@ -63,13 +63,14 @@ export function TopicForm({
           onChange={(e) => setTitle(e.target.value)}
           error={form.fields.title}
         />
-        <TextArea
+        <TextEditor
+          size="question"
           label={t.concept}
           hint={t.conceptHint}
           rows={4}
           maxLength={10000}
           value={concept}
-          onChange={(e) => setConcept(e.target.value)}
+          onChange={setConcept}
           error={form.fields.concept}
         />
         {others.length > 0 && (

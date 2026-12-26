@@ -143,3 +143,40 @@ it('avisa al docente antes de publicar algo que no se puede corregir', function 
     'explicación que divide entre cero' => ['quantity', ['explanation' => 'Es {1/(a-3)}'], 'explanation'],
     'código donde va una fórmula' => ['symbolic', ['content' => ['expected' => '__import__("os")']], 'content.expected'],
 ]);
+
+it('lo escrito en el editor visual se corrige igual que lo escrito como texto', function (string $kind, array $response, array $over = []): void {
+    ($this->up)();
+    $this->school->call('POST', '/questions/preview', [...question($this->topic, $kind, $over), 'seed' => 7, 'response' => $response])->assertOk()->assertJsonPath('data.result.state', 'CORRECT');
+})->with([
+    'fórmula' => ['symbolic', ['text' => '\(x\left(x+3\right)\)']],
+    'paso a paso' => ['stepwise', ['lines' => ['\(3x=15\)', '\(x=\frac{15}{3}\)', 'x = 5']]],
+    'con letras' => ['letter_formula', ['text' => '\(\frac{PL}{4}\)']],
+    'función que cumple' => ['satisfies', ['text' => '\(y\left(x\right)=2e^{3x}\)']],
+    'integral' => ['integral', ['text' => '\(5x^3+C\)'], ['content' => ['variables' => [], 'rules' => '', 'integrand' => '15*x^2', 'letter' => 'x', 'expected' => '5*x^3', 'positive' => false, 'wrong' => []]]],
+    'f(t)' => ['time_function', ['text' => '\(v\left(t\right)=12-12e^{-\frac{t}{2}}\)'], ['content' => ['variables' => [], 'rules' => '', 'ask' => 'formula', 'name' => 'v', 'unit' => 'V', 'start' => '0', 'end' => '12', 'tau' => '2']]],
+]);
+
+it('una fórmula que solo se puede mostrar no gasta el intento', function (string $kind, array $response): void {
+    [$course, $item] = activity($this->school, [($this->create)($kind)->assertCreated()->json('data.id')], $this->ana);
+    ($this->as)('ana@ejemplo.test');
+    $path = "/learn/courses/$course/items/$item";
+    $shown = $this->school->call('GET', $path)->json('data.content.activity.questions.0');
+    ($this->answer)($path, $shown['id'], $response)->assertUnprocessable()->assertJsonPath('errors.response.0', 'No entendemos esa fórmula. No gastaste el intento.');
+    expect(School::db()->table('submission_answers')->where('user_id', $this->ana)->count())->toBe(0);
+})->with([
+    'integral' => ['symbolic', ['text' => '\(\int x\,dx\)']],
+    'a medias' => ['symbolic', ['text' => '\(\frac{}{4}\)']],
+    'un renglón' => ['stepwise', ['lines' => ['3x = 15', '\(\sum x\)']]],
+]);
+
+it('convierte una fórmula del editor visual para quien prefiere escribir como texto', function (): void {
+    ($this->as)('ana@ejemplo.test');
+    $this->school->call('POST', '/formulas/line', ['latex' => '\frac{PL}{4}'])->assertOk()->assertJsonPath('data.line', '((P*L)/(4))');
+    $this->school->call('POST', '/formulas/line', ['latex' => '\int x'])->assertJsonValidationErrors('latex');
+    $this->school->call('DELETE', '/session');
+    $this->school->call('POST', '/formulas/line', ['latex' => 'x'])->assertUnauthorized();
+});
+
+it('una pregunta no guarda en sus fórmulas nada que se pueda ejecutar o abrir', function (string $latex): void {
+    ($this->create)('symbolic', ['stem' => "Mira \\($latex\\)"])->assertJsonValidationErrors('stem');
+})->with(['\href{javascript:alert(1)}{x}', '\input{/etc/passwd}', '\htmlData{a=b}{x}']);

@@ -303,6 +303,7 @@ export const letterFormula = define<
   ),
   Answer: ({ prompt, value, onChange, disabled }) => (
     <FormulaField
+      visual
       label={texts.formulas.answer}
       hint={disabled ? undefined : texts.formulas.use(prompt.letters)}
       value={value?.text ?? ''}
@@ -405,6 +406,7 @@ export const integral = define<
     <div className="grid gap-4">
       <ToIntegrate {...prompt} />
       <FormulaField
+        visual
         label={texts.formulas.answer}
         hint={disabled ? undefined : texts.formulas.use(prompt.letters)}
         value={value?.text ?? ''}

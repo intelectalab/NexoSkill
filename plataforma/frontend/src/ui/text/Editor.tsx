@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { asApiError } from '../../http';
 import { fromNode, toNode } from './doc';
 import { ImageDialog } from './ImageDialog';
-import { EditThis, fullNodes, shortNodes } from './nodes';
+import { EditThis, fullNodes, questionNodes, shortNodes } from './nodes';
 import { clean, inlineImage } from './paste';
 import { type Embed, type ImageBlock, readBlocks } from './read';
 import { FormulaDialog, LinkDialog, VideoDialog } from './SmallDialogs';
@@ -20,7 +20,10 @@ export interface EditorProps {
   value: string;
   onChange: (text: string) => void;
   /** Corto: para conversar. Completo: para enseñar. */
-  size: 'short' | 'full';
+  size: 'short' | 'full' | 'question';
+  /** Solo en una pregunta. */
+  variables?: string[];
+  onFigure?: ((put: (mark: string) => void) => void) | undefined;
   labelledBy: string;
   describedBy: string | undefined;
   invalid: boolean;
@@ -34,7 +37,7 @@ export interface EditorProps {
 type Open =
   | { what: 'image'; editing: ImageBlock | null; at: number | null; dropped: File | null }
   | { what: 'video'; url: string; at: number | null }
-  | { what: 'formula'; text: string; at: number | null }
+  | { what: 'formula'; text: string; latex: boolean; at: number | null }
   | { what: 'link'; href: string | null; text: string };
 
 /** Cómo estaba escrito cada bloque. Los que nadie toca siguen siendo el mismo nodo, y se guardan letra por letra. */
@@ -90,7 +93,7 @@ export default function Editor(props: EditorProps) {
   });
 
   const editor = useEditor({
-    extensions: size === 'full' ? fullNodes : shortNodes,
+    extensions: { full: fullNodes, short: shortNodes, question: questionNodes }[size],
     content: contentOf(value).doc,
     injectCSS: false,
     autofocus: props.autoFocus ? 'end' : false,
@@ -172,6 +175,8 @@ export default function Editor(props: EditorProps) {
   };
 
   const bring = async (files: File[]) => {
+    // Las figuras de una pregunta van aparte, con su autor
+    if (size === 'question') return setProblem(t.onlyText);
     const [first] = files;
     if (files.length === 1 && first?.type.startsWith('image/'))
       return setOpen({ what: 'image', editing: null, at: null, dropped: first });
@@ -210,7 +215,7 @@ export default function Editor(props: EditorProps) {
     let lost = 0;
     for (const img of doc.body.querySelectorAll('img')) {
       const file = inlineImage(img.getAttribute('src') ?? '');
-      const stored = file && (await send(file, 'image'));
+      const stored = file && size !== 'question' && (await send(file, 'image'));
       if (!stored) {
         lost++;
         img.remove();
@@ -246,13 +251,21 @@ export default function Editor(props: EditorProps) {
     setOpen(null);
     editor.commands.focus();
   };
+  const foot =
+    busy ??
+    (size !== 'question'
+      ? t.foot
+      : props.variables?.length
+        ? t.footQuestion(props.variables[0] ?? '')
+        : null);
   const count = value.length;
   const near = maxLength !== undefined && count > maxLength * 0.8;
 
   return (
     <EditThis
       value={(what, at) => {
-        if ('formula' in what) setOpen({ what: 'formula', text: what.formula, at });
+        if ('formula' in what)
+          setOpen({ what: 'formula', text: what.formula, latex: what.latex, at });
         else if (what.type === 'image')
           setOpen({ what: 'image', editing: what, at, dropped: null });
         else if (what.type === 'video') setOpen({ what: 'video', url: what.url, at });
@@ -263,7 +276,12 @@ export default function Editor(props: EditorProps) {
       >
         <Toolbar
           editor={editor}
-          full={size === 'full'}
+          size={size}
+          variables={props.variables ?? []}
+          onFigure={
+            props.onFigure &&
+            (() => props.onFigure?.((mark) => editor.chain().focus().insertContent(mark).run()))
+          }
           disabled={props.disabled || busy !== null}
           onOpen={setOpen}
           onLink={link}
@@ -277,8 +295,8 @@ export default function Editor(props: EditorProps) {
           <Placeholder editor={editor} text={props.placeholder} />
           <EditorContent editor={editor} />
         </div>
-        <div className="border-line text-muted flex flex-wrap justify-between gap-x-4 border-t px-4 py-2 text-[15px]">
-          <span role="status">{busy ?? t.foot}</span>
+        <div className="border-line text-muted flex flex-wrap justify-between gap-x-4 border-t px-4 py-2 text-[15px] empty:hidden">
+          {foot && <span role="status">{foot}</span>}
           {near && (
             <span className={count > maxLength ? 'text-bad font-semibold' : ''}>
               {count > maxLength ? t.tooLong(count - maxLength) : t.letters(count, maxLength)}
@@ -315,18 +333,24 @@ export default function Editor(props: EditorProps) {
           ) : open.what === 'formula' ? (
             <FormulaDialog
               text={open.text}
+              latex={open.latex}
+              variables={props.variables ?? []}
               onClose={close}
-              onDone={(text) => {
+              onDone={(text, latex) => {
                 setOpen(null);
                 const { at } = open;
                 if (at === null)
-                  editor.chain().focus().insertContent({ type: 'formula', attrs: { text } }).run();
+                  editor
+                    .chain()
+                    .focus()
+                    .insertContent({ type: 'formula', attrs: { text, latex } })
+                    .run();
                 else
                   editor
                     .chain()
                     .focus()
                     .setNodeSelection(at)
-                    .updateAttributes('formula', { text })
+                    .updateAttributes('formula', { text, latex })
                     .run();
               }}
             />
@@ -449,14 +473,18 @@ function FileKey({
 
 function Toolbar({
   editor,
-  full,
+  size,
+  variables,
+  onFigure,
   disabled,
   onOpen,
   onLink,
   onFile,
 }: {
   editor: TipTap;
-  full: boolean;
+  size: EditorProps['size'];
+  variables: string[];
+  onFigure: (() => void) | undefined;
   disabled: boolean;
   onOpen: (open: Open) => void;
   onLink: () => void;
@@ -487,6 +515,7 @@ function Toolbar({
     }),
   });
   const run = () => editor.chain().focus();
+  const [full, question] = [size === 'full', size === 'question'];
   const line = <span aria-hidden="true" className="bg-line mx-1 my-2 w-px self-stretch" />;
   const boxed = now.callout || now.columns || now.table;
 
@@ -591,36 +620,67 @@ function Toolbar({
           {t.numbers[0]}
         </Key>
         {line}
-        <Key on={now.link} disabled={disabled} onClick={onLink}>
-          {t.link}
-        </Key>
+        {!question && (
+          <>
+            <Key on={now.link} disabled={disabled} onClick={onLink}>
+              {t.link}
+            </Key>
+            <Key
+              disabled={disabled}
+              onClick={() => onOpen({ what: 'image', editing: null, at: null, dropped: null })}
+            >
+              {t.image}
+            </Key>
+            <FileKey
+              label={t.file}
+              accept=".pdf,.docx,.xlsx,.pptx,.txt"
+              disabled={disabled}
+              onFile={(f) => onFile(f, 'file')}
+            />
+            <Key disabled={disabled} onClick={() => onOpen({ what: 'video', url: '', at: null })}>
+              {t.video}
+            </Key>
+          </>
+        )}
+        {onFigure && (
+          <Key disabled={disabled} onClick={onFigure}>
+            {t.image}
+          </Key>
+        )}
         <Key
+          label={t.formula}
           disabled={disabled}
-          onClick={() => onOpen({ what: 'image', editing: null, at: null, dropped: null })}
+          onClick={() => onOpen({ what: 'formula', text: '', latex: true, at: null })}
         >
-          {t.image}
+          <span aria-hidden="true">√x {t.formula}</span>
         </Key>
-        <FileKey
-          label={t.file}
-          accept=".pdf,.docx,.xlsx,.pptx,.txt"
-          disabled={disabled}
-          onFile={(f) => onFile(f, 'file')}
-        />
-        <Key disabled={disabled} onClick={() => onOpen({ what: 'video', url: '', at: null })}>
-          {t.video}
-        </Key>
-        <Key disabled={disabled} onClick={() => onOpen({ what: 'formula', text: '', at: null })}>
-          {t.formula}
-        </Key>
+        {variables.length > 0 && (
+          <select
+            aria-label={t.variable}
+            value=""
+            disabled={disabled}
+            onChange={(e) => run().insertContent(`{${e.target.value}}`).run()}
+            className="bg-surface border-line min-h-11 rounded-lg border px-2 font-semibold"
+          >
+            <option value="">{t.variable}</option>
+            {variables.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
+        {(full || question) && (
+          <Key
+            disabled={disabled || boxed}
+            onClick={() => run().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()}
+          >
+            {t.table}
+          </Key>
+        )}
         {full && (
           <>
             {line}
-            <Key
-              disabled={disabled || boxed}
-              onClick={() => run().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()}
-            >
-              {t.table}
-            </Key>
             <FileKey
               label={t.audio}
               accept="audio/*"

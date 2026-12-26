@@ -234,6 +234,7 @@ export const timeFunction = define<
       <div className="grid gap-5">
         {prompt.ask !== 'graph' && (
           <FormulaField
+            visual
             label={t.formula(prompt.name)}
             hint={disabled ? undefined : t.formulaHint}
             value={value?.text ?? ''}

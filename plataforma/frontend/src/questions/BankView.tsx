@@ -54,6 +54,8 @@ export function BankView({
   );
   const [taking, setTaking] = useState(false);
   const [version, setVersion] = useState(0);
+  /** Volvió de una pregunta nueva a elegir otro tipo. */
+  const [choosing, setChoosing] = useState(false);
   // Aquí y no en la lista: al volver de una pregunta se sigue donde estaba
   const [filter, setFilter] = useState<Filter>({});
 
@@ -67,6 +69,11 @@ export function BankView({
         id={editing.id}
         kind={editing.kind}
         onBank={setBank}
+        onOther={() => {
+          setEditing(null);
+          setChoosing(true);
+          onStarted?.();
+        }}
         onDone={() => {
           setEditing(null);
           setVersion(version + 1);
@@ -125,7 +132,11 @@ export function BankView({
           courseId={courseId}
           filter={filter}
           onFilter={setFilter}
-          onOpen={setEditing}
+          choosing={choosing}
+          onOpen={(next) => {
+            setChoosing(false);
+            setEditing(next);
+          }}
           onTake={() => {
             setTaking(true);
             window.scrollTo(0, 0);
@@ -147,6 +158,7 @@ function Questions({
   courseId,
   filter,
   onFilter,
+  choosing,
   onOpen,
   onTake,
 }: {
@@ -154,12 +166,14 @@ function Questions({
   courseId: string | null;
   filter: Filter;
   onFilter: (filter: Filter) => void;
+  /** Empieza eligiendo el tipo de una nueva. */
+  choosing: boolean;
   onOpen: (editing: Editing) => void;
   onTake: () => void;
 }) {
   const [page, setPage] = useState<QuestionPage | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [asking, setAsking] = useState<Asking | null>(null);
+  const [asking, setAsking] = useState<Asking | null>(choosing ? { kind: 'gallery' } : null);
   const [attempt, setAttempt] = useState(0);
   const reload = () => setAttempt((n) => n + 1);
   const change = (next: Filter) => onFilter({ ...filter, page: 1, ...next });

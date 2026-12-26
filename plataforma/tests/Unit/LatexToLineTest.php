@@ -40,3 +40,24 @@ it('da null si no se puede calcular o está a medias', function (string $latex):
     expect(LatexToLine::convert($latex))->toBeNull();
 })->with(['', '\frac{1', '\int_0^1 x\,dx', '\sum_{n=1}^{5} n', '\begin{pmatrix}1&2\end{pmatrix}', 'R_{AB}', '\sin^{-1} x', '\log_2 x', '\href{javascript:alert(1)}{x}',
     '\input{/etc/passwd}', 'x=2', 'x+', '\sqrt[3{x}', str_repeat('(', 200).'x'.str_repeat(')', 200), str_repeat('x+', 2000).'x']);
+
+it('un nombre con número se conserva junto, y suelto sigue siendo un producto', function (): void {
+    expect(LatexToLine::convert('R1+R_2'))->toBe('R1+R2')
+        ->and(Formula::parse((string) LatexToLine::convert('x2'), ['x'])->value(['x' => 5.0]))->toBe(10.0);
+});
+
+it('lee un renglón: igualdades, «más o menos» y varias respuestas', function (string $latex, ?string $line): void {
+    expect(LatexToLine::sentence($latex))->toBe($line);
+})->with([
+    ['3x=15', '3*x = 15'],
+    ['x=\pm 3', 'x = ±3'],
+    ['x=\frac{-b\pm\sqrt{5}}{2}', 'x = ((-b±sqrt(5))/(2))'],
+    ['x=2\text{ o }x=-3', 'x = 2 o x = -3'],
+    ['x=2\lor x=3', 'x = 2 o x = 3'],
+    ['x=1;x=2', 'x = 1 o x = 2'],
+    ['v\left(t\right)=5-5e^{-2t}', 'v(t) = 5-5*e^(-2*t)'],
+    ['x^2+1', 'x^(2)+1'],
+    ['x=', null],
+    ['\int x\,dx', null],
+    ['', null],
+]);

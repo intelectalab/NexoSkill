@@ -1,21 +1,24 @@
-import { mergeAttributes, Node } from '@tiptap/core';
+import { Extension, mergeAttributes, Node } from '@tiptap/core';
 import { Blockquote } from '@tiptap/extension-blockquote';
 import { ListItem } from '@tiptap/extension-list';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import { Plugin } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { type NodeViewProps, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import { StarterKit } from '@tiptap/starter-kit';
 import { createContext, useContext } from 'react';
 
 import { Formula } from '../Formula';
+import { toLatex } from '../formula/toLatex';
 import { EmbedView, Latex } from '../RichText';
 import { type Embed, readBlocks } from './read';
 import { texts as t } from './texts';
 import { writeBlock } from './write';
 
 /** Abrir su ventana para cambiar lo que ya está puesto. */
-export const EditThis = createContext<(what: Embed | { formula: string }, at: number) => void>(
-  () => undefined,
-);
+export const EditThis = createContext<
+  (what: Embed | { formula: string; latex: boolean }, at: number) => void
+>(() => undefined);
 
 const small = 'bg-surface border-line hover:bg-soft min-h-11 rounded-lg border px-3 font-semibold';
 
@@ -49,21 +52,17 @@ function FormulaBox({ node, getPos, selected }: NodeViewProps) {
   const edit = useContext(EditThis);
   const { text, latex } = node.attrs as { text: string; latex: boolean };
   const look = `bg-soft inline rounded px-1.5 ${selected ? 'outline-brand-ink outline-2' : ''}`;
-  if (latex)
-    return (
-      <NodeViewWrapper as="span" contentEditable={false} className={look}>
-        <Latex text={text} />
-      </NodeViewWrapper>
-    );
+  // Una antigua con variables, como «{a}x», solo se puede dibujar así
+  const drawn = latex ? text : text.includes('{') ? toLatex(text) : null;
   return (
     <NodeViewWrapper as="span" contentEditable={false}>
       <button
         type="button"
         aria-label={`${t.formula}: ${text}`}
         className={look}
-        onClick={() => edit({ formula: text }, getPos() ?? 0)}
+        onClick={() => edit({ formula: text, latex }, getPos() ?? 0)}
       >
-        <Formula text={text} />
+        {drawn === null ? <Formula text={text} /> : <Latex text={drawn} />}
       </button>
     </NodeViewWrapper>
   );
@@ -180,3 +179,27 @@ export const fullNodes = [
   box('columns', 'column{2,3}', 'block', 'text-columns'),
   box('column', INSIDE, '', 'text-column'),
 ];
+
+/** Resalta «{P}» y «[[figura 1]]», que siguen siendo texto: se escriben, se copian y se borran como cualquiera. */
+const Marks = Extension.create({
+  name: 'questionMarks',
+  addProseMirrorPlugins: () => [
+    new Plugin({
+      props: {
+        decorations: ({ doc }) => {
+          const found: Decoration[] = [];
+          doc.descendants((node, at) => {
+            for (const m of (node.text ?? '').matchAll(/\{(?![_*])[^{}\n]+\}|\[\[figura \d\]\]/g))
+              found.push(
+                Decoration.inline(at + m.index, at + m.index + m[0].length, {
+                  class: 'bg-soft text-brand-ink rounded px-1 font-semibold',
+                }),
+              );
+          });
+          return DecorationSet.create(doc, found);
+        },
+      },
+    }),
+  ],
+});
+export const questionNodes = [...fullNodes, Marks];

@@ -4,6 +4,8 @@ import { readSource } from '../../participation/players';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { Field } from '../Field';
+import { toLatex } from '../formula/toLatex';
+import { VisualFormula } from '../formula/VisualFormula';
 import { FormulaField } from '../FormulaField';
 import { Select } from '../Select';
 import { TextCourse } from './place';
@@ -142,20 +144,38 @@ export function VideoDialog({
   );
 }
 
-export function FormulaDialog({
-  text: saved,
-  onDone,
-  onClose,
-}: {
+interface FormulaProps {
   text: string;
-  onDone: (text: string) => void;
+  latex: boolean;
+  variables: string[];
+  onDone: (text: string, latex: boolean) => void;
   onClose: () => void;
-}) {
+}
+
+/** El editor visual. Una antigua que no se puede dibujar, o si el editor no llega, se escribe como texto. */
+export function FormulaDialog(props: FormulaProps) {
+  const start = props.latex || props.text === '' ? props.text : toLatex(props.text);
+  if (start === null) return <WrittenFormula {...props} />;
+  return (
+    <VisualFormula
+      latex={start}
+      variables={props.variables}
+      onClose={props.onClose}
+      onDone={(latex) => {
+        props.onDone(latex, true);
+        return null;
+      }}
+      otherwise={<WrittenFormula {...props} />}
+    />
+  );
+}
+
+function WrittenFormula({ text: saved, latex, onDone, onClose }: FormulaProps) {
   const t = texts.formulas;
   const [text, setText] = useState(saved);
   const save = () => {
     const clean = text.replaceAll('`', '').trim();
-    if (clean) onDone(clean);
+    if (clean) onDone(clean, latex && saved !== '');
     else onClose();
   };
   return (

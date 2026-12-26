@@ -416,6 +416,7 @@ export const equationFunction = define<
         )}
       </div>
       <FormulaField
+        visual
         label={`${prompt.function}(${prompt.letters.join(', ')})`}
         hint={disabled ? undefined : q.use(prompt.letters, prompt.constants)}
         value={value?.text ?? ''}

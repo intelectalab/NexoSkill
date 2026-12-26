@@ -24,6 +24,7 @@ use App\Modules\Questions\Application\RunPractice;
 use App\Modules\Questions\Console\ListMixedOptions;
 use App\Modules\Questions\Http\AudioController;
 use App\Modules\Questions\Http\BankController;
+use App\Modules\Questions\Http\FormulaController;
 use App\Modules\Questions\Http\ImageController;
 use App\Modules\Questions\Http\ImportController;
 use App\Modules\Questions\Http\QuestionController;
@@ -86,6 +87,7 @@ final class QuestionsServiceProvider extends ServiceProvider
         });
 
         Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT,TEACHER'])->get('recordings/{file}', [AudioController::class, 'recording'])->whereUuid('file');
+        Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT,TEACHER,COORDINATOR'])->post('formulas/line', FormulaController::class);
 
         Route::prefix('api/v1')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
             Route::get('bank', [BankController::class, 'general']);

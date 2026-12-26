@@ -69,7 +69,11 @@ final class StepByStep implements Calculated, Explains
     public function read(array $prompt, array $response): ?array
     {
         $lines = $response['lines'] ?? [];
-        if (! is_array($lines) || ! array_is_list($lines) || count($lines) > self::MAX_LINES || array_any($lines, fn (mixed $l): bool => ! is_string($l) || mb_strlen($l) > 200)) {
+        if (! is_array($lines) || ! array_is_list($lines) || count($lines) > self::MAX_LINES) {
+            throw InvalidResponse::foreign();
+        }
+        $lines = array_map(self::asLine(...), $lines);
+        if (array_any($lines, fn (mixed $l): bool => ! is_string($l) || mb_strlen($l) > 200)) {
             throw InvalidResponse::foreign();
         }
         $lines = array_values(array_filter(array_map(trim(...), $lines), fn (string $l): bool => $l !== ''));

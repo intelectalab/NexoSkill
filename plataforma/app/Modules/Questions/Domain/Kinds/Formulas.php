@@ -7,6 +7,7 @@ namespace App\Modules\Questions\Domain\Kinds;
 use App\Modules\Questions\Domain\Formula;
 use App\Modules\Questions\Domain\FormulaError;
 use App\Modules\Questions\Domain\InvalidResponse;
+use App\Modules\Questions\Domain\LatexToLine;
 
 /** Las fórmulas que escriben el docente y el alumno. Va junto a Common. */
 trait Formulas
@@ -61,7 +62,7 @@ trait Formulas
     /** @param array<string, mixed> $response */
     private static function readFormula(array $response, string $key = 'text'): ?string
     {
-        $text = $response[$key] ?? null;
+        $text = self::asLine($response[$key] ?? null);
         if ($text === null || $text === '') {
             return null;
         }
@@ -70,5 +71,15 @@ trait Formulas
         }
 
         return trim($text) === '' ? null : trim($text);
+    }
+
+    /** Lo escrito en el editor visual llega como LaTeX, entre \( y \). Desde aquí es la escritura en línea de siempre. */
+    private static function asLine(mixed $text): mixed
+    {
+        if (! is_string($text) || preg_match('/^\\\\\((.*)\\\\\)$/su', $text, $m) !== 1) {
+            return $text;
+        }
+
+        return LatexToLine::sentence($m[1]) ?? throw new InvalidResponse('No entendemos esa fórmula. No gastaste el intento.');
     }
 }

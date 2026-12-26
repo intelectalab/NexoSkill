@@ -11,3 +11,8 @@ window.scrollTo = () => undefined;
 
 // El editor de textos tiene sus propias pruebas. En las demás pantallas es un campo donde se escribe.
 vi.mock('./ui/text/Editor', () => import('./ui/text/EditorStandIn'));
+
+// Lo mismo el editor visual de fórmulas: si no llega, queda el campo de texto. Tiene su propia prueba.
+vi.mock('./ui/formula/MathBox', () => {
+  throw new Error('Sin editor visual en las pruebas');
+});

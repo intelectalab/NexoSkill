@@ -1,0 +1,17 @@
+export const texts = {
+  title: 'Editor de fórmulas',
+  label: 'Fórmula',
+  groups: 'Signos',
+  variables: 'Tus variables',
+  tip: 'También puedes escribir directo: / hace una fracción, ^ una potencia, _ un subíndice y sqrt una raíz.',
+  saved: 'Se guarda como texto, para poder calcularla.',
+  empty: 'Escribe una fórmula.',
+  gap: 'Quedó una casilla vacía.',
+  insert: 'Insertar',
+  change: 'Guardar cambios',
+  cancel: 'Cancelar',
+  loading: 'Abriendo el editor…',
+  asText: 'Escribir como texto',
+  asDrawing: 'Usar el editor visual',
+  open: 'Editor de fórmulas',
+};

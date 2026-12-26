@@ -1342,6 +1342,11 @@ it('el docente crea una pregunta desde el ejemplo y ve los errores en su campo',
   expect(await screen.findByText(/Todavía no hay preguntas/)).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Crear pregunta' }));
   await user.click(screen.getByRole('button', { name: 'Crear: Opción múltiple' }));
+  // Empieza por un ejemplo, que se borra y se vuelve a poner
+  expect(await screen.findByLabelText('Pregunta')).not.toHaveValue('');
+  expect(await screen.findByRole('heading', { name: 'Así la reciben' })).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Borrar el ejemplo' }));
+  expect(await screen.findByLabelText('Pregunta')).toHaveValue('');
   await user.click(screen.getByRole('button', { name: 'Llenar con un ejemplo' }));
   await user.click(screen.getByRole('button', { name: 'Publicar' }));
   expect(await screen.findByText('Escribe esta opción.')).toBeInTheDocument();
@@ -1687,7 +1692,7 @@ it('una pregunta de otro docente se abre solo para verla', async () => {
   expect(await screen.findByText('Se usa en: Biología.')).toBeInTheDocument();
   expect(screen.getByLabelText('Pregunta')).toBeDisabled();
   expect(screen.queryByRole('button', { name: /Publicar|Guardar/ })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Ver como alumno' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Probar como alumno' })).toBeEnabled();
 });
 
 it('el banco avisa si no se pudo abrir', async () => {

@@ -74,6 +74,7 @@ export const symbolic = define<
   ),
   Answer: ({ prompt, value, onChange, disabled }) => (
     <FormulaField
+      visual
       label={t.answer}
       hint={disabled ? undefined : t.use([...prompt.letters, ...(prompt.constant ? ['C'] : [])])}
       value={value?.text ?? ''}
@@ -107,13 +108,17 @@ function Lines({
   const next = useRef<number | null>(null);
   useEffect(() => {
     if (next.current === null) return;
-    box.current?.querySelectorAll('input')[next.current]?.focus();
+    const at = next.current;
+    const line = () => box.current?.querySelectorAll<HTMLElement>('input, math-field')[at];
+    // El editor visual no toma el foco hasta que el otro termina con su tecla
+    if (line()?.localName === 'math-field') setTimeout(() => line()?.focus());
+    else line()?.focus();
     next.current = null;
   });
   const focus = (at: number) => {
     next.current = at;
   };
-  const onKeyDown = (at: number) => (e: KeyboardEvent<HTMLInputElement>) => {
+  const onKeyDown = (at: number) => (e: Pick<KeyboardEvent, 'key' | 'preventDefault'>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       if (lines.length >= 20) return;
@@ -133,6 +138,7 @@ function Lines({
         {lines.map((line, i) => (
           <li key={i}>
             <FormulaField
+              visual={equations}
               compact
               label={t.line(i + 1)}
               value={line}
@@ -140,7 +146,15 @@ function Lines({
               enterKeyHint="next"
               onKeyDown={onKeyDown(i)}
               onValue={(next) => onChange(replaceAt(lines, i, next))}
-              onKeys={equations ? [['±', 'Más o menos', '±']] : []}
+              onKeys={
+                equations
+                  ? [
+                      ['=', 'Igual', '=', '='],
+                      ['±', 'Más o menos', '±', '\\pm'],
+                      ['o', 'O bien', ' o ', '\\text{ o }'],
+                    ]
+                  : []
+              }
             />
           </li>
         ))}

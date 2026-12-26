@@ -138,6 +138,7 @@ Lámina interactiva (`board`):
 
 Matemática y ciencias:
 - El docente escribe una fórmula como texto, `(x+1)^2/3`, y se ve dibujada al instante. Dentro de un enunciado va entre comillas invertidas, o en LaTeX entre `\(` y `\)`: así llegan las de Moodle, y `LatexFormula` las dibuja sin pasar por HTML. `readFormula.ts` solo la dibuja: quien la calcula y la compara es el servicio de Python.
+- El editor visual de fórmulas está en `ui/formula/` (MathLive, con `import()`: pesa y solo se pide al usarlo). En un texto se guarda LaTeX, con las variables en `\var{P}`. La respuesta de un alumno viaja como `\(…\)`, y `LatexToLine::sentence` la pasa a la escritura en línea en el servidor; si no puede, el intento no se gasta. Para un campo de fórmula del docente, `POST formulas/line` hace esa misma conversión. En producción necesita `style-src-attr 'unsafe-inline'`, ya puesto en el `Caddyfile`: pruébalo con la imagen de producción, porque en desarrollo no hay política.
 - Con variables, al guardar se eligen y se resuelven hasta 50 combinaciones (30 en un circuito), y quedan con la clave. La semilla de cada alumno elige una: la misma semilla da siempre los mismos números (`Variants`).
 - El servicio solo atiende con `MATH_TOKEN`, que va igual en `.env` y en `compose.yaml`. Uno distinto y secreto por servidor.
 - Si el servicio no responde, la petición termina en 503 y no se guarda nada: el alumno conserva su intento. Un número, una balanza o un circuito numérico se corrigen sin él.

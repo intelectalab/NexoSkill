@@ -26,13 +26,43 @@ final class LatexToLine
 
     private int $depth = 0;
 
-    /** @param list<string> $tokens */
-    private function __construct(array $tokens)
+    /**
+     * @param  list<string>  $tokens
+     * @param  bool  $both  si admite «±»
+     */
+    private function __construct(array $tokens, private readonly bool $both)
     {
         $this->tokens = $tokens;
     }
 
-    public static function convert(string $latex): ?string
+    /**
+     * Lo que se escribe en un renglón: una fórmula, una igualdad como «y(x) = …» o varias respuestas, «x = 2 o x = 3».
+     */
+    public static function sentence(string $latex): ?string
+    {
+        if (mb_strlen($latex) > 2000) {
+            return null;
+        }
+        $out = [];
+        foreach (preg_split('/\\\\(?:text|mathrm)\{\s*[oóuy]\s*\}|\\\\(?:lor|vee)(?![A-Za-z])|(?<!\\\\);/u', $latex) ?: [] as $part) {
+            $sides = [];
+            foreach (explode('=', $part) as $i => $side) {
+                // «v(t) =» solo dice de qué función se habla
+                $name = $i === 0 && preg_match('/^\s*([A-Za-z])\s*(?:\\\\left)?\(\s*([A-Za-z])\s*(?:\\\\right)?\)\s*$/', $side, $m) === 1 && str_contains($part, '=');
+                $line = $name ? "{$m[1]}({$m[2]})" : self::convert($side, true);
+                if ($line === null) {
+                    return null;
+                }
+                $sides[] = $line;
+            }
+            $out[] = implode(' = ', $sides);
+        }
+        $line = implode(' o ', $out);
+
+        return mb_strlen($line) <= 200 ? $line : null;
+    }
+
+    public static function convert(string $latex, bool $both = false): ?string
     {
         if (mb_strlen($latex) > 2000 || preg_match_all('/\\\\[A-Za-z]+|\\\\.|\d+(?:(?:\{,\}|[.,])\d+)?|[A-Za-z]|[-+*\/^_(){}\[\]|=<>]|\S/u', $latex, $found) === false) {
             return null;
@@ -43,7 +73,7 @@ final class LatexToLine
                 $tokens[] = $token;
             }
         }
-        $reader = new self($tokens);
+        $reader = new self($tokens, $both);
         $line = $reader->sum();
 
         return $line !== null && $reader->at === count($reader->tokens) && strlen($line) <= 200 ? $line : null;
@@ -64,20 +94,26 @@ final class LatexToLine
         return true;
     }
 
+    private function sign(): string
+    {
+        $sign = ['-' => '-', '+' => '+', '\pm' => $this->both ? '±' : ''][$this->next() ?? ''] ?? '';
+        $this->at += $sign === '' ? 0 : 1;
+
+        return $sign;
+    }
+
     private function sum(): ?string
     {
         if (++$this->depth > self::MAX_DEPTH) {
             return null;
         }
-        $sign = $this->eat('-') ? '-' : '';
+        $sign = $this->sign();
         $line = $this->product();
         if ($line === null) {
             return null;
         }
         $line = $sign.$line;
-        while (in_array($this->next(), ['+', '-'], true)) {
-            $sign = (string) $this->next();
-            $this->at++;
+        while (($sign = $this->sign()) !== '') {
             $part = $this->product();
             if ($part === null) {
                 return null;
@@ -102,11 +138,13 @@ final class LatexToLine
                 $this->at++;
                 $part = $this->power();
                 $line = $part === null ? null : "$line/$part";
-            } elseif ($token === null || in_array($token, ['+', '-', ')', '}', ']', '|', '\rvert'], true)) {
+            } elseif ($token === null || in_array($token, ['+', '-', '\pm', ')', '}', ']', '|', '\rvert'], true)) {
                 return $line;
             } else {
+                // «R1» sin subíndice puede ser el nombre R1: lo decide quien conoce las letras
+                $joint = ctype_digit($token) && preg_match('/(?<![A-Za-z0-9])[A-Za-z]$/', $line) === 1 ? '' : '*';
                 $part = $this->power();
-                $line = $part === null ? null : "$line*$part";
+                $line = $part === null ? null : $line.$joint.$part;
             }
         }
 

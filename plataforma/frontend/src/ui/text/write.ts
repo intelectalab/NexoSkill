@@ -13,8 +13,15 @@ const cares: Care[] = [
   { escape: true, braces: true },
 ];
 
+/** «{P}» o «{2*a}»: una variable de una pregunta nunca se escribe con barras, o dejaría de serlo. */
+const VARIABLE = /(\{(?![_*])(?!br\})[^{}\\`\n]+\})/;
 const escaped = (text: string, care: Care) =>
-  care.escape ? text.replace(/[\\`*_{}[\]|]/g, '\\$&') : text;
+  care.escape
+    ? text
+        .split(VARIABLE)
+        .map((part, i) => (i % 2 === 1 ? part : part.replace(/[\\`*_{}[\]|]/g, '\\$&')))
+        .join('')
+    : text;
 
 type Mark = 'href' | 'bold' | 'italic' | 'under';
 const marks: Mark[] = ['href', 'bold', 'italic', 'under'];

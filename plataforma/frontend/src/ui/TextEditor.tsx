@@ -23,13 +23,20 @@ export function TextEditor({
   autoFocus = false,
   disabled = false,
   placeholder,
+  variables = [],
+  onFigure,
 }: {
   label: string;
   hint?: string | undefined;
   error?: string | undefined;
   value: string;
   onChange: (text: string) => void;
-  size?: 'short' | 'full';
+  /** «question»: el de una pregunta, con sus figuras y variables. */
+  size?: 'short' | 'full' | 'question';
+  /** Los nombres de las variables de la pregunta. */
+  variables?: string[];
+  /** Elegir una figura: recibe dónde poner su marca. */
+  onFigure?: ((put: (mark: string) => void) => void) | undefined;
   rows?: number;
   maxLength?: number;
   autoFocus?: boolean;
@@ -78,7 +85,18 @@ export function TextEditor({
         </p>
       ) : (
         <Editor
-          {...{ value, onChange, size, rows, autoFocus, disabled, maxLength, placeholder }}
+          {...{
+            value,
+            onChange,
+            size,
+            rows,
+            autoFocus,
+            disabled,
+            maxLength,
+            placeholder,
+            variables,
+            onFigure,
+          }}
           labelledBy={id}
           describedBy={described || undefined}
           invalid={error !== undefined && error !== ''}

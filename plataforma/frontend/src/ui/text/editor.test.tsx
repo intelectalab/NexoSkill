@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
+import { kinds } from '../../questions/kinds';
+import samples from '../../questions/samples.json';
 import { TextEditor } from '../TextEditor';
 import { clean, rtfImages } from './paste';
 import { TextCourse } from './place';
@@ -37,7 +39,7 @@ const tools: TextTools = {
   copy: () => Promise.resolve({ id, name: 'x', status: 'CLEAN' }),
 };
 
-function Box({ start, size = 'full' }: { start: string; size?: 'short' | 'full' }) {
+function Box({ start, size = 'full' }: { start: string; size?: 'short' | 'full' | 'question' }) {
   const [text, setText] = useState(start);
   return (
     <TextToolsContext value={tools}>
@@ -46,6 +48,8 @@ function Box({ start, size = 'full' }: { start: string; size?: 'short' | 'full' 
           label="Contenido"
           size={size}
           value={text}
+          variables={size === 'question' ? ['P'] : []}
+          onFigure={size === 'question' ? (put) => put('[[figura 1]]') : undefined}
           onChange={(next) => {
             said(next);
             setText(next);
@@ -56,7 +60,7 @@ function Box({ start, size = 'full' }: { start: string; size?: 'short' | 'full' 
     </TextToolsContext>
   );
 }
-async function open(start: string, size?: 'short' | 'full') {
+async function open(start: string, size?: 'short' | 'full' | 'question') {
   render(<Box start={start} {...(size ? { size } : {})} />);
   return screen.findByRole('textbox', { name: 'Contenido' }, { timeout: 5_000 });
 }
@@ -184,4 +188,39 @@ test('las fotos de Word vienen en RTF', () => {
   const hex = '89504e470d0a1a0a'.repeat(8);
   const [found] = rtfImages(`{\\rtf1 {\\pict{\\*\\picprop}\\picw10\\pngblip ${hex}}}`);
   expect(found).toMatch(/^data:image\/png;base64,iVBORw0K/);
+});
+
+test('abrir y guardar una pregunta sin tocarla la deja letra por letra, con los ejemplos de todos los tipos', async () => {
+  const texts = [
+    ...Object.values(kinds).flatMap((k) => [k.sample.stem, k.sample.hint, k.sample.explanation]),
+    ...Object.values(samples).flatMap((s) => [s.stem, s.hint, s.explanation]),
+    'Halla \\(\\frac{\\var{P}\\var{L}}{4}\\) si P = {P}\n\n[[figura 1]]\n\n| a | b |\n| {2*a} | \\(x\\) |',
+  ].filter((text) => text !== '');
+  expect(texts.length).toBeGreaterThan(100);
+  render(
+    <>
+      {[...new Set(texts)].map((text) => (
+        <TextEditor key={text} size="question" label="x" value={text} onChange={said} />
+      ))}
+    </>,
+  );
+  await act(() => new Promise((r) => setTimeout(r, 200)));
+  expect(said).not.toHaveBeenCalled();
+}, 60_000);
+
+test('en una pregunta: su variable, su figura y una tabla, sin lo de una página', async () => {
+  await open('Con * suelto', 'question');
+  for (const name of ['Enlace', 'Archivo', 'Video', 'Audio', 'Aviso'])
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Tabla' })).toBeVisible();
+  await userEvent.selectOptions(screen.getByLabelText('{ } Variable'), 'P');
+  await waitFor(() => expect(last()).toContain('{P}'));
+  await userEvent.click(screen.getByRole('button', { name: 'Imagen' }));
+  await waitFor(() => expect(last()).toContain('[[figura 1]]'));
+});
+
+test('las llaves de una variable nunca llevan barra, aunque el resto la necesite', async () => {
+  const box = await open('', 'question');
+  paste(box, { 'text/html': '<p>*a* vale {P} y {2*P}</p>' });
+  await waitFor(() => expect(last()).toBe('\\*a\\* vale {P} y {2*P}'));
 });

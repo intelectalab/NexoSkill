@@ -1,8 +1,26 @@
-import { type InputHTMLAttributes, type ReactNode, useRef, useState } from 'react';
+import { SquareRadical } from 'lucide-react';
+import {
+  type HTMLAttributes,
+  type InputHTMLAttributes,
+  type PointerEvent,
+  type ReactNode,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 
+import { asApiError, request } from '../http';
 import { Field } from './Field';
 import { Formula } from './Formula';
+import { useMath } from './formula/load';
+import type { MathHandle } from './formula/MathBox';
+import { MathField } from './formula/MathField';
+import { texts as visualTexts } from './formula/texts';
+import { toLatex, unwrapLatex, wrapLatex } from './formula/toLatex';
+import { VisualFormula } from './formula/VisualFormula';
 import { readLine } from './readFormula';
+import { Latex } from './RichText';
 
 const t = {
   keys: 'Símbolos',
@@ -11,25 +29,25 @@ const t = {
   reads: 'Se lee así:',
 };
 
-/** Qué se ve, cómo se llama y qué escribe. «|» es donde queda el cursor. */
-type Key = [face: ReactNode, name: string, writes: string];
+/** Qué se ve, cómo se llama y qué escribe. «|» es donde queda el cursor. Al final, lo mismo en el editor visual. */
+type Key = [face: ReactNode, name: string, writes: string, latex?: string];
 const basic: Key[] = [
-  ['x²', 'Al cuadrado', '^2'],
-  ['xⁿ', 'Elevado a', '^(|)'],
-  ['√', 'Raíz cuadrada', 'sqrt(|)'],
-  ['a⁄b', 'Fracción', '(|)/()'],
-  ['( )', 'Paréntesis', '(|)'],
-  ['·', 'Por', '*'],
-  ['π', 'Pi', 'pi'],
+  ['x²', 'Al cuadrado', '^2', '#@^2'],
+  ['xⁿ', 'Elevado a', '^(|)', '#@^{#?}'],
+  ['√', 'Raíz cuadrada', 'sqrt(|)', '\\sqrt{#@}'],
+  ['a⁄b', 'Fracción', '(|)/()', '\\frac{#@}{#?}'],
+  ['( )', 'Paréntesis', '(|)', '\\left(#@\\right)'],
+  ['·', 'Por', '*', '\\cdot'],
+  ['π', 'Pi', 'pi', '\\pi'],
 ];
 const more: Key[] = [
-  ['eⁿ', 'e elevado a', 'e^(|)'],
-  ['ln', 'Logaritmo natural', 'ln(|)'],
-  ['log', 'Logaritmo decimal', 'log(|)'],
-  ['sen', 'Seno', 'sen(|)'],
-  ['cos', 'Coseno', 'cos(|)'],
-  ['tan', 'Tangente', 'tan(|)'],
-  ['|x|', 'Valor absoluto', 'abs(|)'],
+  ['eⁿ', 'e elevado a', 'e^(|)', 'e^{#?}'],
+  ['ln', 'Logaritmo natural', 'ln(|)', '\\ln\\left(#@\\right)'],
+  ['log', 'Logaritmo decimal', 'log(|)', '\\log\\left(#@\\right)'],
+  ['sen', 'Seno', 'sen(|)', '\\operatorname{sen}\\left(#@\\right)'],
+  ['cos', 'Coseno', 'cos(|)', '\\cos\\left(#@\\right)'],
+  ['tan', 'Tangente', 'tan(|)', '\\tan\\left(#@\\right)'],
+  ['|x|', 'Valor absoluto', 'abs(|)', '\\left|#@\\right|'],
 ];
 
 /** Escribe un símbolo donde está el cursor. Lo que estaba seleccionado queda dentro. */
@@ -42,31 +60,229 @@ function write(input: HTMLInputElement, writes: string): [text: string, caret: n
   return [text, from + before.length + (writes.includes('|') ? inside.length : 0)];
 }
 
-/** Un campo que escribe fórmulas: con teclado normal, o con los botones, y se ve dibujada al instante. */
-export function FormulaField({
-  value,
-  onValue,
-  onKeys,
-  compact = false,
-  drawn = true,
-  ...props
-}: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
+type Stroke = Pick<KeyboardEvent, 'key' | 'preventDefault'>;
+type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onKeyDown'> & {
   label: string;
   hint?: string | undefined;
   error?: string | undefined;
   suffix?: ReactNode;
   value: string;
   onValue: (next: string) => void;
+  onKeyDown?: (e: Stroke) => void;
   /** Otros botones, como «±» o «=». */
   onKeys?: Key[];
   /** Los botones solo mientras se escribe en este campo: para listas de renglones. */
   compact?: boolean;
   /** Mostrar cómo se lee. No en un intervalo: «(1,2)» parecería un decimal. */
   drawn?: boolean;
+};
+
+/** Cómo prefiere escribirlas quien usa este equipo. */
+const HABIT = 'nexo:formulas';
+const prefersText = () => {
+  try {
+    return localStorage.getItem(HABIT) === 'texto';
+  } catch {
+    return false;
+  }
+};
+const prefer = (way: 'texto' | 'dibujo') => {
+  try {
+    localStorage.setItem(HABIT, way);
+  } catch {
+    // Sin dónde guardarlo, solo vale para esta vez
+  }
+};
+
+/** La fórmula del editor visual, como texto. La convierte el servidor, igual que al corregir. */
+const toLine = (latex: string) =>
+  request<{ data: { line: string } }>('POST', '/formulas/line', { body: { latex } }).then(
+    (r) => r.data.line,
+  );
+
+/**
+ * Un campo que escribe fórmulas. Con `visual`, es la respuesta de un alumno: la fórmula se ve mientras se escribe y viaja
+ * como \\( … \\); también se puede escribir como texto. Sin él, es texto, y el editor visual se abre en su ventana.
+ */
+export function FormulaField({ visual = false, ...props }: Props & { visual?: boolean }) {
+  const { value, onValue, disabled = false } = props;
+  const latex = unwrapLatex(value);
+  const [asText, setAsText] = useState(() => latex === null && (value !== '' || prefersText()));
+  const [touched, setTouched] = useState(false);
+  const wanted = visual && !disabled && !asText;
+  const state = useMath(wanted);
+
+  if (latex !== null && (disabled || !visual))
+    return (
+      <div className="grid gap-1">
+        <p className="font-semibold">{props.label}</p>
+        <p className="border-line min-h-12 overflow-x-auto overflow-y-hidden rounded-xl border px-4 py-2 text-xl">
+          <Latex text={latex} />
+        </p>
+      </div>
+    );
+  // Mientras llega se puede escribir como texto: si ya empezó, así se queda
+  if (wanted && state === 'ready' && !(touched && latex === null))
+    return (
+      <Drawing
+        {...props}
+        latex={latex ?? toLatex(value) ?? ''}
+        onText={() => {
+          prefer('texto');
+          setAsText(true);
+          setTouched(true);
+          if (latex === null) return;
+          onValue('');
+          toLine(latex).then(onValue, () => undefined);
+        }}
+      />
+    );
+  return (
+    <Written
+      {...props}
+      value={latex === null ? value : ''}
+      onFocus={() => setTouched(true)}
+      onVisual={
+        visual && !disabled && state !== 'failed'
+          ? () => {
+              const next = toLatex(value);
+              // Lo que no se entiende se queda como está
+              if (value.trim() !== '' && next === null) return;
+              prefer('dibujo');
+              setAsText(false);
+              setTouched(false);
+              onValue(wrapLatex(next ?? ''));
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+const keyLook = 'border-line hover:bg-soft min-h-11 min-w-11 rounded-lg border px-2 text-lg';
+const linkLook = 'text-brand-ink min-h-11 px-2 font-semibold';
+/** Sin esto, el campo pierde el cursor antes de escribir. */
+const stay = (e: PointerEvent) => e.preventDefault();
+
+function Keys({
+  others = [],
+  onPress,
+  children,
+}: {
+  others?: Key[] | undefined;
+  onPress: (key: Key) => void;
+  children?: ReactNode;
 }) {
-  const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  return (
+    <div role="group" aria-label={t.keys} className="flex flex-wrap gap-1.5">
+      {[...basic, ...others, ...(open ? more : [])].map((key) => (
+        <button
+          key={key[1]}
+          type="button"
+          aria-label={key[1]}
+          title={key[1]}
+          onPointerDown={stay}
+          onClick={() => onPress(key)}
+          className={keyLook}
+        >
+          {key[0]}
+        </button>
+      ))}
+      <button
+        type="button"
+        aria-expanded={open}
+        onPointerDown={stay}
+        onClick={() => setOpen(!open)}
+        className={linkLook}
+      >
+        {open ? t.less : t.more}
+      </button>
+      {children}
+    </div>
+  );
+}
+
+/** Si el foco está dentro: los botones de una lista de renglones salen solo en el que se escribe. */
+function useInside(): [boolean, HTMLAttributes<HTMLDivElement>] {
   const [inside, setInside] = useState(false);
+  return [
+    inside,
+    {
+      onFocus: () => setInside(true),
+      onBlur: (e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setInside(false);
+      },
+    },
+  ];
+}
+
+function Drawing({
+  latex,
+  onText,
+  label,
+  hint,
+  error,
+  onValue,
+  onKeyDown,
+  onKeys,
+  compact = false,
+}: Props & { latex: string; onText: () => void }) {
+  const id = useId();
+  const math = useRef<MathHandle | null>(null);
+  const [inside, watch] = useInside();
+  return (
+    <div className="grid min-w-0 gap-2" {...watch}>
+      <p id={id} className="-mb-1 font-semibold">
+        {label}
+      </p>
+      <MathField
+        value={latex}
+        labelledBy={id}
+        describedBy={hint ? `${id}-hint` : undefined}
+        invalid={Boolean(error)}
+        onReady={(handle) => {
+          math.current = handle;
+        }}
+        onChange={(next) => onValue(wrapLatex(next))}
+        onKeyDown={(e) => {
+          if (onKeyDown) onKeyDown(e);
+          else if (e.key === 'Enter') {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).closest('form')?.requestSubmit();
+          }
+        }}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="text-muted -mt-1">
+          {hint}
+        </p>
+      )}
+      {error && <p className="text-bad font-semibold">{error}</p>}
+      {(!compact || inside) && (
+        <Keys others={onKeys} onPress={(key) => math.current?.insert(key[3] ?? key[2])}>
+          <button type="button" onPointerDown={stay} onClick={onText} className={linkLook}>
+            {visualTexts.asText}
+          </button>
+        </Keys>
+      )}
+    </div>
+  );
+}
+
+function Written({
+  value,
+  onValue,
+  onKeys,
+  compact = false,
+  drawn = true,
+  onVisual,
+  onKeyDown,
+  ...props
+}: Props & { onVisual?: (() => void) | undefined }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [inside, watch] = useInside();
+  const [editing, setEditing] = useState(false);
   const isDrawn = drawn && /[\^/*(]|sqrt|pi/.test(value) && readLine(value) !== null;
 
   const press = (writes: string) => {
@@ -81,22 +297,18 @@ export function FormulaField({
       input.setSelectionRange(caret, caret);
     });
   };
+  /** Lo que ya está escrito se abre dibujado; si no se entiende, se corrige aquí. */
+  const start = value.trim() === '' ? '' : toLatex(value);
 
   return (
-    <div
-      ref={box}
-      className="grid gap-2"
-      onFocus={() => setInside(true)}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setInside(false);
-      }}
-    >
+    <div ref={box} className="grid gap-2" {...watch}>
       <Field
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
         maxLength={200}
         {...props}
+        {...(onKeyDown ? { onKeyDown } : {})}
         value={value}
         onChange={(e) => onValue(e.target.value)}
       />
@@ -109,32 +321,48 @@ export function FormulaField({
         </p>
       )}
       {!props.disabled && (!compact || inside) && (
-        <div role="group" aria-label={t.keys} className="flex flex-wrap gap-1.5">
-          {[...basic, ...(onKeys ?? []), ...(open ? more : [])].map(([face, name, writes]) => (
-            <button
-              key={name}
-              type="button"
-              aria-label={name}
-              title={name}
-              // Sin esto, el campo pierde el cursor antes de escribir
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={() => press(writes)}
-              className="border-line hover:bg-soft min-h-11 min-w-11 rounded-lg border px-2 text-lg"
-            >
-              {face}
+        <Keys others={onKeys} onPress={(key) => press(key[2])}>
+          {onVisual ? (
+            <button type="button" onPointerDown={stay} onClick={onVisual} className={linkLook}>
+              {visualTexts.asDrawing}
             </button>
-          ))}
-          <button
-            type="button"
-            aria-expanded={open}
-            onPointerDown={(e) => e.preventDefault()}
-            onClick={() => setOpen(!open)}
-            className="text-brand-ink min-h-11 px-2 font-semibold"
-          >
-            {open ? t.less : t.more}
-          </button>
-        </div>
+          ) : (
+            drawn &&
+            !onKeys &&
+            start !== null && (
+              <button
+                type="button"
+                onPointerDown={stay}
+                onClick={() => setEditing(true)}
+                className={`${linkLook} flex items-center gap-1`}
+              >
+                <SquareRadical aria-hidden="true" className="size-5" /> {visualTexts.open}
+              </button>
+            )
+          )}
+        </Keys>
       )}
+      {editing &&
+        // Fuera del formulario que la contiene
+        createPortal(
+          <VisualFormula
+            latex={start ?? ''}
+            hint={visualTexts.saved}
+            onClose={() => setEditing(false)}
+            otherwise={null}
+            onDone={async (latex) => {
+              try {
+                onValue(await toLine(latex));
+                setEditing(false);
+                return null;
+              } catch (e) {
+                const problem = asApiError(e);
+                return problem.fields.latex ?? problem.message;
+              }
+            }}
+          />,
+          document.body,
+        )}
     </div>
   );
 }

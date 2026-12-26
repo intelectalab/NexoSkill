@@ -730,3 +730,27 @@
     print-color-adjust: exact;
   }
 }
+
+/* La casilla del editor visual de fórmulas */
+.math-box {
+  display: block;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 1.5rem;
+
+  &::part(virtual-keyboard-toggle),
+  &::part(menu-toggle) {
+    display: none;
+  }
+}
+
+/* Su teclado en pantalla táctil, cuando la casilla está dentro de una ventana */
+dialog > .ML__keyboard {
+  position: fixed;
+  z-index: 10;
+}
