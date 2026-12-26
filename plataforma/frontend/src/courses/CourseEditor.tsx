@@ -16,7 +16,7 @@ import { Attendance } from '../agenda/Attendance';
 import { CourseCertificate } from '../certificates/CourseCertificate';
 import { asApiError } from '../http';
 import { type Permission, Permissions, allows } from '../permissions';
-import { hrefOf, navigate } from '../router';
+import { hrefOf, navigate, useOpening } from '../router';
 import { useFeature } from '../template';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
@@ -105,6 +105,10 @@ export function CourseEditor({ id }: { id: string }) {
     });
     return () => controller.abort();
   }, [id, attempt]);
+  // Desde el panel se llega directo a la asistencia o a la agenda
+  useOpening(course !== null, (what) => {
+    if (typeof what === 'string' && what in t.tabs) setTab(what as keyof typeof t.tabs);
+  });
 
   const publish = useSubmit(async () => {
     const { version } = await courses.publish(id);

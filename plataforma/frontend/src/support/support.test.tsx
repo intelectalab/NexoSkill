@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -168,7 +168,7 @@ it.each([
 ])('%s sin ese permiso no llega a las consultas ni al libro', async (role, permissions) => {
   open(role, '/reclamaciones', permissions);
   await screen.findByRole('navigation', { name: 'Menú principal' });
-  expect(location.pathname).toBe('/');
+  await waitFor(() => expect(location.pathname).toBe('/'));
   expect(calls.some((c) => c.key.includes('complaints') || c.key.includes('desk'))).toBe(false);
 });
 

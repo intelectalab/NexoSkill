@@ -28,16 +28,23 @@ final readonly class CertificateController
         return new JsonResponse(['data' => $this->certificates->ofCourse($course)]);
     }
 
+    public function issued(Request $request): JsonResponse
+    {
+        $request->validate(['q' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'between:1,100000']]);
+
+        return new JsonResponse($this->certificates->issued($request->string('q')->squish()->value()));
+    }
+
     public function configure(Request $request, string $course): JsonResponse
     {
         $request->validate([
             'is_enabled' => ['required', 'boolean'], 'needs_pass' => ['required', 'boolean'], 'hours' => ['nullable', 'integer', 'between:1,5000'], 'valid_months' => ['nullable', 'integer', 'between:1,120'],
-            'signer_name' => ['nullable', 'string', 'max:120'], 'signer_role' => ['nullable', 'string', 'max:120'],
-        ], ['hours.*' => 'De 1 a 5000 horas, o déjalo vacío.', 'valid_months.*' => 'De 1 a 120 meses, o déjalo vacío.', 'signer_name.*' => 'Hasta 120 letras.', 'signer_role.*' => 'Hasta 120 letras.']);
+            'signer_name' => ['nullable', 'string', 'max:120'], 'signer_role' => ['nullable', 'string', 'max:120'], 'template_id' => ['nullable', 'uuid'],
+        ], ['hours.*' => 'De 1 a 5000 horas, o déjalo vacío.', 'valid_months.*' => 'De 1 a 120 meses, o déjalo vacío.', 'signer_name.*' => 'Hasta 120 letras.', 'signer_role.*' => 'Hasta 120 letras.', 'template_id.*' => 'Elige una plantilla.']);
         $text = fn (string $key): ?string => trim($request->string($key)->value()) ?: null;
         $this->certificates->configure($course, [
             'is_enabled' => $request->boolean('is_enabled'), 'needs_pass' => $request->boolean('needs_pass'), 'hours' => $request->integer('hours') ?: null, 'valid_months' => $request->integer('valid_months') ?: null,
-            'signer_name' => $text('signer_name'), 'signer_role' => $text('signer_name') === null ? null : $text('signer_role'),
+            'signer_name' => $text('signer_name'), 'signer_role' => $text('signer_name') === null ? null : $text('signer_role'), 'template_id' => $text('template_id'),
         ]);
 
         return $this->index($course);

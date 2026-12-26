@@ -38,6 +38,23 @@ final readonly class Levels implements ChildClassrooms
         })->all();
     }
 
+    public function rooms(): array
+    {
+        $names = $this->manageable();
+        $courses = DB::table('course_groups')->whereIn('group_id', array_keys($names))->get(['group_id', 'course_id'])->groupBy('group_id');
+        $children = DB::table('group_members')->whereIn('group_id', array_keys($names))->get(['group_id', 'user_id'])->groupBy('group_id');
+        $rooms = [];
+        foreach ($names as $id => $name) {
+            /** @var list<string> $in */
+            $in = ($courses->get($id) ?? collect())->pluck('course_id')->values()->all();
+            /** @var list<string> $who */
+            $who = ($children->get($id) ?? collect())->pluck('user_id')->values()->all();
+            $rooms[] = ['id' => $id, 'name' => $name, 'courses' => $in, 'children' => $who];
+        }
+
+        return $rooms;
+    }
+
     public function isChild(string $studentId): bool
     {
         // Se pregunta al ingresar, cuando la base todavía no sabe quién es

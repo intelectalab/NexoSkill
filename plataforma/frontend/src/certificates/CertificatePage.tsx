@@ -5,7 +5,8 @@ import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Link } from '../ui/Link';
 import { useLoad } from '../ui/useLoad';
-import { certificates, type PublicCertificate } from './api';
+import { certificates } from './api';
+import { Paper } from './Paper';
 import { texts } from './texts';
 
 const t = texts.page;
@@ -75,14 +76,10 @@ export function CertificatePage({
           className={`flex items-center gap-3 rounded-2xl px-5 py-4 text-lg font-semibold ${look}`}
         >
           <Icon aria-hidden="true" className="size-7 shrink-0" />
-          {found.state === 'VALID'
-            ? t.valid
-            : found.state === 'EXPIRED'
-              ? t.expired(found.expires_at ?? '')
-              : t.revoked(found.revoked_at ?? '')}
+          {texts.verdict(found)}
         </p>
       </div>
-      <Paper certificate={found} logo={logo} />
+      <Paper paper={{ ...found, void: found.state === 'REVOKED' }} logo={logo} />
       <div className="flex flex-wrap items-center gap-4 print:hidden">
         <Button onClick={() => window.print()}>
           <Printer aria-hidden="true" className="-ml-1 inline size-5" /> {t.print}
@@ -90,61 +87,5 @@ export function CertificatePage({
         <p className="text-muted basis-60 grow">{t.printHint}</p>
       </div>
     </main>
-  );
-}
-
-/** Siempre en colores claros: es un papel. */
-function Paper({ certificate: c, logo }: { certificate: PublicCertificate; logo: string | null }) {
-  return (
-    <article className="certificate border-brand bg-surface text-ink scheme-light relative grid gap-8 overflow-hidden rounded-2xl border-2 p-6 sm:p-12">
-      {c.state === 'REVOKED' && (
-        <p
-          aria-hidden="true"
-          className="text-bad pointer-events-none absolute inset-0 grid -rotate-12 place-items-center text-[clamp(3.5rem,14vw,9rem)] font-bold tracking-widest opacity-20 select-none"
-        >
-          {t.void}
-        </p>
-      )}
-      <header className="flex flex-wrap items-center gap-4">
-        {logo && <img src={logo} alt="" className="max-h-20 max-w-44 object-contain" />}
-        <p className="min-w-0 flex-1 text-xl font-bold break-words">{c.institution}</p>
-      </header>
-      <div className="grid gap-3">
-        <p className="text-muted text-lg">{t.gives}</p>
-        <h1 className="text-brand-ink text-4xl leading-tight font-bold break-words sm:text-6xl">
-          {c.student}
-        </h1>
-        <p className="text-muted text-lg">{t.finished}</p>
-        <p className="text-2xl leading-tight font-bold break-words sm:text-4xl">{c.title}</p>
-        <p className="flex flex-wrap gap-x-6 text-lg">
-          {c.grade !== null && <span>{t.grade(c.grade)}</span>}
-          {c.hours !== null && <span>{t.hours(c.hours)}</span>}
-        </p>
-      </div>
-      <footer className="flex flex-wrap items-end justify-between gap-6">
-        <div className="grid gap-4">
-          {c.signer && (
-            <div className="border-ink min-w-52 border-t pt-2">
-              <p className="font-bold">{c.signer.name}</p>
-              {c.signer.role && <p className="text-muted">{c.signer.role}</p>}
-            </div>
-          )}
-          <p>
-            {t.on(c.issued_at)}
-            {c.expires_at && <span className="text-muted block">{t.until(c.expires_at)}</span>}
-          </p>
-        </div>
-        <div className="flex items-center gap-4">
-          <div className="text-[15px]">
-            <p className="text-muted">{t.check}</p>
-            <p className="text-lg font-bold tabular-nums">
-              <span className="sr-only">{t.code} </span>
-              {c.code}
-            </p>
-          </div>
-          <img src={c.qr} alt={t.qr} className="size-28 shrink-0" />
-        </div>
-      </footer>
-    </article>
   );
 }

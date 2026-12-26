@@ -6,14 +6,17 @@ namespace App\Modules\Identity\Application;
 
 use App\Modules\Identity\Infrastructure\AccessTokens;
 use App\Modules\Identity\Mail\AccessLink;
+use App\Modules\Notices\Application\Contracts\MailTexts;
 use App\Shared\Outbox\OutboxHandler;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
 /** Envía la invitación o el enlace para cambiar la contraseña, a nombre de la institución. */
-final class AccessMail implements OutboxHandler
+final readonly class AccessMail implements OutboxHandler
 {
     public const string TOPIC = 'mail.access';
+
+    public function __construct(private MailTexts $texts) {}
 
     public function topic(): string
     {
@@ -30,7 +33,7 @@ final class AccessMail implements OutboxHandler
         $url = str_replace('{slug}', $institution->slug, config()->string('tenancy.institution_url'))."/$page#{$payload['link']}";
 
         Mail::to($payload['email'])->send(new AccessLink(
-            $payload['name'], $institution->name, $institution->brand_color, $url, $payload['purpose'] === AccessTokens::INVITATION,
+            $payload['name'], $institution->name, $institution->brand_color, $url, $payload['purpose'] === AccessTokens::INVITATION ? $this->texts->welcome($payload['name']) : null,
         ));
     }
 }

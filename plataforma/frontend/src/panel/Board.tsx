@@ -4,10 +4,12 @@ const ROW = 8;
 const GAP = 16;
 const widths = { 1: '', 2: 'md:col-span-2', 3: 'col-span-full' };
 
-/** Las cajas del panel, a tres columnas. Cada una ocupa lo que mide, para que no queden huecos bajo las cortas. */
-export function Board({ children }: { children: ReactNode }) {
+/** Las cajas del panel, a tres columnas, o a dos si son pocas. Cada una ocupa lo que mide, para que no queden huecos bajo las cortas. */
+export function Board({ halves = false, children }: { halves?: boolean; children: ReactNode }) {
   return (
-    <div className="grid auto-rows-[8px] grid-flow-row-dense grid-cols-1 items-start gap-x-4 md:grid-cols-2 xl:grid-cols-3">
+    <div
+      className={`grid auto-rows-[8px] grid-flow-row-dense grid-cols-1 items-start gap-x-4 md:grid-cols-2 ${halves ? '' : 'xl:grid-cols-3'}`}
+    >
       {children}
     </div>
   );

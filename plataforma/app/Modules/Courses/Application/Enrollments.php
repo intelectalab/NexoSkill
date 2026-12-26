@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Courses\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseSeats;
+use App\Modules\Courses\Domain\Events\StudentsEnrolled;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Questions\Application\Contracts\Scenes;
@@ -29,22 +30,29 @@ final readonly class Enrollments implements CourseSeats
 
         return DB::transaction(function () use ($courseId, $studentIds, $how): int {
             $tenant = $this->context->tenantId();
-            $added = 0;
+            /** @var list<string> $entered */
+            $entered = [];
 
             foreach (array_chunk(array_values(array_unique($studentIds)), 500) as $chunk) {
                 // Quien estaba y salió, vuelve; quien lo probaba, entra del todo; quien está, se queda como está
-                $added += DB::table('enrollments')->where('course_id', $courseId)->whereIn('student_id', $chunk)
-                    ->whereIn('status', ['CANCELLED', 'TRIAL'])->update(['status' => 'ACTIVE', 'enrolled_at' => now()]);
-                $added += DB::table('enrollments')->insertOrIgnore(array_map(fn (string $id): array => [
+                /** @var array<string, string> $was */
+                $was = DB::table('enrollments')->where('course_id', $courseId)->whereIn('student_id', $chunk)->lockForUpdate()->pluck('status', 'student_id')->all();
+                $back = array_keys(array_filter($was, fn (string $status): bool => $status === 'CANCELLED' || $status === 'TRIAL'));
+                DB::table('enrollments')->where('course_id', $courseId)->whereIn('student_id', $back)->update(['status' => 'ACTIVE', 'enrolled_at' => now()]);
+                $new = array_values(array_diff($chunk, array_keys($was)));
+                $new === [] || DB::table('enrollments')->insertOrIgnore(array_map(fn (string $id): array => [
                     'tenant_id' => $tenant, 'course_id' => $courseId, 'student_id' => $id, 'enrolled_at' => now(),
-                ], $chunk));
+                ], $new));
+                array_push($entered, ...$back, ...$new);
             }
 
-            if ($added > 0) {
-                $this->audit('course.enrolled', $courseId, ['how' => $how, 'students' => $added]);
+            if ($entered !== []) {
+                $this->audit('course.enrolled', $courseId, ['how' => $how, 'students' => count($entered)]);
+                $title = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->where('c.id', $courseId)->selectRaw("v.snapshot->'course'->>'title' as title")->value('title');
+                $title === null || event(new StudentsEnrolled($courseId, $title, $entered, $how));
             }
 
-            return $added;
+            return count($entered);
         });
     }
 

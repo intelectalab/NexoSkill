@@ -53,6 +53,9 @@ it('y los acentos', () => {
 it('la etiqueta también', () => {
   expect(css).toContain(`--color-label: ${palette.label.background};`);
   expect(css).toContain(`--color-label-ink: ${palette.label.ink};`);
+  expect(css).toContain(`--color-paper: ${palette.paper.background};`);
+  expect(css).toContain(`--color-paper-ink: ${palette.paper.ink};`);
+  expect(css).toContain(`--color-paper-soft: ${palette.paper.soft};`);
 });
 
 it('el color de NexoSkill es el que se calcula para cualquier institución', () => {

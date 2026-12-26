@@ -68,6 +68,9 @@ describe('certificados', () => {
           ...certificate,
           institution: 'Colegio Uno',
           hours: 20,
+          heading: null,
+          body: null,
+          color: null,
           signer: { name: 'Rosa Díaz', role: 'Directora' },
           qr: 'data:image/svg+xml;base64,AA==',
           ...change,
@@ -132,8 +135,21 @@ describe('certificados', () => {
   });
 
   it('el docente anula con un motivo y puede dar otro', async () => {
+    const design = {
+      id: 't1',
+      name: 'Certificado del curso',
+      title: 'Certificado',
+      body: 'por completar satisfactoriamente el curso',
+      color: '#0b6f5a',
+      hours: null,
+      signer_name: null,
+      signer_role: null,
+      courses: [],
+    };
+    const course = { title: 'Fracciones', templates: [design], pass: '11' };
     const settings = {
       is_enabled: true,
+      template_id: 't1',
       needs_pass: true,
       hours: 20,
       valid_months: null,
@@ -142,14 +158,14 @@ describe('certificados', () => {
     };
     const one = { ...certificate, id: 'k1', student_id: 'a1', reason: null };
     const revoked = {
+      ...course,
       settings,
-      pass: '11',
       issued: [{ ...one, state: 'REVOKED', reason: 'Nombre mal escrito' }],
       waiting: [{ student_id: 'a1', name: 'Ana Prueba', missing: [], revoked: true }],
     };
     routes = {
       'GET /courses/c1/certificates': () =>
-        json({ settings, pass: '11', issued: [one], waiting: [] }),
+        json({ ...course, settings, issued: [one], waiting: [] }),
       'POST /issued-certificates/k1/revoke': () => json(revoked),
       'POST /issued-certificates/k1/reissue': () =>
         json({ message: 'Todavía no cumple.', code: 'NOT_READY' }, 409),

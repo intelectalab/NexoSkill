@@ -9,12 +9,17 @@ use App\Modules\Agenda\Domain\Events\ExcuseSent;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
+use App\Modules\Courses\Domain\Events\StudentsEnrolled;
 use App\Modules\Identity\Domain\Events\GuardianConfirmed;
 use App\Modules\Kinder\Domain\Events\DaySent;
 use App\Modules\Messages\Domain\Events\MessageSent;
 use App\Modules\MockExams\Domain\Events\MockPublished;
+use App\Modules\Notices\Application\AutomaticMails;
+use App\Modules\Notices\Application\Contracts\MailTexts;
 use App\Modules\Notices\Application\NoticeMail;
+use App\Modules\Notices\Application\RemindStudents;
 use App\Modules\Notices\Application\WhenToNotify;
+use App\Modules\Notices\Http\AutomaticMailController;
 use App\Modules\Notices\Http\NoticeController;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Reports\Domain\Events\StudentReminded;
@@ -31,6 +36,7 @@ use App\Modules\Training\Domain\Events\CourseAssigned;
 use App\Modules\Training\Domain\Events\TrainingDue;
 use App\Shared\Outbox\OutboxHandler;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -42,6 +48,8 @@ final class NoticesServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(MailTexts::class, AutomaticMails::class);
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RemindStudents)->dailyAt('08:30')->timezone('America/Lima'));
         $this->app->tag(NoticeMail::class, OutboxHandler::TAG);
     }
 
@@ -49,6 +57,7 @@ final class NoticesServiceProvider extends ServiceProvider
     {
         Event::listen([GradeChanged::class, AnswersGraded::class], [WhenToNotify::class, 'graded']);
         Event::listen([CertificateIssued::class, CertificateRevoked::class], [WhenToNotify::class, 'certificate']);
+        Event::listen(StudentsEnrolled::class, [WhenToNotify::class, 'enrolled']);
         Event::listen(BadgeEarned::class, [WhenToNotify::class, 'badge']);
         Event::listen(MockPublished::class, [WhenToNotify::class, 'mock']);
         Event::listen(GuardianConfirmed::class, [WhenToNotify::class, 'guardian']);
@@ -68,6 +77,12 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(AreaBehind::class, [WhenToNotify::class, 'areaBehind']);
         Event::listen(StudentReminded::class, [WhenToNotify::class, 'reminded']);
         Event::listen(MessageSent::class, [WhenToNotify::class, 'message']);
+
+        Route::prefix('api/v1/automatic-mails')->middleware(['institution', 'person:COORDINATOR', 'may:institution.manage'])->group(function (): void {
+            Route::get('/', [AutomaticMailController::class, 'index']);
+            Route::put('{mail}', [AutomaticMailController::class, 'update']);
+            Route::put('{mail}/state', [AutomaticMailController::class, 'turn']);
+        });
 
         RateLimiter::for('announcements', fn (Request $request): Limit => Limit::perMinute(10)->by('announcements|'.$request->session()->getId()));
 

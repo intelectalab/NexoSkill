@@ -62,6 +62,10 @@
   --color-spark: #ffcb45;
   --color-orange: #ec7a25;
   --color-label-ink: #17234f;
+  /* La hoja de un certificado */
+  --color-paper: #fffdf7;
+  --color-paper-ink: #2b0f2b;
+  --color-paper-soft: #6d566c;
 
   /* Antes de conocer la institución: el color de NexoSkill */
   --color-brand: light-dark(#33415c, #828a9b);
@@ -451,7 +455,6 @@
 
   .certificate {
     min-height: 180mm;
-    align-content: space-between;
     break-inside: avoid;
     print-color-adjust: exact;
   }

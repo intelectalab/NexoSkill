@@ -11,19 +11,24 @@ use Illuminate\Mail\Mailables\Envelope;
 
 final class AccessLink extends Mailable
 {
+    public readonly bool $isInvitation;
+
+    /** @param array{subject: string, body: string}|null $welcome  lo que escribió la institución; null: es para cambiar la contraseña */
     public function __construct(
         public readonly string $name,
         public readonly string $institution,
         public readonly string $color,
         public readonly string $url,
-        public readonly bool $isInvitation,
-    ) {}
+        public readonly ?array $welcome,
+    ) {
+        $this->isInvitation = $welcome !== null;
+    }
 
     public function envelope(): Envelope
     {
         return new Envelope(
             from: new Address(config()->string('mail.from.address'), $this->institution),
-            subject: $this->isInvitation ? "Tu cuenta en {$this->institution}" : 'Cambia tu contraseña',
+            subject: $this->welcome['subject'] ?? 'Cambia tu contraseña',
         );
     }
 

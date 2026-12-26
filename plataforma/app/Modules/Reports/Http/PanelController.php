@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 /** Las cifras del inicio de quien enseña o administra, y cómo las ordena. */
 final readonly class PanelController
 {
-    private const array BLOCKS = ['pending', 'courses', 'soon', 'help', 'visits', 'news', 'shortcuts', 'income', 'enrollments', 'products', 'subscribers', 'methods', 'tickets', 'teachers', 'activity'];
+    private const array BLOCKS = ['pending', 'courses', 'soon', 'help', 'visits', 'news', 'shortcuts', 'income', 'enrollments', 'products', 'subscribers', 'methods', 'tickets', 'teachers', 'activity', 'rooms', 'support'];
 
     public function __construct(private FollowUp $followUp, private QuestionCatalog $questions, private CurrentPerson $person, private TenantContext $context) {}
 

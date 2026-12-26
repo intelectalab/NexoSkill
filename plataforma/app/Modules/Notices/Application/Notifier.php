@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Notices\Application;
 
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Notices\Domain\AutomaticMail;
 use App\Shared\Outbox\Outbox;
 use App\Shared\Tenancy\TenantContext;
 use DateTimeInterface;
@@ -17,30 +18,37 @@ final readonly class Notifier
 
     private const int QUIET_UNTIL = 8;
 
-    public function __construct(private TenantContext $context, private StudentDirectory $people, private Outbox $outbox) {}
+    public function __construct(private TenantContext $context, private StudentDirectory $people, private Outbox $outbox, private AutomaticMails $mails) {}
 
     /**
      * @param  list<string>  $userIds
      * @param  string  $path  a dónde lleva, dentro de la plataforma
      * @param  string  $key  lo que lo hace único para esa persona
+     * @param  AutomaticMail|null  $mail  si es de los que la institución puede cambiar o apagar: el correo lleva su texto
+     * @param  array<string, string>  $values  los datos de ese texto
      */
-    public function send(array $userIds, string $kind, string $title, string $body, string $path, string $key, bool $email = true): void
+    public function send(array $userIds, string $kind, string $title, string $body, string $path, string $key, bool $email = true, ?AutomaticMail $mail = null, array $values = []): void
     {
-        $this->context->elevate(fn () => DB::transaction(function () use ($userIds, $kind, $title, $body, $path, $key, $email): void {
+        $this->context->elevate(fn () => DB::transaction(function () use ($userIds, $kind, $title, $body, $path, $key, $email, $mail, $values): void {
+            $written = $mail === null ? ['subject' => $title, 'body' => $body] : $this->mails->prepare($mail, $values);
             foreach (array_chunk(array_values(array_unique($userIds)), 500) as $chunk) {
                 $payload = json_encode(['title' => $title, 'body' => $body], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
                 DB::table('notifications')->insertOrIgnore(array_map(fn (string $id): array => [
                     'tenant_id' => $this->context->tenantId(), 'user_id' => $id, 'channel' => 'IN_APP', 'template_code' => $kind, 'action_path' => $path, 'payload' => $payload, 'dedupe_key' => $key, 'status' => 'DELIVERED',
                 ], $chunk));
-                if ($email) {
-                    $this->mail($chunk, $title, $body, $path, $key);
+                if ($email && $written !== null) {
+                    $this->mail($chunk, $written, $path, $key, $mail !== null);
                 }
             }
         }));
     }
 
-    /** @param list<string> $userIds */
-    private function mail(array $userIds, string $title, string $body, string $path, string $key): void
+    /**
+     * @param  list<string>  $userIds
+     * @param  array{subject: string, body: string}  $written
+     * @param  bool  $named  falta poner el nombre de cada quien
+     */
+    private function mail(array $userIds, array $written, string $path, string $key, bool $named): void
     {
         $preferences = DB::table('notification_preferences')->whereIn('user_id', $userIds)->where('channel', 'EMAIL')->get(['user_id', 'is_enabled', 'quiet_hours'])->keyBy('user_id');
         $now = $later = [];
@@ -49,7 +57,8 @@ final readonly class Notifier
             if ($wants !== null && ! $wants->is_enabled) {
                 continue;
             }
-            $event = ['user_id' => $id, 'key' => $key, ...$person, 'title' => $title, 'body' => $body, 'path' => $path];
+            $texts = $named ? array_map(fn (string $text): string => AutomaticMails::fill($text, ['nombre' => $person['name']]), $written) : $written;
+            $event = ['user_id' => $id, 'key' => $key, ...$person, 'title' => $texts['subject'], 'body' => $texts['body'], 'path' => $path];
             $wants === null || $wants->quiet_hours ? $later["$key|$id"] = $event : $now["$key|$id"] = $event;
         }
         $this->outbox->add(NoticeMail::TOPIC, $now);

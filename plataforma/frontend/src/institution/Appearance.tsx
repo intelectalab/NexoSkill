@@ -1,5 +1,5 @@
 import { Check as CheckIcon } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { request } from '../http';
 import { adjustments, formalSide, frameOf } from '../theme/brand';
@@ -26,6 +26,7 @@ import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useSubmit } from '../ui/useSubmit';
 import type { Institution } from './api';
+import { ColorField } from './ColorField';
 import { LogoField } from './LogoField';
 import { texts as t } from './lookTexts';
 import { SitePreview, type Viewer } from './SitePreview';
@@ -195,19 +196,19 @@ function Brand({
         <section className="grid gap-5">
           <h2 className="text-2xl font-bold">{t.byHand}</h2>
           <div className="grid gap-4 sm:grid-cols-3">
-            <Color
+            <ColorField
               names={t.color}
               value={brand_color}
               onChange={(value) => set({ brand_color: value })}
               error={form.fields.brand_color}
             />
-            <Color
+            <ColorField
               names={t.frame}
               value={frame}
               onChange={(value) => setLook({ frame: value })}
               error={form.fields['look.frame']}
             />
-            <Color
+            <ColorField
               names={t.accent}
               value={accent}
               onChange={(value) => setLook({ accent: value })}
@@ -360,62 +361,6 @@ const Dot = ({ color }: { color: string }) => (
     style={{ background: color }}
   />
 );
-
-/** Un color, para elegirlo o para escribir su código. */
-function Color({
-  names: [name = '', detail],
-  value,
-  onChange,
-  error,
-}: {
-  names: string[];
-  value: string;
-  onChange: (value: string) => void;
-  error?: string | undefined;
-}) {
-  const id = useId();
-  /** Lo que se está escribiendo, mientras no sea un código completo. */
-  const [typed, setTyped] = useState<string | null>(null);
-  const wrong = typed !== null && typed.length >= 7;
-  return (
-    <div className="grid content-start gap-1">
-      <label htmlFor={id} className="font-semibold">
-        {name}
-      </label>
-      <span className="flex gap-2">
-        <input
-          id={id}
-          type="color"
-          value={value}
-          onChange={(e) => {
-            setTyped(null);
-            onChange(e.target.value.toLowerCase());
-          }}
-          className="border-muted bg-surface h-12 w-14 shrink-0 rounded-xl border p-1"
-        />
-        <input
-          aria-label={t.code(name)}
-          aria-invalid={wrong || undefined}
-          value={typed ?? value}
-          maxLength={7}
-          spellCheck={false}
-          onChange={(e) => {
-            const next = `#${e.target.value.replace(/[^0-9a-f]/gi, '').toLowerCase()}`;
-            const whole = /^#[0-9a-f]{6}$/.test(next);
-            setTyped(whole ? null : next);
-            if (whole) onChange(next);
-          }}
-          onBlur={() => setTyped(null)}
-          className="border-muted bg-surface min-h-12 w-full min-w-0 rounded-xl border px-3"
-        />
-      </span>
-      <span className="text-muted text-[15px]">{detail}</span>
-      {(error ?? (wrong && t.badCode)) && (
-        <p className="text-bad font-semibold">{error ?? t.badCode}</p>
-      )}
-    </div>
-  );
-}
 
 function Choices<T extends string>({
   legend,

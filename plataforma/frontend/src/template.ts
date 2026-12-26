@@ -34,6 +34,8 @@ export interface Template {
   custom: boolean;
   /** De qué tipo es. Lo pone la aplicación al entrar: decide el menú y el panel. */
   level?: Level;
+  /** Su nombre y su logo, para lo que lleva los dos. También los pone la aplicación. */
+  place?: { name: string; logo: string | null };
 }
 
 export const PLAIN: Template = {

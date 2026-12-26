@@ -53,6 +53,8 @@ export const palette = {
   worlds: ['#b8283d', '#1b57ad', '#965200', '#1f7347', '#6b3fb3'],
   /** La etiqueta pegada en cada forro: blanca, con tinta azul, en los dos temas. */
   label: { background: '#ffffff', ink: '#17234f' },
+  /** La hoja de un certificado, igual en los dos temas. */
+  paper: { background: '#fffdf7', ink: '#2b0f2b', soft: '#6d566c' },
 } as const;
 
 export type Colors = Record<keyof (typeof palette)['light'], string>;

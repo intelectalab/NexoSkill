@@ -14,16 +14,18 @@ use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use stdClass;
 
 /** Los certificados de quien pregunta, los de un curso y la página que comprueba uno. */
 final readonly class Certificates
 {
-    public function __construct(private TenantContext $context, private Issuer $issuer, private CourseDirectory $courses, private CourseResults $results, private CurrentPerson $person, private StudentDirectory $people) {}
+    public function __construct(private TenantContext $context, private Issuer $issuer, private CourseDirectory $courses, private CourseResults $results, private CurrentPerson $person, private StudentDirectory $people, private Templates $templates) {}
 
     /** @return array{issued: list<array<string, mixed>>, pending: list<array<string, mixed>>} */
     public function mine(): array
@@ -57,19 +59,42 @@ final readonly class Certificates
         }
         usort($waiting, fn (array $a, array $b): int => mb_strtolower($a['name']) <=> mb_strtolower($b['name']));
 
-        return ['settings' => (array) $this->issuer->settings($courseId), 'pass' => $this->results->passMark($courseId), 'waiting' => $waiting,
+        return ['settings' => (array) $this->issuer->settings($courseId), 'title' => $this->courses->titles([$courseId])[$courseId] ?? '', 'templates' => $this->templates->all(), 'pass' => $this->results->passMark($courseId), 'waiting' => $waiting,
             'issued' => array_values($rows->map(fn (stdClass $c): array => [...self::present($c), 'id' => $c->id, 'student_id' => $c->student_id, 'reason' => $c->revoke_reason])->all())];
     }
 
-    /** @param array{is_enabled: bool, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null} $settings */
+    /** @param array{is_enabled: bool, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null} $settings */
     public function configure(string $courseId, array $settings): void
     {
         $this->courses->authorize($courseId);
+        if ($settings['template_id'] !== null && ! $this->templates->exists($settings['template_id'])) {
+            throw ValidationException::withMessages(['template_id' => 'Elige una plantilla.']);
+        }
+        // Encendido sin decir cuál: el de siempre
+        $settings['template_id'] ??= $settings['is_enabled'] ? $this->templates->standard() : null;
         DB::table('certificate_settings')->upsert([...$settings, 'tenant_id' => $this->context->tenantId(), 'course_id' => $courseId], ['tenant_id', 'course_id'], array_keys($settings));
         if ($settings['is_enabled']) {
             // Quien ya había terminado lo recibe ahora
             IssueCertificates::dispatch((string) $this->context->tenantId(), $courseId);
         }
+    }
+
+    /**
+     * Los que dio la institución, del más nuevo al más antiguo.
+     *
+     * @return array{data: list<array<string, mixed>>, meta: array{total: int, page: int, pages: int}}
+     */
+    public function issued(string $text): array
+    {
+        $query = DB::table('certificates');
+        foreach (array_slice(array_filter(explode(' ', $text), fn (string $w): bool => $w !== ''), 0, 6) as $word) {
+            $like = '%'.addcslashes($word, '%_\\').'%';
+            $query->where(fn (Builder $w) => $w->whereLike('student_name', $like)->orWhereLike('course_title', $like)->orWhereLike('code', $like));
+        }
+        $page = $query->orderByDesc('issued_at')->orderByDesc('id')->paginate(20);
+
+        return ['data' => array_values(array_map(fn (stdClass $c): array => [...self::present($c), 'id' => $c->id, 'reason' => $c->revoke_reason], $page->items())),
+            'meta' => ['total' => $page->total(), 'page' => $page->currentPage(), 'pages' => $page->lastPage()]];
     }
 
     /** @return string el curso al que pertenece */
@@ -110,7 +135,7 @@ final readonly class Certificates
         $found = $this->context->elevate(fn (): ?stdClass => DB::table('certificates')->where('code', mb_strtoupper($code))->first()) ?? abort(404);
         $slug = (string) DB::table('tenants')->value('slug');
 
-        return [...self::present($found), 'student' => $found->student_name, 'institution' => $found->institution_name, 'hours' => $found->hours,
+        return [...self::present($found), 'student' => $found->student_name, 'institution' => $found->institution_name, 'hours' => $found->hours, 'heading' => $found->heading, 'body' => $found->body, 'color' => $found->color,
             'signer' => $found->signer_name === null ? null : ['name' => $found->signer_name, 'role' => $found->signer_role],
             'qr' => self::qr(str_replace('{slug}', $slug, config()->string('tenancy.institution_url'))."/certificado/{$found->code}")];
     }

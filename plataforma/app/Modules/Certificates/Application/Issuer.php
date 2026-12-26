@@ -24,7 +24,7 @@ final readonly class Issuer
     /** Sin letras que se confunden al dictarlas: I, L, O ni 0, 1. */
     private const string LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-    public function __construct(private TenantContext $context, private CourseStanding $standing, private CourseResults $results, private CourseDirectory $courses, private StudentDirectory $people) {}
+    public function __construct(private TenantContext $context, private CourseStanding $standing, private CourseResults $results, private CourseDirectory $courses, private StudentDirectory $people, private Templates $templates) {}
 
     /** Da el certificado a quien ya cumple y nunca tuvo uno. A quien se lo anularon, solo su docente puede darle otro. */
     public function issue(string $courseId, ?string $studentId = null): int
@@ -84,15 +84,15 @@ final readonly class Issuer
         return $missing;
     }
 
-    /** @return stdClass&object{is_enabled: bool, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null} */
+    /** @return stdClass&object{is_enabled: bool, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null} */
     public function settings(string $courseId): stdClass
     {
-        /** @var stdClass&object{is_enabled: bool, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null} */
-        return DB::table('certificate_settings')->where('course_id', $courseId)->first(['is_enabled', 'needs_pass', 'hours', 'valid_months', 'signer_name', 'signer_role'])
-            ?? (object) ['is_enabled' => false, 'needs_pass' => true, 'hours' => null, 'valid_months' => null, 'signer_name' => null, 'signer_role' => null];
+        /** @var stdClass&object{is_enabled: bool, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null} */
+        return DB::table('certificate_settings')->where('course_id', $courseId)->first(['is_enabled', 'needs_pass', 'hours', 'valid_months', 'signer_name', 'signer_role', 'template_id'])
+            ?? (object) ['is_enabled' => false, 'needs_pass' => true, 'hours' => null, 'valid_months' => null, 'signer_name' => null, 'signer_role' => null, 'template_id' => null];
     }
 
-    /** @param stdClass&object{hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null} $settings */
+    /** @param stdClass&object{hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null} $settings  lo que el curso deja vacío sale de su plantilla */
     private function give(string $courseId, string $studentId, ?string $grade, stdClass $settings): bool
     {
         $person = $this->people->describe([$studentId])[$studentId] ?? abort(404);
@@ -100,10 +100,12 @@ final readonly class Issuer
         $code = self::code();
 
         return $this->context->elevate(fn (): bool => DB::transaction(function () use ($courseId, $studentId, $grade, $settings, $person, $title, $code): bool {
+            $look = DB::table('certificate_templates')->where('id', $settings->template_id ?? $this->templates->standard())->sole();
             // La base guarda uno solo vigente: si otra petición llegó antes, esta no inserta nada
             $new = DB::table('certificates')->insertOrIgnore([
                 'tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'student_id' => $studentId, 'code' => $code, 'student_name' => "{$person['first_name']} {$person['last_name']}",
-                'course_title' => $title, 'institution_name' => DB::table('tenants')->value('name'), 'grade' => $grade, 'hours' => $settings->hours, 'signer_name' => $settings->signer_name, 'signer_role' => $settings->signer_role,
+                'course_title' => $title, 'institution_name' => DB::table('tenants')->value('name'), 'grade' => $grade, 'hours' => $settings->hours ?? $look->hours,
+                'signer_name' => $settings->signer_name ?? $look->signer_name, 'signer_role' => $settings->signer_name === null ? $look->signer_role : $settings->signer_role, 'heading' => $look->title, 'body' => $look->body, 'color' => $look->color,
                 'issued_at' => now(), 'expires_at' => $settings->valid_months === null ? null : now()->addMonthsNoOverflow($settings->valid_months),
             ]) > 0;
             if ($new) {

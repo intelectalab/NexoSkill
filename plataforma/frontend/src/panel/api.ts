@@ -62,7 +62,10 @@ export type BlockId =
   | 'methods'
   | 'tickets'
   | 'teachers'
-  | 'activity';
+  | 'activity'
+  // Solo en un jardín
+  | 'rooms'
+  | 'support';
 export interface Block {
   id: BlockId;
   on: boolean;

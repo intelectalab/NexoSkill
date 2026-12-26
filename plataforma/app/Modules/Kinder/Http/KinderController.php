@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Kinder\Http;
 
 use App\Modules\Kinder\Application\DayBook;
+use App\Modules\Kinder\Application\Today;
 use App\Modules\Kinder\Domain\Area;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,7 +13,12 @@ use Illuminate\Validation\Rule;
 
 final readonly class KinderController
 {
-    public function __construct(private DayBook $book) {}
+    public function __construct(private DayBook $book, private Today $today) {}
+
+    public function today(): JsonResponse
+    {
+        return new JsonResponse(['data' => $this->today->show()]);
+    }
 
     public function day(Request $request, string $course): JsonResponse
     {

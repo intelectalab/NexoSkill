@@ -155,6 +155,13 @@ final readonly class Attendance implements StudentAttendance
             ->groupBy('m.student_id')->havingRaw("bool_and(m.status in ('ABSENT','EXCUSED'))")->pluck('m.student_id')->all();
     }
 
+    public function marked(array $courseIds, string $date): array
+    {
+        /** @var array<string, bool> */
+        return DB::table('attendance_marks as m')->join('attendance_sheets as s', 's.id', '=', 'm.sheet_id')->whereIn('s.course_id', $courseIds)->where('s.held_on', $date)
+            ->groupBy('m.student_id')->selectRaw("m.student_id, bool_or(m.status in ('PRESENT','LATE')) as here")->pluck('here', 'student_id')->all();
+    }
+
     /**
      * «percent»: de las clases que le tocaban, a cuántas asistió. Llegar tarde es asistir; una falta justificada no cuenta.
      *

@@ -1,5 +1,5 @@
 import { day } from '../dates';
-import type { Missing } from './api';
+import type { Certificate, Missing } from './api';
 
 export const texts = {
   states: { VALID: 'Vigente', EXPIRED: 'Venció', REVOKED: 'Anulado' },
@@ -19,6 +19,66 @@ export const texts = {
           : `Llegar a ${m.needed}: va en ${m.grade}, con lo que falta entregar en cero.`;
     }
   },
+  verdict: (c: Certificate) =>
+    c.state === 'VALID'
+      ? 'Este certificado es auténtico y está vigente.'
+      : c.state === 'EXPIRED'
+        ? `Este certificado es auténtico, pero venció el ${day(c.expires_at ?? '')}.`
+        : `Este certificado está anulado desde el ${day(c.revoked_at ?? '')}. Ya no vale.`,
+  admin: {
+    title: 'Certificados',
+    check: 'Comprobar un código',
+    designs: 'Plantillas',
+    another: 'Nueva plantilla',
+    design: 'Plantilla',
+    fields: {
+      name: 'Nombre interno',
+      title: 'Título',
+      body: 'Texto',
+      hours: 'Horas',
+      color: 'Color',
+      signer_name: 'Quién firma',
+      signer_role: 'Cargo',
+    },
+    nameHint: 'Para reconocerla. No sale en el certificado.',
+    used: (courses: string[]) =>
+      `Se entrega al terminar los cursos que la usan: ${courses.join(', ')}.`,
+    unused: 'Todavía ningún curso la entrega. Se elige en cada curso, en «Certificado».',
+    keeps: 'Los certificados que ya diste no cambian.',
+    sample: { student: 'Nombre del alumno', course: 'Nombre del curso' },
+    save: 'Guardar',
+    create: 'Crear plantilla',
+    saved: 'Guardada.',
+    remove: 'Quitar',
+    removeTitle: (name: string) => `Quitar la plantilla «${name}»`,
+    removeDetail: 'Ningún curso la entrega. Los certificados que se dieron con ella siguen igual.',
+    issued: 'Emitidos',
+    none: 'Cuando alguien termine un curso, su certificado aparecerá aquí.',
+    search: 'Buscar por persona, curso o código',
+    count: (n: number) =>
+      n === 0
+        ? 'No hay ninguno así.'
+        : n === 1
+          ? '1 certificado'
+          : `${n.toLocaleString('es-PE')} certificados`,
+    columns: {
+      code: 'Código',
+      person: 'Persona',
+      course: 'Curso',
+      date: 'Fecha',
+      state: 'Anular',
+    },
+    pages: 'Páginas de certificados',
+    previous: 'Anterior',
+    next: 'Siguiente',
+    page: (n: number, of: number) => `Página ${String(n)} de ${String(of)}`,
+    checkTitle: 'Comprobar un certificado',
+    checkDetail: 'Cualquiera puede hacerlo desde el enlace o el QR del certificado, sin cuenta.',
+    checkIt: 'Comprobar',
+    close: 'Cerrar',
+    notFound: 'Ningún certificado tiene ese código.',
+    belongs: (who: string, course: string, on: string) => `${who}, curso «${course}», ${on}.`,
+  },
   mine: {
     title: 'Mis certificados',
     empty: 'Todavía no tienes certificados. Aparecen aquí cuando terminas un curso que los da.',
@@ -34,16 +94,11 @@ export const texts = {
     missing: 'No encontramos este certificado',
     missingDetail:
       'Revisa que el código esté bien escrito. Tiene 12 letras y números, como ABCD-EFGH-JKMN.',
-    valid: 'Este certificado es auténtico y está vigente.',
-    expired: (iso: string) => `Este certificado es auténtico, pero venció el ${day(iso)}.`,
-    revoked: (iso: string) => `Este certificado está anulado desde el ${day(iso)}. Ya no vale.`,
-    gives: 'Certifica que',
-    finished: 'terminó el curso',
+    grants: (institution: string) => `${institution} otorga el presente a`,
+    finished: 'por completar satisfactoriamente el curso',
     grade: (g: string) => `Nota final: ${g}`,
     hours: (n: number) => (n === 1 ? '1 hora' : `${String(n)} horas`),
-    on: (iso: string) => day(iso),
     until: (iso: string) => `Vale hasta el ${day(iso)}`,
-    check: 'Comprueba este certificado',
     code: 'Código',
     qr: 'Código QR que lleva a esta página',
     print: 'Descargar o imprimir',
@@ -52,7 +107,10 @@ export const texts = {
     void: 'ANULADO',
   },
   course: {
-    enable: 'Dar un certificado a quien termine el curso',
+    gives: 'Se entrega al terminar',
+    nothing: 'Este curso no entrega',
+    template: (name: string) => `Plantilla: ${name}`,
+    fromTemplate: (value: string) => `Vacío: ${value}, como en la plantilla.`,
     enableHint: 'Se entrega solo, una vez por alumno, al terminar todo lo obligatorio.',
     pass: (p: string) => `Además, pedir nota aprobatoria: ${p} o más`,
     passHint: 'Lo que no entregó cuenta como cero.',

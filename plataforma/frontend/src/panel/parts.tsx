@@ -25,6 +25,7 @@ import { useLoad } from '../ui/useLoad';
 import { type Block, type BlockId, panel, type PanelData, type Trend } from './api';
 import { Board, Box, Row } from './Board';
 import { Change } from './Chart';
+import type { Garden } from './garden';
 import { texts } from './texts';
 
 const t = texts;
@@ -75,6 +76,7 @@ export function PanelPage({
   figures,
   children,
   body,
+  garden = null,
 }: {
   me: Me;
   /** Cuánto espera. Null mientras carga. */
@@ -89,13 +91,20 @@ export function PanelPage({
   figures: Figure[];
   children?: ReactNode;
   body: Partial<Record<BlockId, () => ReactNode>>;
+  /** En un jardín: con sus cifras y sus cajas por delante, y lo demás apagado hasta que lo enciendan. */
+  garden?: Garden | null;
 }) {
   const say = useSay();
   const [now] = useState(() => new Date());
   const [editing, setEditing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, , setSaved] = useLoad((signal) => panel.layout(signal), 'layout');
-  const layout = arranged(saved, order, hidden).filter((b) => allowed(b.id));
+  const first = garden?.first ?? [];
+  const rest = order.filter((id) => !first.includes(id));
+  const layout = arranged(saved, [...first, ...rest], garden ? rest : hidden).filter(
+    (b) => first.includes(b.id) || allowed(b.id),
+  );
+  const parts = { ...body, ...garden?.body };
   const arrange = (blocks: Block[] | null) => {
     const before = saved;
     setSaved(blocks);
@@ -116,7 +125,8 @@ export function PanelPage({
             {t.greeting(now.getHours())}, {me.first_name}
           </h1>
           <p>
-            {waiting !== null &&
+            {garden === null &&
+              waiting !== null &&
               (waiting === 0 ? (
                 t.clear
               ) : (
@@ -127,7 +137,7 @@ export function PanelPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 max-sm:w-full">
-          {onDays && (
+          {onDays && !garden && (
             <div
               role="group"
               aria-label={t.period}
@@ -160,17 +170,22 @@ export function PanelPage({
       </header>
       {problem && <Notice>{problem}</Notice>}
       {editing && <Arrange blocks={layout} onChange={arrange} />}
-      <Figures items={figures} />
-      {children}
-      <Board>
+      <Figures items={garden?.figures ?? figures} />
+      {!garden && children}
+      <Board halves={garden !== null}>
         {layout
           .filter((b) => b.on)
           .map(({ id }) => (
-            <Box key={id} title={say(t.blocks[id])} wide={WIDE[id] ?? 1}>
-              {body[id]?.()}
+            <Box
+              key={id}
+              title={(id === 'pending' && garden?.title) || say(t.blocks[id])}
+              wide={WIDE[id] ?? 1}
+            >
+              {parts[id]?.()}
             </Box>
           ))}
       </Board>
+      {garden && children}
     </div>
   );
 }
@@ -283,30 +298,49 @@ export interface PendingLine {
   text: (n: number) => string;
   to: string;
   icon: LucideIcon;
+  /** Qué abrir al llegar. */
+  open?: string;
+  /** El número va después, entre paréntesis. */
+  after?: boolean;
 }
 
-export function Pending({ lines: all }: { lines: PendingLine[] }) {
+export function Pending({
+  lines: all,
+  none = t.pending.none,
+}: {
+  lines: PendingLine[];
+  none?: string;
+}) {
   const say = useSay();
   const lines = all.filter((line) => line.n > 0);
   if (lines.length === 0)
     return (
       <p className="flex items-center gap-2">
-        <CheckIcon aria-hidden="true" className="text-ok size-5" /> {t.pending.none}
+        <CheckIcon aria-hidden="true" className="text-ok size-5" /> {none}
       </p>
     );
   return (
     <ul className="grid gap-1.5">
-      {lines.map(({ n, text, to, icon: Icon }) => (
+      {lines.map(({ n, text, to, icon: Icon, open, after }) => (
         <li key={text(2)}>
           <Link
             to={to}
+            open={open ?? false}
             className="hover:bg-chip -mx-1 grid grid-cols-[2.375rem_1fr_auto] items-center gap-3 rounded-lg px-1 py-1 leading-tight no-underline"
           >
             <span className="bg-chip grid size-9.5 place-items-center rounded-xl">
               <Icon aria-hidden="true" className="size-5" strokeWidth={1.8} />
             </span>
             <span>
-              <b>{n}</b> {say(text(n))}
+              {after ? (
+                <>
+                  {say(text(n))} <b>({n})</b>
+                </>
+              ) : (
+                <>
+                  <b>{n}</b> {say(text(n))}
+                </>
+              )}
             </span>
             <ChevronRight aria-hidden="true" className="text-muted size-4" />
           </Link>

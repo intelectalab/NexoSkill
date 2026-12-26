@@ -202,3 +202,32 @@ it('quien entra con contraseña ve la pantalla de los niños solo si todo lo suy
     School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['level' => 'SCHOOL']);
     $this->school->call('GET', '/session')->assertJsonPath('data.child', false);
 });
+
+it('hoy en el aula: quién vino, a quién falta mandarle la agenda y a quién acompañar', function (): void {
+    ($this->add)('TEXT', 'Cuento', ['text' => 'Había una vez.', 'rule' => ['completion' => 'VIEW']])->assertCreated();
+    $this->school->call('POST', "/courses/{$this->course['id']}/publish")->assertOk();
+    $this->school->call('POST', '/groups', ['name' => 'Los Tucanes'])->assertSuccessful();
+    ($this->as)('miss@ejemplo.test');
+    $today = fn (): TestResponse => $this->school->call('GET', '/kinder/today')->assertOk();
+    // Solo su aula: la otra no tiene curso suyo
+    $today()->assertJsonPath('data.children', 2)->assertJsonPath('data.present', 0)->assertJsonPath('data.unmarked', 2)->assertJsonPath('data.untold', 2)->assertJsonPath('data.course_id', $this->course['id'])
+        ->assertJsonPath('data.games', ['assigned' => 1, 'percent' => 0])->assertJsonPath('data.help', [])->assertJsonPath('data.rooms', [['id' => $this->group, 'name' => 'Los Colibríes', 'children' => 2, 'present' => 0, 'teachers' => ['Ana Prueba']]]);
+
+    $day = now()->setTimezone('America/Lima')->toDateString();
+    $this->school->call('PUT', "/courses/{$this->course['id']}/attendance", ['date' => $day, 'title' => null, 'marks' => [
+        ['student_id' => $this->mateo, 'status' => 'LATE', 'reason' => null], ['student_id' => $this->luz, 'status' => 'ABSENT', 'reason' => null]]])->assertSuccessful();
+    $today()->assertJsonPath('data.present', 1)->assertJsonPath('data.unmarked', 0)->assertJsonPath('data.untold', 1)->assertJsonPath('data.rooms.0.present', 1);
+
+    $sheet = ['day' => $day, 'send' => false, 'notes' => [['student_id' => $this->mateo, 'ate' => 'ALL', 'rested' => true, 'mood' => 'HAPPY', 'note' => null]]];
+    $this->school->call('PUT', "/courses/{$this->course['id']}/day", $sheet)->assertOk();
+    $today()->assertJsonPath('data.untold', 1);
+    $this->school->call('PUT', "/courses/{$this->course['id']}/day", [...$sheet, 'send' => true])->assertOk();
+    $this->school->call('PUT', "/courses/{$this->course['id']}/areas/{$this->luz}", ['levels' => ['MOTOR' => 'START', 'MATH' => 'ACHIEVED'], 'comment' => null])->assertOk();
+    $today()->assertJsonPath('data.untold', 0)->assertJsonPath('data.help', [['id' => $this->luz, 'name' => 'Luz Prueba', 'areas' => ['MOTOR']]]);
+
+    ($this->as)('admin@ejemplo.test');
+    $today()->assertJsonCount(2, 'data.rooms')->assertJsonPath('data.children', 2);
+    $this->school->person('TEACHER', 'otra@ejemplo.test');
+    ($this->as)('otra@ejemplo.test');
+    $today()->assertJsonPath('data.children', 0)->assertJsonPath('data.rooms', [])->assertJsonPath('data.games.percent', null);
+});

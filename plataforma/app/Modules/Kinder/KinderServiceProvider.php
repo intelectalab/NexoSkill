@@ -20,6 +20,7 @@ final class KinderServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Route::get('api/v1/kinder/today', [KinderController::class, 'today'])->middleware(['institution', 'person:TEACHER,COORDINATOR']);
         Route::prefix('api/v1/courses/{course}')->whereUuid('course')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
             Route::get('day', [KinderController::class, 'day']);
             Route::put('day', [KinderController::class, 'save'])->middleware('may:attendance.take');

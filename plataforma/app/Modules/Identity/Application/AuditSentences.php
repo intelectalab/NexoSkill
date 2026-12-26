@@ -50,6 +50,8 @@ final class AuditSentences
         'course.weights_changed' => ['grades', 'cambió cuánto vale cada nota en «{course}»'],
         'grade.changed' => ['grades', 'cambió la nota de {person} en «{name}»'],
         'certificate.revoked' => ['grades', 'anuló un certificado. Motivo: {reason}'],
+        'certificate.template_saved' => ['grades', 'guardó la plantilla de certificado «{name}»'],
+        'certificate.template_deleted' => ['grades', 'quitó la plantilla de certificado «{name}»'],
         'institution.grade_scale_changed' => ['grades', 'cambió la escala de notas'],
         'institution.substitute_rule_changed' => ['grades', 'cambió la regla del sustitutorio'],
 
@@ -107,6 +109,9 @@ final class AuditSentences
         'training.unassigned' => ['courses', 'dejó de asignar el curso «{course}»'],
         'training.reminded' => ['courses', 'recordó el curso «{course}» a quienes les falta: {people}'],
         'institution.appearance_changed' => ['institution', 'cambió la apariencia'],
+        'institution.mail_changed' => ['institution', 'cambió el correo automático «{name}»'],
+        'institution.mail_turned_on' => ['institution', 'encendió el correo automático «{name}»'],
+        'institution.mail_turned_off' => ['institution', 'apagó el correo automático «{name}»'],
         'institution.setup_finished' => ['institution', 'terminó de crear el sitio'],
         'institution.logo_changed' => ['institution', 'cambió el logo'],
         'institution.logo_removed' => ['institution', 'quitó el logo'],

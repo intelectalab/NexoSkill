@@ -10,12 +10,14 @@ use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Courses\Domain\Events\StudentsEnrolled;
 use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Domain\Events\GuardianConfirmed;
 use App\Modules\Kinder\Domain\Events\DaySent;
 use App\Modules\Messages\Domain\Events\MessageSent;
 use App\Modules\MockExams\Domain\Events\MockPublished;
+use App\Modules\Notices\Domain\AutomaticMail;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Reports\Domain\Events\StudentReminded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
@@ -41,18 +43,30 @@ final readonly class WhenToNotify
     public function graded(GradeChanged|AnswersGraded $event): void
     {
         $title = $this->courses->items([$event->itemId])[$event->itemId]['title'] ?? 'tu actividad';
-        [$subject, $body] = match ($event instanceof GradeChanged ? $event->how : 'GRADED') {
+        $how = $event instanceof GradeChanged ? $event->how : 'GRADED';
+        [$subject, $body] = match ($how) {
             'RETURNED' => ["Tienes algo que corregir en «{$title}»", 'Tu docente te devolvió la tarea con un comentario. Corrígela y envíala de nuevo.'],
             'CHANGED' => ["Tu nota de «{$title}» cambió", 'Tu docente la cambió. Mírala en la actividad.'],
             default => ["Ya tienes nota en «{$title}»", 'Tu docente la calificó. Mira tu nota y su comentario.'],
         };
-        $this->notifier->send([$event->studentId], 'GRADE', $subject, $body, "/cursos/{$event->courseId}/{$event->itemId}", 'grade:'.Str::uuid());
+        $this->notifier->send([$event->studentId], 'GRADE', $subject, $body, "/cursos/{$event->courseId}/{$event->itemId}", 'grade:'.Str::uuid(),
+            // Devolverla o corregir la nota no es publicarla: eso siempre se avisa
+            mail: in_array($how, ['RETURNED', 'CHANGED'], true) ? null : AutomaticMail::Grade, values: ['actividad' => $title, 'curso' => $this->courses->published($event->courseId)['course']['title'] ?? '']);
+    }
+
+    /** Por una compra, un plan o una asignación ya le llega otro aviso. */
+    public function enrolled(StudentsEnrolled $event): void
+    {
+        if (in_array($event->how, ['person', 'list', 'group', 'company'], true)) {
+            $this->notifier->send($event->studentIds, 'COURSE', "Ya estás en «{$event->courseTitle}»", 'Empieza cuando quieras.', "/cursos/{$event->courseId}", "enrolled:{$event->courseId}:".now()->toDateString(),
+                mail: AutomaticMail::Enrolled, values: ['curso' => $event->courseTitle]);
+        }
     }
 
     public function certificate(CertificateIssued|CertificateRevoked $event): void
     {
         $event instanceof CertificateIssued
-            ? $this->notifier->send([$event->studentId], 'CERTIFICATE', "Terminaste «{$event->courseTitle}»", 'Tu certificado ya está listo. Puedes verlo y descargarlo.', "/certificado/{$event->code}", "certificate:{$event->code}")
+            ? $this->notifier->send([$event->studentId], 'CERTIFICATE', "Terminaste «{$event->courseTitle}»", 'Tu certificado ya está listo. Puedes verlo y descargarlo.', "/certificado/{$event->code}", "certificate:{$event->code}", mail: AutomaticMail::Certificate, values: ['curso' => $event->courseTitle])
             : $this->notifier->send([$event->studentId], 'CERTIFICATE', "Se anuló tu certificado de «{$event->courseTitle}»", "Motivo: {$event->reason}", '/certificados', "revoked:{$event->code}");
     }
 
@@ -136,7 +150,7 @@ final readonly class WhenToNotify
             'REJECTED' => ["No encontramos tu pago de «{$event->title}»", "Motivo: {$event->reason} Revisa el número de operación y envíalo otra vez.", '/catalogo/compras'],
             default => ["Se anuló tu compra de «{$event->title}»", "Motivo: {$event->reason}", '/catalogo/compras'],
         };
-        $this->notifier->send([$event->studentId], 'SALE', $title, $body, $path, $key);
+        $this->notifier->send([$event->studentId], 'SALE', $title, $body, $path, $key, mail: $event->to === 'PAID' ? AutomaticMail::Paid : null, values: ['curso' => $event->title]);
     }
 
     /** Alguien dejó sus datos en la página de cursos. */
@@ -151,7 +165,8 @@ final readonly class WhenToNotify
     {
         $day = self::date($event->dueOn);
         $what = $event->parts === 1 ? "el pago de este mes de «{$event->title}»" : "la cuota {$event->part} de {$event->parts} de «{$event->title}»";
-        $this->notifier->send([$event->studentId], 'SALE', $event->late ? "Venció $what" : "Pronto vence $what", $event->late ? "Venció el $day. Si ya pagaste, avísalo en «Mis compras»." : "Vence el $day. En «Mis compras» ves cómo pagar.", '/catalogo/compras', "installment:{$event->orderId}:".($event->late ? 'late' : 'soon'));
+        $this->notifier->send([$event->studentId], 'SALE', $event->late ? "Venció $what" : "Pronto vence $what", $event->late ? "Venció el $day. Si ya pagaste, avísalo en «Mis compras»." : "Vence el $day. En «Mis compras» ves cómo pagar.", '/catalogo/compras', "installment:{$event->orderId}:".($event->late ? 'late' : 'soon'),
+            mail: $event->late ? null : AutomaticMail::Installment, values: ['curso' => $event->title, 'fecha' => $day]);
     }
 
     public function planEnded(PlanEnded $event): void

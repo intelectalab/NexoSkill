@@ -118,7 +118,7 @@ it('cualquiera con el código lo comprueba sin cuenta, y no ve nada más', funct
 
     $seen = $this->school->call('GET', '/certificates/'.strtolower($code))->assertOk()->assertHeader('X-Robots-Tag', 'noindex')
         ->assertJsonPath('data.student', 'Ana Prueba')->assertJsonPath('data.title', 'Primeros auxilios')->assertJsonPath('data.hours', 40)->assertJsonPath('data.signer.name', 'Rosa Díaz');
-    expect(array_keys($seen->json('data')))->toBe(['code', 'student', 'title', 'grade', 'issued_at', 'expires_at', 'revoked_at', 'state', 'institution', 'hours', 'signer', 'qr'])
+    expect(array_keys($seen->json('data')))->toBe(['code', 'student', 'title', 'grade', 'issued_at', 'expires_at', 'revoked_at', 'state', 'institution', 'hours', 'heading', 'body', 'color', 'signer', 'qr'])
         ->and(json_encode($seen->json()))->not->toContain('ana@ejemplo.test')->not->toContain($this->ana);
     $this->school->call('GET', '/certificates/ZZZZ-ZZZZ-ZZZZ')->assertNotFound();
 

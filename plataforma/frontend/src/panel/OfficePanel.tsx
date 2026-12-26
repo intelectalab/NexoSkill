@@ -34,6 +34,7 @@ import { useLoad } from '../ui/useLoad';
 import { type BlockId, panel } from './api';
 import { Row } from './Board';
 import { Ranking, TrendChart } from './Chart';
+import { useGarden } from './garden';
 import { Heat } from './Heat';
 import {
   Courses,
@@ -107,6 +108,7 @@ export function OfficePanel({ me }: { me: Me }) {
   const sells = useMay('sales.manage') && selling;
   const business = level === 'ACADEMY' || level === 'CENTER';
   const period = String(days);
+  const garden = useGarden(level === 'KINDER', false);
 
   const [data, dataError, setData] = useLoad(
     (signal) => (sees ? panel.get(signal) : Promise.resolve(null)),
@@ -254,15 +256,19 @@ export function OfficePanel({ me }: { me: Me }) {
     return ['enrollments', 'help', 'visits', 'teachers'].includes(id) ? sees : true;
   };
 
-  const body: Record<BlockId, () => ReactNode> = {
-    pending: () => (
-      <Loaded
-        value={known ? lines : null}
-        error={dataError ?? wholeError ?? takingsError ?? deskError ?? complaintsError}
-      >
-        {(shown) => <Pending lines={shown} />}
-      </Loaded>
-    ),
+  const body: Partial<Record<BlockId, () => ReactNode>> = {
+    pending: () =>
+      garden ? (
+        // Un pago o un reclamo también esperan en un jardín
+        garden.pending(lines.filter((line) => line.to !== '/avance'))
+      ) : (
+        <Loaded
+          value={known ? lines : null}
+          error={dataError ?? wholeError ?? takingsError ?? deskError ?? complaintsError}
+        >
+          {(shown) => <Pending lines={shown} />}
+        </Loaded>
+      ),
     income: () => (
       <Loaded value={takings} error={takingsError}>
         {({ income }) => <TrendChart name={t.blocks.income} trend={income} show={soles} />}
@@ -423,8 +429,9 @@ export function OfficePanel({ me }: { me: Me }) {
       allowed={allowed}
       figures={figures}
       body={body}
+      garden={garden}
     >
-      {level === 'KINDER' && <Classrooms />}
+      {garden && <Classrooms />}
     </PanelPage>
   );
 }

@@ -31,6 +31,7 @@ const icons: Record<NoticeItem['kind'], LucideIcon> = {
   FAMILY: Users,
   MESSAGE: MessageCircle,
   REMINDER: BookOpen,
+  COURSE: BookOpen,
 };
 
 /** Se actualiza al cambiar de pantalla: no hace falta tener la página preguntando todo el tiempo. */

@@ -15,6 +15,9 @@ interface ChildClassrooms
      */
     public function manageable(): array;
 
+    /** @return list<array{id: string, name: string, courses: list<string>, children: list<string>}> esas mismas secciones, con sus cursos y sus niños */
+    public function rooms(): array;
+
     /** ¿Todo lo que tiene ese alumno es de kinder? */
     public function isChild(string $studentId): bool;
 

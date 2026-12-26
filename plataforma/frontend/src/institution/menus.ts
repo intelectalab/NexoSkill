@@ -23,6 +23,7 @@ import {
   type LucideIcon,
   Map,
   MapPin,
+  Mail,
   Medal,
   Megaphone,
   MessageCircle,
@@ -310,6 +311,13 @@ const screens: Record<Role, Record<string, Screen>> = {
       about: 'La semana de cada docente.',
       feature: 'timetable',
     },
+    '/certificados': {
+      icon: Award,
+      label: 'Certificados',
+      about: 'Cómo se ven y a quiénes se dieron.',
+      need: 'certificates.manage',
+      feature: 'certificates',
+    },
     '/retos/insignias': {
       icon: Medal,
       label: 'Insignias',
@@ -425,6 +433,12 @@ const screens: Record<Role, Record<string, Screen>> = {
       icon: Palette,
       label: 'Marca',
       about: 'El logo, los colores, la letra y el diseño.',
+      need: 'institution.manage',
+    },
+    '/correos': {
+      icon: Mail,
+      label: 'Correos automáticos',
+      about: 'Los que se envían solos: su texto, y cuáles van apagados.',
       need: 'institution.manage',
     },
   },
@@ -550,12 +564,19 @@ const settings: Entry[] = [
   '/ventas/pagina',
   '/sedes',
   '/apariencia',
+  '/correos',
 ];
 const everyone: Entry[] = ['/alumnos', '/docentes', '/familias', '/mensajes', ...accounts];
 const analysis: Entry[] = ['/avance', '/auditoria'];
-const forSale: Entry[] = ['/cursos', '/banco', '/retos/insignias'];
+const forSale: Entry[] = ['/cursos', '/banco', '/certificados', '/retos/insignias'];
 /** Donde no van entre lo que se vende, las rutas van junto a los cursos. */
-const withPaths: Entry[] = ['/cursos', '/cursos/rutas', '/banco', '/retos/insignias'];
+const withPaths: Entry[] = [
+  '/cursos',
+  '/cursos/rutas',
+  '/banco',
+  '/certificados',
+  '/retos/insignias',
+];
 const assigning: Entry[] = ['/capacitacion', '/capacitacion/areas'];
 type Office = Partial<Record<Group, Entry[]>>;
 
@@ -567,6 +588,7 @@ const school: Office = {
     '/banco',
     ['/secciones', 'Grados y secciones'],
     '/horario',
+    '/certificados',
     '/retos/insignias',
   ],
   people: everyone,
@@ -595,13 +617,28 @@ const offices: Record<Level, Office> = {
   CENTER: { sell: sell.courses, academic: withPaths, people: everyone, analysis },
   HIGHER: {
     sell: sell.courses,
-    academic: ['/cursos', '/cursos/rutas', '/banco', '/secciones', '/horario', '/retos/insignias'],
+    academic: [
+      '/cursos',
+      '/cursos/rutas',
+      '/banco',
+      '/secciones',
+      '/horario',
+      '/certificados',
+      '/retos/insignias',
+    ],
     people: everyone,
     analysis,
   },
   COMPANY: {
     sell: sell.courses,
-    academic: ['/cursos', ...assigning, '/cursos/rutas', '/banco', '/retos/insignias'],
+    academic: [
+      '/cursos',
+      ...assigning,
+      '/cursos/rutas',
+      '/banco',
+      '/certificados',
+      '/retos/insignias',
+    ],
     people: everyone,
     analysis,
   },

@@ -7,6 +7,7 @@ namespace App\Modules\Certificates;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Application\WhenSomethingChanges;
 use App\Modules\Certificates\Http\CertificateController;
+use App\Modules\Certificates\Http\TemplateController;
 use App\Modules\Courses\Domain\Events\CoursePublished;
 use App\Modules\Courses\Domain\Events\WorkFinished;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
@@ -33,6 +34,13 @@ final class CertificatesServiceProvider extends ServiceProvider
             // Sin cuenta. El límite es por dirección: alcanza para comprobar y no para adivinar códigos
             Route::get('certificates/{code}', [CertificateController::class, 'verify'])->where('code', '[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}')->middleware('throttle:certificates');
             Route::middleware('person:STUDENT')->get('learn/certificates', [CertificateController::class, 'mine']);
+            Route::middleware(['person:COORDINATOR', 'may:certificates.manage'])->group(function (): void {
+                Route::get('certificate-templates', [TemplateController::class, 'index']);
+                Route::post('certificate-templates', [TemplateController::class, 'save']);
+                Route::put('certificate-templates/{template}', [TemplateController::class, 'save'])->whereUuid('template');
+                Route::delete('certificate-templates/{template}', [TemplateController::class, 'destroy'])->whereUuid('template');
+                Route::get('issued-certificates', [CertificateController::class, 'issued']);
+            });
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
                 Route::get('courses/{course}/certificates', [CertificateController::class, 'index'])->whereUuid('course');
                 Route::put('courses/{course}/certificates', [CertificateController::class, 'configure'])->whereUuid('course')->middleware('may:certificates.manage');

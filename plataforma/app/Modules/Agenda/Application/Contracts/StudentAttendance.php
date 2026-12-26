@@ -22,4 +22,12 @@ interface StudentAttendance
 
     /** @return list<string> quienes faltaron a ese curso ese día, justificados o no */
     public function absent(string $courseId, string $date): array;
+
+    /**
+     * A quiénes se les pasó lista ese día en alguno de esos cursos.
+     *
+     * @param  list<string>  $courseIds
+     * @return array<string, bool> si vino, aunque sea a uno
+     */
+    public function marked(array $courseIds, string $date): array;
 }

@@ -1,21 +1,23 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 
 import { day } from '../dates';
 import { asApiError } from '../http';
 import { Tag } from '../participation/common';
 import { useMay } from '../permissions';
+import { TemplateContext, useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
-import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
-import { TextArea } from '../ui/TextArea';
+import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { certificates, type CourseCertificates } from './api';
 import { MissingList } from './MyCertificates';
+import { Paper } from './Paper';
+import { Revoke } from './Revoke';
 import { texts } from './texts';
 
 const t = texts.course;
@@ -144,8 +146,11 @@ function Form({
   onSaved: (next: CourseCertificates) => void;
 }) {
   const s = data.settings;
+  const say = useSay();
+  const { place } = useContext(TemplateContext);
+  const [today] = useState(() => new Date().toISOString());
   const [values, setValues] = useState({
-    is_enabled: s.is_enabled,
+    template_id: s.is_enabled ? (s.template_id ?? data.templates[0]?.id ?? '') : '',
     needs_pass: s.needs_pass,
     hours: String(s.hours ?? ''),
     valid_months: String(s.valid_months ?? ''),
@@ -157,117 +162,116 @@ function Form({
     setValues({ ...values, ...change });
     setSaved(false);
   };
+  const design = data.templates.find((d) => d.id === values.template_id);
+  const hours = Number(values.hours) || (design?.hours ?? null);
   const form = useSubmit(async () => {
-    onSaved(await certificates.save(courseId, values));
+    onSaved(await certificates.save(courseId, { ...values, is_enabled: design !== undefined }));
     setSaved(true);
   });
   return (
-    <form onSubmit={form.onSubmit} className="grid max-w-2xl gap-5" noValidate>
-      {form.message && <Notice>{form.message}</Notice>}
-      <div>
-        <Check checked={values.is_enabled} onChange={(e) => set({ is_enabled: e.target.checked })}>
-          <span className="font-semibold">{t.enable}</span>
-        </Check>
-        <p className="text-muted">{t.enableHint}</p>
-      </div>
-      {values.is_enabled && (
-        <>
-          {data.pass === null ? (
-            <p className="text-muted">{t.noGrades}</p>
-          ) : (
-            <div>
-              <Check
-                checked={values.needs_pass}
-                onChange={(e) => set({ needs_pass: e.target.checked })}
-              >
-                {t.pass(data.pass)}
-              </Check>
-              <p className="text-muted">{t.passHint}</p>
-            </div>
-          )}
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field
-              label={t.hours}
-              hint={t.optional}
-              inputMode="numeric"
-              value={values.hours}
-              onChange={(e) => set({ hours: e.target.value })}
-              error={form.fields.hours}
-            />
-            <Field
-              label={t.months}
-              hint={t.monthsHint}
-              inputMode="numeric"
-              value={values.valid_months}
-              onChange={(e) => set({ valid_months: e.target.value })}
-              error={form.fields.valid_months}
-            />
-            <Field
-              label={t.signer}
-              hint={t.optional}
-              maxLength={120}
-              value={values.signer_name}
-              onChange={(e) => set({ signer_name: e.target.value })}
-              error={form.fields.signer_name}
-            />
-            <Field
-              label={t.role}
-              maxLength={120}
-              value={values.signer_role}
-              onChange={(e) => set({ signer_role: e.target.value })}
-              error={form.fields.signer_role}
-            />
-          </div>
-          <p className="text-muted">{t.note}</p>
-        </>
-      )}
-      <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={form.busy}>
-          {t.save}
-        </Button>
-        <p role="status" className={saved ? 'text-ok font-semibold' : 'sr-only'}>
-          {saved && (values.is_enabled ? t.saved : t.savedOff)}
-        </p>
-      </div>
-    </form>
-  );
-}
-
-function Revoke({
-  id,
-  name,
-  onDone,
-  onClose,
-}: {
-  id: string;
-  name: string;
-  onDone: (next: CourseCertificates) => void;
-  onClose: () => void;
-}) {
-  const [reason, setReason] = useState('');
-  const form = useSubmit(async () => onDone(await certificates.revoke(id, reason)));
-  return (
-    <Dialog title={t.revokeTitle(name)} onClose={onClose}>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
         {form.message && <Notice>{form.message}</Notice>}
-        <p>{t.revokeDetail}</p>
-        <TextArea
-          label={t.reason}
-          rows={3}
-          maxLength={300}
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          error={form.fields.reason}
-        />
-        <div className="flex flex-wrap gap-3">
+        <div className="grid gap-1">
+          <Select
+            label={t.gives}
+            options={{
+              '': say(t.nothing),
+              ...Object.fromEntries(data.templates.map((d) => [d.id, t.template(d.name)])),
+            }}
+            value={values.template_id}
+            onChange={(e) => set({ template_id: e.target.value })}
+            error={form.fields.template_id}
+          />
+          <p className="text-muted">{say(t.enableHint)}</p>
+        </div>
+        {design && (
+          <>
+            {data.pass === null ? (
+              <p className="text-muted">{t.noGrades}</p>
+            ) : (
+              <div>
+                <Check
+                  checked={values.needs_pass}
+                  onChange={(e) => set({ needs_pass: e.target.checked })}
+                >
+                  {t.pass(data.pass)}
+                </Check>
+                <p className="text-muted">{t.passHint}</p>
+              </div>
+            )}
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field
+                label={t.hours}
+                hint={design.hours === null ? t.optional : t.fromTemplate(String(design.hours))}
+                inputMode="numeric"
+                value={values.hours}
+                onChange={(e) => set({ hours: e.target.value })}
+                error={form.fields.hours}
+              />
+              <Field
+                label={t.months}
+                hint={t.monthsHint}
+                inputMode="numeric"
+                value={values.valid_months}
+                onChange={(e) => set({ valid_months: e.target.value })}
+                error={form.fields.valid_months}
+              />
+              <Field
+                label={t.signer}
+                hint={design.signer_name === null ? t.optional : t.fromTemplate(design.signer_name)}
+                maxLength={120}
+                value={values.signer_name}
+                onChange={(e) => set({ signer_name: e.target.value })}
+                error={form.fields.signer_name}
+              />
+              <Field
+                label={t.role}
+                maxLength={120}
+                value={values.signer_role}
+                onChange={(e) => set({ signer_role: e.target.value })}
+                error={form.fields.signer_role}
+              />
+            </div>
+            <p className="text-muted">{t.note}</p>
+          </>
+        )}
+        <div className="flex flex-wrap items-center gap-4">
           <Button type="submit" disabled={form.busy}>
-            {t.revoke}
+            {t.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <p role="status" className={saved ? 'text-ok font-semibold' : 'sr-only'}>
+            {saved && (design ? t.saved : t.savedOff)}
+          </p>
         </div>
       </form>
-    </Dialog>
+      {design && (
+        <div className="shadow-lg">
+          <Paper
+            sample
+            logo={place?.logo ?? null}
+            paper={{
+              heading: design.title,
+              body: design.body,
+              color: design.color,
+              institution: place?.name ?? '',
+              student: say(texts.admin.sample.student),
+              title: data.title,
+              grade: null,
+              hours,
+              issued_at: today,
+              expires_at: null,
+              signer: values.signer_name.trim()
+                ? { name: values.signer_name, role: values.signer_role || null }
+                : design.signer_name
+                  ? { name: design.signer_name, role: design.signer_role }
+                  : null,
+              code: 'ABCD-EFGH-JKMN',
+              qr: null,
+            }}
+          />
+        </div>
+      )}
+    </div>
   );
 }

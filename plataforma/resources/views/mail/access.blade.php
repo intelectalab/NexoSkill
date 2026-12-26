@@ -5,7 +5,7 @@
     <p style="margin:0 0 16px;font-weight:700">{{ $institution }}</p>
     <h1 style="margin:0 0 12px;font-size:24px;line-height:1.2">Hola, {{ $name }}</h1>
     @if ($isInvitation)
-      <p>Ya tienes una cuenta. Elige tu contraseña para empezar.</p>
+      <p style="white-space:pre-line">{{ $welcome['body'] }}</p>
     @else
       <p>Pediste cambiar tu contraseña. Elige una nueva con este botón.</p>
     @endif

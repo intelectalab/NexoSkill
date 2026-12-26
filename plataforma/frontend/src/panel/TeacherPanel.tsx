@@ -1,5 +1,5 @@
 import { BookOpen, Database, MessageSquareText, TriangleAlert, Upload, Video } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useContext, useState } from 'react';
 
 import { agenda } from '../agenda/api';
 import { courses } from '../courses/api';
@@ -7,11 +7,23 @@ import { grading } from '../grades/api';
 import type { Me } from '../institution/api';
 import { Classrooms } from '../kids/Classrooms';
 import { useMay } from '../permissions';
+import { TemplateContext } from '../template';
 import { Loaded } from '../ui/Loaded';
 import { useLoad } from '../ui/useLoad';
 import { type BlockId, panel } from './api';
+import { useGarden } from './garden';
 import { Heat } from './Heat';
-import { Courses, DAY, Help, News, PanelPage, Pending, Shortcuts, Soon } from './parts';
+import {
+  Courses,
+  DAY,
+  Help,
+  News,
+  PanelPage,
+  Pending,
+  type PendingLine,
+  Shortcuts,
+  Soon,
+} from './parts';
 import { texts } from './texts';
 
 const t = texts;
@@ -25,6 +37,7 @@ export function TeacherPanel({ me }: { me: Me }) {
   const sees = useMay('reports.view');
   const writes = useMay('bank.edit');
   const attends = useMay('attendance.take');
+  const garden = useGarden(useContext(TemplateContext).level === 'KINDER', true);
 
   const [queue, queueError] = useLoad(
     (signal) => (grades ? grading.queue(signal) : Promise.resolve([])),
@@ -41,30 +54,31 @@ export function TeacherPanel({ me }: { me: Me }) {
   );
   const known = (!grades || queue !== null) && (!sees || data !== null);
 
+  const lines: PendingLine[] = [
+    {
+      n: queue?.filter((p) => p.kind === 'ANSWERS').length ?? 0,
+      text: t.pending.answers,
+      to: '/por-calificar',
+      icon: MessageSquareText,
+    },
+    {
+      n: queue?.filter((p) => p.kind === 'TASK').length ?? 0,
+      text: t.pending.tasks,
+      to: '/por-calificar',
+      icon: Upload,
+    },
+    { n: data?.risk ?? 0, text: t.pending.risk, to: '/alumnos', icon: TriangleAlert },
+  ];
+
   const body: Partial<Record<BlockId, () => ReactNode>> = {
-    pending: () => (
-      <Loaded value={known ? { queue, data } : null} error={queueError ?? dataError}>
-        {() => (
-          <Pending
-            lines={[
-              {
-                n: queue?.filter((p) => p.kind === 'ANSWERS').length ?? 0,
-                text: t.pending.answers,
-                to: '/por-calificar',
-                icon: MessageSquareText,
-              },
-              {
-                n: queue?.filter((p) => p.kind === 'TASK').length ?? 0,
-                text: t.pending.tasks,
-                to: '/por-calificar',
-                icon: Upload,
-              },
-              { n: data?.risk ?? 0, text: t.pending.risk, to: '/alumnos', icon: TriangleAlert },
-            ]}
-          />
-        )}
-      </Loaded>
-    ),
+    pending: () =>
+      garden ? (
+        garden.pending(lines.slice(0, 2))
+      ) : (
+        <Loaded value={known ? lines : null} error={queueError ?? dataError}>
+          {(shown) => <Pending lines={shown} />}
+        </Loaded>
+      ),
     courses: () => (
       <Loaded
         value={mine && (!sees || data) ? mine : null}
@@ -135,6 +149,7 @@ export function TeacherPanel({ me }: { me: Me }) {
           },
       ].filter((f) => f !== false)}
       body={body}
+      garden={garden}
     >
       {attends && <Classrooms />}
     </PanelPage>

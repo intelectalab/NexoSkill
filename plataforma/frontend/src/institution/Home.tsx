@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Calendar } from '../agenda/Calendar';
 import { Campuses } from '../agenda/Campuses';
 import { MyTimetable, Timetables } from '../agenda/Timetable';
+import { Admin as CertificatesAdmin } from '../certificates/Admin';
 import { MyCertificates } from '../certificates/MyCertificates';
 import { CourseEditor } from '../courses/CourseEditor';
 import { CourseList } from '../courses/CourseList';
@@ -14,6 +15,7 @@ import { ScalesPage } from '../grades/ScalesPage';
 import { OpenAnswers, TaskWork, ToGrade } from '../grades/ToGrade';
 import { Messages } from '../messages/Messages';
 import { Announcements } from '../notices/Announcements';
+import { Mails } from '../notices/Mails';
 import { StaffItem } from '../participation/SharedView';
 import { ErrorReview, Errors } from '../practice/Errors';
 import { History } from '../practice/History';
@@ -77,7 +79,11 @@ export function Home({
   onLook: (changes: Partial<Institution>) => void;
 }) {
   const path = usePath();
-  const template: Template = { ...(institution.template ?? PLAIN), level: institution.level };
+  const template: Template = {
+    ...(institution.template ?? PLAIN),
+    level: institution.level,
+    place: { name: institution.name, logo: institution.logo ?? null },
+  };
   const item = itemFor(me, path, template);
   const [dialog, setDialog] = useState<'account' | 'password' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -143,7 +149,9 @@ export function Home({
       if (courseId === 'pagar' && itemId) return <Pay key={itemId} id={itemId} />;
       return courseId === 'compras' ? <Purchases /> : <Catalog />;
     }
-    if (at === '/certificados') return <MyCertificates />;
+    if (at === '/certificados')
+      return me.role === 'COORDINATOR' ? <CertificatesAdmin /> : <MyCertificates />;
+    if (at === '/correos') return <Mails />;
     if (at === '/avance' && me.role === 'TEACHER') return <CoursesReport />;
     if (at === '/avance' || (at === '/alumnos' && me.role === 'TEACHER')) {
       const title =

@@ -52,6 +52,8 @@ export const texts = {
     tickets: 'Últimas consultas',
     teachers: 'Docentes',
     activity: 'Movimientos recientes',
+    rooms: 'Aulas',
+    support: 'Necesitan acompañamiento',
   } satisfies Record<BlockId, string>,
   pending: {
     answers: (n: number) => plural(n, 'respuesta abierta sin nota', 'respuestas abiertas sin nota'),
@@ -164,6 +166,35 @@ export const texts = {
       `De 11 p. m. a 7 a. m. hubo ${String(n)} ${plural(n, 'entrada', 'entradas')}.`,
   },
   news: { none: 'Sin anuncios.', all: 'Todos' },
+  garden: {
+    todo: 'Por hacer hoy',
+    children: 'Niños hoy',
+    unmarked: (n: number, all: number) =>
+      all === 0
+        ? 'Aún no hay niños'
+        : n === 0
+          ? 'Asistencia completa'
+          : `${String(n)} sin registrar`,
+    unanswered: 'Mensajes sin responder',
+    ofFamilies: 'De las familias',
+    missing: 'Confirmaciones que faltan',
+    inAnnouncements: (n: number) =>
+      n === 0
+        ? 'Ningún comunicado espera'
+        : `En ${String(n)} ${plural(n, 'comunicado', 'comunicados')}`,
+    games: 'Juegos terminados',
+    assigned: (n: number) => `${String(n)} ${plural(n, 'asignado', 'asignados')}`,
+    attendance: 'Registrar la asistencia',
+    agenda: 'Enviar la agenda del día',
+    answer: 'Responder a las familias',
+    remind: 'Recordar comunicados',
+    none: 'Todo listo por hoy.',
+    came: (n: number, all: number) => `${String(n)} de ${String(all)} hoy`,
+    noTeacher: 'Sin maestra todavía',
+    noRooms: 'Todavía no hay aulas con niños.',
+    noHelp: 'Todos están en proceso o logrado.',
+    more: (n: number) => `Y ${String(n)} más.`,
+  },
 };
 
 function clock(hour: number): string {

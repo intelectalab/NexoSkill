@@ -14,6 +14,9 @@ interface CourseStanding
      */
     public function followed(): array;
 
+    /** @return array<string, string> todos los publicados, sin mirar quién pregunta: para lo que corre solo */
+    public function published(): array;
+
     /**
      * Lo que ven los alumnos, en su orden. Las etiquetas no son un elemento que se abra.
      *

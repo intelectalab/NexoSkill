@@ -17,6 +17,10 @@ export interface Certificate {
 export interface PublicCertificate extends Certificate {
   institution: string;
   hours: number | null;
+  /** Cómo se veía el día que se dio. Null: antes de que hubiera plantillas. */
+  heading: string | null;
+  body: string | null;
+  color: string | null;
   signer: { name: string; role: string | null } | null;
   qr: string;
 }
@@ -34,9 +38,35 @@ export interface CertificateSettings {
   valid_months: number | null;
   signer_name: string | null;
   signer_role: string | null;
+  template_id: string | null;
+}
+
+/** Un diseño de certificado de la institución. */
+export interface Design {
+  id: string;
+  name: string;
+  title: string;
+  body: string;
+  color: string;
+  hours: number | null;
+  signer_name: string | null;
+  signer_role: string | null;
+  /** Los cursos que lo entregan. */
+  courses: string[];
+}
+export type DesignInput = Record<
+  'name' | 'title' | 'body' | 'color' | 'hours' | 'signer_name' | 'signer_role',
+  string
+>;
+
+export interface IssuedPage {
+  data: (Certificate & { id: string; reason: string | null })[];
+  meta: { total: number; page: number; pages: number };
 }
 
 export interface CourseCertificates {
+  title: string;
+  templates: Design[];
   settings: CertificateSettings;
   /** Con cuánto se aprueba, o null si el curso no tiene nada con nota. */
   pass: string | null;
@@ -48,6 +78,23 @@ type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
 
 export const certificates = {
+  designs: (signal: AbortSignal) =>
+    request<Data<Design[]>>('GET', '/certificate-templates', { signal }).then(data),
+  /** Null: una nueva. */
+  saveDesign: (id: string | null, body: DesignInput) =>
+    request<Data<Design[]> & { id: string }>(
+      id === null ? 'POST' : 'PUT',
+      `/certificate-templates${id === null ? '' : `/${id}`}`,
+      { body },
+    ),
+  removeDesign: (id: string) =>
+    request<Data<Design[]>>('DELETE', `/certificate-templates/${id}`).then(data),
+  issued: (q: string, page: number, signal: AbortSignal) =>
+    request<IssuedPage>(
+      'GET',
+      `/issued-certificates?${new URLSearchParams({ q, page: String(page) }).toString()}`,
+      { signal },
+    ),
   verify: (code: string, signal: AbortSignal) =>
     request<Data<PublicCertificate>>('GET', `/certificates/${code}`, { signal }).then(data),
   mine: (signal: AbortSignal) =>

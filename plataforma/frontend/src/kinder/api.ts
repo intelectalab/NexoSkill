@@ -31,7 +31,26 @@ export interface ChildAreas {
 type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
 
+/** El jardín hoy. */
+export interface GardenDay {
+  children: number;
+  present: number;
+  /** Sin asistencia registrada. */
+  unmarked: number;
+  /** A cuántos falta mandarles la agenda. */
+  untold: number;
+  games: { assigned: number; percent: number | null };
+  /** El único curso que hay. Null: hay varios, o ninguno. */
+  course_id: string | null;
+  rooms: { id: string; name: string; children: number; present: number; teachers: string[] }[];
+  /** Con algún área en inicio. */
+  help: { id: string; name: string; areas: Area[] }[];
+  more_help: number;
+}
+
 export const kinder = {
+  today: (signal: AbortSignal) =>
+    request<Data<GardenDay>>('GET', '/kinder/today', { signal }).then(data),
   day: (course: string, day: string | null, signal: AbortSignal) =>
     request<Data<DaySheet>>('GET', `/courses/${course}/day${day === null ? '' : `?day=${day}`}`, {
       signal,

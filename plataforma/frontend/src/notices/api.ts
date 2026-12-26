@@ -11,6 +11,7 @@ export interface NoticeItem {
     | 'MOCK'
     | 'FAMILY'
     | 'MESSAGE'
+    | 'COURSE'
     | 'REMINDER';
   title: string;
   body: string;

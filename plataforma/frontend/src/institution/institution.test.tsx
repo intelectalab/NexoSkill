@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -131,7 +131,7 @@ it('el enlace del correo abre su formulario y desaparece de la dirección', asyn
   expect(await screen.findByRole('heading', { name: 'Hola, Luis' })).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'mi-clave-nueva{Enter}');
 
-  await screen.findByRole('heading', { name: 'Pendientes' });
+  await screen.findByRole('heading', { name: 'Por hacer hoy' });
   expect(sent('POST /password')).toEqual({ password: 'mi-clave-nueva', link: 'abc123' });
   expect(location.pathname + location.hash).toBe('/');
 });
@@ -238,7 +238,7 @@ it('cada rol ve su menú, en el orden del alcance, y una dirección ajena lleva 
     .map((a) => a.textContent);
 
   expect(labels).toEqual(['Inicio', 'Mis cursos', 'Calendario', 'Comunicados']);
-  expect(location.pathname).toBe('/');
+  await waitFor(() => expect(location.pathname).toBe('/'));
   await userEvent.click(within(nav[0] as HTMLElement).getByRole('link', { name: 'Calendario' }));
   expect(location.pathname).toBe('/calendario');
   expect(screen.getByRole('heading', { level: 1, name: /Calendario|de 20/ })).toBeInTheDocument();

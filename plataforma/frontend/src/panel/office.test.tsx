@@ -173,3 +173,60 @@ it('sin periodo anterior no inventa un porcentaje', () => {
   expect(screen.getByText('Antes no hubo')).toBeInTheDocument();
   expect(screen.queryByText(/%/)).toBeNull();
 });
+
+const garden = {
+  children: 14,
+  present: 5,
+  unmarked: 9,
+  untold: 3,
+  games: { assigned: 4, percent: 27 },
+  course_id: null,
+  rooms: [{ id: 'g1', name: 'Sala Amarilla', children: 6, present: 5, teachers: ['Carla Ruiz'] }],
+  help: [{ id: 'n1', name: 'Killa Prueba', areas: ['MATH'] }],
+  more_help: 0,
+};
+const ofGarden = (role: string) => {
+  level = 'KINDER';
+  routes = {
+    ...routes,
+    '/session': { id: 'yo', first_name: 'Luz', last_name: 'M', email: null, role },
+    '/kinder/today': role === 'TEACHER' ? { ...garden, course_id: 'c1' } : garden,
+    '/messages': [{ last_mine: false }, { last_mine: true }],
+    '/announcements': [
+      { id: 'a', title: 'Paseo', at: '2026-12-20T10:00:00Z', acks: { done: 2, of: 14 } },
+      { id: 'b', title: 'Aviso', at: '2026-12-20T10:00:00Z', acks: { done: 3, of: 3 } },
+      { id: 'c', title: 'Otro', at: '2026-12-20T10:00:00Z', acks: null },
+    ],
+    '/classrooms': [],
+    '/grading': [],
+  };
+};
+const boxes = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+
+it('la dirección de un jardín ve el día: niños, mensajes, confirmaciones y juegos', async () => {
+  ofGarden('COORDINATOR');
+  render(<InstitutionPage />);
+  expect(await screen.findByRole('link', { name: /Registrar la asistencia \(9\)/ })).toBeVisible();
+  expect(figure('Niños hoy')).toHaveTextContent('5 de 149 sin registrar');
+  expect(figure('Mensajes sin responder')).toHaveTextContent('1De las familias');
+  expect(figure('Confirmaciones que faltan')).toHaveTextContent('12En 1 comunicado');
+  expect(figure('Juegos terminados')).toHaveTextContent('27%4 asignados');
+  expect(boxes().slice(0, 2)).toEqual(['Por hacer hoy', 'Aulas']);
+  expect(boxes()).not.toContain('Cuándo entran');
+  expect(screen.getByText('Sala Amarilla').closest('li')).toHaveTextContent('Carla Ruiz5 de 6 hoy');
+  // La agenda la manda la maestra
+  expect(screen.queryByText(/Enviar la agenda/)).toBeNull();
+  // Lo demás que espera, como un pago, sigue a la vista
+  expect(screen.getByRole('link', { name: /2 pagos esperan/ })).toBeVisible();
+});
+
+it('la maestra ve lo suyo y llega directo a la asistencia', async () => {
+  ofGarden('TEACHER');
+  render(<InstitutionPage />);
+  const link = await screen.findByRole('link', { name: /Registrar la asistencia/ });
+  expect(boxes().slice(0, 2)).toEqual(['Por hacer hoy', 'Necesitan acompañamiento']);
+  expect(screen.getByText('Killa Prueba').closest('li')).toHaveTextContent('Matemática');
+  expect(screen.getByRole('link', { name: /Enviar la agenda del día \(3\)/ })).toBeVisible();
+  await userEvent.click(link);
+  expect(location.pathname).toBe('/cursos/c1');
+});

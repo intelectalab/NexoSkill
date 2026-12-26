@@ -16,10 +16,12 @@ final readonly class Standings implements CourseStanding
 
     public function followed(): array
     {
-        /** @var array<string, string> */
-        return DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
-            ->when(! $this->access->person()->isAdministrator(), fn ($q) => $q->whereIn('c.id', fn ($t) => $t->select('course_id')->from('course_teachers')->where('user_id', $this->access->person()->id())))
-            ->selectRaw("c.id, v.snapshot->'course'->>'title' as title")->orderBy('title')->pluck('title', 'id')->all();
+        return self::titled($this->access->person()->isAdministrator() ? null : $this->access->person()->id());
+    }
+
+    public function published(): array
+    {
+        return self::titled(null);
     }
 
     public function items(array $courseIds): array
@@ -64,6 +66,15 @@ final readonly class Standings implements CourseStanding
     {
         /** @var array<string, int> */
         return DB::table('course_teachers')->groupBy('user_id')->selectRaw('user_id, count(*)::int as total')->pluck('total', 'user_id')->all();
+    }
+
+    /** @return array<string, string> */
+    private static function titled(?string $teacherId): array
+    {
+        /** @var array<string, string> */
+        return DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
+            ->when($teacherId !== null, fn ($q) => $q->whereIn('c.id', fn ($t) => $t->select('course_id')->from('course_teachers')->where('user_id', $teacherId)))
+            ->selectRaw("c.id, v.snapshot->'course'->>'title' as title")->orderBy('title')->pluck('title', 'id')->all();
     }
 
     /**
