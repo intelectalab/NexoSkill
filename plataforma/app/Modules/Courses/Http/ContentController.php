@@ -6,13 +6,19 @@ namespace App\Modules\Courses\Http;
 
 use App\Modules\Courses\Application\CourseAccess;
 use App\Modules\Courses\Application\CourseDraft;
+use App\Modules\Courses\Application\RepeatClass;
 use App\Modules\Courses\Application\ShareMaterial;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
+use App\Shared\Files\UnreadableFile;
+use App\Shared\Files\WordReader;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Secciones y elementos del borrador. Cada cambio devuelve el curso entero, para pintarlo de nuevo. */
 final readonly class ContentController
@@ -87,12 +93,34 @@ final readonly class ContentController
         return $this->respond($course);
     }
 
-    public function addItem(Request $request, string $course): JsonResponse
+    public function addItem(Request $request, string $course, RepeatClass $repeat): JsonResponse
     {
         $this->access->authorize($course);
-        DB::transaction(fn () => $this->draft->saveItem($course, null, $request->all()));
+        if ($request->filled('repeat')) {
+            // Un título vacío se explica aquí: numerado, dejaría de estar vacío
+            $request->validate(['title' => ['required', 'string', 'max:160']], ['title.*' => 'Escribe un título, de hasta 160 letras.']);
+            $repeat($course, $request->all());
+        } else {
+            DB::transaction(fn () => $this->draft->saveItem($course, null, $request->all()));
+        }
 
         return $this->respond($course, 201);
+    }
+
+    /** Los capítulos de un Word, para revisarlos en el formulario del libro. No guarda nada. */
+    public function readWord(Request $request, string $course): JsonResponse
+    {
+        $this->access->authorize($course);
+        $request->validate(['file' => ['required', 'file', 'max:20480', 'extensions:docx']], ['file.*' => 'Sube un Word (.docx) de hasta 20 MB.']);
+        $file = $request->file('file');
+        assert($file instanceof UploadedFile);
+        try {
+            $read = WordReader::chapters($file->getPathname(), Str::limit(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME), 150));
+        } catch (UnreadableFile $e) {
+            throw ValidationException::withMessages(['file' => $e->getMessage()]);
+        }
+
+        return new JsonResponse(['data' => $read]);
     }
 
     public function updateItem(Request $request, string $item): JsonResponse

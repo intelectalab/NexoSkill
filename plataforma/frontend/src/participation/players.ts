@@ -116,6 +116,8 @@ export async function mount(
   source: VideoSource,
   title: string,
   events: Events,
+  /** Subtítulos en WebVTT, solo para un archivo: los demás los llevan en su sitio. */
+  captions: string | null = null,
 ): Promise<Control> {
   const place = document.createElement('div');
   host.replaceChildren(place);
@@ -209,12 +211,24 @@ export async function mount(
       element.addEventListener('timeupdate', () => events.onTime(element.currentTime));
       element.addEventListener('ended', events.onEnd);
       element.addEventListener('error', events.onError);
+      const subtitles = captions
+        ? URL.createObjectURL(new Blob([captions], { type: 'text/vtt' }))
+        : null;
+      if (subtitles) {
+        const track = document.createElement('track');
+        Object.assign(track, { kind: 'captions', srclang: 'es', label: 'Español', src: subtitles });
+        track.default = true;
+        element.append(track);
+      }
       place.replaceWith(element);
       return {
         play: () => void element.play().catch(ignore),
         pause: () => element.pause(),
         seek: (second) => (element.currentTime = second),
-        destroy: () => element.remove(),
+        destroy: () => {
+          element.remove();
+          if (subtitles) URL.revokeObjectURL(subtitles);
+        },
       };
     }
   }

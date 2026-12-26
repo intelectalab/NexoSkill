@@ -62,9 +62,18 @@ export function FileLine({ file, onRemove }: { file: FileInfo; onRemove?: () => 
   );
 }
 
-export function Task({ courseId, itemId }: { courseId: string; itemId: string }) {
+export function Task({
+  courseId,
+  itemId,
+  sample,
+}: {
+  courseId: string;
+  itemId: string;
+  /** La vista previa de un formulario: no pide nada. */
+  sample?: LearnerTask;
+}) {
   const [shown, error, setShown] = useLoad(
-    (signal) => task.get(courseId, itemId, signal),
+    (signal) => (sample ? Promise.resolve(sample) : task.get(courseId, itemId, signal)),
     `${courseId}/${itemId}`,
   );
   if (shown === null)

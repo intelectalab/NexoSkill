@@ -17,3 +17,14 @@ export function toSeconds(value: string | number | null): number | null {
     .split(':')
     .reduce((total, part) => total * 60 + Number(part), 0);
 }
+
+/** Subtítulos .srt o .vtt, siempre en WebVTT, que es lo que entiende el navegador. Null si no son subtítulos. */
+export function toWebVtt(text: string): string | null {
+  const clean = text
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .trim();
+  if (!/\d\d:\d\d[.,]\d{3} --> /.test(clean)) return null;
+  if (clean.startsWith('WEBVTT')) return clean;
+  return `WEBVTT\n\n${clean.replace(/(\d\d:\d\d),(\d{3})/g, '$1.$2')}`;
+}

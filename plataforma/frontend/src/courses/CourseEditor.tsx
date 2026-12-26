@@ -120,6 +120,25 @@ export function CourseEditor({ id }: { id: string }) {
 
   // Las etiquetas se leen en el curso y no tienen página propia
   const parts = course.sections.flatMap((s) => s.items.filter((i) => i.type !== 'LABEL'));
+  // A pantalla completa: ocupa el lugar del curso hasta guardar o cancelar
+  if (form)
+    return (
+      <TextCourse value={parts}>
+        <ItemForm
+          key={form.item?.id ?? form.type}
+          course={course}
+          sectionId={form.section}
+          type={form.type}
+          item={form.item}
+          kinder={level === 'KINDER'}
+          onSaved={(next) => {
+            setCourse(next);
+            setForm(null);
+          }}
+          onClose={() => setForm(null)}
+        />
+      </TextCourse>
+    );
   return (
     <TextCourse value={parts}>
       <section className="grid gap-5">
@@ -215,21 +234,6 @@ export function CourseEditor({ id }: { id: string }) {
             onSaved={setCourse}
             onPublished={() => setNotice(say(setupTexts.publish.done))}
             onLeave={() => setTab('content')}
-          />
-        )}
-
-        {form && (
-          <ItemForm
-            course={course}
-            sectionId={form.section}
-            type={form.type}
-            item={form.item}
-            kinder={level === 'KINDER'}
-            onSaved={(next) => {
-              setCourse(next);
-              setForm(null);
-            }}
-            onClose={() => setForm(null)}
           />
         )}
       </section>

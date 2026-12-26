@@ -36,7 +36,8 @@ export interface Slide extends Scene {
 export interface Rule {
   visible: boolean;
   required: boolean;
-  completion: 'VIEW' | 'MANUAL' | 'SUBMIT' | 'POST' | 'WATCH';
+  completion: 'VIEW' | 'MANUAL' | 'READ' | 'SUBMIT' | 'POST' | 'WATCH';
+  comments?: boolean;
   opens_at: string | null;
   closes_at: string | null;
   after: string | null;
@@ -55,6 +56,10 @@ export interface DraftItem {
   type: ItemType;
   title: string;
   text: string | null;
+  /** Un enlace, en otra pestaña. */
+  new_tab?: boolean;
+  /** Un archivo, si se ofrece descargarlo. */
+  download?: boolean;
   url: string | null;
   file: FileInfo | null;
   files: FileInfo[];
@@ -187,6 +192,8 @@ export interface ItemInput {
   type: ItemType;
   title: string;
   text?: string;
+  new_tab?: boolean;
+  download?: boolean;
   url?: string;
   file_id?: string;
   file_ids?: string[];
@@ -195,6 +202,8 @@ export interface ItemInput {
   question_ids?: string[];
   graded?: QuizSettings | TaskSettings;
   shared?: AnySettings;
+  /** Una clase que se repite: se crean todas de una vez. */
+  repeat?: { every: 'WEEK' | 'TWICE'; second: string | null; times: number | '' };
   topic_id?: string;
   level?: PracticeLevel;
   rule: Rule;
@@ -301,8 +310,11 @@ export interface OpenItem {
   title: string;
   completion: Rule['completion'];
   done: boolean;
+  comments?: boolean;
   content: {
     text?: string;
+    new_tab?: boolean;
+    download?: boolean;
     url?: string;
     file?: FileInfo;
     files?: FileInfo[];
@@ -377,6 +389,16 @@ export const courses = {
     request<Data<Draft>>('POST', `/courses/${course}/items`, { body: input }).then(draft),
   updateItem: (id: string, input: ItemInput) =>
     request<Data<Draft>>('PUT', `/items/${id}`, { body: input }).then(draft),
+  /** Los capítulos de un Word, para revisarlos antes de guardar. */
+  readWord: (course: string, file: File) => {
+    const body = new FormData();
+    body.set('file', file);
+    return request<Data<{ chapters: Page[]; images: number }>>(
+      'POST',
+      `/courses/${course}/form-files/book`,
+      { body },
+    ).then(data);
+  },
   deleteItem: (id: string) => request<Data<Draft>>('DELETE', `/items/${id}`).then(draft),
   moveItem: (id: string, direction: 'up' | 'down') =>
     request<Data<Draft>>('POST', `/items/${id}/move`, { body: { direction } }).then(draft),

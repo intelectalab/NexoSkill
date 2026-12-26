@@ -22,9 +22,21 @@ export function Bar({ part, total }: { part: number; total: number }) {
   );
 }
 
-export function Choice({ courseId, itemId }: { courseId: string; itemId: string }) {
+/** Con `sample` no pide nada: es la vista previa de un formulario. */
+export function Choice({
+  courseId,
+  itemId,
+  sample,
+}: {
+  courseId: string;
+  itemId: string;
+  sample?: ChoiceState;
+}) {
   const room = roomOf('choice', courseId, itemId);
-  const [shown, error, setShown] = useLoad((signal) => read<ChoiceState>(room, signal), room);
+  const [shown, error, setShown] = useLoad(
+    (signal) => (sample ? Promise.resolve(sample) : read<ChoiceState>(room, signal)),
+    room,
+  );
   const [picked, setPicked] = useState<string | null>(null);
   const form = useSubmit(async () => {
     try {
@@ -40,6 +52,7 @@ export function Choice({ courseId, itemId }: { courseId: string; itemId: string 
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
 
   const chosen = picked ?? shown.mine;
+  const fixed = shown.change === false && shown.mine !== null;
   const total = shown.options.reduce((sum, o) => sum + (o.votes ?? 0), 0);
   const counted = shown.options.some((o) => o.votes !== null);
 
@@ -55,7 +68,7 @@ export function Choice({ courseId, itemId }: { courseId: string; itemId: string 
           return (
             <li key={o.id}>
               <label
-                className={`grid gap-2 rounded-xl border-2 px-4 py-3 ${chosen === o.id ? 'border-brand-ink' : 'border-line'} ${shown.open && !taken ? 'hover:border-brand-ink cursor-pointer' : ''}`}
+                className={`grid gap-2 rounded-xl border-2 px-4 py-3 ${chosen === o.id ? 'border-brand-ink' : 'border-line'} ${shown.open && !taken && !fixed ? 'hover:border-brand-ink cursor-pointer' : ''}`}
               >
                 <span className="flex min-h-8 items-center gap-3">
                   {!shown.staff && (
@@ -64,7 +77,7 @@ export function Choice({ courseId, itemId }: { courseId: string; itemId: string 
                       name="option"
                       value={o.id}
                       checked={chosen === o.id}
-                      disabled={!shown.open || taken || form.busy}
+                      disabled={!shown.open || taken || form.busy || fixed}
                       onChange={() => setPicked(o.id)}
                       className="accent-brand size-6 shrink-0"
                     />
@@ -100,17 +113,24 @@ export function Choice({ courseId, itemId }: { courseId: string; itemId: string 
         })}
       </ul>
       {counted && <p className="text-muted">{t.total(total)}</p>}
-      {!shown.staff && !counted && (
-        <p className="text-muted">{shown.results === 'NEVER' ? t.never : t.after}</p>
-      )}
+      {!shown.staff && !counted && <p className="text-muted">{t.shows[shown.results]}</p>}
       {form.message && <Notice>{form.message}</Notice>}
       <p
         role="status"
         className={shown.mine && picked === null ? 'text-ok font-semibold' : 'sr-only'}
       >
-        {shown.mine && picked === null ? (shown.open ? t.saved : t.savedClosed) : ''}
+        {shown.mine && picked === null
+          ? !shown.open
+            ? t.savedClosed
+            : fixed
+              ? t.savedFixed
+              : t.saved
+          : ''}
       </p>
-      {shown.open && (
+      {shown.open && shown.change === false && shown.mine === null && (
+        <p className="text-muted">{t.fixed}</p>
+      )}
+      {shown.open && !fixed && (
         <Button
           type="submit"
           className="justify-self-start"

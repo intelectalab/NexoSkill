@@ -6,6 +6,7 @@ namespace App\Modules\Participation\Application;
 
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use stdClass;
 
 /** Publicaciones con texto, fotos o archivos. Si el docente pidió revisar, la base las deja «por revisar» aunque se pida otra cosa. */
@@ -25,21 +26,30 @@ final readonly class Wall
         $ids = $shown->pluck('id')->all();
         $authors = $this->rooms->authors($shown->pluck('author_id')->all());
         $files = $this->files->of($room, 'wall_post_id', $ids);
+        $talk = $room->content['comments'] ?? false;
+        $comments = $talk ? DB::table('item_comments')->whereIn('wall_post_id', $ids)->groupBy('wall_post_id')->selectRaw('wall_post_id, count(*) as n')->pluck('n', 'wall_post_id') : [];
         $likes = DB::table('wall_likes')->whereIn('post_id', $ids)->get(['post_id', 'author_id'])->groupBy('post_id');
 
-        return ['text' => $room->content['text'], 'review' => $room->content['review'], 'open' => $room->staff || ! $room->closed, 'staff' => $room->staff, 'more' => $rows->count() > self::PAGE,
+        return ['text' => $room->content['text'], 'review' => $room->content['review'], 'columns' => $room->content['columns'] ?? [], 'likes' => $room->content['social'] ?? true, 'comments' => $talk, 'open' => $room->staff || ! $room->closed, 'staff' => $room->staff, 'more' => $rows->count() > self::PAGE,
             'posts' => $shown->map(fn (stdClass $p): array => [
-                'id' => $p->id, 'body' => $p->body, 'author' => $authors[$p->author_id] ?? null, 'at' => $p->created_at, 'pending' => $p->status === 'PENDING', 'files' => $files[$p->id] ?? [],
+                'id' => $p->id, 'body' => $p->body, 'author' => $authors[$p->author_id] ?? null, 'at' => $p->created_at, 'pending' => $p->status === 'PENDING', 'files' => $files[$p->id] ?? [], 'column' => $p->column_id, 'comments' => (int) ($comments[$p->id] ?? 0),
                 'likes' => $likes->get($p->id)?->count() ?? 0, 'liked' => $likes->get($p->id)?->contains('author_id', $room->personId) ?? false, 'can_delete' => $room->staff || $p->author_id === $room->personId,
             ])->values()->all()];
     }
 
     /** @param list<string> $fileIds */
-    public function post(Room $room, string $id, string $body, array $fileIds): void
+    public function post(Room $room, string $id, string $body, array $fileIds, ?string $columnId): void
     {
         $room->requireOpen();
-        DB::transaction(function () use ($room, $id, $body, $fileIds): void {
-            $created = DB::table('wall_posts')->insertOrIgnore(['id' => $id, 'body' => $body, 'activity_id' => $room->itemId, 'tenant_id' => $this->context->tenantId(), 'course_id' => $room->courseId, 'author_id' => $room->personId]);
+        $columns = array_column($room->content['columns'] ?? [], 'id');
+        // Sin decir cuál, la primera
+        $columnId ??= $columns[0] ?? null;
+        if ($columns !== [] && ! in_array($columnId, $columns, true)) {
+            throw ValidationException::withMessages(['column_id' => 'Elige en qué columna va.']);
+        }
+        $columnId = $columns === [] ? null : $columnId;
+        DB::transaction(function () use ($room, $id, $body, $fileIds, $columnId): void {
+            $created = DB::table('wall_posts')->insertOrIgnore(['id' => $id, 'body' => $body, 'column_id' => $columnId, 'activity_id' => $room->itemId, 'tenant_id' => $this->context->tenantId(), 'course_id' => $room->courseId, 'author_id' => $room->personId]);
             if ($created === 1) {
                 $this->files->attach($room, 'wall_post_id', $id, $fileIds);
             } else {
@@ -64,6 +74,7 @@ final readonly class Wall
     public function like(Room $room, string $postId, bool $on): void
     {
         $room->requireOpen();
+        abort_unless($room->content['social'] ?? true, 404);
         abort_unless(DB::table('wall_posts')->where('activity_id', $room->itemId)->where('id', $postId)->where('status', 'PUBLISHED')->exists(), 404);
         $mine = ['tenant_id' => $this->context->tenantId(), 'post_id' => $postId, 'course_id' => $room->courseId, 'author_id' => $room->personId];
         $on ? DB::table('wall_likes')->insertOrIgnore($mine) : DB::table('wall_likes')->where($mine)->delete();

@@ -25,7 +25,7 @@ final readonly class Video
         $questions = $this->runner->gather($room->personId, $room->courseId, $room->itemId, array_values(array_filter(array_column($room->content['pauses'], 'question_id'))));
         $seen = DB::table('video_progress')->where('activity_id', $room->itemId)->where('user_id', $room->personId)->first();
 
-        return ['text' => $room->content['text'], 'source' => $room->content['source'], 'no_skip' => $room->content['no_skip'], 'open' => ! $room->closed,
+        return ['text' => $room->content['text'], 'source' => $room->content['source'], 'no_skip' => $room->content['no_skip'], 'captions' => $room->content['captions'] ?? null, 'min' => $room->content['min'] ?? null, 'open' => ! $room->closed,
             'last' => $seen->last_second ?? 0, 'max' => $seen->max_second ?? 0, 'ended' => ($seen->ended_at ?? null) !== null,
             'pauses' => array_map(fn (array $p): array => ['id' => $p['id'], 'at' => $p['at'], 'kind' => $p['kind'], 'text' => $p['text'], 'required' => $p['required'], 'rewind' => $p['rewind'],
                 'question' => $questions[$p['question_id'] ?? ''] ?? null], $this->pauses($room))];
@@ -69,10 +69,13 @@ final readonly class Video
         return $this->settle($room);
     }
 
-    /** Se termina al llegar al final con las obligatorias respondidas. */
+    /** Se termina al llegar al final, o al mínimo que pidió el docente, con las obligatorias respondidas. */
     private function settle(Room $room): bool
     {
-        $done = DB::table('video_progress')->where('activity_id', $room->itemId)->where('user_id', $room->personId)->whereNotNull('ended_at')->exists() && $this->firstPending($room) === null;
+        $seen = DB::table('video_progress')->where('activity_id', $room->itemId)->where('user_id', $room->personId)->first(['max_second', 'ended_at']);
+        [$min, $duration] = [$room->content['min'] ?? null, $room->content['duration'] ?? null];
+        $enough = $seen !== null && ($seen->ended_at !== null || ($min !== null && $duration !== null && $seen->max_second * 100 >= $duration * $min));
+        $done = $enough && $this->firstPending($room) === null;
         if ($done) {
             $this->rooms->done($room);
         }

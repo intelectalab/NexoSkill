@@ -117,9 +117,9 @@ export function PostFiles({ files }: { files: FileInfo[] }) {
         <ul className={`grid gap-3 ${photos.length > 1 ? 'sm:grid-cols-2' : ''}`}>
           {photos.map((f) => (
             <li key={f.id}>
-              <a href={f.url} target="_blank" rel="noopener noreferrer">
+              <a href={f.url ?? undefined} target="_blank" rel="noopener noreferrer">
                 <img
-                  src={f.url}
+                  src={f.url ?? undefined}
                   alt={f.name}
                   className="bg-soft max-h-[65dvh] w-full rounded-xl object-contain"
                 />
@@ -146,12 +146,16 @@ export function Attach({
   onChange,
   onBusy,
   error,
+  max = 10,
+  label = t.files.add,
 }: {
   room: Room;
   files: FileInfo[];
   onChange: (change: (now: FileInfo[]) => FileInfo[]) => void;
   onBusy: (busy: boolean) => void;
   error: string | undefined;
+  max?: number;
+  label?: string;
 }) {
   const [state, setState] = useState<'idle' | 'uploading' | 'scanning'>('idle');
   const [problem, setProblem] = useState<string | null>(null);
@@ -188,17 +192,17 @@ export function Attach({
           ))}
         </ul>
       )}
-      {files.length < 10 && (
+      {files.length < max && (
         <Field
-          label={t.files.add}
-          hint={state === 'idle' ? t.files.hint : t.files[state]}
+          label={label}
+          hint={state === 'idle' ? t.files.hint(max) : t.files[state]}
           type="file"
           multiple
           accept="image/jpeg,image/png,image/webp,.pdf,.docx,.xlsx"
           disabled={state !== 'idle'}
           className="py-2.5"
           onChange={(e) => {
-            const chosen = [...(e.target.files ?? [])];
+            const chosen = [...(e.target.files ?? [])].slice(0, max - files.length);
             e.target.value = '';
             void add(chosen);
           }}

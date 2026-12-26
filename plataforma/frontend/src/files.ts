@@ -6,7 +6,10 @@ export interface FileInfo {
   size: number;
   mime: string;
   status?: 'PENDING' | 'CLEAN' | 'INFECTED';
-  url?: string;
+  /** Null: se puede ver, pero no se ofrece descargarlo. */
+  url?: string | null;
+  /** Para verlo en el navegador, si es un PDF o una imagen. */
+  view?: string;
 }
 
 type Data<T> = { data: T };

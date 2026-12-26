@@ -99,6 +99,7 @@ final class CoursesServiceProvider extends ServiceProvider
                     Route::get('files/{file}', [CourseController::class, 'fileLink'])->whereUuid('file');
                     Route::post('sections', [ContentController::class, 'addSection'])->middleware('may:courses.edit');
                     Route::post('items', [ContentController::class, 'addItem'])->middleware('may:courses.edit');
+                    Route::post('form-files/book', [ContentController::class, 'readWord'])->middleware('may:courses.edit');
                     Route::post('share', [ContentController::class, 'share'])->middleware('may:courses.edit');
                     Route::get('practice-topics', [ContentController::class, 'practiceTopics'])->middleware('may:courses.edit');
                     Route::get('participants', [ParticipantController::class, 'index']);

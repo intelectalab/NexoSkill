@@ -1,0 +1,299 @@
+import { QuizFields, TaskFields } from '../../grades/ItemFields';
+import { isShared } from '../../participation/api';
+import { SharedFields } from '../../participation/SharedFields';
+import { moved } from '../../questions/kinds/rows';
+import { Recorder } from '../../questions/audio';
+import { QuestionPicker } from '../../questions/QuestionPicker';
+import { Check } from '../../ui/Check';
+import { Field } from '../../ui/Field';
+import { Select } from '../../ui/Select';
+import { fromLocal, toLocal } from '../../dates';
+import { numberOrEmpty } from '../../questions/kinds/define';
+import { TextEditor } from '../../ui/TextEditor';
+import type { ItemType } from '../api';
+import { PracticeFields } from '../PracticeFields';
+import { SlidesField } from '../SlidesField';
+import { texts } from '../texts';
+import { BookField } from './BookField';
+import { FileRow, Upload, useUpload } from './Uploads';
+import type { Values } from './values';
+
+const t = texts.item;
+
+interface Props {
+  courseId: string;
+  type: ItemType;
+  kinder: boolean;
+  /** Se está creando, no cambiando. */
+  fresh: boolean;
+  values: Values;
+  /** Con una función cuando llega algo tarde, como un archivo: lo escrito entretanto no se pierde. */
+  onChange: (change: (now: Values) => Partial<Values>) => void;
+  errors: Record<string, string>;
+}
+
+/** Lo propio de cada tipo. Lo que tienen todos va a la derecha. */
+export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, errors }: Props) {
+  const set = (next: Partial<Values>) => onChange(() => next);
+  const details = (label: string, hint: string, maxLength = 5000) => (
+    <TextEditor
+      label={label}
+      hint={hint}
+      rows={4}
+      maxLength={maxLength}
+      value={v.text}
+      onChange={(text) => set({ text })}
+      error={errors.text}
+    />
+  );
+  switch (type) {
+    case 'LABEL':
+    case 'TEXT':
+      return (
+        <TextEditor
+          size="full"
+          label={t.text}
+          rows={type === 'TEXT' ? 16 : 6}
+          maxLength={20000}
+          value={v.text}
+          onChange={(text) => set({ text })}
+          error={errors.text}
+        />
+      );
+    case 'LINK':
+      return (
+        <>
+          <Field
+            label={t.url}
+            hint={t.urlHint}
+            type="url"
+            inputMode="url"
+            placeholder="https://www.gob.pe/sunafil"
+            value={v.url}
+            onChange={(e) => set({ url: e.target.value })}
+            error={errors.url}
+          />
+          {details(t.about, t.linkAbout)}
+          <Check checked={v.newTab} onChange={(e) => set({ newTab: e.target.checked })}>
+            {t.newTab}
+          </Check>
+        </>
+      );
+    case 'DOCUMENT':
+      return (
+        <>
+          <div className="grid gap-2">
+            {v.file && (
+              <ul>
+                <FileRow file={v.file} />
+              </ul>
+            )}
+            <Upload
+              kind="document"
+              error={errors.file_id}
+              onUploaded={(file) =>
+                onChange((now) => ({
+                  file,
+                  title: now.title || file.name.replace(/\.[a-z0-9]+$/i, ''),
+                }))
+              }
+            />
+          </div>
+          {details(t.about, t.fileAbout)}
+          <Check checked={v.download} onChange={(e) => set({ download: e.target.checked })}>
+            {t.download}
+          </Check>
+          <p className="text-muted">{t.downloadHint}</p>
+        </>
+      );
+    case 'AUDIO':
+      return (
+        <>
+          <AudioPart v={v} set={set} error={errors.file_id} />
+          {details(t.transcript, t.transcriptHint, 20000)}
+        </>
+      );
+    case 'FOLDER':
+      return (
+        <>
+          <div className="grid gap-2">
+            <p className="font-semibold">{t.files}</p>
+            {v.folder.length > 0 && (
+              <ul className="grid gap-2">
+                {v.folder.map((f, i) => (
+                  <FileRow
+                    key={f.id}
+                    file={f}
+                    onUp={i === 0 ? null : () => set({ folder: moved(v.folder, i, i - 1) })}
+                    onDown={
+                      i === v.folder.length - 1
+                        ? null
+                        : () => set({ folder: moved(v.folder, i, i + 1) })
+                    }
+                    onRemove={() => set({ folder: v.folder.filter((x) => x.id !== f.id) })}
+                  />
+                ))}
+              </ul>
+            )}
+            <Upload
+              kind="document"
+              multiple
+              error={errors.file_ids}
+              onUploaded={(file) => onChange((now) => ({ folder: [...now.folder, file] }))}
+            />
+          </div>
+          {details(t.about, t.folderAbout)}
+        </>
+      );
+    case 'BOOK':
+      return (
+        <BookField
+          courseId={courseId}
+          pages={v.pages}
+          onChange={(change) => onChange((now) => ({ pages: change(now.pages) }))}
+          errors={errors}
+        />
+      );
+    case 'SLIDES':
+      return (
+        <SlidesField value={v.slides} onChange={(slides) => set({ slides })} errors={errors} />
+      );
+    case 'ACTIVITY':
+      return (
+        <QuestionPicker
+          courseId={courseId}
+          picked={v.chosen}
+          onChange={(chosen) => set({ chosen })}
+          error={errors.question_ids}
+        />
+      );
+    case 'PRACTICE':
+      return (
+        <>
+          <PracticeFields
+            courseId={courseId}
+            value={v.practice}
+            onChange={(practice) => set({ practice })}
+            errors={errors}
+          />
+          {!kinder && details(t.about, t.practiceAbout)}
+        </>
+      );
+    case 'QUIZ':
+      return (
+        <QuizFields
+          courseId={courseId}
+          value={v.quiz}
+          onChange={(quiz) => set({ quiz })}
+          errors={errors}
+        />
+      );
+    case 'TASK':
+      return (
+        <TaskFields
+          value={v.task}
+          onChange={(task) => set({ task })}
+          errors={errors}
+          kinder={kinder}
+        />
+      );
+    case 'CERTIFICATE':
+      return <p className="text-muted">{texts.certificate}</p>;
+    default:
+      return (
+        isShared(type) &&
+        v.shared && (
+          <>
+            <SharedFields
+              type={type}
+              courseId={courseId}
+              kinder={kinder}
+              value={v.shared}
+              onChange={(shared) => set({ shared })}
+              errors={errors}
+            />
+            {type === 'LIVE' && fresh && <Repeat v={v} set={set} errors={errors} />}
+          </>
+        )
+      );
+  }
+}
+
+/** Subirlo o grabarlo aquí mismo. */
+function AudioPart({
+  v,
+  set,
+  error,
+}: {
+  v: Values;
+  set: (next: Partial<Values>) => void;
+  error: string | undefined;
+}) {
+  const recorded = useUpload('audio', (file) => set({ file }));
+  return (
+    <div className="grid gap-3">
+      {v.file && (
+        <ul>
+          <FileRow file={v.file} />
+        </ul>
+      )}
+      <Upload kind="audio" error={error} onUploaded={(file) => set({ file })} />
+      <Recorder
+        maxSeconds={600}
+        again={v.file !== null}
+        disabled={recorded.busy !== null}
+        onRecorded={(audio) =>
+          recorded.send([new File([audio], t.recordingName, { type: audio.type })])
+        }
+      />
+      {recorded.busy && <p role="status">{recorded.busy}</p>}
+      {recorded.error && <p className="text-bad font-semibold">{recorded.error}</p>}
+    </div>
+  );
+}
+
+/** Solo al crearla: después, cada clase se cambia por separado. */
+function Repeat({
+  v,
+  set,
+  errors,
+}: {
+  v: Values;
+  set: (next: Partial<Values>) => void;
+  errors: Record<string, string>;
+}) {
+  const { repeat } = v;
+  return (
+    <div className="grid items-start gap-4 sm:grid-cols-2">
+      <Select
+        label={t.repeat}
+        options={t.repeats}
+        value={repeat.every}
+        onChange={(e) =>
+          set({ repeat: { ...repeat, every: e.target.value as Values['repeat']['every'] } })
+        }
+        error={errors['repeat.every']}
+      />
+      {repeat.every !== '' && (
+        <Field
+          label={t.times}
+          type="number"
+          min={2}
+          max={40}
+          value={repeat.times}
+          onChange={(e) => set({ repeat: { ...repeat, times: numberOrEmpty(e.target.value) } })}
+          error={errors['repeat.times']}
+        />
+      )}
+      {repeat.every === 'TWICE' && (
+        <Field
+          label={t.second}
+          type="datetime-local"
+          value={toLocal(repeat.second)}
+          onChange={(e) => set({ repeat: { ...repeat, second: fromLocal(e.target.value) } })}
+          error={errors['repeat.second']}
+        />
+      )}
+    </div>
+  );
+}

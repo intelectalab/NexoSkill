@@ -1,121 +1,31 @@
-import { Paperclip, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 
-import { fromLocal, toLocal } from '../dates';
-import { type FileInfo, files, scanned } from '../files';
-import type { QuizSettings, TaskSettings } from '../grades/api';
-import { emptyQuiz, emptyTask, QuizFields, TaskFields } from '../grades/ItemFields';
-import { asApiError } from '../http';
-import { type AnySettings, isShared } from '../participation/api';
-import { SharedFields, startShared, toSend } from '../participation/SharedFields';
-import { toScene } from '../questions/board/lookOnly';
-import { QuestionPicker } from '../questions/QuestionPicker';
+import type { SharedSettings } from '../participation/api';
+import { Survey } from '../participation/Survey';
+import { SurveySettings } from '../participation/SurveyFields';
+import { PersonId } from '../permissions';
+import { useSay } from '../template';
 import { Button } from '../ui/Button';
-import { Check } from '../ui/Check';
-import { Dialog } from '../ui/Dialog';
+import { Confirm } from '../ui/Confirm';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
-import { Select } from '../ui/Select';
-import { TextEditor } from '../ui/TextEditor';
 import { useSubmit } from '../ui/useSubmit';
-import {
-  courses,
-  type Draft,
-  type DraftItem,
-  type ItemInput,
-  type ItemType,
-  type Page,
-  type Rule,
-} from './api';
-import { PracticeFields } from './PracticeFields';
-import { SlidesField, startSlides } from './SlidesField';
-import { size, texts } from './texts';
+import { courses, type Draft, type DraftItem, type ItemType } from './api';
+import { ItemSettings } from './form/ItemSettings';
+import { useKept } from './form/keep';
+import { OwnFields } from './form/OwnFields';
+import { type Starter, starters } from './form/starters';
+import { StudentView, SurveyView } from './form/StudentView';
+import { startValues, toInput, type Values } from './form/values';
+import { texts } from './texts';
 
 const t = texts.item;
+type Part = keyof typeof t.surveyParts;
 
-const defaultRule: Rule = {
-  visible: true,
-  required: true,
-  completion: 'VIEW',
-  opens_at: null,
-  closes_at: null,
-  after: null,
-};
+const time = (at: string) =>
+  new Date(at).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
 
-/** Sube un archivo y espera a que el antivirus lo revise. */
-function Upload({
-  kind,
-  onUploaded,
-}: {
-  kind: 'document' | 'audio';
-  onUploaded: (file: FileInfo) => void;
-}) {
-  const [state, setState] = useState<'idle' | 'uploading' | 'scanning'>('idle');
-  const [error, setError] = useState<string | null>(null);
-
-  const send = async (file: File) => {
-    setError(null);
-    setState('uploading');
-    try {
-      const stored = await files.upload(file, kind);
-      setState('scanning');
-      const status = stored.status === 'PENDING' ? await scanned(stored.id) : stored.status;
-      if (status === 'INFECTED') setError(t.infected);
-      else onUploaded({ ...stored, status });
-    } catch (e) {
-      setError(asApiError(e).fields.file ?? asApiError(e).message);
-    }
-    setState('idle');
-  };
-
-  return (
-    <div className="grid gap-2">
-      <Field
-        label={kind === 'audio' ? texts.types.AUDIO[0] : t.file}
-        hint={
-          state === 'uploading'
-            ? t.uploading
-            : state === 'scanning'
-              ? t.scanning
-              : texts.types[kind === 'audio' ? 'AUDIO' : 'DOCUMENT'][1]
-        }
-        type="file"
-        accept={kind === 'audio' ? 'audio/*' : '.pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp,.txt'}
-        disabled={state !== 'idle'}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = '';
-          if (file) void send(file);
-        }}
-        error={error ?? undefined}
-        className="py-2.5"
-      />
-    </div>
-  );
-}
-
-function FileRow({ file, onRemove }: { file: FileInfo; onRemove?: () => void }) {
-  return (
-    <li className="bg-soft flex items-center justify-between gap-3 rounded-xl px-4 py-2">
-      <span className="flex min-w-0 items-center gap-2">
-        <Paperclip aria-hidden="true" className="size-4 shrink-0" />
-        <span className="truncate">{file.name}</span>
-        <span className="text-muted shrink-0">{size(file.size)}</span>
-      </span>
-      {onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label={`${texts.remove} ${file.name}`}
-          className="grid size-11 place-items-center rounded-full hover:bg-surface"
-        >
-          <X aria-hidden="true" className="size-5" />
-        </button>
-      )}
-    </li>
-  );
-}
-
+/** El formulario de un elemento, a pantalla completa: a la izquierda lo suyo y a la derecha los ajustes. */
 export function ItemForm({
   course,
   sectionId,
@@ -134,305 +44,284 @@ export function ItemForm({
   onSaved: (draft: Draft) => void;
   onClose: () => void;
 }) {
-  const [title, setTitle] = useState(
-    item?.title ?? (type === 'CERTIFICATE' ? texts.types.CERTIFICATE[0] : ''),
+  const say = useSay();
+  const person = useContext(PersonId);
+  const [begun] = useState(() => startValues(type, sectionId, item));
+  const kept = useKept<Values>(
+    `${person}:${course.id}:${item?.id ?? type}`,
+    item ? JSON.stringify(item) : '',
+    () => begun,
   );
-  const [text, setText] = useState(item?.text ?? '');
-  const [url, setUrl] = useState(item?.url ?? '');
-  const [file, setFile] = useState<FileInfo | null>(item?.file ?? null);
-  const [folder, setFolder] = useState<FileInfo[]>(item?.files ?? []);
-  const [pages, setPages] = useState<Page[]>(
-    item?.pages.length ? item.pages : [{ title: '', body: '' }],
-  );
-  const [slides, setSlides] = useState(() => startSlides(item?.slides));
-  const [chosen, setChosen] = useState(item?.questions ?? []);
-  const [quiz, setQuiz] = useState<QuizSettings>(
-    type === 'QUIZ' && item?.graded ? (item.graded as QuizSettings) : emptyQuiz,
-  );
-  const [task, setTask] = useState<TaskSettings>(
-    type === 'TASK' && item?.graded ? (item.graded as TaskSettings) : emptyTask,
-  );
-  const [shared, setShared] = useState<AnySettings | null>(() =>
-    isShared(type) ? startShared(type, item?.shared) : null,
-  );
-  const [rule, setRule] = useState<Rule>(
-    // No a todos les es posible asistir a una clase: contarla para el avance es decisión del docente
-    item?.rule ?? { ...defaultRule, required: type !== 'LIVE' },
-  );
-  const [practice, setPractice] = useState({
-    topic: item?.practice?.topic_id ?? '',
-    level: item?.practice?.level ?? null,
-  });
-  const counts = type !== 'LABEL' && type !== 'CERTIFICATE';
-  // Se da por terminado al entregar, no al abrirlo
-  const solved =
-    type === 'ACTIVITY' ||
-    type === 'QUIZ' ||
-    type === 'TASK' ||
-    type === 'PRACTICE' ||
-    isShared(type);
-  const others = course.sections
-    .flatMap((s) => s.items)
-    .filter((i) => i.id !== item?.id && i.type !== 'LABEL' && i.type !== 'CERTIFICATE');
+  const { values } = kept;
+  // El módulo pudo borrarse mientras el borrador esperaba
+  const v = course.sections.some((s) => s.id === values.section)
+    ? values
+    : { ...values, section: sectionId };
+  const [seeing, setSeeing] = useState(false);
+  const [part, setPart] = useState<Part>('questions');
+  const [asking, setAsking] = useState<Starter | null>(null);
+  const change = (next: (now: Values) => Partial<Values>) =>
+    kept.change((now) => ({ ...now, ...next(now) }));
 
   const form = useSubmit(async () => {
-    const input: ItemInput = { section_id: item?.section_id ?? sectionId, type, title, rule };
-    if (type === 'LABEL' || type === 'TEXT') input.text = text;
-    if (type === 'LINK') input.url = url.trim();
-    if ((type === 'DOCUMENT' || type === 'AUDIO') && file) input.file_id = file.id;
-    if (type === 'QUIZ')
-      input.graded = { ...quiz, minutes: quiz.minutes === '' ? null : quiz.minutes };
-    if (type === 'TASK') input.graded = task;
-    if (isShared(type) && shared) input.shared = toSend(type, shared);
-    if (type === 'PRACTICE') {
-      input.topic_id = practice.topic;
-      if (practice.level) input.level = practice.level;
-    }
-    if (type === 'FOLDER') input.file_ids = folder.map((f) => f.id);
-    if (type === 'BOOK') input.pages = pages;
-    if (type === 'SLIDES')
-      input.slides = slides.map((s) => ({ ...toScene(s.scene), text: s.text.trim() || null }));
-    if (type === 'ACTIVITY') input.question_ids = chosen.map((q) => q.id);
-    onSaved(await (item ? courses.updateItem(item.id, input) : courses.addItem(course.id, input)));
+    const input = toInput(type, v);
+    const next = await (item
+      ? courses.updateItem(item.id, input)
+      : courses.addItem(course.id, input));
+    kept.forget();
+    onSaved(next);
   });
 
-  // Que el primer error quede a la vista en una ventana larga
+  // Que el primer error quede a la vista, aunque esté en otra parte del formulario
   useEffect(() => {
-    document.querySelector('dialog [aria-invalid="true"]')?.scrollIntoView({ block: 'center' });
-  }, [form.fields]);
+    if (Object.keys(form.fields).length === 0) return;
+    document.querySelector('#elemento [aria-invalid="true"]')?.scrollIntoView({ block: 'center' });
+  }, [form.fields, part]);
+  // Con llaves: hay navegadores donde scrollIntoView devuelve una promesa, y un efecto no debe devolverla
+  useEffect(() => {
+    document.getElementById('elemento')?.scrollIntoView({ block: 'start' });
+  }, []);
+
+  const [name, detail] = texts.types[type];
+  const blank: Starter = {
+    name: t.blank,
+    values: () => {
+      const { title, text, pages, shared } = startValues(type, sectionId, null);
+      return { title, text, pages, shared };
+    },
+  };
+  const choices = item === null ? starters[type] : undefined;
+  const begin = [...(choices ?? []), blank];
+  const written = JSON.stringify(v) !== JSON.stringify(begun);
+  const [used, setUsed] = useState<string | null>(null);
+  const start = (starter: Starter) => {
+    change(starter.values);
+    setUsed(starter.name);
+  };
+  const pick = (starter: Starter) => {
+    if (written && used === null) setAsking(starter);
+    else start(starter);
+  };
+  const survey = type === 'SURVEY' ? (v.shared as SharedSettings['SURVEY']) : null;
+  const status = kept.savedAt && t.kept(time(kept.savedAt));
 
   return (
-    <Dialog
-      title={item ? item.title : t.newTitle(texts.types[type][0])}
-      onClose={onClose}
-      wide={!['FILE', 'LINK'].includes(type)}
-    >
-      <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
-        {form.message && <Notice>{form.message}</Notice>}
-        <Field
-          label={t.title}
-          value={title}
-          maxLength={160}
-          onChange={(e) => setTitle(e.target.value)}
-          error={form.fields.title}
-          autoFocus
-        />
-
-        {(type === 'LABEL' || type === 'TEXT') && (
-          <TextEditor
-            size="full"
-            label={t.text}
-            rows={type === 'TEXT' ? 12 : 5}
-            maxLength={20000}
-            value={text}
-            onChange={setText}
-            error={form.fields.text}
-          />
-        )}
-
-        {type === 'LINK' && (
-          <Field
-            label={t.url}
-            hint={t.urlHint}
-            type="url"
-            inputMode="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            error={form.fields.url}
-          />
-        )}
-
-        {(type === 'DOCUMENT' || type === 'AUDIO') && (
-          <div className="grid gap-2">
-            {file && (
-              <ul>
-                <FileRow file={file} />
-              </ul>
-            )}
-            <Upload kind={type === 'AUDIO' ? 'audio' : 'document'} onUploaded={setFile} />
-            {form.fields.file_id && <p className="text-bad font-semibold">{form.fields.file_id}</p>}
-          </div>
-        )}
-
-        {type === 'FOLDER' && (
-          <div className="grid gap-2">
-            <p className="font-semibold">{t.files}</p>
-            {folder.length > 0 && (
-              <ul className="grid gap-2">
-                {folder.map((f) => (
-                  <FileRow
-                    key={f.id}
-                    file={f}
-                    onRemove={() => setFolder(folder.filter((x) => x.id !== f.id))}
-                  />
-                ))}
-              </ul>
-            )}
-            <Upload kind="document" onUploaded={(f) => setFolder((current) => [...current, f])} />
-            {form.fields.file_ids && (
-              <p className="text-bad font-semibold">{form.fields.file_ids}</p>
-            )}
-          </div>
-        )}
-
-        {type === 'BOOK' && (
-          <fieldset className="grid gap-4">
-            <legend className="mb-2 font-semibold">{t.pages}</legend>
-            {pages.map((page, i) => (
-              <div key={i} className="border-line grid gap-3 rounded-xl border p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{t.page(i + 1)}</span>
-                  {pages.length > 1 && (
-                    <Button look="plain" onClick={() => setPages(pages.filter((_, j) => j !== i))}>
-                      {t.removePage}
-                    </Button>
-                  )}
-                </div>
-                <Field
-                  label={t.pageTitle}
-                  value={page.title}
-                  maxLength={160}
-                  onChange={(e) =>
-                    setPages(pages.map((p, j) => (j === i ? { ...p, title: e.target.value } : p)))
-                  }
-                  error={form.fields[`pages.${String(i)}.title`]}
-                />
-                <TextEditor
-                  size="full"
-                  label={t.pageBody}
-                  rows={7}
-                  maxLength={20000}
-                  value={page.body}
-                  onChange={(body) =>
-                    setPages((now) => now.map((p, j) => (j === i ? { ...p, body } : p)))
-                  }
-                />
-              </div>
-            ))}
-            {form.fields.pages && <p className="text-bad font-semibold">{form.fields.pages}</p>}
-            {pages.length < 40 && (
-              <Button
-                look="plain"
-                className="justify-self-start"
-                onClick={() => setPages([...pages, { title: '', body: '' }])}
-              >
-                {t.addPage}
-              </Button>
-            )}
-          </fieldset>
-        )}
-
-        {type === 'SLIDES' && (
-          <SlidesField value={slides} onChange={setSlides} errors={form.fields} />
-        )}
-
-        {type === 'ACTIVITY' && (
-          <QuestionPicker
-            courseId={course.id}
-            picked={chosen}
-            onChange={setChosen}
-            error={form.fields.question_ids}
-          />
-        )}
-
-        {type === 'PRACTICE' && (
-          <PracticeFields
-            courseId={course.id}
-            value={practice}
-            onChange={setPractice}
-            errors={form.fields}
-          />
-        )}
-        {type === 'CERTIFICATE' && <p className="text-muted">{texts.certificate}</p>}
-
-        {type === 'QUIZ' && (
-          <QuizFields courseId={course.id} value={quiz} onChange={setQuiz} errors={form.fields} />
-        )}
-        {type === 'TASK' && (
-          <TaskFields value={task} onChange={setTask} errors={form.fields} kinder={kinder} />
-        )}
-
-        {isShared(type) && shared && (
-          <SharedFields
-            type={type}
-            courseId={course.id}
-            kinder={kinder}
-            value={shared}
-            onChange={setShared}
-            errors={form.fields}
-          />
-        )}
-
-        <details
-          className="border-line rounded-xl border p-4"
-          open={item !== null && (!rule.visible || rule.opens_at !== null || rule.after !== null)}
-        >
-          <summary className="min-h-11 cursor-pointer font-semibold">{t.rules}</summary>
-          <div className="mt-3 grid gap-4">
-            <Check
-              checked={rule.visible}
-              onChange={(e) => setRule({ ...rule, visible: e.target.checked })}
-            >
-              {t.visible}
-            </Check>
-            {counts && (
-              <>
-                <Check
-                  checked={rule.required}
-                  onChange={(e) => setRule({ ...rule, required: e.target.checked })}
-                >
-                  {t.required}
-                </Check>
-                {!solved && (
-                  <Select
-                    label={t.completion}
-                    options={t.completions}
-                    value={rule.completion}
-                    onChange={(e) =>
-                      setRule({ ...rule, completion: e.target.value as Rule['completion'] })
-                    }
-                  />
-                )}
-              </>
-            )}
-            <Field
-              label={t.opensAt}
-              type="datetime-local"
-              value={toLocal(rule.opens_at)}
-              onChange={(e) => setRule({ ...rule, opens_at: fromLocal(e.target.value) })}
-              error={form.fields['rule.opens_at']}
-            />
-            {type !== 'TASK' && (
-              <Field
-                label={t.closesAt}
-                type="datetime-local"
-                value={toLocal(rule.closes_at)}
-                onChange={(e) => setRule({ ...rule, closes_at: fromLocal(e.target.value) })}
-                error={form.fields['rule.closes_at']}
-              />
-            )}
-            <Select
-              label={t.after}
-              options={{
-                '': t.nothingBefore,
-                ...Object.fromEntries(others.map((o) => [o.id, o.title])),
-              }}
-              value={rule.after ?? ''}
-              onChange={(e) => setRule({ ...rule, after: e.target.value || null })}
-              error={form.fields['rule.after']}
-            />
-          </div>
-        </details>
-
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={form.busy}>
-            {texts.save}
-          </Button>
+    <section id="elemento" className="grid scroll-mt-20 gap-5">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-muted break-words">{course.title}</p>
+          <h1 className="text-3xl font-bold">{name}</h1>
+          <p className="text-muted">{say(detail)}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
           <Button look="plain" onClick={onClose}>
             {texts.cancel}
           </Button>
+          {type !== 'CERTIFICATE' && survey === null && (
+            <Button look="plain" onClick={() => setSeeing(true)}>
+              {say(t.see)}
+            </Button>
+          )}
+          <Button
+            disabled={form.busy}
+            onClick={() => {
+              setPart('questions');
+              form.run();
+            }}
+          >
+            {t.save}
+          </Button>
         </div>
-      </form>
-    </Dialog>
+      </header>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
+        {kept.resumed && (
+          <>
+            <p className="font-semibold">{t.resumed}</p>
+            <Button
+              look="plain"
+              onClick={() => {
+                kept.restart();
+                setUsed(null);
+              }}
+            >
+              {t.restart}
+            </Button>
+          </>
+        )}
+        {status && (
+          <p role="status" className="text-muted">
+            {status}
+          </p>
+        )}
+      </div>
+      {form.message && <Notice>{form.message}</Notice>}
+
+      {survey && (
+        <div className="flex flex-wrap gap-2">
+          {(Object.keys(t.surveyParts) as Part[]).map((key) => (
+            <Button
+              key={key}
+              look={part === key ? 'main' : 'plain'}
+              aria-pressed={part === key}
+              onClick={() => setPart(key)}
+            >
+              {say(t.surveyParts[key])}
+            </Button>
+          ))}
+        </div>
+      )}
+
+      {part === 'student' && survey ? (
+        <SurveyView survey={survey} />
+      ) : part === 'results' && survey ? (
+        item === null || course.version === null ? (
+          <p className="text-muted text-lg">{t.noResults}</p>
+        ) : (
+          <Survey courseId={course.id} itemId={item.id} />
+        )
+      ) : (
+        // Solo los campos: la vista del alumno tiene su propio formulario, y al probarla no se guarda nada
+        <form
+          onSubmit={form.onSubmit}
+          noValidate
+          className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18.5rem]"
+        >
+          <div className="grid min-w-0 gap-5">
+            {choices && type !== 'TEXT' && (
+              <Begin list={begin} used={used} big={survey !== null} onPick={pick} />
+            )}
+            <Field
+              label={t.title}
+              value={v.title}
+              maxLength={160}
+              placeholder={t.examples[type]}
+              onChange={(e) => {
+                const title = e.target.value;
+                change(() => ({ title }));
+              }}
+              error={form.fields.title}
+              autoFocus
+            />
+            <OwnFields
+              key={used}
+              courseId={course.id}
+              type={type}
+              kinder={kinder}
+              fresh={item === null}
+              values={v}
+              onChange={change}
+              errors={form.fields}
+            />
+          </div>
+          <div className="grid gap-5">
+            <ItemSettings
+              course={course}
+              type={type}
+              item={item}
+              kinder={kinder}
+              values={v}
+              onChange={(next) => change(() => next)}
+              errors={form.fields}
+            >
+              {survey && (
+                <SurveySettings value={survey} onChange={(shared) => change(() => ({ shared }))} />
+              )}
+            </ItemSettings>
+            {choices && type === 'TEXT' && (
+              <section
+                aria-label={t.whereToBegin}
+                className="border-line bg-surface grid gap-3 rounded-2xl border p-5"
+              >
+                <h2 className="text-xl font-bold">{t.whereToBegin}</h2>
+                {begin.map((s) => (
+                  <Button
+                    key={s.name}
+                    look="plain"
+                    className="py-2 text-left"
+                    aria-pressed={used === s.name}
+                    onClick={() => pick(s)}
+                  >
+                    {s.name}
+                    {s.detail && (
+                      <span className="text-muted block text-[15px] font-normal">{s.detail}</span>
+                    )}
+                  </Button>
+                ))}
+              </section>
+            )}
+          </div>
+        </form>
+      )}
+
+      {seeing && (
+        <StudentView courseId={course.id} type={type} values={v} onClose={() => setSeeing(false)} />
+      )}
+      {asking && (
+        <Confirm
+          title={t.replace(asking.name)}
+          detail={t.replaceDetail}
+          action={t.replaceAction}
+          onConfirm={() => {
+            start(asking);
+            return Promise.resolve();
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+    </section>
+  );
+}
+
+/** Plantillas: un punto de partida que después se cambia. */
+function Begin({
+  list,
+  used,
+  big,
+  onPick,
+}: {
+  list: Starter[];
+  used: string | null;
+  big: boolean;
+  onPick: (starter: Starter) => void;
+}) {
+  if (big)
+    return (
+      <section
+        aria-label={t.template}
+        className="border-line bg-surface grid gap-3 rounded-2xl border p-5"
+      >
+        <h2 className="text-lg font-bold">{t.template}</h2>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {list.map((s) => (
+            <button
+              key={s.name}
+              type="button"
+              aria-pressed={used === s.name}
+              onClick={() => onPick(s)}
+              className={`min-h-16 rounded-xl border px-4 py-3 text-left ${used === s.name ? 'border-brand-ink bg-brand-tint' : 'border-line hover:border-brand-ink'}`}
+            >
+              <span className="block font-semibold">{s.name}</span>
+              <span className="text-muted text-[15px]">{s.detail ?? t.blankDetail}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  return (
+    <div role="group" aria-label={t.begin} className="flex flex-wrap items-center gap-2">
+      <span className="font-semibold">{t.begin}</span>
+      {list.map((s) => (
+        <Button
+          key={s.name}
+          look="plain"
+          className="px-4"
+          aria-pressed={used === s.name}
+          onClick={() => onPick(s)}
+        >
+          {s.name}
+        </Button>
+      ))}
+    </div>
   );
 }

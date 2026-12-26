@@ -337,7 +337,11 @@ final readonly class LearnerCourse implements CourseItems
             // Tienen su propia pantalla, que entrega solo lo que toca en cada momento. Al niño se le lee la consigna aquí mismo
             $content = $this->levels->isKinder(self::level($snapshot)) ? ['text' => $content['text'] ?? ''] : [];
         }
-        $link = fn (array $file): array => [...$file, 'url' => $this->files->temporaryLink($file['id'], $studentId)];
+        $seen = fn (array $file): bool => $file['mime'] === 'application/pdf' || str_starts_with($file['mime'], 'image/');
+        $link = fn (array $file): array => [...$file,
+            // Uno que no se descarga solo se quita del todo si hay cómo verlo en la página
+            'url' => ($content['download'] ?? true) || ! $seen($file) ? $this->files->temporaryLink($file['id'], $studentId) : null,
+            ...($seen($file) ? ['view' => $this->files->viewLink($file['id'], $studentId)] : [])];
         if (isset($content['file'])) {
             $content['file'] = $link($content['file']);
         }
@@ -348,7 +352,7 @@ final readonly class LearnerCourse implements CourseItems
             $content['files'] = array_map($link, $content['files']);
         }
 
-        return ['id' => $item['id'], 'level' => self::level($snapshot), 'type' => $item['type'], 'title' => $item['title'], 'completion' => $item['completion'],
+        return ['id' => $item['id'], 'level' => self::level($snapshot), 'type' => $item['type'], 'title' => $item['title'], 'completion' => $item['completion'], 'comments' => $item['comments'] ?? false,
             'done' => isset($this->completed($enrollmentId)[$itemId]), 'content' => $content];
     }
 

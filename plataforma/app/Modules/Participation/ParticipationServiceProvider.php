@@ -10,9 +10,12 @@ use App\Modules\Participation\Application\Contracts\LiveClasses;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Modules\Participation\Application\ForumPosts;
 use App\Modules\Participation\Application\ItemSetup;
+use App\Modules\Participation\Http\CommentController;
+use App\Modules\Participation\Http\FormFileController;
 use App\Modules\Participation\Http\ForumController;
 use App\Modules\Participation\Http\GlossaryController;
 use App\Modules\Participation\Http\LiveClassController;
+use App\Modules\Participation\Http\SurveyController;
 use App\Modules\Participation\Http\VideoController;
 use App\Modules\Participation\Http\VoteController;
 use App\Modules\Participation\Http\WallController;
@@ -45,6 +48,7 @@ final class ParticipationServiceProvider extends ServiceProvider
                     Route::put('/', [ForumController::class, 'update']);
                     Route::put('state', [ForumController::class, 'moderate']);
                     Route::put('like', [ForumController::class, 'like']);
+                    Route::put('answer', [ForumController::class, 'solve']);
                     Route::post('replies', [ForumController::class, 'reply']);
                     Route::put('replies/{reply}', [ForumController::class, 'updateReply']);
                     Route::put('replies/{reply}/state', [ForumController::class, 'moderateReply']);
@@ -58,6 +62,9 @@ final class ParticipationServiceProvider extends ServiceProvider
                     Route::delete('/', [WallController::class, 'destroy']);
                     Route::post('approve', [WallController::class, 'approve']);
                     Route::put('like', [WallController::class, 'like']);
+                    Route::get('comments', [CommentController::class, 'index']);
+                    Route::post('comments', [CommentController::class, 'store']);
+                    Route::delete('comments/{comment}', [CommentController::class, 'destroyInWall'])->whereUuid('comment');
                 });
             });
             $course('glossary', function (): void {
@@ -66,18 +73,38 @@ final class ParticipationServiceProvider extends ServiceProvider
                 Route::delete('{entry}', [GlossaryController::class, 'destroy'])->whereUuid('entry');
                 Route::post('{entry}/approve', [GlossaryController::class, 'approve'])->whereUuid('entry');
             });
+            $course('comments', function (): void {
+                Route::get('/', [CommentController::class, 'index']);
+                Route::post('/', [CommentController::class, 'store']);
+                Route::delete('{comment}', [CommentController::class, 'destroy'])->whereUuid('comment');
+            });
             $course('choice', function (): void {
                 Route::get('/', [VoteController::class, 'choice']);
                 Route::put('/', [VoteController::class, 'vote']);
             });
             $course('survey', function (): void {
-                Route::get('/', [VoteController::class, 'survey']);
-                Route::post('/', [VoteController::class, 'answer']);
+                Route::get('/', [SurveyController::class, 'show']);
+                Route::post('/', [SurveyController::class, 'answer']);
+                Route::post('files', [SurveyController::class, 'upload'])->middleware('throttle:uploads');
             });
             $course('class', function (): void {
                 Route::get('/', [LiveClassController::class, 'show']);
                 Route::get('join', [LiveClassController::class, 'join']);
                 Route::get('recording', [LiveClassController::class, 'recording']);
+            });
+        });
+
+        // Lo que solo hace quien edita el curso
+        Route::middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function () use ($course): void {
+            $course('survey', function (): void {
+                Route::get('export', [SurveyController::class, 'export']);
+                Route::get('comparable', [SurveyController::class, 'comparable']);
+                Route::get('compare/{other}/{otherItem}', [SurveyController::class, 'compare'])->whereUuid(['other', 'otherItem']);
+            });
+            Route::get('api/v1/survey-template', [FormFileController::class, 'template']);
+            Route::prefix('api/v1/courses/{course}/form-files')->whereUuid('course')->middleware('may:courses.edit')->group(function (): void {
+                Route::post('survey', [FormFileController::class, 'survey']);
+                Route::post('glossary', [FormFileController::class, 'glossary']);
             });
         });
 

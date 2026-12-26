@@ -21,9 +21,21 @@ const plain = (text: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-export function Glossary({ courseId, itemId }: { courseId: string; itemId: string }) {
+/** Con `sample` no pide nada: es la vista previa de un formulario. */
+export function Glossary({
+  courseId,
+  itemId,
+  sample,
+}: {
+  courseId: string;
+  itemId: string;
+  sample?: GlossaryState;
+}) {
   const room = roomOf('glossary', courseId, itemId);
-  const [shown, error, setShown] = useLoad((signal) => read<GlossaryState>(room, signal), room);
+  const [shown, error, setShown] = useLoad(
+    (signal) => (sample ? Promise.resolve(sample) : read<GlossaryState>(room, signal)),
+    room,
+  );
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);

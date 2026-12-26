@@ -10,6 +10,8 @@ enum Completion: string
     case View = 'VIEW';
     /** Cuando el alumno lo marca */
     case Manual = 'MANUAL';
+    /** Al llegar al último capítulo de un libro */
+    case Read = 'READ';
     /** Al terminar la actividad, votar, responder la encuesta o entrar a la clase */
     case Submit = 'SUBMIT';
     /** Al escribir en un foro, un muro o un glosario */

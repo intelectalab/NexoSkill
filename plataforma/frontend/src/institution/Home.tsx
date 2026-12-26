@@ -46,7 +46,7 @@ import { Pay, TestPay } from '../sales/Pay';
 import { Purchases } from '../sales/Purchases';
 import { Sales } from '../sales/Sales';
 import { TEST_PAY_PATH } from '../sales/texts';
-import { allows, Office, Permissions } from '../permissions';
+import { allows, Office, Permissions, PersonId } from '../permissions';
 import { hrefOf, navigate, usePath } from '../router';
 import { institutionBook, institutionDesk } from '../support/api';
 import { Complaints } from '../support/Complaints';
@@ -240,39 +240,41 @@ export function Home({
 
   return (
     <Office value={me.role === 'COORDINATOR'}>
-      <Permissions value={me.permissions ?? null}>
-        <TemplateContext value={template}>
-          <Shell
-            institution={{ ...institution, template }}
-            me={me}
-            current={item.path}
-            onAccount={() => setDialog('account')}
-          >
-            <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
-              {notice}
-            </p>
-            {page}
-            {dialog === 'account' && (
-              <Account
-                me={me}
-                onChangePassword={() => setDialog('password')}
-                onSignOut={signOut}
-                onClose={() => setDialog(null)}
-              />
-            )}
-            {dialog === 'password' && (
-              <ChangePassword
-                me={me}
-                onSaved={() => {
-                  setDialog(null);
-                  setNotice(texts.change.done);
-                }}
-                onClose={() => setDialog(null)}
-              />
-            )}
-          </Shell>
-        </TemplateContext>
-      </Permissions>
+      <PersonId value={me.id}>
+        <Permissions value={me.permissions ?? null}>
+          <TemplateContext value={template}>
+            <Shell
+              institution={{ ...institution, template }}
+              me={me}
+              current={item.path}
+              onAccount={() => setDialog('account')}
+            >
+              <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
+                {notice}
+              </p>
+              {page}
+              {dialog === 'account' && (
+                <Account
+                  me={me}
+                  onChangePassword={() => setDialog('password')}
+                  onSignOut={signOut}
+                  onClose={() => setDialog(null)}
+                />
+              )}
+              {dialog === 'password' && (
+                <ChangePassword
+                  me={me}
+                  onSaved={() => {
+                    setDialog(null);
+                    setNotice(texts.change.done);
+                  }}
+                  onClose={() => setDialog(null)}
+                />
+              )}
+            </Shell>
+          </TemplateContext>
+        </Permissions>
+      </PersonId>
     </Office>
   );
 }

@@ -98,6 +98,13 @@ final readonly class ItemSetup implements SharedItems
             if ($type === 'WALL' && $this->classrooms->isKinderCourse($courseId)) {
                 // Entre niños pequeños nada se muestra sin que su docente lo haya visto
                 $settings['review'] = true;
+                $settings['comments'] = false;
+            } elseif ($type === 'WALL') {
+                $settings['comments'] = $settings['social'] ?? false;
+            }
+            if ($type === 'GLOSSARY') {
+                $this->firstWords($courseId, $id, $settings['words'] ?? []);
+                unset($settings['words']);
             }
             $problem = match ($type) {
                 'CHOICE' => $this->syncOptions($courseId, $id, $settings['options']),
@@ -114,7 +121,8 @@ final readonly class ItemSetup implements SharedItems
                     'tenant_id' => $this->context->tenantId(), 'activity_id' => $id, 'course_id' => $courseId,
                     'learners_can_add' => $settings['learners_add'] ?? true, 'learners_can_attach' => $settings['attach'] ?? true,
                     'needs_review' => $settings['review'] ?? false, 'results' => $settings['results'] ?? 'AFTER',
-                ], ['tenant_id', 'activity_id'], ['learners_can_add', 'learners_can_attach', 'needs_review', 'results']);
+                    'can_change' => $settings['change'] ?? true, 'can_comment' => $settings['comments'] ?? true,
+                ], ['tenant_id', 'activity_id'], ['learners_can_add', 'learners_can_attach', 'needs_review', 'results', 'can_change', 'can_comment']);
             }
             $content[$id] = match ($type) {
                 // Ni la hora ni el enlace: se leen de la clase, y solo quien está en el curso
@@ -129,6 +137,20 @@ final readonly class ItemSetup implements SharedItems
         }
 
         return $content;
+    }
+
+    /**
+     * Las palabras que puso el docente en el formulario entran al publicar, una sola vez: después se cambian en el glosario.
+     *
+     * @param  list<array{term: string, meaning: string}>  $words
+     */
+    private function firstWords(string $courseId, string $itemId, array $words): void
+    {
+        if ($words === []) {
+            return;
+        }
+        DB::table('glossary_entries')->insertOrIgnore(array_map(fn (array $w): array => [...$w, 'tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'activity_id' => $itemId, 'author_id' => $this->context->userId()], $words));
+        DB::table('course_activities')->where('id', $itemId)->update(['settings_json' => DB::raw("jsonb_set(settings_json, '{words}', '[]')")]);
     }
 
     /** @param list<array{id: string, label: string, capacity: int|null}> $options */
@@ -150,18 +172,30 @@ final readonly class ItemSetup implements SharedItems
     }
 
     /**
-     * Cambiar una pregunta que ya respondieron cambiaría lo que quisieron decir.
+     * Cambiar una pregunta que ya respondieron cambiaría lo que quisieron decir. Sí se puede ocultar, mover o agregar otras.
      *
      * @param  array<string, mixed>|null  $before
      * @param  array<string, mixed>  $settings
      */
     private function changedSurvey(string $itemId, ?array $before, array $settings): ?string
     {
-        // Los dos vienen de jsonb: se compara el contenido, sin mirar el orden de las claves
-        $same = $before === null || ($before['questions'] == $settings['questions'] && $before['anonymous'] === $settings['anonymous']);
+        if ($before === null || ! DB::table('survey_participants')->where('activity_id', $itemId)->exists()) {
+            return null;
+        }
+        if ($before['anonymous'] !== $settings['anonymous']) {
+            return 'ya tiene respuestas, así que no se puede cambiar si es anónima.';
+        }
+        $now = array_column($settings['questions'], null, 'id');
+        foreach ($before['questions'] as $q) {
+            $same = isset($now[$q['id']]) && $now[$q['id']]['kind'] === $q['kind'] && $now[$q['id']]['text'] === $q['text']
+                // Los dos vienen de jsonb: se compara el contenido, sin mirar el orden de las claves
+                && $now[$q['id']]['options'] == $q['options'] && ($now[$q['id']]['rows'] ?? []) == ($q['rows'] ?? []);
+            if (! $same) {
+                return 'ya tiene respuestas, así que sus preguntas no se quitan ni se cambian. Déjalas como estaban: puedes ocultarlas y agregar otras.';
+            }
+        }
 
-        return $same || ! DB::table('survey_participants')->where('activity_id', $itemId)->exists() ? null
-            : 'ya tiene respuestas, así que sus preguntas no se pueden cambiar. Déjalas como estaban y crea otra encuesta.';
+        return null;
     }
 
     /**

@@ -13,6 +13,7 @@ const t = texts.video;
 export function VideoFrame({
   source,
   title,
+  captions = null,
   start = null,
   onReady,
   onTime,
@@ -21,6 +22,8 @@ export function VideoFrame({
 }: {
   source: VideoSource;
   title: string;
+  /** Subtítulos en WebVTT, solo para un archivo de video. */
+  captions?: string | null;
   /** Lo que dice el botón, si no empieza desde cero. */
   start?: string | null;
   onReady?: (duration: number) => void;
@@ -54,15 +57,21 @@ export function VideoFrame({
       made.play();
     };
     try {
-      made = await mount(host.current, source, title, {
-        onReady: (duration) => {
-          length = duration;
-          begin();
+      made = await mount(
+        host.current,
+        source,
+        title,
+        {
+          onReady: (duration) => {
+            length = duration;
+            begin();
+          },
+          onTime: (second) => events.current.onTime(second),
+          onEnd: () => events.current.onEnd?.(),
+          onError: () => setState('failed'),
         },
-        onTime: (second) => events.current.onTime(second),
-        onEnd: () => events.current.onEnd?.(),
-        onError: () => setState('failed'),
-      });
+        captions,
+      );
       setControl(made);
       begin();
     } catch {

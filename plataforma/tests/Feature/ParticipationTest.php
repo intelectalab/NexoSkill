@@ -205,12 +205,13 @@ it('una encuesta anónima se responde una vez y no dice de quién es', function 
 
     ($this->as)('docente');
     ($this->at)('survey', 'GET')->assertJsonPath('data.answered', 1)->assertJsonPath('data.waiting', 1)->assertJsonPath('data.results', []);
-    foreach (['beto', 'carla'] as $who) {
+    $this->school->call('POST', "/courses/{$this->course}/participants", ['student_ids' => [$this->school->person('STUDENT', 'dora@ejemplo.test'), $this->school->person('STUDENT', 'elsa@ejemplo.test')]]);
+    foreach (['beto', 'carla', 'dora', 'elsa'] as $who) {
         ($this->as)($who);
         ($this->at)('survey', 'POST', '', ['answers' => $answers])->assertOk();
     }
     ($this->as)('docente');
-    ($this->at)('survey', 'GET')->assertJsonPath('data.results.0.counts', [3, 0])->assertJsonPath('data.results.1.average', 4)->assertJsonPath('data.results.2.texts.0', ['text' => 'Gracias', 'name' => null])->assertJsonPath('data.students', 3);
+    ($this->at)('survey', 'GET')->assertJsonPath('data.results.0.counts', [5, 0])->assertJsonPath('data.results.1.average', 4)->assertJsonPath('data.results.2.texts.0', ['text' => 'Gracias', 'name' => null])->assertJsonPath('data.students', 5);
 
     // Guardar sin tocar las preguntas y publicar otra vez sí se puede
     ($this->edit)([...$settings, 'text' => 'Hola', 'questions' => $questions])->assertOk();
@@ -220,19 +221,19 @@ it('una encuesta anónima se responde una vez y no dice de quién es', function 
     $this->school->call('POST', "/courses/{$this->course}/publish")->assertJsonValidationErrorFor('publish');
 });
 
-it('una encuesta anónima se muestra de 3 en 3, y completa cuando cierra', function (): void {
+it('una encuesta anónima se muestra de 5 en 5, y completa cuando cierra', function (): void {
     ($this->publish)('SURVEY', ['text' => '', 'anonymous' => true, 'questions' => [['kind' => 'TEXT', 'text' => '¿Qué tal?', 'required' => true]]], ['closes_at' => now()->addHour()->toIso8601String()]);
-    $this->school->call('POST', "/courses/{$this->course}/participants", ['student_ids' => [$this->fuera]]);
+    $this->school->call('POST', "/courses/{$this->course}/participants", ['student_ids' => [$this->fuera, $this->school->person('STUDENT', 'dora@ejemplo.test'), $this->school->person('STUDENT', 'elsa@ejemplo.test')]]);
     ($this->as)('ana');
     $question = ($this->at)('survey', 'GET')->json('data.questions.0.id');
-    foreach (['ana', 'beto', 'carla', 'fuera'] as $who) {
+    foreach (['ana', 'beto', 'carla', 'fuera', 'dora', 'elsa'] as $who) {
         ($this->as)($who);
         ($this->at)('survey', 'POST', '', ['answers' => [$question => "De $who"]])->assertOk();
     }
     ($this->as)('docente');
-    ($this->at)('survey', 'GET')->assertJsonPath('data.answered', 4)->assertJsonPath('data.waiting', 1)->assertJsonCount(3, 'data.results.0.texts')->assertDontSee('De fuera');
+    ($this->at)('survey', 'GET')->assertJsonPath('data.answered', 6)->assertJsonPath('data.waiting', 1)->assertJsonCount(5, 'data.results.0.texts')->assertDontSee('De elsa');
     $this->travel(61)->minutes();
-    ($this->at)('survey', 'GET')->assertJsonPath('data.waiting', 0)->assertJsonCount(4, 'data.results.0.texts');
+    ($this->at)('survey', 'GET')->assertJsonPath('data.waiting', 0)->assertJsonCount(6, 'data.results.0.texts');
 });
 
 it('lo que ya cerró se puede ver, pero no cambiar', function (): void {

@@ -34,6 +34,7 @@ const draft = (items: unknown[] = []) => ({
 });
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = () => undefined;
   calls.length = 0;
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -104,10 +105,11 @@ it('el docente agrega un enlace y ve que hay cambios sin publicar', async () => 
   await userEvent.click(screen.getByRole('switch', { name: 'Modo edición' }));
   await userEvent.click(screen.getByRole('button', { name: /^Añadir actividad o recurso: / }));
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Enlace/ }));
-  const form = within(screen.getByRole('dialog'));
-  await userEvent.type(form.getByLabelText('Título'), 'Video');
-  await userEvent.type(form.getByLabelText('Dirección'), 'https://a.test');
-  await userEvent.click(form.getByRole('button', { name: 'Guardar' }));
+  // Ya no es una ventana: ocupa el lugar del curso
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await userEvent.type(screen.getByLabelText('Título'), 'Video');
+  await userEvent.type(screen.getByLabelText('Dirección'), 'https://a.test');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar en el curso' }));
 
   expect(await screen.findByRole('button', { name: 'Editar: Video' })).toBeInTheDocument();
   expect(calls.find((c) => c.key === 'POST /courses/c1/items')?.body).toMatchObject({

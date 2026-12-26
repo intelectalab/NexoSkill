@@ -121,7 +121,7 @@ it('el docente arma varias láminas, y si una falla se abre esa', async () => {
   await userEvent.click(button('Recuperarla'));
   expect(screen.getByLabelText(/Texto que la acompaña/)).toHaveValue('Es roja');
 
-  await userEvent.click(button('Guardar'));
+  await userEvent.click(button('Guardar en el curso'));
   expect(await screen.findByText('Está vacía.')).toBeInTheDocument();
   expect(button('Lámina 1, con un problema')).toHaveAttribute('aria-current', 'true');
   expect(sent('POST /courses/c1/items')).toMatchObject({

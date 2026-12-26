@@ -223,10 +223,13 @@ it('la encuesta marca la pregunta que falta y agradece al enviar', async () => {
   };
   render(<Survey {...at} />);
   expect(await screen.findByText(/Es anónima/)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('radio', { name: '4' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Enviar respuestas' }));
+  // Sin páginas del docente, van de una en una, y no se pasa sin responder la obligatoria
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
   expect(await screen.findByText('Responde esta pregunta.')).toBeInTheDocument();
+  expect(sent('POST /survey/i1')).toHaveLength(0);
   await userEvent.click(screen.getByRole('radio', { name: 'Sí' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+  await userEvent.click(screen.getByRole('radio', { name: '4' }));
   await userEvent.click(screen.getByRole('button', { name: 'Enviar respuestas' }));
   expect(await screen.findByText(/tus respuestas llegaron/)).toBeInTheDocument();
   expect(sent('POST /survey/i1').at(-1)).toEqual({ answers: { q1: 'o1', q2: 4 } });
@@ -400,7 +403,7 @@ it('el docente arma un video con una pausa y ve qué falta', async () => {
   expect(screen.getByRole('button', { name: 'Ver el video' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Agregar pausa' }));
   await userEvent.type(screen.getByLabelText('Momento'), '1:30');
-  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar en el curso' }));
   expect(await screen.findByText('Elige la pregunta.')).toBeInTheDocument();
   expect(sent('POST /items')[0]).toMatchObject({
     type: 'VIDEO',

@@ -39,6 +39,11 @@ final readonly class FileQueries implements FileCatalog
         return self::link($fileId, $personId, now()->addMinutes(10));
     }
 
+    public function viewLink(string $fileId, string $personId): string
+    {
+        return self::link($fileId, $personId, now()->addMinutes(10), ['view' => 1]);
+    }
+
     public function pictureLink(string $fileId, string $personId): string
     {
         return self::link($fileId, $personId, now()->startOfHour()->addHours(5));
@@ -51,9 +56,10 @@ final readonly class FileQueries implements FileCatalog
         return $row === null ? null : Storage::disk($row->disk)->response($row->path, 'imagen.webp', ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=300', 'X-Content-Type-Options' => 'nosniff']);
     }
 
-    private static function link(string $fileId, string $personId, CarbonInterface $until): string
+    /** @param array<string, int> $more */
+    private static function link(string $fileId, string $personId, CarbonInterface $until, array $more = []): string
     {
         // Relativo: la dirección de la institución la pone el navegador. La firma cubre el archivo, la persona y el plazo.
-        return URL::temporarySignedRoute('files.download', $until, ['file' => $fileId, 'person' => $personId], absolute: false);
+        return URL::temporarySignedRoute('files.download', $until, ['file' => $fileId, 'person' => $personId, ...$more], absolute: false);
     }
 }

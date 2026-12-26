@@ -31,9 +31,9 @@ final readonly class ForumController
     public function store(Request $request, string $course, string $item): JsonResponse
     {
         $room = $this->rooms->enter($course, $item, 'FORUM');
-        $data = $request->validate(['key' => ['required', 'uuid'], 'title' => ['required', 'string', 'max:160'], 'body' => self::BODY, ...PostFiles::RULES], self::MESSAGES);
+        $data = $request->validate(['key' => ['required', 'uuid'], 'title' => ['nullable', 'string', 'max:160'], 'body' => self::BODY, ...PostFiles::RULES], self::MESSAGES);
         $this->rooms->countPost($room);
-        $this->forum->start($room, $data['key'], $data['title'], $data['body'], $data['file_ids']);
+        $this->forum->start($room, $data['key'], $data['title'] ?? null, $data['body'], $data['file_ids']);
 
         return new JsonResponse(['data' => $this->forum->topic($room, $data['key'])], 201);
     }
@@ -49,8 +49,8 @@ final readonly class ForumController
     public function update(Request $request, string $course, string $item, string $topic): JsonResponse
     {
         $room = $this->rooms->enter($course, $item, 'FORUM');
-        $data = $request->validate(['title' => ['required', 'string', 'max:160'], 'body' => self::BODY], self::MESSAGES);
-        $this->forum->edit($room, $topic, null, $data['body'], $data['title']);
+        $data = $request->validate(['title' => ['nullable', 'string', 'max:160'], 'body' => self::BODY], self::MESSAGES);
+        $this->forum->edit($room, $topic, null, $data['body'], $data['title'] ?? null);
 
         return new JsonResponse(['data' => $this->forum->topic($room, $topic)]);
     }
@@ -88,6 +88,15 @@ final readonly class ForumController
         $room = $this->rooms->enter($course, $item, 'FORUM');
         $request->validate(['on' => ['required', 'boolean']]);
         $this->forum->like($room, $topic, $request->boolean('on'));
+
+        return new JsonResponse(['data' => $this->forum->topic($room, $topic)]);
+    }
+
+    public function solve(Request $request, string $course, string $item, string $topic): JsonResponse
+    {
+        $room = $this->rooms->enter($course, $item, 'FORUM');
+        $data = $request->validate(['reply' => ['present', 'nullable', 'uuid']]);
+        $this->forum->solve($room, $topic, $data['reply']);
 
         return new JsonResponse(['data' => $this->forum->topic($room, $topic)]);
     }

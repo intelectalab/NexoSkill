@@ -28,6 +28,9 @@ export const Permissions = createContext<Permission[] | null>(null);
 export const allows = (permissions: Permission[] | null | undefined, permission: Permission) =>
   permissions == null || permissions.includes(permission);
 
+/** Quién está usando la plataforma. Separa lo que cada persona deja a medias en un mismo navegador. */
+export const PersonId = createContext('');
+
 /** Si quien mira es de la administración. Las ventas son solo suyas, aunque el rol del docente no tenga límites. */
 export const Office = createContext(true);
 

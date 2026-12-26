@@ -143,7 +143,7 @@ export function TaskWork({ id }: { id: string }) {
                   .map((f) => (
                     <img
                       key={f.id}
-                      src={f.url}
+                      src={f.url ?? undefined}
                       alt={f.name}
                       className="border-line w-full rounded-xl border"
                     />

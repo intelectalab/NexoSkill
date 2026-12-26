@@ -58,13 +58,15 @@ final readonly class FileController
                 ? 'Este archivo tenía un virus y se eliminó.' : 'El archivo todavía se está revisando. Prueba en un minuto.'], 409);
         }
 
-        // Audio e imágenes se abren en la página; lo demás se descarga.
-        $inline = str_starts_with($row->mime_type, 'audio/') || str_starts_with($row->mime_type, 'image/');
+        // Audio e imágenes se abren en la página; un PDF, solo si se pidió verlo; lo demás se descarga.
+        $pdf = $row->mime_type === 'application/pdf' && $request->boolean('view');
+        $inline = $pdf || str_starts_with($row->mime_type, 'audio/') || str_starts_with($row->mime_type, 'image/');
 
         return Storage::disk($row->disk)->response($row->path, $row->original_name, [
             'Content-Type' => $row->mime_type,
             'X-Content-Type-Options' => 'nosniff',
-            'Content-Security-Policy' => "default-src 'none'; sandbox",
+            // El visor de PDF del navegador no funciona dentro de «sandbox»
+            'Content-Security-Policy' => $pdf ? "default-src 'none'; style-src 'unsafe-inline'; object-src 'self'" : "default-src 'none'; sandbox",
             'Cache-Control' => 'private, max-age=600',
         ], $inline ? 'inline' : 'attachment');
     }

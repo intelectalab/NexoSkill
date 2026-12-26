@@ -43,6 +43,8 @@ final readonly class PublishCourse
                 foreach ($section['items'] as $item) {
                     $item['rule']['visible'] = $item['rule']['visible'] && ! $section['hidden'];
                     $item['rule']['opens_at'] = self::later($item['rule']['opens_at'], $section['opens_at']);
+                    // Entre niños pequeños no se conversa por escrito
+                    $item['rule']['comments'] = $item['rule']['comments'] && ! $kinder;
                     if ($kinder && $item['rule']['visible'] && ! ItemType::from($item['type'])->isForChildren()) {
                         $problems[] = "«{$item['title']}» no va en un curso de kinder: ocúltalo o quítalo.";
                     }
@@ -148,7 +150,7 @@ final readonly class PublishCourse
      */
     private static function itemForStudents(array $item, array $shared): array
     {
-        /** @var array{visible: bool, required: bool, completion: string, opens_at: string|null, closes_at: string|null, after: string|null} $rule */
+        /** @var array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null} $rule */
         $rule = $item['rule'];
         $type = ItemType::from($item['type']);
         $file = fn (?array $f): ?array => $f === null ? null : ['id' => $f['id'], 'name' => $f['name'], 'size' => $f['size'], 'mime' => $f['mime']];
@@ -160,20 +162,22 @@ final readonly class PublishCourse
             'hidden' => ! $rule['visible'],
             'required' => $rule['required'],
             'completion' => $rule['completion'],
+            'comments' => $rule['comments'],
             'opens_at' => $rule['opens_at'],
             'closes_at' => $rule['closes_at'],
             'after' => $rule['after'],
             'content' => match ($type) {
                 ItemType::Text, ItemType::Page => ['text' => $item['text']],
-                ItemType::Link => ['url' => $item['url']],
-                ItemType::File, ItemType::Audio => ['file' => $file($item['file'])],
-                ItemType::Folder => ['files' => array_map($file, $item['files'])],
+                ItemType::Link => ['url' => $item['url'], 'text' => $item['text'], 'new_tab' => $item['new_tab']],
+                ItemType::File => ['file' => $file($item['file']), 'text' => $item['text'], 'download' => $item['download']],
+                ItemType::Audio => ['file' => $file($item['file']), 'text' => $item['text']],
+                ItemType::Folder => ['files' => array_map($file, $item['files']), 'text' => $item['text']],
                 ItemType::Book => ['pages' => $item['pages']],
                 ItemType::Slides => ['slides' => $item['slides']],
                 // Solo cuáles: su contenido lo entrega el motor, sin la respuesta
                 ItemType::Quiz, ItemType::Task => GradedItemSnapshot::of($item['graded'] ?? []),
                 ItemType::Forum, ItemType::Wall, ItemType::Choice, ItemType::Survey, ItemType::Glossary, ItemType::Video, ItemType::Live => $shared,
-                ItemType::Practice => ['practice' => $item['practice']],
+                ItemType::Practice => ['practice' => $item['practice'], 'text' => $item['text']],
                 ItemType::Certificate => [],
                 ItemType::Activity => ['question_ids' => array_column($item['questions'], 'id')],
             },

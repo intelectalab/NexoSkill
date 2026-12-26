@@ -23,10 +23,10 @@ final readonly class WallController
     public function store(Request $request, string $course, string $item): Response
     {
         $room = $this->rooms->enter($course, $item, 'WALL');
-        $data = $request->validate(['key' => ['required', 'uuid'], 'body' => ['required_without:file_ids', 'nullable', 'string', 'max:5000'], ...PostFiles::RULES],
+        $data = $request->validate(['key' => ['required', 'uuid'], 'body' => ['required_without:file_ids', 'nullable', 'string', 'max:5000'], 'column_id' => ['nullable', 'uuid'], ...PostFiles::RULES],
             ['body.required_without' => 'Escribe algo o agrega una foto.', 'body.*' => 'Hasta 5000 letras.', 'file_ids.*' => 'Puedes adjuntar hasta 10 archivos.']);
         $this->rooms->countPost($room);
-        $this->wall->post($room, $data['key'], $data['body'] ?? '', $data['file_ids'] ?? []);
+        $this->wall->post($room, $data['key'], $data['body'] ?? '', $data['file_ids'] ?? [], $data['column_id'] ?? null);
 
         return response()->noContent();
     }

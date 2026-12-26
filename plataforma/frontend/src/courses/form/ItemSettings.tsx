@@ -1,0 +1,173 @@
+import type { ReactNode } from 'react';
+
+import { fromLocal, toLocal } from '../../dates';
+import type { SharedSettings } from '../../participation/api';
+import { useSay } from '../../template';
+import { Check } from '../../ui/Check';
+import { Field } from '../../ui/Field';
+import { Select } from '../../ui/Select';
+import type { Draft, DraftItem, ItemType, Rule } from '../api';
+import { texts } from '../texts';
+import type { Values } from './values';
+
+const t = texts.item;
+
+/** Lo que tienen todos: en qué módulo va, cuándo se ve y cuándo se da por terminado. */
+export function ItemSettings({
+  course,
+  type,
+  item,
+  kinder,
+  values: v,
+  onChange,
+  errors,
+  children,
+}: {
+  course: Draft;
+  type: ItemType;
+  item: DraftItem | null;
+  kinder: boolean;
+  values: Values;
+  onChange: (next: Partial<Values>) => void;
+  errors: Record<string, string>;
+  /** Los ajustes propios de este tipo, antes de los comunes. */
+  children?: ReactNode;
+}) {
+  const say = useSay();
+  const { rule } = v;
+  const set = (next: Partial<Rule>) => onChange({ rule: { ...rule, ...next } });
+  const counts = type !== 'LABEL' && type !== 'CERTIFICATE';
+  const others = course.sections
+    .flatMap((s) => s.items)
+    .filter((i) => i.id !== item?.id && i.type !== 'LABEL' && i.type !== 'CERTIFICATE');
+  return (
+    <aside
+      aria-label={t.settings}
+      className="border-line bg-surface grid content-start gap-4 rounded-2xl border p-5"
+    >
+      <h2 className="text-xl font-bold">{t.settings}</h2>
+      {children}
+      <Select
+        label={t.section}
+        options={Object.fromEntries(course.sections.map((s) => [s.id, s.title]))}
+        value={v.section}
+        onChange={(e) => onChange({ section: e.target.value })}
+        error={errors.section_id}
+      />
+      {counts && <Completion type={type} values={v} set={set} onChange={onChange} />}
+      <Field
+        label={t.opensAt}
+        type="datetime-local"
+        value={toLocal(rule.opens_at)}
+        onChange={(e) => set({ opens_at: fromLocal(e.target.value) })}
+        error={errors['rule.opens_at']}
+      />
+      {/* Una tarea tiene su propio plazo, que puede aceptar entregas tardías */}
+      {type !== 'TASK' && (
+        <Field
+          label={t.closesAt}
+          type="datetime-local"
+          value={toLocal(rule.closes_at)}
+          onChange={(e) => set({ closes_at: fromLocal(e.target.value) })}
+          error={errors['rule.closes_at']}
+        />
+      )}
+      <Select
+        label={t.after}
+        options={{
+          '': t.nothingBefore,
+          ...Object.fromEntries(others.map((o) => [o.id, t.afterItem(o.title)])),
+        }}
+        value={rule.after ?? ''}
+        onChange={(e) => set({ after: e.target.value || null })}
+        error={errors['rule.after']}
+      />
+      <div>
+        {counts && (
+          <Check checked={rule.required} onChange={(e) => set({ required: e.target.checked })}>
+            {t.required}
+          </Check>
+        )}
+        {counts && !kinder && (
+          <Check
+            checked={rule.comments ?? false}
+            onChange={(e) => set({ comments: e.target.checked })}
+          >
+            {t.comments}
+          </Check>
+        )}
+        <Check checked={rule.visible} onChange={(e) => set({ visible: e.target.checked })}>
+          {say(t.visible)}
+        </Check>
+      </div>
+    </aside>
+  );
+}
+
+function Completion({
+  type,
+  values: v,
+  set,
+  onChange,
+}: {
+  type: ItemType;
+  values: Values;
+  set: (next: Partial<Rule>) => void;
+  onChange: (next: Partial<Values>) => void;
+}) {
+  const say = useSay();
+  if (type === 'FORUM') {
+    const forum = v.shared as SharedSettings['FORUM'];
+    return (
+      <Select
+        label={t.completion}
+        options={t.forumCompletions}
+        value={forum.complete ?? 'POST'}
+        onChange={(e) =>
+          onChange({ shared: { ...forum, complete: e.target.value as 'POST' | 'BOTH' } })
+        }
+      />
+    );
+  }
+  if (type === 'VIDEO') {
+    const video = v.shared as SharedSettings['VIDEO'];
+    const min = video.min ?? null;
+    return (
+      <Select
+        label={t.completion}
+        options={{
+          '': t.wholeVideo,
+          ...Object.fromEntries(
+            [...new Set([50, 60, 70, 80, 90, ...(min === null ? [] : [min])])]
+              .sort((a, b) => a - b)
+              .map((n) => [n, t.minVideo(n)]),
+          ),
+        }}
+        value={min ?? ''}
+        onChange={(e) =>
+          onChange({
+            shared: { ...video, min: e.target.value === '' ? null : Number(e.target.value) },
+          })
+        }
+      />
+    );
+  }
+  const fixed = t.fixedCompletions[type];
+  if (fixed)
+    return (
+      <p>
+        <span className="block font-semibold">{t.completion}</span>
+        <span className="text-muted">{fixed}</span>
+      </p>
+    );
+  const { READ, ...rest } = t.completions;
+  const ways = { ...rest, MANUAL: say(rest.MANUAL) };
+  return (
+    <Select
+      label={t.completion}
+      options={type === 'BOOK' ? { READ, ...ways } : ways}
+      value={v.rule.completion}
+      onChange={(e) => set({ completion: e.target.value as Rule['completion'] })}
+    />
+  );
+}

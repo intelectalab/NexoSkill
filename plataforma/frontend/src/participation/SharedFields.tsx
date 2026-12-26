@@ -1,10 +1,12 @@
-import { X } from 'lucide-react';
 import { useRef, useState } from 'react';
 
+import { Drop } from '../courses/form/Uploads';
 import { fromLocal, toLocal } from '../dates';
+import { asApiError } from '../http';
 import { numberOrEmpty, removeAt, replaceAt } from '../questions/kinds/define';
 import { moved, Rows } from '../questions/kinds/rows';
 import { QuestionPicker } from '../questions/QuestionPicker';
+import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
@@ -13,46 +15,55 @@ import { TextArea } from '../ui/TextArea';
 import { TextEditor } from '../ui/TextEditor';
 import type {
   AnySettings,
+  ForumMode,
   PauseSettings,
   SharedSettings,
   SharedType,
-  SurveyKind,
-  SurveyQuestion,
+  Word,
 } from './api';
-import { clock, toSeconds } from './clock';
+import { readList } from './api';
+import { clock, toSeconds, toWebVtt } from './clock';
 import { type Control, readSource } from './players';
+import { SurveyFields, withIds } from './SurveyFields';
+import { blankQuestion } from './surveyStarters';
 import { texts } from './texts';
 import { VideoFrame } from './VideoFrame';
 
 const t = texts.form;
 
-const emptyQuestion: SurveyQuestion = {
-  kind: 'ONE',
-  text: '',
-  required: true,
-  options: [{ text: '' }, { text: '' }],
-};
-
 const empty: SharedSettings = {
-  FORUM: { text: '', attach: true },
-  WALL: { text: '', review: true },
-  GLOSSARY: { text: '', learners_add: true, review: true },
+  FORUM: { text: '', attach: true, mode: 'ONE', first: false, complete: 'POST' },
+  WALL: { text: '', review: true, social: true, columns: [] },
+  GLOSSARY: { text: '', learners_add: true, review: true, words: [] },
   CHOICE: {
     text: '',
     results: 'AFTER',
+    change: true,
     options: [
       { label: '', capacity: null },
       { label: '', capacity: null },
     ],
   },
-  SURVEY: { text: '', anonymous: true, questions: [emptyQuestion] },
-  VIDEO: { text: '', url: '', no_skip: false, duration: null, pauses: [] },
+  SURVEY: { text: '', anonymous: true, change: false, results: 'NEVER', questions: [] },
+  VIDEO: {
+    text: '',
+    url: '',
+    no_skip: false,
+    min: null,
+    captions: null,
+    duration: null,
+    pauses: [],
+  },
   LIVE: { text: '', url: '', starts_at: null, minutes: 60, recording_url: null, cancelled: false },
 };
 
 /** Lo guardado, o en blanco. Los momentos de un video se escriben «1:30». */
 export function startShared(type: SharedType, saved: AnySettings | null | undefined): AnySettings {
   const settings = saved ?? empty[type];
+  if (type === 'SURVEY') {
+    const survey = withIds(settings as SharedSettings['SURVEY']);
+    return survey.questions.length > 0 ? survey : { ...survey, questions: [blankQuestion('ONE')] };
+  }
   if (type !== 'VIDEO') return settings;
   const video = settings as SharedSettings['VIDEO'];
   return {
@@ -120,11 +131,11 @@ export function SharedFields({
     case 'WALL':
       return <WallFields {...(props as Props<'WALL'>)} kinder={kinder} />;
     case 'GLOSSARY':
-      return <GlossaryFields {...(props as Props<'GLOSSARY'>)} />;
+      return <GlossaryFields {...(props as Props<'GLOSSARY'>)} courseId={courseId} />;
     case 'CHOICE':
       return <ChoiceFields {...(props as Props<'CHOICE'>)} />;
     case 'SURVEY':
-      return <SurveyFields {...(props as Props<'SURVEY'>)} />;
+      return <SurveyFields {...(props as Props<'SURVEY'>)} courseId={courseId} />;
     case 'VIDEO':
       return <VideoFields {...(props as Props<'VIDEO'>)} courseId={courseId} />;
     case 'LIVE':
@@ -137,15 +148,18 @@ function Instructions({
   onChange,
   error,
   label = t.instructions,
+  hint,
 }: {
   value: string;
   onChange: (text: string) => void;
   error: string | undefined;
   label?: string;
+  hint?: string;
 }) {
   return (
     <TextEditor
       label={label}
+      hint={hint}
       rows={3}
       maxLength={5000}
       value={value}
@@ -156,31 +170,81 @@ function Instructions({
 }
 
 function ForumFields({ value, onChange, errors }: Props<'FORUM'>) {
+  const say = useSay();
   return (
     <>
       <Instructions
+        label={t.prompt}
+        hint={t.promptHint}
         value={value.text}
         onChange={(text) => onChange({ ...value, text })}
         error={errors['shared.text']}
       />
+      <Select
+        label={t.mode}
+        options={t.modes}
+        value={value.mode ?? 'OPEN'}
+        onChange={(e) => onChange({ ...value, mode: e.target.value as ForumMode })}
+      />
+      <Check
+        checked={value.first ?? false}
+        onChange={(e) => onChange({ ...value, first: e.target.checked })}
+      >
+        {t.first}
+      </Check>
       <Check
         checked={value.attach}
         onChange={(e) => onChange({ ...value, attach: e.target.checked })}
       >
-        {t.attach}
+        {say(t.attach)}
       </Check>
     </>
   );
 }
 
 function WallFields({ value, onChange, errors, kinder }: Props<'WALL'> & { kinder: boolean }) {
+  const columns = value.columns ?? [];
+  const setColumns = (next: typeof columns) => onChange({ ...value, columns: next });
   return (
     <>
       <Instructions
+        label={t.prompt}
         value={value.text}
         onChange={(text) => onChange({ ...value, text })}
         error={errors['shared.text']}
       />
+      <Rows
+        label={t.columns}
+        hint={t.columnsHint}
+        error={errors['shared.columns']}
+        count={columns.length}
+        min={0}
+        max={6}
+        add={t.addColumn}
+        onAdd={() => setColumns([...columns, { label: '' }])}
+        onRemove={(i) => setColumns(removeAt(columns, i))}
+        onMove={(from, to) => setColumns(moved(columns, from, to))}
+      >
+        {(i) => (
+          <Field
+            label={t.column(i + 1)}
+            maxLength={60}
+            value={columns[i]?.label ?? ''}
+            onChange={(e) =>
+              setColumns(replaceAt(columns, i, { ...columns[i], label: e.target.value }))
+            }
+            error={errors[`shared.columns.${String(i)}.label`]}
+          />
+        )}
+      </Rows>
+      {!kinder && (
+        <Check
+          checked={value.social ?? true}
+          onChange={(e) => onChange({ ...value, social: e.target.checked })}
+        >
+          {t.social}
+        </Check>
+      )}
       {kinder ? (
         <p className="text-muted">{t.kinderReview}</p>
       ) : (
@@ -195,7 +259,33 @@ function WallFields({ value, onChange, errors, kinder }: Props<'WALL'> & { kinde
   );
 }
 
-function GlossaryFields({ value, onChange, errors }: Props<'GLOSSARY'>) {
+function GlossaryFields({
+  value,
+  onChange,
+  errors,
+  courseId,
+}: Props<'GLOSSARY'> & { courseId: string }) {
+  const say = useSay();
+  const words = value.words ?? [];
+  const setWords = (next: Word[]) => onChange({ ...value, words: next });
+  const [read, setRead] = useState<{ busy: boolean; problem: string | null; note: string | null }>({
+    busy: false,
+    problem: null,
+    note: null,
+  });
+  const bring = async (file: File) => {
+    setRead({ busy: true, problem: null, note: null });
+    try {
+      const list = await readList<Word>('glossary', courseId, file);
+      const known = new Set(words.map((w) => w.term.trim().toLowerCase()));
+      const fresh = list.filter((w) => !known.has(w.term.toLowerCase()));
+      setWords([...words.filter((w) => w.term || w.meaning), ...fresh].slice(0, 300));
+      setRead({ busy: false, problem: null, note: t.broughtWords(fresh.length) });
+    } catch (e) {
+      const error = asApiError(e);
+      setRead({ busy: false, problem: error.fields.file ?? error.message, note: null });
+    }
+  };
   return (
     <>
       <Instructions
@@ -203,11 +293,57 @@ function GlossaryFields({ value, onChange, errors }: Props<'GLOSSARY'>) {
         onChange={(text) => onChange({ ...value, text })}
         error={errors['shared.text']}
       />
+      <Rows
+        label={t.words}
+        hint={t.wordsHint}
+        error={errors['shared.words']}
+        count={words.length}
+        min={0}
+        max={300}
+        add={t.addWord}
+        onAdd={() => setWords([...words, { term: '', meaning: '' }])}
+        onRemove={(i) => setWords(removeAt(words, i))}
+      >
+        {(i) => {
+          const word = words[i] ?? { term: '', meaning: '' };
+          return (
+            <div className="grid items-start gap-3 sm:grid-cols-[14rem_1fr]">
+              <Field
+                label={t.word(i + 1)}
+                maxLength={120}
+                value={word.term}
+                onChange={(e) => setWords(replaceAt(words, i, { ...word, term: e.target.value }))}
+                error={errors[`shared.words.${String(i)}.term`]}
+              />
+              <Field
+                label={t.meaning}
+                maxLength={2000}
+                value={word.meaning}
+                onChange={(e) =>
+                  setWords(replaceAt(words, i, { ...word, meaning: e.target.value }))
+                }
+                error={errors[`shared.words.${String(i)}.meaning`]}
+              />
+            </div>
+          );
+        }}
+      </Rows>
+      <Drop
+        label={t.dropWords}
+        hint={t.dropWordsHint}
+        accept=".xlsx,.csv"
+        busy={read.busy ? texts.loading : null}
+        error={read.problem}
+        onFiles={([file]) => file && void bring(file)}
+      />
+      <p role="status" className={read.note ? 'text-ok font-semibold' : 'sr-only'}>
+        {read.note}
+      </p>
       <Check
         checked={value.learners_add}
         onChange={(e) => onChange({ ...value, learners_add: e.target.checked })}
       >
-        {t.learnersAdd}
+        {say(t.learnersAdd)}
       </Check>
       {value.learners_add && (
         <Check
@@ -274,122 +410,16 @@ function ChoiceFields({ value, onChange, errors }: Props<'CHOICE'>) {
         label={c.results}
         options={c.resultsAre}
         value={value.results}
-        onChange={(e) => onChange({ ...value, results: e.target.value as 'AFTER' | 'NEVER' })}
+        onChange={(e) =>
+          onChange({ ...value, results: e.target.value as 'AFTER' | 'CLOSED' | 'NEVER' })
+        }
       />
-    </>
-  );
-}
-
-function SurveyFields({ value, onChange, errors }: Props<'SURVEY'>) {
-  const s = t.survey;
-  const set = (i: number, next: Partial<SurveyQuestion>) =>
-    onChange({
-      ...value,
-      questions: value.questions.map((q, j) => (j === i ? { ...q, ...next } : q)),
-    });
-  return (
-    <>
-      <Instructions
-        value={value.text}
-        onChange={(text) => onChange({ ...value, text })}
-        error={errors['shared.text']}
-      />
-      <div>
-        <Check
-          checked={value.anonymous}
-          onChange={(e) => onChange({ ...value, anonymous: e.target.checked })}
-        >
-          {s.anonymous}
-        </Check>
-        {value.anonymous && <p className="text-muted">{s.anonymousHint}</p>}
-      </div>
-      <Rows
-        label={s.questions}
-        error={errors['shared.questions']}
-        count={value.questions.length}
-        min={1}
-        max={30}
-        add={s.add}
-        onAdd={() => onChange({ ...value, questions: [...value.questions, emptyQuestion] })}
-        onRemove={(i) => onChange({ ...value, questions: removeAt(value.questions, i) })}
-        onMove={(from, to) => onChange({ ...value, questions: moved(value.questions, from, to) })}
+      <Check
+        checked={value.change ?? true}
+        onChange={(e) => onChange({ ...value, change: e.target.checked })}
       >
-        {(i) => {
-          const q = value.questions[i] ?? emptyQuestion;
-          const at = `shared.questions.${String(i)}`;
-          const chooses = q.kind === 'ONE' || q.kind === 'MANY';
-          return (
-            <>
-              <Field
-                label={s.question(i + 1)}
-                maxLength={500}
-                value={q.text}
-                onChange={(e) => set(i, { text: e.target.value })}
-                error={errors[`${at}.text`]}
-              />
-              <Select
-                label={s.kind}
-                options={s.kinds}
-                value={q.kind}
-                onChange={(e) => {
-                  const kind = e.target.value as SurveyKind;
-                  const needs = kind === 'ONE' || kind === 'MANY';
-                  set(i, {
-                    kind,
-                    options: needs && q.options.length < 2 ? emptyQuestion.options : q.options,
-                  });
-                }}
-              />
-              {chooses && (
-                <fieldset className="grid gap-2">
-                  <legend className="mb-1 font-semibold">{s.options}</legend>
-                  {errors[`${at}.options`] && (
-                    <p className="text-bad font-semibold" aria-invalid="true">
-                      {errors[`${at}.options`]}
-                    </p>
-                  )}
-                  {q.options.map((o, j) => (
-                    <Field
-                      key={j}
-                      label={s.option(j + 1)}
-                      maxLength={160}
-                      value={o.text}
-                      onChange={(e) =>
-                        set(i, { options: replaceAt(q.options, j, { ...o, text: e.target.value }) })
-                      }
-                      error={errors[`${at}.options.${String(j)}.text`]}
-                      suffix={
-                        q.options.length > 2 && (
-                          <button
-                            type="button"
-                            aria-label={s.removeOption(j + 1)}
-                            className="hover:bg-soft grid size-11 place-items-center rounded-full"
-                            onClick={() => set(i, { options: removeAt(q.options, j) })}
-                          >
-                            <X aria-hidden="true" className="size-5" />
-                          </button>
-                        )
-                      }
-                    />
-                  ))}
-                  {q.options.length < 10 && (
-                    <Button
-                      look="plain"
-                      className="justify-self-start"
-                      onClick={() => set(i, { options: [...q.options, { text: '' }] })}
-                    >
-                      {s.addOption}
-                    </Button>
-                  )}
-                </fieldset>
-              )}
-              <Check checked={q.required} onChange={(e) => set(i, { required: e.target.checked })}>
-                {s.required}
-              </Check>
-            </>
-          );
-        }}
-      </Rows>
+        {c.change}
+      </Check>
     </>
   );
 }
@@ -399,6 +429,12 @@ function VideoFields({ value, onChange, errors, courseId }: Props<'VIDEO'> & { c
   const [second, setSecond] = useState(0);
   const player = useRef<Control | null>(null);
   const source = readSource(value.url);
+  const [problem, setProblem] = useState<string | null>(null);
+  const bring = async (file: File) => {
+    const captions = toWebVtt(await file.text());
+    setProblem(captions === null ? v.captionsBad : null);
+    if (captions !== null) onChange({ ...value, captions });
+  };
   const set = (i: number, next: Partial<PauseSettings>) =>
     onChange({ ...value, pauses: value.pauses.map((p, j) => (j === i ? { ...p, ...next } : p)) });
   return (
@@ -522,6 +558,30 @@ function VideoFields({ value, onChange, errors, courseId }: Props<'VIDEO'> & { c
           );
         }}
       </Rows>
+      {source?.provider === 'FILE' ? (
+        <div className="grid gap-2">
+          <Drop
+            label={v.captions}
+            hint={value.captions ? v.captionsReady : v.captionsHint}
+            accept=".vtt,.srt"
+            error={problem ?? errors['shared.captions']}
+            onFiles={([file]) => file && void bring(file)}
+          />
+          {value.captions && (
+            <Button
+              look="plain"
+              className="justify-self-start"
+              onClick={() => onChange({ ...value, captions: null })}
+            >
+              {v.captionsRemove}
+            </Button>
+          )}
+        </div>
+      ) : (
+        source && (
+          <p className="text-muted">{v.captionsThere(texts.video.sites[source.provider])}</p>
+        )
+      )}
       <div>
         <Check
           checked={value.no_skip}

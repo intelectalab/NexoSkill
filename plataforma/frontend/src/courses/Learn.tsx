@@ -9,7 +9,8 @@ import { CourseMarks } from '../grades/MyGrades';
 import { Quiz } from '../grades/Quiz';
 import { Task } from '../grades/Task';
 import { onSent } from '../http';
-import { isShared } from '../participation/api';
+import { isShared, roomOf } from '../participation/api';
+import { ItemComments } from '../participation/Comments';
 import { SharedView } from '../participation/SharedView';
 import { Activity } from '../questions/Activity';
 import { hrefOf, navigate } from '../router';
@@ -375,6 +376,24 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
       navigate(`/cursos/${courseId}/${now.next.id}`);
   });
 
+  // Un libro se da por leído al llegar al último capítulo
+  const read =
+    item?.completion === 'READ' &&
+    !item.done &&
+    !done &&
+    page >= (item.content.pages?.length ?? 1) - 1;
+  useEffect(() => {
+    if (!read) return;
+    learn.done(courseId, itemId).then(
+      (next) => {
+        setCourse(next);
+        setDone(true);
+      },
+      // Sin red, se vuelve a intentar al pasar de capítulo
+      () => undefined,
+    );
+  }, [read, page, courseId, itemId, setCourse]);
+
   const back = (
     <a
       href={hrefOf(`/cursos/${courseId}`)}
@@ -407,7 +426,10 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
       ) : isShared(item.type) ? (
         <SharedView type={item.type} title={item.title} courseId={courseId} itemId={itemId} />
       ) : item.content.practice ? (
-        <PracticeItem practice={item.content.practice} done={finished} />
+        <>
+          {item.content.text && <RichText text={item.content.text} />}
+          <PracticeItem practice={item.content.practice} done={finished} />
+        </>
       ) : item.type === 'CERTIFICATE' ? (
         <MyCertificate courseId={courseId} />
       ) : item.content.activity ? (
@@ -415,7 +437,8 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
       ) : (
         <Content item={item} page={page} setPage={setPage} />
       )}
-      {item.completion === 'MANUAL' && finished && (
+      {item.completion === 'READ' && !finished && <p className="text-muted">{t.toRead}</p>}
+      {(item.completion === 'MANUAL' || item.completion === 'READ') && finished && (
         <p className="text-ok flex items-center gap-2 font-semibold" role="status">
           <Check aria-hidden="true" />
           {t.done}
@@ -446,6 +469,7 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
           </Button>
         )
       )}
+      {item.comments && <ItemComments path={roomOf('comments', courseId, itemId)} />}
     </section>
   );
 }

@@ -13,26 +13,55 @@ import { RichText } from '../ui/RichText';
 import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type ForumState, type Post, read, type Room, roomOf, send, type TopicState } from './api';
+import {
+  type ForumMode,
+  type ForumState,
+  type Post,
+  read,
+  type Room,
+  roomOf,
+  send,
+  type TopicState,
+} from './api';
 import { Attach, By, card, joined, Like, More, PostFiles, Quiet, Tag } from './common';
 import { texts } from './texts';
 
 const t = texts.forum;
 
 /** La lista de temas, o uno abierto: cada tema tiene su dirección. */
-export function Forum({ courseId, itemId }: { courseId: string; itemId: string }) {
+export function Forum({
+  courseId,
+  itemId,
+  sample,
+}: {
+  courseId: string;
+  itemId: string;
+  /** La vista previa de un formulario: no pide nada. */
+  sample?: ForumState;
+}) {
   const topic = usePath().split('/')[4];
   const room = roomOf('forum', courseId, itemId);
   const base = `/cursos/${courseId}/${itemId}`;
-  return topic ? (
+  return topic && !sample ? (
     <Topic key={topic} room={room} base={base} id={topic} />
   ) : (
-    <Topics room={room} base={base} />
+    <Topics room={room} base={base} sample={sample} />
   );
 }
 
-function Topics({ room, base }: { room: Room; base: string }) {
-  const [shown, error, setShown] = useLoad((signal) => read<ForumState>(room, signal), room);
+function Topics({
+  room,
+  base,
+  sample,
+}: {
+  room: Room;
+  base: string;
+  sample: ForumState | undefined;
+}) {
+  const [shown, error, setShown] = useLoad(
+    (signal) => (sample ? Promise.resolve(sample) : read<ForumState>(room, signal)),
+    room,
+  );
   const [writing, setWriting] = useState(false);
   const [page, setPage] = useState(1);
   const more = useSubmit(async () => {
@@ -43,29 +72,49 @@ function Topics({ room, base }: { room: Room; base: string }) {
   if (shown === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
 
+  const mode = shown.mode ?? 'OPEN';
+  const must = shown.must_post === true;
   return (
     <div className="grid gap-5">
       {shown.text && <RichText text={shown.text} />}
+      {shown.open && !shown.staff && shown.complete === 'BOTH' && (
+        <p className="text-muted">{t.both}</p>
+      )}
+      {must && <p className="font-semibold">{t.first}</p>}
       {!shown.open && <p className="font-semibold">{texts.closed}</p>}
       {shown.open &&
-        (writing ? (
+        (writing || must ? (
           <NewTopic
             room={room}
+            mode={mode}
             attach={shown.attach}
-            onDone={(id) => navigate(`${base}/${id}`)}
-            onClose={() => setWriting(false)}
+            onDone={async (id) => {
+              if (mode !== 'ONE') {
+                navigate(`${base}/${id}`);
+                return;
+              }
+              setShown(await read<ForumState>(room));
+              setPage(1);
+              setWriting(false);
+            }}
+            onClose={must ? null : () => setWriting(false)}
           />
         ) : (
           <Button className="justify-self-start" onClick={() => setWriting(true)}>
-            {t.new}
+            {t.modes[mode].new}
           </Button>
         ))}
-      {shown.topics.length === 0 ? (
-        <p className="text-muted text-lg">{shown.open ? t.empty : t.emptyClosed}</p>
+      {must ? null : shown.topics.length === 0 ? (
+        <p className="text-muted text-lg">{shown.open ? t.modes[mode].empty : t.emptyClosed}</p>
       ) : (
         <ul className="divide-line border-line divide-y border-y">
           {shown.topics.map((x) => (
             <li key={x.id}>
+              {x.body !== undefined && (
+                <div className="grid gap-2 px-2 pt-4">
+                  <RichText text={x.body} />
+                </div>
+              )}
               <Link
                 to={`${base}/${x.id}`}
                 className="hover:bg-soft grid min-h-16 gap-1 px-2 py-4 no-underline"
@@ -73,7 +122,10 @@ function Topics({ room, base }: { room: Room; base: string }) {
                 <span className="flex flex-wrap items-center gap-2">
                   {x.pinned && <Pin aria-label={t.pinned} className="text-brand-ink size-5" />}
                   {x.locked && <Lock aria-label={t.locked} className="text-lock size-5" />}
-                  <span className="min-w-0 text-lg font-semibold break-words">{x.title}</span>
+                  {x.title !== null && (
+                    <span className="min-w-0 text-lg font-semibold break-words">{x.title}</span>
+                  )}
+                  {x.solved && <Tag>{t.solved}</Tag>}
                   {x.hidden && <Tag warn>{texts.hidden}</Tag>}
                 </span>
                 <By author={x.author}>
@@ -95,14 +147,17 @@ function Topics({ room, base }: { room: Room; base: string }) {
 
 function NewTopic({
   room,
+  mode,
   attach,
   onDone,
   onClose,
 }: {
   room: Room;
+  mode: ForumMode;
   attach: boolean;
-  onDone: (id: string) => void;
-  onClose: () => void;
+  onDone: (id: string) => void | Promise<void>;
+  /** Null: primero hay que escribir. */
+  onClose: (() => void) | null;
 }) {
   // La misma en cada reintento: si la red falla, no se publica dos veces
   const [key] = useState(() => crypto.randomUUID());
@@ -111,8 +166,13 @@ function NewTopic({
   const [files, setFiles] = useState<FileInfo[]>([]);
   const [uploading, setUploading] = useState(false);
   const form = useSubmit(async () => {
-    await send('POST', room, { key, title, body, file_ids: files.map((f) => f.id) });
-    onDone(key);
+    await send('POST', room, {
+      key,
+      ...(mode !== 'ONE' && { title }),
+      body,
+      file_ids: files.map((f) => f.id),
+    });
+    await onDone(key);
   });
   return (
     <form
@@ -120,16 +180,18 @@ function NewTopic({
       noValidate
       onSubmit={(e) => (uploading ? e.preventDefault() : form.onSubmit(e))}
     >
-      <h2 className="text-2xl font-bold">{t.new}</h2>
+      <h2 className="text-2xl font-bold">{t.modes[mode].new}</h2>
       {form.message && <Notice>{form.message}</Notice>}
-      <Field
-        label={t.title}
-        value={title}
-        maxLength={160}
-        autoFocus
-        onChange={(e) => setTitle(e.target.value)}
-        error={form.fields.title}
-      />
+      {mode !== 'ONE' && (
+        <Field
+          label={t.title}
+          value={title}
+          maxLength={160}
+          autoFocus
+          onChange={(e) => setTitle(e.target.value)}
+          error={form.fields.title}
+        />
+      )}
       <TextEditor
         label={t.body}
         rows={6}
@@ -151,9 +213,11 @@ function NewTopic({
         <Button type="submit" disabled={form.busy || uploading}>
           {t.post}
         </Button>
-        <Button look="plain" onClick={onClose}>
-          {texts.cancel}
-        </Button>
+        {onClose && (
+          <Button look="plain" onClick={onClose}>
+            {texts.cancel}
+          </Button>
+        )}
       </div>
     </form>
   );
@@ -175,7 +239,7 @@ function Topic({ room, base, id }: { room: Room; base: string; id: string }) {
       to={base}
       className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
     >
-      <ArrowLeft aria-hidden="true" className="size-5" /> {t.all}
+      <ArrowLeft aria-hidden="true" className="size-5" /> {t.modes[shown?.mode ?? 'OPEN'].all}
     </Link>
   );
   if (shown === null)
@@ -192,7 +256,10 @@ function Topic({ room, base, id }: { room: Room; base: string; id: string }) {
       {problem && <Notice>{problem}</Notice>}
       <article className={card}>
         <div className="grid gap-1">
-          <h2 className="text-2xl font-bold break-words">{shown.title}</h2>
+          <h2 className="text-2xl font-bold break-words">
+            {shown.title ??
+              t.from(shown.author?.me ? texts.you : (shown.author?.name ?? texts.someone))}
+          </h2>
           <By author={shown.author} at={shown.at}>
             {shown.edited && <span>({texts.edited})</span>}
             {shown.pinned && <Tag>{t.pinned}</Tag>}
@@ -200,7 +267,7 @@ function Topic({ room, base, id }: { room: Room; base: string; id: string }) {
             {shown.hidden && <Tag warn>{texts.hidden}</Tag>}
           </By>
         </div>
-        <Message post={shown} title={shown.title} path={at} onSaved={setShown}>
+        <Message post={shown} title={shown.title ?? undefined} path={at} onSaved={setShown}>
           <PostFiles files={shown.files} />
         </Message>
         <div className="flex flex-wrap items-center gap-1">
@@ -235,9 +302,18 @@ function Topic({ room, base, id }: { room: Room; base: string; id: string }) {
             <li key={r.id} className={card}>
               <By author={r.author} at={r.at}>
                 {r.edited && <span>({texts.edited})</span>}
+                {r.id === shown.answer && <Tag>{t.answer}</Tag>}
                 {r.hidden && <Tag warn>{texts.hidden}</Tag>}
               </By>
               <Message post={r} path={`${at}/replies/${r.id}`} onSaved={setShown} />
+              {shown.can_solve && shown.open && (
+                <Quiet
+                  className="justify-self-start"
+                  onClick={() => put('/answer', { reply: r.id === shown.answer ? null : r.id })}
+                >
+                  {r.id === shown.answer ? t.unsolve : t.solve}
+                </Quiet>
+              )}
               {shown.staff && (
                 <Quiet
                   className="justify-self-start"
@@ -269,7 +345,7 @@ function Message({
   children,
 }: {
   post: Post;
-  title?: string;
+  title?: string | undefined;
   path: string;
   onSaved: (next: TopicState) => void;
   children?: ReactNode;

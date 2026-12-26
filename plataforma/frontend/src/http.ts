@@ -41,7 +41,7 @@ function toBody(body: unknown): BodyInit | null {
 
 /** Los archivos vienen como «/api/v1/…»: les falta lo que va delante de esta institución. */
 const ownLinks = (key: string, value: unknown): unknown =>
-  (key === 'url' || key === 'logo' || key === 'photo') &&
+  ['url', 'view', 'logo', 'photo'].includes(key) &&
   typeof value === 'string' &&
   value.startsWith('/api/v1/')
     ? hrefOf(value)

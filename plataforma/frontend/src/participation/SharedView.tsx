@@ -6,8 +6,9 @@ import { Content, isMaterial } from '../courses/Content';
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
-import { isShared, type SharedType } from './api';
+import { isShared, roomOf, type SharedType } from './api';
 import { Choice } from './Choice';
+import { ItemComments } from './Comments';
 import { Forum } from './Forum';
 import { Glossary } from './Glossary';
 import { LiveClass } from './LiveClass';
@@ -72,6 +73,7 @@ function Material({ courseId, item }: { courseId: string; item: DraftItem }) {
           pages: item.pages,
           ...(item.text !== null && { text: item.text }),
           ...(item.url !== null && { url: item.url }),
+          new_tab: item.new_tab ?? true,
           ...(item.file && first && { file: first }),
           ...(item.slides && { slides: item.slides }),
         },
@@ -104,6 +106,9 @@ export function StaffItem({ courseId, itemId }: { courseId: string; itemId: stri
             <SharedView type={shared} title={item.title} courseId={courseId} itemId={itemId} />
           ) : (
             <Material courseId={courseId} item={item} />
+          )}
+          {item.rule.comments && course?.version != null && (
+            <ItemComments path={roomOf('comments', courseId, itemId)} />
           )}
         </>
       )}

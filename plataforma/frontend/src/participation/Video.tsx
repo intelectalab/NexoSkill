@@ -28,13 +28,19 @@ export function Video({
   courseId,
   itemId,
   title,
+  sample,
 }: {
   courseId: string;
   itemId: string;
   title: string;
+  /** La vista previa de un formulario: no pide nada. */
+  sample?: VideoState;
 }) {
   const room = roomOf('video', courseId, itemId);
-  const [shown, error] = useLoad((signal) => read<VideoState>(room, signal), room);
+  const [shown, error] = useLoad(
+    (signal) => (sample ? Promise.resolve(sample) : read<VideoState>(room, signal)),
+    room,
+  );
   if (shown === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
   return <Watch room={room} initial={shown} title={title} />;
@@ -158,6 +164,7 @@ function Watch({ room, initial, title }: { room: Room; initial: VideoState; titl
       <VideoFrame
         onControl={(made) => (control.current = made)}
         source={initial.source}
+        captions={initial.captions ?? null}
         title={title}
         start={initial.last > 0 ? t.resume(clock(initial.last)) : null}
         onReady={() => {
@@ -167,6 +174,9 @@ function Watch({ room, initial, title }: { room: Room; initial: VideoState; titl
         onEnd={onEnd}
       />
       {problem && <Notice>{problem}</Notice>}
+      {initial.min != null && initial.open && !done && (
+        <p className="text-muted">{t.min(initial.min)}</p>
+      )}
       <p role="status" className={done ? 'text-ok text-lg font-semibold' : 'sr-only'}>
         {done && t.finished}
       </p>

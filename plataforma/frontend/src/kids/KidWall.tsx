@@ -97,7 +97,7 @@ function Post({ post }: { post: WallPost }) {
         .map((f) => (
           <img
             key={f.id}
-            src={f.url}
+            src={f.url ?? undefined}
             alt={t.photoOf(name)}
             className="aspect-4/3 w-full rounded-[18px] object-cover"
           />

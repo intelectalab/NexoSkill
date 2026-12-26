@@ -37,6 +37,17 @@ final readonly class Rooms
         return new Room($courseId, $itemId, $me, true, $content, false);
     }
 
+    /** Cualquier elemento en el que su docente permite comentar. */
+    public function commented(string $courseId, string $itemId): Room
+    {
+        foreach (array_merge([], ...array_column($this->courses->published($courseId)['sections'] ?? [], 'items')) as $item) {
+            if ($item['id'] === $itemId && ($item['comments'] ?? false)) {
+                return $this->enter($courseId, $itemId, $item['type']);
+            }
+        }
+        abort(404);
+    }
+
     /** Un mensaje más de esta persona. Alcanza para conversar y frena a quien quiera llenar el foro. */
     public function countPost(Room $room): void
     {

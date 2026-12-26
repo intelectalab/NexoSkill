@@ -16,11 +16,20 @@ const link =
   'inline-flex min-h-12 items-center gap-2 justify-self-start rounded-full px-6 font-semibold no-underline';
 
 /** El enlace de la reunión no llega a esta pantalla: el servidor lo da al entrar, y solo a quien está en el curso. */
-export function LiveClass({ courseId, itemId }: { courseId: string; itemId: string }) {
+export function LiveClass({
+  courseId,
+  itemId,
+  sample,
+}: {
+  courseId: string;
+  itemId: string;
+  /** La vista previa de un formulario: no pide nada. */
+  sample?: ClassState;
+}) {
   const room = roomOf('class', courseId, itemId);
   const [turn, setTurn] = useState(0);
   const [shown, error] = useLoad(
-    (signal) => read<ClassState>(room, signal),
+    (signal) => (sample ? Promise.resolve(sample) : read<ClassState>(room, signal)),
     `${room} ${String(turn)}`,
   );
 

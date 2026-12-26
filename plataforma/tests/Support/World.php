@@ -90,6 +90,8 @@ final class World
         $this->add('wall_posts', 'publicacion', [...$inCourse, 'activity_id' => $this->id['muro'], 'author_id' => $this->id['ana'], 'body' => 'Hola']);
         $this->add('choice_options', 'opcion', [...$inCourse, 'activity_id' => $this->id['eleccion'], 'position' => 1, 'label' => 'Sí', 'capacity' => 1]);
         $this->add('wall_likes', null, [...$inCourse, 'post_id' => $this->id['publicacion'], 'author_id' => $this->id['ana']]);
+        $this->add('item_comments', null, [...$inCourse, 'item_id' => $this->id['muro'], 'wall_post_id' => $this->id['publicacion'], 'author_id' => $this->id['ana'], 'body' => 'Hola']);
+        $this->add('survey_files', null, [...$inCourse, 'activity_id' => $this->id['encuesta'], 'file_id' => $this->id['archivo']]);
         $this->add('class_sessions', 'sala', [...$inCourse, 'activity_id' => $this->id['clase'], 'starts_at' => now(), 'duration_minutes' => 60, 'provider' => 'MEET', 'join_url' => 'https://meet.google.com/x']);
         $this->add('class_session_joins', null, ['class_session_id' => $this->id['sala'], 'user_id' => $this->id['ana']]);
         $this->add('attendance_sheets', 'lista', [...$inCourse, 'held_on' => '2026-12-21', 'taken_by' => $this->id['docente']]);

@@ -99,7 +99,7 @@ export function Quiz({ courseId, itemId }: { courseId: string; itemId: string })
   );
 }
 
-function Cover({
+export function Cover({
   cover,
   shown,
   onStart,
