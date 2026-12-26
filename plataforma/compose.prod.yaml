@@ -68,7 +68,8 @@ services:
   # La única que lleva la clave del dueño de las tablas
   migrar:
     <<: *app
-    build: { context: ., dockerfile: docker/prod/Dockerfile, target: app }
+    # El mismo dominio que en web: las dos llevan la interfaz, y tiene que ser la misma
+    build: { context: ., dockerfile: docker/prod/Dockerfile, target: app, args: { APP_DOMAIN: '${APP_DOMAIN}' } }
     restart: 'no'
     volumes: []
     networks: [datos]
