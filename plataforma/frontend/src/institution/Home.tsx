@@ -49,9 +49,12 @@ import { Desk } from '../support/Desk';
 import { Help } from '../support/Help';
 import { BOOK_PATH, texts as support } from '../support/texts';
 import { PLAIN, say, type Template, TemplateContext } from '../template';
+import { Areas } from '../training/Areas';
+import { Assignments } from '../training/Assignments';
 import { Account } from './Account';
 import { type Institution, type Me, api } from './api';
 import { Appearance } from './Appearance';
+import { DetailsPage } from './DetailsPage';
 import { ChangePassword } from './ChangePassword';
 import { itemFor } from './menus';
 import { Audit } from './people/Audit';
@@ -129,6 +132,8 @@ export function Home({
     if (at === '/ventas') return <Sales part={courseId} title={item.label} />;
     if (at === '/horario')
       return me.role === 'COORDINATOR' ? <Timetables /> : <MyTimetable role={me.role} />;
+    if (at === '/institucion') return <DetailsPage onSaved={onLook} />;
+    if (at === '/capacitacion') return courseId === 'areas' ? <Areas /> : <Assignments />;
     if (at === '/sedes') return <Campuses />;
     if (at === '/plantilla') return <TemplatePage institution={institution} onSaved={onLook} />;
     if (at === '/roles') return <Roles />;

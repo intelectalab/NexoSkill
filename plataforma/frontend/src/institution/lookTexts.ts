@@ -1,5 +1,5 @@
 import type { Adjusted } from '../theme/brand';
-import type { Corners, Edition } from '../theme/look';
+import type { Areas, Corners, Edition } from '../theme/look';
 import type { Viewer } from './SitePreview';
 
 export const texts = {
@@ -34,6 +34,15 @@ export const texts = {
     Corners,
     string
   >,
+  areas: 'Color de los cursos sin portada',
+  areaNames: {
+    VARIED: ['Variados', 'Cada curso, un color distinto.'],
+    BRAND: ['De tu marca', 'Todos en tonos de tu color.'],
+  } satisfies Record<Areas, [string, string]>,
+  locked:
+    'Tu plan no incluye marca propia: tu aula se ve con el diseño de su tipo. Puedes cambiar el logo, los textos del ingreso y los datos de contacto. Para tenerla, escribe al equipo de NexoSkill.',
+  toEntrance: 'Textos del ingreso',
+  toDetails: 'Datos de contacto',
   preview: 'Así se ve',
   viewers: { student: 'Ver como alumno', teacher: 'Ver como docente' } satisfies Record<
     Viewer,

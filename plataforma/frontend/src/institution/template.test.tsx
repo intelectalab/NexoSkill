@@ -124,7 +124,7 @@ it('el administrador cambia palabras, opciones y orden, y ve cÃ³mo queda el menÃ
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(sent.find((s) => s.key === 'PUT /institution/template')?.body).toEqual({
     words: { ...PLAIN.words, courses: 'talleres' },
-    off: ['sales', 'mocks'],
+    off: ['sales', 'training', 'mocks'],
     home: ['next', 'practice', 'news', 'soon'],
   });
   expect(screen.getByText(/^Listo\. Cada persona/)).toBeInTheDocument();

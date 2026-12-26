@@ -5,6 +5,7 @@ import { request } from '../http';
 import { adjustments, formalSide, frameOf } from '../theme/brand';
 import { useLogoColors } from '../theme/fromLogo';
 import {
+  AREAS,
   CORNERS,
   drawnAs,
   editionOf,
@@ -39,8 +40,36 @@ interface Draft {
   look: Look;
 }
 
+/** Sin marca propia en su plan solo cambia el logo. */
+export function Appearance(props: {
+  institution: Institution;
+  onSaved: (changes: Partial<Institution>) => void;
+}) {
+  if (props.institution.own_brand !== false) return <Brand {...props} />;
+  return (
+    <section className="grid max-w-3xl gap-6">
+      <h1 className="text-4xl font-bold">{t.title}</h1>
+      <p className="text-lg">{t.locked}</p>
+      <div className={box}>
+        <LogoField
+          logo={props.institution.logo ?? null}
+          onLogo={(logo) => props.onSaved({ logo })}
+        />
+      </div>
+      <p className="flex flex-wrap gap-x-6">
+        <Link to="/plantilla" className="text-brand-ink flex min-h-11 items-center font-semibold">
+          {t.toEntrance}
+        </Link>
+        <Link to="/institucion" className="text-brand-ink flex min-h-11 items-center font-semibold">
+          {t.toDetails}
+        </Link>
+      </p>
+    </section>
+  );
+}
+
 /** La marca de la institución: se prueba a la derecha y recién se aplica al guardar. */
-export function Appearance({
+function Brand({
   institution,
   onSaved,
 }: {
@@ -220,6 +249,15 @@ export function Appearance({
             value={look.font ?? usual[drawn].font}
             onChange={(e) => setLook({ font: e.target.value as Font })}
           />
+          {level !== 'KINDER' && (
+            <Choices
+              legend={t.areas}
+              name="areas"
+              options={AREAS.map((one) => [one, ...t.areaNames[one]])}
+              value={look.areas ?? 'VARIED'}
+              onChange={(areas) => setLook({ areas })}
+            />
+          )}
           <Choices
             legend={t.corners}
             name="corners"

@@ -286,6 +286,7 @@ it('el administrador arma su marca, y se aplica sin recargar recién al guardar'
       font: 'Lora',
       corners: 'SQUARE',
       edition: null,
+      areas: null,
     },
   });
   expect(document.documentElement.style.getPropertyValue('--font-sans')).toContain('Lora');

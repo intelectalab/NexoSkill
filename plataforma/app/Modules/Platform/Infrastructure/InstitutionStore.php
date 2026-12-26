@@ -16,7 +16,7 @@ final class InstitutionStore
 {
     private const array COLUMNS = [
         'tenants.id', 'tenants.name', 'tenants.slug', 'tenants.status', 'tenants.listed', 'tenants.created_at',
-        'tenant_settings.brand_color', 'tenant_settings.level', 'tenant_settings.contact_email', 'tenant_settings.contact_phone',
+        'tenant_settings.own_brand', 'tenant_settings.brand_color', 'tenant_settings.level', 'tenant_settings.contact_email', 'tenant_settings.contact_phone',
     ];
 
     /** @return LengthAwarePaginator<int, stdClass> */
@@ -36,7 +36,7 @@ final class InstitutionStore
         return $this->query()->where('tenants.id', $id)->first(self::COLUMNS);
     }
 
-    /** @param array{name: string, slug: string, listed: bool, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null} $data */
+    /** @param array{name: string, slug: string, listed: bool, own_brand: bool, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null} $data */
     public function create(array $data, string $adminId): string
     {
         $id = (string) Str::uuid7();
@@ -50,7 +50,7 @@ final class InstitutionStore
         return $id;
     }
 
-    /** @param array{name: string, listed: bool, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null} $data */
+    /** @param array{name: string, listed: bool, own_brand: bool, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null} $data */
     public function update(string $id, array $data, string $adminId): bool
     {
         return $this->db()->transaction(function () use ($id, $data, $adminId): bool {
@@ -98,12 +98,12 @@ final class InstitutionStore
     }
 
     /**
-     * @param  array{brand_color: string, level: string, contact_email: string|null, contact_phone: string|null, ...}  $data
-     * @return array<string, string|null>
+     * @param  array{own_brand: bool, brand_color: string, level: string, contact_email: string|null, contact_phone: string|null, ...}  $data
+     * @return array<string, string|bool|null>
      */
     private static function settings(array $data): array
     {
-        return ['brand_color' => $data['brand_color'], 'level' => $data['level'], 'contact_email' => $data['contact_email'], 'contact_phone' => $data['contact_phone']];
+        return ['own_brand' => $data['own_brand'], 'brand_color' => $data['brand_color'], 'level' => $data['level'], 'contact_email' => $data['contact_email'], 'contact_phone' => $data['contact_phone']];
     }
 
     /** @param array<string, string|bool|null> $changes */

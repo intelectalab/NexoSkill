@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 
 import { Editor } from '../questions/board/Editor';
 import { blank, coverTemplates, toDraft, toScene } from '../questions/board/lookOnly';
+import { ImageField } from '../questions/ImageField';
+import type { Image } from '../questions/images';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
@@ -16,6 +18,14 @@ const t = texts.cover;
 /** La portada del curso, en sus ajustes. Se guarda aparte de lo demás. */
 export function CoverForm({ course, onSaved }: { course: Draft; onSaved: (draft: Draft) => void }) {
   const [open, setOpen] = useState<'edit' | 'remove' | null>(null);
+  const [photo, setPhoto] = useState<Image | null>(null);
+  const save = useSubmit(async () => {
+    if (!photo) return;
+    const { background = 'white', elements = [] } = course.cover ?? {};
+    const image = { id: photo.id, ratio: photo.ratio };
+    onSaved(await courses.cover(course.id, { background, image, elements }));
+    setPhoto(null);
+  });
   return (
     <section className="border-line grid max-w-2xl gap-4 border-t pt-6">
       <h2 className="text-2xl font-bold">{t.title}</h2>
@@ -25,6 +35,19 @@ export function CoverForm({ course, onSaved }: { course: Draft; onSaved: (draft:
           <Cover id={course.id} title={course.title} cover={course.cover} />
         </div>
       )}
+      <div className="grid gap-2">
+        <ImageField label={t.photo} value={photo} onChange={setPhoto} />
+        <p className="text-muted">{t.photoHint}</p>
+        {(save.message ?? Object.values(save.fields)[0]) && (
+          <Notice>{save.message ?? Object.values(save.fields)[0]}</Notice>
+        )}
+        {photo && (
+          <Button className="justify-self-start" onClick={save.run} disabled={save.busy}>
+            {t.save}
+          </Button>
+        )}
+      </div>
+      <p className="-mb-2 font-semibold">{t.design}</p>
       <div className="flex flex-wrap gap-3">
         <Button look="plain" onClick={() => setOpen('edit')}>
           {course.cover ? t.change : t.create}

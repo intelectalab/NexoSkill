@@ -111,10 +111,14 @@ export interface Catalog {
   /** El plan que ya tiene, o que pidió y falta pagar. */
   subscription: { plan_id: string; active: boolean } | null;
 }
-export type WebCourse = Omit<CatalogCourse, 'enrolled' | 'order' | 'trial'>;
+export type WebCourse = Omit<CatalogCourse, 'enrolled' | 'order' | 'trial'> & {
+  /** Va primero en la página. */
+  featured: boolean;
+};
 export type WebBundle = Omit<CatalogBundle, 'enrolled' | 'order'>;
 /** Lo que ve quien abre la página de cursos sin cuenta. */
 export interface Web {
+  photo: string | null;
   intro: string | null;
   whatsapp: string | null;
   courses: WebCourse[];
@@ -123,6 +127,7 @@ export interface Web {
 }
 export interface WebSetup {
   open: boolean;
+  photo: string | null;
   intro: string | null;
   whatsapp: string | null;
 }
@@ -137,6 +142,8 @@ export interface Offer {
   price: string | null;
   parts: number;
   listed: boolean;
+  /** Va primero en la página de cursos. */
+  featured: boolean;
   /** Cuántas secciones se prueban sin pagar. */
   free: number;
   /** Las que tienen algo: al menos una se compra. */
@@ -451,7 +458,7 @@ export const sales = {
   offers: (signal: AbortSignal) => request<Offers>('GET', '/sales/offers', { signal }),
   price: (
     courseId: string,
-    body: { price: string; parts: number; listed: boolean; free: number },
+    body: { price: string; parts: number; listed: boolean; free: number; featured: boolean },
   ) => request<Offers>('PUT', `/sales/offers/${courseId}`, { body }),
   web: (signal: AbortSignal) => request<Data<WebSetup>>('GET', '/sales/web', { signal }).then(data),
   openWeb: (body: { open: boolean; intro: string; whatsapp: string }) =>

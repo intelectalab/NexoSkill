@@ -145,9 +145,10 @@ function Price({ offer }: { offer: Offer }) {
   const [parts, setParts] = useState(offer.parts);
   const [free, setFree] = useState(Math.min(offer.free, Math.max(0, offer.sections - 1)));
   const [listed, setListed] = useState(offer.price === null || offer.listed);
+  const [featured, setFeatured] = useState(offer.featured);
   const [saved, setSaved] = useState(false);
   const form = useSubmit(async () => {
-    await sales.price(offer.id, { price, parts, listed, free });
+    await sales.price(offer.id, { price, parts, listed, free, featured: featured && listed });
     setSaved(true);
   });
   return (
@@ -190,6 +191,17 @@ function Price({ offer }: { offer: Offer }) {
           {t.offered}
         </Check>
       </div>
+      {listed && (
+        <Check
+          checked={featured}
+          onChange={(e) => {
+            setFeatured(e.target.checked);
+            setSaved(false);
+          }}
+        >
+          {t.featured}
+        </Check>
+      )}
       {offer.sections > 1 ? (
         <div className="justify-self-start">
           <Select

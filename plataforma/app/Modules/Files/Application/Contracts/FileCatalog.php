@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Files\Application\Contracts;
 
+use Symfony\Component\HttpFoundation\Response;
+
 /** Para que otros módulos usen archivos sin tocar su tabla ni su disco. */
 interface FileCatalog
 {
@@ -24,4 +26,7 @@ interface FileCatalog
      * una hora: la página no la vuelve a pedir en cada jugada.
      */
     public function pictureLink(string $fileId, string $personId): string;
+
+    /** Entrega una imagen sin enlace firmado. Quien llama ya comprobó que cualquiera la puede ver. */
+    public function openPicture(string $fileId): ?Response;
 }

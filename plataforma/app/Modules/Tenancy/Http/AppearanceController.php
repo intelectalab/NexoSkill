@@ -40,14 +40,20 @@ final class AppearanceController
                 'look.font' => ['nullable', Rule::in(Look::FONTS)],
                 'look.corners' => ['nullable', Rule::in(Look::CORNERS)],
                 'look.edition' => ['nullable', Rule::in(Look::EDITIONS)],
+                'look.areas' => ['nullable', Rule::in(Look::AREAS)],
             ],
             ['brand_color.*' => 'Elige un color.', 'level.*' => 'Elige un tipo de institución.', 'style.*' => 'Elige un diseño.',
-                'look.frame.*' => 'Elige un color.', 'look.accent.*' => 'Elige un color.', 'look.font.*' => 'Elige una letra de la lista.', 'look.corners.*' => 'Elige un borde.', 'look.edition.*' => 'Elige un aspecto.'],
+                'look.frame.*' => 'Elige un color.', 'look.accent.*' => 'Elige un color.', 'look.font.*' => 'Elige una letra de la lista.', 'look.corners.*' => 'Elige un borde.', 'look.edition.*' => 'Elige un aspecto.', 'look.areas.*' => 'Elige una opción.'],
         );
         /** @var array<string, string|null> $wanted */
         $wanted = $request->only(['brand_color', 'level', 'style']);
         if ($request->has('look')) {
             $wanted['look_json'] = Look::toJson($request->array('look'));
+        }
+
+        if (! DB::table('tenant_settings')->value('own_brand')) {
+            // Su plan no la trae: solo puede cambiar de tipo. El logo va aparte y siempre se puede
+            $wanted = array_intersect_key($wanted, ['level' => 0]);
         }
 
         $saved = DB::transaction(function () use ($wanted, $context, $request): array {

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses;
 
+use App\Modules\Courses\Application\Completions;
 use App\Modules\Courses\Application\Contracts\ChildClassrooms;
+use App\Modules\Courses\Application\Contracts\CourseCompletion;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseItems;
 use App\Modules\Courses\Application\Contracts\CourseProgress;
@@ -30,6 +32,7 @@ final class CoursesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(ChildClassrooms::class, Levels::class);
+        $this->app->bind(CourseCompletion::class, Completions::class);
         $this->app->bind(CourseDirectory::class, CourseLookup::class);
         $this->app->bind(CourseItems::class, LearnerCourse::class);
         $this->app->bind(CourseProgress::class, Progress::class);

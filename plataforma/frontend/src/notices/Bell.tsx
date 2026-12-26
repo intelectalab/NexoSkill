@@ -23,6 +23,7 @@ import { texts } from './texts';
 const t = texts.bell;
 const icons: Record<NoticeItem['kind'], LucideIcon> = {
   ANNOUNCEMENT: Megaphone,
+  TRAINING: ClipboardCheck,
   GRADE: ClipboardCheck,
   CERTIFICATE: Award,
   BADGE: Medal,

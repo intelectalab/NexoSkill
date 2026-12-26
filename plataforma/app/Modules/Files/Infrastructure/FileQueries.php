@@ -9,7 +9,9 @@ use App\Modules\Files\Application\StoreAudio;
 use App\Shared\Tenancy\TenantContext;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Symfony\Component\HttpFoundation\Response;
 
 final readonly class FileQueries implements FileCatalog
 {
@@ -40,6 +42,13 @@ final readonly class FileQueries implements FileCatalog
     public function pictureLink(string $fileId, string $personId): string
     {
         return self::link($fileId, $personId, now()->startOfHour()->addHours(5));
+    }
+
+    public function openPicture(string $fileId): ?Response
+    {
+        $row = $this->context->elevate(fn () => DB::table('files')->where('id', $fileId)->where('mime_type', 'image/webp')->where('scan_status', 'CLEAN')->first(['disk', 'path']));
+
+        return $row === null ? null : Storage::disk($row->disk)->response($row->path, 'imagen.webp', ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=300', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     private static function link(string $fileId, string $personId, CarbonInterface $until): string

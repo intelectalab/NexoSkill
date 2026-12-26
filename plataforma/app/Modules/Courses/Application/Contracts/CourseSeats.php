@@ -31,8 +31,9 @@ interface CourseSeats
      * Lo que se puede contar de un curso publicado a quien todavía no está en él: nada de su contenido.
      *
      * @param  list<string>|null  $courseIds  null: todos los publicados
-     * @param  bool  $covers  sin ellas, «cover» va vacío: sus imágenes se abren solo con una cuenta
+     * @param  bool  $covers  sin ellas, «cover» va vacío
+     * @param  bool  $open  para la página que se ve sin cuenta: las fotos de las portadas se piden ahí
      * @return array<string, array{id: string, title: string, summary: string|null, cover: array<string, mixed>|null, sections: list<array{title: string, items: int}>}>
      */
-    public function brochure(?array $courseIds = null, bool $covers = false): array;
+    public function brochure(?array $courseIds = null, bool $covers = false, bool $open = false): array;
 }

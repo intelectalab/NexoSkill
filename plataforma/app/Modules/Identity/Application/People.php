@@ -30,9 +30,10 @@ final readonly class People
      *
      * @param  list<NewPerson>  $people
      * @param  string|null  $roleId  un rol de la institución, de ese mismo tipo; sin él, el de fábrica
+     * @param  string  $action  cómo queda en la auditoría
      * @return array{ids: list<string>, keys: array<string, string>} claves temporales, por persona
      */
-    public function create(array $people, Role $role, ?string $roleId = null): array
+    public function create(array $people, Role $role, ?string $roleId = null, string $action = 'person.created'): array
     {
         if ($people === []) {
             return ['ids' => [], 'keys' => []];
@@ -43,7 +44,7 @@ final readonly class People
             $byId[(string) Str::uuid7()] = $person;
         }
 
-        return DB::transaction(function () use ($byId, $role, $roleId): array {
+        return DB::transaction(function () use ($byId, $role, $roleId, $action): array {
             $tenant = $this->context->tenantId();
             $roleId ??= DB::table('roles')->where('base_role', $role->value)->where('is_system', true)->value('id');
 
@@ -60,7 +61,7 @@ final readonly class People
             $withoutEmail = array_keys(array_filter($byId, fn (NewPerson $p): bool => $p->email === null));
             $keys = $this->tokens->keys($withoutEmail, AccessTokens::INVITATION);
             $this->invite(array_keys($byId));
-            $this->audit->record('person.created', array_keys($byId), ['role' => $role->value]);
+            $this->audit->record($action, array_keys($byId), ['role' => $role->value]);
 
             return ['ids' => array_keys($byId), 'keys' => $keys];
         });

@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChartColumn,
   CircleUserRound,
+  ClipboardCheck,
   ClipboardList,
   Clock,
   CreditCard,
@@ -17,6 +18,7 @@ import {
   Globe,
   GraduationCap,
   KeyRound,
+  Landmark,
   LayoutDashboard,
   type LucideIcon,
   Map,
@@ -24,6 +26,7 @@ import {
   Medal,
   Megaphone,
   MessageCircle,
+  Network,
   Notebook,
   Package,
   Palette,
@@ -281,6 +284,20 @@ const screens: Record<Role, Record<string, Screen>> = {
       label: 'Banco general',
       about: 'Las preguntas que comparten los cursos.',
     },
+    '/capacitacion': {
+      icon: ClipboardCheck,
+      label: 'Asignaciones',
+      about: 'Los cursos que le pides a tu gente, con fecha límite.',
+      need: 'courses.enroll',
+      feature: 'training',
+    },
+    '/capacitacion/areas': {
+      icon: Network,
+      label: 'Áreas y cumplimiento',
+      about: 'Quién completó la capacitación obligatoria, por área.',
+      need: 'courses.enroll',
+      feature: 'training',
+    },
     '/secciones': {
       icon: Users,
       label: 'Secciones',
@@ -376,6 +393,12 @@ const screens: Record<Role, Record<string, Screen>> = {
       icon: SwatchBook,
       label: 'Plantilla',
       about: 'El tipo de institución, el ingreso, las palabras y el inicio de los alumnos.',
+      need: 'institution.manage',
+    },
+    '/institucion': {
+      icon: Landmark,
+      label: 'Institución',
+      about: 'El nombre, los datos, quién crea su cuenta y la zona horaria.',
       need: 'institution.manage',
     },
     '/cursos/escala': {
@@ -522,6 +545,7 @@ const accounts: Entry[] = ['/usuarios', '/roles'];
 const attends: Entry[] = ['/soporte', '/reclamaciones'];
 const settings: Entry[] = [
   '/plantilla',
+  '/institucion',
   '/cursos/escala',
   '/ventas/pagina',
   '/sedes',
@@ -532,6 +556,7 @@ const analysis: Entry[] = ['/avance', '/auditoria'];
 const forSale: Entry[] = ['/cursos', '/banco', '/retos/insignias'];
 /** Donde no van entre lo que se vende, las rutas van junto a los cursos. */
 const withPaths: Entry[] = ['/cursos', '/cursos/rutas', '/banco', '/retos/insignias'];
+const assigning: Entry[] = ['/capacitacion', '/capacitacion/areas'];
 type Office = Partial<Record<Group, Entry[]>>;
 
 const school: Office = {
@@ -574,7 +599,12 @@ const offices: Record<Level, Office> = {
     people: everyone,
     analysis,
   },
-  COMPANY: { sell: sell.courses, academic: withPaths, people: everyone, analysis },
+  COMPANY: {
+    sell: sell.courses,
+    academic: ['/cursos', ...assigning, '/cursos/rutas', '/banco', '/retos/insignias'],
+    people: everyone,
+    analysis,
+  },
 };
 const GROUPS: Group[] = ['sell', 'academic', 'people', 'analysis', 'support', 'settings'];
 
@@ -619,10 +649,12 @@ function menuFor(role: Role, level: Level): MenuItem[] {
           ...item('/calendario'),
           ...item(formal(level) ? COMMUNIQUES : '/anuncios'),
           ...GROUPS.flatMap((group) =>
-            (
-              offices[level][group] ??
-              (group === 'support' ? attends : group === 'settings' ? settings : [])
-            ).flatMap((e) => item(e, group)),
+            [
+              ...(offices[level][group] ??
+                (group === 'support' ? attends : group === 'settings' ? settings : [])),
+              // Quien no es una empresa también puede asignar cursos, si lo enciende
+              ...(group === 'academic' && level !== 'COMPANY' ? assigning : []),
+            ].flatMap((e) => item(e, group)),
           ),
         ]
       : (role === 'STUDENT'

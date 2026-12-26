@@ -51,6 +51,8 @@ sed 's/DOMINIO/midominio.com/g; s/PUERTO/8480/g' docker/prod/nginx-compartido.co
 
 **Sin correo saliente todavía** (`MAIL_HOST=correo`, `MAIL_PORT=1025`) los correos no se envían: quedan en una bandeja que solo se ve con `ssh -L 8481:127.0.0.1:8481 servidor`, en http://localhost:8481.
 
+**Entrar con Google** es opcional: en console.cloud.google.com crea un cliente web con la dirección de regreso `https://midominio.com/api/v1/google/callback`, escribe `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en `.env.produccion` y repite `up`. Después cada institución lo enciende en Configuración › Institución.
+
 ## Subdominios o rutas
 
 `midominio.com` abre la portada, con la lista de instituciones para entrar. El equipo la edita en `midominio.com/admin`, en *Portada*. El estado de los servicios está en `midominio.com/estado`.

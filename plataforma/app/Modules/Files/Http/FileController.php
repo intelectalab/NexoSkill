@@ -81,6 +81,12 @@ final readonly class FileController
         return self::settingsImage($context, 'login_photo_id', 'entrada.webp');
     }
 
+    /** La imagen de su página de cursos, para cualquiera. */
+    public function webPhoto(TenantContext $context): StreamedResponse|JsonResponse
+    {
+        return self::settingsImage($context, 'web_photo_id', 'cursos.webp');
+    }
+
     /** La imagen del inicio del alumno. La ruta exige haber ingresado. */
     public function welcomePhoto(TenantContext $context): StreamedResponse|JsonResponse
     {

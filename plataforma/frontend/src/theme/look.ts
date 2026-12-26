@@ -24,6 +24,10 @@ export type Corners = (typeof CORNERS)[number];
 export const EDITIONS = ['FORMAL', 'COMPACT', 'SCHOOL'] as const;
 export type Edition = (typeof EDITIONS)[number];
 
+/** El forro de los cursos sin portada: uno distinto cada uno, o todos en tonos de la marca. */
+export const AREAS = ['VARIED', 'BRAND'] as const;
+export type Areas = (typeof AREAS)[number];
+
 /** Lo que una institución cambia del aspecto de su tipo. Null: como viene. */
 export interface Look {
   /** El fondo del menú. */
@@ -33,6 +37,7 @@ export interface Look {
   font: Font | null;
   corners: Corners | null;
   edition: Edition | null;
+  areas?: Areas | null;
 }
 export const PLAIN_LOOK: Look = {
   frame: null,
@@ -40,6 +45,7 @@ export const PLAIN_LOOK: Look = {
   font: null,
   corners: null,
   edition: null,
+  areas: null,
 };
 
 /** De qué tipo toma sus tamaños y sus cajas cada aspecto. */

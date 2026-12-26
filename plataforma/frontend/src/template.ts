@@ -14,11 +14,12 @@ export const FEATURES = [
   'timetable',
   'campuses',
   'sales',
+  'training',
 ] as const;
 export type Feature = (typeof FEATURES)[number];
 
 /** Las partes del inicio del alumno. */
-export const BLOCKS = ['next', 'practice', 'today', 'soon', 'news', 'shop'] as const;
+export const BLOCKS = ['next', 'practice', 'today', 'soon', 'news', 'shop', 'training'] as const;
 export type Block = (typeof BLOCKS)[number];
 
 export const WORDS = ['student', 'students', 'teacher', 'teachers', 'course', 'courses'] as const;
@@ -44,7 +45,7 @@ export const PLAIN: Template = {
     course: 'curso',
     courses: 'cursos',
   },
-  off: ['sales'],
+  off: ['sales', 'training'],
   home: ['next', 'practice', 'today', 'soon', 'news'],
   custom: false,
 };

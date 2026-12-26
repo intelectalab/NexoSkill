@@ -41,6 +41,8 @@ return [
     'clamav' => ['host' => env('CLAMAV_HOST', 'antivirus'), 'port' => (int) env('CLAMAV_PORT', 3310)],
     'math' => ['url' => env('MATH_URL', 'http://math:8000'), 'token' => env('MATH_TOKEN', '')],
     // Las llaves no van aquí: cada institución conecta su cuenta
+    // Entrar con Google: las crea NexoSkill en console.cloud.google.com, con la dirección <dominio>/api/v1/google/callback
+    'google' => ['client_id' => (string) env('GOOGLE_CLIENT_ID', ''), 'client_secret' => (string) env('GOOGLE_CLIENT_SECRET', '')],
     'culqi' => ['url' => env('CULQI_URL', 'https://api.culqi.com')],
     // A quién se le escribe cuando algo falla. Vacío: solo queda en el registro.
     'alerts' => ['email' => env('ALERTS_EMAIL', ''), 'disk_percent' => (int) env('ALERTS_DISK_PERCENT', 15)],

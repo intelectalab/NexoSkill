@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { numberOrEmpty, removeAt, replaceAt } from '../questions/kinds/define';
 import { Rows } from '../questions/kinds/rows';
 import { Button } from '../ui/Button';
-import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
@@ -13,6 +12,7 @@ import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Scale, type Scales, scales } from './api';
+import { SubstituteRule } from './SubstituteRule';
 import { texts } from './texts';
 
 const t = texts.scales;
@@ -20,18 +20,6 @@ const t = texts.scales;
 export function ScalesPage() {
   const [data, error, setData] = useLoad((signal) => scales.get(signal), 'scales');
   const [open, setOpen] = useState<'create' | Scale | null>(null);
-  const [pending, setPending] = useState<Partial<Scales>>({});
-  const [saved, setSaved] = useState(false);
-  const rule = useSubmit(async () => {
-    if (!data) return;
-    const { substitute_rule, teachers_set_substitute } = { ...data, ...pending };
-    setData(await scales.substitute({ substitute_rule, teachers_set_substitute }));
-    setSaved(true);
-  });
-  const change = (next: Partial<Scales>) => {
-    setPending({ ...pending, ...next });
-    setSaved(false);
-  };
 
   return (
     <section className="grid gap-6">
@@ -52,32 +40,10 @@ export function ScalesPage() {
           <Button look="plain" className="justify-self-start" onClick={() => setOpen('create')}>
             <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
           </Button>
-          <form className="border-line grid max-w-2xl gap-4 border-t pt-6" onSubmit={rule.onSubmit}>
+          <section className="border-line grid max-w-2xl gap-4 border-t pt-6">
             <h2 className="text-2xl font-bold">{t.substitute}</h2>
-            <Select
-              label={texts.weights.rule}
-              options={texts.weights.rules}
-              value={pending.substitute_rule ?? data.substitute_rule}
-              onChange={(e) =>
-                change({ substitute_rule: e.target.value as Scales['substitute_rule'] })
-              }
-            />
-            <Check
-              checked={pending.teachers_set_substitute ?? data.teachers_set_substitute}
-              onChange={(e) => change({ teachers_set_substitute: e.target.checked })}
-            >
-              {t.teachers}
-            </Check>
-            {rule.message && <Notice>{rule.message}</Notice>}
-            <div className="flex flex-wrap items-center gap-4">
-              <Button type="submit" disabled={rule.busy}>
-                {texts.save}
-              </Button>
-              <p role="status" className={saved ? 'text-ok font-semibold' : 'sr-only'}>
-                {saved && t.saved}
-              </p>
-            </div>
-          </form>
+            <SubstituteRule data={data} onSaved={setData} />
+          </section>
         </>
       )}
       {open === 'create' && (

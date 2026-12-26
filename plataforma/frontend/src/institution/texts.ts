@@ -24,10 +24,27 @@ export const texts = {
     noAccount: '¿Todavía no tienes cuenta? Pídela a tu institución.',
     other: 'Ir a otra institución',
     forgot: 'Olvidé mi contraseña',
+    create: 'Crear mi cuenta',
+    newHere: '¿Todavía no tienes cuenta?',
+    google: 'Entrar con Google',
   },
   phone: {
     why: 'Administras datos de toda la institución: además de tu contraseña, usarás tu teléfono para entrar.',
     lost: '¿Perdiste tu teléfono? Pide a otro administrador que lo quite en Docentes › Administradores, o escribe al equipo de NexoSkill.',
+  },
+  signUp: {
+    title: 'Crea tu cuenta',
+    first: 'Nombres',
+    last: 'Apellidos',
+    email: 'Correo',
+    emailHint: 'Ahí te llega el enlace para elegir tu contraseña.',
+    birth: 'Fecha de nacimiento',
+    submit: 'Crear mi cuenta',
+    sentTitle: 'Revisa tu correo',
+    sent: (email: string) =>
+      `Enviamos a ${email} el enlace para terminar. Si ya tenías cuenta, con él vuelves a entrar. Mira también en correo no deseado.`,
+    minor:
+      '¿Tienes menos de 14 años? El enlace llega cuando tu institución registre la autorización de tu familia.',
   },
   forgot: {
     title: 'Recupera tu contraseña',

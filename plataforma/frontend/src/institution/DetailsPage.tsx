@@ -1,0 +1,223 @@
+import { useState } from 'react';
+
+import { scales } from '../grades/api';
+import { SubstituteRule } from '../grades/SubstituteRule';
+import { request } from '../http';
+import { useMay } from '../permissions';
+import { hrefOf } from '../router';
+import { useFeature, useSay } from '../template';
+import type { Level } from '../theme/palette';
+import { Button } from '../ui/Button';
+import { Check } from '../ui/Check';
+import { Field } from '../ui/Field';
+import { Link } from '../ui/Link';
+import { Loaded } from '../ui/Loaded';
+import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
+import { useLoad } from '../ui/useLoad';
+import { useSubmit } from '../ui/useSubmit';
+import type { Institution } from './api';
+import { texts as t, ZONES } from './detailsTexts';
+
+const box = 'border-box-line bg-box grid content-start gap-4 rounded-2xl border p-5';
+
+interface Details {
+  name: string;
+  slug: string;
+  level: Level;
+  legal_name: string | null;
+  tax_id: string | null;
+  address: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  timezone: string;
+  open_signup: boolean;
+  google_login: boolean;
+  idle_minutes: number | null;
+}
+interface Loading {
+  data: Details;
+  /** El servidor tiene las llaves de Google. */
+  google_ready: boolean;
+}
+
+/** Quién es la institución y cómo se entra a ella. */
+export function DetailsPage({ onSaved }: { onSaved: (changes: Partial<Institution>) => void }) {
+  const [details, error] = useLoad(
+    (signal) => request<Loading>('GET', '/institution/details', { signal }),
+    'details',
+  );
+  return (
+    <section className="grid gap-6">
+      <header className="grid gap-1">
+        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <p className="text-muted max-w-prose text-lg">{t.detail}</p>
+      </header>
+      <Loaded value={details} error={error}>
+        {(loaded) => <Form loaded={loaded} onSaved={onSaved} />}
+      </Loaded>
+    </section>
+  );
+}
+
+function Form({
+  loaded,
+  onSaved,
+}: {
+  loaded: Loading;
+  onSaved: (changes: Partial<Institution>) => void;
+}) {
+  const [draft, setDraft] = useState(loaded.data);
+  const [idle, setIdle] = useState(String(loaded.data.idle_minutes ?? ''));
+  const [saved, setSaved] = useState(false);
+  const say = useSay();
+  const sells = useFeature('sales');
+  const maySell = useMay('sales.manage');
+  const children = draft.level === 'KINDER';
+  const form = useSubmit(async () => {
+    const { data } = await request<Loading>('PUT', '/institution/details', {
+      body: { ...draft, idle_minutes: idle.trim() === '' ? null : idle },
+    });
+    setDraft(data);
+    setIdle(String(data.idle_minutes ?? ''));
+    onSaved({
+      name: data.name,
+      signup: data.open_signup,
+      google: data.google_login && loaded.google_ready,
+      legal: { name: data.legal_name, tax_id: data.tax_id, address: data.address },
+    });
+    setSaved(true);
+  });
+  const change = (next: Partial<Details>) => {
+    setDraft((now) => ({ ...now, ...next }));
+    setSaved(false);
+  };
+  const text = (
+    field: 'name' | 'legal_name' | 'tax_id' | 'address' | 'contact_email' | 'contact_phone',
+  ) => ({
+    value: draft[field] ?? '',
+    error: form.fields[field],
+    onChange: (e: { target: { value: string } }) => change({ [field]: e.target.value }),
+  });
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-2">
+      <form onSubmit={form.onSubmit} noValidate className="contents">
+        <section className={`${box}`}>
+          <h2 className="text-2xl font-bold">{t.data}</h2>
+          <Field label={t.name} hint={t.nameHint} maxLength={150} {...text('name')} />
+          <div>
+            <p className="font-semibold">{t.address}</p>
+            <p className="break-all">
+              {location.host}
+              {hrefOf('')}
+            </p>
+            <p className="text-muted">{t.addressHint}</p>
+          </div>
+          <p>
+            {t.logo}{' '}
+            <Link to="/apariencia" className="text-brand-ink font-semibold underline">
+              {t.brand}
+            </Link>
+            .
+          </p>
+          <Field label={t.legalName} maxLength={150} {...text('legal_name')} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t.taxId} inputMode="numeric" maxLength={11} {...text('tax_id')} />
+            <Field label={t.phone} type="tel" maxLength={20} {...text('contact_phone')} />
+          </div>
+          <Field label={t.street} hint={t.legalHint} maxLength={200} {...text('address')} />
+          <Field label={t.email} type="email" maxLength={254} {...text('contact_email')} />
+        </section>
+
+        <div className="grid gap-5">
+          <section className={box}>
+            <h2 className="text-2xl font-bold">{t.security}</h2>
+            <p>{t.second}</p>
+            {!children && (
+              <Check
+                checked={draft.open_signup}
+                onChange={(e) => change({ open_signup: e.target.checked })}
+              >
+                <span className="block font-semibold">{t.signup}</span>
+                <span className="text-muted">{say(t.signupHint)}</span>
+              </Check>
+            )}
+            <Check
+              checked={draft.google_login && loaded.google_ready}
+              disabled={!loaded.google_ready}
+              onChange={(e) => change({ google_login: e.target.checked })}
+            >
+              <span className="block font-semibold">{t.google}</span>
+              <span className="text-muted">
+                {loaded.google_ready ? t.googleHint : t.googleMissing}
+              </span>
+            </Check>
+            <Field
+              label={t.idle}
+              hint={t.idleHint}
+              inputMode="numeric"
+              maxLength={3}
+              value={idle}
+              error={form.fields.idle_minutes}
+              onChange={(e) => {
+                setIdle(e.target.value.replace(/\D/g, ''));
+                setSaved(false);
+              }}
+            />
+          </section>
+
+          <section className={box}>
+            <h2 className="text-2xl font-bold">{t.region}</h2>
+            <Select
+              label={t.zone}
+              options={{
+                ...(ZONES[draft.timezone] ? {} : { [draft.timezone]: draft.timezone }),
+                ...ZONES,
+              }}
+              value={draft.timezone}
+              error={form.fields.timezone}
+              onChange={(e) => change({ timezone: e.target.value })}
+            />
+            <p className="text-muted">{t.zoneHint}</p>
+          </section>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 lg:col-span-2">
+          {form.message && <Notice>{form.message}</Notice>}
+          <Button type="submit" disabled={form.busy}>
+            {t.save}
+          </Button>
+          <p role="status" className={saved ? 'text-ok font-semibold' : 'sr-only'}>
+            {saved && t.saved}
+          </p>
+        </div>
+      </form>
+      {!children && <Grades />}
+      {sells && maySell && (
+        <section className={box}>
+          <h2 className="text-2xl font-bold">{t.payments}</h2>
+          <p>
+            {t.paymentsDetail}{' '}
+            <Link to="/ventas/precios" className="text-brand-ink font-semibold underline">
+              {t.sales}
+            </Link>
+            .
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** La misma regla que en «Escala de notas»: cambiarla aquí la cambia allá. */
+function Grades() {
+  const [data, error, setData] = useLoad((signal) => scales.get(signal), 'scales');
+  return (
+    <section className={box}>
+      <h2 className="text-2xl font-bold">{t.grades}</h2>
+      <Loaded value={data} error={error}>
+        {(shown) => <SubstituteRule data={shown} onSaved={setData} />}
+      </Loaded>
+    </section>
+  );
+}

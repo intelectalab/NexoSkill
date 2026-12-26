@@ -19,6 +19,7 @@ use App\Modules\Identity\Application\RequestPerson;
 use App\Modules\Identity\Http\AuditController;
 use App\Modules\Identity\Http\Authenticate;
 use App\Modules\Identity\Http\ClassroomController;
+use App\Modules\Identity\Http\GoogleReturnController;
 use App\Modules\Identity\Http\InstitutionSession;
 use App\Modules\Identity\Http\PeopleController;
 use App\Modules\Identity\Http\RequirePermission;
@@ -59,6 +60,8 @@ final class IdentityServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->app->make(Kernel::class)->prependToMiddlewarePriority(InstitutionSession::class);
+        // La sesión depende de la institución: primero se sabe cuál es
+        $this->app->make(Kernel::class)->prependToMiddlewarePriority(ResolveInstitution::class);
 
         // Para que otros módulos protejan sus rutas sin conocer las clases de este:
         // ->middleware(['institution', 'person:COORDINATOR'])
@@ -74,6 +77,9 @@ final class IdentityServiceProvider extends ServiceProvider
         Route::aliasMiddleware('person', Authenticate::class);
         Route::aliasMiddleware('may', RequirePermission::class);
 
+        // Google vuelve siempre a la misma dirección, la del dominio principal
+        Route::domain(config()->string('tenancy.domain'))->middleware('throttle:600,1')->get('api/v1/google/callback', GoogleReturnController::class);
+
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::get('session', [SessionController::class, 'show']);
             Route::post('session', [SessionController::class, 'store']);
@@ -82,6 +88,9 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::get('session/classroom', [SessionController::class, 'classroom']);
             Route::post('session/classroom', [SessionController::class, 'enterClassroom']);
             Route::post('session/drawing', [SessionController::class, 'touchDrawing']);
+            Route::post('signup', [SessionController::class, 'signUp']);
+            Route::post('session/google', [SessionController::class, 'google']);
+            Route::post('session/google/enter', [SessionController::class, 'enterWithGoogle']);
             Route::post('password/forgot', [SessionController::class, 'forgot']);
             Route::post('password/link', [SessionController::class, 'checkLink']);
             Route::post('password', [SessionController::class, 'choosePassword']);

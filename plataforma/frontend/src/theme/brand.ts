@@ -203,8 +203,21 @@ export function lookVariables(
     ...Object.fromEntries(own),
     ...brandVariables(color, style, look.frame),
     ...(accent && { '--color-accent': accent.fill, '--color-on-accent': accent.ink }),
+    ...(look.areas === 'BRAND' &&
+      Object.fromEntries(
+        worldsOf(color, look.frame).map((one, i) => [`--color-world-${String(i + 1)}`, one]),
+      )),
     ...shapeVariables(look),
   } as Record<string, string>;
+}
+
+/** Los cinco forros de los cursos, del color de la institución y su marco. Todos llevan letra blanca. */
+export function worldsOf(color: string, frame: string | null = null): string[] {
+  const side = brandColors(color, frame).side;
+  const dark = frameOf(color, frame);
+  return [side, mix(side, dark, 0.5), mix(side, WHITE, 0.16), dark, mix(side, '#5b6470', 0.5)].map(
+    (one) => adjust(one, [WHITE], TEXT, BLACK),
+  );
 }
 
 let applied: string[] = [];

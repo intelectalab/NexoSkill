@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ShoppingCart, UserPlus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ClipboardCheck, ShoppingCart, UserPlus } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
 import { request } from '../http';
@@ -46,7 +46,14 @@ const needed: Partial<Record<Block, Feature>> = {
   practice: 'practice',
   today: 'timetable',
   shop: 'sales',
+  training: 'training',
 };
+
+/** Cómo llega la gente a los cursos, además de la matrícula. */
+const ARRIVE = [
+  { feature: 'sales', name: t.sells, icon: ShoppingCart },
+  { feature: 'training', name: t.assigns, icon: ClipboardCheck },
+] as const;
 
 /** Lo que se ve primero, en su orden; lo que no, al final. */
 const rowsOf = ({ home }: Template): Row[] => [
@@ -89,7 +96,6 @@ export function TemplatePage({
   const [seeing, setSeeing] = useState<'entrance' | 'student' | null>(null);
   const [next, setNext] = useState<Level | null>(null);
   const inOwnWords = (text: string) => say(draft, text);
-  const sells = uses(draft, 'sales');
   const typeName = levelNames[institution.level];
   const children = institution.level === 'KINDER';
 
@@ -148,31 +154,39 @@ export function TemplatePage({
         {!children && (
           <fieldset className="grid gap-3 lg:col-span-2">
             <legend className="mb-3 text-2xl font-bold">{inOwnWords(t.arrive)}</legend>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               <div className={`${card} border-brand-ink`}>
                 <UserPlus aria-hidden="true" className="text-brand-ink size-6" strokeWidth={1.8} />
                 <b>{t.enrolls[0]}</b>
                 <span className="text-muted">{t.enrolls[1]}</span>
               </div>
-              <button
-                type="button"
-                aria-pressed={sells}
-                onClick={() =>
-                  change({
-                    off: sells ? [...draft.off, 'sales'] : draft.off.filter((f) => f !== 'sales'),
-                  })
-                }
-                className={`${card} ${sells ? 'border-brand-ink' : 'border-line hover:border-muted'}`}
-              >
-                <ShoppingCart
-                  aria-hidden="true"
-                  className="text-brand-ink size-6"
-                  strokeWidth={1.8}
-                />
-                <b>{t.sells[0]}</b>
-                <span className="text-muted">{t.sells[1]}</span>
-                <span className="text-brand-ink font-semibold">{sells ? t.on : t.off}</span>
-              </button>
+              {ARRIVE.map(({ feature, name: [title, detail], icon: Icon }) => {
+                const on = uses(draft, feature);
+                return (
+                  <button
+                    key={feature}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      change({
+                        off: on ? [...draft.off, feature] : draft.off.filter((f) => f !== feature),
+                      });
+                      // Lo asignado se ve en su inicio: sin ese bloque, nadie se enteraría
+                      if (feature === 'training')
+                        setRows([
+                          { block: feature, on: !on },
+                          ...rows.filter((row) => row.block !== feature),
+                        ]);
+                    }}
+                    className={`${card} ${on ? 'border-brand-ink' : 'border-line hover:border-muted'}`}
+                  >
+                    <Icon aria-hidden="true" className="text-brand-ink size-6" strokeWidth={1.8} />
+                    <b>{title}</b>
+                    <span className="text-muted">{detail}</span>
+                    <span className="text-brand-ink font-semibold">{on ? t.on : t.off}</span>
+                  </button>
+                );
+              })}
             </div>
           </fieldset>
         )}
@@ -257,22 +271,24 @@ export function TemplatePage({
             <h2 className="text-2xl font-bold">{t.features}</h2>
             <p className="text-muted">{t.featuresHint}</p>
             <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-              {FEATURES.filter((feature) => feature !== 'sales').map((feature) => (
-                <Check
-                  key={feature}
-                  checked={uses(draft, feature)}
-                  onChange={(e) =>
-                    change({
-                      off: e.target.checked
-                        ? draft.off.filter((other) => other !== feature)
-                        : [...draft.off, feature],
-                    })
-                  }
-                >
-                  <span className="block font-semibold">{t.feature[feature][0]}</span>
-                  <span className="text-muted block">{t.feature[feature][1]}</span>
-                </Check>
-              ))}
+              {FEATURES.filter((one) => ARRIVE.every(({ feature }) => feature !== one)).map(
+                (feature) => (
+                  <Check
+                    key={feature}
+                    checked={uses(draft, feature)}
+                    onChange={(e) =>
+                      change({
+                        off: e.target.checked
+                          ? draft.off.filter((other) => other !== feature)
+                          : [...draft.off, feature],
+                      })
+                    }
+                  >
+                    <span className="block font-semibold">{t.feature[feature][0]}</span>
+                    <span className="text-muted block">{t.feature[feature][1]}</span>
+                  </Check>
+                ),
+              )}
             </div>
           </div>
           {!children && (

@@ -22,6 +22,7 @@ use App\Modules\Rewards\RewardsServiceProvider;
 use App\Modules\Sales\SalesServiceProvider;
 use App\Modules\Support\SupportServiceProvider;
 use App\Modules\Tenancy\TenancyModuleServiceProvider;
+use App\Modules\Training\TrainingServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Shared\Tenancy\TenancyServiceProvider;
 
@@ -48,4 +49,5 @@ return [
     SupportServiceProvider::class,
     SalesServiceProvider::class,
     TenancyModuleServiceProvider::class,
+    TrainingServiceProvider::class,
 ];

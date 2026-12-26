@@ -27,8 +27,8 @@ final readonly class LookOnlyScenes implements Scenes
         return $clean;
     }
 
-    public function linked(array $scenes): array
+    public function linked(array $scenes, bool $open = false): array
     {
-        return $scenes === [] ? [] : $this->images->linked($scenes, $this->person->id());
+        return $scenes === [] ? [] : $this->images->linked($scenes, $open ? null : $this->person->id());
     }
 }

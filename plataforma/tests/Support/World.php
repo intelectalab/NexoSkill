@@ -61,6 +61,9 @@ final class World
         $this->add('enrollment_progress', null, ['enrollment_id' => $this->id['matricula'], 'course_id' => $this->id['curso'], 'user_id' => $this->id['ana'], 'item_id' => $this->id['libro']]);
         $this->add('learning_paths', 'ruta', ['name' => 'Ciencias']);
         $this->add('learning_path_courses', null, ['path_id' => $this->id['ruta'], 'course_id' => $this->id['curso'], 'position' => 1]);
+        $this->add('org_areas', 'area_org', ['name' => 'Operaciones', 'responsible_user_id' => $this->id['docente']]);
+        $this->add('org_area_members', null, ['area_id' => $this->id['area_org'], 'user_id' => $this->id['ana']]);
+        $this->add('org_assignments', null, ['course_id' => $this->id['curso'], 'area_id' => $this->id['area_org'], 'assigned_on' => '2026-12-21', 'due_on' => '2027-01-20', 'renew_months' => 12]);
         $this->add('groups', 'grupo', ['name' => '4.º A']);
         $this->add('group_members', null, ['group_id' => $this->id['grupo'], 'user_id' => $this->id['ana']]);
         $this->add('classroom_doors', null, ['group_id' => $this->id['grupo'], 'opened_by' => $this->id['docente'], 'token_hash' => hash('sha256', Str::random()), 'token_expires_at' => now()->addMinute(), 'closes_at' => now()->addHour()]);

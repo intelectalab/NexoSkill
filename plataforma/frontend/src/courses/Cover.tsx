@@ -11,15 +11,18 @@ export function Cover({
   id,
   title,
   cover = null,
+  full = false,
 }: {
   id: string;
   title: string;
   cover?: Scene | null | undefined;
+  /** A todo el ancho en cualquier tipo de institución. */
+  full?: boolean;
 }) {
   if (cover)
     return (
       <span className="grid gap-3">
-        <span aria-hidden="true" className="higher:max-w-48 block">
+        <span aria-hidden="true" className={full ? 'block' : 'higher:max-w-48 block'}>
           <SceneView scene={cover} wide />
         </span>
         <span className="font-display text-xl leading-tight font-bold break-words">{title}</span>

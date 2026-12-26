@@ -16,6 +16,8 @@ export interface Institution {
   status: 'ACTIVE' | 'SUSPENDED';
   /** Aparece en la portada. */
   listed: boolean;
+  /** Su plan trae marca propia. */
+  own_brand: boolean;
   brand_color: string;
   level: Level;
   contact_email: string | null;
@@ -26,6 +28,8 @@ export interface InstitutionInput {
   name: string;
   slug: string;
   listed: boolean;
+  /** Su plan trae marca propia. */
+  own_brand: boolean;
   brand_color: string;
   level: Level;
   contact_email: string;

@@ -12,6 +12,7 @@ import { type LearningMap, practice, type Topic } from '../practice/api';
 import { texts as practiceTexts } from '../practice/texts';
 import { looks, useStart } from '../practice/topics';
 import { ShopBlock } from '../sales/ShopBlock';
+import { MyTraining } from '../training/MyTraining';
 import { type Block, TemplateContext, uses } from '../template';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
@@ -62,6 +63,7 @@ export function StudentHome({ me }: { me: Me }) {
   const waiting = topics && map === null && mapError === null;
   const path = topics && map !== null && map.topics.some((topic) => topic.mine);
 
+  const trains = uses(template, 'training');
   const pieces: Record<Part, ReactNode> = {
     next: (
       <div className="grid gap-4">
@@ -82,6 +84,7 @@ export function StudentHome({ me }: { me: Me }) {
     soon: <ComingUp />,
     news: <LatestAnnouncements />,
     shop: sells && <ShopBlock />,
+    training: trains && <MyTraining />,
   };
   // Lo que no tiene nada que mostrar no ocupa sitio, y su pareja toma el ancho
   const parts = partsOf(home).filter((p) => pieces[p] !== false);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { CertificatePage, codeIn } from '../certificates/CertificatePage';
 import { asApiError } from '../http';
@@ -26,6 +26,7 @@ import { Home } from './Home';
 import { PhoneCode } from './PhoneCode';
 import { Setup } from './Setup';
 import { SignIn } from './SignIn';
+import { SignUp } from './SignUp';
 import { texts } from './texts';
 
 type State =
@@ -33,7 +34,8 @@ type State =
   | { kind: 'ready'; institution: Institution };
 
 type View =
-  | { kind: 'sign-in' | 'forgot' }
+  | { kind: 'forgot' | 'sign-up' }
+  | { kind: 'sign-in'; problem?: string }
   | { kind: 'link'; link: string }
   | { kind: 'key'; welcome: Welcome }
   | { kind: 'code'; setup: PhoneSetup | null }
@@ -53,6 +55,25 @@ function linkFromAddress(): string | null {
   return isAccess && location.hash.length > 1 ? location.hash.slice(1) : null;
 }
 
+/** Lo que trae quien vuelve de Google. Se borra de la dirección apenas se lee: el código es suyo y de un solo uso. */
+function googleAnswer(): [code: string, state: string] | null {
+  if (!location.hash.startsWith('#google=')) return null;
+  const [code, state] = location.hash.slice('#google='.length).split('&');
+  history.replaceState(null, '', hrefOf('/'));
+  // Vacío: eligió no continuar
+  return code && state ? [decodeURIComponent(code), decodeURIComponent(state)] : null;
+}
+
+/** Entra con lo que contestó Google; si no se puede, dice por qué. */
+async function withGoogle(answer: [string, string]): Promise<View> {
+  try {
+    const next = await api.enterWithGoogle(...answer);
+    return 'second_step' in next ? { kind: 'code', setup: next.setup } : { kind: 'home', me: next };
+  } catch (e) {
+    return { kind: 'sign-in', problem: asApiError(e).message };
+  }
+}
+
 /** Los dibujos, si este equipo está autorizado. /aula#… lo autoriza. Cualquier otro sigue en el ingreso de siempre. */
 async function classroom(): Promise<View | null> {
   const code = currentPath() === '/aula' ? location.hash.slice(1) : '';
@@ -69,6 +90,8 @@ export function InstitutionPage() {
   const [view, setView] = useState<View>({ kind: 'sign-in' });
   const [attempt, setAttempt] = useState(0);
   const path = usePath();
+  const [google] = useState(googleAnswer);
+  const answered = useRef<Promise<View> | null>(null);
   const code = codeIn(path);
 
   useEffect(() => {
@@ -79,11 +102,14 @@ export function InstitutionPage() {
         api.institution(controller.signal),
         link === null && currentPath() !== '/aula' ? api.me() : null,
       ]);
-      const room = link === null && !me ? await classroom() : null;
+      // Una sola vez aunque la pantalla se monte dos: el código ya no serviría
+      const entered = google && !me ? await (answered.current ??= withGoogle(google)) : null;
+      const room = link === null && !me && !entered ? await classroom() : null;
       if (controller.signal.aborted) return;
       document.title = institution.name;
       if (link !== null) setView({ kind: 'link', link });
       else if (me) setView({ kind: 'home', me });
+      else if (entered) setView(entered);
       else if (room) {
         if (currentPath() === '/aula') history.replaceState(null, '', hrefOf('/'));
         setView(room);
@@ -95,7 +121,7 @@ export function InstitutionPage() {
       setState(problems[asApiError(error).code ?? ''] ?? { kind: 'error' });
     });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, google]);
 
   const look = state.kind === 'ready' ? state.institution : null;
   // La pantalla de los niños se ve así aunque la institución tenga también colegio
@@ -185,7 +211,13 @@ export function InstitutionPage() {
       <BookPage
         owner={institution.name}
         logo={institution.logo}
-        about={supportTexts.book.institution(institution.name)}
+        about={[
+          supportTexts.book.institution(institution.legal?.name ?? institution.name),
+          institution.legal?.tax_id && supportTexts.book.taxId(institution.legal.tax_id),
+          institution.legal?.address,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         home={hrefOf('/')}
         send={fileToInstitution}
       />
@@ -256,6 +288,8 @@ export function InstitutionPage() {
       );
     case 'forgot':
       return <Forgot institution={institution} onBack={toSignIn} />;
+    case 'sign-up':
+      return <SignUp institution={institution} onBack={toSignIn} />;
     case 'sign-in':
       return (
         <SignIn
@@ -263,6 +297,8 @@ export function InstitutionPage() {
           onEnter={enter}
           onChoose={(welcome) => go({ kind: 'key', welcome })}
           onForgot={() => go({ kind: 'forgot' })}
+          onSignUp={() => go({ kind: 'sign-up' })}
+          problem={view.problem ?? null}
         />
       );
   }

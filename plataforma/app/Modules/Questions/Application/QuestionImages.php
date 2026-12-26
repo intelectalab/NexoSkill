@@ -116,14 +116,15 @@ final readonly class QuestionImages
     }
 
     /**
-     * Completa cada imagen con su enlace para esta persona, su descripción y a quién se debe.
+     * Completa cada imagen con su enlace para esta persona, su descripción y a quién se debe. Sin persona, con el de la
+     * página de cursos que cualquiera abre.
      *
      * @template K of array-key
      *
      * @param  array<K, mixed>  $shown
      * @return array<K, mixed>
      */
-    public function linked(array $shown, string $personId): array
+    public function linked(array $shown, ?string $personId): array
     {
         $ids = array_unique(self::find($shown, ''));
         $known = $ids === [] ? [] : DB::table('file_annotations')->whereIn('file_id', $ids)->get()->keyBy('file_id')->all();
@@ -138,7 +139,7 @@ final readonly class QuestionImages
      * @param  array<string, stdClass>  $known
      * @return array<K, mixed>
      */
-    private function fill(array $data, array $known, string $personId): array
+    private function fill(array $data, array $known, ?string $personId): array
     {
         foreach ($data as $key => $value) {
             if ($key === 'image' && is_string($value['id'] ?? null)) {
@@ -177,9 +178,9 @@ final readonly class QuestionImages
     }
 
     /** @return array<string, mixed> */
-    private function shown(stdClass $row, string $personId): array
+    private function shown(stdClass $row, ?string $personId): array
     {
-        return ['id' => $row->file_id, 'ratio' => (float) $row->ratio, 'url' => $this->files->pictureLink($row->file_id, $personId),
+        return ['id' => $row->file_id, 'ratio' => (float) $row->ratio, 'url' => $personId === null ? "/api/v1/web/pictures/{$row->file_id}" : $this->files->pictureLink($row->file_id, $personId),
             'alt' => $row->alt_text, 'author' => $row->author, 'license' => $row->license, 'source' => $row->source];
     }
 

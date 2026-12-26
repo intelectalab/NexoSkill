@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Http;
 
+use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Sales\Application\Offers;
 use App\Modules\Sales\Application\Plans;
 use App\Modules\Sales\Domain\Events\LeadArrived;
@@ -12,8 +13,8 @@ use App\Shared\Leads\LeadBook;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
 
 /** La página de cursos y precios que cualquiera abre, sin cuenta. Solo si la institución la encendió. */
 final readonly class WebController
@@ -26,11 +27,25 @@ final readonly class WebController
 
         return new JsonResponse(['data' => $this->context->elevate(function (): array {
             $settings = DB::table('sales_settings')->first(['web_intro', 'web_whatsapp']);
-            $catalog = $this->offers->catalog([], [], covers: false);
+            $photo = DB::table('tenant_settings')->value('web_photo_id');
+            $catalog = $this->offers->catalog([], [], open: true);
             $clean = fn (array $offer): array => array_diff_key($offer, ['enrolled' => 0, 'order' => 0, 'trial' => 0]);
 
-            return ['intro' => $settings?->web_intro, 'whatsapp' => $settings?->web_whatsapp, 'courses' => array_map($clean, $catalog['data']), 'bundles' => array_map($clean, $catalog['bundles']), 'plans' => $this->plans->listed()];
+            return ['photo' => is_string($photo) ? "/api/v1/web/photo?v=$photo" : null, 'intro' => $settings?->web_intro, 'whatsapp' => $settings?->web_whatsapp, 'courses' => array_map($clean, $catalog['data']), 'bundles' => array_map($clean, $catalog['bundles']), 'plans' => $this->plans->listed()];
         })]);
+    }
+
+    /** Las fotos de las portadas de lo que está en venta, y ninguna otra de la biblioteca. */
+    public function picture(string $picture, FileCatalog $files): Response
+    {
+        abort_unless($this->features->showsWeb(), 404);
+
+        return $this->context->elevate(function () use ($picture, $files): Response {
+            $covers = json_encode(array_column($this->offers->catalog([], [], open: true)['data'], 'cover'), JSON_THROW_ON_ERROR);
+            abort_unless(str_contains($covers, "\"id\":\"$picture\""), 404);
+
+            return $files->openPicture($picture) ?? abort(404);
+        });
     }
 
     public function store(Request $request): Response
@@ -48,6 +63,6 @@ final readonly class WebController
             DB::afterCommit(fn () => event(new LeadArrived($id, (string) $lead['name'], $lead['interest'])));
         }));
 
-        return new Response(status: 204);
+        return new Response('', 204);
     }
 }

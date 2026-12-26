@@ -57,7 +57,7 @@ final readonly class RunQuiz
 
             return [
                 'questions' => count($config['questions']), 'minutes' => $config['minutes'], 'policy' => $config['policy'],
-                'attempts_max' => $config['attempts'], 'attempts_left' => max(0, $config['attempts'] - $attempts->count()),
+                'attempts_max' => $config['attempts'], 'attempts_left' => max(0, $config['attempts'] - $this->used($studentId, $attempts)),
                 'answers' => $config['answers'], 'closes_at' => $closesAt, 'closed' => self::isPast($closesAt),
                 'open' => $open?->id,
                 'percent' => $attempts->contains('status', 'IN_REVIEW') ? null : AttemptPolicy::from($config['policy'])->pick($graded),
@@ -88,7 +88,7 @@ final readonly class RunQuiz
             if (self::isPast($closesAt)) {
                 self::refuse('QUIZ_CLOSED', 'Este cuestionario ya cerró.');
             }
-            if ($attempts->count() >= $config['attempts']) {
+            if ($this->used($studentId, $attempts) >= $config['attempts']) {
                 self::refuse('NO_ATTEMPTS', 'Ya usaste todos tus intentos.');
             }
 
@@ -141,7 +141,7 @@ final readonly class RunQuiz
             // Con otro intento abierto podría copiarlas. Y después del cierre todavía se reciben respuestas unos segundos
             $free = ! $attempts->contains('status', 'IN_PROGRESS');
             $closed = $closesAt !== null && self::isPast(Carbon::parse($closesAt)->addSeconds(self::TOLERANCE + 1)->toIso8601String());
-            $noneLeft = $config !== null && $attempts->count() >= $config['attempts'];
+            $noneLeft = $config !== null && $this->used($studentId, $attempts) >= $config['attempts'];
             $shown = $free && match ($config['answers'] ?? 'NEVER') {
                 'END' => $noneLeft || $closed,
                 'CLOSE' => $closed,
@@ -347,7 +347,19 @@ final readonly class RunQuiz
     private function all(string $studentId, string $itemId): Collection
     {
         return DB::table('submissions')->where('user_id', $studentId)->where('course_item_id', $itemId)->where('mode', 'QUIZ')->orderBy('attempt_number')
-            ->get(['id', 'attempt_number', 'status', 'end_reason', 'grade_percent', 'expires_at', 'finished_at']);
+            ->get(['id', 'attempt_number', 'status', 'end_reason', 'grade_percent', 'started_at', 'expires_at', 'finished_at', 'course_id']);
+    }
+
+    /**
+     * Cuántos intentos gastó. Si lleva el curso otra vez, los de la vez anterior no cuentan.
+     *
+     * @param  Collection<int, stdClass>  $attempts
+     */
+    private function used(string $studentId, Collection $attempts): int
+    {
+        $from = $attempts->isEmpty() ? null : $this->progress->attemptsFrom($studentId, (string) $attempts->first()->course_id);
+
+        return $from === null ? $attempts->count() : $attempts->filter(fn (stdClass $a): bool => Carbon::parse($a->started_at)->gte(Carbon::parse($from)))->count();
     }
 
     private function locked(string $studentId, string $attemptId): stdClass

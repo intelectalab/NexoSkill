@@ -54,6 +54,7 @@ export const texts = {
   book: {
     title: 'Libro de Reclamaciones',
     institution: (name: string) => `Para presentar un reclamo o una queja a ${name}.`,
+    taxId: (id: string) => `RUC ${id}.`,
     platform:
       'Para quien contrató NexoSkill. Si tu reclamo es con tu institución, preséntalo en el libro de ella: está en su página de ingreso.',
     kind: 'Qué presentas',

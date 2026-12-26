@@ -42,28 +42,40 @@ export function WebPage({ institution }: { institution: Institution }) {
         <NameTag title={institution.name} logo={institution.logo} />
       </div>
       <Loaded value={page} error={error}>
-        {({ intro, whatsapp, courses, bundles, plans }) => (
+        {({ photo, intro, whatsapp, courses, bundles, plans }) => (
           <>
-            <header className="grid gap-4">
-              <h1 className="text-4xl font-bold text-balance">{say(t.title)}</h1>
-              {intro && <p className="max-w-prose text-lg whitespace-pre-line">{intro}</p>}
-              <div className="flex flex-wrap items-center gap-4">
-                <Button onClick={() => setAsking({ title: t.ask, product: null })}>{t.ask}</Button>
-                {whatsapp && (
-                  <a
-                    href={`https://wa.me/${whatsapp}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex min-h-11 items-center font-semibold underline"
-                  >
-                    {t.whatsapp}
-                  </a>
-                )}
+            <header className={`grid items-center gap-8 ${photo ? 'md:grid-cols-2' : ''}`}>
+              <div className="grid gap-4">
+                <h1 className="text-4xl font-bold text-balance">{say(t.title)}</h1>
+                {intro && <p className="max-w-prose text-lg whitespace-pre-line">{intro}</p>}
+                <div className="flex flex-wrap items-center gap-4">
+                  <Button onClick={() => setAsking({ title: t.ask, product: null })}>
+                    {t.ask}
+                  </Button>
+                  {whatsapp && (
+                    <a
+                      href={`https://wa.me/${whatsapp}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex min-h-11 items-center font-semibold underline"
+                    >
+                      {t.whatsapp}
+                    </a>
+                  )}
+                </div>
               </div>
+              {photo && (
+                <img src={photo} alt="" className="aspect-[3/2] w-full rounded-2xl object-cover" />
+              )}
             </header>
             {courses.length + bundles.length + plans.length === 0 && (
               <p className="text-lg">{say(t.empty)}</p>
             )}
+            <CourseCards
+              title={say(texts.catalog.featured)}
+              courses={courses.filter((c) => c.featured)}
+              onAsk={ask}
+            />
             {plans.length > 0 && (
               <section className="grid gap-3">
                 <h2 className="text-2xl font-bold">{texts.catalog.plans}</h2>
@@ -105,37 +117,17 @@ export function WebPage({ institution }: { institution: Institution }) {
                 </ul>
               </section>
             )}
-            {courses.length > 0 && (
-              <section className="grid gap-3">
-                {bundles.length + plans.length > 0 && (
-                  <h2 className="text-2xl font-bold">{say(texts.catalog.single)}</h2>
-                )}
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {courses.map((course) => (
-                    <li key={course.id} className={box}>
-                      <Cover id={course.id} title={course.title} />
-                      {course.summary && <p className="text-muted break-words">{course.summary}</p>}
-                      {course.sections.length > 0 && (
-                        <details>
-                          <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
-                            {texts.catalog.content}
-                          </summary>
-                          <ul className="grid gap-2 pb-2">
-                            {course.sections.map((section, i) => (
-                              <li key={i} className="break-words">
-                                {section.title}
-                              </li>
-                            ))}
-                          </ul>
-                        </details>
-                      )}
-                      {course.free > 0 && <p>{texts.catalog.free(course.free)}</p>}
-                      <Price item={course} onAsk={() => ask(course, false)} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
+            <CourseCards
+              title={
+                courses.some((c) => c.featured)
+                  ? say(texts.catalog.others)
+                  : bundles.length + plans.length > 0
+                    ? say(texts.catalog.single)
+                    : null
+              }
+              courses={courses.filter((c) => !c.featured)}
+              onAsk={ask}
+            />
           </>
         )}
       </Loaded>
@@ -145,6 +137,48 @@ export function WebPage({ institution }: { institution: Institution }) {
         </Dialog>
       )}
     </main>
+  );
+}
+
+/** Las tarjetas de los cursos, con su portada y su precio. */
+function CourseCards({
+  title,
+  courses,
+  onAsk,
+}: {
+  title: string | null;
+  courses: WebCourse[];
+  onAsk: (course: WebCourse, bundle: boolean) => void;
+}) {
+  if (courses.length === 0) return null;
+  return (
+    <section className="grid gap-3">
+      {title && <h2 className="text-2xl font-bold">{title}</h2>}
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {courses.map((course) => (
+          <li key={course.id} className={box}>
+            <Cover id={course.id} title={course.title} cover={course.cover} full />
+            {course.summary && <p className="text-muted break-words">{course.summary}</p>}
+            {course.sections.length > 0 && (
+              <details>
+                <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+                  {texts.catalog.content}
+                </summary>
+                <ul className="grid gap-2 pb-2">
+                  {course.sections.map((section, i) => (
+                    <li key={i} className="break-words">
+                      {section.title}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {course.free > 0 && <p>{texts.catalog.free(course.free)}</p>}
+            <Price item={course} onAsk={() => onAsk(course, false)} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

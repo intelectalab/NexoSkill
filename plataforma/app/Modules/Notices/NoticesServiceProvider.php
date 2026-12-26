@@ -26,6 +26,9 @@ use App\Modules\Sales\Domain\Events\PlanEnded;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
 use App\Modules\Support\Domain\Events\QuestionAnswered;
 use App\Modules\Support\Domain\Events\QuestionAsked;
+use App\Modules\Training\Domain\Events\AreaBehind;
+use App\Modules\Training\Domain\Events\CourseAssigned;
+use App\Modules\Training\Domain\Events\TrainingDue;
 use App\Shared\Outbox\OutboxHandler;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -60,6 +63,9 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(LeadArrived::class, [WhenToNotify::class, 'lead']);
         Event::listen(PlanEnded::class, [WhenToNotify::class, 'planEnded']);
         Event::listen(OrderMoved::class, [WhenToNotify::class, 'sale']);
+        Event::listen(CourseAssigned::class, [WhenToNotify::class, 'assigned']);
+        Event::listen(TrainingDue::class, [WhenToNotify::class, 'training']);
+        Event::listen(AreaBehind::class, [WhenToNotify::class, 'areaBehind']);
         Event::listen(StudentReminded::class, [WhenToNotify::class, 'reminded']);
         Event::listen(MessageSent::class, [WhenToNotify::class, 'message']);
 

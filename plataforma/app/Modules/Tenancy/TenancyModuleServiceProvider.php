@@ -7,6 +7,7 @@ namespace App\Modules\Tenancy;
 use App\Modules\Tenancy\Application\Contracts\Features;
 use App\Modules\Tenancy\Application\UsedFeatures;
 use App\Modules\Tenancy\Http\AppearanceController;
+use App\Modules\Tenancy\Http\DetailsController;
 use App\Modules\Tenancy\Http\EntranceController;
 use App\Modules\Tenancy\Http\InstitutionController;
 use App\Modules\Tenancy\Http\TemplateController;
@@ -32,6 +33,8 @@ final class TenancyModuleServiceProvider extends ServiceProvider
         Route::get('api/v1/institution/welcome', [WelcomeController::class, 'show'])->middleware(['institution', 'person']);
 
         Route::middleware(['institution', 'person:COORDINATOR', 'may:institution.manage'])->prefix('api/v1')->group(function (): void {
+            Route::get('institution/details', [DetailsController::class, 'show']);
+            Route::put('institution/details', [DetailsController::class, 'update']);
             Route::put('institution/appearance', AppearanceController::class);
             Route::put('institution/template', [TemplateController::class, 'update']);
             Route::delete('institution/template', [TemplateController::class, 'reset']);

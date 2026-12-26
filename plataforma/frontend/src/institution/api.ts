@@ -1,5 +1,6 @@
 import { request } from '../http';
 import type { Permission } from '../permissions';
+import { hrefOf } from '../router';
 import type { Template } from '../template';
 import type { Look } from '../theme/look';
 import type { Level, SiteStyle } from '../theme/palette';
@@ -35,6 +36,13 @@ export interface Institution {
   photo?: string | null;
   /** Cualquiera puede ver sus cursos y precios. */
   web?: boolean;
+  /** Cualquiera puede crear su cuenta de alumno. */
+  signup?: boolean;
+  /** Se puede entrar con la cuenta de Google. */
+  google?: boolean;
+  /** Su plan trae marca propia: sin ella se ve con el aspecto de su tipo. */
+  own_brand?: boolean;
+  legal?: { name: string | null; tax_id: string | null; address: string | null };
 }
 
 /** Quien ingresó. */
@@ -131,6 +139,17 @@ export const api = {
     request<Data<Me>>('POST', '/session/code', { body: { code } }).then(data),
   signOut: () => request<undefined>('DELETE', '/session'),
   forgot: (email: string) => request<undefined>('POST', '/password/forgot', { body: { email } }),
+  signUp: (body: { first_name: string; last_name: string; email: string; birth_date: string }) =>
+    request<undefined>('POST', '/signup', { body }),
+  /** A dónde ir para elegir la cuenta de Google. */
+  google: () =>
+    request<Data<{ url: string }>>('POST', '/session/google', {
+      body: { from: `${location.origin}${hrefOf('')}` },
+    }).then(({ data: { url } }) => url),
+  enterWithGoogle: (code: string, state: string) =>
+    request<Data<Me | NeedsCode>>('POST', '/session/google/enter', {
+      body: { code, state },
+    }).then(data),
   checkLink: (link: string) =>
     request<Data<Welcome>>('POST', '/password/link', { body: { link } }).then(data),
   choosePassword: (password: string, link: string | null) =>

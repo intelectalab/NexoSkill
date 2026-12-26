@@ -3,7 +3,15 @@ import { request } from '../http';
 export interface NoticeItem {
   id: string;
   kind:
-    'ANNOUNCEMENT' | 'GRADE' | 'CERTIFICATE' | 'BADGE' | 'MOCK' | 'FAMILY' | 'MESSAGE' | 'REMINDER';
+    | 'ANNOUNCEMENT'
+    | 'TRAINING'
+    | 'GRADE'
+    | 'CERTIFICATE'
+    | 'BADGE'
+    | 'MOCK'
+    | 'FAMILY'
+    | 'MESSAGE'
+    | 'REMINDER';
   title: string;
   body: string;
   path: string;

@@ -7,11 +7,14 @@ namespace App\Modules\Identity\Http;
 use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Identity\Application\PersonAccess;
 use App\Modules\Identity\Application\SendForgottenPassword;
+use App\Modules\Identity\Application\SignUp;
 use App\Modules\Identity\Domain\Person;
 use App\Modules\Identity\Domain\Role;
 use App\Modules\Identity\Infrastructure\AccessTokens;
 use App\Modules\Identity\Infrastructure\ClassroomDoors;
+use App\Modules\Identity\Infrastructure\GoogleAccounts;
 use App\Modules\Identity\Infrastructure\PersonFinder;
+use App\Modules\Tenancy\Application\Contracts\Features;
 use App\Shared\Security\Passwords;
 use App\Shared\Security\WeakPassword;
 use App\Shared\Tenancy\TenantContext;
@@ -42,6 +45,7 @@ final readonly class SessionController
         private SecondStep $secondStep,
         private ClassroomDoors $doors,
         private ChildClassrooms $classrooms,
+        private Features $features,
     ) {}
 
     public function show(Request $request): JsonResponse
@@ -186,6 +190,57 @@ final readonly class SessionController
         SendForgottenPassword::dispatch($tenant, $email);
 
         return new JsonResponse(null, 202);
+    }
+
+    /** Alguien crea su cuenta de alumno. Responde igual si el correo ya tenía una: a esa persona le llega cómo volver a entrar. */
+    public function signUp(Request $request): JsonResponse
+    {
+        abort_unless($this->features->opensSignup(), 404);
+        $name = ['required', 'string', 'max:80', "regex:/^[\\p{L}\\p{M}' .-]+$/uD"];
+        $clean = $request->validate(['first_name' => $name, 'last_name' => $name, 'email' => ['required', 'string', 'email', 'max:254', self::NO_CONTROL], 'birth_date' => ['required', 'date_format:Y-m-d', 'before:today', 'after:1900-01-01']], [
+            'first_name.*' => 'Escribe tus nombres, solo con letras.', 'last_name.*' => 'Escribe tus apellidos, solo con letras.',
+            'email.*' => 'Escribe un correo válido.', 'birth_date.*' => 'Escribe tu fecha de nacimiento.',
+        ]);
+        $email = mb_strtolower($request->string('email')->value());
+        $tenant = (string) $this->context->tenantId();
+        // Nadie usa esto para llenar de correos a otra persona ni la institución de cuentas
+        self::count(['signup:'.hash('sha256', "$tenant|$email") => [3, 3600], "signup-net:$tenant|{$request->ip()}" => [60, 3600], "signup-all:$tenant" => [600, 3600]], 'email');
+        SignUp::dispatch($tenant, [...$clean, 'email' => $email]);
+
+        return new JsonResponse(null, 202);
+    }
+
+    /** A dónde ir para elegir la cuenta de Google. */
+    public function google(Request $request, GoogleAccounts $google): JsonResponse
+    {
+        abort_unless($this->features->entersWithGoogle(), 404);
+        $request->validate(['from' => ['required', 'string', 'max:300']]);
+
+        return new JsonResponse(['data' => ['url' => $google->begin($request->session(), $request->getHost(), $request->string('from')->value())]]);
+    }
+
+    /** Volvió de Google. Entra quien ya tiene una cuenta con ese correo; quien administra confirma además con su teléfono. */
+    public function enterWithGoogle(Request $request, GoogleAccounts $google): JsonResponse
+    {
+        abort_unless($this->features->entersWithGoogle(), 404);
+        $request->validate(['code' => ['required', 'string', 'max:2000'], 'state' => ['required', 'string', 'max:4000']]);
+        self::count(['google:'.$this->context->tenantId()."|{$request->ip()}" => [300, 600]], 'code');
+        $email = $google->finish($request->session(), $request->string('code')->value(), $request->string('state')->value());
+        if ($email === null) {
+            return new JsonResponse(['code' => 'GOOGLE_FAILED', 'message' => 'Google no confirmó tu cuenta. Prueba otra vez o entra con tu contraseña.'], 409);
+        }
+        $person = $this->people->byIdentifier($email);
+        if ($person === null) {
+            return new JsonResponse(['code' => 'GOOGLE_UNKNOWN', 'message' => 'Ese correo de Google no tiene una cuenta aquí. Entra con otro o consulta con tu institución.'], 404);
+        }
+        if (($refusal = self::refusal($person)) !== null) {
+            return $refusal;
+        }
+        if ($person->status !== 'ACTIVE') {
+            return new JsonResponse(['code' => 'GOOGLE_INVITED', 'message' => 'Primero crea tu contraseña con el enlace que te llegó al correo. Después podrás entrar con Google.'], 409);
+        }
+
+        return $this->proceed($request, $person);
     }
 
     /** Antes de mostrar el formulario: ¿el enlace todavía sirve?, ¿de quién es? */

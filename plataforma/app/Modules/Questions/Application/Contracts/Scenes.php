@@ -22,7 +22,8 @@ interface Scenes
      * no se guarda.
      *
      * @param  array<array-key, mixed>  $scenes  una o varias, estén donde estén
+     * @param  bool  $open  para la página que se ve sin cuenta: sus fotos se piden ahí
      * @return array<array-key, mixed> lo mismo, con las fotos completas
      */
-    public function linked(array $scenes): array;
+    public function linked(array $scenes, bool $open = false): array;
 }

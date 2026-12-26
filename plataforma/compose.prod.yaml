@@ -53,6 +53,9 @@ x-app: &app
     MAIL_USERNAME: ${MAIL_USERNAME-}
     MAIL_PASSWORD: ${MAIL_PASSWORD-}
     MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?}
+    # Vacías, nadie ve «Entrar con Google»
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID-}
+    GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET-}
     ALERTS_EMAIL: ${ALERTAS_CORREO:?Falta a quién avisar}
     BACKUP_MARK: /estado/respaldo
     FPM_HIJOS: ${FPM_HIJOS:-40}

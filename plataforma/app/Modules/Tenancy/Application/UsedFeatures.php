@@ -12,9 +12,36 @@ final class UsedFeatures implements Features
 {
     public function sells(): bool
     {
+        return $this->uses('sales');
+    }
+
+    public function trains(): bool
+    {
+        return $this->uses('training');
+    }
+
+    public function opensSignup(): bool
+    {
+        // En un jardín las cuentas las abre la institución, aunque el interruptor venga encendido de otro tipo
+        return DB::table('tenant_settings')->where('open_signup', true)->where('level', '<>', Level::Kinder->value)->exists();
+    }
+
+    public function entersWithGoogle(): bool
+    {
+        return self::googleReady() && (bool) DB::table('tenant_settings')->value('google_login');
+    }
+
+    /** Las llaves las pone el equipo de NexoSkill en el servidor. */
+    public static function googleReady(): bool
+    {
+        return config()->string('services.google.client_id') !== '' && config()->string('services.google.client_secret') !== '';
+    }
+
+    private function uses(string $feature): bool
+    {
         $row = DB::table('tenant_settings')->first(['level', 'template_json']);
 
-        return $row !== null && ! in_array('sales', Template::of((string) $row->level, $row->template_json)['off'], true);
+        return $row !== null && ! in_array($feature, Template::of((string) $row->level, $row->template_json)['off'], true);
     }
 
     public function mayPause(): bool

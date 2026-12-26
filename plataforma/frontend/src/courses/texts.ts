@@ -145,8 +145,11 @@ export const texts = {
   cover: {
     title: 'Portada',
     hint: 'La ven los alumnos en su lista de cursos, al publicar. Sin portada sale un color con la inicial.',
-    create: 'Crear una portada',
-    change: 'Cambiar la portada',
+    photo: 'Con una foto',
+    photoHint: 'Se recorta a lo ancho. Si la portada ya tiene textos o dibujos, quedan encima.',
+    design: 'Con el editor',
+    create: 'Diseñar una portada',
+    change: 'Editar el diseño',
     remove: 'Quitar la portada',
     removeDetail: 'La portada se borra y no se puede recuperar.',
     save: 'Guardar portada',

@@ -140,10 +140,10 @@ it('la portada parte del nombre del curso, se guarda y se quita', async () => {
     json(course({ cover: (sent('PUT /courses/c1/cover') as { cover: Scene | null }).cover }));
   render(<CourseEditor id="c1" />);
   await userEvent.click(await screen.findByRole('tab', { name: 'Ajustes' }));
-  await userEvent.click(button('Crear una portada'));
+  await userEvent.click(button('Diseñar una portada'));
   await userEvent.click(button('Paisaje'));
   await userEvent.click(button('Guardar portada'));
-  expect(await screen.findByRole('button', { name: 'Cambiar la portada' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Editar el diseño' })).toBeInTheDocument();
   expect(sent('PUT /courses/c1/cover')).toMatchObject({ cover: { background: 'meadow' } });
   expect(JSON.stringify(sent('PUT /courses/c1/cover'))).toContain('Animales');
   // Los docentes del curso siguen ahí después de guardar
@@ -151,7 +151,7 @@ it('la portada parte del nombre del curso, se guarda y se quita', async () => {
 
   await userEvent.click(button('Quitar la portada'));
   await userEvent.click(button('Sí, quitar'));
-  expect(await screen.findByRole('button', { name: 'Crear una portada' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Diseñar una portada' })).toBeInTheDocument();
   expect(sent('PUT /courses/c1/cover')).toEqual({ cover: null });
 });
 

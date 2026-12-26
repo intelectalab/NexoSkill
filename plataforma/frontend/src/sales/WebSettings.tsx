@@ -1,11 +1,13 @@
 import { useState } from 'react';
 
+import { PhotoField } from '../institution/PhotoField';
 import { card } from '../participation/common';
 import { hrefOf, isByPath } from '../router';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
+import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { TextArea } from '../ui/TextArea';
@@ -82,6 +84,21 @@ function Form({ setup, onSaved }: { setup: WebSetup; onSaved: (next: WebSetup) =
         error={form.fields.whatsapp}
         onChange={(e) => change({ whatsapp: e.target.value })}
       />
+      <PhotoField
+        photo={setup.photo}
+        path="/sales/web/photo"
+        label={t.photo}
+        hint={t.photoHint}
+        alt={t.photoAlt}
+        onSaved={(photo) => onSaved({ ...setup, photo })}
+      />
+      <p>
+        {say(t.featured)}{' '}
+        <Link to="/ventas/precios" className="text-brand-ink font-semibold underline">
+          {say(t.prices)}
+        </Link>
+        .
+      </p>
       <div className="flex flex-wrap items-center gap-4">
         <Button type="submit" disabled={form.busy}>
           {texts.save}

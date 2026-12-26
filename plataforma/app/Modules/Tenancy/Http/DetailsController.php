@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Tenancy\Http;
+
+use App\Modules\Tenancy\Application\UsedFeatures;
+use App\Shared\Tenancy\Level;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/** Los datos de la institución, quién puede crear su cuenta y cuánto dura una sesión sin uso. */
+final readonly class DetailsController
+{
+    private const array SETTINGS = ['legal_name', 'tax_id', 'address', 'contact_email', 'contact_phone', 'timezone', 'open_signup', 'google_login', 'idle_minutes'];
+
+    public function __construct(private TenantContext $context) {}
+
+    public function show(): JsonResponse
+    {
+        return new JsonResponse(['data' => $this->now(), 'google_ready' => UsedFeatures::googleReady()]);
+    }
+
+    public function update(Request $request): JsonResponse
+    {
+        /** @var array<string, string|int|bool|null> $clean */
+        $clean = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'legal_name' => ['present', 'nullable', 'string', 'max:150'],
+            'tax_id' => ['present', 'nullable', 'string', 'regex:/^(10|15|16|17|20)[0-9]{9}$/D'],
+            'address' => ['present', 'nullable', 'string', 'max:200'],
+            'contact_email' => ['present', 'nullable', 'string', 'email', 'max:254'],
+            'contact_phone' => ['present', 'nullable', 'string', 'max:20', 'regex:/^[0-9 +()-]+$/D'],
+            'timezone' => ['required', 'string', 'timezone:all'],
+            'open_signup' => ['required', 'boolean'],
+            'google_login' => ['required', 'boolean'],
+            'idle_minutes' => ['present', 'nullable', 'integer', 'between:15,120'],
+        ], [
+            'name.*' => 'Escribe el nombre, de hasta 150 letras.', 'legal_name.*' => 'Admite hasta 150 letras.',
+            'tax_id.*' => 'El RUC lleva 11 números y empieza con 10, 15, 16, 17 o 20.', 'address.*' => 'Admite hasta 200 letras.',
+            'contact_email.*' => 'Escribe un correo válido.', 'contact_phone.*' => 'Escribe un teléfono válido, de hasta 20 números.',
+            'timezone.*' => 'Elige una zona horaria.', 'idle_minutes.*' => 'Escribe entre 15 y 120 minutos, o déjalo vacío.',
+        ]);
+        foreach (['open_signup', 'google_login'] as $switch) {
+            $clean[$switch] = $request->boolean($switch);
+        }
+        $clean['idle_minutes'] = $request->filled('idle_minutes') ? $request->integer('idle_minutes') : null;
+        $clean['contact_email'] = is_string($clean['contact_email']) ? mb_strtolower($clean['contact_email']) : null;
+
+        DB::transaction(function () use ($clean, $request): void {
+            $before = $this->now(lock: true);
+            // En un jardín las cuentas las abre la institución: los niños no tienen correo
+            if ($before['level'] === Level::Kinder->value) {
+                $clean['open_signup'] = false;
+            }
+            $changes = array_filter($clean, fn (mixed $value, string $field): bool => $value !== $before[$field], ARRAY_FILTER_USE_BOTH);
+            if ($changes === []) {
+                return;
+            }
+            if (isset($changes['name'])) {
+                // La base solo deja cambiar el nombre, y solo el de esta institución
+                DB::table('tenants')->update(['name' => $changes['name']]);
+            }
+            DB::table('tenant_settings')->update([...array_diff_key($changes, ['name' => 0]), 'updated_at' => now()]);
+            DB::table('audit_events')->insert([
+                'tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->context->userId(), 'action' => 'institution.details_changed',
+                'subject_type' => 'institution', 'subject_id' => $this->context->tenantId(), 'ip_address' => $request->ip(),
+                'changes_json' => json_encode(array_combine(array_keys($changes), array_map(fn (string $field): array => [$before[$field], $changes[$field]], array_keys($changes))), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            ]);
+        });
+
+        return $this->show();
+    }
+
+    /** @return array<string, string|int|bool|null> */
+    private function now(bool $lock = false): array
+    {
+        /** @var array<string, string|int|bool|null> */
+        return [
+            'name' => DB::table('tenants')->value('name'), 'slug' => DB::table('tenants')->value('slug'),
+            ...(array) DB::table('tenant_settings')->when($lock, fn ($q) => $q->lockForUpdate())->sole(['level', ...self::SETTINGS]),
+        ];
+    }
+}

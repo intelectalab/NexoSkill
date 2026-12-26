@@ -78,8 +78,8 @@ final readonly class SalesController
 
     public function price(Request $request, string $course): JsonResponse
     {
-        $request->validate(['price' => self::PRICE, 'parts' => self::PARTS, 'listed' => ['required', 'boolean'], 'free' => ['nullable', 'integer', 'between:0,3']], self::TEXTS);
-        $this->offers->save($course, $request->string('price')->value(), $request->integer('parts', 1) ?: 1, $request->boolean('listed'), $request->integer('free'));
+        $request->validate(['price' => self::PRICE, 'parts' => self::PARTS, 'listed' => ['required', 'boolean'], 'free' => ['nullable', 'integer', 'between:0,3'], 'featured' => ['boolean']], self::TEXTS);
+        $this->offers->save($course, $request->string('price')->value(), $request->integer('parts', 1) ?: 1, $request->boolean('listed'), $request->integer('free'), $request->boolean('featured'));
 
         return $this->offers();
     }

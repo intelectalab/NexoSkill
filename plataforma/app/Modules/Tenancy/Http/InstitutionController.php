@@ -19,20 +19,28 @@ final class InstitutionController
         $institution = DB::table('tenants')
             ->join('tenant_settings', 'tenant_settings.tenant_id', '=', 'tenants.id')
             ->sole(['tenants.name', 'tenant_settings.brand_color', 'tenant_settings.logo_file_id', 'tenant_settings.level', 'tenant_settings.style', 'tenant_settings.setup_at', 'tenant_settings.look_json',
-                'tenant_settings.template_json', 'tenant_settings.login_title', 'tenant_settings.login_text', 'tenant_settings.login_photo_id']);
+                'tenant_settings.template_json', 'tenant_settings.login_title', 'tenant_settings.login_text', 'tenant_settings.login_photo_id',
+                'tenant_settings.own_brand', 'tenant_settings.idle_minutes', 'tenant_settings.legal_name', 'tenant_settings.tax_id', 'tenant_settings.address']);
 
         return new JsonResponse(['data' => [
             'name' => $institution->name,
             'brand_color' => $institution->brand_color,
             'level' => $institution->level,
             'style' => $institution->style,
-            'look' => Look::of($institution->look_json),
+            'look' => Look::of($institution->own_brand ? $institution->look_json : null),
+            // Sin marca propia en su plan se ve con el aspecto inicial de su tipo; lo que eligió queda guardado
+            'own_brand' => $institution->own_brand,
             'template' => Template::of($institution->level, $institution->template_json),
             'needs_setup' => $institution->setup_at === null,
             'logo' => AppearanceController::logoUrl($institution->logo_file_id),
             'login_title' => $institution->login_title,
             'login_text' => $institution->login_text,
             'web' => $features->showsWeb(),
+            'signup' => $features->opensSignup(),
+            'google' => $features->entersWithGoogle(),
+            'idle_minutes' => $institution->idle_minutes,
+            // Los que la ley pide en el libro de reclamaciones
+            'legal' => ['name' => $institution->legal_name, 'tax_id' => $institution->tax_id, 'address' => $institution->address],
             'photo' => EntranceController::photoUrl($institution->login_photo_id),
         ]]);
     }

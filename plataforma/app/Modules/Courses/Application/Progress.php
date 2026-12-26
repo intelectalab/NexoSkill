@@ -26,4 +26,11 @@ final readonly class Progress implements CourseProgress
             }
         });
     }
+
+    public function attemptsFrom(string $studentId, string $courseId): ?string
+    {
+        $at = $this->context->elevate(fn (): mixed => DB::table('enrollments')->where('course_id', $courseId)->where('student_id', $studentId)->value('restarted_at'));
+
+        return is_string($at) ? $at : null;
+    }
 }

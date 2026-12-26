@@ -115,7 +115,7 @@ final readonly class Enrollments implements CourseSeats
         });
     }
 
-    public function brochure(?array $courseIds = null, bool $covers = false): array
+    public function brochure(?array $courseIds = null, bool $covers = false, bool $open = false): array
     {
         $courses = [];
         $rows = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->when($courseIds !== null, fn ($q) => $q->whereIn('c.id', $courseIds ?? []))->pluck('v.snapshot', 'c.id');
@@ -131,7 +131,7 @@ final readonly class Enrollments implements CourseSeats
         uasort($courses, fn (array $a, array $b): int => strcasecmp(Str::ascii($a['title']), Str::ascii($b['title'])));
 
         /** @var array<string, array{id: string, title: string, summary: string|null, cover: array<string, mixed>|null, sections: list<array{title: string, items: int}>}> */
-        return $covers ? $this->scenes->linked($courses) : $courses;
+        return $covers ? $this->scenes->linked($courses, $open) : $courses;
     }
 
     /** @return array<int, array<string, mixed>> */

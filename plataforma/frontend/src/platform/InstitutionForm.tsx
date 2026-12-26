@@ -33,6 +33,7 @@ export function InstitutionForm({
     name: institution?.name ?? '',
     slug: institution?.slug ?? '',
     listed: institution?.listed ?? true,
+    own_brand: institution?.own_brand ?? true,
     brand_color: institution?.brand_color ?? '#b0124a',
     level: institution?.level ?? 'SCHOOL',
     contact_email: institution?.contact_email ?? '',
@@ -131,6 +132,13 @@ export function InstitutionForm({
           error={error?.fields.listed}
         >
           {t.listed}
+        </Check>
+        <Check
+          checked={input.own_brand}
+          onChange={(e) => set({ own_brand: e.target.checked })}
+          error={error?.fields.own_brand}
+        >
+          {t.ownBrand}
         </Check>
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={busy}>

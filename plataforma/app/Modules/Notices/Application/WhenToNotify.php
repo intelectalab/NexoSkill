@@ -26,6 +26,9 @@ use App\Modules\Sales\Domain\Events\PlanEnded;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
 use App\Modules\Support\Domain\Events\QuestionAnswered;
 use App\Modules\Support\Domain\Events\QuestionAsked;
+use App\Modules\Training\Domain\Events\AreaBehind;
+use App\Modules\Training\Domain\Events\CourseAssigned;
+use App\Modules\Training\Domain\Events\TrainingDue;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -154,6 +157,48 @@ final readonly class WhenToNotify
     public function planEnded(PlanEnded $event): void
     {
         $this->notifier->send([$event->studentId], 'SALE', "Terminó tu plan «{$event->title}»", ($event->unpaid ? 'No llegó el pago de este mes. ' : '').'Tu avance se guarda: si tomas un plan otra vez, sigues donde estabas.', '/catalogo', "plan:{$event->subscriptionId}:ended");
+    }
+
+    public function assigned(CourseAssigned $event): void
+    {
+        foreach (self::byDay($event->dueBy) as $day => $people) {
+            $this->notifier->send($people, 'TRAINING', "Te toca el curso «{$event->courseTitle}»", ($event->required ? 'Es obligatorio. ' : 'Es recomendado. ').'Tienes hasta el '.self::date($day).'.', "/cursos/{$event->courseId}", "training:{$event->assignmentId}:assigned");
+        }
+    }
+
+    public function training(TrainingDue $event): void
+    {
+        foreach (self::byDay($event->dueBy) as $day => $people) {
+            $late = $event->why === 'BY_HAND';
+            $title = match (true) {
+                $event->renewal => "Vence tu curso «{$event->courseTitle}»",
+                $event->why === 'TODAY' => "Hoy vence el plazo de «{$event->courseTitle}»",
+                $late => "Te falta terminar «{$event->courseTitle}»",
+                default => "Pronto vence el plazo de «{$event->courseTitle}»",
+            };
+            $body = $event->renewal ? 'Vale hasta el '.self::date($day).'. En tu inicio puedes llevarlo otra vez.' : 'La fecha límite es el '.self::date($day).'.';
+            $this->notifier->send($people, 'TRAINING', $title, $body, $event->renewal ? '/' : "/cursos/{$event->courseId}", "training:{$event->assignmentId}:$day:{$event->why}".($late ? ':'.now()->toDateString() : ''));
+        }
+    }
+
+    public function areaBehind(AreaBehind $event): void
+    {
+        $people = $event->missing === 1 ? 'falta 1 persona' : "faltan {$event->missing} personas";
+        $this->notifier->send([$event->responsibleId], 'TRAINING', "En {$event->areaName} $people por terminar «{$event->courseTitle}»", 'Hoy es la fecha límite. Es obligatorio.', '/', "training:{$event->assignmentId}:{$event->areaId}:{$event->dueOn}:area");
+    }
+
+    /**
+     * @param  array<string, string>  $dueBy
+     * @return array<string, list<string>>
+     */
+    private static function byDay(array $dueBy): array
+    {
+        $days = [];
+        foreach ($dueBy as $person => $day) {
+            $days[$day][] = $person;
+        }
+
+        return $days;
     }
 
     private function name(string $id): string

@@ -49,6 +49,7 @@ final class SalesServiceProvider extends ServiceProvider
 
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::get('web', [WebController::class, 'show']);
+            Route::get('web/pictures/{picture}', [WebController::class, 'picture'])->whereUuid('picture');
             Route::post('web/leads', [WebController::class, 'store'])->middleware('throttle:leads');
 
             Route::middleware('person:STUDENT')->group(function (): void {
@@ -94,6 +95,8 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::put('coupons/{coupon}', [SalesController::class, 'coupon'])->whereUuid('coupon');
                 Route::get('web', [LeadController::class, 'web']);
                 Route::put('web', [LeadController::class, 'openWeb']);
+                Route::post('web/photo', [LeadController::class, 'webPhoto'])->middleware('throttle:uploads');
+                Route::delete('web/photo', [LeadController::class, 'removeWebPhoto']);
                 Route::get('leads', [LeadController::class, 'index']);
                 Route::post('leads', [LeadController::class, 'store']);
                 Route::prefix('leads/{lead}')->whereUuid('lead')->group(function (): void {

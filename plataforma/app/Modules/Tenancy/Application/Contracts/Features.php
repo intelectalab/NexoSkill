@@ -17,4 +17,13 @@ interface Features
     public function showsWeb(): bool;
 
     public function openWeb(bool $open): void;
+
+    /** Asigna cursos con fecha límite y sigue su cumplimiento por área. */
+    public function trains(): bool;
+
+    /** Cualquiera puede crear su cuenta de alumno. */
+    public function opensSignup(): bool;
+
+    /** Se puede entrar con la cuenta de Google: la institución lo encendió y el servidor tiene las llaves. */
+    public function entersWithGoogle(): bool;
 }

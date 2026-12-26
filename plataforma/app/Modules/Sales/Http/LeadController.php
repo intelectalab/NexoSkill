@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Http;
 
+use App\Modules\Files\Application\Contracts\ImageStore;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -13,6 +14,7 @@ use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /** Los prospectos de la institución, y la página por donde llegan. */
@@ -65,8 +67,9 @@ final readonly class LeadController
     public function web(): JsonResponse
     {
         $settings = DB::table('sales_settings')->first(['web_intro', 'web_whatsapp']);
+        $photo = DB::table('tenant_settings')->value('web_photo_id');
 
-        return new JsonResponse(['data' => ['open' => $this->features->showsWeb(), 'intro' => $settings?->web_intro, 'whatsapp' => $settings?->web_whatsapp]]);
+        return new JsonResponse(['data' => ['open' => $this->features->showsWeb(), 'photo' => is_string($photo) ? "/api/v1/web/photo?v=$photo" : null, 'intro' => $settings?->web_intro, 'whatsapp' => $settings?->web_whatsapp]]);
     }
 
     public function openWeb(Request $request): JsonResponse
@@ -83,6 +86,29 @@ final readonly class LeadController
         });
 
         return $this->web();
+    }
+
+    public function webPhoto(Request $request, ImageStore $images): JsonResponse
+    {
+        $request->validate(['photo' => ['required', 'file', 'max:10240']], ['photo.*' => 'Sube una imagen de hasta 10 MB.']);
+        $upload = $request->file('photo');
+        assert($upload instanceof UploadedFile);
+        DB::transaction(fn () => $this->savePhoto($images->storeEntrancePhoto($upload)));
+
+        return $this->web();
+    }
+
+    public function removeWebPhoto(): JsonResponse
+    {
+        DB::transaction(fn () => $this->savePhoto(null));
+
+        return $this->web();
+    }
+
+    private function savePhoto(?string $fileId): void
+    {
+        $this->context->elevate(fn () => DB::table('tenant_settings')->update(['web_photo_id' => $fileId, 'updated_at' => now()]));
+        $this->audit->note($fileId === null ? 'institution.web_photo_removed' : 'institution.web_photo_changed', 'institution', $this->context->tenantId(), []);
     }
 
     private function author(): string

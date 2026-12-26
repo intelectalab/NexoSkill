@@ -43,6 +43,8 @@ export const texts = {
     color: 'Color principal',
     email: 'Correo de contacto (opcional)',
     phone: 'Teléfono de contacto (opcional)',
+    ownBrand:
+      'Marca propia: elige sus colores, su letra y su diseño. Sin ella se ve con el diseño de su tipo.',
     listed: 'Mostrar en la portada. Si no, solo entra quien tenga su dirección.',
     submitCreate: 'Crear institución',
     submitEdit: 'Guardar cambios',
