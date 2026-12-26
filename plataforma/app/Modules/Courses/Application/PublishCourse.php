@@ -62,7 +62,7 @@ final readonly class PublishCourse
                         $problem === null || $problems[] = "«{$item['title']}»: $problem";
                         $shared[$item['id']] = $this->scorm->snapshot($item['scorm'] ?? []);
                     }
-                    foreach (array_filter([$item['file'], ...$item['files']]) as $file) {
+                    foreach (array_filter([$item['file'], ...$item['files'], ...($item['graded']['files'] ?? [])]) as $file) {
                         if ($file['status'] !== 'CLEAN') {
                             $problems[] = $file['status'] === 'INFECTED'
                                 ? "«{$item['title']}» tiene un archivo con virus: cámbialo."

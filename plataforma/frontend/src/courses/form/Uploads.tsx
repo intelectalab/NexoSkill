@@ -86,7 +86,11 @@ export function Drop({
 }
 
 /** Sube a la biblioteca del curso, uno por uno, y espera a que el antivirus los revise. */
-export function useUpload(kind: 'document' | 'audio', onUploaded: (file: FileInfo) => void) {
+export function useUpload(
+  kind: 'document' | 'audio',
+  onUploaded: (file: FileInfo) => void,
+  use?: 'task',
+) {
   const [state, setState] = useState<'uploading' | 'scanning' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const send = async (chosen: File[]) => {
@@ -94,7 +98,7 @@ export function useUpload(kind: 'document' | 'audio', onUploaded: (file: FileInf
     for (const file of chosen) {
       setState('uploading');
       try {
-        const stored = await files.upload(file, kind);
+        const stored = await files.upload(file, kind, use);
         setState('scanning');
         const status = stored.status === 'PENDING' ? await scanned(stored.id) : stored.status;
         if (status === 'INFECTED') setError(t.infected);
@@ -112,18 +116,23 @@ export function useUpload(kind: 'document' | 'audio', onUploaded: (file: FileInf
 export function Upload({
   kind,
   multiple = false,
+  use,
+  label,
   error,
   onUploaded,
 }: {
   kind: 'document' | 'audio';
+  /** Para qué es, si no es material del curso. */
+  use?: 'task';
+  label?: string;
   multiple?: boolean;
   error?: string | undefined;
   onUploaded: (file: FileInfo) => void;
 }) {
-  const upload = useUpload(kind, onUploaded);
+  const upload = useUpload(kind, onUploaded, use);
   return (
     <Drop
-      label={kind === 'audio' ? t.dropAudio : multiple ? t.dropAll : t.drop}
+      label={label ?? (kind === 'audio' ? t.dropAudio : multiple ? t.dropAll : t.drop)}
       hint={kind === 'audio' ? t.audioKinds : multiple ? t.dropAllHint : t.dropHint}
       accept={kinds[kind]}
       multiple={multiple}

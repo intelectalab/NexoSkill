@@ -53,6 +53,7 @@ final class AuditSentences
 
         'course.weights_changed' => ['grades', 'cambió cuánto vale cada nota en «{course}»'],
         'grade.changed' => ['grades', 'cambió la nota de {person} en «{name}»'],
+        'task.extended' => ['grades', 'le dio más plazo a {person} en «{name}»'],
         'certificate.revoked' => ['grades', 'anuló un certificado. Motivo: {reason}'],
         'certificate.template_saved' => ['grades', 'guardó la plantilla de certificado «{name}»'],
         'certificate.template_deleted' => ['grades', 'quitó la plantilla de certificado «{name}»'],

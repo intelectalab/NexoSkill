@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Agenda\Application;
 
+use App\Modules\Assessment\Application\Contracts\PersonalDates;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Courses\Application\Contracts\DatedItems;
@@ -26,7 +27,7 @@ final readonly class Calendar
     /** Con qué casilla se muestra u oculta cada cosa. */
     private const array GROUPS = ['OPENS' => 'DUE', 'CLOSES' => 'DUE', 'DUE' => 'DUE', 'CLASS' => 'CLASS', 'STARTS' => 'COURSE', 'ENDS' => 'COURSE', 'PAYMENT' => 'PAYMENT', 'EVENT' => 'EVENT', 'REMINDER' => 'EVENT'];
 
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private CourseStanding $standing, private LiveClasses $classes, private MockDates $mocks, private DatedItems $dated, private PaymentDates $payments) {}
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private CourseStanding $standing, private LiveClasses $classes, private MockDates $mocks, private DatedItems $dated, private PaymentDates $payments, private PersonalDates $dates) {}
 
     /** @return list<array<string, mixed>> por hora */
     public function between(CarbonImmutable $from, CarbonImmutable $to): array
@@ -37,6 +38,10 @@ final readonly class Calendar
         // Quien enseña ve también lo que todavía no publicó: si no, crearlo aquí parecería no hacer nada
         $drafts = $this->person->role() === 'STUDENT' ? [] : array_column($this->dated->drafts(), null, 'id');
         $courses += array_column($drafts, 'course', 'course_id');
+        if ($this->person->role() === 'STUDENT') {
+            $dues = $this->dates->dues(array_values($items), $this->person->id());
+            $items = array_map(fn (array $i): array => [...$i, 'due_at' => $dues[$i['id']]], $items);
+        }
         $items += $drafts;
         $ids = array_keys($courses);
         $done = $this->done($published);

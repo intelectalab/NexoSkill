@@ -6,13 +6,16 @@ namespace App\Modules\Assessment;
 
 use App\Modules\Assessment\Application\Contracts\CourseResults;
 use App\Modules\Assessment\Application\Contracts\GradedItems;
+use App\Modules\Assessment\Application\Contracts\PersonalDates;
 use App\Modules\Assessment\Application\Contracts\StudentGrades;
+use App\Modules\Assessment\Application\Extensions;
 use App\Modules\Assessment\Application\FinalGrades;
 use App\Modules\Assessment\Application\ItemSettings;
 use App\Modules\Assessment\Application\LearnerGrades;
 use App\Modules\Assessment\Http\GradingController;
 use App\Modules\Assessment\Http\LearnerController;
 use App\Modules\Assessment\Http\ScaleController;
+use App\Modules\Assessment\Http\TaskController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,6 +27,7 @@ final class AssessmentServiceProvider extends ServiceProvider
         $this->app->bind(GradedItems::class, ItemSettings::class);
         $this->app->bind(CourseResults::class, FinalGrades::class);
         $this->app->bind(StudentGrades::class, LearnerGrades::class);
+        $this->app->bind(PersonalDates::class, Extensions::class);
     }
 
     public function boot(): void
@@ -43,6 +47,12 @@ final class AssessmentServiceProvider extends ServiceProvider
             Route::middleware('person:TEACHER')->get('to-grade', [GradingController::class, 'queue']);
 
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
+                Route::get('task-comments', [GradingController::class, 'comments']);
+                Route::prefix('courses/{course}/tasks/{item}')->whereUuid(['course', 'item'])->group(function (): void {
+                    Route::get('/', [TaskController::class, 'show']);
+                    Route::put('extensions', [TaskController::class, 'extend'])->middleware('may:grades.change');
+                    Route::put('teams', [TaskController::class, 'group'])->middleware('may:grades.change');
+                });
                 Route::prefix('task-works/{work}')->whereUuid('work')->group(function (): void {
                     Route::get('/', [GradingController::class, 'work']);
                     Route::post('grade', [GradingController::class, 'gradeWork'])->middleware('may:grades.change');

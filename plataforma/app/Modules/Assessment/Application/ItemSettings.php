@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Assessment\Application;
 
 use App\Modules\Assessment\Application\Contracts\GradedItems;
+use App\Modules\Assessment\Domain\Rubric;
+use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use App\Modules\Questions\Application\Contracts\QuizResults;
 use App\Shared\Tenancy\TenantContext;
@@ -13,6 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use stdClass;
 
 /** La configuración de cuestionarios y tareas. El peso en la nota lo comparten; lo demás es de cada uno. */
@@ -20,7 +23,10 @@ final readonly class ItemSettings implements GradedItems
 {
     private const float DEFAULT_WEIGHT = 10;
 
-    public function __construct(private TenantContext $context, private QuestionCatalog $questions, private QuizResults $results) {}
+    /** Con qué se subieron las guías de una tarea. */
+    private const string GUIDE = 'task_guide';
+
+    public function __construct(private TenantContext $context, private QuestionCatalog $questions, private QuizResults $results, private FileCatalog $files) {}
 
     public function load(string $courseId, array $ids): array
     {
@@ -40,13 +46,16 @@ final readonly class ItemSettings implements GradedItems
                 'minutes' => $q->duration_minutes, 'attempts' => $q->max_attempts ?? 1, 'policy' => $q->grading_policy, 'shuffle' => $q->shuffle_questions, 'answers' => $q->show_answers,
             ];
         }
+        $guides = DB::table('task_files')->whereIn('task_id', $ids)->orderBy('position')->get(['task_id', 'file_id'])->groupBy('task_id');
+        $described = $this->files->describe(array_values($guides->flatten(1)->pluck('file_id')->unique()->all()));
         foreach (DB::table('tasks')->whereIn('id', $ids)->selectRaw('*, to_json(allowed_types) as types')->get() as $t) {
             $settings[$t->id] = [
                 'weight' => (float) $weights[$t->id],
                 'text' => json_decode($t->instructions_json ?? '{}', true)['text'] ?? '', 'due_at' => $t->due_at,
                 'late' => $t->accept_late ? ((float) $t->late_penalty_pct_per_day > 0 ? 'PENALTY' : 'YES') : 'NO', 'penalty' => (float) $t->late_penalty_pct_per_day,
                 'allow_text' => $t->allow_text, 'allow_file' => $t->allow_file, 'types' => json_decode($t->types, true), 'max_files' => $t->max_files, 'max_mb' => $t->max_file_mb,
-                'criteria' => json_decode($t->criteria_json, true),
+                'criteria' => json_decode($t->criteria_json, true), 'by_team' => $t->by_team,
+                'files' => $guides->get($t->id)?->map(fn (stdClass $f): ?array => $described[$f->file_id] ?? null)->filter()->values()->all() ?? [],
             ];
         }
 
@@ -159,8 +168,10 @@ final readonly class ItemSettings implements GradedItems
             'types.*' => ['in:PDF,IMAGE,WORD,EXCEL,ZIP'],
             'max_files' => ['required', 'integer', 'between:1,20'],
             'max_mb' => ['required', 'integer', 'between:1,25'],
-            'criteria' => ['array', 'max:10'],
-            'criteria.*' => ['string', 'max:200'],
+            'criteria' => ['array'],
+            'by_team' => ['boolean'],
+            'files' => ['array', 'max:10'],
+            'files.*.id' => ['required', 'uuid', 'distinct'],
         ], [
             'text.*' => 'Escribe qué tiene que hacer el alumno.',
             'due_at.*' => 'Elige una fecha y hora.',
@@ -168,7 +179,7 @@ final readonly class ItemSettings implements GradedItems
             'types.*' => 'Elige al menos un tipo de archivo.',
             'max_files.*' => 'De 1 a 20 archivos.',
             'max_mb.*' => 'De 1 a 25 MB.',
-            'criteria.*' => 'Hasta 10 criterios, de 200 letras cada uno.',
+            'files.*' => 'Hasta 10 guías.',
         ]);
         if (! $clean['allow_text'] && ! $clean['allow_file']) {
             throw ValidationException::withMessages(['graded.allow_file' => 'Elige al menos una forma de entregar.']);
@@ -176,15 +187,29 @@ final readonly class ItemSettings implements GradedItems
         if ($clean['late'] === 'PENALTY' && (float) $clean['penalty'] <= 0) {
             throw ValidationException::withMessages(['graded.penalty' => 'De 1 a 100 % por día.']);
         }
+        try {
+            $criteria = Rubric::clean($data['criteria'] ?? []);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['graded.criteria' => $e->getMessage()]);
+        }
+        /** @var list<string> $guides */
+        $guides = array_column($clean['files'] ?? [], 'id');
+        $known = $this->files->describe($guides, self::GUIDE);
+        if (array_filter($guides, fn (string $id): bool => ! isset($known[$id]) || $known[$id]['status'] === 'INFECTED') !== []) {
+            throw ValidationException::withMessages(['graded.files' => 'Una de las guías no sirve aquí. Quítala y súbela de nuevo.']);
+        }
 
+        $tenant = $this->context->tenantId();
         DB::table('tasks')->upsert([
-            'id' => $itemId, 'tenant_id' => $this->context->tenantId(), 'activity_id' => $itemId,
+            'id' => $itemId, 'tenant_id' => $tenant, 'activity_id' => $itemId,
             'instructions_json' => json_encode(['text' => trim($clean['text'] ?? '')], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             'due_at' => isset($clean['due_at']) ? Carbon::parse($clean['due_at']) : null, 'accept_late' => $clean['late'] !== 'NO', 'late_penalty_pct_per_day' => $clean['late'] === 'PENALTY' ? $clean['penalty'] : 0,
             'allow_text' => $clean['allow_text'], 'allow_file' => $clean['allow_file'], 'allowed_types' => '{'.implode(',', ($clean['types'] ?? []) ?: ['PDF', 'IMAGE']).'}',
             'max_files' => $clean['max_files'], 'max_file_mb' => $clean['max_mb'],
-            'criteria_json' => json_encode(array_values(array_filter(array_map(trim(...), $clean['criteria'] ?? []), fn (string $c): bool => $c !== '')), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-        ], ['tenant_id', 'id'], ['instructions_json', 'due_at', 'accept_late', 'late_penalty_pct_per_day', 'allow_text', 'allow_file', 'allowed_types', 'max_files', 'max_file_mb', 'criteria_json']);
+            'criteria_json' => json_encode($criteria, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'by_team' => (bool) ($clean['by_team'] ?? false),
+        ], ['tenant_id', 'id'], ['instructions_json', 'due_at', 'accept_late', 'late_penalty_pct_per_day', 'allow_text', 'allow_file', 'allowed_types', 'max_files', 'max_file_mb', 'criteria_json', 'by_team']);
+        DB::table('task_files')->where('task_id', $itemId)->delete();
+        DB::table('task_files')->insert(array_map(fn (string $id, int $i): array => ['tenant_id' => $tenant, 'task_id' => $itemId, 'file_id' => $id, 'position' => $i + 1], $guides, array_keys($guides)));
         $this->saveWeight($itemId, $clean);
     }
 

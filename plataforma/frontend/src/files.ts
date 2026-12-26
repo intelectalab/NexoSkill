@@ -15,12 +15,12 @@ export interface FileInfo {
 type Data<T> = { data: T };
 
 export const files = {
-  /** `question`: el audio de una pregunta, que no es material del curso. */
-  upload: (file: File, kind: 'document' | 'audio', question = false) => {
+  /** `use`: el audio de una pregunta o la guía de una tarea no son material del curso. */
+  upload: (file: File, kind: 'document' | 'audio', use?: 'question' | 'task') => {
     const body = new FormData();
     body.set('file', file);
     body.set('kind', kind);
-    if (question) body.set('for_question', '1');
+    if (use) body.set(`for_${use}`, '1');
     return request<Data<FileInfo>>('POST', '/files', { body }).then(({ data }) => data);
   },
   status: (id: string) =>

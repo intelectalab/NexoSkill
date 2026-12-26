@@ -236,7 +236,7 @@ export function AudioField({
     setUrl(null);
     setState('uploading');
     try {
-      const stored: FileInfo = await files.upload(audio, 'audio', true);
+      const stored: FileInfo = await files.upload(audio, 'audio', 'question');
       setState('scanning');
       if ((await scanned(stored.id)) === 'INFECTED') setProblem(t.infected);
       else onChange({ id: stored.id, name: stored.name });

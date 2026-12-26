@@ -15,6 +15,19 @@ export interface QuizSettings {
   answers: 'END' | 'CLOSE' | 'NEVER';
 }
 export type WorkType = 'PDF' | 'IMAGE' | 'WORD' | 'EXCEL' | 'ZIP';
+/** Una frase, o un criterio con niveles que suman puntos. */
+export type Criterion = string | { name: string; levels: Level[] };
+export interface Level {
+  label: string;
+  points: number | '';
+}
+/** Lo que se marcó al calificar, como estaba la rúbrica ese día. */
+export interface Mark {
+  name: string;
+  met: boolean;
+  levels: Level[];
+  chosen: number | null;
+}
 export interface TaskSettings {
   weight: number | '';
   text: string;
@@ -26,7 +39,11 @@ export interface TaskSettings {
   types: WorkType[];
   max_files: number | '';
   max_mb: number | '';
-  criteria: string[];
+  criteria: Criterion[];
+  /** Entrega uno y vale para todo su grupo. */
+  by_team: boolean;
+  /** Las guías que adjunta el docente. */
+  files: FileInfo[];
 }
 
 /* El cuestionario, para el alumno */
@@ -85,6 +102,9 @@ export interface Saved {
 export interface LearnerTask extends Omit<TaskSettings, 'weight'> {
   can_submit: boolean;
   is_late: boolean;
+  /** Su docente le dio más plazo que a los demás. */
+  extended: boolean;
+  team: Named | null;
   work: {
     status: WorkStatus;
     text: string;
@@ -92,10 +112,14 @@ export interface LearnerTask extends Omit<TaskSettings, 'weight'> {
     submitted_at: string | null;
     late_days: number;
     feedback: string | null;
-    met: number[];
+    marks: Mark[];
     grade: string | null;
     without_penalty: string | null;
   } | null;
+}
+export interface Named {
+  name: string;
+  members: string[];
 }
 export type WorkStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED' | 'GRADED';
 
@@ -140,6 +164,8 @@ export interface Pending {
   at: string;
   late_days: number;
   answers: number | null;
+  item_id: string;
+  team: string | null;
   course: { id: string; title: string };
   title: string;
   student: Person | null;
@@ -148,9 +174,13 @@ export interface ShownScale {
   letters: string[];
   max: number | null;
   pass: string;
+  bands?: { label: string; from: number }[];
+  decimals?: number;
 }
 export interface Work {
   id: string;
+  item_id: string;
+  team: Named | null;
   title: string;
   student: Person | null;
   status: WorkStatus;
@@ -160,8 +190,8 @@ export interface Work {
   late_days: number;
   penalty: number;
   instructions: string;
-  criteria: string[];
-  met: number[];
+  criteria: Criterion[];
+  marks: Mark[];
   feedback: string;
   grade: string;
   final: string | null;
@@ -301,6 +331,38 @@ export const task = {
     upload<FileInfo>(`/learn/courses/${course}/tasks/${item}/files`, file, file.name),
 };
 
+export interface Team {
+  name: string;
+  members: string[];
+}
+export interface Board {
+  due_at: string | null;
+  by_team: boolean;
+  late: TaskSettings['late'];
+  students: {
+    id: string;
+    name: string;
+    status: WorkStatus | null;
+    late_days: number;
+    /** Null: no entregó. */
+    work_id: string | null;
+    extension: { due_at: string; reason: string | null } | null;
+  }[];
+  teams: Team[];
+}
+const boardOf = (course: string, item: string) => `/courses/${course}/tasks/${item}`;
+export const taskBoard = {
+  get: (course: string, item: string, signal: AbortSignal) =>
+    get<Board>(boardOf(course, item), signal),
+  extend: (
+    course: string,
+    item: string,
+    body: { student_ids: string[]; due_at: string | null; reason: string },
+  ) => send<Board>('PUT', `${boardOf(course, item)}/extensions`, body),
+  group: (course: string, item: string, teams: Team[]) =>
+    send<Board>('PUT', `${boardOf(course, item)}/teams`, { teams }),
+};
+
 export const mine = {
   list: (signal: AbortSignal) => get<MyCourse[]>('/learn/grades', signal),
   course: (id: string, signal: AbortSignal) => get<MyGrades>(`/learn/courses/${id}/grades`, signal),
@@ -309,8 +371,11 @@ export const mine = {
 export const grading = {
   queue: (signal?: AbortSignal) => get<Pending[]>('/to-grade', signal),
   work: (id: string, signal: AbortSignal) => get<Work>(`/task-works/${id}`, signal),
-  gradeWork: (id: string, body: { grade: string; feedback: string; met: number[] }) =>
-    send<Work>('POST', `/task-works/${id}/grade`, body),
+  comments: (signal: AbortSignal) => get<string[]>('/task-comments', signal),
+  gradeWork: (
+    id: string,
+    body: { grade: string; feedback: string; met: number[]; levels: Record<number, number> },
+  ) => send<Work>('POST', `/task-works/${id}/grade`, body),
   returnWork: (id: string, feedback: string) =>
     send<Work>('POST', `/task-works/${id}/return`, { feedback }),
   answers: (id: string, signal: AbortSignal) => get<AnswerReview>(`/answer-reviews/${id}`, signal),

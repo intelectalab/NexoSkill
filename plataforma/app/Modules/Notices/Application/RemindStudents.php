@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Notices\Application;
 
+use App\Modules\Assessment\Application\Contracts\PersonalDates;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Notices\Domain\AutomaticMail;
@@ -33,15 +34,15 @@ final class RemindStudents implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 1200;
 
-    public function handle(TenantContext $context, CourseStanding $standing, StudentDirectory $people, Notifier $notifier, AutomaticMails $mails): void
+    public function handle(TenantContext $context, CourseStanding $standing, StudentDirectory $people, Notifier $notifier, AutomaticMails $mails, PersonalDates $dates): void
     {
         /** @var list<object{id: string}> $tenants */
         $tenants = DB::select('select id from app.active_tenants() as t(id)');
         foreach ($tenants as $tenant) {
             try {
-                $context->runForTenant($tenant->id, fn () => $context->elevate(function () use ($standing, $people, $notifier, $mails): void {
+                $context->runForTenant($tenant->id, fn () => $context->elevate(function () use ($standing, $people, $notifier, $mails, $dates): void {
                     $now = now()->setTimezone((string) (DB::table('tenant_settings')->value('timezone') ?? 'America/Lima'));
-                    $this->due($now, $standing, $notifier);
+                    $this->due($now, $standing, $notifier, $dates);
                     $mails->isEnabled(AutomaticMail::Missed) && $this->missed($now, $standing, $people, $notifier);
                 }));
             } catch (Throwable $e) {
@@ -52,14 +53,19 @@ final class RemindStudents implements ShouldBeUnique, ShouldQueue
     }
 
     /** Un solo aviso por persona, aunque mañana le venzan varias. */
-    private function due(Carbon $now, CourseStanding $standing, Notifier $notifier): void
+    private function due(Carbon $now, CourseStanding $standing, Notifier $notifier, PersonalDates $dates): void
     {
         [$from, $to] = [$now->copy()->addDay()->startOfDay(), $now->copy()->addDays(2)->startOfDay()];
+        $tomorrow = fn (?string $at): bool => $at !== null && Carbon::parse($at)->betweenIncluded($from, $to->copy()->subSecond());
         /** @var array<string, list<array{course_id: string, id: string, title: string}>> $items */
         $items = [];
-        foreach ($standing->items(array_keys($standing->published())) as $item) {
-            $at = $item['due_at'] ?? $item['closes_at'];
-            if ($at !== null && $item['type'] !== 'LIVE' && Carbon::parse($at)->betweenIncluded($from, $to->copy()->subSecond())) {
+        $all = array_values(array_filter($standing->items(array_keys($standing->published())), fn (array $i): bool => $i['type'] !== 'LIVE'));
+        // Quien tiene más plazo recibe el aviso el día antes del suyo, no del de todos
+        $own = $dates->extended(array_column(array_filter($all, fn (array $i): bool => $i['due_at'] !== null), 'id'));
+        $general = [];
+        foreach ($all as $item) {
+            $general[$item['id']] = $item['due_at'] ?? $item['closes_at'];
+            if ($tomorrow($general[$item['id']]) || array_filter($own[$item['id']] ?? [], $tomorrow) !== []) {
                 $items[$item['course_id']][] = ['course_id' => $item['course_id'], 'id' => $item['id'], 'title' => $item['title']];
             }
         }
@@ -67,7 +73,7 @@ final class RemindStudents implements ShouldBeUnique, ShouldQueue
         foreach ($items as $course => $list) {
             foreach ($standing->of($course) as $student) {
                 foreach ($list as $item) {
-                    in_array($item['id'], $student['done'], true) || $waiting[$student['student_id']][] = $item;
+                    in_array($item['id'], $student['done'], true) || ! $tomorrow($dates->later($general[$item['id']], $own[$item['id']][$student['student_id']] ?? null)) || $waiting[$student['student_id']][] = $item;
                 }
             }
         }

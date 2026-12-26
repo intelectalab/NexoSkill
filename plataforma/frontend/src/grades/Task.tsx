@@ -1,10 +1,11 @@
-import { Download, X } from 'lucide-react';
+import { Download, Eye, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { when } from '../dates';
 import { type FileInfo, scanned } from '../files';
 import { asApiError } from '../http';
 import { size } from '../courses/texts';
+import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
@@ -14,7 +15,7 @@ import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type LearnerTask, task, type WorkType } from './api';
-import { Met } from './ReviewNote';
+import { CriteriaShown, Marks } from './Rubric';
 import { texts } from './texts';
 
 const t = texts.task;
@@ -35,6 +36,17 @@ export function FileLine({ file, onRemove }: { file: FileInfo; onRemove?: () => 
         <span className="text-muted">{size(file.size)}</span>
       </span>
       <span className="flex shrink-0 items-center">
+        {file.view && (
+          <a
+            href={file.view}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t.view(file.name)}
+            className="hover:bg-surface grid size-11 place-items-center rounded-full"
+          >
+            <Eye aria-hidden="true" className="size-5" />
+          </a>
+        )}
         {file.url ? (
           <a
             href={file.url}
@@ -76,6 +88,7 @@ export function Task({
     (signal) => (sample ? Promise.resolve(sample) : task.get(courseId, itemId, signal)),
     `${courseId}/${itemId}`,
   );
+  const say = useSay();
   if (shown === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
 
@@ -87,19 +100,39 @@ export function Task({
           <p className="text-lg font-semibold">
             {shown.due_at ? t.due(when(shown.due_at)) : t.noDue}
           </p>
+          {shown.extended && <p className="text-ok font-semibold">{say(t.extended)}</p>}
           {shown.late === 'PENALTY' && shown.due_at && (
             <p className="text-muted">{t.penalty(Number(shown.penalty))}</p>
           )}
         </div>
         <RichText text={shown.text} />
+        {shown.files.length > 0 && (
+          <div className="grid gap-2">
+            <h2 className="font-semibold">{t.guides}</h2>
+            <ul className="grid gap-2">
+              {shown.files.map((f) => (
+                <FileLine key={f.id} file={f} />
+              ))}
+            </ul>
+          </div>
+        )}
         {shown.criteria.length > 0 && work?.status !== 'GRADED' && (
           <div>
             <h2 className="font-semibold">{t.criteria}</h2>
-            <ul className="list-disc pl-6">
-              {shown.criteria.map((c) => (
-                <li key={c}>{c}</li>
-              ))}
-            </ul>
+            <CriteriaShown criteria={shown.criteria} />
+          </div>
+        )}
+        {shown.by_team && (
+          <div className="bg-soft grid gap-1 rounded-xl p-4">
+            {shown.team ? (
+              <>
+                <p className="font-semibold">{t.team(shown.team.name)}</p>
+                <p>{shown.team.members.join(', ')}</p>
+                <p className="text-muted">{t.teamNote}</p>
+              </>
+            ) : (
+              <p>{t.noTeam}</p>
+            )}
           </div>
         )}
       </section>
@@ -130,13 +163,7 @@ export function Task({
               <TeacherNote text={work.feedback} />
             </div>
           )}
-          {work.status === 'GRADED' && shown.criteria.length > 0 && (
-            <ul className="grid gap-1">
-              {shown.criteria.map((c, i) => (
-                <Met key={c} text={c} met={work.met.includes(i)} />
-              ))}
-            </ul>
-          )}
+          {work.status === 'GRADED' && work.marks.length > 0 && <Marks marks={work.marks} />}
         </section>
       )}
 
@@ -292,7 +319,7 @@ function Hand({
       {message && <Notice>{message}</Notice>}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={hand.busy || draft.busy || state !== 'idle'}>
-          {handed ? t.handAgain : t.hand}
+          {handed ? t.handAgain : shown.team ? t.teamHand : t.hand}
         </Button>
         {!handed && (
           <Button

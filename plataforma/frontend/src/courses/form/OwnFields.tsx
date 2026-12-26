@@ -193,7 +193,9 @@ export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, 
       return (
         <TaskFields
           value={v.task}
-          onChange={(task) => set({ task })}
+          onChange={(change) =>
+            onChange((now) => ({ task: typeof change === 'function' ? change(now.task) : change }))
+          }
           errors={errors}
           kinder={kinder}
         />

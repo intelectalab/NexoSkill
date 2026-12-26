@@ -76,7 +76,11 @@ final class World
         }
 
         $inCourse = ['course_id' => $this->id['curso']];
-        $this->add('tasks', null, ['activity_id' => $this->id['tarea']]);
+        $this->add('tasks', null, ['id' => $this->id['tarea'], 'activity_id' => $this->id['tarea']]);
+        $this->add('task_files', null, ['task_id' => $this->id['tarea'], 'file_id' => $this->id['archivo']]);
+        $this->add('task_teams', 'equipo', ['task_id' => $this->id['tarea'], 'name' => 'Grupo 1']);
+        $this->add('task_team_members', null, ['task_id' => $this->id['tarea'], 'team_id' => $this->id['equipo'], 'student_id' => $this->id['ana']]);
+        $this->add('task_extensions', null, ['task_id' => $this->id['tarea'], 'student_id' => $this->id['ana'], 'due_at' => now()->addDay(), 'created_by' => $this->id['docente']]);
         $this->add('task_submissions', 'entrega', [...$inCourse, 'enrollment_id' => $this->id['matricula'], 'student_id' => $this->id['ana'], 'activity_id' => $this->id['tarea']]);
         $this->add('task_submission_files', null, ['task_submission_id' => $this->id['entrega'], 'file_id' => $this->id['archivo'], 'user_id' => $this->id['ana']]);
         $this->add('forum_topics', 'tema_foro', [...$inCourse, 'activity_id' => $this->id['foro'], 'author_id' => $this->id['ana'], 'body' => 'Hola']);

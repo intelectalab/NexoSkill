@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Family\Application;
 
 use App\Modules\Agenda\Application\Contracts\StudentAttendance;
+use App\Modules\Assessment\Application\Contracts\PersonalDates;
 use App\Modules\Assessment\Application\Contracts\StudentGrades;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
@@ -21,7 +22,7 @@ final readonly class ChildOverview
     /** Lo que se entrega, aunque no tenga fecha. Lo demás aparece como pendiente solo si cierra. */
     private const array WORK = ['TASK', 'QUIZ'];
 
-    public function __construct(private TenantContext $context, private CourseDirectory $courses, private CourseStanding $standing, private StudentGrades $grades, private StudentAttendance $attendance, private ChildDays $kinder) {}
+    public function __construct(private TenantContext $context, private CourseDirectory $courses, private CourseStanding $standing, private StudentGrades $grades, private StudentAttendance $attendance, private ChildDays $kinder, private PersonalDates $dates) {}
 
     /**
      * @param  array{id: string, first_name: string, last_name: string, relationship: string}  $child
@@ -38,7 +39,7 @@ final readonly class ChildOverview
                 $standing[$id] = $this->standing->of($id, $child['id'])[0] ?? null;
             }
 
-            return [...$child, 'kinder' => $this->kinder->of($child['id'], $titles), 'attendance' => $attendance['total'], 'pending' => $this->pending($titles, $standing),
+            return [...$child, 'kinder' => $this->kinder->of($child['id'], $titles), 'attendance' => $attendance['total'], 'pending' => $this->pending($child['id'], $titles, $standing),
                 'courses' => array_map(fn (array $c): array => [
                     'id' => $c['id'], 'title' => $c['title'], 'graded' => $c['graded'], 'total' => $c['total'], 'final' => $c['final'],
                     'finished' => $standing[$c['id']]['finished'] ?? 0, 'required' => $standing[$c['id']]['required'] ?? 0, 'percent' => $standing[$c['id']]['percent'] ?? 0,
@@ -79,13 +80,15 @@ final readonly class ChildOverview
      * @param  array<string, array{done: list<string>}|null>  $standing
      * @return list<array{id: string, title: string, type: string, course_id: string, course: string, at: string|null, state: string}>
      */
-    private function pending(array $titles, array $standing): array
+    private function pending(string $studentId, array $titles, array $standing): array
     {
         $now = Carbon::now();
         $past = fn (?string $at): bool => $at !== null && $now->gte(Carbon::parse($at));
         $list = [];
-        foreach ($this->standing->items(array_keys($titles)) as $item) {
-            $at = $item['due_at'] ?? $item['closes_at'];
+        $items = $this->standing->items(array_keys($titles));
+        $dues = $this->dates->dues($items, $studentId);
+        foreach ($items as $item) {
+            $at = $dues[$item['id']] ?? $item['closes_at'];
             if (! $item['required'] || in_array($item['id'], $standing[$item['course_id']]['done'] ?? [], true) || ($at === null && ! in_array($item['type'], self::WORK, true)) || ($item['opens_at'] !== null && ! $past($item['opens_at']))) {
                 continue;
             }

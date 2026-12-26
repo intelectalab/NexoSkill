@@ -18,6 +18,11 @@ final class GradedItemSnapshot
             $questions = $settings['questions'];
             $settings['questions'] = array_map(fn (array $q): array => ['id' => $q['id'], 'points' => $q['points']], $questions);
         }
+        if (isset($settings['files'])) {
+            /** @var list<array{id: string, name: string, size: int, mime: string}> $files */
+            $files = $settings['files'];
+            $settings['files'] = array_map(fn (array $f): array => ['id' => $f['id'], 'name' => $f['name'], 'size' => $f['size'], 'mime' => $f['mime']], $files);
+        }
 
         return $settings;
     }

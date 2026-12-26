@@ -263,7 +263,14 @@ function Shown({
       );
     }
     case 'TASK': {
-      const sample: LearnerTask = { ...v.task, can_submit: true, is_late: false, work: null };
+      const sample: LearnerTask = {
+        ...v.task,
+        can_submit: true,
+        is_late: false,
+        extended: false,
+        team: null,
+        work: null,
+      };
       return (
         <Still>
           <Task {...at} sample={sample} />

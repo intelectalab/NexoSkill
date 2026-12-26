@@ -137,7 +137,16 @@ function Graded({
                   return (
                     <tr key={item.id}>
                       <th scope="row" className={`${cell} font-normal`}>
-                        <span className="block font-bold break-words">{item.title}</span>
+                        {item.type === 'TASK' && known ? (
+                          <Link
+                            to={`/cursos/${course.id}/${item.id}`}
+                            className="text-brand-ink block font-bold break-words"
+                          >
+                            {item.title}
+                          </Link>
+                        ) : (
+                          <span className="block font-bold break-words">{item.title}</span>
+                        )}
                         <span className="text-muted text-[15px]">
                           {texts.kinds[item.type as keyof typeof texts.kinds]}
                         </span>

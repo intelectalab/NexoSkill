@@ -6,6 +6,7 @@ namespace App\Modules\Assessment\Application;
 
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Assessment\Domain\GradingScale;
+use App\Modules\Assessment\Domain\Rubric;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -17,26 +18,35 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use stdClass;
 
-/** Por calificar: tareas y respuestas abiertas de los cursos que dicta. */
+/**
+ * Por calificar: tareas y respuestas abiertas de los cursos que dicta.
+ *
+ * @phpstan-import-type Criterion from Rubric
+ */
 final readonly class GradeTasks
 {
-    public function __construct(private CourseDirectory $courses, private StudentDirectory $students, private QuizResults $quizzes, private CurrentPerson $person, private Gradebook $book, private LearnerTasks $works) {}
+    public function __construct(private CourseDirectory $courses, private StudentDirectory $students, private QuizResults $quizzes, private CurrentPerson $person, private Gradebook $book, private LearnerTasks $works, private PublishedTask $published) {}
+
+    private const int COMMENTS = 20;
 
     /** @return list<array<string, mixed>> del más antiguo al más nuevo */
     public function queue(): array
     {
         $courses = $this->courses->taught();
-        $tasks = DB::table('task_submissions')->whereIn('course_id', array_keys($courses))->where('status', 'SUBMITTED')->orderBy('submitted_at')->limit(300)
-            ->get(['id', 'course_id', 'activity_id as item_id', 'student_id', 'submitted_at as at', 'late_days'])
+        $tasks = DB::table('task_submissions as s')->leftJoin('task_team_members as m', fn ($j) => $j->on('m.task_id', '=', 's.activity_id')->on('m.student_id', '=', 's.student_id'))
+            ->leftJoin('task_teams as t', 't.id', '=', 'm.team_id')->whereIn('s.course_id', array_keys($courses))->where('s.status', 'SUBMITTED')->orderBy('s.submitted_at')->orderBy('s.student_id')->limit(300)
+            ->get(['s.id', 's.course_id', 's.activity_id as item_id', 's.student_id', 's.submitted_at as at', 's.late_days', 't.id as team_id', 't.name as team'])
+            // Lo que entregó un grupo es un solo trabajo
+            ->unique(fn (stdClass $t): string => implode('/', [$t->item_id, $t->at, $t->team_id ?? $t->student_id]))
             ->map(fn (stdClass $t): array => ['kind' => 'TASK', 'answers' => null, ...(array) $t])->all();
-        $answers = array_map(fn (array $a): array => ['kind' => 'ANSWERS', 'late_days' => 0, ...$a], $this->quizzes->toReview(array_map(strval(...), array_keys($courses))));
+        $answers = array_map(fn (array $a): array => ['kind' => 'ANSWERS', 'late_days' => 0, 'team' => null, ...$a], $this->quizzes->toReview(array_map(strval(...), array_keys($courses))));
 
         $all = [...$tasks, ...$answers];
         usort($all, fn (array $a, array $b): int => strcmp((string) $a['at'], (string) $b['at']));
         $people = $this->students->describe(array_values(array_unique(array_column($all, 'student_id'))));
         $items = $this->courses->items(array_values(array_unique(array_column($all, 'item_id'))));
 
-        return array_map(fn (array $w): array => ['id' => $w['id'], 'kind' => $w['kind'], 'at' => $w['at'], 'late_days' => $w['late_days'], 'answers' => $w['answers'],
+        return array_map(fn (array $w): array => ['id' => $w['id'], 'kind' => $w['kind'], 'at' => $w['at'], 'late_days' => $w['late_days'], 'answers' => $w['answers'], 'item_id' => $w['item_id'], 'team' => $w['team'],
             'course' => ['id' => $w['course_id'], 'title' => $courses[$w['course_id']]], 'title' => $items[$w['item_id']]['title'] ?? 'Actividad', 'student' => $people[$w['student_id']] ?? null], $all);
     }
 
@@ -44,21 +54,35 @@ final readonly class GradeTasks
     public function show(string $id): array
     {
         [$row, $scale] = $this->authorized($id);
-        $task = DB::table('tasks')->where('activity_id', $row->activity_id)->sole(['instructions_json', 'criteria_json', 'due_at', 'late_penalty_pct_per_day']);
+        $task = $this->rules($row);
+        $together = $this->together($row);
 
         return [
             'id' => $row->id, 'course_id' => $row->course_id, 'item_id' => $row->activity_id, 'title' => $this->courses->items([$row->activity_id])[$row->activity_id]['title'] ?? '',
             'student' => $this->students->describe([$row->student_id])[$row->student_id] ?? null, 'status' => $row->status, 'text' => $row->comment ?? '',
-            'files' => $this->works->filesOf($row->id, $this->person->id()), 'submitted_at' => $row->submitted_at, 'late_days' => $row->late_days, 'penalty' => (float) $task->late_penalty_pct_per_day,
-            'instructions' => json_decode($task->instructions_json ?? '{}', true)['text'] ?? '', 'criteria' => json_decode($task->criteria_json, true), 'met' => json_decode($row->criteria_met_json ?? '[]', true),
+            'files' => $this->works->filesOf($row->id, $this->person->id()), 'submitted_at' => $row->submitted_at, 'late_days' => $row->late_days, 'penalty' => $task['penalty'],
+            'instructions' => $task['text'], 'criteria' => $task['criteria'], 'marks' => Rubric::read($row->criteria_met_json, $task['criteria']),
+            'team' => $together === [] ? null : ['name' => DB::table('task_team_members as m')->join('task_teams as t', 't.id', '=', 'm.team_id')->where('m.task_id', $row->activity_id)->where('m.student_id', $row->student_id)->value('t.name'),
+                'members' => array_values(array_map(fn (array $p): string => trim("{$p['first_name']} {$p['last_name']}"), $this->students->describe(array_column($together, 'student_id'))))],
             'feedback' => $row->feedback ?? '', 'grade' => $row->grade_percent === null ? '' : $scale->input((float) $row->grade_percent),
             'final' => $row->final_percent === null ? null : $scale->show((float) $row->final_percent),
-            'scale' => ['letters' => array_column($scale->bands, 'label'), 'max' => $scale->max, 'pass' => $scale->show($scale->passPercent)],
+            'scale' => ['letters' => array_column($scale->bands, 'label'), 'bands' => $scale->bands, 'decimals' => $scale->decimals, 'max' => $scale->max, 'pass' => $scale->show($scale->passPercent)],
         ];
     }
 
-    /** @param list<int> $met los criterios que cumple: son una guía, no suman solos */
-    public function grade(string $id, string $grade, ?string $feedback, array $met): void
+    /** @return list<string> lo último que escribió quien hace la petición, para no volver a escribirlo */
+    public function comments(): array
+    {
+        /** @var list<string> */
+        return DB::table('task_submissions')->where('graded_by', $this->person->id())->whereNotNull('feedback')->orderByDesc('graded_at')->limit(300)->pluck('feedback')
+            ->map(fn (string $f): string => trim($f))->filter()->unique()->take(self::COMMENTS)->values()->all();
+    }
+
+    /**
+     * @param  list<int>  $met  los criterios sueltos que cumple
+     * @param  array<array-key, int>  $levels  el nivel elegido en cada criterio que los tiene. La pantalla propone la suma; la nota la pone el docente
+     */
+    public function grade(string $id, string $grade, ?string $feedback, array $met, array $levels = []): void
     {
         [$row, $scale] = $this->authorized($id);
         try {
@@ -66,11 +90,12 @@ final readonly class GradeTasks
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['grade' => $e->getMessage()]);
         }
-        $perDay = (float) DB::table('tasks')->where('activity_id', $row->activity_id)->value('late_penalty_pct_per_day');
+        $task = $this->rules($row);
+        $marks = json_encode(['marks' => Rubric::marks($task['criteria'], $met, $levels)], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
         $this->resolve($row, 'GRADED', fn (stdClass $now): array => [
-            'status' => 'GRADED', 'grade_percent' => $percent, 'final_percent' => GradingScale::late($percent, $now->late_days, $perDay), 'grade_label' => $scale->isLetters() ? trim($grade) : null,
-            'feedback' => $feedback, 'criteria_met_json' => json_encode($met, JSON_THROW_ON_ERROR), 'graded_by' => $this->person->id(), 'graded_at' => now(),
+            'status' => 'GRADED', 'grade_percent' => $percent, 'final_percent' => GradingScale::late($percent, $now->late_days, $task['penalty']), 'grade_label' => $scale->isLetters() ? trim($grade) : null,
+            'feedback' => $feedback, 'criteria_met_json' => $marks, 'graded_by' => $this->person->id(), 'graded_at' => now(),
         ]);
     }
 
@@ -92,9 +117,32 @@ final readonly class GradeTasks
                 throw new HttpResponseException(new JsonResponse(['code' => 'NOT_PENDING', 'message' => $now->status === 'GRADED'
                     ? 'Esta entrega ya tiene nota. Para cambiarla, ve a «Calificaciones» en el curso.' : 'El alumno todavía la está corrigiendo.'], 409));
             }
-            DB::table('task_submissions')->where('id', $row->id)->update($change($now));
-            event(new GradeChanged($row->course_id, $row->student_id, $row->activity_id, $how));
+            foreach ([$row, ...$this->together($row, lock: true)] as $one) {
+                DB::table('task_submissions')->where('id', $one->id)->update($change($one));
+                event(new GradeChanged($row->course_id, $one->student_id, $row->activity_id, $how));
+            }
         });
+    }
+
+    /** @return list<stdClass> las entregas de su grupo que son este mismo trabajo y siguen sin calificar */
+    private function together(stdClass $row, bool $lock = false): array
+    {
+        return array_values(DB::table('task_submissions as s')->join('task_team_members as m', fn ($j) => $j->on('m.task_id', '=', 's.activity_id')->on('m.student_id', '=', 's.student_id'))
+            ->where('s.activity_id', $row->activity_id)->where('s.id', '<>', $row->id)->where('s.submitted_at', $row->submitted_at)->when($lock || $row->status === 'SUBMITTED', fn ($q) => $q->where('s.status', 'SUBMITTED'))
+            ->whereIn('m.team_id', fn ($q) => $q->from('task_team_members')->where('task_id', $row->activity_id)->where('student_id', $row->student_id)->select('team_id'))
+            ->orderBy('s.student_id')->when($lock, fn ($q) => $q->lock('for update of s'))->get(['s.id', 's.student_id', 's.late_days'])->all());
+    }
+
+    /** @return array{text: string, criteria: list<Criterion>, penalty: float} lo que se publicó; si ya no está en el curso, lo del borrador */
+    private function rules(stdClass $row): array
+    {
+        $published = $this->published->rules($row->course_id, $row->activity_id);
+        if ($published !== null) {
+            return ['text' => $published['text'], 'criteria' => $published['criteria'], 'penalty' => (float) ($published['late'] === 'PENALTY' ? $published['penalty'] : 0)];
+        }
+        $task = DB::table('tasks')->where('activity_id', $row->activity_id)->sole(['instructions_json', 'criteria_json', 'late_penalty_pct_per_day']);
+
+        return ['text' => json_decode($task->instructions_json ?? '{}', true)['text'] ?? '', 'criteria' => json_decode($task->criteria_json, true), 'penalty' => (float) $task->late_penalty_pct_per_day];
     }
 
     /** @return array{stdClass, GradingScale} */

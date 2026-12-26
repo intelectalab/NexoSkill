@@ -6,6 +6,7 @@ import { Listen } from '../questions/audio';
 import { CriteriaList } from '../questions/kinds/criteria';
 import { Stem } from '../questions/Stem';
 import { navigate } from '../router';
+import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
@@ -13,15 +14,17 @@ import { Formula } from '../ui/Formula';
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { PenScore, TeacherNote } from '../ui/Pen';
+import { plain } from '../ui/plain';
 import { RichText } from '../ui/RichText';
 import { Select } from '../ui/Select';
 import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type AnswerReview, grading, type Work } from './api';
+import { type AnswerReview, grading, type Pending, type Work } from './api';
 import { GradeInput } from './GradeInput';
 import { nameOf, pathOf } from './pending';
-import { Met } from './ReviewNote';
+import { Marks } from './Rubric';
+import { proposed, total } from './scoring';
 import { FileLine } from './Task';
 import { texts } from './texts';
 
@@ -29,9 +32,18 @@ const q = texts.queue;
 const t = texts.work;
 const card = 'border-line bg-surface grid gap-5 rounded-2xl border p-5 sm:p-8';
 
+/** Lo que sigue: primero lo de la misma tarea, después de la que está abierta. */
+const following = (list: Pending[], id: string, item?: string) => {
+  const at = list.findIndex((p) => p.id === id);
+  const others = [...list.slice(at + 1), ...list.slice(0, Math.max(at, 0))].filter(
+    (p) => p.id !== id,
+  );
+  return others.find((p) => p.item_id === item) ?? others[0];
+};
+
 /** Sigue con lo próximo que espera; si no queda nada, vuelve a la lista. */
-const goOn = async (done: string) => {
-  const next = (await grading.queue().catch(() => [])).find((p) => p.id !== done);
+const goOn = async (done: string, item?: string) => {
+  const next = following(await grading.queue().catch(() => []), done, item);
   navigate(next ? pathOf(next) : '/por-calificar');
 };
 
@@ -73,7 +85,7 @@ export function ToGrade() {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block text-lg leading-snug font-bold break-words">
-                        {nameOf(p.student)}
+                        {p.team ?? nameOf(p.student)}
                       </span>
                       <span className="block break-words">{p.title}</span>
                       <span className="text-muted block text-[15px]">
@@ -109,6 +121,9 @@ function Back() {
 
 export function TaskWork({ id }: { id: string }) {
   const [work, error, setWork] = useLoad((signal) => grading.work(id, signal), id);
+  const [queue] = useLoad((signal) => grading.queue(signal), id);
+  const next = work && following(queue ?? [], id, work.item_id);
+  const left = (queue ?? []).filter((p) => p.item_id === work?.item_id && p.id !== id).length;
   return (
     <section className="grid gap-6">
       <Back />
@@ -120,6 +135,22 @@ export function TaskWork({ id }: { id: string }) {
               <h1 className="text-4xl font-bold break-words">{nameOf(work.student)}</h1>
               <p className="text-lg">{work.title}</p>
               <p className="text-muted">{t.handed(when(work.submitted_at))}</p>
+              {work.team && (
+                <p className="font-semibold">
+                  {t.team(work.team.name, work.team.members.join(', '))}
+                </p>
+              )}
+              {work.status === 'SUBMITTED' && next && (
+                <p className="mt-1 flex flex-wrap items-center gap-x-4">
+                  {left > 0 && <span>{t.left(left)}</span>}
+                  <Link
+                    to={pathOf(next)}
+                    className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
+                  >
+                    {t.skip}
+                  </Link>
+                </p>
+              )}
             </header>,
             <details key="i" className="border-line border-y py-3">
               <summary className="min-h-11 cursor-pointer font-semibold">{t.instructions}</summary>
@@ -144,9 +175,20 @@ export function TaskWork({ id }: { id: string }) {
                   .map((f) => (
                     <img
                       key={f.id}
-                      src={f.url ?? undefined}
+                      src={f.view ?? f.url ?? undefined}
                       alt={f.name}
                       className="border-line w-full rounded-xl border"
+                    />
+                  ))}
+                {/* En un celular el navegador no muestra un PDF dentro de la página: ahí queda el botón «Ver» */}
+                {work.files
+                  .filter((f) => f.mime === 'application/pdf' && f.view)
+                  .map((f) => (
+                    <iframe
+                      key={f.id}
+                      src={`${String(f.view)}#navpanes=0`}
+                      title={f.name}
+                      className="border-line hidden h-[80dvh] w-full rounded-xl border lg:block"
                     />
                   ))}
               </section>
@@ -163,11 +205,7 @@ export function TaskWork({ id }: { id: string }) {
                     {work.feedback && <TeacherNote text={work.feedback} />}
                     {work.status === 'GRADED' && (
                       <>
-                        <ul className="grid gap-1">
-                          {work.criteria.map((c, i) => (
-                            <Met key={c} text={c} met={work.met.includes(i)} />
-                          ))}
-                        </ul>
+                        <Marks marks={work.marks} />
                         <p className="text-muted">{t.changeIn}</p>
                       </>
                     )}
@@ -181,31 +219,78 @@ export function TaskWork({ id }: { id: string }) {
 }
 
 function GradeForm({ work, onReturned }: { work: Work; onReturned: (next: Work) => void }) {
+  const say = useSay();
   const [grade, setGrade] = useState(work.grade);
   const [feedback, setFeedback] = useState(work.feedback);
-  const [met, setMet] = useState<number[]>(work.met);
+  const [marks, setMarks] = useState(work.marks);
+  const [mine] = useLoad((signal) => grading.comments(signal), 'comments');
+  const sum = total(marks);
+  const gives = proposed(marks, work.scale);
   const save = useSubmit(async () => {
-    await grading.gradeWork(work.id, { grade, feedback, met });
-    await goOn(work.id);
+    await grading.gradeWork(work.id, {
+      grade,
+      feedback,
+      met: marks.flatMap((m, i) => (m.met ? [i] : [])),
+      levels: Object.fromEntries(
+        marks.flatMap((m, i) => (m.chosen === null ? [] : [[i, m.chosen]])),
+      ),
+    });
+    await goOn(work.id, work.item_id);
   });
+  const choose = (at: number, level: number) => {
+    const next = marks.map((m, i) =>
+      i === at ? { ...m, chosen: m.chosen === level ? null : level } : m,
+    );
+    setMarks(next);
+    setGrade(proposed(next, work.scale) ?? grade);
+  };
   const giveBack = useSubmit(async () => onReturned(await grading.returnWork(work.id, feedback)));
   const message = save.message ?? giveBack.message;
   return (
     <form className={card} onSubmit={save.onSubmit} noValidate>
-      {work.criteria.length > 0 && (
+      {work.team && <p className="bg-soft rounded-xl p-4">{t.teamNote}</p>}
+      {marks.map((m, i) =>
+        m.levels.length === 0 ? null : (
+          <fieldset key={i} className="grid gap-2">
+            <legend className="mb-2 font-semibold">{m.name}</legend>
+            <div className="flex flex-wrap gap-2">
+              {m.levels.map((level, n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={m.chosen === n}
+                  onClick={() => choose(i, n)}
+                  className={`min-h-11 rounded-xl border-2 px-3 py-1.5 text-left ${m.chosen === n ? 'border-brand bg-brand-tint font-semibold' : 'border-line hover:bg-soft'}`}
+                >
+                  {level.label}{' '}
+                  <span className="text-muted">{texts.task.points(Number(level.points))}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        ),
+      )}
+      {sum && (
+        <p role="status" className="font-semibold">
+          {t.sum(sum.points, sum.max)} {gives === null ? t.sumMissing : t.sumGives(gives)}
+        </p>
+      )}
+      {marks.some((m) => m.levels.length === 0) && (
         <fieldset>
           <legend className="mb-2 font-semibold">{t.met}</legend>
-          {work.criteria.map((c, i) => (
-            <Check
-              key={c}
-              checked={met.includes(i)}
-              onChange={(e) =>
-                setMet(e.target.checked ? [...met, i] : met.filter((other) => other !== i))
-              }
-            >
-              {c}
-            </Check>
-          ))}
+          {marks.map((m, i) =>
+            m.levels.length > 0 ? null : (
+              <Check
+                key={i}
+                checked={m.met}
+                onChange={(e) =>
+                  setMarks(marks.map((x, n) => (n === i ? { ...x, met: e.target.checked } : x)))
+                }
+              >
+                {m.name}
+              </Check>
+            ),
+          )}
         </fieldset>
       )}
       <GradeInput
@@ -219,7 +304,7 @@ function GradeForm({ work, onReturned }: { work: Work; onReturned: (next: Work) 
         <p className="text-warn font-semibold">{t.penalty(work.late_days, work.penalty)}</p>
       )}
       <TextEditor
-        label={t.feedback}
+        label={say(t.feedback)}
         hint={t.giveBackHint}
         rows={5}
         maxLength={4000}
@@ -227,6 +312,28 @@ function GradeForm({ work, onReturned }: { work: Work; onReturned: (next: Work) 
         onChange={(text) => setFeedback(text)}
         error={save.fields.feedback ?? giveBack.fields.feedback}
       />
+      {mine !== null && mine.length > 0 && (
+        <details>
+          <summary className="min-h-11 cursor-pointer content-center font-semibold">
+            {t.comments}
+          </summary>
+          <ul className="grid gap-2 pt-2">
+            {mine.map((text) => (
+              <li key={text}>
+                <button
+                  type="button"
+                  className="border-line hover:bg-soft min-h-11 w-full rounded-xl border px-3 py-2 text-left break-words"
+                  onClick={() =>
+                    setFeedback((now) => (now.trim() === '' ? text : `${now.trimEnd()}\n${text}`))
+                  }
+                >
+                  {plain(text)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {message && <Notice>{message}</Notice>}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={save.busy || giveBack.busy}>
@@ -256,6 +363,7 @@ export function OpenAnswers({ id }: { id: string }) {
 }
 
 function AnswersForm({ review }: { review: AnswerReview }) {
+  const say = useSay();
   const [rows, setRows] = useState(() =>
     review.answers.map((a) => ({
       id: a.id,
@@ -345,7 +453,7 @@ function AnswersForm({ review }: { review: AnswerReview }) {
                 error={save.fields[`answers.${String(i)}.points`] ?? save.fields[`points.${a.id}`]}
               />
               <TextEditor
-                label={t.feedback}
+                label={say(t.feedback)}
                 rows={3}
                 maxLength={2000}
                 value={row.comment}

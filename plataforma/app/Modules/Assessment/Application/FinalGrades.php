@@ -40,6 +40,8 @@ final readonly class FinalGrades implements CourseResults
 
     public function ungraded(array $courseIds): array
     {
-        return ['answers' => count($this->quizzes->toReview($courseIds)), 'tasks' => DB::table('task_submissions')->whereIn('course_id', $courseIds)->where('status', 'SUBMITTED')->count()];
+        return ['answers' => count($this->quizzes->toReview($courseIds)), 'tasks' => (int) DB::table('task_submissions as s')->leftJoin('task_team_members as m', fn ($j) => $j->on('m.task_id', '=', 's.activity_id')->on('m.student_id', '=', 's.student_id'))
+            // Lo que entregó un grupo se califica una sola vez
+            ->whereIn('s.course_id', $courseIds)->where('s.status', 'SUBMITTED')->selectRaw('count(distinct (s.activity_id, s.submitted_at, coalesce(m.team_id, s.student_id))) as total')->value('total')];
     }
 }

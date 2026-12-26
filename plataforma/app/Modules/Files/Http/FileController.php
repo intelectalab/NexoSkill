@@ -23,13 +23,18 @@ final readonly class FileController
     /** Sube un material de curso o el audio de una pregunta. Solo el personal. */
     public function store(Request $request, StoreUpload $store): JsonResponse
     {
-        $request->validate(['kind' => ['required', Rule::enum(FileKind::class)->only([FileKind::Document, FileKind::Audio])], 'for_question' => ['boolean']]);
+        $request->validate(['kind' => ['required', Rule::enum(FileKind::class)->only([FileKind::Document, FileKind::Audio])], 'for_question' => ['boolean'], 'for_task' => ['boolean']]);
         $kind = FileKind::from($request->string('kind')->value());
         $request->validate(['file' => ['required', 'file', 'max:'.($kind->maxMegabytes() * 1024)]],
             ['file.*' => "Sube un archivo de hasta {$kind->maxMegabytes()} MB."]);
         $file = $request->file('file');
         assert($file instanceof UploadedFile);
-        $purpose = $kind === FileKind::Audio && $request->boolean('for_question') ? StoreAudio::QUESTION : 'course_resource';
+        $purpose = match (true) {
+            $kind === FileKind::Audio && $request->boolean('for_question') => StoreAudio::QUESTION,
+            // Las guías de una tarea no son material: el alumno las recibe cuando se le abre
+            $kind === FileKind::Document && $request->boolean('for_task') => 'task_guide',
+            default => 'course_resource',
+        };
 
         return new JsonResponse(['data' => DB::transaction(fn (): array => $store($file, $kind, $purpose))], 201);
     }
@@ -66,7 +71,7 @@ final readonly class FileController
             'Content-Type' => $row->mime_type,
             'X-Content-Type-Options' => 'nosniff',
             // El visor de PDF del navegador no funciona dentro de «sandbox»
-            'Content-Security-Policy' => $pdf ? "default-src 'none'; style-src 'unsafe-inline'; object-src 'self'" : "default-src 'none'; sandbox",
+            'Content-Security-Policy' => $pdf ? "default-src 'none'; style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self'" : "default-src 'none'; sandbox",
             'Cache-Control' => 'private, max-age=600',
         ], $inline ? 'inline' : 'attachment');
     }

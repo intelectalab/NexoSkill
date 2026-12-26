@@ -194,7 +194,9 @@ export function CourseContent({
   const form = (section: Section, item: DraftItem) => () => onForm(section.id, item.type, item);
   /** Lo que se puede mirar tal como lo ve el alumno. */
   const pathOf = (item: DraftItem) =>
-    (((isShared(item.type) && item.type !== 'VIDEO') || item.type === 'SCORM') &&
+    (((isShared(item.type) && item.type !== 'VIDEO') ||
+      item.type === 'SCORM' ||
+      item.type === 'TASK') &&
       course.version !== null) ||
     isMaterial(item.type)
       ? `/cursos/${course.id}/${item.id}`

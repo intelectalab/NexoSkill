@@ -28,13 +28,20 @@ final readonly class GradingController
 
     public function gradeWork(Request $request, string $work): JsonResponse
     {
-        $request->validate(['grade' => ['required', 'string', 'max:10'], 'feedback' => ['nullable', 'string', 'max:4000'], 'met' => ['array'], 'met.*' => ['integer', 'between:0,9']],
+        $request->validate(['grade' => ['required', 'string', 'max:10'], 'feedback' => ['nullable', 'string', 'max:4000'], 'met' => ['array'], 'met.*' => ['integer', 'between:0,9'], 'levels' => ['array', 'max:10'], 'levels.*' => ['integer', 'between:0,5']],
             ['grade.*' => 'Pon la nota.', 'feedback.*' => 'El comentario admite hasta 4000 letras.']);
         /** @var list<int> $met */
         $met = array_values((array) $request->input('met'));
-        $this->tasks->grade($work, $request->string('grade')->value(), trim($request->string('feedback')->value()) ?: null, $met);
+        /** @var array<array-key, int> $levels */
+        $levels = (array) $request->input('levels');
+        $this->tasks->grade($work, $request->string('grade')->value(), trim($request->string('feedback')->value()) ?: null, $met, $levels);
 
         return new JsonResponse(['data' => $this->tasks->show($work)]);
+    }
+
+    public function comments(): JsonResponse
+    {
+        return new JsonResponse(['data' => $this->tasks->comments()]);
     }
 
     public function returnWork(Request $request, string $work): JsonResponse
