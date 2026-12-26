@@ -20,7 +20,6 @@ import { type Filter, money, nameOf, type SaleOrder, sales } from './api';
 import { Companies } from './Companies';
 import { Plans } from './Plans';
 import { Prices } from './Prices';
-import { WebSettings } from './WebSettings';
 import { Bundles, Coupons } from './Products';
 import { Register } from './Register';
 import { byHand, methods, texts as t } from './texts';
@@ -32,7 +31,6 @@ const parts = {
   cupones: Coupons,
   empresas: Companies,
   prospectos: () => <Leads api={institutionLeads} whose="institution" title={null} />,
-  pagina: WebSettings,
 };
 
 /** Cada parte es una entrada del menú: el título es el de esa entrada. */

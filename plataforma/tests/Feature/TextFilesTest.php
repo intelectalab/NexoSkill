@@ -72,20 +72,22 @@ it('una imagen de la biblioteca se copia: borrarla de ahí no la quita del texto
     $this->school->call('POST', "/text-files/copy/$picture")->assertForbidden();
 });
 
-it('la página pública muestra solo lo que está en su presentación, y solo si está encendida', function (): void {
+it('la página pública muestra solo las imágenes que lleva, y solo si está encendida', function (): void {
     // Cambiar el nivel pone la plantilla de ese nivel: después se enciende todo
     School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['level' => 'HIGHER']);
     School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['template_json' => '{"off":[]}']);
     ($this->as)('admin');
     $shown = ($this->put)(UploadedFile::fake()->image('a.png', 40, 20), 'image')->json('data.id');
     $hidden = ($this->put)(UploadedFile::fake()->image('b.png', 40, 20), 'image')->json('data.id');
-    $save = fn (bool $open) => $this->school->call('PUT', '/sales/web', ['open' => $open, 'intro' => "Hola\n\n![Aula](imagen:$shown mediana centro)", 'whatsapp' => null]);
-    $save(true)->assertSuccessful();
+    $sections = $this->school->call('GET', '/institution/web')->json('data.draft.sections');
+    $sections[0]['text'] = "Hola\n\n![Aula](imagen:$shown mediana centro)";
+    $this->school->call('PUT', '/institution/web', ['sections' => $sections])->assertSuccessful();
+    $this->school->call('POST', '/institution/web/publish')->assertSuccessful();
     $this->school->call('DELETE', '/session');
     $this->school->call('GET', "/web/files/$shown")->assertOk();
     $this->school->call('GET', "/web/files/$hidden")->assertNotFound();
     ($this->as)('admin');
-    $save(false)->assertSuccessful();
+    $this->school->call('PUT', '/institution/web/open', ['open' => false])->assertSuccessful();
     $this->school->call('GET', "/web/files/$shown")->assertNotFound();
 });
 

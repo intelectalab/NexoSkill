@@ -1,0 +1,385 @@
+import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
+import { useRef, useState } from 'react';
+
+import { when } from '../dates';
+import { asApiError } from '../http';
+import type { Institution } from '../institution/api';
+import { moved } from '../questions/kinds/rows';
+import { hrefOf } from '../router';
+import { Button } from '../ui/Button';
+import { Confirm } from '../ui/Confirm';
+import { Dialog } from '../ui/Dialog';
+import { Loaded } from '../ui/Loaded';
+import { Notice } from '../ui/Notice';
+import { useAutosave } from '../ui/useAutosave';
+import { useLoad } from '../ui/useLoad';
+import { useSubmit } from '../ui/useSubmit';
+import { type Kind, type Page, type Section, type Setup, type State, web } from './api';
+import { PublicPage } from './PublicPage';
+import { SectionForm } from './SectionForm';
+import { KINDS, nameOf, newSection } from './sections';
+import { texts } from './texts';
+import { Versions } from './Versions';
+import { WholePage } from './WholePage';
+
+const t = texts.edit;
+const card = 'border-box-line bg-box grid content-start gap-3 rounded-2xl border p-4';
+
+/** Donde la administración arma la página que ve cualquiera antes de ingresar. */
+export function WebEditor({
+  institution,
+  onTurn,
+}: {
+  institution: Institution;
+  onTurn: (open: boolean) => void;
+}) {
+  const [setup, error, setSetup] = useLoad(web.setup, 'web');
+  // Al volver a una versión se empieza de nuevo con ella
+  const [round, setRound] = useState(0);
+  return (
+    <Loaded value={setup} error={error}>
+      {(loaded) => (
+        <Editor
+          key={round}
+          setup={loaded}
+          institution={institution}
+          onTurn={onTurn}
+          onBack={(next) => {
+            setSetup(next);
+            setRound((n) => n + 1);
+          }}
+        />
+      )}
+    </Loaded>
+  );
+}
+
+function Editor({
+  setup,
+  institution,
+  onTurn,
+  onBack,
+}: {
+  setup: Setup;
+  institution: Institution;
+  onTurn: (open: boolean) => void;
+  onBack: (setup: Setup) => void;
+}) {
+  const own = setup.own_brand;
+  const [page, setPage] = useState(setup.draft);
+  const [state, setState] = useState<State>(setup);
+  const [chosen, setChosen] = useState(setup.draft.sections[0]?.id ?? '');
+  const [phone, setPhone] = useState(false);
+  const [open, setOpen] = useState<'versions' | 'add' | 'remove' | null>(null);
+  const [refused, setRefused] = useState<Record<string, string>>({});
+  const [done, setDone] = useState(false);
+  const form = useRef<HTMLElement>(null);
+  const failed = useRef(false);
+
+  const autosave = useAutosave<Page>(async (change) => {
+    failed.current = true;
+    setState(await web.save(change));
+    failed.current = false;
+  });
+  const change = (next: Partial<Page>) => {
+    setPage((now) => ({ ...now, ...next }));
+    setRefused({});
+    setDone(false);
+    autosave.change(next);
+  };
+  const setSections = (sections: Section[]) => change({ sections });
+  const publish = useSubmit(async () => {
+    await autosave.flush();
+    // Publicar ahora dejaría afuera lo que no se pudo guardar
+    if (failed.current) return;
+    try {
+      const next = await web.publish();
+      setState(next);
+      setDone(true);
+      onTurn(true);
+    } catch (e) {
+      const { fields } = asApiError(e);
+      const at = Object.keys(fields)
+        .map((name) => /^sections\.(\d+)\./.exec(name)?.[1])
+        .find((n) => n !== undefined);
+      const wrong = at === undefined ? undefined : page.sections[Number(at)];
+      if (!wrong) throw e;
+      setRefused(fields);
+      setChosen(wrong.id);
+    }
+  });
+  const turn = useSubmit(async () => {
+    const next = await web.turn(!state.open);
+    setState(next);
+    setDone(false);
+    onTurn(next.open);
+  });
+
+  const at = page.sections.findIndex((s) => s.id === chosen);
+  const section = page.sections[at];
+  const fields = { ...autosave.fields, ...refused };
+  const problems = Object.keys(autosave.fields).length > 0;
+  const missing = KINDS.filter(
+    (kind) =>
+      (kind === 'TEXT' || page.sections.every((s) => s.kind !== kind)) &&
+      (kind !== 'COURSES' || setup.sells),
+  );
+  const edit = (id: string) => {
+    setChosen(id);
+    // En un celular el formulario queda más abajo
+    form.current?.scrollIntoView({ block: 'nearest' });
+  };
+  const add = (kind: Kind) => {
+    const taken = page.sections.map((s) => s.id);
+    let id = kind.toLowerCase();
+    for (let n = 2; taken.includes(id); n++) id = `${kind.toLowerCase()}-${String(n)}`;
+    setSections([...page.sections, newSection(kind, id)]);
+    setChosen(id);
+    setOpen(null);
+  };
+  const icon =
+    'hover:bg-soft grid h-6 w-8 shrink-0 place-items-center rounded-md disabled:opacity-30';
+
+  return (
+    <section className="grid gap-5">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="grid min-w-0 gap-1">
+          <h1 className="text-4xl font-bold break-words">{t.title}</h1>
+          <p className="text-muted">{t.about}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label={t.device}
+            className="border-line rounded-button flex overflow-hidden border"
+          >
+            {[false, true].map((small) => (
+              <button
+                key={String(small)}
+                type="button"
+                aria-pressed={phone === small}
+                onClick={() => setPhone(small)}
+                className="aria-pressed:bg-side aria-pressed:text-side-ink not-aria-pressed:hover:bg-soft min-h-12 px-3 font-semibold"
+              >
+                {small ? t.phone : t.desktop}
+              </button>
+            ))}
+          </div>
+          <Button look="plain" className="px-4" onClick={() => setOpen('versions')}>
+            {t.versions}
+          </Button>
+          <Button onClick={publish.run} disabled={publish.busy || problems}>
+            {t.publish}
+          </Button>
+        </div>
+      </header>
+
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <p role="status" className={done ? 'text-ok font-semibold' : ''}>
+          {done
+            ? t.published
+            : [
+                state.published_at === null
+                  ? t.never
+                  : state.open
+                    ? t.on(when(state.published_at))
+                    : t.off,
+                state.published_at !== null && state.changed && t.pending,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+        </p>
+        {state.open && (
+          <a
+            href={hrefOf('/')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-brand-ink flex min-h-11 items-center font-semibold"
+          >
+            {t.see}
+          </a>
+        )}
+        {state.published_at !== null && (
+          <button
+            type="button"
+            disabled={turn.busy}
+            onClick={turn.run}
+            className="text-brand-ink min-h-11 font-semibold underline"
+          >
+            {state.open ? t.turnOff : t.turnOn}
+          </button>
+        )}
+      </div>
+      {(publish.message ?? turn.message ?? autosave.message) && (
+        <Notice>{publish.message ?? turn.message ?? autosave.message}</Notice>
+      )}
+      {fields.sections && <Notice>{fields.sections}</Notice>}
+      {!own && <p className="bg-soft rounded-xl p-4">{t.locked}</p>}
+
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[20.5rem_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+          <section className={card}>
+            <h2 className="text-lg font-bold">{t.sections}</h2>
+            <ul className="grid gap-2">
+              {page.sections.map((s, i) => {
+                const name = nameOf(s);
+                return (
+                  <li
+                    key={s.id}
+                    className={`flex min-h-13 items-center gap-1 rounded-xl border py-1 pr-2 pl-3 ${s.id === chosen ? 'border-brand-ink bg-soft' : 'border-line bg-surface'}`}
+                  >
+                    <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        disabled={!own}
+                        checked={s.on}
+                        onChange={(e) =>
+                          setSections(
+                            page.sections.map((one) =>
+                              one.id === s.id ? { ...one, on: e.target.checked } : one,
+                            ),
+                          )
+                        }
+                        className="accent-brand size-5 shrink-0"
+                      />
+                      <span className="min-w-0 leading-tight break-words">{name}</span>
+                    </label>
+                    {own && (
+                      <span className="grid shrink-0">
+                        <button
+                          type="button"
+                          className={icon}
+                          aria-label={t.up(name)}
+                          disabled={i === 0}
+                          onClick={() => setSections(moved(page.sections, i, i - 1))}
+                        >
+                          <ArrowUp aria-hidden="true" className="size-4" />
+                        </button>
+                        <button
+                          type="button"
+                          className={icon}
+                          aria-label={t.down(name)}
+                          disabled={i === page.sections.length - 1}
+                          onClick={() => setSections(moved(page.sections, i, i + 1))}
+                        >
+                          <ArrowDown aria-hidden="true" className="size-4" />
+                        </button>
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`${t.edit}: ${name}`}
+                      aria-pressed={s.id === chosen}
+                      onClick={() => edit(s.id)}
+                      className="border-line hover:bg-soft rounded-button min-h-10 shrink-0 border px-2.5 font-semibold"
+                    >
+                      {t.edit}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {own && page.sections.length < 20 && (
+              <Button look="plain" className="text-left" onClick={() => setOpen('add')}>
+                <Plus aria-hidden="true" className="-mt-0.5 -ml-1 inline size-5" /> {t.add}
+              </Button>
+            )}
+          </section>
+
+          {section && (
+            <section ref={form} aria-labelledby="editando" className={card}>
+              <h2 id="editando" className="text-lg font-bold break-words">
+                {nameOf(section)}
+              </h2>
+              <SectionForm
+                key={section.id}
+                section={section}
+                images={own}
+                sells={setup.sells}
+                error={(field) => fields[`sections.${String(at)}.${field}`]}
+                onChange={(next) =>
+                  setSections(
+                    page.sections.map((s) => (s.id === section.id ? { ...s, ...next } : s)),
+                  )
+                }
+              />
+              {own && page.sections.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setOpen('remove')}
+                  className="text-bad min-h-11 justify-self-start font-semibold underline"
+                >
+                  {t.remove}
+                </button>
+              )}
+            </section>
+          )}
+
+          <section className={card}>
+            <h2 className="text-lg font-bold">{t.whole}</h2>
+            <WholePage page={page} own={own} fields={fields} onChange={change} />
+          </section>
+          <p role="status" className={problems ? 'text-bad font-semibold' : 'text-muted min-h-6'}>
+            {problems
+              ? t.wrong
+              : { idle: '', saving: t.saving, saved: t.saved, failed: '' }[autosave.state]}
+          </p>
+        </div>
+
+        <section aria-label={t.preview} className="min-w-0">
+          {/* Solo se mira: sus botones no llevan a ninguna parte */}
+          <div
+            inert
+            className={`border-line overflow-hidden rounded-2xl border ${phone ? 'max-w-[24.375rem]' : ''}`}
+          >
+            <PublicPage
+              preview
+              owner={institution}
+              page={page}
+              stock={setup}
+              onAsk={() => undefined}
+              onEnter={() => undefined}
+              onLegal={() => undefined}
+            />
+          </div>
+        </section>
+      </div>
+
+      {open === 'versions' && (
+        <Versions open={state.open} own={own} onBack={onBack} onClose={() => setOpen(null)} />
+      )}
+      {open === 'add' && (
+        <Dialog title={t.add} onClose={() => setOpen(null)}>
+          <ul className="grid gap-2">
+            {missing.map((kind) => (
+              <li key={kind}>
+                <button
+                  type="button"
+                  onClick={() => add(kind)}
+                  className="border-line hover:bg-soft grid min-h-14 w-full rounded-xl border px-4 py-2 text-left"
+                >
+                  <b>{texts.kinds[kind][0]}</b>
+                  <span className="text-muted">{texts.kinds[kind][1]}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Dialog>
+      )}
+      {open === 'remove' && section && (
+        <Confirm
+          title={t.removeTitle(nameOf(section))}
+          detail={t.removeDetail}
+          action={t.removeYes}
+          onClose={() => setOpen(null)}
+          onConfirm={() => {
+            const rest = page.sections.filter((s) => s.id !== section.id);
+            setSections(rest);
+            setChosen(rest[0]?.id ?? '');
+            return Promise.resolve();
+          }}
+        />
+      )}
+    </section>
+  );
+}

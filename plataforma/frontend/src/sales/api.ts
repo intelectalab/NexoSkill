@@ -130,21 +130,6 @@ export type WebCourse = Omit<CatalogCourse, 'enrolled' | 'order' | 'trial'> & {
   featured: boolean;
 };
 export type WebBundle = Omit<CatalogBundle, 'enrolled' | 'order'>;
-/** Lo que ve quien abre la página de cursos sin cuenta. */
-export interface Web {
-  photo: string | null;
-  intro: string | null;
-  whatsapp: string | null;
-  courses: WebCourse[];
-  bundles: WebBundle[];
-  plans: PlanOffer[];
-}
-export interface WebSetup {
-  open: boolean;
-  photo: string | null;
-  intro: string | null;
-  whatsapp: string | null;
-}
 export interface Quote {
   price: string;
   discount: string;
@@ -402,7 +387,6 @@ export const plans = {
 };
 
 export const shop = {
-  web: (signal: AbortSignal) => request<Data<Web>>('GET', '/web', { signal }).then(data),
   catalog: (signal: AbortSignal) => request<Catalog>('GET', '/catalog', { signal }),
   quote: (id: string, bundle: boolean, coupon: string) =>
     request<Data<Quote>>('POST', '/catalog/quote', { body: { id, bundle, coupon } }).then(data),
@@ -476,9 +460,6 @@ export const sales = {
     courseId: string,
     body: { price: string; parts: number; listed: boolean; free: number; featured: boolean },
   ) => request<Offers>('PUT', `/sales/offers/${courseId}`, { body }),
-  web: (signal: AbortSignal) => request<Data<WebSetup>>('GET', '/sales/web', { signal }).then(data),
-  openWeb: (body: { open: boolean; intro: string; whatsapp: string }) =>
-    request<Data<WebSetup>>('PUT', '/sales/web', { body }).then(data),
   overdue: (overdue: Overdue) => request<Offers>('PUT', '/sales/overdue', { body: { overdue } }),
   bundle: (id: string | null, body: BundleInput) =>
     request<Offers>(id ? 'PUT' : 'POST', `/sales/bundles${id ? `/${id}` : ''}`, { body }),

@@ -279,7 +279,7 @@ it('la base no deja dos planes vivos ni deber dos veces el mismo mes', function 
 
 it('la página pública muestra los planes y anota a quien le interesa uno', function (): void {
     $plan = ($this->plan)([$this->a, $this->b]);
-    $this->school->call('PUT', '/sales/web', ['open' => true, 'intro' => '', 'whatsapp' => ''])->assertOk();
+    $this->school->call('POST', '/institution/web/publish')->assertSuccessful();
     $this->school->call('DELETE', '/session');
     $page = $this->school->call('GET', '/web')->assertOk()->assertJsonPath('data.plans.0.title', 'Plan dos')->json('data.plans.0');
     expect(array_keys($page))->toBe(['id', 'title', 'summary', 'price', 'included', 'courses']);

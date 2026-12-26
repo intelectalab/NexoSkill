@@ -1,0 +1,161 @@
+import { Cover } from '../courses/Cover';
+import { eachPart, money, type WebBundle, type WebCourse } from '../sales/api';
+import { PlanDetail } from '../sales/PlanDetail';
+import { texts as sale } from '../sales/texts';
+import { useSay } from '../template';
+import { Button } from '../ui/Button';
+import { plain } from '../ui/plain';
+import type { Stock } from './api';
+import { texts } from './texts';
+
+const t = texts.page;
+const box = 'border-line bg-surface grid content-start gap-3 rounded-2xl border p-5';
+const grid = 'grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3';
+export type Wanted = { id: string; title: string; bundle: boolean };
+
+/** Los cursos, los planes y los paquetes que se venden, tal como están en el catálogo. */
+export function Courses({
+  stock: { courses, bundles, plans },
+  all,
+  onAsk,
+}: {
+  stock: Stock;
+  all: boolean;
+  onAsk: (wanted: Wanted) => void;
+}) {
+  const say = useSay();
+  const featured = courses.filter((c) => c.featured);
+  // Sin ninguno destacado se ven todos: la sección no puede quedar vacía por eso
+  const whole = all || featured.length === 0;
+  if (courses.length + bundles.length + plans.length === 0) return <p>{say(t.noCourses)}</p>;
+  if (!whole) return <CourseCards title={null} courses={featured} onAsk={onAsk} />;
+  return (
+    <div className="grid gap-6">
+      <CourseCards title={null} courses={featured} onAsk={onAsk} />
+      {plans.length > 0 && (
+        <section className="grid gap-3">
+          <h3 className="text-xl font-bold">{sale.catalog.plans}</h3>
+          <ul className={grid}>
+            {plans.map((plan) => (
+              <li key={plan.id} className={box}>
+                <PlanDetail plan={plan} />
+                <Button
+                  look="plain"
+                  className="justify-self-start"
+                  aria-label={`${t.want}: ${plan.title}`}
+                  onClick={() => onAsk({ ...plan, bundle: false })}
+                >
+                  {t.want}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {bundles.length > 0 && (
+        <section className="grid gap-3">
+          <h3 className="text-xl font-bold">{sale.catalog.bundles}</h3>
+          <ul className={grid}>
+            {bundles.map((bundle) => (
+              <li key={bundle.id} className={box}>
+                <h4 className="font-display text-xl font-bold break-words">{bundle.title}</h4>
+                {bundle.summary && <p className="text-muted break-words">{bundle.summary}</p>}
+                <ul className="grid list-disc gap-1 pl-5">
+                  {bundle.courses.map((course) => (
+                    <li key={course} className="break-words">
+                      {course}
+                    </li>
+                  ))}
+                </ul>
+                <Price item={bundle} onAsk={() => onAsk({ ...bundle, bundle: true })} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <CourseCards
+        title={
+          featured.length > 0
+            ? say(sale.catalog.others)
+            : bundles.length + plans.length > 0
+              ? say(sale.catalog.single)
+              : null
+        }
+        courses={courses.filter((c) => !c.featured)}
+        onAsk={onAsk}
+      />
+    </div>
+  );
+}
+
+/** Las tarjetas de los cursos, con su portada y su precio. */
+function CourseCards({
+  title,
+  courses,
+  onAsk,
+}: {
+  title: string | null;
+  courses: WebCourse[];
+  onAsk: (wanted: Wanted) => void;
+}) {
+  if (courses.length === 0) return null;
+  return (
+    <section className="grid gap-3">
+      {title && <h3 className="text-xl font-bold">{title}</h3>}
+      <ul className={grid}>
+        {courses.map((course) => (
+          <li key={course.id} className={box}>
+            <Cover course={course} />
+            {course.summary && (
+              <p className="text-muted line-clamp-6 break-words">{plain(course.summary)}</p>
+            )}
+            {course.sections.length > 0 && (
+              <details>
+                <summary className="min-h-11 cursor-pointer content-center font-semibold">
+                  {sale.catalog.content}
+                </summary>
+                <ul className="grid gap-2 pb-2">
+                  {course.sections.map((section, i) => (
+                    <li key={i} className="break-words">
+                      {section.title}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {course.free > 0 && <p>{sale.catalog.free(course.free)}</p>}
+            <Price
+              item={course}
+              closed={course.closed}
+              onAsk={() => onAsk({ ...course, bundle: false })}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Price({
+  item,
+  closed = null,
+  onAsk,
+}: {
+  item: WebCourse | WebBundle;
+  /** Por qué no recibe a nadie más. */
+  closed?: string | null | undefined;
+  onAsk: () => void;
+}) {
+  return (
+    <div className="grid justify-items-start gap-2 self-end">
+      <span className="text-2xl font-bold">{money(item.price)}</span>
+      {item.parts > 1 && (
+        <span>{sale.catalog.upTo(item.parts, money(eachPart(item.price, item.parts)[0]))}</span>
+      )}
+      {closed && <span className="font-semibold">{closed}</span>}
+      <Button look="plain" aria-label={`${t.want}: ${item.title}`} onClick={onAsk}>
+        {t.want}
+      </Button>
+    </div>
+  );
+}

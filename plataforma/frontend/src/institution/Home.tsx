@@ -60,6 +60,7 @@ import { People } from './people/People';
 import { Roles } from './people/Roles';
 import { Shell } from './Shell';
 import { StudentHome } from './StudentHome';
+import { WebEditor } from '../web/WebEditor';
 import { TemplatePage } from './TemplatePage';
 import { texts } from './texts';
 
@@ -139,6 +140,8 @@ export function Home({
     if (at === '/ventas') return <Sales part={courseId} title={item.label} />;
     if (at === '/horario')
       return me.role === 'COORDINATOR' ? <Timetables /> : <MyTimetable role={me.role} />;
+    if (at === '/pagina-publica')
+      return <WebEditor institution={institution} onTurn={(web) => onLook({ web })} />;
     if (at === '/institucion') return <DetailsPage onSaved={onLook} />;
     if (at === '/capacitacion') return courseId === 'areas' ? <Areas /> : <Assignments />;
     if (at === '/sedes') return <Campuses />;

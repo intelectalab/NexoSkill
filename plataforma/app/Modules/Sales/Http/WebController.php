@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Http;
 
+use App\Modules\Agenda\Application\Contracts\OpenCampuses;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Files\Application\Contracts\TextFiles;
 use App\Modules\Sales\Application\InstitutionLeads;
 use App\Modules\Sales\Application\Offers;
 use App\Modules\Sales\Application\Plans;
+use App\Modules\Sales\Application\WebPages;
 use App\Modules\Sales\Domain\Events\LeadArrived;
+use App\Modules\Sales\Domain\WebBody;
 use App\Modules\Tenancy\Application\Contracts\Features;
 use App\Shared\Leads\LeadBook;
 use App\Shared\Leads\LeadWork;
@@ -17,32 +20,73 @@ use App\Shared\Tenancy\TenantContext;
 use App\Shared\Text\Marks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HtmlResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
-/** La página de cursos y precios que cualquiera abre, sin cuenta. Solo si la institución la encendió. */
+/** La página que cualquiera abre, sin cuenta. Solo lo publicado, y solo si la institución la encendió. */
 final readonly class WebController
 {
-    public function __construct(private InstitutionLeads $leads, private Offers $offers, private Features $features, private TenantContext $context, private Plans $plans) {}
+    public function __construct(private InstitutionLeads $leads, private Offers $offers, private Features $features, private TenantContext $context, private Plans $plans, private WebPages $pages) {}
 
-    public function show(): JsonResponse
+    public function show(OpenCampuses $campuses): JsonResponse
     {
-        abort_unless($this->features->showsWeb(), 404);
+        $page = $this->pages->live() ?? abort(404);
+        /** @var list<array{kind: string}> $sections */
+        $sections = $page['sections'];
+        $kinds = array_column($sections, 'kind');
 
-        return new JsonResponse(['data' => $this->context->elevate(function (): array {
-            $settings = DB::table('sales_settings')->first(['web_intro', 'web_whatsapp']);
-            $photo = DB::table('tenant_settings')->value('web_photo_id');
-            $catalog = $this->offers->catalog([], [], open: true);
-            $clean = fn (array $offer): array => array_diff_key($offer, ['enrolled' => 0, 'order' => 0, 'trial' => 0]);
+        return new JsonResponse(['data' => $this->context->elevate(function () use ($page, $kinds, $campuses): array {
+            $sells = in_array('COURSES', $kinds, true);
+            $catalog = $sells ? $this->offers->catalog([], [], open: true) : ['data' => [], 'bundles' => []];
 
-            return ['photo' => is_string($photo) ? "/api/v1/web/photo?v=$photo" : null, 'intro' => $settings?->web_intro, 'whatsapp' => $settings?->web_whatsapp, 'courses' => array_map($clean, $catalog['data']), 'bundles' => array_map($clean, $catalog['bundles']), 'plans' => $this->plans->listed()];
+            return ['page' => $page, 'sells' => $this->features->sells(), 'courses' => array_map(self::clean(...), $catalog['data']), 'bundles' => array_map(self::clean(...), $catalog['bundles']),
+                'plans' => $sells ? $this->plans->listed() : [], 'campuses' => in_array('CAMPUSES', $kinds, true) ? $campuses->all() : []];
         })]);
+    }
+
+    /**
+     * Lo que se vende, sin lo que solo le importa a un alumno.
+     *
+     * @param  array<string, mixed>  $offer
+     * @return array<string, mixed>
+     */
+    public static function clean(array $offer): array
+    {
+        return array_diff_key($offer, ['enrolled' => 0, 'order' => 0, 'trial' => 0]);
+    }
+
+    /**
+     * La misma página, para Google y para quien comparte el enlace: con su título, su descripción y su imagen ya puestos.
+     * La pide el servidor web en vez del archivo de siempre. En desarrollo las sirve Vite.
+     */
+    public function shell(Request $request): HtmlResponse
+    {
+        $file = resource_path('site/index.html');
+        abort_unless(is_file($file), 404);
+        $page = $this->pages->live() ?? abort(404);
+        $name = (string) DB::table('tenants')->value('name');
+        $url = rtrim(str_replace('{slug}', Str::before($request->getHost(), '.'), config()->string('tenancy.institution_url')), '/');
+        /** @var array{seo_title: string|null, seo_text: string|null, seo_image: string|null, sections: list<array{kind: string, title: string|null, text: string|null, image: string|null}>} $page */
+        $hero = array_values(array_filter($page['sections'], fn (array $s): bool => $s['kind'] === 'HERO'))[0] ?? null;
+        $title = $page['seo_title'] ?? $name;
+        $description = $page['seo_text'] ?? Str::limit((string) preg_replace('/\s+/u', ' ', Marks::plain($hero['text'] ?? '')), 160);
+        $image = $page['seo_image'] ?? $hero['image'] ?? null;
+        $head = '<title>'.e($title).'</title>';
+        foreach (array_filter(['name="description"' => $description, 'property="og:site_name"' => $name, 'property="og:locale"' => 'es_PE', 'property="og:type"' => 'website', 'property="og:title"' => $title, 'property="og:description"' => $description,
+            'property="og:url"' => $url, 'property="og:image"' => $image === null ? '' : "$url/api/v1/web/files/$image", 'name="twitter:card"' => $image === null ? 'summary' : 'summary_large_image']) as $of => $content) {
+            $head .= "\n    <meta $of content=\"".e($content).'" />';
+        }
+        $head .= "\n    <link rel=\"canonical\" href=\"".e($url).'" />';
+
+        return new HtmlResponse(str_replace('<title>NexoSkill</title>', $head, (string) file_get_contents($file)), 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-cache', 'X-Robots-Tag' => 'all']);
     }
 
     /** Las fotos de las portadas de lo que está en venta, y ninguna otra de la biblioteca. */
     public function picture(string $picture, FileCatalog $files): Response
     {
-        abort_unless($this->features->showsWeb(), 404);
+        abort_unless($this->features->showsWeb() && $this->features->sells(), 404);
 
         return $this->context->elevate(function () use ($picture, $files): Response {
             $covers = json_encode(array_column($this->offers->catalog([], [], open: true)['data'], 'cover'), JSON_THROW_ON_ERROR);
@@ -52,21 +96,18 @@ final readonly class WebController
         });
     }
 
-    /** Lo que muestra el texto de presentación de la página, y ningún otro archivo de la institución. */
+    /** Lo que muestra la página publicada, y ningún otro archivo de la institución. */
     public function textFile(string $file, TextFiles $files): Response
     {
-        abort_unless($this->features->showsWeb(), 404);
+        abort_unless(WebBody::shows($this->pages->live() ?? abort(404), $file), 404);
 
-        return $this->context->elevate(function () use ($file, $files): Response {
-            abort_unless(Marks::shows((string) DB::table('sales_settings')->value('web_intro'), $file), 404);
-
-            return $files->open($file) ?? abort(404);
-        });
+        return $files->open($file) ?? abort(404);
     }
 
     public function store(Request $request): Response
     {
-        abort_unless($this->features->showsWeb(), 404);
+        // Sin ventas no hay Prospectos donde llegue
+        abort_unless($this->features->showsWeb() && $this->features->sells(), 404);
         $request->validate(['product_id' => ['nullable', 'uuid'], 'bundle' => ['nullable', 'boolean']]);
         // Lo que le interesa sale del catálogo, no de lo que escriba
         $request->merge(['interest' => null, 'size' => null, 'source' => null]);

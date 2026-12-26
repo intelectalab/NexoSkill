@@ -14,7 +14,10 @@ export const payPath = (order: string) => `/catalogo/pagar/${order}`;
 export const TEST_PAY_PATH = '/ventas/prueba-de-pago';
 
 /** La página de cursos, para quien no tiene cuenta. */
+/** La dirección que tenía la página de cursos: sigue abriendo la página pública, también a quien ya ingresó. */
 export const WEB_PATH = '/cursos-y-precios';
+/** La pantalla de ingreso, cuando la dirección principal muestra la página pública. */
+export const DOOR_PATH = '/ingresar';
 
 export const texts = {
   title: 'Ventas',
@@ -186,32 +189,7 @@ export const texts = {
     nobody: 'No se contrató nada: ninguna fila de la lista sirvió.',
   },
   site: 'Página de cursos',
-  web: {
-    title: 'Tu página de cursos',
-    about:
-      'Cualquiera la abre sin cuenta: ve los cursos y paquetes de tu catálogo con su precio, y puede pedir información. Lo que escriban llega a Prospectos.',
-    open: 'Publicar la página',
-    address: 'Su dirección, para compartirla:',
-    intro: 'Presentación (opcional)',
-    introHint: 'Quiénes son, cómo son las clases y cuándo empiezan.',
-    photo: 'Imagen principal (opcional)',
-    photoHint: 'Va junto a la presentación. PNG, JPG o WebP, hasta 10 MB.',
-    photoAlt: 'Imagen actual de tu página',
-    featured: 'Los cursos destacados van primero. Se eligen en',
-    prices: 'Cursos y precios',
-    whatsapp: 'WhatsApp para consultas (opcional)',
-    whatsappHint: 'Con el código del país, por ejemplo 51 999 888 777.',
-    link: 'Ver cursos y precios',
-    page: {
-      title: 'Cursos y precios',
-      signIn: 'Ya tengo cuenta',
-      ask: 'Pedir información',
-      whatsapp: 'Escribir por WhatsApp',
-      want: 'Me interesa',
-      askAbout: (title: string) => `Me interesa «${title}»`,
-      empty: 'Pronto publicaremos nuestros cursos. Escríbenos y te avisamos.',
-    },
-  },
+  web: { link: 'Ver la página principal' },
   month: 'Cobrado en los últimos 30 días',
   late: 'Cuotas vencidas',
   lateCount: (n: number) => (n === 1 ? '1 persona' : `${String(n)} personas`),

@@ -23,7 +23,9 @@ beforeEach(function (): void {
     $this->luis = $this->school->person(email: 'luis@ejemplo.test');
     $this->as = fn (string $who) => $this->school->call('DELETE', '/session') && $this->school->signIn("$who@ejemplo.test")->assertOk();
     $this->out = fn () => $this->school->call('DELETE', '/session');
-    $this->open = fn (array $change = []) => $this->school->call('PUT', '/sales/web', ['open' => true, 'intro' => 'Clases en vivo.', 'whatsapp' => '+51 999-888-777', ...$change]);
+    $this->open = function (): void {
+        $this->school->call('POST', '/institution/web/publish')->assertOk()->assertJsonPath('data.open', true);
+    };
     $this->lead = ['name' => 'Rocío Paz', 'email' => 'Rocio@Ejemplo.test', 'phone' => '', 'message' => '¿Hay clases los sábados?', 'consent' => true];
     $this->team = function (): void {
         $admin = new PlatformAdmin(['email' => Str::lower(Str::random(8)).'@nexoskill.test', 'full_name' => 'Equipo Uno', 'password_hash' => 'clave-de-prueba']);
@@ -46,8 +48,7 @@ it('la página de cursos se ve solo encendida, y no trae nada de adentro', funct
     $this->school->call('GET', '/institution')->assertJsonPath('data.web', false);
 
     ($this->as)('admin');
-    ($this->open)(['whatsapp' => 'escríbeme'])->assertJsonValidationErrorFor('whatsapp');
-    ($this->open)()->assertOk()->assertJsonPath('data', ['open' => true, 'photo' => null, 'intro' => 'Clases en vivo.', 'whatsapp' => '51999888777']);
+    ($this->open)();
     ($this->out)();
     $page = $this->school->call('GET', '/web')->assertOk()->assertJsonPath('data.courses.0.title', 'Álgebra')->assertJsonPath('data.courses.0.price', '80.00')->assertJsonPath('data.courses.0.parts', 2);
     expect($page->getContent())->not->toContain('reservado')->not->toContain('Bienvenida')->not->toContain('enrolled');
@@ -58,12 +59,14 @@ it('la página de cursos se ve solo encendida, y no trae nada de adentro', funct
     $this->school->call('GET', '/sales/leads')->assertJsonPath('data.0.interest', 'Álgebra')->assertJsonPath('data.0.email', 'rocio@ejemplo.test');
     $told = json_decode((string) School::db()->table('notifications')->where('user_id', $this->admin)->where('dedupe_key', 'like', 'lead:%')->value('payload'), true);
     expect($told['title'])->toBe('Rocío Paz quiere información')->and($told['body'])->toBe('Le interesa «Álgebra».');
-    // Si deja de vender, la página se cierra sola
+    // Si deja de vender, la página sigue, sin cursos ni a dónde pedir información
     School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['template_json' => '{"off":["sales"]}']);
-    $this->school->call('GET', '/web')->assertNotFound();
+    $this->school->call('GET', '/web')->assertOk()->assertJsonPath('data.courses', [])->assertJsonPath('data.sells', false);
+    ($this->out)();
+    $this->school->call('POST', '/web/leads', $this->lead)->assertNotFound();
 });
 
-it('muestra la imagen de la página y las portadas de lo que vende, y ninguna otra', function (): void {
+it('muestra las portadas de lo que vende, y ninguna otra', function (): void {
     Storage::fake('files');
     $library = $this->school->picture($this->admin);
     $photo = fn () => UploadedFile::fake()->image('foto.jpg', 900, 600);
@@ -72,29 +75,25 @@ it('muestra la imagen de la página y las portadas de lo que vende, y ninguna ot
     $this->school->call('PUT', "/courses/$course/cover", ['cover' => ['background' => 'white', 'image' => ['id' => $image['id'], 'ratio' => $image['ratio']], 'elements' => []]])->assertOk();
     $this->school->call('POST', "/courses/$course/publish")->assertOk();
     $this->school->call('PUT', "/sales/offers/$course", ['price' => '80', 'parts' => 1, 'listed' => true, 'featured' => true])->assertOk()->assertJsonPath('data.0.featured', true);
-    ($this->open)()->assertOk();
-    $this->school->call('POST', '/sales/web/photo', ['photo' => $photo()])->assertOk()->assertJsonPath('data.photo', fn (string $url): bool => str_starts_with($url, '/api/v1/web/photo?v='));
+    ($this->open)();
     ($this->out)();
-    $page = $this->school->call('GET', '/web')->assertOk()->assertJsonPath('data.courses.0.featured', true)->assertJsonPath('data.courses.0.cover.image.url', "/api/v1/web/pictures/{$image['id']}");
-    expect($page->json('data.photo'))->not->toBeNull();
-    $this->school->call('GET', '/web/photo')->assertOk()->assertHeader('Content-Type', 'image/webp');
+    $this->school->call('GET', '/web')->assertOk()->assertJsonPath('data.courses.0.featured', true)->assertJsonPath('data.courses.0.cover.image.url', "/api/v1/web/pictures/{$image['id']}");
     $this->school->call('GET', "/web/pictures/{$image['id']}")->assertOk()->assertHeader('Content-Type', 'image/webp');
     $this->school->call('GET', "/web/pictures/$library")->assertNotFound();
     ($this->as)('admin');
-    $this->school->call('DELETE', '/sales/web/photo')->assertJsonPath('data.photo', null);
-    ($this->open)(['open' => false])->assertOk();
+    $this->school->call('PUT', '/institution/web/open', ['open' => false])->assertOk()->assertJsonPath('data.open', false);
     ($this->out)();
     $this->school->call('GET', "/web/pictures/{$image['id']}")->assertNotFound();
 });
 
 it('pide un modo de responder y permiso para escribir', function (array $change, string $field): void {
-    ($this->open)()->assertOk();
+    ($this->open)();
     ($this->out)();
     $this->school->call('POST', '/web/leads', [...$this->lead, ...$change])->assertJsonValidationErrorFor($field);
 })->with([[['email' => ''], 'email'], [['consent' => false], 'consent'], [['name' => ' '], 'name'], [['phone' => 'javascript:1'], 'phone']]);
 
 it('nadie llena la lista con el mismo correo', function (): void {
-    ($this->open)()->assertOk();
+    ($this->open)();
     ($this->out)();
     foreach (range(1, 5) as $_) {
         $this->school->call('POST', '/web/leads', $this->lead)->assertNoContent();

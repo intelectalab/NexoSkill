@@ -18,6 +18,7 @@ it.each([
 });
 
 it('el personal conserva sus retos, y sus simulacros están en cada curso', () => {
+  expect(movedTo('/ventas/pagina', 'COORDINATOR')).toBe('/pagina-publica');
   expect(movedTo('/retos/insignias', 'TEACHER')).toBeNull();
   expect(movedTo('/simulacros/resultados/m1', 'COORDINATOR')).toBe('/cursos');
 });

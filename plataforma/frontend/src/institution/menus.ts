@@ -388,12 +388,11 @@ const screens: Record<Role, Record<string, Screen>> = {
       about: 'Sobre 20, sobre 10 o con letras, y con cuánto se aprueba.',
       need: 'institution.manage',
     },
-    '/ventas/pagina': {
+    '/pagina-publica': {
       icon: Globe,
       label: 'Página pública',
-      about: 'Lo que ve quien todavía no tiene cuenta.',
-      need: 'sales.manage',
-      feature: 'sales',
+      about: 'Lo que ve cualquiera antes de ingresar.',
+      need: 'institution.manage',
     },
     '/sedes': {
       icon: MapPin,
@@ -534,8 +533,8 @@ const attends: Entry[] = ['/soporte', '/reclamaciones'];
 const settings: Entry[] = [
   '/plantilla',
   '/institucion',
+  '/pagina-publica',
   '/cursos/escala',
-  '/ventas/pagina',
   '/sedes',
   '/apariencia',
   '/correos',

@@ -50,6 +50,28 @@ http://127.0.0.1:8081 {
 	vars entrada detras
 }
 
+(puerta) {
+	import pagina
+	rewrite * /index.php
+	reverse_proxy app:9000 {
+		transport fastcgi {
+			root /app/public
+			split .php
+			read_timeout 60s
+			env REMOTE_ADDR {client_ip}
+			env HTTPS on
+			env REQUEST_URI {vars.puerta}/api/v1/web/page
+		}
+		@sin_pagina status 4xx 5xx
+		handle_response @sin_pagina {
+			root * /srv
+			rewrite * /index.html
+			header Cache-Control "no-cache"
+			file_server
+		}
+	}
+}
+
 {$SITIO:https://} {
 	import {$ENTRADA:directa}
 	encode zstd gzip
@@ -103,6 +125,25 @@ http://127.0.0.1:8081 {
 			rewrite * /index.html
 			file_server
 		}
+	}
+
+	# La puerta de cada institución: si publicó su página, llega con su título y su imagen para Google y para quien la comparte.
+	# Si no la publicó, o si la dirección no existe, abre la interfaz de siempre
+	@puerta_ruta {
+		host {$APP_DOMAIN}
+		path_regexp puerta ^(/[a-z0-9-]{3,63})/?$
+	}
+	@puerta_propia {
+		not host {$APP_DOMAIN}
+		path /
+	}
+	handle @puerta_ruta {
+		vars puerta {re.puerta.1}
+		import puerta
+	}
+	handle @puerta_propia {
+		vars puerta ""
+		import puerta
 	}
 
 	handle /assets/* {

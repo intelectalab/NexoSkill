@@ -169,6 +169,8 @@ final class World
                 }
                 DB::table($table)->insert(['tenant_id' => $this->id['tenant'], ...$row]);
             };
+            $add('web_pages', null, ['draft_json' => '{"sections":[]}']);
+            $add('web_page_versions', null, ['number' => 1, 'body_json' => '{"sections":[]}']);
             $add('sales_leads_stages', 'etapa', ['name' => 'Nuevo', 'kind' => 'NEW']);
             $add('sales_leads', 'interesado', ['name' => 'Rocío', 'phone' => '999', 'source' => 'WEB', 'stage_id' => $this->id['etapa'], 'owner_id' => $this->id['docente']]);
             $add('sales_leads_notes', null, ['lead_id' => $this->id['interesado'], 'author' => 'x', 'body' => 'x']);

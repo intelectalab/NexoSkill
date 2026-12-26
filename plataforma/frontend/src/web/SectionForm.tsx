@@ -1,0 +1,187 @@
+import type { ReactNode } from 'react';
+
+import { moved, Rows } from '../questions/kinds/rows';
+import { Check } from '../ui/Check';
+import { Field } from '../ui/Field';
+import { Link } from '../ui/Link';
+import { Select } from '../ui/Select';
+import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
+import type { Item, Section } from './api';
+import { ImageField } from './ImageField';
+import { blankItem } from './sections';
+import { texts } from './texts';
+
+const t = texts.fields;
+const lists = {
+  TEACHERS: [t.teachers, t.teacher],
+  REVIEWS: [t.reviews, t.review],
+  FAQ: [t.questions, t.question],
+  GALLERY: [t.gallery, t.addPhoto],
+} as const;
+
+/** Lo que se escribe en una sección. */
+export function SectionForm({
+  section,
+  images,
+  sells,
+  error,
+  onChange,
+}: {
+  section: Section;
+  /** Con marca propia en su plan se cambian también las imágenes. */
+  images: boolean;
+  sells: boolean;
+  /** Qué está mal, por el nombre del dato dentro de la sección. */
+  error: (field: string) => string | undefined;
+  onChange: (change: Partial<Section>) => void;
+}) {
+  const { kind, items } = section;
+  const withButton = kind === 'HERO' || kind === 'WHY' || kind === 'TEXT';
+  const list = kind in lists ? lists[kind as keyof typeof lists] : null;
+  const setItem = (at: number, change: Partial<Item>) =>
+    onChange({ items: items.map((item, i) => (i === at ? { ...item, ...change } : item)) });
+  const goes = Object.fromEntries(
+    Object.entries(t.goes).filter(([to]) => sells || to !== 'COURSES'),
+  );
+
+  const fields = (at: number): ReactNode => {
+    const item = items[at];
+    if (!item) return null;
+    const text = (field: 'title' | 'detail' | 'text') => ({
+      value: item[field] ?? '',
+      error: error(`items.${String(at)}.${field}`),
+      maxLength: field === 'text' ? 1500 : 160,
+      onChange: (e: { target: { value: string } }) => setItem(at, { [field]: e.target.value }),
+    });
+    const photo = images && (
+      <ImageField
+        label={kind === 'GALLERY' ? t.onePhoto : t.photo}
+        value={item.image}
+        onChange={(image) => setItem(at, { image })}
+      />
+    );
+    switch (kind) {
+      case 'TEACHERS':
+        return (
+          <>
+            <Field label={t.name} {...text('title')} />
+            <Field label={t.detail} placeholder={t.detailExample} {...text('detail')} />
+            <TextArea label={t.more} rows={2} {...text('text')} />
+            {photo}
+          </>
+        );
+      case 'REVIEWS':
+        return (
+          <>
+            <Field label={t.author} {...text('title')} />
+            <Field label={t.authorDetail} placeholder={t.authorExample} {...text('detail')} />
+            <TextArea label={t.said} rows={3} {...text('text')} />
+            <Check
+              checked={item.allowed}
+              error={error(`items.${String(at)}.allowed`)}
+              onChange={(e) => setItem(at, { allowed: e.target.checked })}
+            >
+              {t.allowed}
+            </Check>
+          </>
+        );
+      case 'FAQ':
+        return (
+          <>
+            <Field label={t.ask} {...text('title')} />
+            <TextArea label={t.answer} rows={3} {...text('text')} />
+          </>
+        );
+      default:
+        return (
+          <>
+            {photo}
+            <Field label={t.shows} {...text('title')} />
+          </>
+        );
+    }
+  };
+
+  return (
+    <>
+      <Field
+        label={t.title}
+        maxLength={120}
+        value={section.title ?? ''}
+        error={error('title')}
+        onChange={(e) => onChange({ title: e.target.value })}
+      />
+      <TextEditor
+        key={section.id}
+        label={t.text}
+        rows={3}
+        maxLength={10000}
+        value={section.text ?? ''}
+        error={error('text')}
+        onChange={(text) => onChange({ text })}
+      />
+      {withButton && images && (
+        <ImageField
+          label={section.image ? t.changeImage : t.image}
+          value={section.image}
+          onChange={(image) => onChange({ image })}
+        />
+      )}
+      {withButton && (
+        <Field
+          label={t.button}
+          hint={t.buttonHint}
+          maxLength={40}
+          value={section.button ?? ''}
+          error={error('button')}
+          onChange={(e) => onChange({ button: e.target.value })}
+        />
+      )}
+      {withButton && images && section.button && (
+        <Select
+          label={t.to}
+          options={goes}
+          value={section.to}
+          onChange={(e) => onChange({ to: e.target.value as Section['to'] })}
+        />
+      )}
+      {kind === 'COURSES' && (
+        <>
+          {images && (
+            <Select
+              label={t.which}
+              options={{ all: t.whichAll, featured: t.whichFeatured }}
+              value={section.all ? 'all' : 'featured'}
+              onChange={(e) => onChange({ all: e.target.value === 'all' })}
+            />
+          )}
+          <p className="text-muted">
+            {t.whichAbout} <Link to="/ventas/precios">{t.prices}</Link>.
+          </p>
+        </>
+      )}
+      {kind === 'CAMPUSES' && (
+        <p className="text-muted">
+          {t.campuses} <Link to="/sedes">{t.campusesPage}</Link>.
+        </p>
+      )}
+      {kind === 'CONTACT' && <p className="text-muted">{t.contact}</p>}
+      {list && (
+        <Rows
+          label={list[0]}
+          error={error('items')}
+          count={items.length}
+          min={0}
+          max={30}
+          add={list[1]}
+          onAdd={() => onChange({ items: [...items, blankItem] })}
+          onRemove={(at) => onChange({ items: items.filter((_, i) => i !== at) })}
+          onMove={(from, to) => onChange({ items: moved(items, from, to) })}
+        >
+          {fields}
+        </Rows>
+      )}
+    </>
+  );
+}

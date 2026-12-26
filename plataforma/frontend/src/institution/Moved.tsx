@@ -10,6 +10,7 @@ import type { Role } from './api';
  */
 export function movedTo(path: string, role: Role): string | null {
   const [, first = '', second = '', third = ''] = path.split('/');
+  if (path === '/ventas/pagina' && role === 'COORDINATOR') return '/pagina-publica';
   if (role !== 'STUDENT') return first === 'simulacros' ? '/cursos' : null;
   if (first === 'retos') return `/mi-ruta${path}`;
   if (first !== 'practicar') return null;

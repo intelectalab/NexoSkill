@@ -51,7 +51,7 @@ final class UsedFeatures implements Features
 
     public function showsWeb(): bool
     {
-        return (bool) DB::table('tenant_settings')->value('web_open') && $this->sells();
+        return (bool) DB::table('tenant_settings')->value('web_open');
     }
 
     public function openWeb(bool $open): void

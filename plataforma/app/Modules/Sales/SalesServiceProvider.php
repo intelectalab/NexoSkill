@@ -22,6 +22,7 @@ use App\Modules\Sales\Http\OnlineController;
 use App\Modules\Sales\Http\PlanController;
 use App\Modules\Sales\Http\SalesController;
 use App\Modules\Sales\Http\WebController;
+use App\Modules\Sales\Http\WebPageController;
 use App\Modules\Sales\Infrastructure\Culqi;
 use App\Shared\Outbox\OutboxHandler;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -59,6 +60,7 @@ final class SalesServiceProvider extends ServiceProvider
 
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::get('web', [WebController::class, 'show']);
+            Route::get('web/page', [WebController::class, 'shell']);
             Route::get('web/files/{file}', [WebController::class, 'textFile'])->whereUuid('file');
             Route::get('web/pictures/{picture}', [WebController::class, 'picture'])->whereUuid('picture');
             Route::post('web/leads', [WebController::class, 'store'])->middleware('throttle:leads');
@@ -78,6 +80,16 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::get('purchases/{order}/online', [OnlineController::class, 'form'])->whereUuid('order');
                 Route::post('purchases/{order}/online', [OnlineController::class, 'pay'])->whereUuid('order');
                 Route::post('purchases/{order}/cancel', [CatalogController::class, 'cancel'])->whereUuid('order');
+            });
+
+            // Es de toda la institución, venda cursos o no
+            Route::prefix('institution/web')->middleware(['person:COORDINATOR', 'may:institution.manage'])->group(function (): void {
+                Route::get('/', [WebPageController::class, 'show']);
+                Route::put('/', [WebPageController::class, 'save']);
+                Route::put('open', [WebPageController::class, 'turn']);
+                Route::post('publish', [WebPageController::class, 'publish']);
+                Route::get('versions', [WebPageController::class, 'versions']);
+                Route::post('versions/{version}', [WebPageController::class, 'bringBack'])->whereUuid('version');
             });
 
             Route::prefix('sales')->middleware(['person:COORDINATOR', 'may:sales.manage'])->group(function (): void {
@@ -105,10 +117,6 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::get('coupons', [SalesController::class, 'coupons']);
                 Route::post('coupons', [SalesController::class, 'coupon']);
                 Route::put('coupons/{coupon}', [SalesController::class, 'coupon'])->whereUuid('coupon');
-                Route::get('web', [LeadController::class, 'web']);
-                Route::put('web', [LeadController::class, 'openWeb']);
-                Route::post('web/photo', [LeadController::class, 'webPhoto'])->middleware('throttle:uploads');
-                Route::delete('web/photo', [LeadController::class, 'removeWebPhoto']);
                 Route::prefix('leads')->group(fn () => LeadController::routes());
                 Route::get('companies', [CompanyController::class, 'index']);
                 Route::post('companies', [CompanyController::class, 'store']);

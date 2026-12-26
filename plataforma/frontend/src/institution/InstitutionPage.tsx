@@ -9,8 +9,8 @@ import { texts as kidsTexts } from '../kids/texts';
 import { landingUrl } from '../place';
 import { currentPath, hrefOf, navigate, usePath } from '../router';
 import { fileToInstitution } from '../support/api';
-import { WEB_PATH } from '../sales/texts';
-import { WebPage } from '../sales/WebPage';
+import { DOOR_PATH, WEB_PATH } from '../sales/texts';
+import { Visit } from '../web/Visit';
 import { BookPage } from '../support/Book';
 import { BOOK_PATH, texts as supportTexts } from '../support/texts';
 import { applyBrand, applyNeutral } from '../theme/brand';
@@ -115,7 +115,11 @@ export function InstitutionPage() {
       else if (room) {
         if (currentPath() === '/aula') history.replaceState(null, '', hrefOf('/'));
         setView(room);
-      } else if (institution.level === 'KINDER' && !entered && currentPath() === '/')
+      } else if (
+        institution.level === 'KINDER' &&
+        !entered &&
+        ['/', DOOR_PATH].includes(currentPath())
+      )
         setView({ kind: 'garden' });
       setState({ kind: 'ready', institution });
     };
@@ -152,9 +156,19 @@ export function InstitutionPage() {
   const go = useCallback((next: View) => {
     if (currentPath() === '/activar' || currentPath() === '/restablecer')
       history.replaceState(null, '', hrefOf('/'));
+    if (next.kind === 'home' && currentPath() === DOOR_PATH)
+      history.replaceState(null, '', hrefOf('/'));
     setView(next);
   }, []);
-  const toSignIn = useCallback(() => go({ kind: 'sign-in' }), [go]);
+  const web = look?.web === true;
+  /** En la dirección principal se vería la página pública: quien sale o quiere entrar va a la puerta. */
+  const toDoor = useCallback(() => {
+    if (web && currentPath() === '/') history.replaceState(null, '', hrefOf(DOOR_PATH));
+  }, [web]);
+  const toSignIn = useCallback(() => {
+    toDoor();
+    go({ kind: 'sign-in' });
+  }, [go, toDoor]);
   const garden = look?.level === 'KINDER';
   /** Al salir un niño, el equipo del aula vuelve a mostrar los dibujos. */
   const leaveChild = useCallback(() => {
@@ -163,8 +177,11 @@ export function InstitutionPage() {
       .signOut()
       .catch(() => undefined)
       .then(classroom)
-      .then((room) => setView(room ?? { kind: garden ? 'garden' : 'sign-in' }));
-  }, [garden]);
+      .then((room) => {
+        if (!room) toDoor();
+        setView(room ?? { kind: garden ? 'garden' : 'sign-in' });
+      });
+  }, [garden, toDoor]);
   /** «Con mamá o papá»: después de ingresar llega a «Jugar en casa», para elegir quién juega. */
   const toFamily = useCallback(() => {
     history.replaceState(null, '', hrefOf('/tareas'));
@@ -216,7 +233,10 @@ export function InstitutionPage() {
       />
     );
 
-  if (path === WEB_PATH && institution.web) return <WebPage institution={institution} />;
+  // La dirección principal es la página pública para quien no ingresó; un enlace a otra pantalla sigue pidiendo ingresar
+  const outside = view.kind === 'garden' || (view.kind === 'sign-in' && !view.problem);
+  if (institution.web && (path === WEB_PATH || (path === '/' && outside)))
+    return <Visit institution={institution} onEnter={() => navigate(DOOR_PATH)} />;
 
   if (path === BOOK_PATH)
     return (
