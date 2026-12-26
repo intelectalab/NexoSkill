@@ -1,6 +1,8 @@
 import { type ReactNode, useContext, useState } from 'react';
 
 import { ChildContext } from '../theme/child';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
 import { type Image, lookOf } from './images';
 import { texts } from './texts';
 
@@ -37,10 +39,13 @@ export function Credit({ image, plain = false }: { image: Image; plain?: boolean
 export function Picture({
   image,
   credit = true,
+  tall = '65dvh',
   children,
 }: {
   image: Image;
   credit?: boolean;
+  /** Lo más alta que puede ser. */
+  tall?: string;
   children?: ReactNode;
 }) {
   const { url, alt } = lookOf(image);
@@ -51,7 +56,7 @@ export function Picture({
       <div
         className="bg-soft relative w-full overflow-hidden rounded-xl"
         // Entera a la vista, también una vertical en una pantalla baja
-        style={{ aspectRatio: image.ratio, maxWidth: `calc(65dvh * ${String(image.ratio)})` }}
+        style={{ aspectRatio: image.ratio, maxWidth: `calc(${tall} * ${String(image.ratio)})` }}
       >
         {broken ? (
           <p className="grid size-full place-items-center p-4 text-center">
@@ -77,3 +82,43 @@ export function Picture({
     </figure>
   );
 }
+
+/** La figura de una pregunta: cabe junto a sus opciones y, al tocarla, se amplía. */
+export function Figure({ image }: { image: Image }) {
+  const child = useContext(ChildContext);
+  const [open, setOpen] = useState(false);
+  const { url, alt } = lookOf(image);
+  if (child || url === null) return <Picture image={image} />;
+  return (
+    <div className="text-base font-normal">
+      <Picture image={image} tall="min(65dvh, 22rem)">
+        <button
+          type="button"
+          aria-label={t.enlarge(alt)}
+          onClick={() => setOpen(true)}
+          className="focus-visible:outline-brand-ink absolute inset-0 cursor-zoom-in rounded-xl focus-visible:outline-3 focus-visible:-outline-offset-3"
+        />
+      </Picture>
+      {open && (
+        <Dialog title={t.figure} size="full" onClose={() => setOpen(false)}>
+          <div className="grid gap-5">
+            <Picture image={image} />
+            <Button look="plain" className="justify-self-start" onClick={() => setOpen(false)}>
+              {texts.close}
+            </Button>
+          </div>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+/** La primera figura de una pregunta, en una lista. Su texto ya está al lado. */
+export const Thumb = ({ url }: { url: string }) => (
+  <img
+    src={url}
+    alt=""
+    loading="lazy"
+    className="border-line bg-soft size-12 shrink-0 rounded-lg border object-cover"
+  />
+);

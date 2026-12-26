@@ -27,6 +27,7 @@ import { TakeQuestions } from './import/TakeQuestions';
 import { KindCards } from './KindCards';
 import { kinds } from './kinds';
 import { QuestionEditor } from './QuestionEditor';
+import { Thumb } from './Picture';
 import { type Picked, QuestionPicker } from './QuestionPicker';
 import { texts } from './texts';
 import { TopicForm } from './TopicForm';
@@ -419,6 +420,7 @@ function Row({
         className="group flex min-h-16 min-w-0 flex-1 basis-60 items-center gap-4 py-3 text-left"
       >
         {kind && <kind.icon aria-hidden="true" className="text-brand-ink size-6 shrink-0" />}
+        {q.figure && <Thumb url={q.figure} />}
         <span className="grid min-w-0 flex-1 gap-x-8 gap-y-1 sm:grid-cols-[1fr_9rem] sm:items-center">
           <span className="grid gap-0.5">
             <span className="line-clamp-2 text-lg leading-snug font-semibold break-words group-hover:underline">

@@ -2,12 +2,14 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { ChildContext } from '../theme/child';
 import { Activity } from './Activity';
 import type { ActivityState, Board, Played, Prompt, Result } from './api';
 import { BankView } from './BankView';
 import type { Image } from './images';
 import { groups, kinds } from './kinds';
 import { Player } from './Player';
+import { PlainContext } from './presentation';
 import { type Picked, QuestionPicker } from './QuestionPicker';
 import { SAMPLE_FILE } from './stage';
 import { TypesPage } from './TypesPage';
@@ -1404,7 +1406,16 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
   };
   const first = found({
     ready: [
-      taken(1, { traits: ['NO_CASE', 'NO_OPENING'], images: 1 }),
+      taken(1, {
+        traits: ['NO_CASE', 'NO_OPENING'],
+        images: 1,
+        before: 'A) Bien B) Mal ANSWER: A',
+        kept: ['FORMULA'],
+        preview: {
+          kind: 'single',
+          prompt: { stem: 'Mira la figura', options: [{ id: 'x', text: 'Bien' }] },
+        },
+      }),
       taken(2, { traits: ['LAST'], notes: ['La opción E estaba vacía. Se quitó.'] }),
       taken(3, { traits: ['NO_OPENING'] }),
     ],
@@ -1447,6 +1458,15 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
   expect(screen.getByText('Está roto.')).toBeInTheDocument();
   expect(screen.getByText('Temas nuevos: Mate · Geometría.')).toBeInTheDocument();
   expect(imports().every((b) => b.get('save') === null)).toBe(true);
+
+  // Cómo venía y cómo la verá el alumno, sin poder responderla
+  await user.click(screen.getByRole('button', { name: 'Ver: Listas' }));
+  const seen = within(screen.getByRole('dialog'));
+  expect(seen.getByText('A) Bien B) Mal ANSWER: A')).toBeInTheDocument();
+  expect(seen.getByText('Mira la figura').closest('[inert]')).not.toBeNull();
+  expect(seen.getByText('Fórmula conservada')).toBeInTheDocument();
+  expect(seen.queryByRole('button', { name: 'Comprobar' })).toBeNull();
+  await user.click(seen.getByRole('button', { name: 'Cerrar' }));
 
   // Falta decir el nivel y de quién son las imágenes
   const save = screen.getByRole('button', { name: 'Guardar las 3 listas' });
@@ -1591,7 +1611,52 @@ it('el enunciado lleva su caso y sus figuras, y una explicación vacía no se an
   expect(document.body.textContent).not.toContain('[[figura');
   expect(document.querySelectorAll('msup').length).toBe(2);
   expect(screen.queryByText('Explicación')).toBeNull();
+
+  // Al tocarla se amplía, y no envía la respuesta
+  await userEvent.click(screen.getByRole('button', { name: 'Ampliar: Foto b' }));
+  expect(within(screen.getByRole('dialog')).getByRole('img')).toHaveAttribute('alt', 'Foto b');
+  await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it.each([
+  [false, false, 2],
+  [true, false, 1],
+  [false, true, 1],
+])(
+  'las opciones cortas van en columnas, menos para los más pequeños',
+  (child, plainly, columns) => {
+    const options = [
+      { id: 'a', text: 'Lima' },
+      { id: 'b', text: 'Cusco' },
+    ];
+    render(
+      <ChildContext value={child}>
+        <PlainContext value={plainly}>
+          <Player
+            kind="single"
+            prompt={{ stem: '¿Capital?', options }}
+            response={null}
+            result={null}
+            onCheck={() => Promise.reject(new Error('no'))}
+          />
+          <Player
+            kind="tf"
+            prompt={{
+              stem: 'Di si es verdad.',
+              statements: [{ id: 's', text: 'El sol es frío.' }],
+            }}
+            response={null}
+            result={null}
+            onCheck={() => Promise.reject(new Error('no'))}
+          />
+        </PlainContext>
+      </ChildContext>,
+    );
+    expect(screen.getAllByRole('group')[0]?.className.includes('auto-fit')).toBe(columns === 2);
+    expect(screen.getByText('Falso').className.includes('flex-col')).toBe(columns === 2);
+  },
+);
 
 it('una pregunta de otro docente se abre solo para verla', async () => {
   const user = userEvent.setup();

@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import { WithFormulas } from '../ui/RichText';
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
+import { Sheet } from '../ui/Sheet';
 import { useLoad } from '../ui/useLoad';
 import { practice } from './api';
 import { Back, Parts, Title, usePlace } from './place';
@@ -76,7 +77,7 @@ export function ErrorReview({ id }: { id: string }) {
       {question === null ? (
         !error && <p role="status">{texts.loading}</p>
       ) : (
-        <div className="border-line bg-surface rounded-2xl border p-5 sm:p-8">
+        <Sheet>
           <StageContext
             value={{
               record: () => Promise.reject(new Error('Sin grabación')),
@@ -92,7 +93,7 @@ export function ErrorReview({ id }: { id: string }) {
               onCheck={() => Promise.reject(new Error('Ya está cerrada'))}
             />
           </StageContext>
-        </div>
+        </Sheet>
       )}
     </section>
   );

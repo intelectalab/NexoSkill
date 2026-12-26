@@ -15,6 +15,7 @@ import type { Board, Played, Prompt, Result, Review } from './api';
 import { ReviewNote } from '../grades/ReviewNote';
 import { kinds } from './kinds';
 import type { AnyKind } from './kinds/define';
+import { PlainContext } from './presentation';
 import { StageContext } from './stage';
 import { Stem } from './Stem';
 import { texts } from './texts';
@@ -43,6 +44,7 @@ export function Player({
   onCheck,
   onMove,
   review = null,
+  still = false,
   children,
 }: {
   review?: Review | null | undefined;
@@ -54,6 +56,8 @@ export function Player({
   board?: Board | undefined;
   onCheck: (response: unknown) => Promise<Result>;
   onMove?: (turn: number, move: object) => Promise<Played>;
+  /** Solo se mira: sin botón. */
+  still?: boolean;
   /** Qué sigue, cuando la pregunta ya se cerró. */
   children?: ReactNode;
 }) {
@@ -69,6 +73,7 @@ export function Player({
     if (checks > 0) panel.current?.focus();
   }, [checks]);
   const child = useContext(ChildContext);
+  const kept = useContext(PlainContext);
   const read = plain(prompt.case ? `${prompt.case}\n\n${prompt.stem}` : prompt.stem);
   const closed = result !== null && result.state !== 'RETRY';
   // A un niño la pregunta se le lee al llegar, y después cómo le fue
@@ -129,7 +134,11 @@ export function Player({
     >
       <div
         className={
-          child ? 'flex items-center gap-3 text-xl leading-snug font-bold sm:text-2xl' : 'text-lg'
+          child
+            ? 'flex items-center gap-3 text-xl leading-snug font-bold sm:text-2xl'
+            : kept
+              ? 'text-lg'
+              : 'text-xl leading-snug font-semibold [&_strong]:underline [&_strong]:underline-offset-4'
         }
       >
         {child && <SayButton text={read} />}
@@ -165,7 +174,7 @@ export function Player({
 
       {closed ? (
         children
-      ) : view.Play ? null : (
+      ) : view.Play || still ? null : (
         <Button
           type="submit"
           className="justify-self-start"

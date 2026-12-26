@@ -5,8 +5,10 @@ import { levelNames } from '../theme/levelNames';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Select } from '../ui/Select';
+import { Sheet } from '../ui/Sheet';
 import { type Board, type Prompt, type QuestionInput, questions } from './api';
 import { Player } from './Player';
+import { PlainContext } from './presentation';
 import { SAMPLE_FILE, StageContext } from './stage';
 import { texts } from './texts';
 
@@ -51,53 +53,55 @@ export function Preview({
             onChange={(e) => setLevel(e.target.value as Level)}
           />
         )}
-        <div data-level={visitor ? undefined : level} className="bg-surface rounded-2xl">
-          <StageContext
-            value={{
-              record: () => Promise.resolve(SAMPLE_FILE),
-              renewAudio: null,
-              voice: transcript ?? text ?? '',
-            }}
-          >
-            <Player
-              key={round}
-              kind={input.kind}
-              prompt={prompt}
-              response={null}
-              result={null}
-              board={board}
-              onMove={async (_, move) => {
-                const next = [...moves.current, { move, at: Date.now() }];
-                const played = await ask(input, seed, { moves: next });
-                moves.current = next;
-                if (played.board === undefined) throw new Error('Sin tablero');
-                return { board: played.board, result: played.result };
-              }}
-              onCheck={async (response) => {
-                const { result } = await ask(input, seed, {
-                  response,
-                  try: Math.min(2, tries.current + 1),
-                });
-                // Solo cuenta lo que se corrigió: un número mal escrito no gasta el intento
-                tries.current += 1;
-                if (result === null) throw new Error('Sin resultado');
-                return result;
+        <Sheet data-level={visitor ? undefined : level}>
+          <PlainContext value={!visitor && level === 'KINDER'}>
+            <StageContext
+              value={{
+                record: () => Promise.resolve(SAMPLE_FILE),
+                renewAudio: null,
+                voice: transcript ?? text ?? '',
               }}
             >
-              <Button
-                look="plain"
-                className="justify-self-start"
-                onClick={() => {
-                  tries.current = 0;
-                  moves.current = [];
-                  setRound(round + 1);
+              <Player
+                key={round}
+                kind={input.kind}
+                prompt={prompt}
+                response={null}
+                result={null}
+                board={board}
+                onMove={async (_, move) => {
+                  const next = [...moves.current, { move, at: Date.now() }];
+                  const played = await ask(input, seed, { moves: next });
+                  moves.current = next;
+                  if (played.board === undefined) throw new Error('Sin tablero');
+                  return { board: played.board, result: played.result };
+                }}
+                onCheck={async (response) => {
+                  const { result } = await ask(input, seed, {
+                    response,
+                    try: Math.min(2, tries.current + 1),
+                  });
+                  // Solo cuenta lo que se corrigió: un número mal escrito no gasta el intento
+                  tries.current += 1;
+                  if (result === null) throw new Error('Sin resultado');
+                  return result;
                 }}
               >
-                {texts.player.previewAgain}
-              </Button>
-            </Player>
-          </StageContext>
-        </div>
+                <Button
+                  look="plain"
+                  className="justify-self-start"
+                  onClick={() => {
+                    tries.current = 0;
+                    moves.current = [];
+                    setRound(round + 1);
+                  }}
+                >
+                  {texts.player.previewAgain}
+                </Button>
+              </Player>
+            </StageContext>
+          </PlainContext>
+        </Sheet>
         <Button look="plain" className="justify-self-start" onClick={onClose}>
           {texts.close}
         </Button>

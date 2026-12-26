@@ -1,9 +1,11 @@
 import { Check, Scale, X } from 'lucide-react';
-import { useId } from 'react';
+import { useContext, useId } from 'react';
 
+import { ChildContext } from '../../theme/child';
 import { Field } from '../../ui/Field';
 import { plain } from '../../ui/plain';
 import { WithFormulas } from '../../ui/RichText';
+import { lookOf, PlainContext } from '../presentation';
 import { texts } from '../texts';
 import { type Chip, define, removeAt, replaceAt } from './define';
 import { Rows } from './rows';
@@ -27,11 +29,14 @@ export function Pair({
   value,
   onChange,
   disabled = false,
+  tall = false,
 }: {
   label: string;
   value: boolean | null;
   onChange: (value: boolean) => void;
   disabled?: boolean;
+  /** Con la marca encima, para una sola afirmación. */
+  tall?: boolean;
 }) {
   const name = useId();
   return (
@@ -41,7 +46,7 @@ export function Pair({
         return (
           <label
             key={String(side)}
-            className={`border-line has-checked:border-brand-ink has-checked:bg-soft has-focus-visible:outline-brand-ink flex min-h-14 items-center justify-center gap-2 rounded-xl border-2 px-2 font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${disabled ? '' : 'hover:border-brand-ink cursor-pointer'}`}
+            className={`border-line has-checked:border-brand-ink has-checked:bg-soft has-focus-visible:outline-brand-ink flex items-center justify-center gap-2 rounded-xl border-2 px-2 font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${tall ? 'min-h-37 flex-col text-lg sm:text-[1.375rem]' : 'min-h-14'} ${disabled ? '' : 'hover:border-brand-ink cursor-pointer'}`}
           >
             <input
               type="radio"
@@ -51,7 +56,12 @@ export function Pair({
               onChange={() => onChange(side)}
               className="sr-only"
             />
-            <Icon aria-hidden="true" className="size-5 shrink-0" />
+            <Icon
+              aria-hidden="true"
+              className={
+                tall ? 'bg-soft text-muted size-14 shrink-0 rounded-full p-3' : 'size-5 shrink-0'
+              }
+            />
             {side ? t.true : t.false}
           </label>
         );
@@ -134,23 +144,29 @@ export const trueFalse = define<
       </Rows>
     );
   },
-  Answer: ({ prompt, value, onChange, disabled }) => (
-    <ol className="grid gap-5">
-      {prompt.statements.map((s) => (
-        <li key={s.id} className="grid gap-2">
-          <p className="break-words">
-            <WithFormulas text={s.text} />
-          </p>
-          <Pair
-            label={plain(s.text)}
-            value={value?.values[s.id] ?? null}
-            disabled={disabled}
-            onChange={(side) => onChange({ values: { ...value?.values, [s.id]: side } })}
-          />
-        </li>
-      ))}
-    </ol>
-  ),
+  Answer: ({ prompt, value, onChange, disabled }) => {
+    const kept = useContext(PlainContext);
+    const child = useContext(ChildContext);
+    const tall = lookOf('tf', prompt) === 'TILES' && !kept && !child;
+    return (
+      <ol className="grid gap-5">
+        {prompt.statements.map((s) => (
+          <li key={s.id} className={`grid ${tall ? 'gap-4' : 'gap-2'}`}>
+            <p className={`break-words ${tall ? 'text-lg' : ''}`}>
+              <WithFormulas text={s.text} />
+            </p>
+            <Pair
+              label={plain(s.text)}
+              tall={tall}
+              value={value?.values[s.id] ?? null}
+              disabled={disabled}
+              onChange={(side) => onChange({ values: { ...value?.values, [s.id]: side } })}
+            />
+          </li>
+        ))}
+      </ol>
+    );
+  },
   ready: (prompt, value) => prompt.statements.every((s) => s.id in value.values),
   Solution: ({ prompt, solution }) => (
     <ul className="grid gap-1">

@@ -120,7 +120,7 @@ it('quien llega sin ingresar ve la página pública, y de ahí pasa a ingresar',
   visit([hero, part('COURSES'), part('CONTACT')], { phone: '01 555', seo_title: 'Cursos en Lima' });
   open('/');
   expect(await screen.findByRole('heading', { level: 1, name: 'Aprende hoy' })).toBeVisible();
-  expect(document.title).toBe('Cursos en Lima');
+  await vi.waitFor(() => expect(document.title).toBe('Cursos en Lima'));
   const menu = screen.getByRole('navigation', { name: 'Secciones' });
   expect(
     within(menu)

@@ -105,6 +105,13 @@ it('de Moodle conserva fórmulas, imágenes, tablas, unidades y variables', func
         ->and($rows->firstWhere('kind', 'numeric')['stem'])->toBe('¿Cuántas bolsas? (en bolsas)')
         ->and($rows->firstWhere('kind', 'drag_words')['content'])->toBe(['text' => 'La raíz \(\sqrt[3]{8}\) es [dos] (exacta).', 'distractors' => ['tres']]);
 
+    // En la lista, solo las que tienen figura llevan su miniatura
+    $listed = collect($this->getJson("/api/v1/banks/{$this->bank}/questions")->assertOk()->json('data'));
+    $with = $listed->whereNotNull('figure');
+    $thumb = $with->firstOrFail(fn (array $q): bool => str_contains($q['stem'], '[[figura 1]]'));
+    expect($with)->toHaveCount(2)->and($listed)->toHaveCount(8);
+    $this->get($thumb['figure'])->assertOk()->assertHeader('content-type', 'image/webp');
+
     // Otra vez el mismo archivo: ni preguntas ni imágenes de más
     ($this->file)(engineering(), more: $about)->assertOk()->assertJsonPath('data.repeated', 8)->assertJsonPath('data.ready', []);
     expect(($this->table)('questions')->count())->toBe(8)->and(($this->table)('files')->count())->toBe(1);

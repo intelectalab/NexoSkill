@@ -11,7 +11,7 @@ import { TextArea } from '../../ui/TextArea';
 import type { UnreadQuestion } from '../api';
 import type { License } from '../images';
 import { texts } from '../texts';
-import { ReadyCard, Story } from './Card';
+import { Compared } from './Card';
 import { Saved } from './Saved';
 import { gather, keyOf, type Listed, type Settings, type Source, withTrait } from './sources';
 
@@ -363,7 +363,8 @@ function Tips({ list, onSee }: { list: Listed[]; onSee: (what: Seeing) => void }
   );
 }
 
-const SHOWN = 50;
+/** Las que llegan con su vista previa, por archivo. */
+const SHOWN = 30;
 
 function See({
   title,
@@ -384,7 +385,7 @@ function See({
   // Para elegir a cuáles, se tienen que ver todas
   const visible = asks ? list : list.slice(0, SHOWN);
   return (
-    <Dialog title={title} onClose={onClose} wide>
+    <Dialog title={title} onClose={onClose} size={asks ? 'wide' : 'full'}>
       <div className="grid gap-5">
         {asks === 'story' && (
           <TextArea
@@ -420,10 +421,7 @@ function See({
               <WithFormulas text={question.shown.stem} />
             </Check>
           ) : (
-            <div key={key} className="grid gap-3">
-              {question.shown.case && <Story text={question.shown.case} />}
-              <ReadyCard question={question} />
-            </div>
+            <Compared key={key} question={question} />
           ),
         )}
         <Button look={asks ? 'main' : 'plain'} className="justify-self-start" onClick={onClose}>

@@ -556,25 +556,6 @@
   }
 }
 
-/* Hoja cuadriculada con su margen: donde se resuelve un ejercicio */
-@utility paper-grid {
-  --rule: color-mix(in srgb, var(--color-line) 60%, transparent);
-  --margin: color-mix(in srgb, var(--color-pen) 45%, transparent);
-  background-image:
-    linear-gradient(
-      90deg,
-      transparent 2.4rem,
-      var(--margin) 2.4rem calc(2.4rem + 1.5px),
-      transparent calc(2.4rem + 1.5px)
-    ),
-    linear-gradient(var(--rule) 1px, transparent 1px),
-    linear-gradient(90deg, var(--rule) 1px, transparent 1px);
-  background-size:
-    100% 100%,
-    1.4rem 1.4rem,
-    1.4rem 1.4rem;
-}
-
 /* El trazo del lapicero, que se dibuja al corregir */
 @utility pen-stroke {
   fill: none;

@@ -187,6 +187,15 @@ export const texts = {
       last: 'Esa opción se queda al final al mezclar.',
       line: (n: number) => `Línea ${String(n)}:`,
       right: 'Correcta:',
+      before: 'Así venía',
+      after: 'Así la verá el alumno',
+      kept: {
+        FORMULA: 'Fórmula conservada',
+        IMAGE: 'Imagen conservada',
+        TABLE: 'Tabla conservada',
+        UNIT: 'Unidad conservada',
+        VARIABLES: 'Variables conservadas',
+      },
     },
     upload: {
       drop: 'Arrastra aquí tus archivos',
@@ -593,6 +602,8 @@ export const texts = {
     credit: (author: string, license: string) =>
       `Imagen: ${[author, license].filter(Boolean).join(' · ')}`,
     source: 'fuente',
+    figure: 'Figura',
+    enlarge: (alt: string) => (alt ? `Ampliar: ${alt}` : 'Ampliar la figura'),
     broken: 'No se pudo abrir la imagen. Recarga la página.',
   },
   spots: {

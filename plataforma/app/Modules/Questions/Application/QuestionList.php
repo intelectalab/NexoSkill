@@ -23,7 +23,7 @@ final readonly class QuestionList implements QuestionCatalog
         when 'tf' then v.prompt_json->'statements'->0->>'text'
         when 'drag_words' then jsonb_path_query_first(v.prompt_json::jsonb, '$.segments[*] ? (@.type() == \"string\")') #>> '{}' end)";
 
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks) {}
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks, private QuestionImages $images) {}
 
     /**
      * Las preguntas de un banco. En el de un curso entran también las que trajo del general.
@@ -52,10 +52,11 @@ final readonly class QuestionList implements QuestionCatalog
         $pages = max(1, (int) ceil($total / self::PAGE));
         $page = min($filter['page'], $pages);
         $rows = $query->orderByDesc('q.created_at')->orderBy('q.id')->forPage($page, self::PAGE)
-            ->get(['q.id', 'q.complexity_level', 'q.status', 'q.created_by', 't.title as topic', 't.bank_id', 'v.kind', 'v.is_frozen', DB::raw(self::TITLE.' as stem')]);
+            ->get(['q.id', 'q.complexity_level', 'q.status', 'q.created_by', 't.title as topic', 't.bank_id', 'v.kind', 'v.is_frozen', DB::raw(self::TITLE.' as stem'), DB::raw("v.prompt_json->'figures'->0 as figure")]);
+        $figures = $this->images->linked($rows->whereNotNull('figure')->mapWithKeys(fn (object $q): array => [$q->id => json_decode($q->figure, true)])->all(), $this->person->id());
 
         return ['data' => array_values($rows->map(fn (object $q): array => [
-            'id' => $q->id, 'kind' => $q->kind, 'stem' => $q->stem, 'topic' => $q->topic, 'level' => $q->complexity_level, 'status' => $q->status,
+            'id' => $q->id, 'kind' => $q->kind, 'stem' => $q->stem, 'figure' => $figures[$q->id]['image']['url'] ?? null, 'topic' => $q->topic, 'level' => $q->complexity_level, 'status' => $q->status,
             'has_changes' => $q->status === 'PUBLISHED' && ! $q->is_frozen,
             'brought' => $q->bank_id !== $bankId,
             'can_change' => $q->bank_id === $bankId

@@ -1,9 +1,11 @@
 import { CheckSquare, CircleDot } from 'lucide-react';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useContext, useId } from 'react';
 
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { WithFormulas } from '../../ui/RichText';
+import { ChildContext } from '../../theme/child';
+import { type Look, lookOf, PlainContext } from '../presentation';
 import { texts } from '../texts';
 import { type Chip, define, removeAt, replaceAt, textOf } from './define';
 import { Rows } from './rows';
@@ -159,6 +161,7 @@ export function OptionsAnswer({
   disabled,
   discarded = [],
   legend = many ? t.pickMany : t.pickOne,
+  look = 'LIST',
 }: {
   prompt: Prompt;
   chosen: string[];
@@ -167,10 +170,18 @@ export function OptionsAnswer({
   disabled: boolean;
   discarded?: string[];
   legend?: ReactNode;
+  /** En columnas si son cortas. */
+  look?: Look;
 }) {
   const name = useId();
+  const kept = useContext(PlainContext);
+  const child = useContext(ChildContext);
+  const tiles = look === 'GRID' && !kept && !child;
   return (
-    <fieldset disabled={disabled} className="grid gap-3">
+    <fieldset
+      disabled={disabled}
+      className={`grid gap-3 ${tiles ? 'grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]' : ''}`}
+    >
       <legend className="text-muted mb-1">{legend}</legend>
       {prompt.options.map((o, i) => {
         const out = discarded.includes(o.id);
@@ -189,11 +200,11 @@ export function OptionsAnswer({
             />
             <span
               aria-hidden="true"
-              className={`border-muted peer-checked:bg-brand peer-checked:text-on-brand peer-checked:border-transparent grid size-9 shrink-0 place-items-center border-2 font-bold ${many ? 'rounded-lg' : 'rounded-full'}`}
+              className={`border-muted peer-checked:bg-brand peer-checked:text-on-brand peer-checked:border-transparent grid size-9 shrink-0 place-items-center border-2 font-bold ${(kept || child) && !many ? 'rounded-full' : 'rounded-lg'}`}
             >
               {String.fromCharCode(65 + i)}
             </span>
-            <span className="min-w-0 break-words">
+            <span className="min-w-0 overflow-x-auto break-words">
               <WithFormulas text={o.text} />
             </span>
             {out && <span className="sr-only">{t.discarded}</span>}
@@ -233,6 +244,7 @@ export const single = define<OptionList, Prompt, { selected: string }, { selecte
   Answer: ({ value, onChange, ...props }) => (
     <OptionsAnswer
       {...props}
+      look={lookOf('single', props.prompt)}
       many={false}
       chosen={value ? [value.selected] : []}
       onPick={(selected) => onChange({ selected })}
@@ -267,6 +279,7 @@ export const multi = define<OptionList, Prompt, { selected: string[] }, { select
     return (
       <OptionsAnswer
         {...props}
+        look={lookOf('multi', props.prompt)}
         many
         chosen={chosen}
         onPick={(id) =>

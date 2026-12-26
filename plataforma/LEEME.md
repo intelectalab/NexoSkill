@@ -126,6 +126,8 @@ Imágenes de las preguntas:
 - Viven en la biblioteca de la institución, que ve todo su personal. Cada una guarda qué se ve, autor, licencia y fuente: sin eso, la base no la acepta. Al alumno le llega con su autor a la vista.
 - La cambia o la borra quien la subió o un administrador. Si ya está en una pregunta, no se borra.
 - En el contenido de una pregunta, una imagen va siempre en la clave `image` como `{id, ratio}`. `QuestionImages` revisa que exista y le agrega el enlace al mostrarla.
+- Las figuras del enunciado van en `prompt_json.figures`, hasta 4. `[[figura 1]]` dice dónde va cada una; sin esa marca, va debajo del texto. El caso que comparten varias va en `prompt_json.case`.
+- Cómo se muestran las opciones (fichas o lista) lo decide `questions/presentation.ts` al dibujarlas: no se guarda.
 - Los dibujos de los ejemplos están en `frontend/src/questions/samples`. Sirven para probar un tipo, no para publicar.
 
 Lámina interactiva (`board`):
@@ -135,7 +137,7 @@ Lámina interactiva (`board`):
 - El alumno recibe qué puede tocar o mover, nunca cuáles son las correctas. Dos cosas iguales valen lo mismo.
 
 Matemática y ciencias:
-- El docente escribe una fórmula como texto, `(x+1)^2/3`, y se ve dibujada al instante. Dentro de un enunciado va entre comillas invertidas. `readFormula.ts` solo la dibuja: quien la calcula y la compara es el servicio de Python.
+- El docente escribe una fórmula como texto, `(x+1)^2/3`, y se ve dibujada al instante. Dentro de un enunciado va entre comillas invertidas, o en LaTeX entre `\(` y `\)`: así llegan las de Moodle, y `LatexFormula` las dibuja sin pasar por HTML. `readFormula.ts` solo la dibuja: quien la calcula y la compara es el servicio de Python.
 - Con variables, al guardar se eligen y se resuelven hasta 50 combinaciones (30 en un circuito), y quedan con la clave. La semilla de cada alumno elige una: la misma semilla da siempre los mismos números (`Variants`).
 - El servicio solo atiende con `MATH_TOKEN`, que va igual en `.env` y en `compose.yaml`. Uno distinto y secreto por servidor.
 - Si el servicio no responde, la petición termina en 503 y no se guarda nada: el alumno conserva su intento. Un número, una balanza o un circuito numérico se corrigen sin él.

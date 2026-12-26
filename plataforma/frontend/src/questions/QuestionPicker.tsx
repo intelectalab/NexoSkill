@@ -9,6 +9,7 @@ import { WithFormulas } from '../ui/RichText';
 import { Select } from '../ui/Select';
 import { type QuestionRow, questions } from './api';
 import { kinds } from './kinds';
+import { Thumb } from './Picture';
 import { moved } from './kinds/rows';
 import { texts } from './texts';
 
@@ -184,6 +185,7 @@ export function QuestionPicker({
                   className="hover:bg-soft flex min-h-14 w-full items-center gap-3 px-2 py-2 text-left"
                 >
                   <Plus aria-hidden="true" className="text-brand-ink size-5 shrink-0" />
+                  {q.figure && <Thumb url={q.figure} />}
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 break-words">
                       <WithFormulas text={q.stem} />

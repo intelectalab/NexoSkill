@@ -1,9 +1,11 @@
-import { Check, Circle } from 'lucide-react';
+import { Check, Circle, CircleCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { RichText, WithFormulas } from '../../ui/RichText';
 import type { ReadyQuestion, UnreadQuestion } from '../api';
 import { kinds } from '../kinds';
+import { Sheet } from '../../ui/Sheet';
+import { Player } from '../Player';
 import { Stem } from '../Stem';
 import { texts } from '../texts';
 
@@ -87,3 +89,65 @@ export const UnreadCard = ({ question: q }: { question: UnreadQuestion }) => (
     </p>
   </section>
 );
+
+/** Así venía en el archivo y así la verá el alumno, con lo que se conservó. */
+export function Compared({ question: q }: { question: ReadyQuestion }) {
+  if (q.preview === null) return <ReadyCard question={q} />;
+  const right = q.shown.lines.filter((line) => line.right);
+  return (
+    <article className="grid gap-3">
+      <p className="text-muted text-[15px]">
+        {q.number}. {kinds[q.kind]?.name}
+        {q.topic && ` · ${q.topic}`}
+      </p>
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        <details open={window.innerWidth >= 768} className="bg-soft min-w-0 rounded-2xl px-5">
+          <summary className="cursor-pointer py-4 font-bold">{t.before}</summary>
+          <p className="pb-5 font-mono text-[15px] break-words whitespace-pre-wrap">{q.before}</p>
+        </details>
+        <div className="grid min-w-0 gap-3">
+          <p className="pt-4 font-bold max-md:pt-0">{t.after}</p>
+          <Sheet inert className="sm:p-5">
+            <Player
+              kind={q.preview.kind}
+              prompt={q.preview.prompt}
+              response={null}
+              result={null}
+              still
+              onCheck={() => Promise.reject(new Error('Solo se mira'))}
+            />
+          </Sheet>
+          <ul className="grid gap-1 empty:hidden">
+            {right.map((line, i) => (
+              <li key={i} className="text-ok flex items-start gap-2 font-semibold break-words">
+                <Check role="img" aria-label={t.right} className="mt-1 size-4 shrink-0" />
+                <span className="min-w-0">
+                  <WithFormulas text={line.text} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          <ul className="flex flex-wrap gap-2 empty:hidden">
+            {q.kept.map((what) => (
+              <li
+                key={what}
+                className="bg-ok-soft text-ok flex items-center gap-1.5 rounded-xl px-2.5 py-0.5 text-[15px] font-semibold"
+              >
+                <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
+                {t.kept[what]}
+              </li>
+            ))}
+            {q.notes.map((note) => (
+              <li
+                key={note}
+                className="bg-warn-soft text-warn rounded-xl px-2.5 py-0.5 text-[15px] font-semibold"
+              >
+                {note}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </article>
+  );
+}

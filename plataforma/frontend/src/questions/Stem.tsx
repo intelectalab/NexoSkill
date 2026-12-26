@@ -1,6 +1,6 @@
 import { RichText } from '../ui/RichText';
 import type { Prompt } from './api';
-import { Picture } from './Picture';
+import { Figure } from './Picture';
 import { texts } from './texts';
 
 /** Lo que se lee antes de responder: el caso, la pregunta y sus figuras, cada una en su lugar. */
@@ -12,7 +12,7 @@ export function Stem({ prompt }: { prompt: Prompt }) {
   const loose = figures.map((_, i) => i).filter((i) => !placed.includes(i));
   const figure = (at: number) => {
     const image = figures[at]?.image;
-    return image && <Picture key={`figura-${String(at)}`} image={image} />;
+    return image && <Figure key={`figura-${String(at)}`} image={image} />;
   };
   if (!story && figures.length === 0)
     return <RichText text={parts.filter((_, i) => i % 2 === 0).join('')} />;

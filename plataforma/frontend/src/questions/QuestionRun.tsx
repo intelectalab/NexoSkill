@@ -3,6 +3,7 @@ import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { ChildContext } from '../theme/child';
 import { Button } from '../ui/Button';
 import { Tick } from '../ui/Pen';
+import { Sheet } from '../ui/Sheet';
 import type { ActivityQuestion, Played, Result } from './api';
 import { Player } from './Player';
 import { type Stage, StageContext } from './stage';
@@ -99,11 +100,11 @@ export function QuestionRun({
         </ol>
       </nav>
 
-      <section
+      <Sheet
         key={at}
         ref={view}
         tabIndex={-1}
-        className={`outline-none border-line bg-surface grid gap-4 rounded-2xl border p-5 sm:p-8 ${question ? '' : 'justify-items-start'}`}
+        className={`grid gap-4 outline-none ${question ? '' : 'justify-items-start'}`}
       >
         {question ? (
           <>
@@ -134,7 +135,7 @@ export function QuestionRun({
         ) : (
           children(setAt)
         )}
-      </section>
+      </Sheet>
     </div>
   );
 }

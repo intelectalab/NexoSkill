@@ -24,6 +24,8 @@ export interface QuestionRow {
   id: string;
   kind: string;
   stem: string;
+  /** Enlace a su primera figura, si tiene. */
+  figure: string | null;
   topic: string;
   level: Level;
   status: Status;
@@ -174,7 +176,7 @@ export interface ReadyQuestion {
   notes: string[];
   before: string;
   /** Lo que llegó entero: FORMULA, IMAGE, TABLE, UNIT, VARIABLES. */
-  kept: string[];
+  kept: ('FORMULA' | 'IMAGE' | 'TABLE' | 'UNIT' | 'VARIABLES')[];
   images: number;
   traits: Trait[];
   /** La misma en dos archivos lleva la misma huella. */
