@@ -203,8 +203,6 @@ export const texts = {
     category: 'Categoría',
     firstCategory: 'Guías',
     body: 'Artículo',
-    bodyHint:
-      'Deja una línea vacía entre párrafos. «## » hace un subtítulo, «- » una lista, **así** negrita.',
     at: 'Cuándo se publica (opcional)',
     atHint: 'Vacío: apenas toques «Publicar». Con una fecha futura, espera hasta ese día.',
     publish: 'Publicar',

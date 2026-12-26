@@ -11,6 +11,9 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Loaded } from '../ui/Loaded';
 import { NameTag } from '../ui/NameTag';
+import { plain } from '../ui/plain';
+import { RichText } from '../ui/RichText';
+import { TextFiles } from '../ui/text/place';
 import { useLoad } from '../ui/useLoad';
 import { eachPart, money, shop, type WebBundle, type WebCourse } from './api';
 import { PlanDetail } from './PlanDetail';
@@ -47,7 +50,13 @@ export function WebPage({ institution }: { institution: Institution }) {
             <header className={`grid items-center gap-8 ${photo ? 'md:grid-cols-2' : ''}`}>
               <div className="grid gap-4">
                 <h1 className="text-4xl font-bold text-balance">{say(t.title)}</h1>
-                {intro && <p className="max-w-prose text-lg whitespace-pre-line">{intro}</p>}
+                {intro && (
+                  <TextFiles value="/api/v1/web/files/">
+                    <div className="max-w-prose text-lg">
+                      <RichText text={intro} />
+                    </div>
+                  </TextFiles>
+                )}
                 <div className="flex flex-wrap items-center gap-4">
                   <Button onClick={() => setAsking({ title: t.ask, product: null })}>
                     {t.ask}
@@ -158,7 +167,9 @@ function CourseCards({
         {courses.map((course) => (
           <li key={course.id} className={box}>
             <Cover id={course.id} title={course.title} cover={course.cover} full />
-            {course.summary && <p className="text-muted break-words">{course.summary}</p>}
+            {course.summary && (
+              <p className="text-muted line-clamp-6 break-words">{plain(course.summary)}</p>
+            )}
             {course.sections.length > 0 && (
               <details>
                 <summary className="flex min-h-11 cursor-pointer items-center font-semibold">

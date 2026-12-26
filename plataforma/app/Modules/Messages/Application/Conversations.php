@@ -10,6 +10,7 @@ use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Messages\Domain\Events\MessageSent;
 use App\Shared\Tenancy\TenantContext;
+use App\Shared\Text\Marks;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use stdClass;
@@ -31,7 +32,7 @@ final readonly class Conversations
         $last = DB::table('family_messages')->whereIn('thread_id', $rows->pluck('id')->all())->selectRaw('distinct on (thread_id) thread_id, author_id, body')->orderBy('thread_id')->orderByDesc('created_at')->get()->keyBy('thread_id');
         $names = $this->names($rows->all());
 
-        return array_values($rows->map(fn (stdClass $t): array => [...$this->shown($t, $names), 'last' => Str::limit($last[$t->id]->body ?? '', 90), 'last_mine' => ($last[$t->id]->author_id ?? null) === $this->person->id()])->all());
+        return array_values($rows->map(fn (stdClass $t): array => [...$this->shown($t, $names), 'last' => Str::limit(Marks::plain($last[$t->id]->body ?? ''), 90), 'last_mine' => ($last[$t->id]->author_id ?? null) === $this->person->id()])->all());
     }
 
     /** @return array<string, mixed> con sus últimos mensajes, que quedan leídos */

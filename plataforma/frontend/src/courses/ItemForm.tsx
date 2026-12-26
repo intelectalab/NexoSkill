@@ -16,6 +16,7 @@ import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
+import { TextEditor } from '../ui/TextEditor';
 import { useSubmit } from '../ui/useSubmit';
 import {
   courses,
@@ -204,7 +205,7 @@ export function ItemForm({
     <Dialog
       title={item ? item.title : t.newTitle(texts.types[type][0])}
       onClose={onClose}
-      wide={['ACTIVITY', 'SLIDES', 'VIDEO', 'SURVEY', 'CHOICE'].includes(type)}
+      wide={!['FILE', 'LINK'].includes(type)}
     >
       <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
         {form.message && <Notice>{form.message}</Notice>}
@@ -218,19 +219,15 @@ export function ItemForm({
         />
 
         {(type === 'LABEL' || type === 'TEXT') && (
-          <label className="grid gap-1">
-            <span className="font-semibold">{t.text}</span>
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              rows={type === 'TEXT' ? 12 : 5}
-              maxLength={20000}
-              aria-invalid={form.fields.text ? true : undefined}
-              className={`bg-surface rounded-xl border px-4 py-3 ${form.fields.text ? 'border-bad' : 'border-muted'}`}
-            />
-            <span className="text-muted">{t.textHint}</span>
-            {form.fields.text && <span className="text-bad font-semibold">{form.fields.text}</span>}
-          </label>
+          <TextEditor
+            size="full"
+            label={t.text}
+            rows={type === 'TEXT' ? 12 : 5}
+            maxLength={20000}
+            value={text}
+            onChange={setText}
+            error={form.fields.text}
+          />
         )}
 
         {type === 'LINK' && (
@@ -300,18 +297,16 @@ export function ItemForm({
                   }
                   error={form.fields[`pages.${String(i)}.title`]}
                 />
-                <label className="grid gap-1">
-                  <span className="font-semibold">{t.pageBody}</span>
-                  <textarea
-                    value={page.body}
-                    rows={6}
-                    maxLength={20000}
-                    onChange={(e) =>
-                      setPages(pages.map((p, j) => (j === i ? { ...p, body: e.target.value } : p)))
-                    }
-                    className="border-muted bg-surface rounded-xl border px-4 py-3"
-                  />
-                </label>
+                <TextEditor
+                  size="full"
+                  label={t.pageBody}
+                  rows={7}
+                  maxLength={20000}
+                  value={page.body}
+                  onChange={(body) =>
+                    setPages((now) => now.map((p, j) => (j === i ? { ...p, body } : p)))
+                  }
+                />
               </div>
             ))}
             {form.fields.pages && <p className="text-bad font-semibold">{form.fields.pages}</p>}

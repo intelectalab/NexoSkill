@@ -13,7 +13,7 @@ final readonly class TicketController
 {
     public const array TOPICS = ['COURSES', 'GRADES', 'CERTIFICATES', 'ACCOUNT', 'PAYMENTS', 'OTHER'];
 
-    private const array BODY = ['body' => ['required', 'string', 'max:2000']];
+    private const array BODY = ['body' => ['required', 'string', 'max:5000']];
 
     private const array TEXTS = ['body.*' => 'Escribe qué pasa, en hasta 2000 letras.', 'subject.*' => 'Escribe el asunto, en hasta 120 letras.', 'topic.*' => 'Elige de qué trata.', 'priority.*' => 'Elige la prioridad.'];
 

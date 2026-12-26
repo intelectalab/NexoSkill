@@ -19,6 +19,7 @@ use App\Modules\Platform\Http\PlatformSession;
 use App\Modules\Platform\Http\PostController;
 use App\Modules\Platform\Http\SessionController;
 use App\Modules\Platform\Http\SiteController;
+use App\Modules\Platform\Http\SiteFileController;
 use App\Modules\Platform\Http\StatusController;
 use App\Modules\Platform\Http\SupportController;
 use App\Modules\Platform\Infrastructure\DatabaseProbe;
@@ -69,6 +70,9 @@ final class PlatformServiceProvider extends ServiceProvider
             Route::get('status', StatusController::class);
         });
 
+        // Las imágenes y los archivos que el equipo de NexoSkill pone en su blog y en sus respuestas
+        Route::middleware('throttle:900,1')->get('api/v1/site/files/{file}', [SiteFileController::class, 'show'])->whereUuid('file');
+
         // Un colegio entero sale a Internet con la misma dirección: el límite es más amplio
         Route::middleware('throttle:900,1')->prefix('api/v1/landing')->group(function (): void {
             Route::get('', [LandingController::class, 'show']);
@@ -106,6 +110,8 @@ final class PlatformServiceProvider extends ServiceProvider
                     Route::post('institutions/{institution}/administrators', [InstitutionController::class, 'inviteAdministrator'])->whereUuid('institution');
                     Route::post('institutions/{institution}/administrators/phone', [InstitutionController::class, 'forgetAdministratorPhone'])->whereUuid('institution');
                     Route::get('support', [SupportController::class, 'index']);
+                    Route::get('support/files/{file}', [SupportController::class, 'textFile'])->whereUuid('file');
+                    Route::post('site-files', [SiteFileController::class, 'store']);
                     Route::get('support/{ticket}', [SupportController::class, 'show'])->whereUuid('ticket');
                     Route::post('support/{ticket}', [SupportController::class, 'answer'])->whereUuid('ticket');
                     Route::put('support/{ticket}', [SupportController::class, 'prioritize'])->whereUuid('ticket');

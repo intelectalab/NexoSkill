@@ -75,8 +75,8 @@ final readonly class LeadController
     public function openWeb(Request $request): JsonResponse
     {
         $request->merge(['whatsapp' => preg_replace('/[^0-9A-Za-z]/', '', $request->string('whatsapp')->value()) ?: null]);
-        $request->validate(['open' => ['required', 'boolean'], 'intro' => ['nullable', 'string', 'max:600'], 'whatsapp' => ['nullable', 'regex:/^[0-9]{8,15}$/D']],
-            ['intro.*' => 'Admite hasta 600 letras.', 'whatsapp.*' => 'Escribe el número con el código del país, por ejemplo 51 999 888 777.']);
+        $request->validate(['open' => ['required', 'boolean'], 'intro' => ['nullable', 'string', 'max:10000'], 'whatsapp' => ['nullable', 'regex:/^[0-9]{8,15}$/D']],
+            ['intro.*' => 'Admite hasta 10 000 letras.', 'whatsapp.*' => 'Escribe el número con el código del país, por ejemplo 51 999 888 777.']);
         abort_unless($this->features->sells(), 404);
         $open = $request->boolean('open');
         DB::transaction(function () use ($request, $open): void {

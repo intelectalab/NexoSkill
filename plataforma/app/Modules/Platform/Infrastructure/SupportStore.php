@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Platform\Infrastructure;
 
 use App\Shared\Complaints\ComplaintBook;
+use App\Shared\Text\Marks;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
@@ -36,6 +37,15 @@ final class SupportStore
     public function messages(string $id): array
     {
         return array_values($this->db()->table('support_messages')->where('ticket_id', $id)->orderBy('created_at')->get()->all());
+    }
+
+    /** De qué institución es un archivo que alguien puso en una consulta a NexoSkill. Nulo si ninguna lo muestra. */
+    public function institutionOfFile(string $file): ?string
+    {
+        $found = $this->db()->table('support_messages as m')->join('support_tickets as t', 't.id', '=', 'm.ticket_id')->where('t.scope', 'PLATFORM')
+            ->where('m.body', 'like', "%$file%")->get(['m.tenant_id', 'm.body'])->first(fn (stdClass $m): bool => Marks::shows($m->body, $file));
+
+        return $found?->tenant_id;
     }
 
     public function answer(string $id, string $body, string $adminId): stdClass

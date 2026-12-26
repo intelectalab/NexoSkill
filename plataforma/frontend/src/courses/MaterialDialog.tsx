@@ -7,6 +7,7 @@ import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import { useSubmit } from '../ui/useSubmit';
 import {
   examples,
@@ -70,13 +71,13 @@ export function MaterialDialog({
             onChange={(e) => setDraft({ ...draft, title: e.target.value })}
             error={add.fields.title}
           />
-          <TextArea
+          <TextEditor
+            size="full"
             label={t.content}
-            hint={t.marks}
             rows={13}
             maxLength={20000}
             value={draft.text}
-            onChange={(e) => setDraft({ ...draft, text: e.target.value })}
+            onChange={(text) => setDraft({ ...draft, text: text })}
             error={add.fields.text}
           />
           {add.message && <Notice>{add.message}</Notice>}

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import { when } from '../dates';
-import { PlainText } from '../participation/common';
+import { RichText } from '../ui/RichText';
 
 /** Lo que se dijeron, de lo primero a lo último. Se abre en lo último. */
 export function Said({
@@ -31,7 +31,7 @@ export function Said({
             <span className="text-ink font-semibold break-words">{m.mine ? you : m.author}</span>
             <span>{when(m.at)}</span>
           </p>
-          <PlainText text={m.body} />
+          <RichText text={m.body} />
         </li>
       ))}
     </ul>

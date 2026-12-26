@@ -4,22 +4,22 @@ import { useDeferredValue, useState } from 'react';
 import { when } from '../dates';
 import type { Role } from '../institution/api';
 import { card, Tag } from '../participation/common';
-import { navigate } from '../router';
 import { useMay } from '../permissions';
+import { navigate } from '../router';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
-import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Contact, messages, type OpenThread, type Thread } from './api';
 import { Said } from './Said';
 import { texts as t } from './texts';
 
-const MAX = 2000;
+const MAX = 5000;
 const nameOf = (thread: Thread) => thread.with ?? t.office;
 
 /** Las conversaciones entre las familias y la institución. */
@@ -127,13 +127,13 @@ function Reply({ id, onSent }: { id: string; onSent: (next: OpenThread) => void 
   return (
     <form onSubmit={form.onSubmit} className={card} noValidate>
       {form.message && <Notice>{form.message}</Notice>}
-      <TextArea
+      <TextEditor
         label={t.message}
         hint={t.privacy}
         rows={3}
         maxLength={MAX}
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onChange={(text) => setBody(text)}
         error={form.fields.body}
       />
       <Button type="submit" className="justify-self-start" disabled={form.busy}>
@@ -214,14 +214,14 @@ function Write({ role, onClose }: { role: Role; onClose: () => void }) {
               {t.change}
             </Button>
           </div>
-          <TextArea
+          <TextEditor
             label={t.message}
             hint={t.privacy}
             rows={5}
             maxLength={MAX}
             value={body}
             autoFocus
-            onChange={(e) => setBody(e.target.value)}
+            onChange={(text) => setBody(text)}
             error={form.fields.body}
           />
           <div className="flex flex-wrap gap-3">

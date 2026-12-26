@@ -333,7 +333,11 @@ export function CourseContent({
         {edits && course.sections.length > 0 && (
           <ShareBox course={course} young={level === 'KINDER'} onShared={onChange} />
         )}
-        {course.summary && <p className="text-lg">{course.summary}</p>}
+        {course.summary && (
+          <div className="text-lg">
+            <RichText text={course.summary} />
+          </div>
+        )}
         {error && <Notice>{error}</Notice>}
         {all.length === 0 && !editing && (
           <div className="bg-soft grid justify-items-start gap-3 rounded-2xl p-5">

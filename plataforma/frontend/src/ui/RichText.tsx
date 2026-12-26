@@ -1,19 +1,32 @@
-import { Fragment, type ReactNode, useContext } from 'react';
+import { Download, Info } from 'lucide-react';
+import { Fragment, lazy, type ReactNode, Suspense, useContext, useMemo } from 'react';
 
 import { ChildContext } from '../theme/child';
 import { Formula } from './Formula';
+import { Link } from './Link';
+import { coursePart, fileUrl, places, TextFiles, widths } from './text/place';
+import {
+  type Block,
+  type Embed,
+  type ImageBlock,
+  type Inline,
+  type ListBlock,
+  readBlocks,
+  type Run,
+} from './text/read';
+
+const Media = lazy(() => import('./text/Media').then((m) => ({ default: m.Media })));
 
 /**
- * Texto con formato simple, como lo escribe un docente:
- *   # Título · ## Subtítulo · - lista · 1. lista numerada · **negrita** · *cursiva* · [texto](https://…) · `x^2 + 1`
+ * Texto con formato, como lo guarda el editor: las marcas están en ui/text/read.ts.
  * Se convierte en elementos de React, nunca en HTML: no hay forma de colar un <script>.
  */
 export function RichText({ text }: { text: string }) {
-  const blocks = text.replace(/\r\n?/g, '\n').split(/\n{2,}/);
+  const blocks = useMemo(() => readBlocks(text), [text]);
   return (
-    <div className="grid gap-4 leading-relaxed">
-      {blocks.map((block, i) => (
-        <Block key={i} block={block.trim()} />
+    <div className="flow-root space-y-4 leading-relaxed break-words">
+      {blocks.map(({ block }, i) => (
+        <Drawn key={i} block={block} />
       ))}
     </div>
   );
@@ -26,80 +39,214 @@ export function WithFormulas({ text }: { text: string }) {
     .map((part, i) => (i % 2 === 1 ? <Formula key={i} text={part} /> : part));
 }
 
-function Block({ block }: { block: string }) {
-  if (block === '') return null;
-  const heading = /^(#{1,2})\s+(.*)$/.exec(block);
-  if (heading && !block.includes('\n')) {
-    const content = inline(heading[2] ?? '');
-    return heading[1] === '#' ? (
-      <h2 className="text-2xl font-bold">{content}</h2>
-    ) : (
-      <h3 className="text-xl font-bold">{content}</h3>
-    );
-  }
+const inner = 'flow-root space-y-3';
 
-  const lines = block.split('\n');
-  if (lines.every((line) => /^\s*[-*]\s+/.test(line))) {
-    return (
-      <ul className="list-disc space-y-1 pl-6">
-        {lines.map((line, i) => (
-          <li key={i}>{inline(line.replace(/^\s*[-*]\s+/, ''))}</li>
-        ))}
-      </ul>
-    );
+function Drawn({ block }: { block: Block }) {
+  switch (block.type) {
+    case 'heading':
+      return block.level === 1 ? (
+        <h2 className="text-2xl font-bold">
+          <Line of={block.of} />
+        </h2>
+      ) : (
+        <h3 className="text-xl font-bold">
+          <Line of={block.of} />
+        </h3>
+      );
+    case 'paragraph':
+      return (
+        <p>
+          <Line of={block.of} />
+        </p>
+      );
+    case 'list':
+      return <List list={block} />;
+    case 'quote':
+      return (
+        <blockquote className="border-brand-ink grid gap-3 border-l-4 pl-4">
+          {block.of.map((p, i) => (
+            <p key={i}>
+              <Line of={p} />
+            </p>
+          ))}
+        </blockquote>
+      );
+    case 'table': {
+      const [first, ...rest] = block.rows;
+      const cell = 'border-line border px-3 py-2 text-left align-top';
+      return (
+        <div className="overflow-x-auto" tabIndex={0} role="group" aria-label="Tabla">
+          <table className="border-collapse">
+            {block.header && first && (
+              <thead>
+                <tr>
+                  {first.map((c, i) => (
+                    <th key={i} scope="col" className={`${cell} bg-soft font-bold`}>
+                      <Line of={c} />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+            )}
+            <tbody>
+              {(block.header ? rest : block.rows).map((row, i) => (
+                <tr key={i}>
+                  {row.map((c, j) => (
+                    <td key={j} className={cell}>
+                      <Line of={c} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+    case 'callout':
+      return (
+        <div role="note" className="bg-warn-soft border-warn flex gap-3 rounded-xl border-l-4 p-4">
+          <Info aria-hidden="true" className="text-warn mt-0.5 size-6 shrink-0" />
+          <div className={`${inner} min-w-0 flex-1`}>
+            <All of={block.of} />
+          </div>
+        </div>
+      );
+    case 'columns':
+      return (
+        <div className={`grid gap-5 ${block.of.length > 2 ? 'md:grid-cols-3' : 'sm:grid-cols-2'}`}>
+          {block.of.map((column, i) => (
+            <div key={i} className={`${inner} min-w-0`}>
+              <All of={column} />
+            </div>
+          ))}
+        </div>
+      );
+    case 'code':
+      return (
+        <pre
+          tabIndex={0}
+          className="bg-soft overflow-x-auto rounded-xl p-4 font-mono text-[15px] leading-normal"
+        >
+          <code>{block.text}</code>
+        </pre>
+      );
+    default:
+      return <EmbedView block={block} />;
   }
-  if (lines.every((line) => /^\s*\d+[.)]\s+/.test(line))) {
-    return (
-      <ol className="list-decimal space-y-1 pl-6">
-        {lines.map((line, i) => (
-          <li key={i}>{inline(line.replace(/^\s*\d+[.)]\s+/, ''))}</li>
-        ))}
-      </ol>
-    );
-  }
+}
 
+const All = ({ of }: { of: Block[] }) => of.map((block, i) => <Drawn key={i} block={block} />);
+
+/** Una imagen, un archivo, un audio o un video dentro del texto. */
+export function EmbedView({ block }: { block: Embed }) {
+  const base = useContext(TextFiles);
+  const child = useContext(ChildContext);
+  switch (block.type) {
+    case 'image':
+      return <Figure block={block} />;
+    case 'audio':
+      return (
+        <figure className="grid gap-1">
+          <audio controls preload="metadata" src={fileUrl(base, block.id)} className="w-full" />
+          <figcaption className="text-muted">{block.name}</figcaption>
+        </figure>
+      );
+    case 'file':
+      return child ? null : (
+        <a
+          href={fileUrl(base, block.id)}
+          download={block.name}
+          className="border-line hover:bg-soft flex min-h-14 max-w-xl items-center gap-3 rounded-xl border px-4 py-2 font-semibold no-underline"
+        >
+          <Download aria-hidden="true" className="text-brand-ink size-5 shrink-0" />
+          <span className="min-w-0 break-words">{block.name}</span>
+        </a>
+      );
+    case 'video':
+      return (
+        <Suspense fallback={<div className="bg-soft aspect-video rounded-xl" />}>
+          <Media video={block.url} />
+        </Suspense>
+      );
+  }
+}
+
+function Figure({ block }: { block: ImageBlock }) {
+  const base = useContext(TextFiles);
+  const [kind, name = ''] = block.ref.split(':');
   return (
-    <p>
-      {lines.map((line, i) => (
-        <Fragment key={i}>
-          {i > 0 && <br />}
-          {inline(line)}
-        </Fragment>
-      ))}
-    </p>
+    <figure className={`grid gap-1 ${widths[block.size]} ${places[block.place]}`}>
+      {kind === 'dibujo' ? (
+        <div role="img" aria-label={block.alt}>
+          <Suspense fallback={<div className="h-40" />}>
+            <Media drawn={name} />
+          </Suspense>
+        </div>
+      ) : (
+        <img
+          src={fileUrl(base, name)}
+          alt={block.alt}
+          loading="lazy"
+          className="max-h-[75dvh] w-full rounded-xl object-contain"
+        />
+      )}
+      {block.credit && <figcaption className="text-muted text-[15px]">{block.credit}</figcaption>}
+    </figure>
   );
 }
 
-/** Un enlace a otra página. A un niño no lo saca de aquí: queda solo el texto. */
-function Outside({ href, children }: { href: string | undefined; children: ReactNode }) {
-  if (useContext(ChildContext)) return children;
+function List({ list }: { list: ListBlock }) {
+  const items = list.items.map((item, i) => (
+    <li key={i}>
+      <Line of={item.of} />
+      {item.inside.map((l, j) => (
+        <List key={j} list={l} />
+      ))}
+    </li>
+  ));
+  return list.ordered ? (
+    <ol start={list.start} className="list-decimal space-y-1 pl-6">
+      {items}
+    </ol>
+  ) : (
+    <ul className="list-disc space-y-1 pl-6">{items}</ul>
+  );
+}
+
+const Line = ({ of }: { of: Inline[] }) =>
+  of.map((run, i) => (
+    <Fragment key={i}>
+      {'line' in run ? <br /> : 'formula' in run ? <Formula text={run.formula} /> : marked(run)}
+    </Fragment>
+  ));
+
+function marked(run: Run): ReactNode {
+  let out: ReactNode = run.text;
+  if (run.under) out = <u>{out}</u>;
+  if (run.italic) out = <em>{out}</em>;
+  if (run.bold) out = <strong>{out}</strong>;
+  return run.href === undefined ? out : <Goes to={run.href}>{out}</Goes>;
+}
+
+/** Un enlace. A un niño no lo saca de aquí: queda solo el texto. */
+function Goes({ to, children }: { to: string; children: ReactNode }) {
+  const child = useContext(ChildContext);
+  const look = 'text-brand-ink underline';
+  if (child) return children;
+  if (to.startsWith('curso:')) {
+    const path = coursePart(to);
+    return path === null ? (
+      children
+    ) : (
+      <Link to={path} className={look}>
+        {children}
+      </Link>
+    );
+  }
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="text-brand-ink underline">
+    <a href={to} target="_blank" rel="noopener noreferrer nofollow" className={look}>
       {children}
     </a>
   );
-}
-
-const TOKEN = /`([^`]+)`|\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g;
-
-function inline(text: string): ReactNode[] {
-  const out: ReactNode[] = [];
-  let last = 0;
-  for (const match of text.matchAll(TOKEN)) {
-    const at = match.index;
-    if (at > last) out.push(text.slice(last, at));
-    const [, formula, bold, italic, label, href] = match;
-    if (formula !== undefined) out.push(<Formula key={at} text={formula} />);
-    else if (bold !== undefined) out.push(<strong key={at}>{bold}</strong>);
-    else if (italic !== undefined) out.push(<em key={at}>{italic}</em>);
-    else
-      out.push(
-        <Outside key={at} href={href}>
-          {label}
-        </Outside>,
-      );
-    last = at + match[0].length;
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return out;
 }

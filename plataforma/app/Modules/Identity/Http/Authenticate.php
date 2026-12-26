@@ -40,7 +40,7 @@ final readonly class Authenticate
         }
 
         // Quien tocó un dibujo, o entró desde la cuenta de su familia, no demostró más que eso: llega a sus clases, sus juegos y sus muros, y a nada más de su cuenta
-        if (SignedInPerson::asChild($request->session()) && ! ($request->is('api/v1/learn/courses', 'api/v1/learn/courses/*', 'api/v1/learn/games', 'api/v1/learn/games/time', 'api/v1/courses/*/wall/*', 'api/v1/files/*') && ! $request->is('*/quizzes/*', '*/attendance'))) {
+        if (SignedInPerson::asChild($request->session()) && ! ($request->is('api/v1/learn/courses', 'api/v1/learn/courses/*', 'api/v1/learn/games', 'api/v1/learn/games/time', 'api/v1/courses/*/wall/*', 'api/v1/files/*', 'api/v1/text-files/*') && ! $request->is('*/quizzes/*', '*/attendance'))) {
             return new JsonResponse(['code' => 'FORBIDDEN', 'message' => 'Para ver esto, ingresa con tu contraseña.'], 403);
         }
 

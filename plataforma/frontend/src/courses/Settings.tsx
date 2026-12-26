@@ -11,6 +11,7 @@ import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
+import { TextEditor } from '../ui/TextEditor';
 import { useSubmit } from '../ui/useSubmit';
 import { courses, type Draft, type Person } from './api';
 import { CoverForm } from './CoverForm';
@@ -67,22 +68,17 @@ export function Settings({ course, onSaved }: { course: Draft; onSaved: (draft: 
           }}
           error={form.fields.title}
         />
-        <label className="grid gap-1">
-          <span className="font-semibold">{t.summary}</span>
-          <textarea
-            value={summary}
-            maxLength={400}
-            rows={3}
-            onChange={(e) => {
-              setSummary(e.target.value);
-              setSaved(false);
-            }}
-            className="border-muted bg-surface rounded-xl border px-4 py-3"
-          />
-          {form.fields.summary && (
-            <span className="text-bad font-semibold">{form.fields.summary}</span>
-          )}
-        </label>
+        <TextEditor
+          label={t.summary}
+          maxLength={4000}
+          rows={4}
+          value={summary}
+          onChange={(next) => {
+            setSummary(next);
+            setSaved(false);
+          }}
+          error={form.fields.summary}
+        />
         <Select
           label={t.level}
           options={{ '': t.sameLevel, ...levelNames }}

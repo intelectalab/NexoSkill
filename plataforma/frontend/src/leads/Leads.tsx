@@ -10,8 +10,10 @@ import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { RichText } from '../ui/RichText';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import type { Lead, LeadInput, LeadsApi, OpenLead, Stage } from './api';
@@ -294,13 +296,13 @@ function Notes({
       <h3 className="text-xl font-bold">{t.history}</h3>
       <form onSubmit={form.onSubmit} noValidate className="grid gap-3">
         {form.message && <Notice>{form.message}</Notice>}
-        <TextArea
+        <TextEditor
           label={t.note}
           rows={2}
-          maxLength={1000}
+          maxLength={4000}
           value={body}
           error={form.fields.body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(text) => setBody(text)}
         />
         <Button
           type="submit"
@@ -317,7 +319,7 @@ function Notes({
         <ul className="grid gap-3">
           {lead.notes.map((note, i) => (
             <li key={i} className="grid">
-              <span className="break-words whitespace-pre-line">{note.body}</span>
+              <RichText text={note.body} />
               <span className="text-muted">
                 {note.author} · {when(note.at)}
               </span>

@@ -18,6 +18,7 @@ import { levelOfStudents } from '../theme/level';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { Switch } from '../ui/Switch';
+import { TextCourse } from '../ui/text/place';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
@@ -116,108 +117,112 @@ export function CourseEditor({ id }: { id: string }) {
     }));
   const tab = pick(tabs);
 
+  // Las etiquetas se leen en el curso y no tienen página propia
+  const parts = course.sections.flatMap((s) => s.items.filter((i) => i.type !== 'LABEL'));
   return (
-    <section className="grid gap-5">
-      <CourseBand
-        title={course.title}
-        back={t.back}
-        cover={course.cover}
-        lines={[
-          ...(teachers.length > 0 ? [teachers.join(', ')] : []),
-          ...(course.version === null ? [say(t.neverPublished)] : []),
-        ]}
-        aside={
-          edits && (
-            <Switch
-              label={t.mode}
-              on={editing}
-              onChange={(on) => {
-                setEditing(on);
-                if (on) setTab('content');
-              }}
-            />
-          )
-        }
-        tabs={tabs}
-        tab={tab}
-        onTab={setTab}
-      />
-
-      {tab === 'content' && edits && (
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <p className={course.has_changes ? 'text-warn font-semibold' : 'text-muted'}>
-            {say(
-              course.version === null
-                ? t.publishFirst
-                : course.has_changes
-                  ? t.changes
-                  : t.upToDate,
-            )}
-          </p>
-          {course.has_changes && (
-            <Button onClick={publish.run} disabled={publish.busy}>
-              {t.publish}
-            </Button>
-          )}
-        </div>
-      )}
-      <p role="status" className={notice ? 'text-ok font-semibold' : 'sr-only'}>
-        {notice}
-      </p>
-      {problem && <Notice>{problem}</Notice>}
-
-      {tab === 'content' && (
-        <CourseContent
-          course={course}
-          level={level}
-          edits={edits}
-          editing={editing}
-          onEditing={() => setEditing(true)}
-          onForm={(section, type, item) => setForm({ section, type, item })}
-          onChange={setCourse}
-        />
-      )}
-      {tab === 'evaluations' && (
-        <Evaluations
-          course={course}
-          onCreate={
-            edits && course.sections.length > 0
-              ? (type) => setForm({ section: course.sections.at(-1)?.id ?? '', type, item: null })
-              : null
+    <TextCourse value={parts}>
+      <section className="grid gap-5">
+        <CourseBand
+          title={course.title}
+          back={t.back}
+          cover={course.cover}
+          lines={[
+            ...(teachers.length > 0 ? [teachers.join(', ')] : []),
+            ...(course.version === null ? [say(t.neverPublished)] : []),
+          ]}
+          aside={
+            edits && (
+              <Switch
+                label={t.mode}
+                on={editing}
+                onChange={(on) => {
+                  setEditing(on);
+                  if (on) setTab('content');
+                }}
+              />
+            )
           }
-          onEdit={(section, item) => setForm({ section, type: item.type, item })}
+          tabs={tabs}
+          tab={tab}
+          onTab={setTab}
         />
-      )}
-      {tab === 'grades' && (
-        <Marks
-          courseId={id}
-          onSaved={() => void courses.get(id).then(setCourse, () => undefined)}
-        />
-      )}
-      {tab === 'bank' && <BankView courseId={course.id} />}
-      {tab === 'people' && <Participants courseId={course.id} />}
-      {tab === 'attendance' && <Attendance courseId={course.id} />}
-      {tab === 'day' && <DayAgenda courseId={course.id} />}
-      {tab === 'areas' && <Areas courseId={course.id} />}
-      {tab === 'certificate' && <CourseCertificate courseId={course.id} />}
-      {tab === 'report' && <CourseReport courseId={course.id} />}
-      {tab === 'settings' && <Settings course={course} onSaved={setCourse} />}
 
-      {form && (
-        <ItemForm
-          course={course}
-          sectionId={form.section}
-          type={form.type}
-          item={form.item}
-          kinder={level === 'KINDER'}
-          onSaved={(next) => {
-            setCourse(next);
-            setForm(null);
-          }}
-          onClose={() => setForm(null)}
-        />
-      )}
-    </section>
+        {tab === 'content' && edits && (
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <p className={course.has_changes ? 'text-warn font-semibold' : 'text-muted'}>
+              {say(
+                course.version === null
+                  ? t.publishFirst
+                  : course.has_changes
+                    ? t.changes
+                    : t.upToDate,
+              )}
+            </p>
+            {course.has_changes && (
+              <Button onClick={publish.run} disabled={publish.busy}>
+                {t.publish}
+              </Button>
+            )}
+          </div>
+        )}
+        <p role="status" className={notice ? 'text-ok font-semibold' : 'sr-only'}>
+          {notice}
+        </p>
+        {problem && <Notice>{problem}</Notice>}
+
+        {tab === 'content' && (
+          <CourseContent
+            course={course}
+            level={level}
+            edits={edits}
+            editing={editing}
+            onEditing={() => setEditing(true)}
+            onForm={(section, type, item) => setForm({ section, type, item })}
+            onChange={setCourse}
+          />
+        )}
+        {tab === 'evaluations' && (
+          <Evaluations
+            course={course}
+            onCreate={
+              edits && course.sections.length > 0
+                ? (type) => setForm({ section: course.sections.at(-1)?.id ?? '', type, item: null })
+                : null
+            }
+            onEdit={(section, item) => setForm({ section, type: item.type, item })}
+          />
+        )}
+        {tab === 'grades' && (
+          <Marks
+            courseId={id}
+            onSaved={() => void courses.get(id).then(setCourse, () => undefined)}
+          />
+        )}
+        {tab === 'bank' && <BankView courseId={course.id} />}
+        {tab === 'people' && <Participants courseId={course.id} />}
+        {tab === 'attendance' && <Attendance courseId={course.id} />}
+        {tab === 'day' && <DayAgenda courseId={course.id} />}
+        {tab === 'areas' && <Areas courseId={course.id} />}
+        {tab === 'certificate' && <CourseCertificate courseId={course.id} />}
+        {tab === 'report' && <CourseReport courseId={course.id} />}
+        {tab === 'settings' && <Settings course={course} onSaved={setCourse} />}
+
+        {form && (
+          <ItemForm
+            course={course}
+            sectionId={form.section}
+            type={form.type}
+            item={form.item}
+            kinder={level === 'KINDER'}
+            onSaved={(next) => {
+              setCourse(next);
+              setForm(null);
+            }}
+            onClose={() => setForm(null)}
+          />
+        )}
+      </section>
+    </TextCourse>
   );
 }
 

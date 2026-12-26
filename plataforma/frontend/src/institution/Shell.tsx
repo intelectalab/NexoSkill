@@ -18,12 +18,13 @@ import { institutionBook, institutionDesk } from '../support/api';
 import { texts as support } from '../support/texts';
 import type { Level } from '../theme/level';
 import { Link } from '../ui/Link';
+import { learnerTools, staffTools, TextToolsContext } from '../ui/text/upload';
 import { useLoad } from '../ui/useLoad';
 import type { Institution, Me } from './api';
 import { BandSlot } from './band';
 import { Create } from './Create';
-import { type Group, groupIcons, groupName, type MenuItem, menuOf } from './menus';
 import { Finder } from './Finder';
+import { type Group, groupIcons, groupName, type MenuItem, menuOf } from './menus';
 import { texts } from './texts';
 
 const t = texts.shell;
@@ -392,7 +393,9 @@ export function Shell({
         <main id="contenido" className="min-w-0">
           <div ref={setBand} />
           <div className="mx-auto w-full max-w-7xl px-4 pt-7 pb-16 lg:px-[5%]">
-            <BandSlot value={band}>{children}</BandSlot>
+            <TextToolsContext value={staff ? staffTools : learnerTools}>
+              <BandSlot value={band}>{children}</BandSlot>
+            </TextToolsContext>
           </div>
         </main>
       </div>

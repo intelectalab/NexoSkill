@@ -1,5 +1,6 @@
 import { useSay } from '../template';
 import { Link } from '../ui/Link';
+import { plain } from '../ui/plain';
 import { useLoad } from '../ui/useLoad';
 import { money, shop } from './api';
 import { texts } from './texts';
@@ -35,7 +36,7 @@ export function ShopBlock() {
             <span className="grid min-w-0 flex-1 basis-56">
               <span className="font-semibold break-words">{item.title}</span>
               {item.summary && (
-                <span className="text-muted line-clamp-2 break-words">{item.summary}</span>
+                <span className="text-muted line-clamp-2 break-words">{plain(item.summary)}</span>
               )}
             </span>
             <span className="font-semibold">{item.cost}</span>

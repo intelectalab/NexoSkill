@@ -10,6 +10,7 @@ import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import type {
   AnySettings,
   PauseSettings,
@@ -143,12 +144,12 @@ function Instructions({
   label?: string;
 }) {
   return (
-    <TextArea
+    <TextEditor
       label={label}
       rows={3}
       maxLength={5000}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(text) => onChange(text)}
       error={error}
     />
   );

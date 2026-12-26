@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Http;
 
 use App\Modules\Files\Application\Contracts\FileCatalog;
+use App\Modules\Files\Application\Contracts\TextFiles;
 use App\Modules\Sales\Application\Offers;
 use App\Modules\Sales\Application\Plans;
 use App\Modules\Sales\Domain\Events\LeadArrived;
 use App\Modules\Tenancy\Application\Contracts\Features;
 use App\Shared\Leads\LeadBook;
 use App\Shared\Tenancy\TenantContext;
+use App\Shared\Text\Marks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +47,18 @@ final readonly class WebController
             abort_unless(str_contains($covers, "\"id\":\"$picture\""), 404);
 
             return $files->openPicture($picture) ?? abort(404);
+        });
+    }
+
+    /** Lo que muestra el texto de presentación de la página, y ningún otro archivo de la institución. */
+    public function textFile(string $file, TextFiles $files): Response
+    {
+        abort_unless($this->features->showsWeb(), 404);
+
+        return $this->context->elevate(function () use ($file, $files): Response {
+            abort_unless(Marks::shows((string) DB::table('sales_settings')->value('web_intro'), $file), 404);
+
+            return $files->open($file) ?? abort(404);
         });
     }
 

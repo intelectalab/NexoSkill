@@ -47,10 +47,10 @@ final readonly class StoreImage implements ImageStore
      *
      * @return array{id: string, name: string, size: int, mime: string, status: string}
      */
-    public function storePhoto(UploadedFile $upload, string $purpose): array
+    public function storePhoto(UploadedFile $upload, string $purpose, int $maxSide = 2400): array
     {
         $name = Str::limit(trim((string) preg_replace('/[\x00-\x1F\x7F\/\\\\]+/u', ' ', pathinfo($upload->getClientOriginalName(), PATHINFO_FILENAME))), 190, '') ?: 'foto';
-        $id = $this->store(self::shrink($upload, 2400, 'file'), $purpose, 'private', "$name.webp");
+        $id = $this->store(self::shrink($upload, $maxSide, 'file'), $purpose, 'private', "$name.webp");
 
         return ['id' => $id, 'name' => "$name.webp", 'size' => (int) $this->context->elevate(fn () => DB::table('files')->where('id', $id)->value('size_bytes')), 'mime' => 'image/webp', 'status' => 'CLEAN'];
     }

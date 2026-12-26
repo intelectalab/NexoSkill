@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { Scene } from '../questions/board/draft';
 import { SceneView } from '../questions/board/SceneView';
 import { Link } from '../ui/Link';
+import { plain } from '../ui/plain';
 import type { WorldLook } from './api';
 import { colorOf } from './world';
 
@@ -37,7 +38,7 @@ export function CourseRow({
             <span className="font-display text-2xl leading-tight font-bold break-words group-hover:underline">
               {c.title}
             </span>
-            {c.summary && <span className="text-muted line-clamp-2">{c.summary}</span>}
+            {c.summary && <span className="text-muted line-clamp-2">{plain(c.summary)}</span>}
             {children}
           </span>
           {end}

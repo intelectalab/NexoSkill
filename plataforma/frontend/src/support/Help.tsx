@@ -13,14 +13,14 @@ import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
-import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type OpenTicket, support, type Topic, topics } from './api';
 import { BOOK_PATH, questions, texts } from './texts';
 
 const t = texts.help;
-const LETTERS = 2000;
+const LETTERS = 5000;
 
 /** Lo que más se pregunta, y mis consultas a quien puede resolverlas. */
 export function Help({ role, ticketId }: { role: Role; ticketId: string | undefined }) {
@@ -127,13 +127,13 @@ function Ask({ onClose }: { onClose: () => void }) {
           onChange={(e) => setTopic(e.target.value as Topic)}
           error={form.fields.topic}
         />
-        <TextArea
+        <TextEditor
           label={t.body}
           hint={t.bodyHint}
           rows={5}
           maxLength={LETTERS}
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(text) => setBody(text)}
           error={form.fields.body}
         />
         <div className="flex flex-wrap gap-3">
@@ -189,13 +189,13 @@ function More({ ticket, onSent }: { ticket: OpenTicket; onSent: (next: OpenTicke
   return (
     <form onSubmit={form.onSubmit} className={card} noValidate>
       {(form.message ?? solve.message) && <Notice>{form.message ?? solve.message}</Notice>}
-      <TextArea
+      <TextEditor
         label={t.more}
         hint={closed ? t.reopen : undefined}
         rows={3}
         maxLength={LETTERS}
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onChange={(text) => setBody(text)}
         error={form.fields.body}
       />
       <div className="flex flex-wrap gap-3">

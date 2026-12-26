@@ -11,6 +11,8 @@ import { Desk } from '../support/Desk';
 import { BOOK_PATH, texts as support } from '../support/texts';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
+import { TextFiles } from '../ui/text/place';
+import { platformTools, TextToolsContext } from '../ui/text/upload';
 import { type Admin, api } from './api';
 import { Header } from './Header';
 import { Institutions } from './Institutions';
@@ -54,11 +56,13 @@ export function PlatformApp() {
     if (/^\/soporte(\/|$)/.test(path))
       return (
         <main className="mx-auto max-w-4xl px-4 py-8">
-          <Desk
-            api={platformDesk}
-            about={support.desk.platform}
-            ticketId={path.split('/')[2] || undefined}
-          />
+          <TextFiles value="/api/v1/platform/support/files/">
+            <Desk
+              api={platformDesk}
+              about={support.desk.platform}
+              ticketId={path.split('/')[2] || undefined}
+            />
+          </TextFiles>
         </main>
       );
     if (path === '/reclamaciones')
@@ -78,7 +82,7 @@ export function PlatformApp() {
     return (
       <>
         <Header admin={state.admin} onLeave={leave} />
-        {page()}
+        <TextToolsContext value={platformTools}>{page()}</TextToolsContext>
       </>
     );
   if (state.kind === 'out') return <Login onEnter={(admin) => setState({ kind: 'in', admin })} />;

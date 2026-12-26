@@ -11,6 +11,7 @@ import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { api } from './api';
@@ -176,12 +177,14 @@ function Editor({
               {...field('summary')}
             />
             <Field label={t.category} maxLength={40} {...field('category')} />
-            <TextArea
+            <TextEditor
+              size="full"
               label={t.body}
-              hint={t.bodyHint}
               rows={16}
               maxLength={20000}
-              {...field('body')}
+              value={draft.body}
+              error={fields.body}
+              onChange={(body) => change({ body })}
             />
             <Field
               label={t.at}

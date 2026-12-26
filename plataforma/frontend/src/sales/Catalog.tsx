@@ -1,15 +1,16 @@
 import { type ReactNode, useState } from 'react';
 
 import { Cover } from '../courses/Cover';
-import { navigate } from '../router';
-import { Tag } from '../participation/common';
 import { PathsLink } from '../courses/MyPaths';
+import { Tag } from '../participation/common';
+import { navigate } from '../router';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { plain } from '../ui/plain';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import {
@@ -113,7 +114,9 @@ export function Catalog() {
                 {data.map((course) => (
                   <li key={course.id} className={box}>
                     <Cover id={course.id} title={course.title} cover={course.cover} />
-                    {course.summary && <p className="text-muted break-words">{course.summary}</p>}
+                    {course.summary && (
+                      <p className="text-muted line-clamp-6 break-words">{plain(course.summary)}</p>
+                    )}
                     {course.sections.length > 0 && (
                       <details>
                         <summary className="flex min-h-11 cursor-pointer items-center font-semibold">

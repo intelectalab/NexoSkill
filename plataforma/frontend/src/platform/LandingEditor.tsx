@@ -12,6 +12,7 @@ import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { api } from './api';
@@ -259,13 +260,14 @@ function Form({
               <p className="text-muted">{t.legal.hint}</p>
             </div>
             {(['terms', 'privacy'] as const).map((what) => (
-              <TextArea
+              <TextEditor
+                size="full"
                 key={what}
                 label={t.legal[what]}
                 value={draft[what] ?? ''}
                 maxLength={30000}
                 rows={8}
-                onChange={(e) => set({ [what]: e.target.value })}
+                onChange={(text) => set({ [what]: text })}
                 error={form.fields[what]}
               />
             ))}

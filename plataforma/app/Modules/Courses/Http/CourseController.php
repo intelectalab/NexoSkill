@@ -163,7 +163,7 @@ final readonly class CourseController
     {
         $request->validate([
             'title' => ['required', 'string', 'max:160'],
-            'summary' => ['nullable', 'string', 'max:400'],
+            'summary' => ['nullable', 'string', 'max:4000'],
             'sequential' => ['boolean'],
             'level' => ['nullable', Rule::enum(Level::class)],
             'drawing' => ['nullable', 'string', 'max:40', 'regex:/^[a-z][a-z-]*$/D'],

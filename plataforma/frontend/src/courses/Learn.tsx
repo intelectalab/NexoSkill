@@ -7,10 +7,10 @@ import { mine } from '../grades/api';
 import { CourseMarks } from '../grades/MyGrades';
 import { Quiz } from '../grades/Quiz';
 import { Task } from '../grades/Task';
+import { onSent } from '../http';
 import { isShared } from '../participation/api';
 import { SharedView } from '../participation/SharedView';
 import { Activity } from '../questions/Activity';
-import { onSent } from '../http';
 import { hrefOf, navigate } from '../router';
 import { useFeature, useSay } from '../template';
 import { useCourseLevel } from '../theme/level';
@@ -29,8 +29,8 @@ import { CourseRow } from './CourseRow';
 import { PathsLink } from './MyPaths';
 import { PracticeItem } from './PracticeItem';
 import { columns, CourseIndex, ItemLine, SectionBox } from './sections';
-import { countOf, placeOf, resumeAt, started } from './steps';
 import { StepNav, StepsBar } from './StepNav';
+import { countOf, placeOf, resumeAt, started } from './steps';
 import { useCourseTab } from './tabs';
 import { texts } from './texts';
 
@@ -156,7 +156,11 @@ function LearnerContent({ course }: { course: LearnCourse }) {
         }))}
       />
       <div className="grid content-start gap-4">
-        {course.summary && <p className="text-lg">{course.summary}</p>}
+        {course.summary && (
+          <div className="text-lg">
+            <RichText text={course.summary} />
+          </div>
+        )}
         {course.on_hold && (
           <div className="bg-warn-soft text-warn grid justify-items-start gap-1 rounded-2xl p-5">
             <p>{say(t.onHold)}</p>

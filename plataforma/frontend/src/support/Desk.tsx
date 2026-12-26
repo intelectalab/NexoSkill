@@ -9,7 +9,7 @@ import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
-import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type DeskApi, type OpenDeskTicket, type Priority, type Status, topics } from './api';
@@ -159,12 +159,12 @@ function Open({
       <Said messages={ticket.messages} you={texts.you} />
       <form onSubmit={answer.onSubmit} className={card} noValidate>
         {message && <Notice>{message}</Notice>}
-        <TextArea
+        <TextEditor
           label={t.answer}
           rows={4}
-          maxLength={2000}
+          maxLength={5000}
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(text) => setBody(text)}
           error={answer.fields.body}
         />
         <div className="flex flex-wrap gap-3">

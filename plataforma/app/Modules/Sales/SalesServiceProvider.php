@@ -49,6 +49,7 @@ final class SalesServiceProvider extends ServiceProvider
 
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::get('web', [WebController::class, 'show']);
+            Route::get('web/files/{file}', [WebController::class, 'textFile'])->whereUuid('file');
             Route::get('web/pictures/{picture}', [WebController::class, 'picture'])->whereUuid('picture');
             Route::post('web/leads', [WebController::class, 'store'])->middleware('throttle:leads');
 

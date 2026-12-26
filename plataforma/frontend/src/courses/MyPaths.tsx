@@ -7,6 +7,7 @@ import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { plain } from '../ui/plain';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { finished, type MyPath, myPaths, type PathStep, stepNow } from './pathsApi';
@@ -157,7 +158,7 @@ function Step({
         <div className="grid min-w-0 flex-1 basis-56 gap-1">
           {now && <p className="font-semibold">{t.now}</p>}
           <h3 className="text-xl leading-tight font-bold break-words">{course.title}</h3>
-          {course.summary && <p className="text-muted line-clamp-2">{course.summary}</p>}
+          {course.summary && <p className="text-muted line-clamp-2">{plain(course.summary)}</p>}
           <p className={done ? 'text-ok font-semibold' : 'text-muted tabular-nums'}>
             {t.state[course.state](course.progress)}
           </p>

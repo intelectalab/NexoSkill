@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { courses } from '../courses/api';
 import { fromLocal, when } from '../dates';
 import type { Role } from '../institution/api';
-import { card, PlainText, Tag } from '../participation/common';
-import { levelOfStudents } from '../theme/level';
-import { navigate, useOpening } from '../router';
+import { card, Tag } from '../participation/common';
 import { useMay } from '../permissions';
+import { navigate, useOpening } from '../router';
+import { levelOfStudents } from '../theme/level';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
@@ -16,8 +16,9 @@ import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { RichText } from '../ui/RichText';
 import { Select } from '../ui/Select';
-import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Announcement, notices } from './api';
@@ -52,7 +53,7 @@ function One({
           <span>{when(item.at)}</span>
         </p>
       </header>
-      <PlainText text={item.body} />
+      <RichText text={item.body} />
       {item.mine && item.spoken && <p className="text-muted">{t.spoken(item.spoken)}</p>}
       {ack.message && <Notice>{ack.message}</Notice>}
       {item.acked === false && (
@@ -298,12 +299,12 @@ function Write({
             onChange={(e) => setTitle(e.target.value)}
             error={form.fields.title}
           />
-          <TextArea
+          <TextEditor
             label={f.body}
             rows={5}
             maxLength={4000}
             value={body}
-            onChange={(e) => setBody(e.target.value)}
+            onChange={(text) => setBody(text)}
             error={form.fields.body}
           />
           <Select

@@ -1,0 +1,169 @@
+import { useContext, useState } from 'react';
+
+import { readSource } from '../../participation/players';
+import { Button } from '../Button';
+import { Dialog } from '../Dialog';
+import { Field } from '../Field';
+import { FormulaField } from '../FormulaField';
+import { Select } from '../Select';
+import { TextCourse } from './place';
+import { texts } from './texts';
+
+const Foot = ({
+  onSave,
+  onClose,
+  children,
+}: {
+  onSave: () => void;
+  onClose: () => void;
+  children?: React.ReactNode;
+}) => (
+  <div className="flex flex-wrap gap-3">
+    <Button onClick={onSave}>{texts.save}</Button>
+    {children}
+    <Button look="plain" onClick={onClose}>
+      {texts.cancel}
+    </Button>
+  </div>
+);
+
+/** Enter guarda: estas ventanas no pueden ser un formulario, porque ya están dentro de uno. */
+const onEnter = (save: () => void) => (e: React.KeyboardEvent) => {
+  if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement)) return;
+  e.preventDefault();
+  save();
+};
+
+export function LinkDialog({
+  href,
+  text,
+  onDone,
+  onRemove,
+  onClose,
+}: {
+  href: string | null;
+  text: string;
+  onDone: (href: string, text: string) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}) {
+  const t = texts.links;
+  const parts = useContext(TextCourse);
+  const isPart = href?.startsWith('curso:') ?? false;
+  const [address, setAddress] = useState(isPart ? '' : (href ?? ''));
+  const [part, setPart] = useState(isPart ? (href ?? '') : '');
+  const [label, setLabel] = useState(text);
+  const [bad, setBad] = useState(false);
+  const save = () => {
+    const typed = address.trim();
+    const full = /^[\w-]+(\.[\w-]+)+(\/|$)/.test(typed) ? `https://${typed}` : typed;
+    const next = part || full;
+    if (!part && !/^https:\/\/[^\s)]+\.[^\s)]+$/.test(full)) return setBad(true);
+    onDone(next, label.trim() || (parts.find((p) => `curso:${p.id}` === part)?.title ?? next));
+  };
+  return (
+    <Dialog title={t.title} onClose={onClose}>
+      <div className="grid gap-5" onKeyDown={onEnter(save)}>
+        <Field
+          label={t.address}
+          hint={t.addressHint}
+          type="url"
+          inputMode="url"
+          value={address}
+          onChange={(e) => {
+            setAddress(e.target.value);
+            setPart('');
+          }}
+          error={bad ? t.bad : undefined}
+        />
+        {parts.length > 0 && (
+          <Select
+            label={t.part}
+            options={{
+              '': t.choose,
+              ...Object.fromEntries(parts.map((p) => [`curso:${p.id}`, p.title])),
+            }}
+            value={part}
+            onChange={(e) => {
+              setPart(e.target.value);
+              setAddress('');
+              setBad(false);
+            }}
+          />
+        )}
+        <Field label={t.text} value={label} onChange={(e) => setLabel(e.target.value)} />
+        <Foot onSave={save} onClose={onClose}>
+          {href !== null && (
+            <Button look="plain" onClick={onRemove}>
+              {t.remove}
+            </Button>
+          )}
+        </Foot>
+      </div>
+    </Dialog>
+  );
+}
+
+export function VideoDialog({
+  url: saved,
+  onDone,
+  onClose,
+}: {
+  url: string;
+  onDone: (url: string) => void;
+  onClose: () => void;
+}) {
+  const t = texts.videos;
+  const [url, setUrl] = useState(saved);
+  const [bad, setBad] = useState(false);
+  const save = () => {
+    // También sirve el código de inserción que dan esos sitios
+    const found = (/<iframe[^>]*\ssrc=["']([^"']+)["']/i.exec(url)?.[1] ?? url.trim()).replaceAll(
+      '&amp;',
+      '&',
+    );
+    if (readSource(found) === null || /[\s\]]/.test(found) || !found.startsWith('https://'))
+      return setBad(true);
+    onDone(found);
+  };
+  return (
+    <Dialog title={t.title} onClose={onClose}>
+      <div className="grid gap-5" onKeyDown={onEnter(save)}>
+        <Field
+          label={t.address}
+          hint={t.hint}
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          error={bad ? t.bad : undefined}
+        />
+        <Foot onSave={save} onClose={onClose} />
+      </div>
+    </Dialog>
+  );
+}
+
+export function FormulaDialog({
+  text: saved,
+  onDone,
+  onClose,
+}: {
+  text: string;
+  onDone: (text: string) => void;
+  onClose: () => void;
+}) {
+  const t = texts.formulas;
+  const [text, setText] = useState(saved);
+  const save = () => {
+    const clean = text.replaceAll('`', '').trim();
+    if (clean) onDone(clean);
+    else onClose();
+  };
+  return (
+    <Dialog title={t.title} onClose={onClose}>
+      <div className="grid gap-5" onKeyDown={onEnter(save)}>
+        <FormulaField label={t.label} hint={t.hint} value={text} onValue={setText} />
+        <Foot onSave={save} onClose={onClose} />
+      </div>
+    </Dialog>
+  );
+}

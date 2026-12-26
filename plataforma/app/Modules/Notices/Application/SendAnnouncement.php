@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Notices\Application;
 
 use App\Shared\Tenancy\TenantContext;
+use App\Shared\Text\Marks;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,7 @@ final class SendAnnouncement implements ShouldQueue
             if ($a === null) {
                 return;
             }
-            $notifier->send(array_values(array_diff($recipients->of($a->audience, $a->course_id), [$a->author_id])), 'ANNOUNCEMENT', $a->title, Str::limit($a->body, 600), '/anuncios', self::key($a->id), $a->by_email);
+            $notifier->send(array_values(array_diff($recipients->of($a->audience, $a->course_id), [$a->author_id])), 'ANNOUNCEMENT', $a->title, Str::limit(Marks::plain($a->body), 600), '/anuncios', self::key($a->id), $a->by_email);
         }));
     }
 }

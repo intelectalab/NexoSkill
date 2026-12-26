@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
 
+import { plain } from './plain';
+import { RichText } from './RichText';
+
 /** El lapicero rojo del docente. Aparece solo cuando algo se corrige: nunca de adorno. */
 export function Tick({
   wrong = false,
@@ -57,14 +60,14 @@ export function PenScore({ children }: { children: ReactNode }) {
   );
 }
 
-/** Lo que escribió el docente. Si es largo va con la letra de siempre, que se lee mejor. */
+/** Lo que escribió el docente. Si es largo o lleva formato, va con la letra de siempre, que se lee mejor. */
 const SHORT = 160;
 export function TeacherNote({ text }: { text: string }) {
-  return (
-    <p
-      className={`break-words whitespace-pre-wrap ${text.length > SHORT ? '' : 'font-pen text-pen text-lg leading-loose'}`}
-    >
+  return text.length <= SHORT && plain(text) === text.trim() ? (
+    <p className="font-pen text-pen text-lg leading-loose break-words whitespace-pre-wrap">
       {text}
     </p>
+  ) : (
+    <RichText text={text} />
   );
 }

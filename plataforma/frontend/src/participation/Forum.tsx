@@ -10,11 +10,11 @@ import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { RichText } from '../ui/RichText';
-import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type ForumState, type Post, read, type Room, roomOf, send, type TopicState } from './api';
-import { Attach, By, card, joined, Like, More, PlainText, PostFiles, Quiet, Tag } from './common';
+import { Attach, By, card, joined, Like, More, PostFiles, Quiet, Tag } from './common';
 import { texts } from './texts';
 
 const t = texts.forum;
@@ -130,12 +130,12 @@ function NewTopic({
         onChange={(e) => setTitle(e.target.value)}
         error={form.fields.title}
       />
-      <TextArea
+      <TextEditor
         label={t.body}
         rows={6}
         maxLength={10000}
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onChange={(text) => setBody(text)}
         error={form.fields.body}
       />
       {attach && (
@@ -284,7 +284,7 @@ function Message({
   if (!editing)
     return (
       <>
-        <PlainText text={post.body} />
+        <RichText text={post.body} />
         {children}
         {post.can_edit && (
           <Quiet
@@ -312,13 +312,13 @@ function Message({
           error={form.fields.title}
         />
       )}
-      <TextArea
+      <TextEditor
         label={t.body}
         rows={5}
         maxLength={10000}
         value={body}
         autoFocus
-        onChange={(e) => setBody(e.target.value)}
+        onChange={(text) => setBody(text)}
         error={form.fields.body}
       />
       <div className="flex flex-wrap gap-3">
@@ -344,12 +344,12 @@ function Reply({ path, onSaved }: { path: string; onSaved: (next: TopicState) =>
   return (
     <form className={card} noValidate onSubmit={form.onSubmit}>
       {form.message && <Notice>{form.message}</Notice>}
-      <TextArea
+      <TextEditor
         label={t.reply}
         rows={4}
         maxLength={10000}
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onChange={(text) => setBody(text)}
         error={form.fields.body}
       />
       <Button type="submit" className="justify-self-start" disabled={form.busy}>

@@ -10,7 +10,7 @@ import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
-import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { sales, type WebSetup } from './api';
@@ -66,14 +66,15 @@ function Form({ setup, onSaved }: { setup: WebSetup; onSaved: (next: WebSetup) =
           </a>
         </p>
       )}
-      <TextArea
+      <TextEditor
+        size="full"
         label={t.intro}
         hint={t.introHint}
         rows={4}
-        maxLength={600}
+        maxLength={10000}
         value={draft.intro}
         error={form.fields.intro}
-        onChange={(e) => change({ intro: e.target.value })}
+        onChange={(text) => change({ intro: text })}
       />
       <Field
         label={t.whatsapp}

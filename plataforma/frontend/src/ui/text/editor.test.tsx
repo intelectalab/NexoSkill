@@ -1,0 +1,187 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
+
+import { TextEditor } from '../TextEditor';
+import { clean, rtfImages } from './paste';
+import { TextCourse } from './place';
+import { type TextTools, TextToolsContext } from './upload';
+
+vi.unmock('./Editor');
+// jsdom no mide el texto: el editor pregunta dónde está el cursor
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect = () => new DOMRect();
+document.elementFromPoint = () => null;
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+};
+
+// Cargarlo tarda si el equipo está ocupado: que no cuente en la primera prueba
+beforeAll(async () => {
+  await import('./Editor');
+}, 60_000);
+
+const id = '01234567-89ab-7def-8123-456789abcdef';
+const said = vi.fn<(text: string) => void>();
+afterEach(() => {
+  cleanup();
+  said.mockClear();
+});
+const tools: TextTools = {
+  upload: (file) => Promise.resolve({ id, name: file.name, status: 'CLEAN' }),
+  library: null,
+  copy: () => Promise.resolve({ id, name: 'x', status: 'CLEAN' }),
+};
+
+function Box({ start, size = 'full' }: { start: string; size?: 'short' | 'full' }) {
+  const [text, setText] = useState(start);
+  return (
+    <TextToolsContext value={tools}>
+      <TextCourse value={[{ id, title: 'Tarea 1' }]}>
+        <TextEditor
+          label="Contenido"
+          size={size}
+          value={text}
+          onChange={(next) => {
+            said(next);
+            setText(next);
+          }}
+        />
+        <button onClick={() => setText('')}>Vaciar</button>
+      </TextCourse>
+    </TextToolsContext>
+  );
+}
+async function open(start: string, size?: 'short' | 'full') {
+  render(<Box start={start} {...(size ? { size } : {})} />);
+  return screen.findByRole('textbox', { name: 'Contenido' }, { timeout: 5_000 });
+}
+const last = () => said.mock.calls.at(-1)?.[0];
+function paste(where: HTMLElement, data: Record<string, string>, files: File[] = []) {
+  fireEvent.paste(where, {
+    clipboardData: { getData: (type: string) => data[type] ?? '', files, types: Object.keys(data) },
+  });
+}
+
+test('abrir un texto no lo cambia, tampoco si estaba escrito de otra manera', async () => {
+  await open('# Hola\n\n\n\n* uno\n* dos\n\n`x^2`\n\n| a | b |\n| c | d |\n\n```\ncódigo\n```');
+  await act(() => new Promise((r) => setTimeout(r, 50)));
+  expect(said).not.toHaveBeenCalled();
+});
+
+test('cambiar un bloque deja los demás letra por letra', async () => {
+  const box = await open('*  uno\n*  dos\n\nPárrafo');
+  paste(box, { 'text/html': '<p>Nuevo</p>' });
+  await waitFor(() => expect(last()).toMatch(/\n\nPárrafo$/));
+  await userEvent.click(screen.getByRole('button', { name: 'Tabla' }));
+  await waitFor(() => expect(last()).toContain('|---|---|'));
+});
+
+test('la barra corta no trae lo del editor completo', async () => {
+  await open('Hola', 'short');
+  for (const name of [
+    'Negrita',
+    'Cursiva',
+    'Subrayado',
+    'Enlace',
+    'Imagen',
+    'Archivo',
+    'Video',
+    'Fórmula',
+  ])
+    expect(screen.getByRole('button', { name })).toBeVisible();
+  for (const name of ['Tabla', 'Audio', 'Columnas', 'Aviso', 'Código'])
+    expect(screen.queryByRole('button', { name })).toBeNull();
+});
+
+test('al poner un aviso o columnas se sigue escribiendo adentro', async () => {
+  await open('');
+  await userEvent.click(screen.getByRole('button', { name: 'Aviso' }));
+  // El botón queda encendido porque el cursor está dentro del recuadro
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Aviso' })).toHaveAttribute('aria-pressed', 'true'),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Aviso' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Columnas' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Columnas' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    ),
+  );
+});
+
+test('pegar desde Word conserva títulos, listas, tablas y negrita, y quita el resto', async () => {
+  const box = await open('');
+  paste(box, {
+    'text/html': `<html><head><style>p{color:red}</style></head><body><!--StartFragment-->
+      <p class=MsoHeading1 style="color:red">Seguridad</p>
+      <p class=MsoNormal>Usa <b>casco</b> <span style="text-decoration:underline">siempre</span><o:p></o:p></p>
+      <p class=MsoListParagraph style="mso-list:l0 level1 lfo1"><![if !supportLists]><span style="mso-list:Ignore">·  </span><![endif]>Uno</p>
+      <p class=MsoListParagraph style="mso-list:l0 level2 lfo1"><![if !supportLists]><span style="mso-list:Ignore">o  </span><![endif]>Dentro</p>
+      <p class=MsoListParagraph style="mso-list:l0 level1 lfo1"><![if !supportLists]><span style="mso-list:Ignore">·  </span><![endif]>Dos</p>
+      <table border=1><tr><td><p>Área</p></td><td><p>Riesgo</p></td></tr><tr><td>Taller</td><td>Alto</td></tr></table>
+      <script>alert(1)</script><img src="file:///C:/a.png"></body></html>`,
+  });
+  await waitFor(() => expect(said).toHaveBeenCalled());
+  expect(last()).toBe(
+    '# Seguridad\n\nUsa **casco** {_siempre_}\n\n- Uno\n  - Dentro\n- Dos\n\n| Área | Riesgo |\n| Taller | Alto |',
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent('Una imagen de lo que pegaste');
+});
+
+test('la imagen pegada se sube y queda en su sitio', async () => {
+  const box = await open('');
+  paste(box, {
+    'text/html': `<p>Antes</p><p><img alt="Un casco" src="data:image/png;base64,${btoa('foto')}"></p><p>Después</p>`,
+  });
+  await waitFor(() =>
+    expect(last()).toBe(`Antes\n\n![Un casco](imagen:${id} mediana centro)\n\nDespués`),
+  );
+});
+
+test('una captura pegada pide qué se ve en ella', async () => {
+  const box = await open('');
+  paste(box, {}, [new File(['x'], 'captura.png', { type: 'image/png' })]);
+  expect(await screen.findByText('captura.png')).toBeInTheDocument();
+  const insert = screen.getByRole('button', { name: 'Insertar', hidden: true });
+  await userEvent.click(insert);
+  expect(screen.getByText('Escribe qué se ve en la imagen.')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Qué se ve en la imagen'), {
+    target: { value: 'Un plano' },
+  });
+  await userEvent.click(insert);
+  await waitFor(() => expect(last()).toBe(`![Un plano](imagen:${id} mediana centro)`));
+});
+
+test('enlaza otra parte del curso', async () => {
+  await open('');
+  await userEvent.click(screen.getByRole('button', { name: 'Enlace' }));
+  await userEvent.selectOptions(screen.getByLabelText('O una parte de este curso'), 'Tarea 1');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar', hidden: true }));
+  await waitFor(() => expect(last()).toBe(`[Tarea 1](curso:${id})`));
+});
+
+test('se vacía al enviar', async () => {
+  const box = await open('Hola');
+  await userEvent.click(screen.getByRole('button', { name: 'Vaciar' }));
+  await waitFor(() => expect(box).toHaveTextContent(/^$/));
+  expect(said).not.toHaveBeenCalled();
+});
+
+test('Google Docs: la negrita que envuelve todo no lo es', () => {
+  const { body } = clean(
+    '<b style="font-weight:normal;" id="docs-internal-guid-1"><h3>Tema</h3><p><span style="font-weight:700">Ojo</span> aquí</p></b>',
+  );
+  expect(body.innerHTML).toBe('<h2>Tema</h2><p><span><strong>Ojo</strong></span> aquí</p>');
+});
+
+test('las fotos de Word vienen en RTF', () => {
+  const hex = '89504e470d0a1a0a'.repeat(8);
+  const [found] = rtfImages(`{\\rtf1 {\\pict{\\*\\picprop}\\picw10\\pngblip ${hex}}}`);
+  expect(found).toMatch(/^data:image\/png;base64,iVBORw0K/);
+});

@@ -14,7 +14,7 @@ import { Notice } from '../ui/Notice';
 import { PenScore, TeacherNote } from '../ui/Pen';
 import { RichText } from '../ui/RichText';
 import { Select } from '../ui/Select';
-import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type AnswerReview, grading, type Work } from './api';
@@ -217,13 +217,13 @@ function GradeForm({ work, onReturned }: { work: Work; onReturned: (next: Work) 
       {work.late_days > 0 && work.penalty > 0 && (
         <p className="text-warn font-semibold">{t.penalty(work.late_days, work.penalty)}</p>
       )}
-      <TextArea
+      <TextEditor
         label={t.feedback}
         hint={t.giveBackHint}
         rows={5}
         maxLength={4000}
         value={feedback}
-        onChange={(e) => setFeedback(e.target.value)}
+        onChange={(text) => setFeedback(text)}
         error={save.fields.feedback ?? giveBack.fields.feedback}
       />
       {message && <Notice>{message}</Notice>}
@@ -343,12 +343,12 @@ function AnswersForm({ review }: { review: AnswerReview }) {
                 }
                 error={save.fields[`answers.${String(i)}.points`] ?? save.fields[`points.${a.id}`]}
               />
-              <TextArea
+              <TextEditor
                 label={t.feedback}
                 rows={3}
                 maxLength={2000}
                 value={row.comment}
-                onChange={(e) => set(i, { comment: e.target.value })}
+                onChange={(text) => set(i, { comment: text })}
                 error={save.fields[`answers.${String(i)}.comment`]}
               />
             </div>

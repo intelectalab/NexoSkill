@@ -103,7 +103,7 @@ final readonly class LeadBook
 
     public function note(Request $request, string $id, string $author): void
     {
-        $request->validate(['body' => ['required', 'string', 'max:1000']], self::TEXTS);
+        $request->validate(['body' => ['required', 'string', 'max:4000']], self::TEXTS);
         $this->row($id);
         $this->write($id, $author, $request->string('body')->trim()->value());
     }

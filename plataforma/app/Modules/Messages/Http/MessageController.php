@@ -45,7 +45,7 @@ final readonly class MessageController
         return $this->show($thread);
     }
 
-    private const array BODY = ['body' => ['required', 'string', 'max:2000']];
+    private const array BODY = ['body' => ['required', 'string', 'max:5000']];
 
     private const array TEXTS = ['body.*' => 'Escribe el mensaje, en hasta 2000 letras.', 'student_id.*' => 'Elige a quién le escribes.', 'person_id.*' => 'Elige a quién le escribes.'];
 }

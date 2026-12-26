@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform\Http;
 
+use App\Modules\Files\Application\Contracts\TextFiles;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Platform\Infrastructure\SupportStore;
 use App\Modules\Support\Domain\Events\QuestionAnswered;
@@ -12,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use stdClass;
+use Symfony\Component\HttpFoundation\Response;
 
 /** Lo que las administraciones de las instituciones le preguntan al equipo de NexoSkill. */
 final readonly class SupportController
@@ -38,9 +40,17 @@ final readonly class SupportController
         ], $messages)]]);
     }
 
+    /** Un archivo que alguien puso en su consulta. Ningún otro de su institución se abre desde aquí. */
+    public function textFile(string $file, TextFiles $files): Response
+    {
+        $institution = $this->store->institutionOfFile($file) ?? abort(404);
+
+        return $this->context->runForTenant($institution, fn (): ?Response => $files->open($file)) ?? abort(404);
+    }
+
     public function answer(Request $request, string $ticket): JsonResponse
     {
-        $request->validate(['body' => ['required', 'string', 'max:2000']], ['body.*' => 'Escribe la respuesta, en hasta 2000 letras.']);
+        $request->validate(['body' => ['required', 'string', 'max:5000']], ['body.*' => 'Escribe la respuesta, en hasta 5000 letras.']);
         $answered = $this->store->answer($ticket, $request->string('body')->trim()->value(), PlatformAdminId::of($request));
         $this->context->runForTenant($answered->tenant_id, fn () => event(new QuestionAnswered($ticket, $answered->author_id, $answered->subject)));
 

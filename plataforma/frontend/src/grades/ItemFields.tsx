@@ -5,7 +5,7 @@ import { QuestionPicker } from '../questions/QuestionPicker';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
 import { Select } from '../ui/Select';
-import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import type { QuizSettings, TaskSettings, WorkType } from './api';
 import { texts } from './texts';
 
@@ -178,12 +178,13 @@ export function TaskFields({
 }: Props<TaskSettings> & { kinder: boolean }) {
   return (
     <>
-      <TextArea
+      <TextEditor
+        size="full"
         label={t.text}
         rows={6}
         maxLength={20000}
         value={value.text}
-        onChange={(e) => onChange({ ...value, text: e.target.value })}
+        onChange={(text) => onChange({ ...value, text })}
         error={errors['graded.text']}
       />
       <Field
