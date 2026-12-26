@@ -52,6 +52,9 @@ interface StudentDirectory
      */
     public function lastSeen(array $ids): array;
 
+    /** Cuántos tienen su correo de invitación y todavía no entraron. */
+    public function invited(): int;
+
     /**
      * Cuánta gente entra por día de la semana y tramo de dos horas, desde las 7. Un alumno cuenta una vez por tramo de cada día.
      *

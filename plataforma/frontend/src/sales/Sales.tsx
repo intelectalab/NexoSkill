@@ -4,17 +4,16 @@ import { plainDay, when } from '../dates';
 import { institutionLeads } from '../leads/api';
 import { Leads } from '../leads/Leads';
 import { card, Tag } from '../participation/common';
+import { useOpening } from '../router';
 import { Pager, Tabs } from '../support/Tabs';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
-import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
-import { tabLook, tabRow } from '../ui/tab';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Filter, money, nameOf, type SaleOrder, sales } from './api';
@@ -26,42 +25,22 @@ import { Bundles, Coupons } from './Products';
 import { Register } from './Register';
 import { byHand, methods, texts as t } from './texts';
 
-/** Lo que vende la institución: los pagos por confirmar, y a cuánto y cómo se paga. */
-const tabs = {
-  orders: ['/ventas', Orders],
-  prices: ['/ventas/precios', Prices],
-  bundles: ['/ventas/paquetes', Bundles],
-  plans: ['/ventas/planes', Plans],
-  coupons: ['/ventas/cupones', Coupons],
-  companies: ['/ventas/empresas', Companies],
-  leads: ['/ventas/prospectos', () => <Leads api={institutionLeads} whose="institution" />],
-  site: ['/ventas/pagina', WebSettings],
-} as const;
-type Tab = keyof typeof tabs;
+const parts = {
+  precios: Prices,
+  paquetes: Bundles,
+  planes: Plans,
+  cupones: Coupons,
+  empresas: Companies,
+  prospectos: () => <Leads api={institutionLeads} whose="institution" />,
+  pagina: WebSettings,
+};
 
-export function Sales({ part }: { part: string | undefined }) {
-  const say = useSay();
-  const names = Object.keys(tabs) as Tab[];
-  const tab = names.find((name) => tabs[name][0] === `/ventas/${part ?? ''}`) ?? 'orders';
-  const Page = tabs[tab][1];
+/** Cada parte es una entrada del menú: el título es el de esa entrada. */
+export function Sales({ part, title }: { part: string | undefined; title: string }) {
+  const Page = parts[part as keyof typeof parts] ?? Orders;
   return (
     <section className="grid gap-6">
-      <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
-        <p className="text-muted text-lg">{say(t.about)}</p>
-      </header>
-      <nav aria-label={t.sections} className={tabRow}>
-        {names.map((name) => (
-          <Link
-            key={name}
-            to={tabs[name][0]}
-            aria-current={tab === name ? 'page' : undefined}
-            className={`${tabLook(tab === name)} flex items-center no-underline`}
-          >
-            {t[name]}
-          </Link>
-        ))}
-      </nav>
+      <h1 className="text-4xl font-bold break-words">{title}</h1>
       <Page />
     </section>
   );
@@ -92,6 +71,7 @@ function Orders() {
     [status, query, page, version].join('|'),
   );
   const again = () => setVersion((n) => n + 1);
+  useOpening(true, () => setRegistering(true));
 
   return (
     <>

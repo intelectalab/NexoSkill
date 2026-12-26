@@ -40,7 +40,7 @@ export function Box({
   return (
     <section
       ref={box}
-      className={`border-line bg-surface grid min-w-0 content-start gap-3 rounded-2xl border px-5 py-4.5 ${widths[wide]}`}
+      className={`border-box-line bg-box grid min-w-0 content-start gap-3 rounded-2xl border px-5 py-4.5 ${widths[wide]}`}
     >
       <h2 className="text-xl leading-tight font-semibold">{title}</h2>
       {children}

@@ -1,5 +1,7 @@
 import { createContext, useContext } from 'react';
 
+import type { Level } from './theme/palette';
+
 /** Lo que una institución puede apagar. Apagarlo solo deja de mostrarlo. */
 export const FEATURES = [
   'path',
@@ -29,6 +31,8 @@ export interface Template {
   home: Block[];
   /** Cambió algo de lo que trae su tipo. */
   custom: boolean;
+  /** De qué tipo es. Lo pone la aplicación al entrar: decide el menú y el panel. */
+  level?: Level;
 }
 
 export const PLAIN: Template = {

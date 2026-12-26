@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { plainDay } from '../dates';
 import { card, Tag } from '../participation/common';
+import { useOpening } from '../router';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
@@ -200,6 +201,7 @@ export function Coupons() {
   const [list, error, setList] = useLoad(sales.coupons, 'coupons');
   const [offers] = useLoad(sales.offers, 'offers');
   const [editing, setEditing] = useState<Coupon | 'new' | null>(null);
+  useOpening(true, () => setEditing('new'));
   const titleOf = (id: string | null) =>
     id === null ? say(t.everything) : (offers?.data.find((c) => c.id === id)?.title ?? '');
   const problemOf = (coupon: Coupon) =>

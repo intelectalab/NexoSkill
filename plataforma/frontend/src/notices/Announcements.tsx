@@ -173,8 +173,8 @@ export function ToConfirm() {
   const n = list?.filter((a) => a.acked === false).length ?? 0;
   if (n === 0) return null;
   return (
-    <div className="bg-warn-soft flex flex-wrap items-center gap-3 rounded-2xl p-5">
-      <p className="text-warn min-w-0 flex-1 basis-60 text-lg font-semibold">{t.waiting(n)}</p>
+    <div className="bg-accent text-on-accent flex flex-wrap items-center gap-3 rounded-2xl px-6 py-4">
+      <p className="min-w-0 flex-1 basis-60 text-lg font-semibold">{t.waiting(n)}</p>
       <Button onClick={() => navigate('/anuncios')}>{t.goConfirm}</Button>
     </div>
   );

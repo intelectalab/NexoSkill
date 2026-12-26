@@ -1,5 +1,5 @@
 import { adjust, contrast, mix } from './contrast';
-import { levels, NEUTRAL, palette, type SiteStyle } from './palette';
+import { NEUTRAL, palette, type Scheme, type SiteStyle, type Tints } from './palette';
 
 export interface BrandColors {
   /** Botón principal y marcas de lo elegido. */
@@ -28,18 +28,44 @@ function forScheme(color: string, backgrounds: string[], darkScheme: boolean): B
   return { fill, onFill, text };
 }
 
+/**
+ * El fondo, las cajas, el texto y las líneas de una institución: grises con un toque del color de su marco, para que la
+ * página entera se vea suya. De noche salen de ese mismo marco, más oscuro.
+ */
+export function tints(color: string): Record<Scheme, Tints> {
+  const frame = frameOf(color);
+  const night = mix(frame, BLACK, 0.52);
+  const soft = mix(frame, WHITE, 0.94);
+  return {
+    light: {
+      page: WHITE,
+      surface: WHITE,
+      soft,
+      ink: adjust(mix(frame, BLACK, 0.25), [soft], 13, BLACK),
+      muted: adjust(mix(frame, WHITE, 0.42), [soft], 4.8, BLACK),
+      line: mix(frame, WHITE, 0.83),
+    },
+    dark: {
+      page: night,
+      surface: mix(night, WHITE, 0.07),
+      soft: mix(night, WHITE, 0.13),
+      ink: '#f7f4f7',
+      muted: mix(night, WHITE, 0.79),
+      line: mix(night, WHITE, 0.28),
+    },
+  };
+}
+
 /** El color que eligió la institución, en las versiones que se leen bien en cada tema. */
 export function brandColors(color: string): {
   light: BrandColors;
   dark: BrandColors;
   side: string;
 } {
-  // Contra los fondos de todos los niveles: un curso puede tener otro que su institución
-  const backgrounds = (scheme: 'light' | 'dark') =>
-    Object.values(levels).flatMap((level) => {
-      const { page, surface, soft } = level[scheme];
-      return [page, surface, soft];
-    });
+  const own = tints(color);
+  // Contra sus fondos y contra los del sitio principal, donde también aparece
+  const backgrounds = (scheme: Scheme) =>
+    [own[scheme], palette[scheme]].flatMap(({ page, surface, soft }) => [page, surface, soft]);
   return {
     light: forScheme(color, backgrounds('light'), false),
     dark: forScheme(color, backgrounds('dark'), true),
@@ -114,15 +140,37 @@ export function brandVariables(color: string, style: SiteStyle = 'COVER'): Recor
   };
 }
 
-export function applyBrand(color: string, style: SiteStyle = 'COVER'): void {
+/** Lo mismo, más sus propios fondos, texto y líneas: el aspecto completo de una institución. */
+export function lookVariables(color: string, style: SiteStyle = 'COVER'): Record<string, string> {
+  const { light, dark } = tints(color);
+  const own = (Object.keys(light) as (keyof Tints)[]).map((name) => [
+    `--color-${name}`,
+    `light-dark(${light[name]}, ${dark[name]})`,
+  ]);
+  return {
+    '--color-hero': frameOf(color),
+    ...Object.fromEntries(own),
+    ...brandVariables(color, style),
+  } as Record<string, string>;
+}
+
+let applied: string[] = [];
+function apply(variables: Record<string, string>, style: SiteStyle): void {
   const root = document.documentElement;
   root.dataset.style = style;
-  for (const [name, value] of Object.entries(brandVariables(color, style)))
-    root.style.setProperty(name, value);
+  for (const name of applied) root.style.removeProperty(name);
+  applied = Object.keys(variables);
+  for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, value);
+}
+
+export function applyBrand(color: string, style: SiteStyle = 'COVER'): void {
+  delete document.documentElement.dataset.site;
+  apply(lookVariables(color, style), style);
 }
 
 /** El sitio principal, su administración y lo que se ve antes de conocer la institución. */
 export function applyNeutral(): void {
-  applyBrand(NEUTRAL, 'FORMAL');
+  apply(brandVariables(NEUTRAL, 'FORMAL'), 'FORMAL');
   document.documentElement.dataset.level = 'COMPANY';
+  document.documentElement.dataset.site = 'MAIN';
 }

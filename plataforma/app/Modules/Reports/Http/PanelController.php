@@ -12,10 +12,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/** Las cifras del inicio de quien enseña y cómo las ordena. */
+/** Las cifras del inicio de quien enseña o administra, y cómo las ordena. */
 final readonly class PanelController
 {
-    private const array BLOCKS = ['pending', 'courses', 'soon', 'help', 'visits', 'news', 'shortcuts'];
+    private const array BLOCKS = ['pending', 'courses', 'soon', 'help', 'visits', 'news', 'shortcuts', 'income', 'enrollments', 'products', 'subscribers', 'methods', 'tickets', 'teachers', 'activity'];
 
     public function __construct(private FollowUp $followUp, private QuestionCatalog $questions, private CurrentPerson $person, private TenantContext $context) {}
 
@@ -29,6 +29,13 @@ final readonly class PanelController
         $request->validate(['days' => ['required', 'integer', 'in:7,30,90,180']]);
 
         return new JsonResponse(['data' => $this->followUp->visits($request->integer('days'))]);
+    }
+
+    public function institution(Request $request): JsonResponse
+    {
+        $request->validate(['days' => ['required', 'integer', 'in:7,30,90,180']]);
+
+        return new JsonResponse(['data' => $this->followUp->institution($request->integer('days'))]);
     }
 
     /** Null: el orden de siempre. */

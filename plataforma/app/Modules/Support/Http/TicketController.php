@@ -59,6 +59,11 @@ final readonly class TicketController
         return new JsonResponse($this->tickets->desk($request->string('status')->value() ?: 'OPEN'));
     }
 
+    public function recent(): JsonResponse
+    {
+        return new JsonResponse(['data' => $this->tickets->recent()]);
+    }
+
     public function open(string $ticket): JsonResponse
     {
         return new JsonResponse(['data' => $this->tickets->openAtDesk($ticket)]);

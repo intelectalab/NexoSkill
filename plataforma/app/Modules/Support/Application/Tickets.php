@@ -83,6 +83,26 @@ final readonly class Tickets
         ];
     }
 
+    /**
+     * Para el panel: las últimas consultas y cuánto se tarda en dar la primera respuesta, en los últimos 90 días.
+     *
+     * @return array{waiting: int, minutes: int|null, latest: list<array<string, mixed>>}
+     */
+    public function recent(): array
+    {
+        $minutes = DB::selectOne("select avg(extract(epoch from r.first - t.created_at) / 60) as average from support_tickets t
+            join lateral (select min(m.created_at) as first from support_messages m where m.ticket_id = t.id and m.author_id is distinct from t.author_id) r on r.first is not null
+            where t.scope = 'INSTITUTION' and t.created_at > ?", [now()->subDays(90)])?->average;
+        $latest = DB::table('support_tickets')->where('scope', 'INSTITUTION')->orderByDesc('last_at')->orderBy('id')->limit(4)->get();
+        $names = $this->names(array_values($latest->pluck('author_id')->map(strval(...))->all()));
+
+        return [
+            'waiting' => DB::table('support_tickets')->where('scope', 'INSTITUTION')->where('status', 'OPEN')->count(),
+            'minutes' => $minutes === null ? null : (int) round((float) $minutes),
+            'latest' => array_values($latest->map(fn (stdClass $t): array => [...self::shown($t), 'who' => $names[$t->author_id] ?? ''])->all()),
+        ];
+    }
+
     /** @return array<string, mixed> */
     public function openAtDesk(string $id): array
     {

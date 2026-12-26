@@ -7,6 +7,7 @@ namespace App\Modules\Sales\Http;
 use App\Modules\Sales\Application\Coupons;
 use App\Modules\Sales\Application\Offers;
 use App\Modules\Sales\Application\Orders;
+use App\Modules\Sales\Application\Takings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -31,6 +32,13 @@ final readonly class SalesController
         $request->validate(['status' => ['nullable', Rule::in(['REVIEW', 'PENDING', 'PAID', 'CANCELLED'])], 'q' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'between:1,100000']]);
 
         return new JsonResponse($this->orders->page($request->string('status')->value() ?: 'REVIEW', $request->string('q')->squish()->value()));
+    }
+
+    public function summary(Request $request, Takings $takings): JsonResponse
+    {
+        $request->validate(['days' => ['required', 'integer', 'in:7,30,90,180']]);
+
+        return new JsonResponse(['data' => $takings->show($request->integer('days'))]);
     }
 
     public function store(Request $request): JsonResponse

@@ -8,7 +8,7 @@ export function Bar({ label, value, max }: { label: string; value: number; max: 
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={shown}
-      className="bg-soft higher:bg-line block h-3 overflow-hidden rounded-full"
+      className="bg-line block h-3 overflow-hidden rounded-full"
     >
       <span
         className="bg-brand block h-full"

@@ -262,9 +262,8 @@ it('una dirección de otro rol lleva a la familia a su inicio', async () => {
 
 it('el administrador confirma a un alumno mayor de edad con la advertencia a la vista', async () => {
   role = 'COORDINATOR';
-  history.replaceState(null, '', '/alumnos');
+  history.replaceState(null, '', '/familias');
   render(<InstitutionPage />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Familias' }));
   expect(await screen.findByText('Por confirmar')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Ver a Rosa Díaz' }));
   await userEvent.click(screen.getByRole('button', { name: 'Confirmar: Luis Rojas' }));

@@ -8,18 +8,18 @@ export type SiteStyle = 'COVER' | 'CLEAN' | 'FORMAL';
 export const NEUTRAL = '#33415c';
 
 /**
- * Los colores fijos de la plataforma: de día es una hoja de cuaderno y de noche, una pizarra. Los de estado (correcto, incorrecto,
- * pendiente, bloqueado) no los cambia ninguna institución: el alumno no tiene que reaprenderlos.
- * El color de la institución se ajusta solo, en brand.ts.
+ * Los colores fijos. Los de estado (correcto, incorrecto, pendiente, bloqueado) no los cambia ninguna institución: el
+ * alumno no tiene que reaprenderlos. El fondo, las cajas, el texto y las líneas de aquí son los del sitio principal;
+ * los de una institución se calculan con su color, en brand.ts.
  */
 export const palette = {
   light: {
-    page: '#e9edf2',
+    page: '#f7f7f8',
     surface: '#ffffff',
-    soft: '#e4ebf4',
-    ink: '#17234f',
-    muted: '#4d5b85',
-    line: '#c3d2ea',
+    soft: '#ececef',
+    ink: '#1f2328',
+    muted: '#57606a',
+    line: '#d3d6db',
     ok: '#0f704a',
     okSoft: '#dff5ea',
     bad: '#bf2c36',
@@ -33,12 +33,12 @@ export const palette = {
     pen: '#c41e30',
   },
   dark: {
-    page: '#11241d',
-    surface: '#193229',
-    soft: '#234237',
-    ink: '#f2f7ef',
-    muted: '#b8ccc0',
-    line: '#416455',
+    page: '#15181c',
+    surface: '#1e2227',
+    soft: '#2a2f36',
+    ink: '#f0f2f4',
+    muted: '#b6bdc6',
+    line: '#484f58',
     ok: '#86e5b6',
     okSoft: '#1c5641',
     bad: '#ffb0a0',
@@ -55,132 +55,19 @@ export const palette = {
   label: { background: '#ffffff', ink: '#17234f' },
 } as const;
 
-type Colors = Record<keyof (typeof palette)['light'], string>;
-
-/** Lo que cambia en cada nivel. Los colores de estado son los mismos en todos. */
-export const levels: Record<Level, { light: Colors; dark: Colors }> = {
-  KINDER: {
-    light: {
-      ...palette.light,
-      page: '#e6f5ff',
-      soft: '#fff3c9',
-      ink: '#1f1d47',
-      muted: '#4f5078',
-      line: '#b4daf2',
-    },
-    dark: {
-      ...palette.dark,
-      page: '#0d1733',
-      surface: '#172142',
-      soft: '#212a4d',
-      ink: '#f3f6ff',
-      muted: '#c0c9ea',
-      line: '#46548a',
-    },
-  },
-  PRIMARY: {
-    light: {
-      ...palette.light,
-      page: '#eefaf5',
-      soft: '#fff1cc',
-      ink: '#1c2b4a',
-      muted: '#4b5975',
-      line: '#b9dfd0',
-    },
-    dark: {
-      ...palette.dark,
-      page: '#0f2430',
-      surface: '#17303e',
-      soft: '#204052',
-      ink: '#f1f8fb',
-      muted: '#b7cbd5',
-      line: '#3f6376',
-    },
-  },
-  SCHOOL: { light: palette.light, dark: palette.dark },
-  HIGHER: {
-    light: {
-      ...palette.light,
-      page: '#ffffff',
-      soft: '#f0f2f4',
-      ink: '#08203a',
-      muted: '#5e6d7e',
-      line: '#d5dbe1',
-    },
-    dark: {
-      ...palette.dark,
-      page: '#051425',
-      surface: '#172434',
-      soft: '#263341',
-      ink: '#f7f4f7',
-      muted: '#cbced1',
-      line: '#4b5662',
-    },
-  },
-  ACADEMY: {
-    light: {
-      ...palette.light,
-      page: '#fffaf0',
-      soft: '#fdeccb',
-      ink: '#2a2140',
-      muted: '#5d5472',
-      line: '#e8d8b6',
-    },
-    dark: {
-      ...palette.dark,
-      page: '#1a1528',
-      surface: '#251e37',
-      soft: '#352b4c',
-      ink: '#f8f4ff',
-      muted: '#c6bcda',
-      line: '#5b4e7a',
-    },
-  },
-  CENTER: {
-    light: {
-      ...palette.light,
-      page: '#f1f8f8',
-      soft: '#dfeef0',
-      ink: '#12303a',
-      muted: '#476069',
-      line: '#bfd8dc',
-    },
-    dark: {
-      ...palette.dark,
-      page: '#0e1f26',
-      surface: '#162c35',
-      soft: '#214049',
-      ink: '#eef7f9',
-      muted: '#b0c8cf',
-      line: '#41626d',
-    },
-  },
-  /** También es el del sitio principal. */
-  COMPANY: {
-    light: {
-      ...palette.light,
-      page: '#f7f7f8',
-      soft: '#ececef',
-      ink: '#1f2328',
-      muted: '#57606a',
-      line: '#d3d6db',
-    },
-    dark: {
-      ...palette.dark,
-      page: '#15181c',
-      surface: '#1e2227',
-      soft: '#2a2f36',
-      ink: '#f0f2f4',
-      muted: '#b6bdc6',
-      line: '#484f58',
-    },
-  },
-};
+export type Colors = Record<keyof (typeof palette)['light'], string>;
+/** Los que se calculan con el color de cada institución. */
+export type Tints = Pick<Colors, 'page' | 'surface' | 'soft' | 'ink' | 'muted' | 'line'>;
 
 /** El acento del marco: «Crear», las cuentas del menú y la marca de lo elegido. Igual en los dos temas. */
 export const accents: { base: Accent } & Partial<Record<Level, Accent>> = {
   base: { fill: '#ffd166', ink: '#102a43' },
+  KINDER: { fill: '#ffd21f', ink: '#102a43' },
+  PRIMARY: { fill: '#f2c230', ink: '#102a43' },
+  SCHOOL: { fill: '#f2c230', ink: '#102a43' },
+  ACADEMY: { fill: '#ffb703', ink: '#102a43' },
   HIGHER: { fill: '#5fd0c5', ink: '#08203a' },
+  COMPANY: { fill: '#ffb35c', ink: '#102a43' },
 };
 interface Accent {
   fill: string;

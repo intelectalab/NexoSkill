@@ -32,7 +32,37 @@ export interface Visit {
   slot: number;
   visits: number;
 }
-export type BlockId = 'pending' | 'courses' | 'soon' | 'help' | 'visits' | 'news' | 'shortcuts';
+/** Un periodo contra el anterior. Cada punto junta uno o más días, desde `from`. */
+export interface Trend {
+  now: number;
+  before: number;
+  series: { from: string; now: number; before: number }[];
+}
+export interface InstitutionData {
+  enrollments: Trend;
+  /** Cuántos alumnos entraron en el periodo, de cuántos. */
+  active: { now: number; all: number };
+  ungraded: { answers: number; tasks: number };
+  /** Con invitación enviada y sin haber entrado nunca. */
+  invited: number;
+  teachers: { id: string; name: string; courses: number; last_seen: string | null }[];
+}
+export type BlockId =
+  | 'pending'
+  | 'courses'
+  | 'soon'
+  | 'help'
+  | 'visits'
+  | 'news'
+  | 'shortcuts'
+  | 'income'
+  | 'enrollments'
+  | 'products'
+  | 'subscribers'
+  | 'methods'
+  | 'tickets'
+  | 'teachers'
+  | 'activity';
 export interface Block {
   id: BlockId;
   on: boolean;
@@ -45,6 +75,10 @@ export const panel = {
   get: (signal: AbortSignal) => request<Data<PanelData>>('GET', '/panel', { signal }).then(data),
   visits: (days: number, signal: AbortSignal) =>
     request<Data<Visit[]>>('GET', `/panel/visits?days=${String(days)}`, { signal }).then(data),
+  institution: (days: number, signal: AbortSignal) =>
+    request<Data<InstitutionData>>('GET', `/panel/institution?days=${String(days)}`, {
+      signal,
+    }).then(data),
   layout: (signal: AbortSignal) =>
     request<Data<Block[] | null>>('GET', '/panel/layout', { signal }).then(data),
   /** Null: vuelve al orden de siempre. */

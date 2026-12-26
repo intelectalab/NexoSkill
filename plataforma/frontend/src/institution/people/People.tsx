@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { asApiError } from '../../http';
 import { useMay } from '../../permissions';
+import { useOpening } from '../../router';
 import { useFeature, useSay } from '../../template';
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
@@ -22,28 +23,30 @@ type Open =
   | { kind: 'person'; person: Person; isNew?: boolean }
   | { kind: 'key'; access: AccessKey };
 
-/** «Alumnos» muestra también a sus familias; «Docentes» también a los administradores, que suelen ser docentes. */
+/** Las personas de un tipo de cuenta o, en «Usuarios», las de todos. */
 export function People({
   me,
   start,
   onLeave,
 }: {
   me: Me;
-  start: 'STUDENT' | 'TEACHER';
+  /** Null: todas las cuentas. */
+  start: 'STUDENT' | 'TEACHER' | 'PARENT' | null;
   onLeave: () => void;
 }) {
   const seesAdmins = useMay('roles.manage');
   const families = useFeature('families');
   const say = useSay();
   const roles: Role[] =
-    start === 'STUDENT'
-      ? families
-        ? ['STUDENT', 'PARENT']
-        : ['STUDENT']
-      : seesAdmins
-        ? ['TEACHER', 'COORDINATOR']
-        : ['TEACHER'];
-  const [role, setRole] = useState<Role>(start);
+    start !== null
+      ? [start]
+      : [
+          'STUDENT',
+          ...(families ? (['PARENT'] as const) : []),
+          'TEACHER',
+          ...(seesAdmins ? (['COORDINATOR'] as const) : []),
+        ];
+  const [role, setRole] = useState<Role>(start ?? 'STUDENT');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [pending, setPending] = useState(false);
@@ -52,6 +55,7 @@ export function People({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
+  useOpening(true, (what) => setOpen({ kind: what === 'list' ? 'import' : 'create' }));
   const [, create, one, many] = texts.roles[role];
 
   useEffect(() => {
@@ -85,7 +89,9 @@ export function People({
 
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold">{say(texts.roles[start][0])}</h1>
+      <h1 className="text-4xl font-bold">
+        {start === null ? t.users : say(texts.roles[start][0])}
+      </h1>
       {roles.length > 1 && (
         <div role="group" aria-label={t.tabs} className={tabRow}>
           {roles.map((value) => (

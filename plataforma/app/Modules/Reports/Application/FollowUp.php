@@ -8,6 +8,7 @@ use App\Modules\Assessment\Application\Contracts\CourseResults;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Reports\Domain\Events\StudentReminded;
+use App\Shared\Trend;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -86,6 +87,36 @@ final readonly class FollowUp
         }
 
         return ['students' => count($rows), 'courses' => $courses, 'risk' => count(array_unique(array_column($help, 'id'))), 'help' => array_slice($help, 0, 5)];
+    }
+
+    /**
+     * Lo que la administración mira de toda la institución.
+     *
+     * @return array<string, mixed>
+     */
+    public function institution(int $days): array
+    {
+        $trend = Trend::of($days);
+        $students = $this->students();
+        $since = $trend->start();
+        $active = count(array_filter($this->people->lastSeen($students), fn (?string $at): bool => $at !== null && CarbonImmutable::parse($at) >= $since));
+
+        $courses = $this->standing->coursesByTeacher();
+        $ids = $this->people->withRole('TEACHER');
+        $seen = $this->people->lastSeen($ids);
+        $teachers = [];
+        foreach ($this->people->describe($ids) as $id => $p) {
+            $teachers[] = ['id' => $id, 'name' => trim("{$p['first_name']} {$p['last_name']}"), 'courses' => $courses[$id] ?? 0, 'last_seen' => $seen[$id] ?? null];
+        }
+        usort($teachers, fn (array $a, array $b): int => [$b['last_seen'], $a['name']] <=> [$a['last_seen'], $b['name']]);
+
+        return [
+            'enrollments' => $trend->show($this->standing->enrolledSince($trend->since()->toIso8601String())),
+            'active' => ['now' => $active, 'all' => count($students)],
+            'ungraded' => $this->results->ungraded(array_map(strval(...), array_keys($this->standing->followed()))),
+            'invited' => $this->people->invited(),
+            'teachers' => array_slice($teachers, 0, 5),
+        ];
     }
 
     /** @return list<array{weekday: int, slot: int, visits: int}> */

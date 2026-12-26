@@ -155,27 +155,40 @@ it('un administrador con límites no llega a los roles aunque escriba la direcci
     'GET /people': () => json({ data: [], meta: { total: 0, page: 1, pages: 1 } }),
   };
   signedIn('COORDINATOR', ['people.manage'], '/roles');
-  expect(await screen.findByRole('heading', { name: 'Personas' })).toBeVisible();
+  expect(await screen.findByRole('heading', { level: 1, name: /Rosa/ })).toBeVisible();
   expect(location.pathname).toBe('/');
-  expect(screen.queryByRole('region', { name: 'Esto espera tu respuesta' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Pendientes' })).toBeNull();
   expect(screen.queryByText('Roles y permisos')).toBeNull();
   expect(screen.queryByText('Sedes')).toBeNull();
-  expect(calls.some((c) => c.key === 'GET /roles' || c.key === 'GET /follow-up')).toBe(false);
+  expect(
+    calls.some((c) =>
+      ['GET /roles', 'GET /panel', 'GET /panel/institution', 'GET /sales/summary'].includes(c.key),
+    ),
+  ).toBe(false);
 });
 
 it('el inicio del administrador cuenta lo que espera respuesta y lleva ahí', async () => {
   const meta = { total: 0, page: 1, pages: 1 };
   routes = {
     'GET /support/desk': () => json({ data: [], waiting: 3, meta }),
+    'GET /support/desk/recent': () => json({ data: { waiting: 3, minutes: null, latest: [] } }),
     'GET /complaints': () => json({ data: [], waiting: 1, meta }),
   };
   signedIn('COORDINATOR', ['support.manage'], '/');
-  const waiting = within(await screen.findByRole('region', { name: 'Esto espera tu respuesta' }));
-  const desk = (await waiting.findByText('consultas por responder')).closest('a');
-  expect(desk).toHaveTextContent('3');
+  const desk = (await screen.findByText(/consultas esperan respuesta/)).closest('a');
+  expect(desk).toHaveTextContent('3 consultas');
   expect(desk).toHaveAttribute('href', expect.stringContaining('/soporte'));
-  expect(waiting.getByText('reclamo por responder')).toBeInTheDocument();
+  expect(screen.getByText(/reclamo sin responder/)).toBeInTheDocument();
   expect(screen.queryByText('Alumnos')).toBeNull();
+  // El grupo cerrado suma lo que espera dentro, y al abrirlo cada pantalla muestra lo suyo
+  const group = await screen.findByRole('button', { name: /Atención.*4 pendientes/ });
+  expect(group).toHaveAttribute('aria-expanded', 'false');
+  await userEvent.click(group);
+  expect(group).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getAllByRole('link', { name: /Soporte.*3 pendientes/ })[0]).toBeVisible();
+  // Solo un grupo abierto a la vez
+  await userEvent.click(screen.getByRole('button', { name: 'Académico' }));
+  expect(group).toHaveAttribute('aria-expanded', 'false');
 });
 
 it('la auditoría se lee y se filtra', async () => {

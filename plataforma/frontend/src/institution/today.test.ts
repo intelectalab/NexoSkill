@@ -46,14 +46,15 @@ it('el horario es el de hoy, en orden', () => {
   expect(todays(blocks, at(7)).map((b) => b.course_id)).toEqual(['a', 'b']);
 });
 
-it('respeta el orden de la institución y junta el horario con lo que sigue', () => {
+it('respeta el orden de la institución y pone los cursos junto a la primera parte angosta', () => {
   expect(partsOf(['next', 'practice', 'today', 'soon', 'news'])).toEqual([
     'next',
     'practice',
+    'today',
     'shelf',
     'soon',
     'news',
   ]);
-  expect(partsOf(['news', 'today', 'next'])).toEqual(['news', 'next', 'shelf']);
+  expect(partsOf(['news', 'today', 'next'])).toEqual(['news', 'today', 'next', 'shelf']);
   expect(partsOf(['today', 'soon'])).toEqual(['today', 'soon']);
 });

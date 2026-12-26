@@ -65,17 +65,16 @@ it('cambia las palabras enteras y respeta la mayúscula', () => {
 
 it('lo apagado no está en el menú, pero un aviso todavía puede abrirlo', () => {
   const student = { role: 'STUDENT', permissions: null } as const;
-  expect(menuOf(student, company).map((i) => i.label)).toEqual([
-    'Inicio',
+  expect(menuOf(student, { ...company, level: 'COMPANY' }).map((i) => i.label)).toEqual([
+    'Mi capacitación',
     'Mis módulos',
-    'Practicar',
-    'Simulacros',
     'Calendario',
     'Mis certificados',
+    'Comunicados',
   ]);
   expect(itemFor(student, '/notas/c1', company).path).toBe('/notas');
   expect(itemFor(student, '/apariencia', company).path).toBe('/');
-  expect(menuOf(student)).toHaveLength(9);
+  expect(menuOf(student)).toHaveLength(6);
   expect(menuOf({ role: 'TEACHER', permissions: null }, company).map((i) => i.path)).not.toContain(
     '/mensajes',
   );

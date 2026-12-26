@@ -47,6 +47,7 @@ final class SupportServiceProvider extends ServiceProvider
                 Route::post('complaints/{complaint}/answer', [ComplaintController::class, 'answer'])->whereUuid('complaint');
 
                 Route::get('support/desk', [TicketController::class, 'desk']);
+                Route::get('support/desk/recent', [TicketController::class, 'recent']);
                 Route::prefix('support/desk/{ticket}')->whereUuid('ticket')->group(function (): void {
                     Route::get('/', [TicketController::class, 'open']);
                     Route::post('/', [TicketController::class, 'answer'])->middleware('throttle:support');

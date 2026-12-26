@@ -1,4 +1,13 @@
-import { ArrowLeft, Check, ChevronRight, Circle } from 'lucide-react';
+import {
+  ArrowLeft,
+  CalendarCheck,
+  Check,
+  ChevronRight,
+  Circle,
+  ClipboardList,
+  type LucideIcon,
+  TrendingUp,
+} from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
 import { timetable } from '../agenda/schedule';
@@ -7,12 +16,15 @@ import { texts as agendaTexts } from '../agenda/texts';
 import { ReadOnly, TodayBlocks } from '../agenda/Timetable';
 import { icons } from '../courses/icons';
 import { texts as courseTexts } from '../courses/texts';
-import { plainDay } from '../dates';
+import { ago, plainDay } from '../dates';
 import { CourseMarks } from '../grades/MyGrades';
 import { AreaList } from '../kinder/Areas';
 import { texts as kinderTexts } from '../kinder/texts';
+import { messages } from '../messages/api';
+import { texts as messageTexts } from '../messages/texts';
 import { LatestAnnouncements, ToConfirm } from '../notices/Announcements';
 import { navigate } from '../router';
+import { useFeature } from '../template';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
@@ -191,10 +203,20 @@ function WithOverview({
       ) : page === '/agenda' ? (
         <Title who={who}>{kinderTexts.family.day}</Title>
       ) : (
-        <header className="grid gap-1">
-          <p className="text-muted text-lg">{texts.hello(name)}</p>
-          <h1 className="text-4xl font-bold break-words">{who}</h1>
-          <p className="text-muted">{texts.about[child.relationship]}</p>
+        <header className="flex items-center gap-4">
+          <span
+            aria-hidden="true"
+            className="bg-brand text-on-brand grid size-15 shrink-0 place-items-center rounded-full text-2xl font-bold"
+          >
+            {child.first_name.charAt(0)}
+            {child.last_name.charAt(0)}
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-4xl leading-tight font-bold break-words">{who}</h1>
+            <p className="text-muted">
+              {texts.hello(name)}. {texts.about[child.relationship]}.
+            </p>
+          </div>
         </header>
       )}
       {page === '/' && <ToConfirm />}
@@ -220,30 +242,69 @@ function WithOverview({
 
 function Figure({
   to,
+  icon: Icon,
   label,
   value,
   detail,
 }: {
   to: string;
+  icon: LucideIcon;
   label: string;
   value: string;
   detail: string;
 }) {
   return (
-    <li>
-      <Link
-        to={to}
-        className="border-line bg-surface hover:border-brand-ink grid h-full content-start gap-1 rounded-2xl border-2 p-5 no-underline"
-      >
-        <span className="font-semibold">{label}</span>
-        <span className="text-4xl font-bold tabular-nums">{value}</span>
-        <span className="text-muted">{detail}</span>
+    <li className="bg-page grid">
+      <Link to={to} className="hover:bg-soft grid content-start gap-1 px-4 py-3.5 no-underline">
+        <span className="text-muted flex items-center gap-2 leading-tight font-medium">
+          <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.8} /> {label}
+        </span>
+        <b className="text-3xl leading-tight font-bold tabular-nums">{value}</b>
+        <span className="text-muted leading-tight">{detail}</span>
       </Link>
     </li>
   );
 }
 
+const box = 'border-box-line bg-box grid content-start gap-3 rounded-2xl border px-5 py-4.5';
+
+/** Lo último que se habló de este alumno. */
+function LastMessage({ student }: { student: string }) {
+  const t = texts.home;
+  const [threads, error] = useLoad((signal) => messages.list(signal), 'threads');
+  const last = threads?.find((one) => one.student_id === student);
+  return (
+    <section className={box}>
+      <h2 className="text-2xl leading-tight font-bold break-words">
+        {last ? (last.with ?? messageTexts.office) : t.talk}
+      </h2>
+      <Loaded value={threads} error={error}>
+        {() =>
+          last ? (
+            <>
+              <p className="line-clamp-3 break-words">
+                {last.last_mine && <b>{t.you} </b>}
+                {last.last}
+              </p>
+              <p className="text-muted">{ago(last.at)}</p>
+            </>
+          ) : (
+            <p className="text-muted">{t.noTalk}</p>
+          )
+        }
+      </Loaded>
+      <Link
+        to={last ? `/mensajes/${last.id}` : '/mensajes'}
+        className="border-line bg-surface hover:bg-soft rounded-button inline-flex min-h-11 items-center justify-self-start border px-5 font-semibold no-underline"
+      >
+        {last && last.unread > 0 ? t.read : t.write}
+      </Link>
+    </section>
+  );
+}
+
 function Summary({ overview: o }: { overview: Overview }) {
+  const talks = useFeature('families');
   const t = texts.home;
   const open = o.pending.filter((w) => w.state !== 'CLOSED');
   const late = open.filter((w) => w.state === 'LATE').length;
@@ -255,21 +316,24 @@ function Summary({ overview: o }: { overview: Overview }) {
   const marked = o.attendance.percent !== null || o.attendance.EXCUSED > 0;
   return (
     <>
-      <ul className="grid gap-4 sm:grid-cols-3">
+      <ul className="border-line bg-line grid gap-px overflow-hidden rounded-2xl border sm:grid-cols-3">
         <Figure
           to="/asistencia"
+          icon={CalendarCheck}
           label={t.attendance}
           value={o.attendance.percent === null ? '–' : `${String(o.attendance.percent)} %`}
           detail={marked ? texts.attended(o.attendance) : t.attendanceNone}
         />
         <Figure
           to="/tareas"
+          icon={ClipboardList}
           label={t.pending}
           value={t.pendingCount(open.length)}
           detail={open.length === 0 ? t.upToDate : t.pendingDetail(late)}
         />
         <Figure
           to="/avances"
+          icon={TrendingUp}
           label={t.progress}
           value={progress === null ? '–' : `${String(progress)} %`}
           detail={t.progressDetail(o.courses.length)}
@@ -289,8 +353,8 @@ function Summary({ overview: o }: { overview: Overview }) {
           <Days days={o.kinder.days.slice(0, 1)} />
         </section>
       )}
-      <div className="grid gap-10 lg:grid-cols-2">
-        <section className="grid content-start gap-3">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className={box}>
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h2 className="text-2xl font-bold">{t.next}</h2>
             {open.length > 5 && (
@@ -305,8 +369,9 @@ function Summary({ overview: o }: { overview: Overview }) {
             <WorkList work={open.slice(0, 5)} />
           )}
         </section>
-        <LatestAnnouncements />
+        {talks && <LastMessage student={o.id} />}
       </div>
+      <LatestAnnouncements />
     </>
   );
 }

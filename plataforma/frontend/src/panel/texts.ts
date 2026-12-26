@@ -19,7 +19,7 @@ export const texts = {
   clear: 'Todo está al día.',
   /** Antes y después del número, que va en negrita. */
   waiting: (n: number) => ['Tienes', plural(n, 'pendiente.', 'pendientes.')] as const,
-  period: 'Periodo de «Cuándo entran»',
+  period: 'Periodo de las cifras',
   periods: { 7: '7 días', 30: '30 días', 90: '90 días', 180: '6 meses' },
   customize: 'Personalizar',
   done: 'Listo',
@@ -44,6 +44,14 @@ export const texts = {
     visits: 'Cuándo entran',
     news: 'Anuncios',
     shortcuts: 'Atajos',
+    income: 'Ingresos',
+    enrollments: 'Matrículas nuevas',
+    products: 'Cursos más elegidos',
+    subscribers: 'Suscriptores por plan',
+    methods: 'Cómo pagan',
+    tickets: 'Últimas consultas',
+    teachers: 'Docentes',
+    activity: 'Movimientos recientes',
   } satisfies Record<BlockId, string>,
   pending: {
     answers: (n: number) => plural(n, 'respuesta abierta sin nota', 'respuestas abiertas sin nota'),
@@ -51,6 +59,13 @@ export const texts = {
       plural(n, 'tarea entregada espera nota', 'tareas entregadas esperan nota'),
     risk: (n: number) =>
       plural(n, 'alumno necesita acompañamiento', 'alumnos necesitan acompañamiento'),
+    payments: (n: number) =>
+      plural(n, 'pago espera tu confirmación', 'pagos esperan tu confirmación'),
+    late: (n: number) => plural(n, 'cuota vencida', 'cuotas vencidas'),
+    complaints: (n: number) => plural(n, 'reclamo sin responder', 'reclamos sin responder'),
+    tickets: (n: number) => plural(n, 'consulta espera respuesta', 'consultas esperan respuesta'),
+    invited: (n: number) =>
+      plural(n, 'persona invitada aún no entra', 'personas invitadas aún no entran'),
     none: 'Nada pendiente por ahora.',
   },
   courses: {
@@ -63,7 +78,60 @@ export const texts = {
     of: (n: number, all: number) => `${String(n)} de ${String(all)}`,
     noGrades: 'Sin notas todavía',
     empty: 'Todavía no dictas ningún curso.',
+    emptyOffice: 'Todavía no hay ningún curso.',
+    all: (n: number) => `Ver los ${String(n)} cursos`,
   },
+  of: (n: number) => `de ${String(n)}`,
+  office: {
+    income: 'Ingresos',
+    owed: ['Por cobrar vencido', 'Cuotas pasadas de fecha'],
+    paying: ['Suscriptores que pagan', 'Con su mes al día'],
+    monthly: ['Ingreso mensual fijo', 'Si todos renuevan'],
+    late: ['Renovación vencida', 'Conviene escribirles'],
+    confirm: ['Pagos por confirmar', 'Yape, transferencia y otros'],
+    enrollments: 'Matrículas nuevas',
+    active: ['Alumnos activos', ''],
+    entered: (days: string) => `Entraron en ${days}`,
+    progress: ['Avance promedio', ''],
+    published: (n: number) => `${String(n)} ${plural(n, 'curso publicado', 'cursos publicados')}`,
+    tickets: ['Consultas abiertas', ''],
+    answered: (minutes: number | null) =>
+      minutes === null
+        ? 'Sin respuestas todavía'
+        : `Respuesta media: ${
+            minutes < 60
+              ? `${String(minutes)} min`
+              : minutes < 48 * 60
+                ? `${String(Math.round(minutes / 60))} h`
+                : `${String(Math.round(minutes / 1440))} días`
+          }`,
+  } satisfies Record<string, string | Pair | ((...args: never[]) => string)>,
+  chart: {
+    now: 'Este periodo',
+    before: 'Periodo anterior',
+    table: 'Ver tabla',
+    chart: 'Ver gráfica',
+    from: 'Desde el',
+    total: 'Total',
+    up: 'más que en el periodo anterior',
+    down: 'menos que en el periodo anterior',
+    same: 'Igual que antes',
+    noBefore: 'Antes no hubo',
+    empty: 'Sin movimiento en estos días ni en los anteriores.',
+    describe: (name: string, now: string, before: string) =>
+      `${name}: ${now} en este periodo y ${before} en el anterior.`,
+  },
+  none: {
+    products: 'Todavía no se vendió nada en estos días.',
+    methods: 'Todavía no hay pagos en estos días.',
+    subscribers: 'Nadie tiene un plan todavía.',
+    tickets: 'Nadie ha escrito todavía.',
+    teachers: 'Todavía no hay docentes.',
+    activity: 'Todavía no hay movimientos.',
+  },
+  ticket: { OPEN: 'Espera respuesta', ANSWERED: 'Respondida', CLOSED: 'Cerrada' },
+  teacher: (courses: number, seen: string | null) =>
+    `${String(courses)} ${plural(courses, 'curso', 'cursos')} · ${seen === null ? 'nunca entró' : `entró ${seen}`}`,
   soon: 'Nada programado.',
   help: {
     none: 'Nadie está en riesgo por ahora.',

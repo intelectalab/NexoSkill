@@ -16,4 +16,12 @@ interface CourseResults
 
     /** Con qué nota se aprueba, como se muestra. Null si el curso no tiene nada calificado. */
     public function passMark(string $courseId): ?string;
+
+    /**
+     * Lo que los alumnos entregaron y nadie calificó todavía.
+     *
+     * @param  list<string>  $courseIds
+     * @return array{answers: int, tasks: int}
+     */
+    public function ungraded(array $courseIds): array;
 }

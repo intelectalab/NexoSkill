@@ -11,7 +11,7 @@ import { byPlace, FEW, looks, UnitBox, useStart } from './topics';
 const t = texts.path;
 const COLUMNS = 3;
 
-export function MyPath() {
+export function MyPath({ title }: { title: string }) {
   const [map, error] = useLoad((signal) => practice.map(signal), 'map');
   const { start, busy, message } = useStart();
   const mine = map?.topics.filter((topic) => topic.mine) ?? [];
@@ -20,7 +20,7 @@ export function MyPath() {
   return (
     <section className="grid gap-8">
       <header className="grid gap-1">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <h1 className="text-4xl font-bold">{title}</h1>
         {mine.length > 0 && <p className="text-muted text-lg">{t.about}</p>}
       </header>
       {error && <Notice>{error}</Notice>}

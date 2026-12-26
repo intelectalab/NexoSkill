@@ -86,7 +86,7 @@ it('Mi ruta y Practicar muestran el mismo estado de cada tema', async () => {
   routes = { 'GET ': data(map(states.map((state) => topic(state, { state })))) };
   const names = ['Dominado', 'Por repasar', 'En curso', 'Sin empezar'];
 
-  const path = render(<MyPath />);
+  const path = render(<MyPath title="Mi ruta" />);
   const steps = await screen.findAllByRole('button', { name: /^Tema/ });
   steps.forEach((step, i) => expect(step).toHaveTextContent(names[i] ?? '?'));
   expect(steps[1]).toHaveAttribute('aria-current', 'step');
@@ -103,7 +103,7 @@ it('tocar un tema de la ruta abre el nivel que le toca', async () => {
     'GET ': data(map([topic('a', { next: 2, state: 'STARTED', mastered: 1 })])),
     'POST /sessions': data(session()),
   };
-  render(<MyPath />);
+  render(<MyPath title="Mi ruta" />);
   await userEvent.click(await screen.findByRole('button', { name: /^Tema a/ }));
   expect(sent('POST /sessions')).toEqual([{ topic_id: 'a', level: 2 }]);
   expect(location.pathname).toBe('/practicar/p');
@@ -111,7 +111,7 @@ it('tocar un tema de la ruta abre el nivel que le toca', async () => {
 
 it('una ruta vacía dice cómo se llena', async () => {
   routes = { 'GET ': data(map([topic('a', { mine: false, course: null })])) };
-  render(<MyPath />);
+  render(<MyPath title="Mi ruta" />);
   expect(await screen.findByText('Tu ruta todavía está vacía.')).toBeInTheDocument();
   expect(screen.queryByText('Tema a')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Agregar temas' })).toHaveAttribute('href', '/practicar');
@@ -123,7 +123,7 @@ it('con 40 temas abre solo la unidad donde va, y el buscador no mira las tildes'
   );
   many[20] = topic('x', { unit: 'Unidad 3', title: 'Ecuación lineal' });
   routes = { 'GET ': data(map(many)) };
-  const path = render(<MyPath />);
+  const path = render(<MyPath title="Mi ruta" />);
   await screen.findByRole('region', { name: 'Sigue aquí' });
   const open = () => [...document.querySelectorAll('details')].map((d) => d.open);
   expect(open()).toEqual([true, false, false, false, false]);

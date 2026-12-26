@@ -1,8 +1,15 @@
+import '@fontsource/poppins/latin-400.css';
+import '@fontsource/poppins/latin-500.css';
+import '@fontsource/poppins/latin-600.css';
+import '@fontsource/poppins/latin-700.css';
+import '@fontsource-variable/archivo';
 import '@fontsource-variable/baloo-2';
+import '@fontsource-variable/nunito';
 import '@fontsource-variable/playwrite-pe';
 import '@fontsource-variable/sofia-sans';
 import '@fontsource-variable/sofia-sans-semi-condensed';
 import '@fontsource-variable/source-sans-3';
+import '@fontsource-variable/work-sans';
 import './index.css';
 
 import { StrictMode } from 'react';

@@ -1,32 +1,122 @@
 import { expect, it } from 'vitest';
 
-import { itemFor, menuOf, menus } from './menus';
+import { PLAIN } from '../template';
+import type { Level } from '../theme/level';
+import type { Role } from './api';
+import { groupName, itemFor, menuOf, screensOf } from './menus';
 
-// Lo aprobado para cada rol. Si un menú cambia, se cambia aquí a propósito.
+const LEVELS: Level[] = ['KINDER', 'PRIMARY', 'SCHOOL', 'HIGHER', 'ACADEMY', 'CENTER', 'COMPANY'];
+const all = (level: Level) => ({ ...PLAIN, off: [], level });
+const labels = (role: Role, level: Level, off: typeof PLAIN.off = []) =>
+  menuOf({ role, permissions: null }, { ...all(level), off }).map((i) => i.label);
+
+// Lo aprobado para cada tipo de institución. Si un menú cambia, se cambia aquí a propósito.
 it.each([
+  ['STUDENT', 'KINDER', 'Inicio · Mis cursos · Calendario · Comunicados'],
   [
     'STUDENT',
-    'Inicio · Mis cursos · Mi ruta · Practicar · Retos e insignias · Simulacros · Mis notas · Calendario · Mis certificados · Comprar cursos',
+    'SCHOOL',
+    'Inicio · Mis cursos · Calendario · Calificaciones · Mis certificados · Comunicados',
+  ],
+  [
+    'STUDENT',
+    'ACADEMY',
+    'Mi ruta · Mis cursos · Explorar cursos · Calendario · Mis avances · Mis certificados · Mi plan',
+  ],
+  [
+    'STUDENT',
+    'CENTER',
+    'Mi ruta · Mis cursos · Explorar cursos · Calendario · Mis avances · Mis certificados · Mis compras',
+  ],
+  [
+    'STUDENT',
+    'HIGHER',
+    'Inicio · Mis cursos · Calendario · Calificaciones · Mis certificados · Anuncios · Mis pagos',
+  ],
+  [
+    'STUDENT',
+    'COMPANY',
+    'Mi capacitación · Mis cursos · Calendario · Mis certificados · Comunicados',
   ],
   [
     'TEACHER',
-    'Panel · Mis cursos · Por calificar · Banco general · Mis alumnos · Calendario · Anuncios · Mensajes · Avance del curso',
+    'KINDER',
+    'Hoy en el aula · Mis cursos · Por calificar · Banco general · Calendario · Comunicados · Mensajes',
   ],
   [
-    'COORDINATOR',
-    'Inicio · Cursos · Banco de preguntas · Retos e insignias · Simulacros · Alumnos · Docentes · Secciones · Avance y riesgo · Apariencia',
+    'TEACHER',
+    'SCHOOL',
+    'Panel · Mis cursos · Por calificar · Banco general · Mis alumnos · Calendario · Comunicados · Mensajes de familias · Avance del curso',
   ],
-  ['PARENT', 'Inicio · Notas y avances · Asistencia · Horario · Tareas · Mensajes · Anuncios'],
-] as const)('el menú de %s es el aprobado', (role, approved) => {
-  const shown = menus[role].filter((item) => !item.aside);
-  expect(shown.map((item) => item.label)).toEqual(approved.split(' · '));
-  expect(shown.length).toBeLessThanOrEqual(10);
+  [
+    'TEACHER',
+    'ACADEMY',
+    'Panel · Mis cursos · Por calificar · Banco general · Calendario · Anuncios · Avance del curso',
+  ],
+  [
+    'PARENT',
+    'KINDER',
+    'Inicio · Cómo avanza · Agenda del día · Asistencia · Jugar en casa · Horario · Comunicados · Mensajes',
+  ],
+  [
+    'PARENT',
+    'SCHOOL',
+    'Inicio · Notas y avances · Tareas · Asistencia · Horario · Comunicados · Mensajes',
+  ],
+] as const)('el menú de %s en %s es el aprobado', (role, level, approved) => {
+  expect(labels(role, level)).toEqual(approved.split(' · '));
 });
 
-it('lo que salió del menú del docente se sigue abriendo', () => {
-  const teacher = { role: 'TEACHER', permissions: null } as const;
-  for (const path of ['/simulacros', '/retos', '/tipos']) {
-    expect(menuOf(teacher).some((item) => item.path === path)).toBe(false);
-    expect(itemFor(teacher, path).path).toBe(path);
+it('la administración ve sus pantallas por grupos, según lo que es la institución', () => {
+  const groups = (level: Level, off: typeof PLAIN.off = []) => {
+    const shown = menuOf({ role: 'COORDINATOR', permissions: null }, { ...all(level), off });
+    return [...new Set(shown.map((i) => (i.group ? groupName(i.group, level) : i.label)))];
+  };
+  expect(groups('SCHOOL', ['sales'])).toEqual([
+    'Panel',
+    'Calendario',
+    'Comunicados',
+    'Académico',
+    'Personas',
+    'Análisis',
+    'Atención',
+    'Configuración',
+  ]);
+  expect(groups('ACADEMY')).toEqual([
+    'Panel',
+    'Calendario',
+    'Anuncios',
+    'Lo que vendes',
+    'Académico',
+    'Personas',
+    'Análisis',
+    'Atención',
+    'Configuración',
+  ]);
+  expect(groups('COMPANY', ['sales'])[3]).toBe('Capacitación');
+  expect(groups('KINDER', ['sales'])[3]).toBe('Jardín');
+  expect(labels('COORDINATOR', 'KINDER', ['sales'])).toContain('Niños y matrícula');
+});
+
+it.each(LEVELS)('en %s ninguna pantalla se pierde ni se repite', (level) => {
+  for (const role of ['STUDENT', 'TEACHER', 'PARENT', 'COORDINATOR'] as const) {
+    const who = { role, permissions: null };
+    const paths = screensOf(who, all(level)).map((i) => i.path);
+    expect(new Set(paths).size).toBe(paths.length);
+    expect([...paths].sort()).toEqual(
+      screensOf(who, all('SCHOOL'))
+        .map((i) => i.path)
+        .sort(),
+    );
+    // Lo que no está en el menú se sigue abriendo
+    for (const path of paths) expect(itemFor(who, path, all(level)).path).toBe(path);
   }
+});
+
+it('una dirección cae en la pantalla más precisa, y sin permiso lleva al inicio', () => {
+  const admin = { role: 'COORDINATOR', permissions: null } as const;
+  expect(itemFor(admin, '/ventas/cupones').path).toBe('/ventas/cupones');
+  expect(itemFor(admin, '/cursos/c1/ajustes').path).toBe('/cursos');
+  expect(itemFor(admin, '/retos/insignias').label).toBe('Insignias');
+  expect(itemFor({ role: 'COORDINATOR', permissions: [] }, '/ventas/cupones').path).toBe('/');
 });

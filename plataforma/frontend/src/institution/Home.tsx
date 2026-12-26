@@ -24,6 +24,7 @@ import { BankView } from '../questions/BankView';
 import { TypesPage } from '../questions/TypesPage';
 import { CoursesReport } from '../reports/CourseReport';
 import { FollowUp, OnePerson } from '../reports/FollowUp';
+import { OfficePanel } from '../panel/OfficePanel';
 import { TeacherPanel } from '../panel/TeacherPanel';
 import { texts as reportTexts } from '../reports/texts';
 import { ChallengeRun } from '../rewards/ChallengeRun';
@@ -47,9 +48,8 @@ import { Complaints } from '../support/Complaints';
 import { Desk } from '../support/Desk';
 import { Help } from '../support/Help';
 import { BOOK_PATH, texts as support } from '../support/texts';
-import { PLAIN, say, TemplateContext } from '../template';
+import { PLAIN, say, type Template, TemplateContext } from '../template';
 import { Account } from './Account';
-import { AdminHome } from './AdminHome';
 import { type Institution, type Me, api } from './api';
 import { Appearance } from './Appearance';
 import { ChangePassword } from './ChangePassword';
@@ -74,31 +74,20 @@ export function Home({
   onLook: (changes: Partial<Institution>) => void;
 }) {
   const path = usePath();
-  const template = institution.template ?? PLAIN;
+  const template: Template = { ...(institution.template ?? PLAIN), level: institution.level };
   const item = itemFor(me, path, template);
   const [dialog, setDialog] = useState<'account' | 'password' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const signOut = () => void api.signOut().then(onLeave, onLeave);
 
-  // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
-  // Lo que no cabe en un menú se abre desde el inicio: «Anuncios», y para el administrador
-  // «Calendario», «Mensajes», «Horarios», «Sedes», «Plantilla», «Roles y permisos», «Ventas», «Soporte», «Reclamaciones» y «Auditoría».
-  // «Ayuda» está arriba, junto a los avisos.
   const may = (permission: Parameters<typeof allows>[1]) =>
     me.role === 'COORDINATOR' && allows(me.permissions, permission);
+  /** Lo primero de la dirección: varias entradas del menú pueden ser partes de la misma pantalla. */
+  const at = `/${item.path.split('/')[1] ?? ''}`;
+  // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
+  // «Ayuda» está arriba, junto a los avisos.
   const inside =
-    path === '/anuncios' ||
     /^\/ayuda(\/|$)/.test(path) ||
-    (/^\/(soporte(\/|$)|reclamaciones$)/.test(path) && may('support.manage')) ||
-    (/^\/ventas(\/|$)/.test(path) && may('sales.manage')) ||
-    (me.role === 'COORDINATOR' && /^\/mensajes(\/|$)/.test(path)) ||
-    (me.role === 'PARENT' && path === '/agenda') ||
-    (path === '/calendario' && me.role !== 'PARENT') ||
-    path === '/horario' ||
-    (path === '/sedes' && may('institution.manage')) ||
-    (path === '/plantilla' && may('institution.manage')) ||
-    (path === '/roles' && may('roles.manage')) ||
-    (path === '/auditoria' && may('audit.view')) ||
     path.startsWith('/banco/nueva/') ||
     (path.startsWith(`${item.path}/`) &&
       [
@@ -111,8 +100,10 @@ export function Home({
         '/simulacros',
         '/mensajes',
         '/catalogo',
+        '/soporte',
+        '/ventas',
         me.role === 'TEACHER' ? '/alumnos' : '/avance',
-      ].includes(item.path));
+      ].includes(at));
   useEffect(() => {
     if (item.path !== path && !inside) navigate(item.path, { replace: true });
   }, [item.path, path, inside]);
@@ -120,20 +111,13 @@ export function Home({
 
   const page = (() => {
     if (path.startsWith('/ayuda')) return <Help role={me.role} ticketId={courseId} />;
-    if (path === '/anuncios') return <Announcements role={me.role} />;
-    if (path.startsWith('/mensajes') && me.role !== 'STUDENT')
-      return <Messages role={me.role} threadId={courseId} />;
+    if (at === '/anuncios') return <Announcements role={me.role} />;
+    if (at === '/mensajes') return <Messages role={me.role} threadId={courseId} />;
     if (me.role === 'PARENT')
-      return (
-        <FamilyPages
-          name={me.first_name}
-          page={path === '/agenda' ? path : item.path}
-          courseId={courseId}
-        />
-      );
-    if (path.startsWith('/soporte') && may('support.manage'))
+      return <FamilyPages name={me.first_name} page={item.path} courseId={courseId} />;
+    if (at === '/soporte')
       return <Desk api={institutionDesk} about={support.desk.institution} ticketId={courseId} />;
-    if (path === '/reclamaciones' && may('support.manage'))
+    if (at === '/reclamaciones')
       return (
         <Complaints
           api={institutionBook}
@@ -142,22 +126,21 @@ export function Home({
         />
       );
     if (path === TEST_PAY_PATH && may('sales.manage')) return <TestPay />;
-    if (path.startsWith('/ventas') && may('sales.manage')) return <Sales part={courseId} />;
-    if (path === '/horario')
+    if (at === '/ventas') return <Sales part={courseId} title={item.label} />;
+    if (at === '/horario')
       return me.role === 'COORDINATOR' ? <Timetables /> : <MyTimetable role={me.role} />;
-    if (path === '/sedes' && may('institution.manage')) return <Campuses />;
-    if (path === '/plantilla' && may('institution.manage'))
-      return <TemplatePage institution={institution} onSaved={onLook} />;
-    if (path === '/roles' && may('roles.manage')) return <Roles />;
-    if (path === '/auditoria' && may('audit.view')) return <Audit />;
-    if (path === '/calendario') return <Calendar role={me.role} />;
-    if (item.path === '/catalogo') {
+    if (at === '/sedes') return <Campuses />;
+    if (at === '/plantilla') return <TemplatePage institution={institution} onSaved={onLook} />;
+    if (at === '/roles') return <Roles />;
+    if (at === '/auditoria') return <Audit />;
+    if (at === '/calendario') return <Calendar role={me.role} />;
+    if (at === '/catalogo') {
       if (courseId === 'pagar' && itemId) return <Pay key={itemId} id={itemId} />;
       return courseId === 'compras' ? <Purchases /> : <Catalog />;
     }
-    if (item.path === '/certificados') return <MyCertificates />;
-    if (item.path === '/avance' && me.role === 'TEACHER') return <CoursesReport />;
-    if (item.path === '/avance' || (item.path === '/alumnos' && me.role === 'TEACHER')) {
+    if (at === '/certificados') return <MyCertificates />;
+    if (at === '/avance' && me.role === 'TEACHER') return <CoursesReport />;
+    if (at === '/avance' || (at === '/alumnos' && me.role === 'TEACHER')) {
       const title =
         me.role === 'TEACHER'
           ? say(template, reportTexts.followUp.mine)
@@ -168,7 +151,7 @@ export function Home({
         <FollowUp title={title} />
       );
     }
-    if (item.path === '/cursos') {
+    if (at === '/cursos') {
       if (me.role === 'STUDENT') {
         if (courseId === 'rutas') return <MyPaths />;
         if (courseId && itemId)
@@ -185,26 +168,26 @@ export function Home({
         <CourseList admin={me.role === 'COORDINATOR'} />
       );
     }
-    if (item.path === '/banco') {
+    if (at === '/banco') {
       const kind = path.startsWith('/banco/nueva/') ? (path.split('/')[3] ?? null) : null;
       return <BankView startWith={kind} onStarted={() => navigate('/banco', { replace: true })} />;
     }
-    if (item.path === '/notas')
+    if (at === '/notas')
       return courseId ? <CourseGrades key={courseId} id={courseId} /> : <MyGradesList />;
-    if (item.path === '/mi-ruta') return <MyPath />;
-    if (item.path === '/practicar') {
+    if (at === '/mi-ruta') return <MyPath title={item.label} />;
+    if (at === '/practicar') {
       if (courseId === 'errores')
         return itemId ? <ErrorReview key={itemId} id={itemId} /> : <Errors />;
       if (courseId === 'historial') return <History />;
       return courseId ? <Session key={courseId} id={courseId} /> : <Practice />;
     }
-    if (item.path === '/retos') {
+    if (at === '/retos') {
       if (me.role === 'STUDENT' && courseId === 'intento' && itemId)
         return <ChallengeRun key={itemId} id={itemId} />;
       const tab = courseId === 'insignias' ? 'badges' : 'challenges';
       return me.role === 'STUDENT' ? <MyRewards tab={tab} /> : <Manage tab={tab} />;
     }
-    if (item.path === '/simulacros') {
+    if (at === '/simulacros') {
       if (me.role === 'STUDENT')
         return courseId === 'intento' && itemId ? (
           <MockRun key={itemId} id={itemId} />
@@ -217,40 +200,29 @@ export function Home({
         <ManageMocks />
       );
     }
-    if (item.path === '/por-calificar') {
+    if (at === '/por-calificar') {
       if (courseId === 'tarea' && itemId) return <TaskWork key={itemId} id={itemId} />;
       if (courseId === 'respuestas' && itemId) return <OpenAnswers key={itemId} id={itemId} />;
       return <ToGrade />;
     }
-    if (item.path === '/tipos') return <TypesPage />;
-    if (me.role === 'COORDINATOR' && item.path === '/secciones') return <Groups />;
+    if (at === '/tipos') return <TypesPage />;
+    if (me.role === 'COORDINATOR' && at === '/secciones') return <Groups />;
     if (me.role === 'COORDINATOR') {
-      if (item.path === '/') return <AdminHome name={me.first_name} />;
-      if (item.path === '/alumnos')
-        return <People key="s" me={me} start="STUDENT" onLeave={onLeave} />;
-      if (item.path === '/docentes')
-        return <People key="t" me={me} start="TEACHER" onLeave={onLeave} />;
-      if (item.path === '/apariencia')
-        return <Appearance institution={institution} onSaved={onLook} />;
+      if (item.path === '/') return <OfficePanel me={me} />;
+      if (at === '/alumnos') return <People key="s" me={me} start="STUDENT" onLeave={onLeave} />;
+      if (at === '/familias') return <People key="f" me={me} start="PARENT" onLeave={onLeave} />;
+      if (at === '/usuarios') return <People key="u" me={me} start={null} onLeave={onLeave} />;
+      if (at === '/docentes') return <People key="t" me={me} start="TEACHER" onLeave={onLeave} />;
+      if (at === '/apariencia') return <Appearance institution={institution} onSaved={onLook} />;
     }
-    return me.role === 'TEACHER' ? (
-      <TeacherPanel me={me} />
-    ) : (
-      <StudentHome
-        name={me.first_name}
-        notebooks={
-          (institution.style ?? 'COVER') === 'COVER' &&
-          !['HIGHER', 'CENTER', 'COMPANY'].includes(institution.level)
-        }
-      />
-    );
+    return me.role === 'TEACHER' ? <TeacherPanel me={me} /> : <StudentHome me={me} />;
   })();
 
   return (
     <Permissions value={me.permissions ?? null}>
       <TemplateContext value={template}>
         <Shell
-          institution={institution}
+          institution={{ ...institution, template }}
           me={me}
           current={item.path}
           onAccount={() => setDialog('account')}

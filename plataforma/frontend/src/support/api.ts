@@ -94,6 +94,14 @@ const deskAt = (base: string) => ({
 });
 export type DeskApi = ReturnType<typeof deskAt>;
 export const institutionDesk = deskAt('/support/desk');
+export interface RecentTickets {
+  waiting: number;
+  /** Cuánto tarda la primera respuesta, en promedio. Null: todavía no se respondió ninguna. */
+  minutes: number | null;
+  latest: DeskTicket[];
+}
+export const recentTickets = (signal: AbortSignal) =>
+  request<Data<RecentTickets>>('GET', '/support/desk/recent', { signal }).then(data);
 export const platformDesk = deskAt('/platform/support');
 
 const bookAt = (base: string) => ({

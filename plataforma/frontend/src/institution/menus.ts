@@ -2,275 +2,643 @@ import {
   Award,
   BadgeCheck,
   BookOpen,
-  CalendarDays,
+  Building2,
   CalendarCheck,
+  CalendarDays,
   ChartColumn,
+  CircleUserRound,
   ClipboardList,
   Clock,
+  CreditCard,
   Database,
+  FileWarning,
+  Filter,
+  Gamepad2,
+  Globe,
   GraduationCap,
-  Home,
+  KeyRound,
   LayoutDashboard,
-  Library,
   type LucideIcon,
   Map,
+  MapPin,
+  Medal,
   Megaphone,
   MessageCircle,
+  Notebook,
+  Package,
   Palette,
+  Ruler,
+  ScrollText,
+  Settings2,
   Shapes,
-  ShoppingBag,
+  ShoppingCart,
+  SwatchBook,
+  Tag,
   Target,
+  TicketPercent,
   Timer,
   TrendingUp,
-  Trophy,
   Upload,
+  UserRound,
   Users,
   UsersRound,
 } from 'lucide-react';
 
 import { allows, type Permission } from '../permissions';
 import { type Feature, PLAIN, say, type Template, uses } from '../template';
+import type { Level } from '../theme/level';
 import type { Me, Role } from './api';
 
-export interface MenuItem {
-  path: string;
-  label: string;
+/** Los grupos del menú de la administración. Los demás roles ven una lista corta, sin grupos. */
+export type Group = 'sell' | 'academic' | 'people' | 'analysis' | 'support' | 'settings';
+
+interface Screen {
   icon: LucideIcon;
-  /** Qué muestra, para el inicio. */
+  label: string;
+  /** Qué muestra, para el buscador. */
   about: string;
-  /** Fuera del menú: se llega por los atajos, el buscador y «Crear». */
+  /** Lo que hace falta para que esa pantalla sirva de algo. */
+  need?: Permission;
+  /** De qué opción de la plantilla es. */
+  feature?: Feature;
+}
+
+export interface MenuItem extends Screen {
+  path: string;
+  group?: Group;
+  /** Fuera del menú: se llega desde otra pantalla, el buscador o «Crear». */
   aside?: boolean;
 }
 
-/** Lo que hace falta para que esa pantalla sirva de algo. */
-const needs: Partial<Record<Role, Record<string, Permission>>> = {
-  TEACHER: {
-    '/por-calificar': 'grades.change',
-    '/tipos': 'bank.edit',
-    '/alumnos': 'reports.view',
-    '/avance': 'reports.view',
-  },
-  COORDINATOR: {
-    '/alumnos': 'people.manage',
-    '/docentes': 'people.manage',
-    '/secciones': 'groups.manage',
-    '/avance': 'reports.view',
-    '/apariencia': 'institution.manage',
-  },
-};
-
-/** De qué opción de la plantilla es cada pantalla. */
-const belongs: Partial<Record<Role, Record<string, Feature>>> = {
-  STUDENT: {
-    '/mi-ruta': 'path',
-    '/practicar': 'practice',
-    '/retos': 'rewards',
-    '/simulacros': 'mocks',
-    '/notas': 'grades',
-    '/certificados': 'certificates',
-    '/catalogo': 'sales',
-  },
-  TEACHER: { '/retos': 'rewards', '/simulacros': 'mocks', '/mensajes': 'families' },
-  COORDINATOR: { '/retos': 'rewards', '/simulacros': 'mocks' },
-  PARENT: { '/horario': 'timetable' },
-};
-
-const home = (about: string): MenuItem => ({ path: '/', label: 'Inicio', icon: Home, about });
-const calendar: MenuItem = {
-  path: '/calendario',
-  label: 'Calendario',
+const calendar: Screen = {
   icon: CalendarDays,
+  label: 'Calendario',
   about: 'Clases, entregas y evaluaciones del mes.',
 };
+const announcements: Screen = {
+  icon: Megaphone,
+  label: 'Anuncios',
+  about: 'Lo que avisa la institución.',
+};
+const timetable: Screen = {
+  icon: Clock,
+  label: 'Horario',
+  about: 'Las clases de la semana.',
+  feature: 'timetable',
+};
 
-/** Los cuatro menús aprobados, en su orden. Una opción nueva primero busca dentro de qué pantalla va. */
-export const menus: Record<Role, MenuItem[]> = {
-  STUDENT: [
-    home('Lo que te toca hoy y tu avance.'),
-    {
-      path: '/cursos',
-      label: 'Mis cursos',
-      icon: BookOpen,
-      about: 'Tus cursos, con su contenido y actividades.',
+/** Todas las pantallas de cada tipo de cuenta. Una nueva primero busca dentro de cuál de estas va. */
+const screens: Record<Role, Record<string, Screen>> = {
+  STUDENT: {
+    '/': { icon: LayoutDashboard, label: 'Inicio', about: 'Lo que te toca hoy y tu avance.' },
+    '/cursos': { icon: BookOpen, label: 'Mis cursos', about: 'Tus cursos y sus actividades.' },
+    '/catalogo': {
+      icon: Tag,
+      label: 'Explorar cursos',
+      about: 'Los cursos que puedes llevar.',
+      feature: 'sales',
     },
-    {
-      path: '/mi-ruta',
-      label: 'Mi ruta',
-      icon: Map,
-      about: 'Tu avance, tema por tema, como un camino.',
+    '/calendario': calendar,
+    '/notas': {
+      icon: BadgeCheck,
+      label: 'Calificaciones',
+      about: 'Tus notas de cada curso.',
+      feature: 'grades',
     },
-    {
-      path: '/practicar',
-      label: 'Practicar',
-      icon: Target,
-      about: 'Ejercicios por tema, en cinco niveles.',
-    },
-    {
-      path: '/retos',
-      label: 'Retos e insignias',
-      icon: Trophy,
-      about: 'Tus puntos, los retos con premio y lo que ganaste.',
-    },
-    {
-      path: '/simulacros',
-      label: 'Simulacros',
-      icon: Timer,
-      about: 'Exámenes de práctica con el tiempo y el puntaje de uno real.',
-    },
-    { path: '/notas', label: 'Mis notas', icon: BadgeCheck, about: 'Tus notas de cada curso.' },
-    calendar,
-    {
-      path: '/certificados',
-      label: 'Mis certificados',
+    '/certificados': {
       icon: Award,
+      label: 'Mis certificados',
       about: 'Los certificados de los cursos que terminaste.',
+      feature: 'certificates',
     },
-    {
-      path: '/catalogo',
-      label: 'Comprar cursos',
-      icon: ShoppingBag,
-      about: 'Los cursos que puedes llevar y tus compras.',
+    '/anuncios': announcements,
+    '/catalogo/compras': {
+      icon: CreditCard,
+      label: 'Mis compras',
+      about: 'Lo que compraste y tus pagos.',
+      feature: 'sales',
     },
-  ],
-  TEACHER: [
-    {
-      path: '/',
-      label: 'Panel',
-      icon: LayoutDashboard,
-      about: 'Lo que espera por ti.',
+    '/mi-ruta': {
+      icon: Map,
+      label: 'Mis temas',
+      about: 'Tu avance, tema por tema, como un camino.',
+      feature: 'path',
     },
-    { path: '/cursos', label: 'Mis cursos', icon: BookOpen, about: 'Los cursos que dictas.' },
-    {
-      path: '/por-calificar',
-      label: 'Por calificar',
+    '/practicar': {
+      icon: Target,
+      label: 'Practicar',
+      about: 'Ejercicios por tema, en cinco niveles.',
+      feature: 'practice',
+    },
+    '/simulacros': {
+      icon: Timer,
+      label: 'Simulacros',
+      about: 'Exámenes de práctica con el tiempo y el puntaje de uno real.',
+      feature: 'mocks',
+    },
+    '/retos': {
+      icon: Medal,
+      label: 'Retos e insignias',
+      about: 'Tus puntos, los retos con premio y lo que ganaste.',
+      feature: 'rewards',
+    },
+    '/horario': timetable,
+  },
+  TEACHER: {
+    '/': { icon: LayoutDashboard, label: 'Panel', about: 'Lo que espera por ti.' },
+    '/cursos': { icon: BookOpen, label: 'Mis cursos', about: 'Los cursos que dictas.' },
+    '/por-calificar': {
       icon: Upload,
+      label: 'Por calificar',
       about: 'Tareas y respuestas abiertas de todos tus cursos.',
+      need: 'grades.change',
     },
-    {
-      path: '/banco',
-      label: 'Banco general',
+    '/banco': {
       icon: Database,
+      label: 'Banco general',
       about: 'Tus preguntas, para usarlas en cualquier curso.',
     },
-    {
-      path: '/alumnos',
-      label: 'Mis alumnos',
+    '/alumnos': {
       icon: GraduationCap,
+      label: 'Mis alumnos',
       about: 'Quién avanza y quién necesita ayuda.',
+      need: 'reports.view',
     },
-    calendar,
-    {
-      path: '/anuncios',
-      label: 'Anuncios',
-      icon: Megaphone,
-      about: 'Avisa a tus cursos.',
-    },
-    {
-      path: '/mensajes',
-      label: 'Mensajes',
+    '/calendario': calendar,
+    '/anuncios': { ...announcements, about: 'Avisa a tus cursos.' },
+    '/mensajes': {
       icon: MessageCircle,
+      label: 'Mensajes de familias',
       about: 'Lo que hablas con las familias.',
+      feature: 'families',
     },
-    {
-      path: '/avance',
-      label: 'Avance del curso',
+    '/avance': {
       icon: ChartColumn,
+      label: 'Avance del curso',
       about: 'Hasta dónde llega cada grupo.',
+      need: 'reports.view',
     },
-    {
-      path: '/simulacros',
-      label: 'Simulacros',
+    '/simulacros': {
       icon: Timer,
+      label: 'Simulacros',
       about: 'Exámenes de práctica por áreas, para tus alumnos.',
-      aside: true,
+      feature: 'mocks',
     },
-    {
-      path: '/retos',
+    '/retos': {
+      icon: Medal,
       label: 'Retos e insignias',
-      icon: Trophy,
       about: 'Lo que tus alumnos ganan al aprender.',
-      aside: true,
+      feature: 'rewards',
     },
-    {
-      path: '/tipos',
-      label: 'Tipos de actividad',
+    '/tipos': {
       icon: Shapes,
+      label: 'Tipos de actividad',
       about: 'Los 58 tipos, para probarlos y crear los tuyos.',
-      aside: true,
+      need: 'bank.edit',
     },
-  ],
-  COORDINATOR: [
-    home('Alumnos, docentes y cursos de la institución.'),
-    {
-      path: '/cursos',
-      label: 'Cursos',
-      icon: BookOpen,
-      about: 'Todos los cursos de la institución.',
-    },
-    {
-      path: '/banco',
-      label: 'Banco de preguntas',
-      icon: Library,
-      about: 'El banco general, que comparten los cursos.',
-    },
-    {
-      path: '/retos',
-      label: 'Retos e insignias',
-      icon: Trophy,
-      about: 'Lo que los alumnos ganan al aprender.',
-    },
-    {
-      path: '/simulacros',
-      label: 'Simulacros',
-      icon: Timer,
-      about: 'Exámenes de práctica por áreas, para los alumnos.',
-    },
-    { path: '/alumnos', label: 'Alumnos', icon: GraduationCap, about: '' },
-    { path: '/docentes', label: 'Docentes', icon: UsersRound, about: '' },
-    {
-      path: '/secciones',
-      label: 'Secciones',
-      icon: Users,
-      about: 'Grupos de alumnos con fecha, como «4.º A 2027».',
-    },
-    {
-      path: '/avance',
-      label: 'Avance y riesgo',
+    '/horario': timetable,
+  },
+  PARENT: {
+    '/': { icon: LayoutDashboard, label: 'Inicio', about: 'Cómo va y qué tiene por entregar.' },
+    '/avances': {
       icon: TrendingUp,
-      about: 'Quién avanza y quién necesita ayuda.',
-    },
-    { path: '/apariencia', label: 'Apariencia', icon: Palette, about: '' },
-  ],
-  PARENT: [
-    home('Cómo va y qué tiene por entregar.'),
-    {
-      path: '/avances',
       label: 'Notas y avances',
-      icon: TrendingUp,
       about: 'Sus notas y lo que terminó de cada curso.',
     },
-    { path: '/asistencia', label: 'Asistencia', icon: CalendarCheck, about: 'Día por día.' },
-    {
-      path: '/horario',
-      label: 'Horario',
-      icon: Clock,
-      about: 'Sus clases de la semana.',
-    },
-    { path: '/tareas', label: 'Tareas', icon: ClipboardList, about: 'Lo que tiene por entregar.' },
-    {
-      path: '/mensajes',
-      label: 'Mensajes',
+    '/agenda': { icon: Notebook, label: 'Agenda del día', about: 'Cómo le fue hoy.' },
+    '/tareas': { icon: ClipboardList, label: 'Tareas', about: 'Lo que tiene por entregar.' },
+    '/asistencia': { icon: CalendarCheck, label: 'Asistencia', about: 'Día por día.' },
+    '/horario': { ...timetable, about: 'Sus clases de la semana.' },
+    '/anuncios': announcements,
+    '/mensajes': {
       icon: MessageCircle,
+      label: 'Mensajes',
       about: 'Habla con sus docentes y con la institución.',
     },
-    {
-      path: '/anuncios',
-      label: 'Anuncios',
-      icon: Megaphone,
-      about: 'Lo que avisa la institución.',
+  },
+  COORDINATOR: {
+    '/': { icon: LayoutDashboard, label: 'Panel', about: 'Cómo va la institución.' },
+    '/calendario': { ...calendar, about: 'Feriados, reuniones y fechas de toda la institución.' },
+    '/anuncios': { ...announcements, about: 'Escribe a toda la institución o a un curso.' },
+    '/ventas/precios': {
+      icon: Tag,
+      label: 'Precios de los cursos',
+      about: 'Cuánto cuesta cada curso y cuáles se ven.',
+      need: 'sales.manage',
+      feature: 'sales',
     },
+    '/cursos/rutas': {
+      icon: Map,
+      label: 'Rutas',
+      about: 'Cursos en orden, para quien no sabe por dónde empezar.',
+      need: 'courses.edit',
+    },
+    '/ventas/planes': {
+      icon: CreditCard,
+      label: 'Suscripciones',
+      about: 'Los planes por mes y quién los tiene.',
+      need: 'sales.manage',
+      feature: 'sales',
+    },
+    '/ventas/paquetes': {
+      icon: Package,
+      label: 'Paquetes',
+      about: 'Varios cursos por un solo precio.',
+      need: 'sales.manage',
+      feature: 'sales',
+    },
+    '/ventas': {
+      icon: ShoppingCart,
+      label: 'Ventas y pagos',
+      about: 'Los pagos por confirmar y lo que se vendió.',
+      need: 'sales.manage',
+      feature: 'sales',
+    },
+    '/ventas/empresas': {
+      icon: Building2,
+      label: 'Empresas cliente',
+      about: 'Las empresas que inscriben a su personal.',
+      need: 'sales.manage',
+      feature: 'sales',
+    },
+    '/ventas/cupones': {
+      icon: TicketPercent,
+      label: 'Cupones',
+      about: 'Descuentos con un código.',
+      need: 'sales.manage',
+      feature: 'sales',
+    },
+    '/ventas/prospectos': {
+      icon: Filter,
+      label: 'Prospectos',
+      about: 'Quienes preguntaron y todavía no compran.',
+      need: 'sales.manage',
+      feature: 'sales',
+    },
+    '/cursos': { icon: BookOpen, label: 'Cursos', about: 'Todos los cursos de la institución.' },
+    '/banco': {
+      icon: Database,
+      label: 'Banco general',
+      about: 'Las preguntas que comparten los cursos.',
+    },
+    '/secciones': {
+      icon: Users,
+      label: 'Secciones',
+      about: 'Grupos de alumnos con fecha, como «4.º A 2027».',
+      need: 'groups.manage',
+    },
+    '/horario': {
+      icon: Clock,
+      label: 'Horarios',
+      about: 'La semana de cada docente.',
+      feature: 'timetable',
+    },
+    '/retos/insignias': {
+      icon: Medal,
+      label: 'Insignias',
+      about: 'Lo que los alumnos ganan al aprender.',
+      feature: 'rewards',
+    },
+    '/retos': {
+      icon: Gamepad2,
+      label: 'Retos',
+      about: 'Retos con premio para los alumnos.',
+      feature: 'rewards',
+    },
+    '/simulacros': {
+      icon: Timer,
+      label: 'Simulacros',
+      about: 'Exámenes de práctica por áreas, para los alumnos.',
+      feature: 'mocks',
+    },
+    '/alumnos': {
+      icon: GraduationCap,
+      label: 'Alumnos',
+      about: 'Agregarlos uno por uno o con una lista.',
+      need: 'people.manage',
+    },
+    '/docentes': {
+      icon: UserRound,
+      label: 'Docentes',
+      about: 'Quienes dictan los cursos.',
+      need: 'people.manage',
+    },
+    '/familias': {
+      icon: UsersRound,
+      label: 'Familias',
+      about: 'Las madres, los padres y los apoderados.',
+      need: 'people.manage',
+      feature: 'families',
+    },
+    '/mensajes': {
+      icon: MessageCircle,
+      label: 'Mensajes de familias',
+      about: 'Lo que las familias le escriben a la institución.',
+      feature: 'families',
+    },
+    '/usuarios': {
+      icon: CircleUserRound,
+      label: 'Usuarios',
+      about: 'Todas las cuentas, también las de la administración.',
+      need: 'people.manage',
+    },
+    '/roles': {
+      icon: KeyRound,
+      label: 'Roles y permisos',
+      about: 'Qué puede hacer cada docente y cada administrador.',
+      need: 'roles.manage',
+    },
+    '/avance': {
+      icon: ChartColumn,
+      label: 'Avance y riesgo',
+      about: 'Quién avanza y quién necesita ayuda.',
+      need: 'reports.view',
+    },
+    '/auditoria': {
+      icon: ScrollText,
+      label: 'Auditoría',
+      about: 'Quién hizo qué, y cuándo.',
+      need: 'audit.view',
+    },
+    '/soporte': {
+      icon: MessageCircle,
+      label: 'Soporte',
+      about: 'Las consultas de alumnos, familias y docentes.',
+      need: 'support.manage',
+    },
+    '/reclamaciones': {
+      icon: FileWarning,
+      label: 'Reclamaciones',
+      about: 'El libro de reclamaciones.',
+      need: 'support.manage',
+    },
+    '/plantilla': {
+      icon: SwatchBook,
+      label: 'Plantilla',
+      about: 'Las palabras, las opciones y el inicio de los alumnos.',
+      need: 'institution.manage',
+    },
+    '/cursos/escala': {
+      icon: Ruler,
+      label: 'Escala de notas',
+      about: 'Sobre 20, sobre 10 o con letras, y con cuánto se aprueba.',
+      need: 'institution.manage',
+    },
+    '/ventas/pagina': {
+      icon: Globe,
+      label: 'Página pública',
+      about: 'Lo que ve quien todavía no tiene cuenta.',
+      need: 'sales.manage',
+      feature: 'sales',
+    },
+    '/sedes': {
+      icon: MapPin,
+      label: 'Sedes',
+      about: 'Los locales de la institución.',
+      need: 'institution.manage',
+      feature: 'campuses',
+    },
+    '/apariencia': {
+      icon: Palette,
+      label: 'Marca',
+      about: 'El logo, los colores, el diseño y la entrada.',
+      need: 'institution.manage',
+    },
+  },
+};
+
+/** Una entrada: su dirección o, si en ese tipo de institución se llama distinto, también su nombre. */
+type Entry = string | readonly [path: string, label: string];
+
+const COMMUNIQUES: Entry = ['/anuncios', 'Comunicados'];
+
+const student: Record<Level, Entry[]> = {
+  KINDER: ['/', '/cursos', '/calendario', COMMUNIQUES],
+  PRIMARY: ['/', '/cursos', '/calendario', '/notas', '/certificados', COMMUNIQUES],
+  SCHOOL: ['/', '/cursos', '/calendario', '/notas', '/certificados', COMMUNIQUES],
+  ACADEMY: [
+    ['/', 'Mi ruta'],
+    '/cursos',
+    '/catalogo',
+    '/calendario',
+    ['/mi-ruta', 'Mis avances'],
+    '/certificados',
+    ['/catalogo/compras', 'Mi plan'],
+  ],
+  CENTER: [
+    ['/', 'Mi ruta'],
+    '/cursos',
+    '/catalogo',
+    '/calendario',
+    ['/mi-ruta', 'Mis avances'],
+    '/certificados',
+    '/catalogo/compras',
+  ],
+  HIGHER: [
+    '/',
+    '/cursos',
+    '/calendario',
+    '/notas',
+    '/certificados',
+    '/anuncios',
+    ['/catalogo/compras', 'Mis pagos'],
+  ],
+  COMPANY: [['/', 'Mi capacitación'], '/cursos', '/calendario', '/certificados', COMMUNIQUES],
+};
+
+const teaches = (list: Entry[]): Entry[] => ['/', '/cursos', '/por-calificar', '/banco', ...list];
+const instructor = teaches([
+  '/alumnos',
+  '/calendario',
+  '/anuncios',
+  ['/mensajes', 'Mensajes'],
+  '/avance',
+]);
+const schoolTeacher = teaches(['/alumnos', '/calendario', COMMUNIQUES, '/mensajes', '/avance']);
+const teacher: Record<Level, Entry[]> = {
+  KINDER: [
+    ['/', 'Hoy en el aula'],
+    '/cursos',
+    '/por-calificar',
+    '/banco',
+    '/calendario',
+    COMMUNIQUES,
+    ['/mensajes', 'Mensajes'],
+  ],
+  PRIMARY: schoolTeacher,
+  SCHOOL: schoolTeacher,
+  ACADEMY: teaches(['/calendario', '/anuncios', '/avance']),
+  CENTER: instructor,
+  HIGHER: instructor,
+  COMPANY: instructor,
+};
+
+const parentAtSchool: Entry[] = [
+  '/',
+  '/avances',
+  '/tareas',
+  '/asistencia',
+  '/horario',
+  COMMUNIQUES,
+  '/mensajes',
+];
+const parent = (level: Level): Entry[] =>
+  level === 'KINDER'
+    ? [
+        '/',
+        ['/avances', 'Cómo avanza'],
+        '/agenda',
+        '/asistencia',
+        ['/tareas', 'Jugar en casa'],
+        '/horario',
+        COMMUNIQUES,
+        '/mensajes',
+      ]
+    : parentAtSchool;
+
+/** Con planes por mes delante o con cursos sueltos delante; ninguno pierde lo del otro. */
+const sell: Record<'plans' | 'courses', Entry[]> = {
+  plans: [
+    ['/ventas/precios', 'Cursos y precios'],
+    '/cursos/rutas',
+    '/ventas/planes',
+    '/ventas',
+    '/ventas/cupones',
+    '/ventas/prospectos',
+    '/ventas/paquetes',
+    '/ventas/empresas',
+  ],
+  courses: [
+    ['/ventas/precios', 'Cursos y precios'],
+    '/ventas/paquetes',
+    '/ventas',
+    '/ventas/cupones',
+    '/ventas/prospectos',
+    '/ventas/empresas',
+    '/ventas/planes',
   ],
 };
+const accounts: Entry[] = ['/usuarios', '/roles'];
+const attends: Entry[] = ['/soporte', '/reclamaciones'];
+const settings: Entry[] = [
+  '/plantilla',
+  '/cursos/escala',
+  '/ventas/pagina',
+  '/sedes',
+  '/apariencia',
+];
+const everyone: Entry[] = ['/alumnos', '/docentes', '/familias', '/mensajes', ...accounts];
+const analysis: Entry[] = ['/avance', '/auditoria'];
+const forSale: Entry[] = ['/cursos', '/banco', '/retos/insignias'];
+/** Donde no van entre lo que se vende, las rutas van junto a los cursos. */
+const withPaths: Entry[] = ['/cursos', '/cursos/rutas', '/banco', '/retos/insignias'];
+type Office = Partial<Record<Group, Entry[]>>;
+
+const school: Office = {
+  sell: sell.courses,
+  academic: [
+    '/cursos',
+    '/cursos/rutas',
+    '/banco',
+    ['/secciones', 'Grados y secciones'],
+    '/horario',
+    '/retos/insignias',
+  ],
+  people: everyone,
+  analysis,
+};
+const offices: Record<Level, Office> = {
+  KINDER: {
+    academic: [
+      '/cursos',
+      ['/secciones', 'Aulas'],
+      ['/alumnos', 'Niños y matrícula'],
+      '/banco',
+      '/retos/insignias',
+    ],
+    people: ['/mensajes', '/familias', '/docentes', ...accounts],
+    support: [...attends, '/auditoria'],
+  },
+  PRIMARY: school,
+  SCHOOL: school,
+  ACADEMY: {
+    sell: sell.plans,
+    academic: forSale,
+    people: everyone,
+    analysis: [['/avance', 'Avance por curso'], '/auditoria'],
+  },
+  CENTER: { sell: sell.courses, academic: withPaths, people: everyone, analysis },
+  HIGHER: {
+    sell: sell.courses,
+    academic: ['/cursos', '/cursos/rutas', '/banco', '/secciones', '/horario', '/retos/insignias'],
+    people: everyone,
+    analysis,
+  },
+  COMPANY: { sell: sell.courses, academic: withPaths, people: everyone, analysis },
+};
+const GROUPS: Group[] = ['sell', 'academic', 'people', 'analysis', 'support', 'settings'];
+
+export const groupIcons: Record<Group, LucideIcon> = {
+  sell: ShoppingCart,
+  academic: BookOpen,
+  people: GraduationCap,
+  analysis: ChartColumn,
+  support: MessageCircle,
+  settings: Settings2,
+};
+
+export function groupName(group: Group, level: Level): string {
+  if (group === 'academic')
+    return level === 'KINDER' ? 'Jardín' : level === 'COMPANY' ? 'Capacitación' : 'Académico';
+  return {
+    sell: 'Lo que vendes',
+    people: 'Personas',
+    analysis: 'Análisis',
+    support: 'Atención',
+    settings: 'Configuración',
+  }[group];
+}
+
+/** Los avisos se llaman comunicados donde hay familias, y en una empresa. */
+const formal = (level: Level) => ['KINDER', 'PRIMARY', 'SCHOOL', 'COMPANY'].includes(level);
+
+/** El menú aprobado de cada tipo de cuenta en cada tipo de institución, en su orden, y detrás lo que va aparte. */
+function menuFor(role: Role, level: Level): MenuItem[] {
+  const all = screens[role];
+  const item = (entry: Entry, group?: Group): MenuItem[] => {
+    const [path, label] = typeof entry === 'string' ? [entry] : entry;
+    const screen = all[path];
+    return screen
+      ? [{ ...screen, path, ...(label ? { label } : {}), ...(group ? { group } : {}) }]
+      : [];
+  };
+  const shown =
+    role === 'COORDINATOR'
+      ? [
+          ...item('/'),
+          ...item('/calendario'),
+          ...item(formal(level) ? COMMUNIQUES : '/anuncios'),
+          ...GROUPS.flatMap((group) =>
+            (
+              offices[level][group] ??
+              (group === 'support' ? attends : group === 'settings' ? settings : [])
+            ).flatMap((e) => item(e, group)),
+          ),
+        ]
+      : (role === 'STUDENT'
+          ? student[level]
+          : role === 'TEACHER'
+            ? teacher[level]
+            : parent(level)
+        ).flatMap((e) => item(e));
+  const listed = new Set(shown.map((i) => i.path));
+  return [
+    ...shown,
+    ...Object.entries(all)
+      .filter(([path]) => !listed.has(path))
+      .map(([path, screen]) => ({ ...screen, path, aside: true })),
+  ];
+}
 
 type Who = Pick<Me, 'role' | 'permissions'>;
 
@@ -280,15 +648,12 @@ export const menuOf = (who: Who, template: Template = PLAIN) =>
 
 /** Todas las pantallas de su tipo de cuenta, sin lo que su rol no permite ni lo que su institución apagó. */
 export function screensOf({ role, permissions }: Who, template: Template = PLAIN): MenuItem[] {
-  return menus[role]
-    .filter(({ path }) => {
-      const need = needs[role]?.[path];
-      const feature = belongs[role]?.[path];
-      return (
+  return menuFor(role, template.level ?? 'SCHOOL')
+    .filter(
+      ({ need, feature }) =>
         (need === undefined || allows(permissions, need)) &&
-        (feature === undefined || uses(template, feature))
-      );
-    })
+        (feature === undefined || uses(template, feature)),
+    )
     .map((item) => ({
       ...item,
       label: say(template, item.label),
@@ -297,14 +662,14 @@ export function screensOf({ role, permissions }: Who, template: Template = PLAIN
 }
 
 /**
- * Una dirección que no es de su menú lleva al inicio. Lo que la institución apagó no está en el menú,
- * pero abre igual: puede venir de un aviso o de un correo.
+ * La pantalla de una dirección: la más precisa. Una que no es suya lleva al inicio. Lo que la institución apagó
+ * no está en el menú, pero abre igual: puede venir de un aviso o de un correo.
  */
 export function itemFor(me: Who, path: string, template: Template = PLAIN): MenuItem {
   const items = screensOf(me, { ...template, off: [] });
-  return (
-    items.find((item) => item.path === path) ??
-    items.find((item) => item.path !== '/' && path.startsWith(`${item.path}/`)) ??
-    (items[0] as MenuItem)
-  );
+  const within = (item: MenuItem) =>
+    item.path === path || (item.path !== '/' && path.startsWith(`${item.path}/`));
+  return items
+    .filter(within)
+    .reduce((a, b) => (b.path.length > a.path.length ? b : a), items[0] as MenuItem);
 }

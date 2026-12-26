@@ -20,6 +20,7 @@ final class ReportsServiceProvider extends ServiceProvider
             Route::post('follow-up/{student}/remind', [ReportController::class, 'remind'])->whereUuid('student')->middleware(['may:reports.view', 'may:announcements.send']);
             Route::get('panel', [PanelController::class, 'show'])->middleware('may:reports.view');
             Route::get('panel/visits', [PanelController::class, 'visits'])->middleware('may:reports.view');
+            Route::get('panel/institution', [PanelController::class, 'institution'])->middleware(['person:COORDINATOR', 'may:reports.view']);
             Route::get('panel/layout', [PanelController::class, 'layout']);
             Route::put('panel/layout', [PanelController::class, 'arrange']);
             Route::get('courses/{course}/report', [ReportController::class, 'course'])->whereUuid('course')->middleware('may:reports.view');

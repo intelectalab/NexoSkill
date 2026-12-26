@@ -192,7 +192,7 @@ export function PathLine({ list, starting }: { list: MyPath[] | null; starting: 
   return (
     <Link
       to="/cursos/rutas"
-      className="border-line hover:bg-soft flex min-h-14 items-center gap-3 border-y px-2 py-2 no-underline"
+      className="border-box-line bg-box hover:border-brand flex min-h-14 items-center gap-3 rounded-2xl border px-4 py-3 no-underline"
     >
       <Signpost aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
       {mine ? (

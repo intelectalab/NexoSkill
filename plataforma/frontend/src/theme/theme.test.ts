@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { SUGGESTED } from '../institution/pickers';
-import { brandColors, brandVariables, formalSide, wasAdjusted } from './brand';
+import { brandColors, brandVariables, formalSide, tints, wasAdjusted } from './brand';
 import { adjust, contrast, mix } from './contrast';
-import { accents, type Level, levels, palette, textPairs } from './palette';
+import { accents, palette, textPairs } from './palette';
 
 // Colores de institución reales y difíciles: claros, oscuros, saturados y grises.
 const BRANDS = [
@@ -22,12 +22,9 @@ const BRANDS = [
 ];
 
 describe('la paleta fija se lee en los dos temas', () => {
-  it.each(Object.keys(levels) as Level[])('%s', (level) => {
-    for (const scheme of ['light', 'dark'] as const) {
-      for (const [text = '', bg = ''] of textPairs(levels[level][scheme])) {
-        expect(contrast(text, bg), `${text} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
-      }
-    }
+  it.each(['light', 'dark'] as const)('%s', (scheme) => {
+    for (const [text = '', bg = ''] of textPairs(palette[scheme]))
+      expect(contrast(text, bg), `${text} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
   });
 
   it('las portadas de los cursos', () => {
@@ -54,14 +51,23 @@ describe.each(BRANDS)('con el color %s', (color) => {
       const { fill, onFill, text } = brand[scheme];
 
       expect(contrast(fill, onFill), 'texto del botón').toBeGreaterThanOrEqual(4.5);
-      for (const bg of Object.values(levels).flatMap((l) => [
-        l[scheme].page,
-        l[scheme].surface,
-        l[scheme].soft,
+      for (const bg of [tints(color)[scheme], palette[scheme]].flatMap((c) => [
+        c.page,
+        c.surface,
+        c.soft,
       ])) {
         expect(contrast(text, bg), `enlace sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
         expect(contrast(fill, bg), `botón sobre ${bg}`).toBeGreaterThanOrEqual(3);
       }
+    },
+  );
+
+  it.each(['light', 'dark'] as const)(
+    'en %s, todo se lee sobre los fondos que salen de su color',
+    (scheme) => {
+      const own = tints(color)[scheme];
+      for (const [text = '', bg = ''] of textPairs({ ...palette[scheme], ...own }))
+        expect(contrast(text, bg), `${text} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
     },
   );
 

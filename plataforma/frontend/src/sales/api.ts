@@ -405,7 +405,28 @@ export const shop = {
     request<Data<PayResult>>('POST', `/purchases/${id}/online`, { body }).then(data),
 };
 
+/** Lo cobrado en un periodo, en soles. */
+export interface Takings {
+  income: {
+    now: number;
+    before: number;
+    series: { from: string; now: number; before: number }[];
+  };
+  waiting: number;
+  late: { orders: number; amount: number };
+  methods: { method: Method; amount: number }[];
+  products: { title: string; sales: number }[];
+  subscribers: {
+    paying: number;
+    monthly: number;
+    late: number;
+    plans: { title: string; people: number }[];
+  };
+}
+
 export const sales = {
+  summary: (days: number, signal: AbortSignal) =>
+    request<Data<Takings>>('GET', `/sales/summary?days=${String(days)}`, { signal }).then(data),
   list: (status: Filter, q: string, page: number, signal: AbortSignal) =>
     request<SalesPage>(
       'GET',

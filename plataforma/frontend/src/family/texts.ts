@@ -29,6 +29,11 @@ export const texts = {
     progressDetail: (n: number) => `En ${plural(n, 'curso', 'cursos')}`,
     next: 'Lo que tiene por entregar',
     all: 'Ver todo',
+    talk: 'Habla con la institución',
+    noTalk: 'Todavía no hay mensajes.',
+    you: 'Tú:',
+    write: 'Escribir',
+    read: 'Leer y responder',
   },
   attended: (c: Counts) =>
     c.percent === null

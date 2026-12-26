@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 
-import { brandVariables } from '../theme/brand';
+import { lookVariables } from '../theme/brand';
 import type { Level, SiteStyle } from '../theme/palette';
 import { texts } from './texts';
 
@@ -30,7 +30,7 @@ export function SitePreview({
       data-style={style}
       style={
         {
-          ...brandVariables(color, style),
+          ...lookVariables(color, style),
           fontSize: large ? '0.8rem' : '0.625rem',
         } as CSSProperties
       }

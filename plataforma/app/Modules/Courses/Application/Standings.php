@@ -54,6 +54,18 @@ final readonly class Standings implements CourseStanding
         })->all());
     }
 
+    public function enrolledSince(string $at): array
+    {
+        /** @var list<object{at: string, value: int}> */
+        return DB::table('enrollments')->whereIn('status', ['ACTIVE', 'PAUSED'])->where('enrolled_at', '>=', $at)->selectRaw('enrolled_at as at, 1 as value')->get()->all();
+    }
+
+    public function coursesByTeacher(): array
+    {
+        /** @var array<string, int> */
+        return DB::table('course_teachers')->groupBy('user_id')->selectRaw('user_id, count(*)::int as total')->pluck('total', 'user_id')->all();
+    }
+
     /**
      * @param  list<string>  $courseIds
      * @return array<string, array<string, mixed>>

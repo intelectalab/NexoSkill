@@ -29,7 +29,7 @@ export function Create({
   onClose: () => void;
 }) {
   const [asking, setAsking] = useState(choosing);
-  const go = (path: string, open: boolean) => {
+  const go = (path: string, open: boolean | string) => {
     onClose();
     navigate(path, { open });
   };

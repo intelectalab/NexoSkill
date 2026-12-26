@@ -47,7 +47,7 @@ export function Finder({
   const list = useId();
   const words = query.trim();
   const staff = me.role === 'TEACHER' || me.role === 'COORDINATOR';
-  const go = (path: string, open = false) => {
+  const go = (path: string, open: boolean | string = false) => {
     onClose();
     navigate(path, { open });
   };

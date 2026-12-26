@@ -28,4 +28,10 @@ interface CourseStanding
      * @return list<array{student_id: string, enrolled_at: string, done: list<string>, finished: int, required: int, percent: int}> «done»: los elementos terminados; «finished» de «required» obligatorios
      */
     public function of(string $courseId, ?string $studentId = null): array;
+
+    /** @return list<object{at: string, value: int}> cada matrícula desde ese momento, sin las anuladas */
+    public function enrolledSince(string $at): array;
+
+    /** @return array<string, int> cuántos cursos dicta cada docente */
+    public function coursesByTeacher(): array;
 }

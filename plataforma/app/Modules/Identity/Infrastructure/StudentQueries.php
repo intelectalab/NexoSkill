@@ -134,6 +134,11 @@ final readonly class StudentQueries implements StudentDirectory
         });
     }
 
+    public function invited(): int
+    {
+        return $this->context->elevate(fn (): int => DB::table('users')->where('status', 'INVITED')->whereNotNull('email')->count());
+    }
+
     public function visits(array $ids, int $days): array
     {
         return $this->context->elevate(function () use ($ids, $days): array {

@@ -32,10 +32,10 @@ export function ComingUp() {
           const days = [...byDay(all.filter((e) => !e.done && !e.cancelled))];
           if (days.length === 0) return <p className="text-muted">{t.empty}</p>;
           return (
-            <div className="border-muted/40 divide-muted/40 divide-y border-y">
+            <div className="divide-line border-line divide-y border-t">
               {days.map(([key, list]) => (
-                <section key={key} className="grid grid-cols-[4.5rem_1fr] gap-x-3 py-3">
-                  <h3 className="text-xl leading-snug font-bold">
+                <section key={key} className="grid grid-cols-[5.25rem_1fr] gap-x-3 py-3">
+                  <h3 className="text-lg leading-snug font-bold">
                     <span aria-hidden="true">{shortDay(key, now)}</span>
                     <span className="sr-only">{plainDay(key)}</span>
                   </h3>

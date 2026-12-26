@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { InstitutionPage } from '../institution/InstitutionPage';
 import { PLAIN } from '../template';
 import { texts } from './texts';
-import { arranged } from './TeacherPanel';
+import { arranged } from './parts';
 
 let routes: Record<string, unknown>;
 let sent: { key: string; body: unknown }[];
@@ -194,12 +194,20 @@ it('cada quien quita y ordena las partes, y se guarda', async () => {
 });
 
 it('una parte nueva aparece aunque el orden se guardara antes, y una que ya no existe se ignora', () => {
-  const next = arranged([
+  const next = arranged(
+    [
+      { id: 'news', on: false },
+      { id: 'vieja' as 'news', on: true },
+    ],
+    ['pending', 'news', 'income', 'help'],
+    ['help'],
+  );
+  expect(next).toEqual([
     { id: 'news', on: false },
-    { id: 'vieja' as 'news', on: true },
+    { id: 'pending', on: true },
+    { id: 'income', on: true },
+    { id: 'help', on: false },
   ]);
-  expect(next).toHaveLength(7);
-  expect(next[0]).toEqual({ id: 'news', on: false });
 });
 
 it('con Ctrl K encuentra a un alumno y abre su ficha', async () => {

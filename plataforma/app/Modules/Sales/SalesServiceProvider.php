@@ -71,6 +71,7 @@ final class SalesServiceProvider extends ServiceProvider
             Route::prefix('sales')->middleware(['person:COORDINATOR', 'may:sales.manage'])->group(function (): void {
                 Route::get('/', [SalesController::class, 'index']);
                 Route::post('/', [SalesController::class, 'store']);
+                Route::get('summary', [SalesController::class, 'summary']);
                 Route::get('offers', [SalesController::class, 'offers']);
                 Route::put('offers/{course}', [SalesController::class, 'price'])->whereUuid('course');
                 Route::put('instructions', [SalesController::class, 'explain']);

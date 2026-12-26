@@ -1,16 +1,27 @@
-import { ChevronsLeft, ChevronsRight, CircleHelp, Menu, Plus, Search, X } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronsLeft,
+  ChevronsRight,
+  CircleHelp,
+  Menu,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { grading } from '../grades/api';
 import { Bell } from '../notices/Bell';
-import { allows } from '../permissions';
 import { usePath } from '../router';
+import { sales } from '../sales/api';
+import { institutionBook, institutionDesk } from '../support/api';
 import { texts as support } from '../support/texts';
+import type { Level } from '../theme/level';
 import { Link } from '../ui/Link';
 import { useLoad } from '../ui/useLoad';
 import type { Institution, Me } from './api';
 import { Create } from './Create';
-import { type MenuItem, menuOf } from './menus';
+import { type Group, groupIcons, groupName, type MenuItem, menuOf } from './menus';
 import { Finder } from './Finder';
 import { texts } from './texts';
 
@@ -26,55 +37,149 @@ export const initials = (name: string) =>
     .map((word) => word.charAt(0).toUpperCase())
     .join('');
 
+const TOP =
+  'flex min-h-11 w-full items-center gap-3 rounded-lg px-2.5 text-left leading-tight lg:min-h-9.5';
+
+/** Cuánto espera en una pantalla. Los únicos números del menú: piden algo. */
+type Waiting = Record<string, number>;
+
+function Count({ n, small }: { n: number; small: boolean }) {
+  if (n === 0) return null;
+  return (
+    <span
+      className={`bg-accent text-on-accent rounded-full px-1.5 text-[13px] font-bold tabular-nums ${small ? 'absolute top-0 right-0' : ''}`}
+    >
+      <span aria-hidden="true">{n > 99 ? '99+' : n}</span>
+      <span className="sr-only">{t.pending(n)}</span>
+    </span>
+  );
+}
+
+function Entry({
+  item: { path, label, icon: Icon },
+  current,
+  n,
+  small,
+}: {
+  item: MenuItem;
+  current: string;
+  n: number;
+  small: boolean;
+}) {
+  const active = path === current;
+  return (
+    <li>
+      <Link
+        to={path}
+        title={small ? label : undefined}
+        aria-current={active ? 'page' : undefined}
+        className={`no-underline ${TOP} ${
+          active ? 'nav-on font-semibold' : 'text-frame-ink hover:bg-frame-active font-medium'
+        } ${small ? 'relative justify-center' : ''}`}
+      >
+        <Icon aria-hidden="true" className="size-5.5 shrink-0" strokeWidth={1.8} />
+        <span className={small ? 'sr-only' : 'min-w-0 flex-1 break-words'}>{label}</span>
+        <Count n={n} small={small} />
+      </Link>
+    </li>
+  );
+}
+
+/** La administración ve sus pantallas por grupos, y solo uno abierto a la vez. Los demás, una lista corta. */
 function Nav({
   items,
+  level,
   current,
   waiting,
   small = false,
   onGo,
 }: {
   items: MenuItem[];
+  level: Level;
   current: string;
-  /** Lo que espera nota: el único número del menú, porque pide algo. */
-  waiting: number;
+  waiting: Waiting;
   small?: boolean;
   onGo?: () => void;
 }) {
+  const here = items.find((item) => item.path === current)?.group ?? null;
+  const [opened, setOpened] = useState<{ at: string; group: Group | null }>({
+    at: current,
+    group: here,
+  });
+  // Al ir a otra pantalla se abre su grupo, aunque se llegue por el buscador
+  const open = opened.at === current ? opened.group : here;
+  const id = useId();
+  const groups = [...new Set(items.map((item) => item.group))];
+  const list = (of: MenuItem[]) =>
+    of.map((item) => (
+      <Entry
+        key={item.path}
+        item={item}
+        current={current}
+        n={waiting[item.path] ?? 0}
+        small={small}
+      />
+    ));
   return (
-    <nav aria-label={t.menu} onClick={onGo} className="grid content-start gap-0.5 px-2.5">
-      <ul className="grid gap-0.5">
-        {items.map(({ path, label, icon: Icon }) => {
-          const active = path === current;
-          const count = path === '/por-calificar' ? waiting : 0;
+    <nav aria-label={t.menu} className="px-2.5">
+      <ul className="grid gap-0.5" onClick={(e) => (e.target as Element).closest('a') && onGo?.()}>
+        {groups.map((group) => {
+          const mine = items.filter((item) => item.group === group);
+          if (group === undefined || small) return list(mine);
+          const Icon = groupIcons[group];
+          const on = open === group;
+          const n = mine.reduce((sum, item) => sum + (waiting[item.path] ?? 0), 0);
           return (
-            <li key={path}>
-              <Link
-                to={path}
-                title={small ? label : undefined}
-                aria-current={active ? 'page' : undefined}
-                className={`text-frame-ink flex min-h-11 items-center gap-3 rounded-lg px-2.5 leading-tight no-underline lg:min-h-9.5 ${
-                  active
-                    ? 'bg-frame-active font-semibold shadow-[inset_3px_0_0_var(--color-accent)]'
-                    : 'hover:bg-frame-active font-medium'
-                } ${small ? 'relative justify-center' : ''}`}
+            <li key={group}>
+              <button
+                type="button"
+                aria-expanded={on}
+                aria-controls={`${id}-${group}`}
+                onClick={() => setOpened({ at: current, group: on ? null : group })}
+                className={`text-frame-ink hover:bg-frame-active font-medium ${TOP}`}
               >
                 <Icon aria-hidden="true" className="size-5.5 shrink-0" strokeWidth={1.8} />
-                <span className={small ? 'sr-only' : 'flex-1 break-words'}>{label}</span>
-                {count > 0 && (
-                  <span
-                    className={`bg-accent text-on-accent rounded-full px-1.5 text-[13px] font-bold tabular-nums ${small ? 'absolute top-0 right-0' : ''}`}
-                  >
-                    <span aria-hidden="true">{count > 99 ? '99+' : count}</span>
-                    <span className="sr-only">{t.pending(count)}</span>
-                  </span>
-                )}
-              </Link>
+                <span className="min-w-0 flex-1 break-words">{groupName(group, level)}</span>
+                {!on && <Count n={n} small={false} />}
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${on ? 'rotate-180' : ''}`}
+                />
+              </button>
+              <ul id={`${id}-${group}`} hidden={!on} className="mt-0.5 grid gap-0.5 pl-3.5">
+                {list(mine)}
+              </ul>
             </li>
           );
         })}
       </ul>
     </nav>
   );
+}
+
+/** Lo que espera a esa persona, para el menú. Se cuenta de nuevo al cambiar de pantalla: al volver de calificar, el número ya bajó. */
+function useWaiting(me: Me, items: MenuItem[]): Waiting {
+  const path = usePath();
+  const shows = (screen: string) => items.some((item) => item.path === screen);
+  const [found] = useLoad(async (signal) => {
+    const count = (screen: string, load: () => Promise<number>) =>
+      shows(screen) ? load().catch(() => 0) : 0;
+    const [grades, tickets, complaints, payments] = await Promise.all([
+      me.role === 'TEACHER'
+        ? count('/por-calificar', () => grading.queue(signal).then((q) => q.length))
+        : 0,
+      count('/soporte', () => institutionDesk.list('OPEN', 1, signal).then((p) => p.waiting)),
+      count('/reclamaciones', () => institutionBook.list(false, 1, signal).then((p) => p.waiting)),
+      count('/ventas', () => sales.list('REVIEW', '', 1, signal).then((p) => p.waiting)),
+    ]);
+    return {
+      '/por-calificar': grades,
+      '/soporte': tickets,
+      '/reclamaciones': complaints,
+      '/ventas': payments,
+    };
+  }, path);
+  return found ?? {};
 }
 
 function Brand({ institution, small = false }: { institution: Institution; small?: boolean }) {
@@ -125,13 +230,7 @@ export function Shell({
   const items = menuOf(me, institution.template);
   const path = usePath();
   const staff = me.role === 'TEACHER' || me.role === 'COORDINATOR';
-  const grades = me.role === 'TEACHER' && allows(me.permissions, 'grades.change');
-  // Se cuenta de nuevo al cambiar de pantalla: al volver de calificar, el número ya bajó
-  const [queue] = useLoad(
-    (signal) => (grades ? grading.queue(signal) : Promise.resolve([])),
-    grades ? path : '',
-  );
-  const waiting = queue?.length ?? 0;
+  const waiting = useWaiting(me, items);
 
   useEffect(() => {
     if (open) drawer.current?.showModal();
@@ -169,7 +268,13 @@ export function Shell({
       <aside className="bg-frame clean:border-line clean:border-r sticky top-0 hidden h-dvh grid-rows-[auto_1fr_auto] lg:grid">
         <Brand institution={institution} small={small} />
         <div className="overflow-y-auto py-1">
-          <Nav items={items} current={current} waiting={waiting} small={small} />
+          <Nav
+            items={items}
+            level={institution.level}
+            current={current}
+            waiting={waiting}
+            small={small}
+          />
         </div>
         <button
           type="button"
@@ -207,7 +312,13 @@ export function Shell({
             <X aria-hidden="true" />
           </button>
         </div>
-        <Nav items={items} current={current} waiting={waiting} onGo={() => setOpen(false)} />
+        <Nav
+          items={items}
+          level={institution.level}
+          current={current}
+          waiting={waiting}
+          onGo={() => setOpen(false)}
+        />
         <Link
           to="/ayuda"
           onClickCapture={() => setOpen(false)}

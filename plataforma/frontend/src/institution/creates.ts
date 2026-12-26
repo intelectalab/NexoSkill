@@ -5,7 +5,10 @@ import {
   ListChecks,
   type LucideIcon,
   Megaphone,
+  ShoppingCart,
+  TicketPercent,
   Timer,
+  Upload,
   UserPlus,
 } from 'lucide-react';
 
@@ -23,7 +26,7 @@ export interface Creation {
   /** A qué pantalla lleva. Null: primero hay que elegir un curso. */
   path: string | null;
   /** Al llegar abre su formulario. */
-  open: boolean;
+  open: boolean | string;
 }
 
 const all: {
@@ -31,7 +34,7 @@ const all: {
   icon: LucideIcon;
   path: string | null;
   need: Permission;
-  open?: boolean;
+  open?: boolean | string;
   feature?: Feature;
   only?: Role;
 }[] = [
@@ -44,9 +47,34 @@ const all: {
     open: true,
     feature: 'mocks',
   },
+  {
+    kind: 'person',
+    icon: UserPlus,
+    path: '/usuarios',
+    need: 'people.manage',
+    only: 'COORDINATOR',
+    open: true,
+  },
+  {
+    kind: 'list',
+    icon: Upload,
+    path: '/usuarios',
+    need: 'people.manage',
+    only: 'COORDINATOR',
+    open: 'list',
+  },
+  {
+    kind: 'sale',
+    icon: ShoppingCart,
+    path: '/ventas',
+    need: 'sales.manage',
+    only: 'COORDINATOR',
+    open: true,
+    feature: 'sales',
+  },
   // La pregunta empieza por elegir su tipo. El administrador la escribe desde el banco.
   { kind: 'question', icon: FileQuestion, path: '/tipos', need: 'bank.edit', only: 'TEACHER' },
-  { kind: 'exam', icon: ListChecks, path: null, need: 'courses.edit' },
+  { kind: 'exam', icon: ListChecks, path: null, need: 'courses.edit', only: 'TEACHER' },
   {
     kind: 'announcement',
     icon: Megaphone,
@@ -55,7 +83,16 @@ const all: {
     open: true,
   },
   { kind: 'event', icon: CalendarDays, path: '/calendario', need: 'calendar.edit', open: true },
-  { kind: 'person', icon: UserPlus, path: '/alumnos', need: 'people.manage', only: 'COORDINATOR' },
+  {
+    kind: 'coupon',
+    icon: TicketPercent,
+    path: '/ventas/cupones',
+    need: 'sales.manage',
+    only: 'COORDINATOR',
+    open: true,
+    feature: 'sales',
+  },
+  { kind: 'exam', icon: ListChecks, path: null, need: 'courses.edit', only: 'COORDINATOR' },
 ];
 
 /** Lo que esa persona puede crear, en el orden del prototipo. */

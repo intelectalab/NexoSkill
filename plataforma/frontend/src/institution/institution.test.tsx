@@ -71,7 +71,7 @@ it('un alumno ingresa con su código', async () => {
   await userEvent.type(await screen.findByLabelText('Correo o código'), 'A-10');
   await userEvent.type(screen.getByLabelText('Contraseña'), 'secreta{Enter}');
 
-  expect(await screen.findByText('Hola, Rosa')).toBeInTheDocument();
+  expect(await screen.findByText(/^Buen[ao]s .*, Rosa$/)).toBeInTheDocument();
   expect(screen.queryByText('Personas')).not.toBeInTheDocument();
   expect(document.documentElement.dataset.level).toBe('KINDER');
   expect(sent('POST /session')).toEqual({ identifier: 'A-10', password: 'secreta' });
@@ -116,7 +116,7 @@ it('con una clave temporal elige su contraseña antes de entrar', async () => {
   await userEvent.type(screen.getByLabelText('Contraseña'), 'ABCD-EFGH{Enter}');
   await userEvent.type(await screen.findByLabelText('Contraseña nueva'), 'mi-clave{Enter}');
 
-  expect(await screen.findByText('Hola, Rosa')).toBeInTheDocument();
+  expect(await screen.findByText(/^Buen[ao]s .*, Rosa$/)).toBeInTheDocument();
   expect(sent('POST /password')).toEqual({ password: 'mi-clave' });
 });
 
@@ -237,22 +237,12 @@ it('cada rol ve su menú, en el orden del alcance, y una dirección ajena lleva 
     .getAllByRole('link')
     .map((a) => a.textContent);
 
-  expect(labels).toEqual([
-    'Inicio',
-    'Mis cursos',
-    'Mi ruta',
-    'Practicar',
-    'Retos e insignias',
-    'Simulacros',
-    'Mis notas',
-    'Calendario',
-    'Mis certificados',
-  ]);
+  expect(labels).toEqual(['Inicio', 'Mis cursos', 'Calendario', 'Comunicados']);
   expect(location.pathname).toBe('/');
-  await userEvent.click(within(nav[0] as HTMLElement).getByRole('link', { name: 'Mi ruta' }));
-  expect(location.pathname).toBe('/mi-ruta');
-  expect(screen.getByRole('heading', { level: 1, name: 'Mi ruta' })).toBeInTheDocument();
-  expect(within(nav[0] as HTMLElement).getByRole('link', { name: 'Mi ruta' })).toHaveAttribute(
+  await userEvent.click(within(nav[0] as HTMLElement).getByRole('link', { name: 'Calendario' }));
+  expect(location.pathname).toBe('/calendario');
+  expect(screen.getByRole('heading', { level: 1, name: /Calendario|de 20/ })).toBeInTheDocument();
+  expect(within(nav[0] as HTMLElement).getByRole('link', { name: 'Calendario' })).toHaveAttribute(
     'aria-current',
     'page',
   );

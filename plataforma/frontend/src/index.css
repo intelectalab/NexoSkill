@@ -26,12 +26,12 @@
   /* En las láminas, igual en todos los niveles: así nada se mueve de su sitio */
   --font-board: 'Baloo 2 Variable', system-ui, sans-serif;
 
-  --color-page: light-dark(#e9edf2, #11241d);
-  --color-surface: light-dark(#ffffff, #193229);
-  --color-soft: light-dark(#e4ebf4, #234237);
-  --color-ink: light-dark(#17234f, #f2f7ef);
-  --color-muted: light-dark(#4d5b85, #b8ccc0);
-  --color-line: light-dark(#c3d2ea, #416455);
+  --color-page: light-dark(#f7f7f8, #15181c);
+  --color-surface: light-dark(#ffffff, #1e2227);
+  --color-soft: light-dark(#ececef, #2a2f36);
+  --color-ink: light-dark(#1f2328, #f0f2f4);
+  --color-muted: light-dark(#57606a, #b6bdc6);
+  --color-line: light-dark(#d3d6db, #484f58);
   --color-ok: light-dark(#0f704a, #86e5b6);
   --color-ok-soft: light-dark(#dff5ea, #1c5641);
   --color-bad: light-dark(#bf2c36, #ffb0a0);
@@ -64,9 +64,9 @@
   --color-label-ink: #17234f;
 
   /* Antes de conocer la institución: el color de NexoSkill */
-  --color-brand: light-dark(#33415c, #848d9d);
-  --color-on-brand: light-dark(#ffffff, #17234f);
-  --color-brand-ink: light-dark(#33415c, #a1a8b4);
+  --color-brand: light-dark(#33415c, #828a9b);
+  --color-on-brand: light-dark(#ffffff, #1f2328);
+  --color-brand-ink: light-dark(#33415c, #959caa);
   /* Su forro: el menú lateral, el ingreso y los cuadernos */
   --color-side: #33415c;
   --color-side-ink: #ffffff;
@@ -80,24 +80,27 @@
   --color-frame-active: rgb(255 255 255 / 0.12);
   --color-accent: #ffd166;
   --color-on-accent: #102a43;
+  /* La caja de un panel o de un inicio, y lo pequeño que va dentro */
+  --color-box: var(--color-surface);
+  --color-box-line: var(--color-line);
+  --color-chip: var(--color-soft);
+  /* La franja oscura de los inicios: el marco, también cuando el menú es claro */
+  --color-hero: #222c3e;
+  --color-hero-ink: #ffffff;
+  /* La entrada elegida del menú */
+  --color-nav-on: var(--color-frame-active);
+  --color-nav-on-ink: var(--color-frame-ink);
 }
 
 /*
- * Los niveles. Solo cambian valores: casi ningún componente pregunta en cuál está. El de colegio es el de
- * arriba. Vale para la página entera (theme/level.ts) o para una parte, como la vista previa.
+ * Las ediciones: la letra, las esquinas y el acento de cada tipo de institución. Los colores de fondo y de texto salen
+ * del color que ella eligió (theme/brand.ts). En las escolares las cajas son de un tono suave y sin borde; en las de
+ * adultos, blancas con una línea. Vale para la página entera (theme/level.ts) o para una parte, como la vista previa.
  */
 @layer theme {
   [data-level='KINDER'] {
     --font-sans: 'Baloo 2 Variable', system-ui, sans-serif;
     --font-display: 'Baloo 2 Variable', system-ui, sans-serif;
-    --radius-button: 9999px;
-    --color-page: light-dark(#e6f5ff, #0d1733);
-    --color-surface: light-dark(#ffffff, #172142);
-    --color-soft: light-dark(#fff3c9, #212a4d);
-    --color-ink: light-dark(#1f1d47, #f3f6ff);
-    --color-muted: light-dark(#4f5078, #c0c9ea);
-    --color-line: light-dark(#b4daf2, #46548a);
-    /* Todo más grande y más separado: se toca con el dedo */
     --spacing: 0.28rem;
     --text-lg: 1.3rem;
     --text-xl: 1.45rem;
@@ -107,48 +110,61 @@
     --radius-lg: 1rem;
     --radius-xl: 1.25rem;
     --radius-2xl: 2rem;
+    --radius-button: 9999px;
+    --color-accent: #ffd21f;
+    --color-on-accent: #102a43;
+    --color-box: var(--color-soft);
+    --color-box-line: var(--color-soft);
+    --color-chip: var(--color-surface);
+    --color-nav-on: #ffffff;
+    --color-nav-on-ink: var(--color-frame);
+    --nav-mark: transparent;
   }
 
   [data-level='PRIMARY'] {
-    --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
-    --font-display: 'Baloo 2 Variable', system-ui, sans-serif;
+    --font-sans: 'Nunito Variable', system-ui, sans-serif;
+    --font-display: 'Nunito Variable', system-ui, sans-serif;
     --spacing: 0.26rem;
     --text-lg: 1.2rem;
     --text-xl: 1.35rem;
     --text-2xl: 1.65rem;
     --text-3xl: 2rem;
     --text-4xl: 2.45rem;
-    --radius-lg: 0.75rem;
-    --radius-xl: 0.875rem;
-    --radius-2xl: 1.25rem;
+    --radius-lg: 0.875rem;
+    --radius-xl: 1.125rem;
+    --radius-2xl: 1.625rem;
     --radius-button: 9999px;
-    --color-page: light-dark(#eefaf5, #0f2430);
-    --color-surface: light-dark(#ffffff, #17303e);
-    --color-soft: light-dark(#fff1cc, #204052);
-    --color-ink: light-dark(#1c2b4a, #f1f8fb);
-    --color-muted: light-dark(#4b5975, #b7cbd5);
-    --color-line: light-dark(#b9dfd0, #3f6376);
+    --color-accent: #f2c230;
+    --color-on-accent: #102a43;
+    --color-box: var(--color-soft);
+    --color-box-line: var(--color-soft);
+    --color-chip: var(--color-surface);
+    --color-nav-on: #ffffff;
+    --color-nav-on-ink: var(--color-frame);
+    --nav-mark: transparent;
   }
 
   [data-level='SCHOOL'] {
-    --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
-    --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
-    --color-page: light-dark(#e9edf2, #11241d);
-    --color-surface: light-dark(#ffffff, #193229);
-    --color-soft: light-dark(#e4ebf4, #234237);
-    --color-ink: light-dark(#17234f, #f2f7ef);
-    --color-muted: light-dark(#4d5b85, #b8ccc0);
-    --color-line: light-dark(#c3d2ea, #416455);
+    --font-sans: 'Nunito Variable', system-ui, sans-serif;
+    --font-display: 'Nunito Variable', system-ui, sans-serif;
     --spacing: 0.25rem;
     --text-lg: 1.125rem;
     --text-xl: 1.25rem;
     --text-2xl: 1.5rem;
     --text-3xl: 1.875rem;
     --text-4xl: 2.25rem;
-    --radius-lg: 0.1875rem;
-    --radius-xl: 0.25rem;
-    --radius-2xl: 0.25rem;
-    --radius-button: 0.25rem;
+    --radius-lg: 0.875rem;
+    --radius-xl: 1.125rem;
+    --radius-2xl: 1.625rem;
+    --radius-button: 9999px;
+    --color-accent: #f2c230;
+    --color-on-accent: #102a43;
+    --color-box: var(--color-soft);
+    --color-box-line: var(--color-soft);
+    --color-chip: var(--color-surface);
+    --color-nav-on: #ffffff;
+    --color-nav-on-ink: var(--color-frame);
+    --nav-mark: transparent;
   }
 
   [data-level='HIGHER'] {
@@ -160,66 +176,75 @@
     --text-2xl: 1.4375rem;
     --text-3xl: 1.6875rem;
     --text-4xl: 1.9375rem;
-    --color-page: light-dark(#ffffff, #051425);
-    --color-surface: light-dark(#ffffff, #172434);
-    --color-soft: light-dark(#f0f2f4, #263341);
-    --color-ink: light-dark(#08203a, #f7f4f7);
-    --color-muted: light-dark(#5e6d7e, #cbced1);
-    --color-line: light-dark(#d5dbe1, #4b5662);
-    --color-accent: #5fd0c5;
-    --color-on-accent: #08203a;
     --radius-lg: 0.3125rem;
     --radius-xl: 0.4375rem;
     --radius-2xl: 0.5625rem;
     --radius-button: 0.4375rem;
+    --color-accent: #5fd0c5;
+    --color-on-accent: #08203a;
   }
 
   [data-level='ACADEMY'] {
-    --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
-    --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
+    --font-sans: 'Poppins', system-ui, sans-serif;
+    --font-display: 'Poppins', system-ui, sans-serif;
     --spacing: 0.25rem;
-    --text-lg: 1.125rem;
-    --text-xl: 1.25rem;
-    --text-2xl: 1.5rem;
-    --text-3xl: 1.875rem;
-    --text-4xl: 2.25rem;
-    --radius-lg: 0.5rem;
-    --radius-xl: 0.75rem;
-    --radius-2xl: 1rem;
+    --text-lg: 1.0625rem;
+    --text-xl: 1.1875rem;
+    --text-2xl: 1.4375rem;
+    --text-3xl: 1.75rem;
+    --text-4xl: 2.0625rem;
+    --radius-lg: 0.875rem;
+    --radius-xl: 1.125rem;
+    --radius-2xl: 1.625rem;
     --radius-button: 9999px;
-    --color-page: light-dark(#fffaf0, #1a1528);
-    --color-surface: light-dark(#ffffff, #251e37);
-    --color-soft: light-dark(#fdeccb, #352b4c);
-    --color-ink: light-dark(#2a2140, #f8f4ff);
-    --color-muted: light-dark(#5d5472, #c6bcda);
-    --color-line: light-dark(#e8d8b6, #5b4e7a);
+    --color-accent: #ffb703;
+    --color-on-accent: #102a43;
+    --color-box: var(--color-soft);
+    --color-box-line: var(--color-soft);
+    --color-chip: var(--color-surface);
+    --color-nav-on: #ffffff;
+    --color-nav-on-ink: var(--color-frame);
+    --nav-mark: transparent;
   }
 
   [data-level='CENTER'] {
-    --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
-    --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
+    --font-sans: 'Work Sans Variable', system-ui, sans-serif;
+    --font-display: 'Work Sans Variable', system-ui, sans-serif;
     --spacing: 0.25rem;
-    --text-lg: 1.125rem;
-    --text-xl: 1.25rem;
-    --text-2xl: 1.45rem;
-    --text-3xl: 1.65rem;
-    --text-4xl: 1.9rem;
-    --radius-lg: 0.25rem;
-    --radius-xl: 0.5rem;
-    --radius-2xl: 0.625rem;
-    --radius-button: 0.375rem;
-    --color-page: light-dark(#f1f8f8, #0e1f26);
-    --color-surface: light-dark(#ffffff, #162c35);
-    --color-soft: light-dark(#dfeef0, #214049);
-    --color-ink: light-dark(#12303a, #eef7f9);
-    --color-muted: light-dark(#476069, #b0c8cf);
-    --color-line: light-dark(#bfd8dc, #41626d);
+    --text-lg: 1.0625rem;
+    --text-xl: 1.1875rem;
+    --text-2xl: 1.4375rem;
+    --text-3xl: 1.6875rem;
+    --text-4xl: 1.9375rem;
+    --radius-lg: 0.3125rem;
+    --radius-xl: 0.4375rem;
+    --radius-2xl: 0.5625rem;
+    --radius-button: 0.4375rem;
+    --color-accent: #ffd166;
+    --color-on-accent: #102a43;
   }
 
   [data-level='COMPANY'] {
+    --font-sans: 'Archivo Variable', system-ui, sans-serif;
+    --font-display: 'Archivo Variable', system-ui, sans-serif;
+    --spacing: 0.25rem;
+    --text-lg: 1.0625rem;
+    --text-xl: 1.1875rem;
+    --text-2xl: 1.4375rem;
+    --text-3xl: 1.6875rem;
+    --text-4xl: 1.9375rem;
+    --radius-lg: 0.3125rem;
+    --radius-xl: 0.4375rem;
+    --radius-2xl: 0.5625rem;
+    --radius-button: 0.4375rem;
+    --color-accent: #ffb35c;
+    --color-on-accent: #102a43;
+  }
+
+  /* El sitio principal no es de ninguna edición */
+  [data-site='MAIN'] {
     --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
     --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
-    --spacing: 0.25rem;
     --text-lg: 1.125rem;
     --text-xl: 1.25rem;
     --text-2xl: 1.4rem;
@@ -229,22 +254,33 @@
     --radius-xl: 0.375rem;
     --radius-2xl: 0.5rem;
     --radius-button: 0.375rem;
-    --color-page: light-dark(#f7f7f8, #15181c);
-    --color-surface: light-dark(#ffffff, #1e2227);
-    --color-soft: light-dark(#ececef, #2a2f36);
-    --color-ink: light-dark(#1f2328, #f0f2f4);
-    --color-muted: light-dark(#57606a, #b6bdc6);
-    --color-line: light-dark(#d3d6db, #484f58);
+    --color-accent: #ffd166;
+  }
+
+  /* Con el menú claro, lo elegido no puede ser blanco */
+  [data-style='CLEAN'] {
+    --color-nav-on: var(--color-soft);
+    --color-nav-on-ink: var(--color-ink);
   }
 
   /* Los diseños también eligen letra y esquinas. Los niños conservan las suyas. */
-  [data-style='CLEAN']:not([data-level='KINDER'], [data-level='PRIMARY']) {
+  [data-style='CLEAN']:not(
+    [data-level='KINDER'],
+    [data-level='PRIMARY'],
+    [data-level='SCHOOL'],
+    [data-level='ACADEMY']
+  ) {
     --radius-xl: 0.75rem;
     --radius-2xl: 1rem;
     --radius-button: 0.75rem;
   }
 
-  [data-style='FORMAL']:not([data-level='KINDER'], [data-level='PRIMARY']) {
+  [data-style='FORMAL']:not(
+    [data-level='KINDER'],
+    [data-level='PRIMARY'],
+    [data-level='SCHOOL'],
+    [data-level='ACADEMY']
+  ) {
     --radius-xl: 0.25rem;
     --radius-2xl: 0.375rem;
     --radius-button: 0.25rem;
@@ -263,7 +299,13 @@
   }
 
   [data-level='HIGHER'],
-  [data-level='HIGHER'] body {
+  [data-level='HIGHER'] body,
+  [data-level='CENTER']:not([data-site]),
+  [data-level='CENTER'] body,
+  [data-level='COMPANY']:not([data-site]),
+  [data-level='COMPANY']:not([data-site]) body,
+  [data-level='ACADEMY'],
+  [data-level='ACADEMY'] body {
     font-size: 16px;
   }
 
@@ -348,6 +390,13 @@
   }
 }
 
+/* La entrada elegida del menú: una pastilla clara o, en las ediciones de adultos, una franja del acento */
+@utility nav-on {
+  background: var(--color-nav-on);
+  color: var(--color-nav-on-ink);
+  box-shadow: inset 3px 0 0 var(--nav-mark, var(--color-accent));
+}
+
 /* Un velo del color de la institución, para el ingreso del diseño claro */
 @utility bg-brand-tint {
   background-color: color-mix(in oklab, var(--color-brand) 12%, var(--color-surface));
@@ -355,7 +404,7 @@
 
 /* Una casilla del mapa de horas: de casi nada al color de la institución, según --heat */
 @utility heat {
-  background-color: color-mix(in oklab, var(--color-brand) var(--heat), var(--color-soft));
+  background-color: color-mix(in oklab, var(--color-brand) var(--heat), var(--color-chip));
 }
 
 /* El lomo de un cuaderno forrado */
