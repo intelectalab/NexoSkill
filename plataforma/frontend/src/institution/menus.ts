@@ -151,6 +151,11 @@ const screens: Record<Role, Record<string, Screen>> = {
   TEACHER: {
     '/': { icon: LayoutDashboard, label: 'Panel', about: 'Lo que espera por ti.' },
     '/cursos': { icon: BookOpen, label: 'Mis cursos', about: 'Los cursos que dictas.' },
+    '/aulas': {
+      icon: Users,
+      label: 'Mis aulas',
+      about: 'El ingreso con dibujos y los juegos de cada aula.',
+    },
     '/por-calificar': {
       icon: Upload,
       label: 'Por calificar',
@@ -496,6 +501,7 @@ const teacher: Record<Level, Entry[]> = {
   KINDER: [
     ['/', 'Hoy en el aula'],
     '/cursos',
+    '/aulas',
     '/por-calificar',
     '/banco',
     '/calendario',

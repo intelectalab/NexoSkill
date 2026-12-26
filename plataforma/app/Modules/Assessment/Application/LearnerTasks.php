@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Assessment\Application;
 
+use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Courses\Application\Contracts\CourseItems;
 use App\Modules\Courses\Application\Contracts\CourseProgress;
 use App\Modules\Files\Application\Contracts\FileCatalog;
@@ -25,7 +26,10 @@ use stdClass;
  */
 final readonly class LearnerTasks
 {
-    public function __construct(private TenantContext $context, private CourseItems $items, private CourseProgress $progress, private WorkStore $works, private FileCatalog $files, private Gradebook $book) {}
+    public function __construct(private TenantContext $context, private CourseItems $items, private CourseProgress $progress, private WorkStore $works, private FileCatalog $files, private Gradebook $book, private ChildClassrooms $classrooms) {}
+
+    /** Lo que recibe la docente cuando un niño toca «¡Ya lo hice!»: todavía no escribe ni sube archivos. */
+    private const string AT_HOME = 'Lo hizo en casa.';
 
     /** @return array<string, mixed> */
     public function show(string $studentId, string $courseId, string $itemId): array
@@ -80,6 +84,26 @@ final readonly class LearnerTasks
             throw ValidationException::withMessages([$task['allow_file'] ? 'file_ids' : 'text' => $task['allow_file'] ? 'Sube tu trabajo antes de entregar.' : 'Escribe tu respuesta antes de entregar.']);
         }
 
+        $this->write($studentId, $courseId, $itemId, $enrollmentId, $task, $text, $fileIds, $submit);
+    }
+
+    /** Un niño de kinder avisa que la hizo, sin importar cómo se entregue. Tocar otra vez no cambia nada. */
+    public function doneAtHome(string $studentId, string $courseId, string $itemId): void
+    {
+        [$enrollmentId, $task] = $this->task($studentId, $courseId, $itemId);
+        abort_unless($this->context->elevate(fn (): bool => $this->classrooms->isKinderCourse($courseId)), 404);
+        $status = DB::table('task_submissions')->where('activity_id', $itemId)->where('student_id', $studentId)->value('status');
+        if (! in_array($status, ['SUBMITTED', 'GRADED'], true)) {
+            $this->write($studentId, $courseId, $itemId, $enrollmentId, $task, self::AT_HOME, [], true);
+        }
+    }
+
+    /**
+     * @param  Task  $task
+     * @param  list<string>  $fileIds
+     */
+    private function write(string $studentId, string $courseId, string $itemId, string $enrollmentId, array $task, string $text, array $fileIds, bool $submit): void
+    {
         $this->context->elevate(fn () => DB::transaction(function () use ($studentId, $courseId, $itemId, $enrollmentId, $task, $text, $fileIds, $submit): void {
             $tenant = $this->context->tenantId();
             DB::table('task_submissions')->insertOrIgnore(['id' => (string) Str::uuid7(), 'tenant_id' => $tenant, 'enrollment_id' => $enrollmentId, 'student_id' => $studentId, 'course_id' => $courseId, 'activity_id' => $itemId]);

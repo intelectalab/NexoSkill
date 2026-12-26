@@ -81,6 +81,13 @@ export const palette = {
     dots: '#c9b68a',
     album: '#ffd9ec',
     off: '#e6eef2',
+    red: '#e8352f',
+    yellow: '#ffc61a',
+    orange: '#ff7a1a',
+    wood: '#a9692c',
+    'wood-deep': '#7d4c1d',
+    shade: '#fff0cc',
+    night: '#2b2170',
   },
   /** El sitio de ventas de NexoSkill, siempre claro. No los usa ninguna aula. */
   site: {

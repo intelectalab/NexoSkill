@@ -131,6 +131,7 @@ export const texts = {
   },
   form: {
     instructions: 'Indicaciones (opcional)',
+    kinderReview: 'Los niños ponen fotos. Tú las revisas todas antes de que las vean los demás.',
     review: 'Reviso cada publicación antes de que la vean los demás',
     attach: 'Los alumnos pueden agregar fotos y archivos',
     learnersAdd: 'Los alumnos pueden agregar palabras',

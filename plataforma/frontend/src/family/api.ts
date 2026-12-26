@@ -1,3 +1,4 @@
+import type { GameTask, PlayTime } from '../kids/games/api';
 import type { Counts, Mark } from '../agenda/api';
 import type { ItemType } from '../courses/api';
 import type { MyCourse, MyGrades } from '../grades/api';
@@ -79,7 +80,22 @@ export interface ChildCourseDetail {
 const get = <T>(path: string, signal: AbortSignal) =>
   request<{ data: T }>('GET', `/family${path}`, { signal }).then(({ data }) => data);
 
+export interface HomePlay {
+  age_group: number;
+  today: GameTask[];
+  time: PlayTime;
+  choices: number[];
+}
+
 export const family = {
+  games: (id: string, signal: AbortSignal) =>
+    request<{ data: HomePlay }>('GET', `/family/${id}/games`, { signal }).then((r) => r.data),
+  limit: (id: string, minutes: number) =>
+    request<{ data: HomePlay }>('PUT', `/family/${id}/games/limit`, { body: { minutes } }).then(
+      (r) => r.data,
+    ),
+  /** Desde aquí este equipo queda en el espacio del niño: para volver hay que ingresar. */
+  enter: (id: string) => request('POST', '/session/child', { body: { student_id: id } }),
   mine: (signal: AbortSignal) => get<Family>('', signal),
   child: (id: string, signal: AbortSignal) => get<Overview>(`/${id}`, signal),
   attendance: (id: string, signal: AbortSignal) =>

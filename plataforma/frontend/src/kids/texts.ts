@@ -12,7 +12,14 @@ export const texts = {
     title: '¿Quién eres?',
     ask: 'Toca tu dibujo.',
     empty: 'Todavía no hay niños que puedan entrar. Revisa la sección con tu docente.',
-    adult: 'Soy adulto',
+    room: (name: string) => `Tablet de ${name}.`,
+    others: 'Otras formas de entrar',
+    home: 'Con mamá o papá',
+    adult: 'Soy familia o maestra',
+    hello: '¡Hola!',
+    closed: 'Pide a tu maestra que abra esta tablet.',
+    closedDetail:
+      'Maestra: en tu cuenta, entra a «Mis aulas», toca «Preparar el ingreso» y escanea el código con esta tablet.',
   },
   expired: {
     title: 'El código ya venció',
@@ -20,11 +27,17 @@ export const texts = {
   },
   home: {
     hello: (name: string) => `¡Hola, ${name}!`,
-    back: 'Ir a mis mundos',
+    back: 'Ir al inicio',
+    toClass: 'Volver a la clase',
     leave: 'Salir',
     leaveAsk: '¿Quieres salir?',
     leaveYes: 'Sí, salir',
     leaveNo: 'Seguir jugando',
+  },
+  asleep: {
+    title: 'El colibrí tiene sueño',
+    detail: (minutes: number) => `Jugaste ${String(minutes)} minutos hoy. ¡Mañana seguimos!`,
+    adult: 'Soy papá, mamá o docente',
   },
   world: {
     ask: 'Toca el que brilla.',
@@ -46,6 +59,14 @@ export const texts = {
     wait: '¡Muy bien! Tu docente lo va a ver.',
     again: 'Otra vez',
     more: 'Más juegos',
+  },
+  task: { done: 'Ya lo hiciste', sent: '¡Muy bien!' },
+  wall: {
+    add: 'Poner una foto',
+    sent: '¡Listo! Tu maestra la va a mirar.',
+    waiting: 'Tu maestra todavía no la mira.',
+    notThis: 'Esa foto no se puede subir. Prueba con otra.',
+    photoOf: (name: string) => `Foto de ${name}`,
   },
   /** Al comprobar una respuesta. Equivocarse no resta: siempre se sigue. */
   answers: {
@@ -89,4 +110,22 @@ export const staffTexts = {
   },
   back: 'Volver',
   finish: 'Listo',
+  rooms: 'Mis aulas',
+  games: {
+    title: 'Juegos de hoy',
+    detail:
+      'Aparecen en el inicio de cada niño hasta el día que elijas. La familia también los ve.',
+    empty: 'Todavía no asignaste juegos.',
+    add: 'Asignar un juego',
+    assign: 'Asignar',
+    world: 'Mundo',
+    which: 'Juego',
+    game: (n: number) => `juego ${String(n)}`,
+    dueOn: 'Hasta',
+    until: (day: string) => `Hasta el ${day}`,
+    done: (n: number, of: number) => `${String(n)} de ${String(of)} lo terminaron`,
+    missing: 'Quién falta',
+    remove: 'Quitar',
+    removeYes: 'Sí, quitar',
+  },
 };

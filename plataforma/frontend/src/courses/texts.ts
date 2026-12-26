@@ -68,7 +68,7 @@ export const texts = {
     nothing: 'No hay nada con ese nombre. Prueba con otra palabra.',
     activity: (n: number) => `Uno de los ${String(n)} tipos, sin nota`,
     kinder:
-      'En un curso de kinder van solo cosas que un niño puede usar sin salir ni escribir a otros: sin foros, enlaces ni notas.',
+      'En un curso de kinder van solo cosas que un niño puede usar sin salir ni escribir a otros: sin foros, enlaces ni exámenes.',
   },
   share: {
     title: 'Comparte con tus alumnos',

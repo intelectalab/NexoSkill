@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Http;
 
 use App\Modules\Courses\Application\Contracts\ChildClassrooms;
+use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\PersonAccess;
 use App\Modules\Identity\Application\SendForgottenPassword;
 use App\Modules\Identity\Application\SignUp;
@@ -176,6 +177,18 @@ final readonly class SessionController
             : new JsonResponse(['code' => 'DOOR_EXPIRED', 'message' => 'El ingreso con dibujos se cerró. Avisa a tu docente.'], 410);
     }
 
+    /** La familia abre en casa el espacio de su hijo. Para volver a la cuenta de la familia hay que ingresar otra vez. */
+    public function enterChild(Request $request, Guardianship $family): JsonResponse
+    {
+        $request->validate(['student_id' => ['required', 'uuid']]);
+        $child = $this->people->byId($family->child($request->string('student_id')->value())['id']);
+        if ($child === null || ! $child->canEnterByDrawing() || ! $this->classrooms->isChild($child->id)) {
+            return new JsonResponse(['code' => 'CHILD_CLOSED', 'message' => 'Su espacio de juegos no está abierto. Consulta con su institución.'], 409);
+        }
+
+        return $this->enter($request, $child, guardian: Authenticate::person($request));
+    }
+
     /** Responde siempre igual, exista o no el correo. */
     public function forgot(Request $request): JsonResponse
     {
@@ -305,9 +318,9 @@ final readonly class SessionController
         return new JsonResponse(['code' => 'LOGIN_EXPIRED', 'message' => $message], 409);
     }
 
-    private function enter(Request $request, Person $person, ?string $door = null): JsonResponse
+    private function enter(Request $request, Person $person, ?string $door = null, ?Person $guardian = null): JsonResponse
     {
-        $this->signedIn->open($request->session(), $person, $door);
+        $this->signedIn->open($request->session(), $person, $door, $guardian);
         $this->context->elevate(fn () => DB::table('users')->where('id', $person->id)->update(['last_login_at' => now()]));
 
         return new JsonResponse(['data' => $this->present($request, $person)]);
@@ -398,11 +411,12 @@ final readonly class SessionController
     private function present(Request $request, Person $person): array
     {
         $drawing = $this->signedIn->drawing($request->session());
+        $entrance = SignedInPerson::entrance($request->session());
 
         return [
             // Los niños ven otra pantalla. Quien toca su dibujo siempre es uno
-            'child' => $drawing !== null || ($person->role === Role::Student && $this->classrooms->isChild($person->id)),
-            'drawing' => $drawing,
+            'child' => $entrance !== null || ($person->role === Role::Student && $this->classrooms->isChild($person->id)),
+            'drawing' => $drawing, 'entrance' => $entrance,
             'id' => $person->id, 'first_name' => $person->firstName, 'last_name' => $person->lastName,
             'email' => $person->email, 'role' => $person->role->value, 'min_password' => $person->role->minPasswordLength(),
             'role_name' => $person->roleName, 'permissions' => $person->permissions,

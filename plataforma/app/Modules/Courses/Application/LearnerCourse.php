@@ -90,7 +90,12 @@ final readonly class LearnerCourse implements CourseItems
         $snapshot = self::decode($json);
         if ($this->levels->isKinder(self::level($snapshot))) {
             foreach ($snapshot['sections'] as $i => $section) {
-                $snapshot['sections'][$i]['items'] = array_values(array_filter($section['items'], fn (array $item): bool => ItemType::from($item['type'])->isForChildren()));
+                $snapshot['sections'][$i]['items'] = array_values(array_filter($section['items'], function (array $item): bool {
+                    $type = ItemType::from($item['type']);
+
+                    // Un muro que muestra todo sin que nadie lo revise se publicó antes de que el curso fuera de kinder
+                    return $type->isForChildren() && ($type !== ItemType::Wall || ($item['content']['review'] ?? false) === true);
+                }));
             }
         }
 
@@ -297,8 +302,8 @@ final readonly class LearnerCourse implements CourseItems
             $content = ['activity' => self::withStars($this->runner->open($studentId, $courseId, $itemId, $content['question_ids']))];
         }
         if (ItemType::from($item['type'])->isActivity()) {
-            // Tienen su propia pantalla, que entrega solo lo que toca en cada momento
-            $content = [];
+            // Tienen su propia pantalla, que entrega solo lo que toca en cada momento. Al niño se le lee la consigna aquí mismo
+            $content = $this->levels->isKinder(self::level($snapshot)) ? ['text' => $content['text'] ?? ''] : [];
         }
         $link = fn (array $file): array => [...$file, 'url' => $this->files->temporaryLink($file['id'], $studentId)];
         if (isset($content['file'])) {

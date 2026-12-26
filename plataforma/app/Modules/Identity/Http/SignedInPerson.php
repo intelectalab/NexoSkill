@@ -9,6 +9,7 @@ use App\Modules\Identity\Infrastructure\ClassroomDoors;
 use App\Modules\Identity\Infrastructure\PersonFinder;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Facades\DB;
 
 /** Quién tiene la sesión abierta. */
 final readonly class SignedInPerson
@@ -17,12 +18,16 @@ final readonly class SignedInPerson
 
     public function __construct(private PersonFinder $people, private ClassroomDoors $doors, private TenantContext $context) {}
 
-    /** @param string|null $door la puerta por la que entró un niño, si tocó su dibujo */
-    public function open(Session $session, Person $person, ?string $door = null): void
+    /**
+     * @param  string|null  $door  la puerta por la que entró un niño, si tocó su dibujo
+     * @param  Person|null  $guardian  quien le abrió su espacio en casa
+     */
+    public function open(Session $session, Person $person, ?string $door = null, ?Person $guardian = null): void
     {
         $session->invalidate();
         $session->regenerateToken();
-        $session->put(self::KEY, ['tenant' => $this->context->tenantId(), 'id' => $person->id, 'stamp' => $person->sessionStamp, 'door' => $door]);
+        $session->put(self::KEY, ['tenant' => $this->context->tenantId(), 'id' => $person->id, 'stamp' => $person->sessionStamp, 'door' => $door,
+            'guardian' => $guardian?->id, 'guardian_stamp' => $guardian?->sessionStamp]);
     }
 
     /** Se comprueba en cada petición: suspender, retirar la autorización o cambiar la contraseña surten efecto de inmediato. */
@@ -37,31 +42,54 @@ final readonly class SignedInPerson
 
         $person = $this->people->byId($saved['id']);
 
-        $allowed = isset($saved['door'])
-            ? $person?->canEnterByDrawing() && $this->doors->drawingOf($saved['door'], $person->id) !== null
-            : $person?->canUseAccount();
+        $allowed = match (true) {
+            isset($saved['door']) => $person?->canEnterByDrawing() && $this->doors->drawingOf($saved['door'], $person->id) !== null,
+            isset($saved['guardian']) => $person?->canEnterByDrawing() && $this->stillGuardian($saved),
+            default => $person?->canUseAccount(),
+        };
 
-        return $allowed && hash_equals($person->sessionStamp, $saved['stamp']) ? $person : null;
+        return $person !== null && $allowed && hash_equals($person->sessionStamp, $saved['stamp']) ? $person : null;
     }
 
-    /** Entró tocando su dibujo. */
-    public static function byDrawing(Session $session): bool
+    /** Entró sin contraseña propia: tocando su dibujo o desde la cuenta de su familia. */
+    public static function asChild(Session $session): bool
     {
-        return isset(self::saved($session)['door']);
+        return self::entrance($session) !== null;
     }
 
-    /** Con qué dibujo entró, o null si entró con su contraseña. */
+    /** @return 'DOOR'|'HOME'|null */
+    public static function entrance(Session $session): ?string
+    {
+        $saved = self::saved($session);
+
+        return isset($saved['door']) ? 'DOOR' : (isset($saved['guardian']) ? 'HOME' : null);
+    }
+
+    /** El dibujo de quien entró como niño. */
     public function drawing(Session $session): ?string
     {
         $saved = self::saved($session);
 
-        return isset($saved['door']) ? $this->doors->drawingOf($saved['door'], $saved['id']) : null;
+        return match (true) {
+            isset($saved['door']) => $this->doors->drawingOf($saved['door'], $saved['id']),
+            isset($saved['guardian']) => $this->doors->anyDrawingOf($saved['id']),
+            default => null,
+        };
     }
 
-    /** @return array{tenant: string, id: string, stamp: string, door?: string|null}|null */
+    /** @param array{id: string, guardian?: string|null, guardian_stamp?: string|null} $saved */
+    private function stillGuardian(array $saved): bool
+    {
+        $guardian = $this->people->byId($saved['guardian'] ?? '');
+
+        return $guardian !== null && $guardian->canUseAccount() && hash_equals($guardian->sessionStamp, $saved['guardian_stamp'] ?? '')
+            && $this->context->elevate(fn (): bool => DB::table('guardian_links')->where('guardian_user_id', $guardian->id)->where('student_user_id', $saved['id'])->whereNotNull('verified_at')->exists());
+    }
+
+    /** @return array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null}|null */
     private static function saved(Session $session): ?array
     {
-        /** @var array{tenant: string, id: string, stamp: string, door?: string|null}|null */
+        /** @var array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null}|null */
         return $session->get(self::KEY);
     }
 }

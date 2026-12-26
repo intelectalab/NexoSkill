@@ -1,9 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import type { Child } from '../family/api';
+import { HomeGames } from '../family/HomeGames';
 import { InstitutionPage } from '../institution/InstitutionPage';
 import { drawing } from '../questions/board/catalog';
 import { ChildContext } from '../theme/child';
@@ -80,6 +82,7 @@ beforeEach(() => {
       json({
         data: { age_group: 0, room: 'Los Colibríes', results: [], stickers: [], today: [] },
       }),
+    'POST /learn/games/time': () => json({ data: { limit: 20, minutes: 1, over: false } }),
     'GET /learn/courses': () =>
       json({
         data: [{ id: 'c1', title: 'Números', drawing: 'cat', world: 4, stars: { got: 2, of: 7 } }],
@@ -155,7 +158,7 @@ it('el código autoriza el equipo y no queda en la dirección; vencido, lo dice'
   expect(await screen.findByRole('heading', { name: '¿Quién eres?' })).toBeInTheDocument();
   expect(sent('POST /session/classroom')).toEqual([{ code: 'abc' }]);
   expect(location.pathname + location.hash).toBe('/');
-  await userEvent.click(screen.getByRole('button', { name: 'Soy adulto' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Soy familia o maestra' }));
   expect(screen.getByLabelText('Contraseña')).toBeInTheDocument();
   cleanup();
 
@@ -236,4 +239,145 @@ it('mira las láminas una por una, y se las leen', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Sigue' }));
   expect(screen.getByText('Dice guau')).toBeInTheDocument();
   expect(spoken).toEqual(['Animales. Gato.', 'Dice guau.']);
+});
+
+it('el jardín abre con su paisaje, sin nombres de niños; «con mamá o papá» lleva a jugar en casa', async () => {
+  routes['GET /institution'] = () =>
+    json({ data: { name: 'Jardín Uno', brand_color: '#0b6f5a', level: 'KINDER', logo: null } });
+  routes['GET /session/classroom'] = () => json({ data: null });
+  render(<InstitutionPage />);
+  expect(await screen.findByText('Pide a tu maestra que abra esta tablet.')).toBeInTheDocument();
+  expect(screen.queryByText('Mateo')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Con mamá o papá' }));
+  expect(screen.getByLabelText('Contraseña')).toBeInTheDocument();
+  expect(location.pathname).toBe('/tareas');
+});
+
+it('al llegar al máximo del día el colibrí tiene sueño, pero termina lo que estaba haciendo', async () => {
+  routes['GET /session'] = () => json({ data: mateo });
+  routes['POST /learn/games/time'] = () => json({ data: { limit: 20, minutes: 20, over: true } });
+  history.replaceState(null, '', '/jugar/num/1');
+  render(<InstitutionPage />);
+  expect(await screen.findByRole('heading', { name: /^¿Cuánt/ })).toBeInTheDocument();
+  await waitFor(() => expect(sent('POST /learn/games/time')).toHaveLength(1));
+  await userEvent.click(screen.getByRole('button', { name: 'Salir del juego' }));
+  expect(
+    await screen.findByRole('heading', { name: 'El colibrí tiene sueño' }),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/Jugaste 20 minutos hoy/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Soy papá, mamá o docente' }));
+  expect(await screen.findByRole('heading', { name: '¿Quién eres?' })).toBeInTheDocument();
+});
+
+it('la docente asigna un juego a su aula, ve quién falta y lo quita', async () => {
+  const task = { id: 't', world: 'num', stop: 1, due_on: '2026-12-29', children: 2 };
+  const room = (...tasks: object[]) => json({ data: { age_group: 0, today: '2026-12-26', tasks } });
+  routes['GET /classrooms'] = () =>
+    json({ data: [{ id: 'g', name: 'Sala Amarilla', open: null }] });
+  routes['GET /classrooms/g/games'] = () => room();
+  routes['POST /classrooms/g/games'] = () => room({ ...task, missing: ['Luz Vega'] });
+  routes['DELETE /classrooms/g/games/t'] = () => room();
+  render(<Classrooms />);
+  await userEvent.click(await screen.findByRole('button', { name: /^Juegos de hoy/ }));
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.click(await dialog.findByRole('button', { name: 'Asignar un juego' }));
+  await userEvent.selectOptions(dialog.getByLabelText('Mundo'), 'Letras');
+  await userEvent.selectOptions(dialog.getByLabelText('Juego'), '2. Trazar vocales');
+  await userEvent.click(dialog.getByRole('button', { name: 'Asignar' }));
+  // Tres días más, contados desde el día de la institución
+  expect(sent('POST /classrooms/g/games')).toEqual([
+    { world: 'let', stop: 2, due_on: '2026-12-29' },
+  ]);
+  expect(await dialog.findByText('Números: Contar')).toBeInTheDocument();
+  expect(dialog.getByText('1 de 2 lo terminaron')).toBeInTheDocument();
+  expect(dialog.getByText('Luz Vega')).toBeInTheDocument();
+  await userEvent.click(dialog.getByRole('button', { name: 'Quitar: Números: Contar' }));
+  await userEvent.click(dialog.getByRole('button', { name: 'Sí, quitar' }));
+  expect(await dialog.findByText('Todavía no asignaste juegos.')).toBeInTheDocument();
+});
+
+it('la familia ve lo que pidió su maestra y cambia el tiempo máximo', async () => {
+  const play = (limit: number) =>
+    json({
+      data: {
+        age_group: 0,
+        today: [{ world: 'num', stop: 1, due_on: '2026-12-29', done: true }],
+        time: { limit, minutes: 1, over: false },
+        choices: [10, 20, 30, 45],
+      },
+    });
+  routes['GET /family/m/games'] = () => play(20);
+  routes['PUT /family/m/games/limit'] = () => play(30);
+  render(
+    <HomeGames
+      child={{ id: 'm', first_name: 'Mateo', last_name: 'Ríos', relationship: 'MADRE' } as Child}
+    />,
+  );
+  expect(await screen.findByText('Números: Contar')).toBeInTheDocument();
+  expect(screen.getByText('Hecho')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '20 min' })).toHaveAttribute('aria-pressed', 'true');
+  await userEvent.click(screen.getByRole('button', { name: '30 min' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '30 min' })).toHaveAttribute('aria-pressed', 'true'),
+  );
+  // Antes de abrirlo dice que su cuenta se cierra en este equipo
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir el espacio de Mateo' }));
+  expect(screen.getByText(/tendrás que escribir tu contraseña/)).toBeInTheDocument();
+});
+
+it('la tarea se escucha y se avisa con un toque; el muro muestra fotos y recibe la del niño', async () => {
+  let done = false;
+  let posts: object[] = [];
+  const item = (type: string, title: string, more: object) => () =>
+    json({ data: { id: 'x', level: 'KINDER', type, title, completion: 'SUBMIT', ...more } });
+  routes['GET /session'] = () => json({ data: mateo });
+  routes['GET /learn/courses/c/items/t'] = () =>
+    item('TASK', 'Trae una hoja', { done, content: { text: 'Busca una hoja seca.' } })();
+  routes['POST /learn/courses/c/tasks/t/home'] = () => {
+    done = true;
+    return new Response(null, { status: 204 });
+  };
+  history.replaceState(null, '', '/cursos/c/t');
+  const first = render(<InstitutionPage />);
+  expect(await screen.findByText('Busca una hoja seca.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: '¡Ya lo hice!' }));
+  await waitFor(() => expect(location.pathname).toBe('/cursos/c'));
+  first.unmount();
+  history.replaceState(null, '', '/cursos/c/t');
+  const again = render(<InstitutionPage />);
+  expect(await screen.findByText('Ya lo hiciste')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '¡Ya lo hice!' })).not.toBeInTheDocument();
+  again.unmount();
+
+  routes['GET /learn/courses/c/items/m'] = item('WALL', 'Mi mascota', {
+    done: false,
+    content: { text: '', review: true },
+  });
+  routes['GET /courses/c/wall/m'] = () =>
+    json({ data: { text: '', review: true, open: true, staff: false, more: false, posts } });
+  routes['POST /courses/c/wall/m/files'] = () =>
+    json({ data: { id: 'f', name: 'p.png', size: 1, mime: 'image/png', status: 'CLEAN' } });
+  routes['POST /courses/c/wall/m'] = () => {
+    posts = [
+      {
+        id: 'p',
+        body: '',
+        author: { name: 'Mateo Ríos', staff: false, me: true },
+        at: '2026-12-26T10:00:00Z',
+        pending: true,
+        files: [{ id: 'f', name: 'p.png', size: 1, mime: 'image/png', url: '/foto' }],
+        likes: 0,
+        liked: false,
+        can_delete: true,
+      },
+    ];
+    return new Response(null, { status: 204 });
+  };
+  history.replaceState(null, '', '/cursos/c/m');
+  render(<InstitutionPage />);
+  const picker = await screen.findByLabelText('Poner una foto', { selector: 'input' });
+  await userEvent.upload(picker, new File(['x'], 'p.png', { type: 'image/png' }));
+  expect(await screen.findByAltText('Foto de Mateo')).toBeInTheDocument();
+  expect(screen.getByText('Tu maestra todavía no la mira.')).toBeInTheDocument();
+  expect(sent('POST /courses/c/wall/m')).toMatchObject([{ body: '', file_ids: ['f'] }]);
 });

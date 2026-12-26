@@ -34,6 +34,10 @@ const luis = {
 const page = (...data: unknown[]) =>
   json({ data, meta: { total: data.length, page: 1, pages: 1 } });
 
+/** En un jardín la puerta es la de los niños: las demás personas entran por aquí. */
+const toForm = async () =>
+  userEvent.click(await screen.findByRole('button', { name: 'Soy familia o maestra' }));
+
 let routes: Record<string, () => Response>;
 const calls: { key: string; body: unknown }[] = [];
 const sent = (key: string) => calls.find((c) => c.key === key)?.body;
@@ -68,6 +72,7 @@ it('un alumno ingresa con su código', async () => {
     'POST /session': () => json(me('STUDENT')),
   };
   render(<InstitutionPage />);
+  await toForm();
   await userEvent.type(await screen.findByLabelText('Correo o código'), 'A-10');
   await userEvent.type(screen.getByLabelText('Contraseña'), 'secreta{Enter}');
 
@@ -87,6 +92,7 @@ it('un administrador vincula su teléfono y entra con el código', async () => {
       json({ message: 'x', errors: { code: ['El código no es correcto.'] } }, 422),
   };
   render(<InstitutionPage />);
+  await toForm();
   await userEvent.type(await screen.findByLabelText('Correo o código'), 'rosa@uno.test');
   await userEvent.type(screen.getByLabelText('Contraseña'), 'secreta{Enter}');
   expect(await screen.findByRole('heading', { name: 'Protege tu cuenta' })).toBeInTheDocument();
@@ -112,6 +118,7 @@ it('con una clave temporal elige su contraseña antes de entrar', async () => {
     'POST /password': () => json(me('STUDENT')),
   };
   render(<InstitutionPage />);
+  await toForm();
   await userEvent.type(await screen.findByLabelText('Correo o código'), 'A-10');
   await userEvent.type(screen.getByLabelText('Contraseña'), 'ABCD-EFGH{Enter}');
   await userEvent.type(await screen.findByLabelText('Contraseña nueva'), 'mi-clave{Enter}');

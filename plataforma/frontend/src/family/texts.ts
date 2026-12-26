@@ -80,4 +80,24 @@ export const texts = {
             ? `Venció el ${when(w.at)}`
             : `Cerró el ${when(w.at)}`,
   },
+  play: {
+    title: 'Jugar en casa',
+    asked: 'Lo que pidió su maestra',
+    nothing: 'Hoy no hay juegos pendientes. Puede jugar los que quiera.',
+    until: (day: string) => `Hasta el ${day}`,
+    done: 'Hecho',
+    pending: 'Pendiente',
+    open: (name: string) => `Abrir el espacio de ${name}`,
+    openDetail: (name: string) =>
+      `Tu cuenta se cierra en este equipo y queda solo el espacio de ${name}. Para volver a la parte de la familia tendrás que escribir tu contraseña.`,
+    openYes: 'Sí, abrir',
+    back: 'Volver',
+    limit: 'Tiempo máximo por día',
+    limitDetail:
+      'Al llegar al límite, el juego se despide y se cierra. Cuenta también lo que juega en el aula.',
+    limitFailed: 'No se guardó. Prueba otra vez.',
+    minutes: (n: number) => `${String(n)} min`,
+    played: (n: number) => (n === 1 ? 'Hoy jugó 1 minuto.' : `Hoy jugó ${String(n)} minutos.`),
+    safe: 'En el espacio del niño no hay compras, publicidad, chat ni enlaces.',
+  },
 };

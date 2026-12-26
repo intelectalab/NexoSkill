@@ -63,6 +63,8 @@ export const texts = {
     } satisfies Record<TaskSettings['late'], string>,
     penalty: 'Descuento por día, en %',
     penaltyHint: 'Con 10, un trabajo de 80 % entregado un día tarde queda en 72 %.',
+    kinder:
+      'El niño escucha la tarea y toca «¡Ya lo hice!». Tú recibes el aviso en «Por calificar».',
     how: 'Cómo entrega',
     allowText: 'Escribe en la página',
     allowFile: 'Sube archivos',

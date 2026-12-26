@@ -35,6 +35,7 @@ final class AssessmentServiceProvider extends ServiceProvider
                 Route::prefix('courses/{course}/tasks/{item}')->whereUuid(['course', 'item'])->group(function (): void {
                     Route::get('/', [LearnerController::class, 'task']);
                     Route::put('/', [LearnerController::class, 'save']);
+                    Route::post('home', [LearnerController::class, 'doneAtHome']);
                     Route::post('files', [LearnerController::class, 'upload'])->middleware('throttle:uploads');
                 });
             });

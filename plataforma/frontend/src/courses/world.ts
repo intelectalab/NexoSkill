@@ -26,6 +26,15 @@ export const drawingOf = ({ id, drawing }: World) =>
   drawing ?? usual[number(id) % usual.length] ?? 'star';
 
 /** Lo que puede llevar un curso de kinder. El servidor tampoco publica otra cosa. */
-const forChildren: ItemType[] = ['LABEL', 'TEXT', 'AUDIO', 'BOOK', 'SLIDES', 'ACTIVITY'];
+const forChildren: ItemType[] = [
+  'LABEL',
+  'TEXT',
+  'AUDIO',
+  'BOOK',
+  'SLIDES',
+  'ACTIVITY',
+  'WALL',
+  'TASK',
+];
 export const allowedIn = (level: Level, type: ItemType) =>
   level !== 'KINDER' || forChildren.includes(type);

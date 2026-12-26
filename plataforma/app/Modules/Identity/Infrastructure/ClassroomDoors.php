@@ -154,6 +154,13 @@ final readonly class ClassroomDoors
         return $this->context->elevate(fn (): mixed => DB::table('group_members')->where('group_id', $this->door($doorId)->group_id ?? null)->where('user_id', $studentId)->value('drawing'));
     }
 
+    /** Su dibujo en cualquiera de sus secciones, o null si nadie se lo dio todavía. */
+    public function anyDrawingOf(string $studentId): ?string
+    {
+        /** @var string|null */
+        return $this->context->elevate(fn (): mixed => DB::table('group_members')->where('user_id', $studentId)->whereNotNull('drawing')->orderBy('group_id')->value('drawing'));
+    }
+
     private function door(string $id): ?stdClass
     {
         /** @var stdClass|null */

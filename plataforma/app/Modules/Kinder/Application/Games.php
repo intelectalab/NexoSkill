@@ -14,9 +14,9 @@ use stdClass;
 /** Lo que un niño lleva ganado en los juegos listos. */
 final readonly class Games
 {
-    public function __construct(private TenantContext $context, private ChildClassrooms $classrooms, private StudentDirectory $people) {}
+    public function __construct(private TenantContext $context, private ChildClassrooms $classrooms, private StudentDirectory $people, private PlayTime $time) {}
 
-    /** @return array{age_group: int, room: string|null, results: list<array{world: string, stop: int, stars: int}>, stickers: list<string>, today: list<array{world: string, stop: int, done: bool}>} */
+    /** @return array{age_group: int, room: string|null, results: list<array{world: string, stop: int, stars: int}>, stickers: list<string>, today: list<array{world: string, stop: int, due_on: string, done: bool}>, time: array{limit: int, minutes: int, over: bool}} */
     public function of(string $studentId): array
     {
         $age = Game::ageGroup($this->people->age($studentId));
@@ -24,17 +24,29 @@ final readonly class Games
         $rows = DB::table('kid_game_results')->where('user_id', $studentId)->orderBy('first_at')->get();
         $mine = $rows->where('age_group', $age)->values();
         $done = $mine->mapWithKeys(fn (stdClass $r): array => ["$r->world$r->stop" => true])->all();
-        $day = now()->setTimezone((string) (DB::table('tenant_settings')->value('timezone') ?? 'America/Lima'))->toDateString();
 
         return [
             'age_group' => $age,
             'room' => array_values($rooms)[0] ?? null,
             'results' => array_values($mine->map(fn (stdClass $r): array => ['world' => (string) $r->world, 'stop' => (int) $r->stop, 'stars' => (int) $r->stars])->all()),
             'stickers' => array_values($rows->pluck('sticker')->filter()->map(fn (mixed $s): string => (string) $s)->all()),
-            'today' => array_values(DB::table('kid_game_tasks')->whereIn('group_id', array_keys($rooms))->where('due_on', '>=', $day)->orderBy('created_at')->get(['world', 'stop'])
+            'today' => array_values(DB::table('kid_game_tasks')->whereIn('group_id', array_keys($rooms))->where('due_on', '>=', $this->time->today())->orderBy('created_at')->get(['world', 'stop', 'due_on'])
                 ->unique(fn (stdClass $t): string => "$t->world$t->stop")
-                ->map(fn (stdClass $t): array => ['world' => (string) $t->world, 'stop' => (int) $t->stop, 'done' => isset($done["$t->world$t->stop"])])->all()),
+                ->map(fn (stdClass $t): array => ['world' => (string) $t->world, 'stop' => (int) $t->stop, 'due_on' => (string) $t->due_on, 'done' => isset($done["$t->world$t->stop"])])->all()),
+            'time' => $this->time->of($studentId),
         ];
+    }
+
+    /**
+     * Lo que ve su familia. Quien llama ya comprobó el vínculo; la base no deja a un apoderado leer estas tablas.
+     *
+     * @return array{age_group: int, today: list<array{world: string, stop: int, due_on: string, done: bool}>, time: array{limit: int, minutes: int, over: bool}, choices: list<int>}
+     */
+    public function atHome(string $studentId): array
+    {
+        $all = $this->context->elevate(fn (): array => $this->of($studentId));
+
+        return ['age_group' => $all['age_group'], 'today' => $all['today'], 'time' => $all['time'], 'choices' => PlayTime::CHOICES];
     }
 
     /** @return array{stars: int, sticker: string|null} lo que ganó esta vez; la figurita, solo la primera */

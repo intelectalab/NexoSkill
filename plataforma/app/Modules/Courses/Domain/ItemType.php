@@ -51,10 +51,10 @@ enum ItemType: string
         return in_array($this, [self::Forum, self::Wall, self::Choice, self::Survey, self::Glossary, self::Video, self::Live], true);
     }
 
-    /** Lo que puede llevar un curso de kinder: nada que saque a otra página, que hable con otros, que ponga nota ni que dé un archivo. */
+    /** Lo que puede llevar un curso de kinder: nada que saque a otra página, que converse con otros ni que dé un archivo. En el muro, la docente ve cada foto antes que nadie. */
     public function isForChildren(): bool
     {
-        return in_array($this, [self::Text, self::Page, self::Audio, self::Book, self::Slides, self::Activity], true);
+        return in_array($this, [self::Text, self::Page, self::Audio, self::Book, self::Slides, self::Activity, self::Wall, self::Task], true);
     }
 
     /** Vive en course_activities, no en course_resources. */

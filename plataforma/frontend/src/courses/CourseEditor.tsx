@@ -209,6 +209,7 @@ export function CourseEditor({ id }: { id: string }) {
           sectionId={form.section}
           type={form.type}
           item={form.item}
+          kinder={level === 'KINDER'}
           onSaved={(next) => {
             setCourse(next);
             setForm(null);

@@ -10,6 +10,7 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Classroom, type ClassroomDetail, type Code, type Door, kids } from './api';
 import { Picture } from './parts';
+import { RoomGames } from './RoomGames';
 import { staffTexts as t } from './texts';
 
 const state = (door: Door | null) =>
@@ -24,11 +25,22 @@ const state = (door: Door | null) =>
         door.devices,
       );
 
+/** «Mis aulas», para quien enseña en el jardín. */
+export function RoomsPage() {
+  return (
+    <section className="grid gap-6">
+      <h1 className="text-4xl font-bold">{t.rooms}</h1>
+      <Classrooms />
+    </section>
+  );
+}
+
 /** El ingreso con dibujos de las secciones de kinder. Quien no tiene ninguna no ve nada. */
 export function Classrooms() {
   const [version, setVersion] = useState(0);
   const [list] = useLoad((signal) => kids.classrooms(signal), String(version));
   const [open, setOpen] = useState<Classroom | null>(null);
+  const [games, setGames] = useState<Classroom | null>(null);
   if (list === null || list.length === 0) return null;
   return (
     <section className="grid gap-3">
@@ -42,17 +54,26 @@ export function Classrooms() {
           >
             <h3 className="text-xl font-bold break-words">{c.name}</h3>
             <p className={c.open ? 'text-ok font-semibold' : 'text-muted'}>{state(c.open)}</p>
-            <Button
-              look="plain"
-              className="justify-self-start"
-              aria-label={`${t.prepare}: ${c.name}`}
-              onClick={() => setOpen(c)}
-            >
-              {t.prepare}
-            </Button>
+            <div className="flex flex-wrap gap-3">
+              <Button
+                look="plain"
+                aria-label={`${t.prepare}: ${c.name}`}
+                onClick={() => setOpen(c)}
+              >
+                {t.prepare}
+              </Button>
+              <Button
+                look="plain"
+                aria-label={`${t.games.title}: ${c.name}`}
+                onClick={() => setGames(c)}
+              >
+                {t.games.title}
+              </Button>
+            </div>
           </li>
         ))}
       </ul>
+      {games && <RoomGames classroom={games} onClose={() => setGames(null)} />}
       {open && (
         <Entrance
           classroom={open}

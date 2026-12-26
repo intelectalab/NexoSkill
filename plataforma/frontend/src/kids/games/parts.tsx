@@ -5,6 +5,13 @@ import { art } from './art';
 import { texts } from './texts';
 import type { WorldId } from './worlds';
 
+/** Lo que una mecánica avisa a la partida: terminó, dio un paso o se equivocó. */
+export interface Moves {
+  onRight: () => void;
+  onStep: () => void;
+  onSlip: () => void;
+}
+
 /** Un botón de los que se hunden al tocarlos. Lleva la sombra de su mundo: va dentro de una clase `kid-…`. */
 export const pressable =
   'cursor-pointer bg-(--kid) text-white shadow-[0_var(--drop)_0_var(--kid-deep)] active:translate-y-[calc(var(--drop)*0.7)] active:shadow-[0_2px_0_var(--kid-deep)]';
@@ -126,3 +133,12 @@ export function Hills() {
     />
   );
 }
+
+const shape =
+  'relative grid min-h-[94px] min-w-[94px] place-items-center rounded-[32px] border-5 px-2 py-2 sm:min-h-[118px] sm:min-w-32 sm:px-3';
+/** Las piezas blancas que se tocan en un juego. */
+export const key = {
+  plain: `${shape} border-kid-sand bg-white shadow-[0_7px_0_var(--color-kid-sand)] enabled:cursor-pointer enabled:hover:border-(--kid)`,
+  chosen: `${shape} -translate-y-2 cursor-pointer border-(--kid) bg-white shadow-[0_7px_0_var(--kid)]`,
+  right: `${shape} border-kid-good bg-kid-good-soft shadow-[0_7px_0_var(--color-kid-good)]`,
+};

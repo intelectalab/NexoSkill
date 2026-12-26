@@ -55,6 +55,11 @@ const serve = (data: Landing) =>
     ),
   );
 
+// Estas páginas llegan aparte, y cargarlas la primera vez tarda si la máquina está ocupada: eso no es lo que se mide
+beforeAll(async () => {
+  await Promise.all([import('./ActivitiesPage'), import('./ServicePages')]);
+}, 60_000);
+
 // jsdom no desplaza
 beforeAll(() => {
   Element.prototype.scrollIntoView = () => undefined;

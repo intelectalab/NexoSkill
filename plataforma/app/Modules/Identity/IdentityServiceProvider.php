@@ -88,6 +88,7 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::get('session/classroom', [SessionController::class, 'classroom']);
             Route::post('session/classroom', [SessionController::class, 'enterClassroom']);
             Route::post('session/drawing', [SessionController::class, 'touchDrawing']);
+            Route::middleware(Authenticate::class.':PARENT')->post('session/child', [SessionController::class, 'enterChild']);
             Route::post('signup', [SessionController::class, 'signUp']);
             Route::post('session/google', [SessionController::class, 'google']);
             Route::post('session/google/enter', [SessionController::class, 'enterWithGoogle']);

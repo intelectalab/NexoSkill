@@ -170,7 +170,12 @@ export function QuizFields({
   );
 }
 
-export function TaskFields({ value, onChange, errors }: Props<TaskSettings>) {
+export function TaskFields({
+  value,
+  onChange,
+  errors,
+  kinder,
+}: Props<TaskSettings> & { kinder: boolean }) {
   return (
     <>
       <TextArea
@@ -208,23 +213,27 @@ export function TaskFields({ value, onChange, errors }: Props<TaskSettings>) {
           error={errors['graded.penalty']}
         />
       )}
-      <fieldset className="grid gap-2">
-        <legend className="mb-2 font-semibold">{t.how}</legend>
-        <Check
-          checked={value.allow_file}
-          onChange={(e) => onChange({ ...value, allow_file: e.target.checked })}
-          error={errors['graded.allow_file']}
-        >
-          {t.allowFile}
-        </Check>
-        <Check
-          checked={value.allow_text}
-          onChange={(e) => onChange({ ...value, allow_text: e.target.checked })}
-        >
-          {t.allowText}
-        </Check>
-      </fieldset>
-      {value.allow_file && (
+      {kinder ? (
+        <p className="text-muted">{t.kinder}</p>
+      ) : (
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 font-semibold">{t.how}</legend>
+          <Check
+            checked={value.allow_file}
+            onChange={(e) => onChange({ ...value, allow_file: e.target.checked })}
+            error={errors['graded.allow_file']}
+          >
+            {t.allowFile}
+          </Check>
+          <Check
+            checked={value.allow_text}
+            onChange={(e) => onChange({ ...value, allow_text: e.target.checked })}
+          >
+            {t.allowText}
+          </Check>
+        </fieldset>
+      )}
+      {!kinder && value.allow_file && (
         <>
           <fieldset className="grid gap-2">
             <legend className="mb-2 font-semibold">{t.types}</legend>

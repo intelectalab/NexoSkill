@@ -100,12 +100,14 @@ interface Props<T extends SharedType> {
 export function SharedFields({
   type,
   courseId,
+  kinder,
   value,
   onChange,
   errors,
 }: {
   type: SharedType;
   courseId: string;
+  kinder: boolean;
   value: AnySettings;
   onChange: (next: AnySettings) => void;
   errors: Record<string, string>;
@@ -115,7 +117,7 @@ export function SharedFields({
     case 'FORUM':
       return <ForumFields {...(props as Props<'FORUM'>)} />;
     case 'WALL':
-      return <WallFields {...(props as Props<'WALL'>)} />;
+      return <WallFields {...(props as Props<'WALL'>)} kinder={kinder} />;
     case 'GLOSSARY':
       return <GlossaryFields {...(props as Props<'GLOSSARY'>)} />;
     case 'CHOICE':
@@ -170,7 +172,7 @@ function ForumFields({ value, onChange, errors }: Props<'FORUM'>) {
   );
 }
 
-function WallFields({ value, onChange, errors }: Props<'WALL'>) {
+function WallFields({ value, onChange, errors, kinder }: Props<'WALL'> & { kinder: boolean }) {
   return (
     <>
       <Instructions
@@ -178,12 +180,16 @@ function WallFields({ value, onChange, errors }: Props<'WALL'>) {
         onChange={(text) => onChange({ ...value, text })}
         error={errors['shared.text']}
       />
-      <Check
-        checked={value.review}
-        onChange={(e) => onChange({ ...value, review: e.target.checked })}
-      >
-        {t.review}
-      </Check>
+      {kinder ? (
+        <p className="text-muted">{t.kinderReview}</p>
+      ) : (
+        <Check
+          checked={value.review}
+          onChange={(e) => onChange({ ...value, review: e.target.checked })}
+        >
+          {t.review}
+        </Check>
+      )}
     </>
   );
 }

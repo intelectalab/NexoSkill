@@ -9,6 +9,7 @@ use App\Modules\Assessment\Application\LearnerTasks;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
 
 /** Las tareas y las notas de quien hace la petición. */
@@ -38,6 +39,13 @@ final readonly class LearnerController
         assert($file instanceof UploadedFile);
 
         return new JsonResponse(['data' => $this->tasks->upload($this->person->id(), $course, $item, $file)], 201);
+    }
+
+    public function doneAtHome(string $course, string $item): Response
+    {
+        $this->tasks->doneAtHome($this->person->id(), $course, $item);
+
+        return response()->noContent();
     }
 
     public function save(Request $request, string $course, string $item): JsonResponse

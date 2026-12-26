@@ -21,8 +21,8 @@ beforeEach(() => {
     results: [{ world: 'let', stop: 2, stars: 2 }],
     stickers: ['cat'],
     today: [
-      { world: 'num', stop: 1, done: false },
-      { world: 'let', stop: 2, done: true },
+      { world: 'num', stop: 1, due_on: '2026-12-29', done: false },
+      { world: 'let', stop: 2, due_on: '2026-12-29', done: true },
     ],
   };
   finish = () =>
@@ -51,6 +51,8 @@ beforeEach(() => {
   vi.stubGlobal('scrollTo', () => undefined);
   vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
     if (init.method === 'POST') {
+      if (url.endsWith('/time'))
+        return Promise.resolve(json({ data: { limit: 20, minutes: 1, over: false } }));
       sent.push(JSON.parse(init.body as string));
       return Promise.resolve(finish());
     }
@@ -143,8 +145,8 @@ it('cuenta, se equivoca, prueba otra vez y gana su figurita', async () => {
   expect(screen.getByText('pez')).toBeInTheDocument();
 
   await userEvent.click(await button('Siguiente juego'));
-  expect(location.pathname).toBe('/jugar/num/3');
-  expect(await screen.findByRole('heading', { name: /^Sigue los puntos/ })).toBeInTheDocument();
+  expect(location.pathname).toBe('/jugar/num/2');
+  expect(await screen.findByRole('heading', { name: /^Toca donde hay/ })).toBeInTheDocument();
 });
 
 it('escribe con el dedo, o tocando «Ayúdame»', async () => {

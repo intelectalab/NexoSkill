@@ -11,6 +11,7 @@ import { Groups } from '../courses/Groups';
 import { CourseView, ItemView, MyCourses } from '../courses/Learn';
 import { isTab } from '../courses/tabs';
 import { FamilyPages } from '../family/FamilyPages';
+import { RoomsPage } from '../kids/Classrooms';
 import { CourseGrades, MyGradesList } from '../grades/MyGrades';
 import { ScalesPage } from '../grades/ScalesPage';
 import { OpenAnswers, TaskWork, ToGrade } from '../grades/ToGrade';
@@ -215,6 +216,7 @@ export function Home({
         <ManageMocks />
       );
     }
+    if (at === '/aulas') return <RoomsPage />;
     if (at === '/por-calificar') {
       if (courseId === 'tarea' && itemId) return <TaskWork key={itemId} id={itemId} />;
       if (courseId === 'respuestas' && itemId) return <OpenAnswers key={itemId} id={itemId} />;

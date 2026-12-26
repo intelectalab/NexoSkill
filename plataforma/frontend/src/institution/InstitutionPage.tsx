@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { CertificatePage, codeIn } from '../certificates/CertificatePage';
 import { asApiError } from '../http';
 import { type Faces, kids } from '../kids/api';
-import { FacesPage } from '../kids/FacesPage';
+import { FacesPage, GardenDoor } from '../kids/FacesPage';
 import { KidsHome } from '../kids/KidsHome';
 import { texts as kidsTexts } from '../kids/texts';
 import { landingUrl } from '../place';
@@ -35,6 +35,8 @@ type State =
 
 type View =
   | { kind: 'forgot' | 'sign-up' }
+  /** La entrada del jardín en un equipo sin autorizar. */
+  | { kind: 'garden' }
   | { kind: 'sign-in'; problem?: string }
   | { kind: 'link'; link: string }
   | { kind: 'key'; welcome: Welcome }
@@ -113,7 +115,8 @@ export function InstitutionPage() {
       else if (room) {
         if (currentPath() === '/aula') history.replaceState(null, '', hrefOf('/'));
         setView(room);
-      }
+      } else if (institution.level === 'KINDER' && !entered && currentPath() === '/')
+        setView({ kind: 'garden' });
       setState({ kind: 'ready', institution });
     };
     load().catch((error: unknown) => {
@@ -125,7 +128,10 @@ export function InstitutionPage() {
 
   const look = state.kind === 'ready' ? state.institution : null;
   // La pantalla de los niños se ve así aunque la institución tenga también colegio
-  const child = view.kind === 'faces' || (view.kind === 'home' && view.me.child === true);
+  const child =
+    view.kind === 'faces' ||
+    view.kind === 'garden' ||
+    (view.kind === 'home' && view.me.child === true);
   const staff = view.kind === 'home' && view.me.role !== 'STUDENT';
   const setup =
     state.kind === 'ready' &&
@@ -149,6 +155,7 @@ export function InstitutionPage() {
     setView(next);
   }, []);
   const toSignIn = useCallback(() => go({ kind: 'sign-in' }), [go]);
+  const garden = look?.level === 'KINDER';
   /** Al salir un niño, el equipo del aula vuelve a mostrar los dibujos. */
   const leaveChild = useCallback(() => {
     history.replaceState(null, '', hrefOf('/'));
@@ -156,8 +163,13 @@ export function InstitutionPage() {
       .signOut()
       .catch(() => undefined)
       .then(classroom)
-      .then((room) => setView(room ?? { kind: 'sign-in' }));
-  }, []);
+      .then((room) => setView(room ?? { kind: garden ? 'garden' : 'sign-in' }));
+  }, [garden]);
+  /** «Con mamá o papá»: después de ingresar llega a «Jugar en casa», para elegir quién juega. */
+  const toFamily = useCallback(() => {
+    history.replaceState(null, '', hrefOf('/tareas'));
+    toSignIn();
+  }, [toSignIn]);
 
   if (state.kind === 'loading') {
     return (
@@ -281,8 +293,18 @@ export function InstitutionPage() {
     case 'faces':
       return (
         <FacesPage
+          institution={{ name: institution.name, logo: institution.logo ?? null }}
           faces={view.faces}
           onEnter={(me) => setView({ kind: 'home', me })}
+          onHome={toFamily}
+          onAdult={toSignIn}
+        />
+      );
+    case 'garden':
+      return (
+        <GardenDoor
+          institution={{ name: institution.name, logo: institution.logo ?? null }}
+          onHome={toFamily}
           onAdult={toSignIn}
         />
       );

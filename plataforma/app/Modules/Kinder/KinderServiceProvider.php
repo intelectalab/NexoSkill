@@ -7,7 +7,9 @@ namespace App\Modules\Kinder;
 use App\Modules\Kinder\Application\Contracts\ChildDays;
 use App\Modules\Kinder\Application\DayBook;
 use App\Modules\Kinder\Http\GamesController;
+use App\Modules\Kinder\Http\HomeGamesController;
 use App\Modules\Kinder\Http\KinderController;
+use App\Modules\Kinder\Http\RoomGamesController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -25,6 +27,16 @@ final class KinderServiceProvider extends ServiceProvider
         Route::prefix('api/v1/learn/games')->middleware(['institution', 'person:STUDENT'])->group(function (): void {
             Route::get('/', [GamesController::class, 'show']);
             Route::post('/', [GamesController::class, 'finish']);
+            Route::post('time', [GamesController::class, 'beat']);
+        });
+        Route::prefix('api/v1/classrooms/{classroom}/games')->whereUuid('classroom')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
+            Route::get('/', [RoomGamesController::class, 'index']);
+            Route::post('/', [RoomGamesController::class, 'store'])->middleware('may:attendance.take');
+            Route::delete('{task}', [RoomGamesController::class, 'destroy'])->whereUuid('task')->middleware('may:attendance.take');
+        });
+        Route::prefix('api/v1/family/{student}/games')->whereUuid('student')->middleware(['institution', 'person:PARENT'])->group(function (): void {
+            Route::get('/', [HomeGamesController::class, 'show']);
+            Route::put('limit', [HomeGamesController::class, 'limit']);
         });
         Route::prefix('api/v1/courses/{course}')->whereUuid('course')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
             Route::get('day', [KinderController::class, 'day']);

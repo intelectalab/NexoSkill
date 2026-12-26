@@ -144,6 +144,8 @@ final class World
             $this->add('reward_points', null, [...$user, 'source' => 'CHALLENGE', 'source_key' => $this->id['reto'], 'points' => 50]);
             $this->add('daily_activity', null, [...$user, 'activity_date' => '2026-12-21']);
             $this->add('kid_game_results', null, [...$user, 'age_group' => 0, 'world' => 'num', 'stop' => 1, 'stars' => 3, 'sticker' => 'cat']);
+            $this->add('kid_play_days', null, [...$user, 'played_on' => '2026-12-21']);
+            $this->add('kid_limits', null, [...$user, 'minutes' => 30]);
             $this->add('visit_hours', null, [...$user, 'visited_on' => '2026-12-21', 'hour' => 19]);
             $this->add('panel_layouts', null, [...$user, 'blocks_json' => '[]']);
         }

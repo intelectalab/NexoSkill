@@ -12,28 +12,30 @@ export type WorldId = keyof typeof worlds;
 export const isWorld = (id: string): id is WorldId => id in worlds;
 export const worldIds = Object.keys(worlds) as WorldId[];
 
-/**
- * Qué juego hay en cada parada, por edad: primero de 3 a 5 años y luego de 6 a 8. Agregar un juego es una línea aquí.
- * Una parada sin juego todavía no se muestra.
- */
-const stops: Record<WorldId, Partial<Record<number, Game>>>[] = [
+/** Qué juego hay en cada una de las cinco paradas, por edad: de 3 a 5 años y de 6 a 8. Un juego se cambia aquí. */
+const stops: Record<WorldId, [Game, Game, Game, Game, Game]>[] = [
   {
-    num: { 1: 'count', 3: 'traceNumber' },
-    let: { 2: 'traceVowel' },
-    for: {},
-    ani: { 2: 'count' },
-    pen: {},
+    num: ['count', 'touch', 'traceNumber', 'popNumber', 'size'],
+    let: ['startsWith', 'traceVowel', 'startsWith', 'popLetter', 'pairs'],
+    for: ['sortColors', 'shape', 'shadows', 'pattern', 'pairs'],
+    ani: ['shadows', 'count', 'whereLives', 'pairs', 'oddOne'],
+    pen: ['pattern', 'oddOne', 'shadows', 'size', 'pairs'],
   },
-  { num: { 1: 'add' }, let: {}, for: {}, ani: { 5: 'add' }, pen: { 5: 'add' } },
+  {
+    num: ['add', 'takeAway', 'popSum', 'orderNumbers', 'clock'],
+    let: ['syllables', 'missing', 'syllables', 'startsWith', 'missing'],
+    for: ['patternOfThree', 'shapeAndColor', 'sortColors', 'shadows', 'morePairs'],
+    ani: ['flies', 'oddOne', 'morePairs', 'missing', 'add'],
+    pen: ['patternOfThree', 'orderNumbers', 'oddOne', 'morePairs', 'add'],
+  },
 ];
 
 export interface Stop {
   stop: number;
   game: Game;
 }
-export function stopsOf(ageGroup: number, world: WorldId): Stop[] {
-  const found = stops[Math.min(ageGroup, stops.length - 1)]?.[world] ?? {};
-  return Object.entries(found).flatMap(([stop, game]) =>
-    game ? [{ stop: Number(stop), game }] : [],
-  );
-}
+export const stopsOf = (ageGroup: number, world: WorldId): Stop[] =>
+  (stops[Math.min(ageGroup, stops.length - 1)]?.[world] ?? []).map((game, i) => ({
+    stop: i + 1,
+    game,
+  }));

@@ -352,6 +352,9 @@ export const learn = {
       `/learn/courses/${course}/items/${item}`,
       signal ? { signal } : {},
     ).then(data),
+  /** Un niño avisa que hizo su tarea: su docente la recibe para mirarla. */
+  doneAtHome: (course: string, item: string) =>
+    request<undefined>('POST', `/learn/courses/${course}/tasks/${item}/home`),
   done: (course: string, item: string) =>
     request<Data<LearnCourse>>('POST', `/learn/courses/${course}/items/${item}/done`).then(data),
 };

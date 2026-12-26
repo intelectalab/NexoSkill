@@ -61,6 +61,8 @@ export interface Me {
   child?: boolean;
   /** El dibujo con el que entró, si no usó contraseña. */
   drawing?: string | null;
+  /** Por dónde entró un niño sin contraseña: tocando su dibujo en el aula o desde la cuenta de su familia. */
+  entrance?: 'DOOR' | 'HOME' | null;
 }
 
 /** Quien demostró que la cuenta es suya, pero todavía no tiene contraseña. */

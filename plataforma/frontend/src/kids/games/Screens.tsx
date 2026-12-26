@@ -11,7 +11,15 @@ import { sounds } from '../sound';
 import { texts as kids } from '../texts';
 import { type Progress, starsAt } from './api';
 import { art, isSticker, stickers } from './art';
-import { Hills, pressable, RoundButton, SpeakerMark, StarTotal, WorldMark } from './parts';
+import {
+  BigButton,
+  Hills,
+  pressable,
+  RoundButton,
+  SpeakerMark,
+  StarTotal,
+  WorldMark,
+} from './parts';
 import { texts } from './texts';
 import { stopsOf, type WorldId, worldIds, worlds } from './worlds';
 
@@ -79,6 +87,21 @@ function Room({
 }
 /** El color de cada curso, con los de los mundos. */
 const kidColors: WorldId[] = ['let', 'pen', 'num', 'ani', 'for'];
+export const kidColor = (look: WorldLook & { id: string }) => kidColors[worldOf(look) - 1] ?? 'num';
+
+/** Ya jugó lo de hoy. */
+export function Asleep({ minutes, onAdult }: { minutes: number; onAdult: () => void }) {
+  const t = kids.asleep;
+  useSay(`${t.title}. ${t.detail(minutes)}`);
+  return (
+    <main className="bg-kid-night grid flex-1 place-content-center justify-items-center gap-5 p-6 text-center text-white">
+      <img src={art('guide-sad')} alt="" className="w-[190px]" />
+      <h1 className="text-[clamp(32px,5.5vw,54px)] leading-tight font-extrabold">{t.title}</h1>
+      <p className="text-[23px]">{t.detail(minutes)}</p>
+      <BigButton onClick={onAdult}>{t.adult}</BigButton>
+    </main>
+  );
+}
 
 /** El inicio: sus clases, los juegos de hoy y cuatro puertas grandes. */
 export function Start({
@@ -130,7 +153,7 @@ export function Start({
           {classes.map((c) => (
             <Tile
               key={c.id}
-              world={kidColors[worldOf(c) - 1] ?? 'num'}
+              world={kidColor(c)}
               label={c.title}
               done={c.stars !== undefined && c.stars.of > 0 && c.stars.got >= c.stars.of}
               onClick={() => navigate(`/cursos/${c.id}`)}

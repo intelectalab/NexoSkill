@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Participation\Application;
 
+use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
@@ -19,7 +20,7 @@ use stdClass;
  */
 final readonly class ItemSetup implements SharedItems
 {
-    public function __construct(private TenantContext $context, private CourseDirectory $courses, private QuestionCatalog $questions, private SettingsForm $form) {}
+    public function __construct(private TenantContext $context, private CourseDirectory $courses, private QuestionCatalog $questions, private SettingsForm $form, private ChildClassrooms $classrooms) {}
 
     public function load(string $courseId, array $ids): array
     {
@@ -94,6 +95,10 @@ final readonly class ItemSetup implements SharedItems
 
         foreach ($items as $id => ['type' => $type, 'title' => $title, 'settings' => $settings]) {
             unset($settings['waiting']);
+            if ($type === 'WALL' && $this->classrooms->isKinderCourse($courseId)) {
+                // Entre niños pequeños nada se muestra sin que su docente lo haya visto
+                $settings['review'] = true;
+            }
             $problem = match ($type) {
                 'CHOICE' => $this->syncOptions($courseId, $id, $settings['options']),
                 'SURVEY' => $this->changedSurvey($id, $published[$id] ?? null, $settings),

@@ -25,6 +25,7 @@ import { texts as messageTexts } from '../messages/texts';
 import { LatestAnnouncements, ToConfirm } from '../notices/Announcements';
 import { navigate } from '../router';
 import { useFeature } from '../template';
+import { levelOfStudents } from '../theme/level';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
@@ -43,6 +44,7 @@ import {
   type Overview,
   type PendingWork,
 } from './api';
+import { HomeGames } from './HomeGames';
 import { texts } from './texts';
 
 const list = 'border-line bg-surface divide-line divide-y rounded-2xl border';
@@ -199,7 +201,9 @@ function WithOverview({
       {page === '/avances' ? (
         <Title who={who}>{texts.progress.title}</Title>
       ) : page === '/tareas' ? (
-        <Title who={who}>{texts.work.title}</Title>
+        <Title who={who}>
+          {levelOfStudents() === 'KINDER' ? texts.play.title : texts.work.title}
+        </Title>
       ) : page === '/agenda' ? (
         <Title who={who}>{kinderTexts.family.day}</Title>
       ) : (
@@ -230,7 +234,10 @@ function WithOverview({
           ) : page === '/agenda' ? (
             <Days days={o.kinder?.days ?? []} />
           ) : page === '/tareas' ? (
-            <AllWork pending={o.pending} />
+            <>
+              {o.kinder && <HomeGames child={child} />}
+              {(!o.kinder || o.pending.length > 0) && <AllWork pending={o.pending} />}
+            </>
           ) : (
             <Summary overview={o} />
           )

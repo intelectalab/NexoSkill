@@ -128,6 +128,13 @@
   --color-kid-dots: #c9b68a;
   --color-kid-album: #ffd9ec;
   --color-kid-off: #e6eef2;
+  --color-kid-red: #e8352f;
+  --color-kid-yellow: #ffc61a;
+  --color-kid-orange: #ff7a1a;
+  --color-kid-wood: #a9692c;
+  --color-kid-wood-deep: #7d4c1d;
+  --color-kid-shade: #fff0cc;
+  --color-kid-night: #2b2170;
 
   /* Antes de conocer la institución: el color de NexoSkill */
   --color-brand: light-dark(#33415c, #828a9b);
@@ -511,6 +518,9 @@
 @utility animate-kid-shake {
   animation: kid-shake 0.35s;
 }
+@utility animate-kid-float {
+  animation: kid-float 2.6s ease-in-out infinite alternate;
+}
 @utility animate-kid-fall {
   animation: kid-fall 2.6s linear infinite;
 }
@@ -525,6 +535,11 @@
   }
   75% {
     translate: 9px;
+  }
+}
+@keyframes kid-float {
+  to {
+    translate: 0 -20px;
   }
 }
 @keyframes kid-fall {

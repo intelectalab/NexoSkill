@@ -5,9 +5,10 @@ import { say, useSay } from '../say';
 import { sounds } from '../sound';
 import type { Won } from './api';
 import { art, isSticker, stickers } from './art';
+import { Build, Order, Pairs, Pop, Shadow, Sort } from './Mechanics';
 import { Choose } from './Choose';
 import { type Game, type Question, rounds } from './generators';
-import { BigButton, RoundButton, Speaker } from './parts';
+import { BigButton, type Moves, RoundButton, Speaker } from './parts';
 import { texts } from './texts';
 import { Trace } from './Trace';
 import type { WorldId } from './worlds';
@@ -52,6 +53,11 @@ export function GameScreen({
   };
   const question = questions[at];
 
+  const praise =
+    question?.kind === 'choose' && question.after
+      ? `${texts.right} ${question.after}`
+      : texts.right;
+
   if (won !== null || !question)
     return (
       <Prize
@@ -92,7 +98,11 @@ export function GameScreen({
           onRight={() => {
             setState('right');
             sounds.right();
-            say(texts.right);
+            say(praise);
+          }}
+          onStep={() => {
+            setState('asked');
+            sounds.pop();
           }}
           onSlip={() => {
             setSlips(slips + 1);
@@ -111,7 +121,7 @@ export function GameScreen({
         <p role="status" className="mr-auto">
           {state !== 'asked' && (
             <span className="block rounded-3xl bg-white px-3 py-2 text-[20px] leading-tight font-extrabold sm:px-[22px] sm:text-[27px]">
-              {state === 'right' ? texts.right : texts.almost}
+              {state === 'right' ? praise : texts.almost}
             </span>
           )}
         </p>
@@ -143,17 +153,25 @@ function Asked({ text }: { text: string }) {
   );
 }
 
-function Mechanic({
-  question,
-  onRight,
-  onSlip,
-}: {
-  question: Question;
-  onRight: () => void;
-  onSlip: () => void;
-}) {
-  if (question.kind === 'trace') return <Trace question={question} onRight={onRight} />;
-  return <Choose question={question} onRight={onRight} onSlip={onSlip} />;
+function Mechanic({ question, ...on }: { question: Question } & Moves) {
+  switch (question.kind) {
+    case 'choose':
+      return <Choose question={question} {...on} />;
+    case 'trace':
+      return <Trace question={question} {...on} />;
+    case 'sort':
+      return <Sort question={question} {...on} />;
+    case 'shadow':
+      return <Shadow question={question} {...on} />;
+    case 'pairs':
+      return <Pairs question={question} {...on} />;
+    case 'order':
+      return <Order question={question} {...on} />;
+    case 'pop':
+      return <Pop question={question} {...on} />;
+    case 'build':
+      return <Build question={question} {...on} />;
+  }
 }
 
 const confetti = [

@@ -1,5 +1,6 @@
 import { request } from '../http';
 import type { Me } from '../institution/api';
+import type { WorldId } from './games/worlds';
 
 /** Lo que muestra un equipo autorizado. */
 export interface Faces {
@@ -32,6 +33,22 @@ export interface Code {
   open: Door | null;
 }
 
+export interface RoomTask {
+  id: string;
+  world: WorldId;
+  stop: number;
+  due_on: string;
+  children: number;
+  /** Los nombres de quienes todavía no lo terminan. */
+  missing: string[];
+}
+export interface RoomGameList {
+  age_group: number;
+  /** El día en la institución. */
+  today: string;
+  tasks: RoomTask[];
+}
+
 type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
 
@@ -52,5 +69,11 @@ export const kids = {
       body: { student_id, drawing },
     }).then(data),
   open: (id: string) => request<Data<Code>>('POST', `/classrooms/${id}/door`).then(data),
+  games: (id: string, signal: AbortSignal) =>
+    request<Data<RoomGameList>>('GET', `/classrooms/${id}/games`, { signal }).then(data),
+  assign: (id: string, body: { world: WorldId; stop: number; due_on: string }) =>
+    request<Data<RoomGameList>>('POST', `/classrooms/${id}/games`, { body }).then(data),
+  unassign: (id: string, task: string) =>
+    request<Data<RoomGameList>>('DELETE', `/classrooms/${id}/games/${task}`).then(data),
   close: (id: string) => request<undefined>('DELETE', `/classrooms/${id}/door`),
 };

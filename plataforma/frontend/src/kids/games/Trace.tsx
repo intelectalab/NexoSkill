@@ -2,7 +2,7 @@ import { type PointerEvent, useRef, useState } from 'react';
 
 import { sounds } from '../sound';
 import type { Question } from './generators';
-import { BigButton } from './parts';
+import { BigButton, type Moves } from './parts';
 import { texts } from './texts';
 import { follow, type Point, traces } from './traces';
 
@@ -13,7 +13,7 @@ const path = (points: Point[]) =>
 const HELP = 4;
 
 /** Escribir siguiendo los puntos. También se completa tocando «Ayúdame», sin arrastrar. */
-export function Trace({ question, onRight }: { question: Written; onRight: () => void }) {
+export function Trace({ question, onRight }: { question: Written } & Pick<Moves, 'onRight'>) {
   const strokes: Point[][] = traces[question.glyph];
   const [at, setAt] = useState({ stroke: 0, point: 0 });
   // El dedo avisa más rápido de lo que se dibuja: lo último va aquí

@@ -120,6 +120,7 @@ export function ItemForm({
   sectionId,
   type,
   item,
+  kinder = false,
   onSaved,
   onClose,
 }: {
@@ -127,6 +128,8 @@ export function ItemForm({
   sectionId: string;
   type: ItemType;
   item: DraftItem | null;
+  /** Lo que un niño no hace, como escribir o subir archivos, no se pregunta. */
+  kinder?: boolean;
   onSaved: (draft: Draft) => void;
   onClose: () => void;
 }) {
@@ -350,12 +353,15 @@ export function ItemForm({
         {type === 'QUIZ' && (
           <QuizFields courseId={course.id} value={quiz} onChange={setQuiz} errors={form.fields} />
         )}
-        {type === 'TASK' && <TaskFields value={task} onChange={setTask} errors={form.fields} />}
+        {type === 'TASK' && (
+          <TaskFields value={task} onChange={setTask} errors={form.fields} kinder={kinder} />
+        )}
 
         {isShared(type) && shared && (
           <SharedFields
             type={type}
             courseId={course.id}
+            kinder={kinder}
             value={shared}
             onChange={setShared}
             errors={form.fields}

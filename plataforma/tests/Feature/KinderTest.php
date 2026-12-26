@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -158,6 +159,59 @@ it('un curso de kinder no lleva foros ni enlaces, y lo publicado antes tampoco l
     $this->school->call('POST', '/session/drawing', ['drawing' => 'sun'])->assertOk();
     $items = $this->school->call('GET', "/learn/courses/{$this->course['id']}")->assertOk()->json('data.sections.0.items');
     expect(array_column($items, 'title'))->toBe(['Cuento']);
+});
+
+it('un niño avisa que hizo su tarea, y en el muro nada se muestra sin que su docente lo revise', function (): void {
+    $task = ['text' => 'Busca una hoja seca.', 'due_at' => null, 'late' => 'YES', 'penalty' => null, 'allow_text' => false, 'allow_file' => true, 'types' => ['IMAGE'], 'max_files' => 1, 'max_mb' => 5, 'criteria' => [], 'weight' => null];
+    ($this->add)('TASK', 'Trae una hoja', ['graded' => $task])->assertCreated();
+    // Pide mostrar todo sin revisar: en kinder no se puede
+    ($this->add)('WALL', 'Mi mascota', ['shared' => ['text' => 'Pon una foto.', 'review' => false]])->assertCreated();
+    $this->school->call('POST', "/courses/{$this->course['id']}/publish")->assertOk();
+    $drawings = ($this->drawings)();
+    ($this->pair)();
+    $enter = fn (string $child): TestResponse => $this->school->call('POST', '/session/drawing', ['drawing' => $drawings[$child]])->assertOk();
+
+    $enter($this->mateo);
+    $world = "/learn/courses/{$this->course['id']}";
+    [$task, $wall] = array_column($this->school->call('GET', $world)->assertOk()->json('data.sections.0.items'), 'id');
+    $this->school->call('GET', "$world/items/$task")->assertJsonPath('data.content.text', 'Busca una hoja seca.');
+    $this->school->call('POST', "$world/tasks/$task/home")->assertNoContent();
+    // Un niño pequeño toca dos veces
+    $this->school->call('POST', "$world/tasks/$task/home")->assertNoContent();
+    $this->school->call('GET', $world)->assertJsonPath('data.sections.0.items.0.done', true);
+    $sent = School::db()->table('task_submissions')->where('activity_id', $task)->get();
+    expect($sent)->toHaveCount(1)->and([$sent[0]->status, $sent[0]->comment, $sent[0]->student_id])->toBe(['SUBMITTED', 'Lo hizo en casa.', $this->mateo]);
+
+    $room = "/courses/{$this->course['id']}/wall/$wall";
+    $photo = $this->school->call('POST', "$room/files", ['file' => UploadedFile::fake()->image('perro.jpg', 300, 200)])->assertCreated()->json('data.id');
+    $this->school->call('POST', $room, ['key' => $post = (string) Str::uuid(), 'body' => '', 'file_ids' => [$photo]])->assertNoContent();
+    $this->school->call('GET', $room)->assertJsonPath('data.posts.0.pending', true);
+    $this->school->call('DELETE', '/session');
+    $enter($this->luz);
+    $this->school->call('GET', $room)->assertOk()->assertJsonPath('data.posts', []);
+
+    ($this->as)('miss@ejemplo.test');
+    $this->school->call('GET', '/to-grade')->assertOk()->assertJsonFragment(['id' => $sent[0]->id]);
+    $this->school->call('POST', "$room/$post/approve")->assertNoContent();
+    $this->school->call('DELETE', '/session');
+    $enter($this->luz);
+    $this->school->call('GET', $room)->assertJsonPath('data.posts.0.pending', false);
+});
+
+it('un muro sin revisión publicado antes de ser kinder no lo ven los niños, y «¡Ya lo hice!» es solo de kinder', function (): void {
+    ($this->add)('WALL', 'Muro abierto', ['shared' => ['text' => '', 'review' => false]])->assertCreated();
+    ($this->add)('TASK', 'Ensayo', ['graded' => ['text' => 'Escribe.', 'due_at' => null, 'late' => 'YES', 'penalty' => null, 'allow_text' => true, 'allow_file' => false, 'types' => [], 'max_files' => 1, 'max_mb' => 5, 'criteria' => [], 'weight' => null]])->assertCreated();
+    School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['level' => 'SCHOOL']);
+    $this->school->call('POST', "/courses/{$this->course['id']}/publish")->assertOk();
+    School::asSystem(fn ($db) => $db->table('users')->where('id', $this->mateo)->update(['email' => 'mateo@ejemplo.test', 'status' => 'ACTIVE']));
+    School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['level' => 'KINDER']);
+    $drawing = ($this->drawings)()[$this->mateo];
+    ($this->pair)();
+    $this->school->call('POST', '/session/drawing', ['drawing' => $drawing])->assertOk();
+    $items = $this->school->call('GET', "/learn/courses/{$this->course['id']}")->assertOk()->json('data.sections.0.items');
+    expect(array_column($items, 'title'))->toBe(['Ensayo']);
+    School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['level' => 'SCHOOL']);
+    $this->school->call('POST', "/learn/courses/{$this->course['id']}/tasks/{$items[0]['id']}/home")->assertNotFound();
 });
 
 it('las estrellas salen del mejor intento, y el mundo lleva su dibujo y su color', function (): void {
