@@ -32,9 +32,11 @@ final readonly class Practice
     }
 
     /** @return array<string, mixed> */
-    public function drill(string $studentId): array
+    public function drill(string $studentId, ?string $courseId = null): array
     {
-        $pending = array_column($this->errors->list($studentId, $this->myCourses($studentId)), 'id');
+        $courses = $this->myCourses($studentId);
+        abort_if($courseId !== null && ! in_array($courseId, $courses, true), 404);
+        $pending = array_column($this->errors->list($studentId, $courseId === null ? $courses : [$courseId], $courseId !== null), 'id');
         if ($pending === []) {
             self::nothing('Ya no tienes errores por repasar.');
         }

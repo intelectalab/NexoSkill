@@ -23,14 +23,18 @@ final readonly class TakeMocks
 {
     public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private MockShelf $shelf, private MockBank $bank) {}
 
-    /** @return array<string, mixed> */
-    public function show(): array
+    /** @return array<string, mixed> los de todos sus cursos o solo los de uno */
+    public function show(?string $courseId = null): array
     {
         $me = $this->person->id();
         $attempts = $this->bank->attempts($me);
         $mocks = $this->shelf->forStudent($me);
         // Lo que ya rindió se sigue viendo aunque lo hayan quitado
         $gone = DB::table('mock_exams')->whereIn('id', array_values(array_diff(array_keys($attempts), array_keys($mocks))))->orderByDesc('created_at')->get();
+        if ($courseId !== null) {
+            $mocks = array_filter($mocks, fn (stdClass $m): bool => $m->course_id === $courseId);
+            $gone = $gone->where('course_id', $courseId);
+        }
         $areas = $this->shelf->areas([...array_keys($mocks), ...array_values($gone->pluck('id')->all())]);
         $courses = $this->courses->attended($me);
         $list = [];
@@ -84,6 +88,7 @@ final readonly class TakeMocks
 
         return [
             'attempt' => [...$paper, 'answers' => $mock->answers],
+            'practice' => isset($this->courses->attended($me, 'practice')[$mock->course_id]),
             'mock' => [...$this->describe($mock, $areas), ...$this->turn($mock, $this->bank->attempts($me)[$mock->id] ?? [], $available)],
             'result' => $score === null ? null : [
                 'points' => $score['points'], 'max' => $score['max'], 'minutes' => $score['minutes'],
@@ -102,7 +107,7 @@ final readonly class TakeMocks
     private function describe(stdClass $m, array $areas): array
     {
         return [
-            'id' => $m->id, 'title' => $m->title, 'instructions' => $m->instructions, 'minutes' => $m->minutes, 'penalty' => (float) $m->penalty,
+            'id' => $m->id, 'course_id' => $m->course_id, 'title' => $m->title, 'instructions' => $m->instructions, 'minutes' => $m->minutes, 'penalty' => (float) $m->penalty,
             'pass' => $m->pass_score === null ? null : (float) $m->pass_score, 'opens_at' => $m->opens_at, 'closes_at' => $m->closes_at,
             'areas' => array_map(fn (array $a): array => ['name' => $a['name'], 'questions' => $a['count']], $areas),
             'questions' => array_sum(array_column($areas, 'count')), 'max' => array_sum(array_map(fn (array $a): float => $a['count'] * $a['points'], $areas)),

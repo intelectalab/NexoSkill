@@ -25,6 +25,8 @@ export interface Creation {
   icon: LucideIcon;
   /** A qué pantalla lleva. Null: primero hay que elegir un curso. */
   path: string | null;
+  /** A qué parte del curso elegido. */
+  tail: string;
   /** Al llegar abre su formulario. */
   open: boolean | string;
 }
@@ -33,6 +35,7 @@ const all: {
   kind: Kind;
   icon: LucideIcon;
   path: string | null;
+  tail?: string;
   need: Permission;
   open?: boolean | string;
   feature?: Feature;
@@ -42,9 +45,10 @@ const all: {
   {
     kind: 'mock',
     icon: Timer,
-    path: '/simulacros',
+    path: null,
+    tail: '/evaluaciones/simulacros',
     need: 'exams.manage',
-    open: true,
+    open: 'mock',
     feature: 'mocks',
   },
   {
@@ -108,10 +112,11 @@ export function createsOf(
         (c.only === undefined || c.only === role) &&
         (c.feature === undefined || uses(template, c.feature)),
     )
-    .map(({ kind, icon, path, open = false }) => ({
+    .map(({ kind, icon, path, tail = '', open = false }) => ({
       kind,
       icon,
       path,
+      tail,
       open,
       label: say(template, texts.shell.creates[kind]),
     }));

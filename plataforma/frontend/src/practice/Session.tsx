@@ -1,4 +1,3 @@
-import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 
 import { QuestionRun } from '../questions/QuestionRun';
@@ -9,21 +8,18 @@ import { PenScore } from '../ui/Pen';
 import { RichText } from '../ui/RichText';
 import { useLoad } from '../ui/useLoad';
 import { practice, type PracticeOutcome, type PracticeSession } from './api';
+import { Back, usePlace } from './place';
 import { texts } from './texts';
 import { useStart } from './topics';
 
 const t = texts.session;
 
 export function Session({ id }: { id: string }) {
+  const { base, course } = usePlace();
   const [session, error, setSession] = useLoad((signal) => practice.open(id, signal), id);
   return (
     <section className="grid gap-6">
-      <Link
-        to="/practicar"
-        className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
-      >
-        <ArrowLeft aria-hidden="true" className="size-5" /> {t.back}
-      </Link>
+      <Back to={base}>{course === null ? t.toPath : t.back}</Back>
       {error && <Notice>{error}</Notice>}
       {session === null ? (
         !error && <p role="status">{texts.loading}</p>
@@ -101,6 +97,7 @@ function Counted({ outcome }: { outcome: PracticeOutcome | undefined }) {
 }
 
 function Done({ session, onReview }: { session: PracticeSession; onReview: () => void }) {
+  const { base, course } = usePlace();
   const { topic, level, state, harder, questions } = session;
   const { start, busy, message } = useStart();
   const up = state === 'MASTERED' ? harder : null;
@@ -131,10 +128,10 @@ function Done({ session, onReview }: { session: PracticeSession; onReview: () =>
           {t.review}
         </Button>
         <Link
-          to={level === null ? '/practicar/errores' : '/mi-ruta'}
+          to={level === null ? `${base}/errores` : base}
           className="text-brand-ink px-3 py-3 font-semibold"
         >
-          {level === null ? t.errors : t.path}
+          {level === null ? t.errors : course === null ? t.path : t.topics}
         </Link>
       </div>
     </>

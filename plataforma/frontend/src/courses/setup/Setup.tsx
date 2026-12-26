@@ -59,7 +59,9 @@ export function Setup({
   const kids = (v.level || levelOfStudents()) === 'KINDER';
 
   const steps = (Object.keys(texts.names) as Step[]).filter(
-    (key) => (key !== 'sale' || prices) && (key !== 'grades' || (weighs && !kids) || certificates),
+    (key) =>
+      (key !== 'sale' || prices) &&
+      (key !== 'grades' || (v.mode !== 'MOCKS' && ((weighs && !kids) || certificates))),
   );
   const go = (next: Step) => {
     void auto.flush();

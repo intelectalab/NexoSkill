@@ -23,10 +23,17 @@ final readonly class LearningMap
 {
     public function __construct(private TenantContext $context, private CourseDirectory $courses, private PracticeBank $bank, private ErrorNotebook $errors) {}
 
-    /** @return array{topics: list<Topic>, current: string|null, errors: int, today: int, streak: int} */
-    public function show(string $studentId): array
+    /**
+     * De todos sus cursos o, con uno, los temas de ese curso y después los del banco general.
+     *
+     * @return array{topics: list<Topic>, current: string|null, errors: int, today: int, streak: int}
+     */
+    public function show(string $studentId, ?string $courseId = null): array
     {
-        $courses = $this->courses->attended($studentId);
+        $courses = $this->courses->attended($studentId, 'practice');
+        if ($courseId !== null) {
+            $courses = [$courseId => $courses[$courseId] ?? abort(404)];
+        }
         $topics = $this->bank->topics(array_keys($courses));
         $mastery = DB::table('skill_mastery')->where('user_id', $studentId)->get(['skill_id', 'level', 'state'])->groupBy('skill_id');
         $added = DB::table('student_path_items')->where('user_id', $studentId)->pluck('skill_id')->flip()->all();
@@ -57,7 +64,7 @@ final readonly class LearningMap
         }
         $current = array_values(array_filter($shown, fn (array $t): bool => $t['mine'] && $t['state'] !== 'MASTERED'))[0]['id'] ?? null;
 
-        return ['topics' => $shown, 'current' => $current, 'errors' => $this->errors->count($studentId, array_keys($courses)), ...$this->days($studentId)];
+        return ['topics' => $shown, 'current' => $current, 'errors' => count($this->errors->list($studentId, array_keys($courses), $courseId !== null)), ...$this->days($studentId)];
     }
 
     /** Agrega a su ruta un tema del banco general. Los de sus cursos ya están. */

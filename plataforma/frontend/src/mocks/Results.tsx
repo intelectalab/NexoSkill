@@ -14,18 +14,18 @@ import { score, texts } from './texts';
 const t = texts.results;
 
 /** Cómo le fue a cada alumno, para quien armó el simulacro. */
-export function Results({ id }: { id: string }) {
+export function Results({ course, id }: { course: string; id: string }) {
   const [data, error] = useLoad((signal) => mocks.results(id, signal), id);
   return (
     <section className="grid gap-6">
-      <Back />
+      <Back to={`/cursos/${course}/evaluaciones/simulacros`} />
       <Loaded value={data} error={error}>
         {(r) => (
           <>
             <header className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
-                <h1 className="text-3xl font-bold break-words sm:text-4xl">{r.title}</h1>
-                <p className="text-muted text-lg">{t.about}</p>
+                <h2 className="text-2xl font-bold break-words">{r.title}</h2>
+                <p className="text-muted">{t.about}</p>
               </div>
               {r.students.length > 0 && (
                 <Button look="plain" onClick={() => download(t.file, sheet(r))}>
@@ -77,7 +77,7 @@ function Report({ data: r }: { data: Data }) {
       </dl>
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <section className={card}>
-          <h2 className="text-2xl font-bold">{t.byArea}</h2>
+          <h2 className="text-xl font-bold">{t.byArea}</h2>
           <ul className="grid gap-4">
             {r.areas.map((name, k) => {
               const all = r.students.map((s) => s.areas[k]);
@@ -98,7 +98,7 @@ function Report({ data: r }: { data: Data }) {
         </section>
         {r.hardest && (
           <section className={card}>
-            <h2 className="text-2xl font-bold">{t.hardest}</h2>
+            <h2 className="text-xl font-bold">{t.hardest}</h2>
             <p className="text-lg break-words">
               <WithFormulas text={r.hardest.stem} />
             </p>
@@ -107,7 +107,7 @@ function Report({ data: r }: { data: Data }) {
         )}
       </div>
       <section className={card}>
-        <h2 className="text-2xl font-bold">{t.table}</h2>
+        <h2 className="text-xl font-bold">{t.table}</h2>
         <div className="-mx-2 overflow-x-auto" tabIndex={0} role="region" aria-label={t.table}>
           <table className="w-full text-left">
             <thead>

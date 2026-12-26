@@ -9,13 +9,13 @@ import { asApiError } from '../http';
 import type { Level } from '../questions/api';
 import { practice, type Topic } from './api';
 import { texts } from './texts';
-import { byPlace, FEW, looks, UnitBox, useStart } from './topics';
+import { Back } from './place';
+import { byPlace, FEW, LevelButtons, looks, plain, UnitBox, useStart } from './topics';
 
 const t = texts.practice;
-const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export function Practice() {
-  const [map, error] = useLoad((signal) => practice.map(signal), 'map');
+  const [map, error] = useLoad((signal) => practice.map(null, signal), 'map');
   const { start, busy, message } = useStart();
   const [search, setSearch] = useState('');
   // Lo que agregó o quitó aquí. El tema no cambia de lugar en la lista hasta volver a entrar
@@ -38,8 +38,9 @@ export function Practice() {
 
   return (
     <section className="grid gap-6">
+      <Back to="/mi-ruta">{texts.session.toPath}</Back>
       <header className="grid gap-1">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <h1 className="text-4xl font-bold">{t.all}</h1>
         <p className="text-muted text-lg">{t.about}</p>
       </header>
       {error && <Notice>{error}</Notice>}
@@ -54,14 +55,14 @@ export function Practice() {
               <span>{t.today(map.today)}</span>
             </p>
             <Link
-              to="/practicar/errores"
+              to="/mi-ruta/errores"
               className={`hover:bg-soft flex min-h-14 items-center gap-3 py-2 text-lg no-underline ${map.errors > 0 ? 'text-warn font-bold' : 'text-muted'}`}
             >
               <span className="flex-1">{map.errors > 0 ? t.errors(map.errors) : t.noErrors}</span>
               <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
             </Link>
             <Link
-              to="/practicar/historial"
+              to="/mi-ruta/historial"
               className="hover:bg-soft flex min-h-14 items-center gap-3 py-2 text-lg no-underline"
             >
               <span className="flex-1">{t.history}</span>
@@ -157,37 +158,7 @@ function Row({
           </button>
         )}
       </div>
-      <ul className="flex gap-2">
-        {topic.levels.map(({ level, state }) => {
-          if (state === 'EMPTY')
-            return (
-              <li
-                key={level}
-                className="border-line text-muted grid size-12 place-items-center rounded-xl border-2 border-dashed tabular-nums"
-              >
-                <span aria-hidden="true">{level}</span>
-                <span className="sr-only">
-                  {texts.level(level)}: {t.noQuestions}
-                </span>
-              </li>
-            );
-          const { icon: LevelIcon, box } = looks[state];
-          return (
-            <li key={level}>
-              <button
-                type="button"
-                disabled={busy}
-                aria-label={`${topic.title}, ${texts.level(level).toLowerCase()}: ${texts.states[state].toLowerCase()}`}
-                onClick={() => onStart(level)}
-                className={`hover:border-ink grid size-12 content-center justify-items-center rounded-xl border-2 leading-none font-bold tabular-nums ${box}`}
-              >
-                {level}
-                {state !== 'NONE' && <LevelIcon aria-hidden="true" className="mt-1 size-3.5" />}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <LevelButtons topic={topic} busy={busy} onStart={onStart} />
     </li>
   );
 }

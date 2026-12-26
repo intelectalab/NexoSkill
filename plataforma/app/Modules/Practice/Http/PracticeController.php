@@ -18,23 +18,23 @@ final readonly class PracticeController
 {
     public function __construct(private LearningMap $map, private Practice $practice, private ErrorNotebook $errors, private CurrentPerson $person) {}
 
-    public function map(): JsonResponse
+    public function map(Request $request): JsonResponse
     {
-        return new JsonResponse(['data' => $this->map->show($this->person->id())]);
+        return new JsonResponse(['data' => $this->map->show($this->person->id(), self::course($request))]);
     }
 
-    public function add(string $topic): JsonResponse
+    public function add(Request $request, string $topic): JsonResponse
     {
         $this->map->add($this->person->id(), $topic);
 
-        return $this->map();
+        return $this->map($request);
     }
 
-    public function remove(string $topic): JsonResponse
+    public function remove(Request $request, string $topic): JsonResponse
     {
         $this->map->remove($this->person->id(), $topic);
 
-        return $this->map();
+        return $this->map($request);
     }
 
     public function start(Request $request): JsonResponse
@@ -44,9 +44,9 @@ final readonly class PracticeController
         return new JsonResponse(['data' => $this->practice->start($this->person->id(), $request->string('topic_id')->value(), $request->integer('level'))]);
     }
 
-    public function drill(): JsonResponse
+    public function drill(Request $request): JsonResponse
     {
-        return new JsonResponse(['data' => $this->practice->drill($this->person->id())]);
+        return new JsonResponse(['data' => $this->practice->drill($this->person->id(), self::course($request))]);
     }
 
     public function show(string $practice): JsonResponse
@@ -68,13 +68,25 @@ final readonly class PracticeController
         return new JsonResponse(['data' => $bank->history($this->person->id())]);
     }
 
-    public function errors(CourseDirectory $courses): JsonResponse
+    public function errors(Request $request, CourseDirectory $courses): JsonResponse
     {
-        return new JsonResponse(['data' => $this->errors->list($this->person->id(), array_keys($courses->attended($this->person->id())))]);
+        $mine = array_keys($courses->attended($this->person->id()));
+        $course = self::course($request);
+        abort_if($course !== null && ! in_array($course, $mine, true), 404);
+
+        return new JsonResponse(['data' => $this->errors->list($this->person->id(), $course === null ? $mine : [$course], $course !== null)]);
     }
 
     public function error(string $question): JsonResponse
     {
         return new JsonResponse(['data' => $this->errors->show($this->person->id(), $question)]);
+    }
+
+    /** Desde la pestaña de un curso llega cuál es; desde Mi ruta, ninguno. */
+    private static function course(Request $request): ?string
+    {
+        $request->validate(['course' => ['nullable', 'uuid']]);
+
+        return $request->string('course')->value() ?: null;
     }
 }

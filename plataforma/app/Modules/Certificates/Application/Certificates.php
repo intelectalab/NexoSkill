@@ -33,7 +33,7 @@ final readonly class Certificates
         $me = $this->person->id();
         $issued = DB::table('certificates')->where('student_id', $me)->orderByDesc('issued_at')->get();
         $pending = [];
-        foreach ($this->courses->attended($me) as $course => $title) {
+        foreach ($this->courses->attended($me, 'lessons') as $course => $title) {
             if ($issued->contains('course_id', $course) || ! $this->issuer->settings($course)->is_enabled) {
                 continue;
             }

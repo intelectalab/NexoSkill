@@ -14,7 +14,9 @@ use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Courses\Domain\Stars;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\MockExams\Application\Contracts\CourseMocks;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
+use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Modules\Questions\Application\Contracts\QuizResults;
 use App\Modules\Questions\Application\Contracts\Scenes;
 use App\Shared\Tenancy\TenantContext;
@@ -32,10 +34,10 @@ use stdClass;
  */
 final readonly class LearnerCourse implements CourseItems
 {
-    private const array COLUMNS = ['c.id', 'c.starts_on', 'c.ends_on', 'c.access_days', 'c.after_end', 'c.after_days',
+    private const array COLUMNS = ['c.id', 'c.starts_on', 'c.ends_on', 'c.access_days', 'c.after_end', 'c.after_days', 'c.mode',
         'e.id as enrollment_id', 'e.status', 'e.free_sections', 'e.enrolled_at', 'e.restarted_at', 'v.snapshot'];
 
-    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates, private Clock $clock) {}
+    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates, private Clock $clock, private PracticeBank $practice, private CourseMocks $mocks) {}
 
     /** @return array<int, array<string, mixed>> */
     public function list(string $studentId): array
@@ -54,7 +56,7 @@ final readonly class LearnerCourse implements CourseItems
             $shut = $dates->lock();
 
             return [...self::world($snapshot, $this->stars($studentId, $snapshot, $done)), 'id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'level' => self::level($snapshot), 'cover' => $snapshot['course']['cover'] ?? null, 'progress' => self::progress($snapshot, $done), 'activities' => self::tally($snapshot, $done),
-                'category' => $snapshot['course']['category'] ?? null, 'teachers' => $teachers[$row->id] ?? [], ...$dates->toArray(), 'shut' => $shut,
+                'category' => $snapshot['course']['category'] ?? null, 'mode' => $row->mode, 'teachers' => $teachers[$row->id] ?? [], ...$dates->toArray(), 'shut' => $shut,
                 'next' => $shut === null ? self::next($snapshot, $done, $holds[$row->id] ?? null) : null, 'on_hold' => isset($holds[$row->id]), 'on_trial' => $row->status === 'TRIAL'];
         })->values()->all();
 
@@ -230,6 +232,7 @@ final readonly class LearnerCourse implements CourseItems
             'summary' => $snapshot['course']['summary'],
             'level' => self::level($snapshot),
             'progress' => self::progress($snapshot, $done),
+            ...$this->extras($studentId, $courseId, $onTrial || $shut !== null),
             'on_hold' => $hold !== null,
             'on_trial' => $onTrial,
             ...$dates->toArray(),
@@ -250,6 +253,23 @@ final readonly class LearnerCourse implements CourseItems
                     ];
                 }, array_filter($section['items'], fn (array $item): bool => ! $item['hidden']))),
             ], $snapshot['sections']), fn (array $section): bool => $section['items'] !== [])),
+        ];
+    }
+
+    /**
+     * Qué más tiene el curso aparte de su contenido. Una pestaña sin nada no se muestra.
+     *
+     * @return array{mode: string, practice: bool, mocks: bool}
+     */
+    private function extras(string $studentId, string $courseId, bool $closed): array
+    {
+        $course = DB::table('courses')->where('id', $courseId)->sole(['mode', 'has_practice', 'has_mocks']);
+        $own = fn (array $t): bool => $t['course_id'] === $courseId || in_array($courseId, $t['brought_by'], true);
+
+        return [
+            'mode' => $course->mode,
+            'practice' => ! $closed && $course->has_practice && array_filter($this->practice->topics([$courseId]), $own) !== [],
+            'mocks' => ! $closed && $course->has_mocks && $this->mocks->has($studentId, $courseId),
         ];
     }
 

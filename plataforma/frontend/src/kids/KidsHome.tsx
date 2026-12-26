@@ -134,7 +134,10 @@ function Garden({
     (signal) => guard(games.progress(signal)),
     'games',
   );
-  const [classes] = useLoad((signal) => guard(learn.list(signal)), 'classes');
+  const [classes] = useLoad(
+    (signal) => guard(learn.list(signal)).then((list) => list.filter((c) => c.mode !== 'MOCKS')),
+    'classes',
+  );
   const [notices] = useLoad((signal) => guard(learn.spoken(signal)), 'notices');
   const known = first === '' || ['jugar', 'avisos', 'camino', 'album'].includes(first);
   useEffect(() => {

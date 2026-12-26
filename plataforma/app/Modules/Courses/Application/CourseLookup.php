@@ -6,11 +6,13 @@ namespace App\Modules\Courses\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Domain\ItemType;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 final readonly class CourseLookup implements CourseDirectory
 {
-    public function __construct(private CourseAccess $access) {}
+    public function __construct(private CourseAccess $access, private Clock $clock) {}
 
     public function authorize(string $courseId): void
     {
@@ -54,11 +56,23 @@ final readonly class CourseLookup implements CourseDirectory
             ->orderBy('c.title')->pluck('c.title', 'c.id')->all();
     }
 
-    public function attended(string $studentId): array
+    public function attended(string $studentId, ?string $part = null): array
     {
+        $rows = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
+            ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')
+            ->when($part !== null, fn (Builder $q) => match ($part) {
+                'practice' => $q->where('c.has_practice', true),
+                'mocks' => $q->where('c.has_mocks', true),
+                default => $q->where('c.mode', '<>', 'MOCKS'),
+            })
+            ->selectRaw("c.id, v.snapshot->'course'->>'title' as title, c.starts_on, c.ends_on, c.access_days, c.after_end, c.after_days, e.enrolled_at, e.restarted_at")->orderBy('title')->get();
+        if ($part === 'practice' || $part === 'mocks') {
+            // Con el curso sin empezar o ya cerrado, tampoco se abre lo que trae
+            $rows = $rows->filter(fn (stdClass $r): bool => $this->clock->dates($r)->lock() === null);
+        }
+
         /** @var array<string, string> */
-        return DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
-            ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->selectRaw("c.id, v.snapshot->'course'->>'title' as title")->orderBy('title')->pluck('title', 'id')->all();
+        return $rows->pluck('title', 'id')->all();
     }
 
     public function titles(array $courseIds): array

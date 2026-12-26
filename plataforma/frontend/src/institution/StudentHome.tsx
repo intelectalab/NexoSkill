@@ -48,7 +48,7 @@ export function StudentHome({ me }: { me: Me }) {
   const sells = uses(template, 'sales');
   const scheduled = uses(template, 'timetable') && home.includes('today');
   const [courses, error] = useLoad((signal) => learn.list(signal), 'courses');
-  const [map, mapError] = useLoad((signal) => practice.map(signal), 'map');
+  const [map, mapError] = useLoad((signal) => practice.map(null, signal), 'map');
   const [routes] = useLoad(myPaths.all, 'paths');
   const mine = routes?.find((p) => p.following);
   const inPath = (mine && stepNow(mine)?.id) ?? null;
@@ -173,11 +173,11 @@ function Daily({ map, young }: { map: LearningMap; young: boolean }) {
           </button>
         )}
         {map.errors > 0 && (
-          <Link to="/practicar/errores" className={plain}>
+          <Link to="/mi-ruta/errores" className={plain}>
             {t.errors(map.errors)}
           </Link>
         )}
-        <Link to="/practicar" className={plain}>
+        <Link to="/mi-ruta/temas" className={plain}>
           {t.other}
         </Link>
       </div>
@@ -234,7 +234,7 @@ function MyTopics({ map }: { map: LearningMap }) {
             </button>
           )}
           {map.errors > 0 && (
-            <Link to="/practicar/errores" className={heroPlain}>
+            <Link to="/mi-ruta/errores" className={heroPlain}>
               {t.errors(map.errors)}
             </Link>
           )}
@@ -244,7 +244,7 @@ function MyTopics({ map }: { map: LearningMap }) {
       <section className="grid gap-3">
         <Head
           title={p.mine}
-          to={mine.length > FEW ? '/mi-ruta' : '/practicar'}
+          to={mine.length > FEW ? '/mi-ruta' : '/mi-ruta/temas'}
           more={mine.length > FEW ? p.all(mine.length) : p.add}
         />
         <ol className="grid gap-2.5">

@@ -9,6 +9,7 @@ export type AreaLevel = 'ANY' | 'BASIC' | 'MIDDLE' | 'HIGH';
 export type MockState = 'RUNNING' | 'OPEN' | 'SOON' | 'CLOSED' | 'USED' | 'GONE';
 export interface MockInfo {
   id: string;
+  course_id: string;
   title: string;
   instructions: string;
   minutes: number;
@@ -50,6 +51,8 @@ export interface AreaResult {
 }
 export interface MockAttempt {
   attempt: QuizAttempt;
+  /** Su curso tiene la pestaña Practicar. */
+  practice?: boolean;
   mock: MockInfo;
   result: {
     points: number;
@@ -87,7 +90,7 @@ export interface Area {
 export interface MockDraft {
   title: string;
   instructions: string;
-  course_id: string | null;
+  course_id: string;
   penalty: number | '';
   pass: number | '' | null;
   minutes: number | '';
@@ -101,14 +104,12 @@ export interface MockDraft {
 }
 export interface Mock extends MockDraft {
   id: string;
-  course: string | null;
   status: 'DRAFT' | 'PUBLISHED';
   mine: boolean;
   /** Cuántos alumnos lo empezaron. */
   taken: number;
 }
 export interface Managed {
-  courses: Record<string, string>;
   topics: Topic[];
   mocks: Mock[];
 }
@@ -143,11 +144,16 @@ const send = <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown
 const orNull = (value: number | '' | null) => (value === '' ? null : value);
 
 export const mocks = {
-  mine: (signal?: AbortSignal) => get<{ mocks: MyMock[] }>('/mocks', signal).then((d) => d.mocks),
+  /** Sin curso, los de todos. */
+  mine: (course: string | null, signal?: AbortSignal) =>
+    get<{ mocks: MyMock[] }>(course === null ? '/mocks' : `/mocks?course=${course}`, signal).then(
+      (d) => d.mocks,
+    ),
   start: (id: string) => send<{ id: string }>('POST', `/mocks/${id}/attempts`),
   attempt: (id: string, signal?: AbortSignal) => get<MockAttempt>(`/mock-attempts/${id}`, signal),
 
-  manage: (signal?: AbortSignal) => get<Managed>('/mocks/manage', signal),
+  manage: (course: string, signal?: AbortSignal) =>
+    get<Managed>(`/mocks/manage?course=${course}`, signal),
   save: (id: string | null, draft: MockDraft, publish: boolean) => {
     const body = {
       title: draft.title,

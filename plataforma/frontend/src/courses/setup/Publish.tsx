@@ -30,8 +30,8 @@ function checks(course: Draft, offer: Offer | null): [ready: boolean, text: stri
     ? [true, `${t.dates}: ${texts.between(starts_on, ends_on)}`]
     : access_days !== null
       ? [true, `${t.dates}: ${texts.daysEach(access_days)}`]
-      : course.mode === 'SELF'
-        ? [true, common.card.self]
+      : course.mode === 'SELF' || course.mode === 'MOCKS'
+        ? [true, course.mode === 'SELF' ? common.card.self : common.card.mocks]
         : [false, t.noStart];
   const sale: [boolean, string][] =
     offer === null
@@ -45,9 +45,11 @@ function checks(course: Draft, offer: Offer | null): [ready: boolean, text: stri
     ...about,
     dates,
     ...sale,
-    ...course.sections
-      .filter((s) => s.items.length === 0)
-      .map((s): [boolean, string] => [false, t.emptyModule(s.title)]),
+    ...(course.mode === 'MOCKS'
+      ? [[true, t.noMocks] as [boolean, string]]
+      : course.sections
+          .filter((s) => s.items.length === 0)
+          .map((s): [boolean, string] => [false, t.emptyModule(s.title)])),
     ...((course.teachers ?? []).length === 0 ? [[false, t.noTeacher] as [boolean, string]] : []),
   ];
 }
@@ -98,7 +100,7 @@ export function Publish({
         to={`/cursos/${course.id}`}
         className="text-brand-ink inline-flex min-h-11 items-center justify-self-start font-semibold"
       >
-        {t.goContent}
+        {course.mode === 'MOCKS' ? t.goMocks : t.goContent}
       </Link>
       {problem && <Notice>{problem}</Notice>}
       {course.archived ? (

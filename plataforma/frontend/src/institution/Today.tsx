@@ -3,7 +3,7 @@ import { useContext } from 'react';
 import { minutes, weekdayOf } from '../agenda/lanes';
 import type { Block } from '../agenda/schedule';
 import { texts as courseTexts } from '../courses/texts';
-import type { ItemType, WorldLook } from '../courses/api';
+import type { CourseMode, ItemType, WorldLook } from '../courses/api';
 import type { Scene } from '../questions/board/draft';
 import { SceneView } from '../questions/board/SceneView';
 import { say, TemplateContext } from '../template';
@@ -19,6 +19,7 @@ export type HomeCourse = WorldLook & {
   title: string;
   cover?: Scene | null;
   progress: number;
+  mode?: CourseMode;
   next: { id: string; title: string; type: ItemType } | null;
 };
 
@@ -55,7 +56,8 @@ export function Next({
 }) {
   const template = useContext(TemplateContext);
   const none = courses.length === 0;
-  const done = !none && courses.every((c) => c.progress === 100);
+  const lessons = courses.filter((c) => c.mode !== 'MOCKS');
+  const done = lessons.length > 0 && lessons.every((c) => c.progress === 100);
   if (!course?.next)
     return (
       <Hero label={t.next}>
@@ -146,8 +148,15 @@ export function Shelf({ courses }: { courses: HomeCourse[] }) {
               to={`/cursos/${c.id}`}
               className="border-box-line bg-box hover:border-brand flex items-center gap-4 rounded-2xl border px-4 py-3 leading-tight font-semibold no-underline"
             >
-              <Ring label={say(template, t.progress(c.title))} percent={c.progress} />
-              <span className="min-w-0 break-words">{c.title}</span>
+              {c.mode !== 'MOCKS' && (
+                <Ring label={say(template, t.progress(c.title))} percent={c.progress} />
+              )}
+              <span className="min-w-0 break-words">
+                {c.title}
+                {c.mode === 'MOCKS' && (
+                  <span className="text-muted block font-normal">{courseTexts.card.mocks}</span>
+                )}
+              </span>
             </Link>
           </li>
         ))}

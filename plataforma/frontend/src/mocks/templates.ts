@@ -10,10 +10,6 @@ const levels: Record<AreaLevel, number[]> = {
   HIGH: [4, 5],
 };
 
-/** Los que sirven para esos alumnos: el banco general y, si es de un curso, los suyos. */
-export const usable = (topics: Topic[], courseId: string | null) =>
-  topics.filter((t) => t.course_id === null || t.course_id === courseId);
-
 export const available = (topics: Topic[], area: Area) =>
   topics
     .filter((t) => area.topics.includes(t.id))
@@ -31,21 +27,29 @@ export const blankArea = (over: Partial<Area> = {}): Area => ({
 });
 
 /** Un simulacro listo para revisar: un área por cada unidad del banco, las que tienen más preguntas. */
-export function draftFrom(template: Template, { topics }: Managed): MockDraft {
+export function draftFrom(template: Template, { topics }: Managed, courseId: string): MockDraft {
   const units = new Map<string, Topic[]>();
-  for (const t of usable(topics, null)) units.set(t.unit, [...(units.get(t.unit) ?? []), t]);
+  for (const t of topics) units.set(t.unit, [...(units.get(t.unit) ?? []), t]);
   const areas = (most: number, count: number) => {
     const list = [...units]
-      .map(([name, all]) => blankArea({ name: name.slice(0, 40), topics: all.map((t) => t.id) }))
-      .map((a) => ({ ...a, count: Math.min(count, available(topics, a)) }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, most);
+      .map(([name, all]) => ({
+        // Primero lo del curso; después, el banco general
+        own: all.some((t) => t.course_id !== null),
+        area: blankArea({ name: name.slice(0, 40), topics: all.map((t) => t.id) }),
+      }))
+      .map(({ own, area }) => ({
+        own,
+        area: { ...area, count: Math.min(count, available(topics, area)) },
+      }))
+      .sort((a, b) => Number(b.own) - Number(a.own) || b.area.count - a.area.count)
+      .slice(0, most)
+      .map(({ area }) => area);
     return list.length > 0 ? list : [blankArea({ count })];
   };
   const base: MockDraft = {
     title: texts.names[template],
     instructions: '',
-    course_id: null,
+    course_id: courseId,
     penalty: 0,
     pass: null,
     minutes: 60,

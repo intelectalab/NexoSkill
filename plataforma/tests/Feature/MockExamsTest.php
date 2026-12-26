@@ -18,6 +18,10 @@ beforeEach(function (): void {
     }
     $this->as = fn (string $who) => $this->school->call('DELETE', '/session') && $this->school->signIn("$who@ejemplo.test")->assertOk();
     ($this->as)('docente');
+    /** Un curso publicado que solo tiene simulacros, con todos adentro */
+    $this->course = $this->school->call('POST', '/courses', ['title' => 'Admisión', 'mode' => 'MOCKS'])->assertCreated()->json('data.id');
+    $this->school->call('POST', "/courses/{$this->course}/participants", ['student_ids' => array_values($this->people)]);
+    $this->school->call('POST', "/courses/{$this->course}/publish")->assertOk();
     $this->bank = $this->school->call('GET', '/bank')->json('data.id');
     $topic = fn (string $title): string => $this->school->call('POST', "/banks/{$this->bank}/topics", ['unit' => 'Geografía', 'title' => $title, 'before' => []])->assertCreated()->json('topic_id');
     [$this->capitals, $this->rivers] = [$topic('Capitales'), $topic('Ríos')];
@@ -25,7 +29,7 @@ beforeEach(function (): void {
         fn (): string => $this->school->call('POST', '/banks/'.($bank ?? $this->bank).'/questions', question($topic, $kind, $over))->assertCreated()->json('data.id'), range(1, $times));
     $this->area = fn (array $over = []): array => ['name' => 'Capitales', 'topics' => [$this->capitals], 'level' => 'ANY', 'count' => 3, 'points' => 4, 'questions' => [], ...$over];
     $this->data = fn (array $over = []): array => [
-        'title' => 'Admisión 1', 'instructions' => '', 'course_id' => null, 'penalty' => 0.25, 'pass' => null, 'minutes' => 30, 'attempts' => 1, 'opens_at' => null, 'closes_at' => null,
+        'title' => 'Admisión 1', 'instructions' => '', 'course_id' => $this->course, 'penalty' => 0.25, 'pass' => null, 'minutes' => 30, 'attempts' => 1, 'opens_at' => null, 'closes_at' => null,
         'answers' => 'END', 'show_rank' => true, 'areas' => [($this->area)()], 'publish' => true, ...$over,
     ];
     $this->save = fn (array $over = []): TestResponse => $this->school->call('POST', '/mocks', ($this->data)($over));

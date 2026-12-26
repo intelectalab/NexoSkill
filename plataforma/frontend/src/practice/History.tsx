@@ -1,5 +1,3 @@
-import { ArrowLeft } from 'lucide-react';
-
 import { when } from '../dates';
 import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
@@ -7,6 +5,7 @@ import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { practice } from './api';
+import { Parts } from './place';
 import { texts } from './texts';
 import { useStart } from './topics';
 
@@ -18,12 +17,7 @@ export function History() {
   const { start, busy, message } = useStart();
   return (
     <section className="grid gap-6">
-      <Link
-        to="/practicar"
-        className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
-      >
-        <ArrowLeft aria-hidden="true" className="size-5" /> {texts.session.back}
-      </Link>
+      <Parts part="history" />
       <h1 className="text-4xl font-bold">{t.title}</h1>
       {message && <Notice>{message}</Notice>}
       <Loaded value={list} error={error}>
@@ -39,7 +33,7 @@ export function History() {
                 >
                   <div className="min-w-0 flex-1 basis-56">
                     <Link
-                      to={`/practicar/${p.id}`}
+                      to={`/mi-ruta/sesion/${p.id}`}
                       className="text-brand-ink text-lg font-semibold break-words"
                     >
                       {p.topic ?? texts.session.drill}

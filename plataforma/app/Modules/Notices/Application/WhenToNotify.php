@@ -84,7 +84,7 @@ final readonly class WhenToNotify
 
     public function badge(BadgeEarned $event): void
     {
-        $this->notifier->send([$event->studentId], 'BADGE', "Ganaste la insignia «{$event->name}»", 'Mírala junto con las demás en tus insignias.', '/retos/insignias', "badge:{$event->badgeId}", email: false);
+        $this->notifier->send([$event->studentId], 'BADGE', "Ganaste la insignia «{$event->name}»", 'Mírala junto con las demás en tus insignias.', '/mi-ruta/retos/insignias', "badge:{$event->badgeId}", email: false);
     }
 
     /** A la familia, que ya puede mirar; al alumno, quién lo mira. */
@@ -238,7 +238,7 @@ final readonly class WhenToNotify
     /** Ocultarlo y publicarlo otra vez no avisa de nuevo. */
     public function mock(MockPublished $event): void
     {
-        $this->notifier->send($event->courseId === null ? $this->people->withRole('STUDENT') : $this->courses->students($event->courseId), 'MOCK', "Nuevo simulacro: «{$event->title}»",
-            $event->open ? 'Ya lo puedes rendir.' : 'Mira cuándo empieza y qué áreas trae.', '/simulacros', "mock:{$event->mockId}", email: false);
+        $this->notifier->send($this->courses->students($event->courseId), 'MOCK', "Nuevo simulacro: «{$event->title}»",
+            $event->open ? 'Ya lo puedes rendir.' : 'Mira cuándo empieza y qué áreas trae.', "/cursos/{$event->courseId}/simulacros", "mock:{$event->mockId}", email: false);
     }
 }

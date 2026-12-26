@@ -82,6 +82,9 @@ export interface Person {
   code: string | null;
 }
 
+/** Con docente, a su ritmo o solo simulacros: sin clases. */
+export type CourseMode = 'GUIDED' | 'SELF' | 'MOCKS';
+
 export type Difficulty = 'BASIC' | 'MIDDLE' | 'ADVANCED';
 
 /** Lo que se decide de un curso. Va por partes: lo que no viaja, no cambia. */
@@ -98,6 +101,8 @@ export type SetupInput = Partial<
     | 'difficulty'
     | 'goals'
     | 'mode'
+    | 'has_practice'
+    | 'has_mocks'
     | 'hours'
     | 'starts_on'
     | 'ends_on'
@@ -132,7 +137,10 @@ export interface Draft {
   category?: string | null;
   difficulty?: Difficulty | null;
   goals?: string | null;
-  mode?: 'GUIDED' | 'SELF';
+  mode?: CourseMode;
+  /** Sus pestañas «Practicar» y «Simulacros». Rigen apenas se guardan. */
+  has_practice?: boolean;
+  has_mocks?: boolean;
   hours?: number | null;
   /** Días sin hora, como «2027-01-12». Rigen apenas se guardan; no esperan a publicar. */
   starts_on?: string | null;
@@ -272,6 +280,10 @@ export interface LearnCourse extends WorldLook {
   /** Sus nombres. */
   teachers?: string[];
   progress: number;
+  mode?: CourseMode;
+  /** Tiene temas para practicar, y simulacros. */
+  practice?: boolean;
+  mocks?: boolean;
   category?: string | null;
   starts_on?: string | null;
   ends_on?: string | null;
@@ -289,6 +301,7 @@ export interface MyCourse extends WorldLook {
   cover?: Scene | null;
   category?: string | null;
   teachers?: string[];
+  mode?: CourseMode;
   progress: number;
   /** De lo obligatorio. */
   activities?: { done: number; of: number };

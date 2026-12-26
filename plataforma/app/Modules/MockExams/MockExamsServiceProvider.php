@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\MockExams;
 
+use App\Modules\Courses\Domain\Events\CourseCopied;
+use App\Modules\MockExams\Application\Contracts\CourseMocks;
 use App\Modules\MockExams\Application\Contracts\MockDates;
+use App\Modules\MockExams\Application\CopyMocks;
 use App\Modules\MockExams\Application\MockShelf;
 use App\Modules\MockExams\Http\ManageController;
 use App\Modules\MockExams\Http\MockController;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,10 +21,13 @@ final class MockExamsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(MockDates::class, MockShelf::class);
+        $this->app->bind(CourseMocks::class, MockShelf::class);
     }
 
     public function boot(): void
     {
+        Event::listen(CourseCopied::class, [CopyMocks::class, 'handle']);
+
         Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT'])->group(function (): void {
             Route::get('mocks', [MockController::class, 'index']);
             Route::post('mocks/{mock}/attempts', [MockController::class, 'start'])->whereUuid('mock');

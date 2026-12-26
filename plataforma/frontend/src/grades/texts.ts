@@ -16,6 +16,10 @@ export const texts = {
     newQuiz: 'Crear cuestionario',
     newTask: 'Crear tarea',
     mocks: 'Simulacros de este curso',
+    mocksOff:
+      'La pestaña «Simulacros» está apagada en los ajustes de este curso: tus alumnos no los ven.',
+    rewards: 'Retos',
+    back: 'Volver a Evaluaciones',
     empty: 'Este curso todavía no evalúa',
     emptyDetail:
       'Crea un cuestionario o una tarea: aparecerá aquí con su cierre, sus entregas y su peso.',

@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { when } from '../dates';
 import { asApiError } from '../http';
 import { card, Quiet, Tag } from '../participation/common';
-import { useOpening } from '../router';
 import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
@@ -21,12 +20,19 @@ import { texts } from './texts';
 
 const t = texts.manage;
 
-/** Los simulacros, para el docente y el administrador. */
-export function Manage() {
-  const [data, error, setData] = useLoad((signal) => mocks.manage(signal), 'manage');
+/** Los simulacros de un curso, para quien los arma. */
+export function Manage({
+  course,
+  begin = false,
+}: {
+  course: string;
+  /** Llega desde «Crear»: empieza por elegir la plantilla. */
+  begin?: boolean;
+}) {
+  const [data, error, setData] = useLoad((signal) => mocks.manage(course, signal), course);
   const [editing, setEditing] = useState<{ mock: Mock | null; draft: MockDraft } | null>(null);
-  const [choosing, setChoosing] = useState(false);
-  useOpening(useMay('exams.manage') && (data?.topics.length ?? 0) > 0, () => setChoosing(true));
+  const may = useMay('exams.manage');
+  const [choosing, setChoosing] = useState(begin);
   const open = (next: typeof editing) => {
     setChoosing(false);
     setEditing(next);
@@ -57,14 +63,14 @@ export function Manage() {
           )
         }
       </Loaded>
-      {choosing && data && (
+      {choosing && may && data && data.topics.length > 0 && (
         <Dialog wide title={texts.start_with} onClose={() => setChoosing(false)}>
           <ul className="grid gap-3 sm:grid-cols-2">
             {(Object.keys(texts.templates) as Template[]).map((key) => (
               <li key={key} className="grid">
                 <button
                   type="button"
-                  onClick={() => open({ mock: null, draft: draftFrom(key, data) })}
+                  onClick={() => open({ mock: null, draft: draftFrom(key, data, course) })}
                   className="border-line hover:bg-soft grid content-start gap-1 rounded-2xl border-2 p-4 text-left"
                 >
                   <b className="text-lg">{texts.templates[key][0]}</b>
@@ -108,8 +114,8 @@ function List({
     <>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid flex-1 basis-72 gap-1">
-          <h1 className="text-4xl font-bold">{texts.title}</h1>
-          <p className="text-muted max-w-[60ch] text-lg">{canCreate ? t.about : t.noTopics}</p>
+          <h2 className="text-2xl font-bold">{t.title}</h2>
+          <p className="text-muted max-w-[60ch]">{canCreate ? t.about : t.noTopics}</p>
         </div>
         {canCreate && edits && (
           <Button onClick={onCreate}>
@@ -131,7 +137,7 @@ function List({
                   <div className="-mx-3 flex flex-wrap">
                     {m.taken > 0 && (
                       <Link
-                        to={`/simulacros/resultados/${m.id}`}
+                        to={`/cursos/${m.course_id}/evaluaciones/simulacros/${m.id}`}
                         className="text-brand-ink hover:bg-soft inline-flex min-h-11 items-center rounded-full px-3 font-semibold no-underline"
                       >
                         {t.results}
@@ -195,9 +201,8 @@ function Facts({ mock: m }: { mock: Mock }) {
   const max = m.areas.reduce((sum, a) => sum + Number(a.count) * Number(a.points), 0);
   return (
     <div className="grid gap-2">
-      <h2 className="text-xl font-bold break-words">{m.title}</h2>
-      <p className="flex flex-wrap gap-2">
-        <Tag>{m.course ?? t.everyone}</Tag>
+      <h3 className="text-xl font-bold break-words">{m.title}</h3>
+      <p className="flex flex-wrap gap-2 empty:hidden">
         {m.status === 'DRAFT' ? (
           <Tag warn>{t.draft}</Tag>
         ) : m.closes_at && new Date(m.closes_at) <= now ? (

@@ -59,7 +59,7 @@ final readonly class Calendar
         foreach ($this->mocks->dated() as $mock) {
             foreach (['OPENS' => $mock['opens_at'], 'CLOSES' => $mock['closes_at']] as $kind => $at) {
                 if ($at !== null) {
-                    $add($kind, $at, $mock['id'], $mock['title'], isset($courses[$mock['course_id']]) ? $mock['course_id'] : null, ['path' => '/simulacros', 'done' => $mock['done']]);
+                    $add($kind, $at, $mock['id'], $mock['title'], isset($courses[$mock['course_id']]) ? $mock['course_id'] : null, ['path' => "/cursos/{$mock['course_id']}/".($this->person->role() === 'STUDENT' ? 'simulacros' : 'evaluaciones'), 'done' => $mock['done']]);
                 }
             }
         }

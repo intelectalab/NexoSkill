@@ -61,7 +61,7 @@ final readonly class Levels implements ChildClassrooms
         return $this->context->elevate(function () use ($studentId): bool {
             $kinder = $this->isKinder(null);
             $levels = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
-                ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->selectRaw("v.snapshot->'course'->>'level' as level")->pluck('level');
+                ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->where('c.mode', '<>', 'MOCKS')->selectRaw("v.snapshot->'course'->>'level' as level")->pluck('level');
 
             return $levels->isEmpty() ? $kinder : $levels->every(fn (?string $level): bool => $level === null ? $kinder : $level === Level::Kinder->value);
         });

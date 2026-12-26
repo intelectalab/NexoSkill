@@ -14,9 +14,11 @@ final readonly class RewardController
 {
     public function __construct(private MyRewards $rewards, private CurrentPerson $person) {}
 
-    public function show(): JsonResponse
+    public function show(Request $request): JsonResponse
     {
-        return new JsonResponse(['data' => $this->rewards->show($this->person->id())]);
+        $request->validate(['course' => ['nullable', 'uuid']]);
+
+        return new JsonResponse(['data' => $this->rewards->show($this->person->id(), $request->string('course')->value() ?: null)]);
     }
 
     public function start(string $challenge): JsonResponse

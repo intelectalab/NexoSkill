@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 
 import { Player } from '../questions/Player';
 import { StageContext } from '../questions/stage';
@@ -8,6 +8,7 @@ import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { practice } from './api';
+import { Back, Parts, Title, usePlace } from './place';
 import { texts } from './texts';
 import { useStart } from './topics';
 
@@ -15,25 +16,15 @@ const t = texts.errors;
 /** Cuántas entran en un repaso. Es el tamaño de una práctica en el servidor. */
 const SIZE = 5;
 
-function Back({ to, children }: { to: string; children: string }) {
-  return (
-    <Link
-      to={to}
-      className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
-    >
-      <ArrowLeft aria-hidden="true" className="size-5" /> {children}
-    </Link>
-  );
-}
-
 export function Errors() {
-  const [list, error] = useLoad((signal) => practice.errors(signal), 'errors');
+  const { base, course } = usePlace();
+  const [list, error] = useLoad((signal) => practice.errors(course, signal), base);
   const { drill, busy, message } = useStart();
   return (
     <section className="grid gap-6">
-      <Back to="/practicar">{texts.session.back}</Back>
+      <Parts part="errors" pending={list?.length ?? 0} />
       <header className="grid gap-1">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <Title>{t.title}</Title>
         {list !== null && list.length > 0 && <p className="text-muted text-lg">{t.about}</p>}
       </header>
       {(error ?? message) && <Notice>{error ?? message}</Notice>}
@@ -48,7 +39,7 @@ export function Errors() {
             {list.map((e) => (
               <li key={e.id}>
                 <Link
-                  to={`/practicar/errores/${e.id}`}
+                  to={`${base}/errores/${e.id}`}
                   className="hover:bg-soft flex min-h-16 items-center gap-4 px-2 py-4 no-underline"
                 >
                   <span className="min-w-0 flex-1">
@@ -75,10 +66,11 @@ export function Errors() {
 
 /** La pregunta como la respondió, con la correcta y su explicación. */
 export function ErrorReview({ id }: { id: string }) {
+  const { base } = usePlace();
   const [question, error] = useLoad((signal) => practice.error(id, signal), id);
   return (
     <section className="grid gap-6">
-      <Back to="/practicar/errores">{t.back}</Back>
+      <Back to={`${base}/errores`}>{t.back}</Back>
       <h1 className="text-3xl font-bold">{t.last}</h1>
       {error && <Notice>{error}</Notice>}
       {question === null ? (

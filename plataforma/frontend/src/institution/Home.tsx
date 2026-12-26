@@ -20,11 +20,8 @@ import { Messages } from '../messages/Messages';
 import { Announcements } from '../notices/Announcements';
 import { Mails } from '../notices/Mails';
 import { StaffItem } from '../participation/SharedView';
-import { ErrorReview, Errors } from '../practice/Errors';
-import { History } from '../practice/History';
-import { MyPath } from '../practice/MyPath';
-import { Practice } from '../practice/Practice';
-import { Session } from '../practice/Session';
+import { inCourse, MY_PATH } from '../practice/place';
+import { isWhole, PracticePages } from '../practice/PracticePages';
 import { BankView } from '../questions/BankView';
 import { TypesPage } from '../questions/TypesPage';
 import { CoursesReport } from '../reports/CourseReport';
@@ -32,15 +29,10 @@ import { FollowUp, OnePerson } from '../reports/FollowUp';
 import { OfficePanel } from '../panel/OfficePanel';
 import { TeacherPanel } from '../panel/TeacherPanel';
 import { texts as reportTexts } from '../reports/texts';
-import { ChallengeRun } from '../rewards/ChallengeRun';
 import { Manage } from '../rewards/Manage';
 import { MyPaths } from '../courses/MyPaths';
 import { Paths } from '../courses/Paths';
-import { Manage as ManageMocks } from '../mocks/Manage';
 import { MockRun } from '../mocks/MockRun';
-import { MyMocks } from '../mocks/MyMocks';
-import { Results as MockResults } from '../mocks/Results';
-import { MyRewards } from '../rewards/MyRewards';
 import { Catalog } from '../sales/Catalog';
 import { Pay, TestPay } from '../sales/Pay';
 import { Purchases } from '../sales/Purchases';
@@ -62,6 +54,7 @@ import { Appearance } from './Appearance';
 import { DetailsPage } from './DetailsPage';
 import { ChangePassword } from './ChangePassword';
 import { itemFor } from './menus';
+import { movedTo, OldMocks } from './Moved';
 import { Audit } from './people/Audit';
 import { People } from './people/People';
 import { Roles } from './people/Roles';
@@ -107,21 +100,26 @@ export function Home({
         '/notas',
         '/avances',
         '/por-calificar',
-        '/practicar',
+        '/mi-ruta',
         '/retos',
-        '/simulacros',
         '/mensajes',
         '/catalogo',
         '/soporte',
         '/ventas',
         me.role === 'TEACHER' ? '/alumnos' : '/avance',
       ].includes(at));
+  const moved = movedTo(path, me.role);
+  const oldMocks = me.role === 'STUDENT' && /^\/simulacros(\/|$)/.test(path);
   useEffect(() => {
-    if (item.path !== path && !inside) navigate(item.path, { replace: true });
-  }, [item.path, path, inside]);
-  const [, , courseId, itemId] = path.split('/');
+    if (moved !== null) navigate(moved, { replace: true });
+    else if (oldMocks) return;
+    else if (item.path !== path && !inside) navigate(item.path, { replace: true });
+  }, [item.path, path, inside, moved, oldMocks]);
+  const [, , courseId, itemId, ...rest] = path.split('/');
 
   const page = (() => {
+    if (moved !== null) return null;
+    if (oldMocks) return <OldMocks attempt={itemId} />;
     if (path.startsWith('/ayuda')) return <Help role={me.role} ticketId={courseId} />;
     if (at === '/anuncios') return <Announcements role={me.role} />;
     if (at === '/mensajes') return <Messages role={me.role} threadId={courseId} />;
@@ -170,6 +168,10 @@ export function Home({
     if (at === '/cursos') {
       if (me.role === 'STUDENT') {
         if (courseId === 'rutas') return <MyPaths />;
+        if (courseId && itemId === 'practicar' && isWhole(rest))
+          return <PracticePages place={inCourse(courseId)} />;
+        if (courseId && itemId === 'simulacros' && rest[0])
+          return <MockRun key={rest[0]} course={courseId} id={rest[0]} />;
         if (courseId && itemId && !isTab(itemId))
           return <ItemView key={itemId} courseId={courseId} itemId={itemId} />;
         if (courseId) return <CourseView key={courseId} id={courseId} />;
@@ -193,32 +195,8 @@ export function Home({
     }
     if (at === '/notas')
       return courseId ? <CourseGrades key={courseId} id={courseId} /> : <MyGradesList />;
-    if (at === '/mi-ruta') return <MyPath title={item.label} />;
-    if (at === '/practicar') {
-      if (courseId === 'errores')
-        return itemId ? <ErrorReview key={itemId} id={itemId} /> : <Errors />;
-      if (courseId === 'historial') return <History />;
-      return courseId ? <Session key={courseId} id={courseId} /> : <Practice />;
-    }
-    if (at === '/retos') {
-      if (me.role === 'STUDENT' && courseId === 'intento' && itemId)
-        return <ChallengeRun key={itemId} id={itemId} />;
-      const tab = courseId === 'insignias' ? 'badges' : 'challenges';
-      return me.role === 'STUDENT' ? <MyRewards tab={tab} /> : <Manage tab={tab} />;
-    }
-    if (at === '/simulacros') {
-      if (me.role === 'STUDENT')
-        return courseId === 'intento' && itemId ? (
-          <MockRun key={itemId} id={itemId} />
-        ) : (
-          <MyMocks />
-        );
-      return courseId === 'resultados' && itemId ? (
-        <MockResults key={itemId} id={itemId} />
-      ) : (
-        <ManageMocks />
-      );
-    }
+    if (at === '/mi-ruta') return <PracticePages place={MY_PATH} title={item.label} />;
+    if (at === '/retos') return <Manage tab={courseId === 'insignias' ? 'badges' : 'challenges'} />;
     if (at === '/aulas') return <RoomsPage />;
     if (at === '/por-calificar') {
       if (courseId === 'tarea' && itemId) return <TaskWork key={itemId} id={itemId} />;

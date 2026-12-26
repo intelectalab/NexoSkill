@@ -17,23 +17,27 @@ final readonly class ManageController
 
     public function __construct(private ManageMocks $mocks) {}
 
-    public function show(int $status = 200): JsonResponse
+    public function show(Request $request): JsonResponse
     {
-        return new JsonResponse(['data' => $this->mocks->show()], $status);
+        $request->validate(['course' => ['required', 'uuid']]);
+
+        return $this->list($request->string('course')->value());
     }
 
     public function store(Request $request): JsonResponse
     {
-        $this->mocks->save(null, self::exam($request), $request->boolean('publish'));
+        $exam = self::exam($request);
+        $this->mocks->save(null, $exam, $request->boolean('publish'));
 
-        return $this->show(201);
+        return $this->list($exam['course_id'], 201);
     }
 
     public function update(Request $request, string $mock): JsonResponse
     {
-        $this->mocks->save($mock, self::exam($request), $request->boolean('publish'));
+        $exam = self::exam($request);
+        $this->mocks->save($mock, $exam, $request->boolean('publish'));
 
-        return $this->show();
+        return $this->list($exam['course_id']);
     }
 
     public function publish(Request $request, string $mock): JsonResponse
@@ -41,21 +45,21 @@ final readonly class ManageController
         $request->validate(['on' => ['required', 'boolean']]);
         $this->mocks->publish($mock, $request->boolean('on'));
 
-        return $this->show();
+        return $this->list($this->mocks->courseOf($mock));
     }
 
     public function duplicate(string $mock): JsonResponse
     {
         $this->mocks->duplicate($mock);
 
-        return $this->show(201);
+        return $this->list($this->mocks->courseOf($mock), 201);
     }
 
     public function destroy(string $mock): JsonResponse
     {
         $this->mocks->remove($mock);
 
-        return $this->show();
+        return $this->list($this->mocks->courseOf($mock));
     }
 
     public function sample(string $mock): JsonResponse
@@ -68,12 +72,17 @@ final readonly class ManageController
         return new JsonResponse(['data' => $this->mocks->results($mock)]);
     }
 
+    private function list(string $courseId, int $status = 200): JsonResponse
+    {
+        return new JsonResponse(['data' => $this->mocks->show($courseId)], $status);
+    }
+
     /** @return Exam */
     private static function exam(Request $request): array
     {
-        /** @var array{title: string, instructions?: string|null, course_id?: string|null, penalty: int|float|string, pass?: int|float|string|null, minutes: int|string, attempts?: int|string|null, opens_at?: string|null, closes_at?: string|null, answers: string, show_rank: bool, areas: list<array{name: string, level: string, count: int|string, points: int|float|string, topics?: list<string>, questions?: list<string>}>} $in */
+        /** @var array{title: string, instructions?: string|null, course_id: string, penalty: int|float|string, pass?: int|float|string|null, minutes: int|string, attempts?: int|string|null, opens_at?: string|null, closes_at?: string|null, answers: string, show_rank: bool, areas: list<array{name: string, level: string, count: int|string, points: int|float|string, topics?: list<string>, questions?: list<string>}>} $in */
         $in = $request->validate([
-            'title' => ['required', 'string', 'max:80'], 'instructions' => ['nullable', 'string', 'max:300'], 'course_id' => ['nullable', 'uuid'],
+            'title' => ['required', 'string', 'max:80'], 'instructions' => ['nullable', 'string', 'max:300'], 'course_id' => ['required', 'uuid'],
             'penalty' => ['required', 'numeric', 'between:0,20', 'decimal:0,2'], 'pass' => ['nullable', 'numeric', 'gt:0', 'max:100000', 'decimal:0,2'],
             'minutes' => ['required', 'integer', 'between:1,600'], 'attempts' => ['nullable', 'integer', 'between:1,10'],
             'opens_at' => ['nullable', 'date'], 'closes_at' => ['nullable', 'date', 'required_if:answers,CLOSE'], 'answers' => ['required', 'in:END,CLOSE,NEVER'], 'show_rank' => ['required', 'boolean'],
@@ -96,7 +105,7 @@ final readonly class ManageController
                 'topics' => $questions === [] ? array_values(array_unique($a['topics'] ?? [])) : [], 'count' => $questions === [] ? (int) $a['count'] : count($questions)];
         }, $in['areas']);
         $exam = [
-            'title' => trim($in['title']), 'instructions' => trim($in['instructions'] ?? ''), 'course_id' => $in['course_id'] ?? null, 'penalty' => (float) $in['penalty'], 'pass' => isset($in['pass']) ? (float) $in['pass'] : null,
+            'title' => trim($in['title']), 'instructions' => trim($in['instructions'] ?? ''), 'course_id' => $in['course_id'], 'penalty' => (float) $in['penalty'], 'pass' => isset($in['pass']) ? (float) $in['pass'] : null,
             'minutes' => (int) $in['minutes'], 'attempts' => isset($in['attempts']) ? (int) $in['attempts'] : null, 'opens_at' => $date($in['opens_at'] ?? null), 'closes_at' => $date($in['closes_at'] ?? null),
             'answers' => $in['answers'], 'show_rank' => $request->boolean('show_rank'), 'areas' => $areas,
         ];

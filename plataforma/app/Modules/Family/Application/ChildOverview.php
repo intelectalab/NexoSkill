@@ -30,7 +30,7 @@ final readonly class ChildOverview
     public function of(array $child): array
     {
         return $this->context->elevate(function () use ($child): array {
-            $titles = $this->courses->attended($child['id']);
+            $titles = $this->courses->attended($child['id'], 'lessons');
             $ids = array_keys($titles);
             $attendance = $this->attendance->of($child['id'], $ids);
             $standing = [];
@@ -50,7 +50,7 @@ final readonly class ChildOverview
     public function attendance(string $studentId): array
     {
         return $this->context->elevate(function () use ($studentId): array {
-            $titles = $this->courses->attended($studentId);
+            $titles = $this->courses->attended($studentId, 'lessons');
             $found = $this->attendance->of($studentId, array_keys($titles));
 
             return ['total' => $found['total'],

@@ -8,7 +8,7 @@ import { navigate } from '../router';
 import type { Template } from '../template';
 import type { Me } from './api';
 import { Create } from './Create';
-import { createsOf } from './creates';
+import { type Creation, createsOf } from './creates';
 import { screensOf } from './menus';
 import { texts } from './texts';
 
@@ -42,7 +42,7 @@ export function Finder({
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<Hit[]>([]);
   const [at, setAt] = useState(0);
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosing] = useState<Creation | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useId();
   const words = query.trim();
@@ -110,13 +110,13 @@ export function Finder({
           title: `${t.create}: ${c.label.toLowerCase()}`,
           detail: '',
           icon: Plus,
-          go: () => (c.path === null ? setChoosing(true) : go(c.path, c.open)),
+          go: () => (c.path === null ? setChoosing(c) : go(c.path, c.open)),
         }))),
   ].filter((h) => plain(`${h.title} ${h.detail}`).includes(plain(words)));
   const hits = words.length < 2 ? own : [...own, ...found];
   const chosen = Math.min(at, hits.length - 1);
 
-  if (choosing) return <Create choosing me={me} template={template} onClose={onClose} />;
+  if (choosing) return <Create choosing={choosing} me={me} template={template} onClose={onClose} />;
   return (
     <dialog
       ref={dialog}

@@ -125,7 +125,7 @@ final class World
         $this->add('challenges', 'reto', ['title' => 'Reto', 'level' => 1, 'question_count' => 3, 'goal_percent' => 80, 'points' => 50, 'badge_id' => $this->id['insignia'], 'created_by' => $this->id['docente']]);
         $this->add('challenge_skills', null, ['challenge_id' => $this->id['reto'], 'skill_id' => $this->id['tema']]);
 
-        $this->add('mock_exams', 'simulacro', ['title' => 'Simulacro', 'minutes' => 30, 'created_by' => $this->id['docente']]);
+        $this->add('mock_exams', 'simulacro', ['course_id' => $this->id['curso'], 'title' => 'Simulacro', 'minutes' => 30, 'created_by' => $this->id['docente']]);
         $this->add('mock_exam_areas', 'area', ['mock_exam_id' => $this->id['simulacro'], 'position' => 1, 'name' => 'Aritmética', 'question_count' => 3, 'points' => 1]);
         $this->add('mock_area_topics', null, ['area_id' => $this->id['area'], 'skill_id' => $this->id['tema']]);
         $this->add('mock_area_questions', null, ['area_id' => $this->id['area'], 'question_id' => $this->id['pregunta'], 'position' => 1]);

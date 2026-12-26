@@ -2,7 +2,8 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 
 import { fromLocal, toLocal } from '../../dates';
-import { useSay } from '../../template';
+import { useFeature, useSay } from '../../template';
+import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Notice } from '../../ui/Notice';
 import { Select } from '../../ui/Select';
@@ -21,55 +22,83 @@ export function Study({ course, v, set, fields, onSaved }: StepProps) {
   const [how, setHow] = useState<How>(
     Object.keys(v.openings).length > 0 ? 'date' : v.sequential ? 'order' : 'start',
   );
+  const tabs = { practice: useFeature('practice'), mocks: useFeature('mocks') };
+  const { MOCKS, ...lessons } = t.modes;
+  const only = v.mode === 'MOCKS';
   return (
     <>
       <Options
         label={texts.names.study}
-        options={t.modes}
+        options={tabs.mocks || only ? { ...lessons, MOCKS } : lessons}
         value={v.mode}
         onPick={(mode: Values['mode']) => set({ mode })}
       />
-      <Pair>
-        <Modules course={course} set={set} error={fields.modules} />
-        <NumberField
-          label={t.hours}
-          min={1}
-          max={2000}
-          value={v.hours}
-          onChange={(hours) => set({ hours })}
-          error={fields.hours}
-        />
-      </Pair>
+      {!only && (
+        <Pair>
+          <Modules course={course} set={set} error={fields.modules} />
+          <NumberField
+            label={t.hours}
+            min={1}
+            max={2000}
+            value={v.hours}
+            onChange={(hours) => set({ hours })}
+            error={fields.hours}
+          />
+        </Pair>
+      )}
       <Teachers course={course} onSaved={onSaved} />
-      <Select
-        label={t.opens}
-        options={t.how}
-        value={how}
-        onChange={(e) => {
-          const next = e.target.value as How;
-          setHow(next);
-          set({ sequential: next === 'order', openings: {} });
-        }}
-        error={fields.sequential}
-      />
-      {how === 'date' && (
-        <div className="grid gap-4">
-          <p className="text-muted -mt-2">{t.opensHint}</p>
-          <Pair>
-            {course.sections.map((s) => (
-              <Field
-                key={s.id}
-                label={say(t.opensAt(s.title))}
-                type="datetime-local"
-                value={toLocal(v.openings[s.id] ?? null)}
-                onChange={(e) =>
-                  set({ openings: { ...v.openings, [s.id]: fromLocal(e.target.value) } })
-                }
-                error={fields[`openings.${s.id}`]}
-              />
-            ))}
-          </Pair>
-        </div>
+      {(tabs.practice || (tabs.mocks && !only)) && (
+        <fieldset className="grid gap-1">
+          <legend className="mb-1 font-semibold">{t.extras}</legend>
+          {tabs.practice && (
+            <Check
+              checked={v.has_practice}
+              onChange={(e) => set({ has_practice: e.target.checked })}
+            >
+              {say(t.practice)}
+            </Check>
+          )}
+          {tabs.mocks && !only && (
+            <Check checked={v.has_mocks} onChange={(e) => set({ has_mocks: e.target.checked })}>
+              {say(t.mocks)}
+            </Check>
+          )}
+          <p className="text-muted">{say(t.extrasHint)}</p>
+        </fieldset>
+      )}
+      {!only && (
+        <>
+          <Select
+            label={t.opens}
+            options={t.how}
+            value={how}
+            onChange={(e) => {
+              const next = e.target.value as How;
+              setHow(next);
+              set({ sequential: next === 'order', openings: {} });
+            }}
+            error={fields.sequential}
+          />
+          {how === 'date' && (
+            <div className="grid gap-4">
+              <p className="text-muted -mt-2">{t.opensHint}</p>
+              <Pair>
+                {course.sections.map((s) => (
+                  <Field
+                    key={s.id}
+                    label={say(t.opensAt(s.title))}
+                    type="datetime-local"
+                    value={toLocal(v.openings[s.id] ?? null)}
+                    onChange={(e) =>
+                      set({ openings: { ...v.openings, [s.id]: fromLocal(e.target.value) } })
+                    }
+                    error={fields[`openings.${s.id}`]}
+                  />
+                ))}
+              </Pair>
+            </div>
+          )}
+        </>
       )}
     </>
   );

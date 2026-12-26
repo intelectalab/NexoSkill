@@ -13,15 +13,18 @@ import { score, texts } from './texts';
 const t = texts.result;
 
 /** Un intento: en marcha, se responde como un cuestionario; entregado, su resultado. */
-export function MockRun({ id }: { id: string }) {
+export function MockRun({ course, id }: { course: string; id: string }) {
   const [data, error, setData] = useLoad((signal) => mocks.attempt(id, signal), id);
   return (
     <section className="grid gap-6">
-      {data?.attempt.running !== true && <Back />}
+      {data?.attempt.running !== true && <Back to={`/cursos/${course}/simulacros`} />}
       <Loaded value={data} error={error}>
         {(now) => (
           <>
-            <h1 className="text-3xl font-bold break-words sm:text-4xl">{now.mock.title}</h1>
+            <header className="grid gap-1">
+              <h1 className="text-3xl font-bold break-words sm:text-4xl">{now.mock.title}</h1>
+              <p className="text-muted">{texts.unmarked}</p>
+            </header>
             {now.attempt.running ? (
               <>
                 {now.mock.instructions && (
@@ -53,7 +56,8 @@ export function MockRun({ id }: { id: string }) {
   );
 }
 
-function Done({ data: { attempt, mock, result } }: { data: MockAttempt }) {
+function Done({ data }: { data: MockAttempt }) {
+  const { attempt, mock, result } = data;
   const weakest = result?.areas.reduce((a, b) => (b.max - b.points > a.max - a.points ? b : a));
   return (
     <>
@@ -108,7 +112,7 @@ function Done({ data: { attempt, mock, result } }: { data: MockAttempt }) {
               <p className="text-lg font-bold break-words">{weakest.name}</p>
               <p>{t.firstDetail(weakest.max - weakest.points)}</p>
               <Link
-                to="/practicar"
+                to={data.practice ? `/cursos/${data.mock.course_id}/practicar` : '/mi-ruta/temas'}
                 className="text-brand-ink flex min-h-11 items-center justify-self-start font-semibold"
               >
                 {t.practice}

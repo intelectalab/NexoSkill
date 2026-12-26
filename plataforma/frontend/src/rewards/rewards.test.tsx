@@ -16,7 +16,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
 beforeEach(() => {
   calls.length = 0;
-  history.replaceState(null, '', '/retos');
+  history.replaceState(null, '', '/mi-ruta/retos');
   window.scrollTo = () => undefined;
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -129,7 +129,7 @@ it('muestra los puntos y qué se gana, y empieza el reto', async () => {
   expect(screen.getByText('3 preguntas · ganas con 60 % · 5 minutos')).toBeVisible();
   expect(screen.getByText('Premio: «Viajera» y 50 puntos')).toBeVisible();
   await userEvent.click(button('Empezar: Capitales'));
-  await vi.waitFor(() => expect(location.pathname).toBe('/retos/intento/a'));
+  await vi.waitFor(() => expect(location.pathname).toBe('/mi-ruta/retos/intento/a'));
 });
 
 it('una insignia ganada dice cuándo; la que falta, cuánto lleva', async () => {

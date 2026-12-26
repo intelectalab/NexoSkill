@@ -12,6 +12,9 @@ import { onSent } from '../http';
 import { isShared, roomOf } from '../participation/api';
 import { ItemComments } from '../participation/Comments';
 import { SharedView } from '../participation/SharedView';
+import { MyMocks } from '../mocks/MyMocks';
+import { inCourse, PlaceContext } from '../practice/place';
+import { PracticePages } from '../practice/PracticePages';
 import { Activity } from '../questions/Activity';
 import { hrefOf, navigate } from '../router';
 import { useFeature, useSay } from '../template';
@@ -52,7 +55,8 @@ export function MyCourses() {
   const say = useSay();
   const [shown, error] = useLoad((signal) => learn.mine(signal), 'list');
   const [joining, setJoining] = useState(false);
-  const list = shown?.data ?? null;
+  const mocks = useFeature('mocks');
+  const list = shown?.data.filter((c) => mocks || c.mode !== 'MOCKS') ?? null;
   return (
     <section className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -89,13 +93,15 @@ function Mine({ course: c }: { course: MyCourse }) {
   const say = useSay();
   const { done = 0, of = 0 } = c.activities ?? {};
   const locked = c.shut ? t.locked(c.shut) : null;
+  const only = c.mode === 'MOCKS';
   const over = !c.shut && c.ends_on != null && c.ends_on < dayOf();
   return (
     <CourseCard course={c} to={`/cursos/${c.id}`}>
       <span className="flex items-center gap-3">
-        <Ring label={t.progress(c.progress)} percent={c.progress} />
+        {!only && <Ring label={t.progress(c.progress)} percent={c.progress} />}
         <span className="text-muted grid min-w-0 text-[15px]">
-          {of > 0 && <span className="tabular-nums">{t.doneOf(done, of)}</span>}
+          {only && <span>{texts.card.mocks}</span>}
+          {of > 0 && !only && <span className="tabular-nums">{t.doneOf(done, of)}</span>}
           {(c.teachers ?? []).length > 0 && (
             <span className="break-words">{c.teachers?.join(', ')}</span>
           )}
@@ -112,7 +118,13 @@ function Mine({ course: c }: { course: MyCourse }) {
           aria-hidden="true"
           className="bg-brand text-on-brand rounded-button mt-1 justify-self-start px-4 py-2 font-semibold"
         >
-          {c.next === null || over ? say(t.lookAgain) : done > 0 ? t.keepOn : t.begin}
+          {only
+            ? t.seeMocks
+            : c.next === null || over
+              ? say(t.lookAgain)
+              : done > 0
+                ? t.keepOn
+                : t.begin}
         </span>
       )}
     </CourseCard>
@@ -169,11 +181,15 @@ function Dates({ course }: { course: LearnCourse }) {
   return note && <p className="bg-soft rounded-2xl p-5">{say(note)}</p>;
 }
 
-type Tab = 'content' | 'marks' | 'certificate';
+type Tab = keyof typeof t.tabs;
 
 export function CourseView({ id }: { id: string }) {
   const say = useSay();
-  const certificates = useFeature('certificates');
+  const on = {
+    practice: useFeature('practice'),
+    mocks: useFeature('mocks'),
+    certificate: useFeature('certificates'),
+  };
   const [pick, setTab] = useCourseTab<Tab>(id);
   const [shown, error] = useLoad((signal) => learn.course(id, signal), id);
   useCourseLevel(id, shown?.level);
@@ -181,8 +197,17 @@ export function CourseView({ id }: { id: string }) {
   if (shown === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
 
+  // Una pestaña sin nada no se muestra. El que es solo de simulacros no tiene clases, notas ni certificado
+  const only = shown.mode === 'MOCKS';
+  const has: Record<Tab, boolean> = {
+    content: !only,
+    practice: on.practice && shown.practice === true,
+    mocks: only || (on.mocks && shown.mocks === true),
+    marks: !only,
+    certificate: on.certificate && !only,
+  };
   const tabs = (Object.keys(t.tabs) as Tab[])
-    .filter((key) => key !== 'certificate' || certificates)
+    .filter((key) => has[key])
     .map((key) => ({ key, label: t.tabs[key] }));
   const tab = pick(tabs);
   return (
@@ -192,12 +217,19 @@ export function CourseView({ id }: { id: string }) {
         back={say(t.backAll)}
         art={shown}
         lines={shown.teachers?.length ? [shown.teachers.join(', ')] : []}
-        aside={<Ring band label={t.progress(shown.progress)} percent={shown.progress} />}
+        aside={!only && <Ring band label={t.progress(shown.progress)} percent={shown.progress} />}
         tabs={tabs}
         tab={tab}
         onTab={setTab}
       />
       {tab === 'content' && <LearnerContent course={shown} />}
+      {tab === 'practice' && <PracticePages place={inCourse(id)} />}
+      {tab === 'mocks' && (
+        <div className="grid gap-4">
+          {only && <Dates course={shown} />}
+          {!shown.shut && <MyMocks course={id} />}
+        </div>
+      )}
       {tab === 'marks' && <MyMarks courseId={id} />}
       {tab === 'certificate' && <MyCertificate courseId={id} />}
     </section>
@@ -428,7 +460,9 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
       ) : item.content.practice ? (
         <>
           {item.content.text && <RichText text={item.content.text} />}
-          <PracticeItem practice={item.content.practice} done={finished} />
+          <PlaceContext value={inCourse(courseId)}>
+            <PracticeItem practice={item.content.practice} done={finished} />
+          </PlaceContext>
         </>
       ) : item.type === 'CERTIFICATE' ? (
         <MyCertificate courseId={courseId} />

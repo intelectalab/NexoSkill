@@ -62,7 +62,7 @@ it('en el colegio sigue su curso, tiene un reto y llega a lo que no está en el 
   expect(screen.getByText(/Llevas 3 días seguidos/)).toBeInTheDocument();
   expect(screen.getByRole('progressbar', { name: /Matemática/ })).toHaveTextContent('40%');
   const more = within(screen.getByRole('navigation', { name: 'También puedes' }));
-  for (const to of ['/mi-ruta', '/practicar', '/simulacros', '/retos', '/horario'])
+  for (const to of ['/mi-ruta', '/horario'])
     expect(more.getAllByRole('link').map((a) => a.getAttribute('href'))).toContain(to);
 });
 

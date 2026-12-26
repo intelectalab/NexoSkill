@@ -9,7 +9,14 @@ const students = (n: number) => plural(n, 'alumno', 'alumnos');
 export const texts = {
   title: 'Simulacros',
   back: 'Volver a los simulacros',
-  about: 'Practica con el tiempo y el puntaje de un examen real. No cambia tus notas.',
+  practice: 'Práctica',
+  unmarked: 'Es práctica: no cuenta para tu nota.',
+  unmarkedLong: 'Un simulacro no cuenta para tu nota.',
+  columns: ['Simulacro', 'Preguntas', 'Tiempo', 'Tu mejor puntaje', 'Acción'],
+  minutes: (n: number) => `${String(n)} min`,
+  more: 'Cómo es',
+  moreYours: 'Cómo es y tus resultados',
+  most: (max: number) => `Máximo ${score(max)} puntos.`,
   empty: 'Todavía no hay simulacros. Aparecen aquí cuando tus docentes los publican.',
   facts: (n: number, minutes: number, max: number) =>
     `${questions(n)} · ${plural(minutes, 'minuto', 'minutos')} · máximo ${score(max)} puntos`,
@@ -36,11 +43,11 @@ export const texts = {
     GONE: 'Ya no está disponible',
   } satisfies Record<MockState, string | null>,
   start: 'Empezar',
-  again: 'Intentar otra vez',
+  again: 'Volver a dar',
   keepGoing: 'Seguir',
   ask: '¿Empezar ahora?',
   askDetail: (minutes: number) =>
-    `Tienes ${plural(minutes, 'minuto', 'minutos')}. El tiempo corre aunque cierres la página.`,
+    `Tienes ${plural(minutes, 'minuto', 'minutos')}. El tiempo corre aunque cierres la página. No cuenta para tu nota.`,
   notNow: 'Todavía no',
   yours: 'Tus resultados',
   attempt: (n: number) => `Intento ${String(n)}`,
@@ -87,11 +94,11 @@ export const texts = {
   },
 
   manage: {
+    title: 'Simulacros de este curso',
     about: 'Exámenes de práctica con el tiempo y el puntaje de uno real. No cambian ninguna nota.',
     create: 'Crear simulacro',
     empty: 'Todavía no hay simulacros. Empieza con una plantilla: toma un minuto.',
     noTopics: 'Primero crea y publica preguntas en el banco: un simulacro las elige de ahí.',
-    everyone: 'Para todos',
     draft: 'Borrador',
     soon: 'Programado',
     closed: 'Cerrado',
@@ -133,13 +140,10 @@ export const texts = {
     BLANK: '',
   },
   form: {
-    locked:
-      'Ya lo rindió alguien: sus áreas, su puntaje y para quién es no cambian. Duplícalo para hacer otro.',
+    locked: 'Ya lo rindió alguien: sus áreas y su puntaje no cambian. Duplícalo para hacer otro.',
     name: 'Nombre',
     nameHint: 'Así lo verán tus alumnos.',
     instructions: 'Indicaciones (opcional)',
-    who: 'Para quién',
-    everyone: 'Todos los alumnos',
     areas: 'Áreas',
     areasAbout: 'Cada alumno recibe preguntas distintas, de los temas y el nivel que elijas.',
     area: (n: number) => `Área ${String(n)}`,

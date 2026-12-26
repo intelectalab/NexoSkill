@@ -1,4 +1,4 @@
-import type { Difficulty, Draft, SetupInput } from '../api';
+import type { CourseMode, Difficulty, Draft, SetupInput } from '../api';
 
 /** Lo que se está escribiendo. Los números van como texto hasta que se guardan. */
 export interface Values {
@@ -10,7 +10,9 @@ export interface Values {
   level: NonNullable<Draft['level']> | '';
   drawing: string | null;
   world: number | null;
-  mode: 'GUIDED' | 'SELF';
+  mode: CourseMode;
+  has_practice: boolean;
+  has_mocks: boolean;
   hours: string;
   modules: string;
   sequential: boolean;
@@ -36,6 +38,8 @@ export const valuesOf = (c: Draft): Values => ({
   drawing: c.drawing ?? null,
   world: c.world ?? null,
   mode: c.mode ?? 'GUIDED',
+  has_practice: c.has_practice ?? true,
+  has_mocks: c.has_mocks ?? true,
   hours: String(c.hours ?? ''),
   modules: String(c.sections.length),
   sequential: c.sequential,

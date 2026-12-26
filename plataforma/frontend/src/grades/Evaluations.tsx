@@ -1,6 +1,12 @@
-import { when } from '../dates';
+import { ArrowLeft } from 'lucide-react';
+
 import type { Draft, DraftItem } from '../courses/api';
+import { when } from '../dates';
+import { Manage } from '../mocks/Manage';
+import { Results } from '../mocks/Results';
 import { useMay } from '../permissions';
+import { usePath } from '../router';
+import { useFeature } from '../template';
 import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
 import { useLoad } from '../ui/useLoad';
@@ -12,8 +18,39 @@ const t = texts.evaluations;
 const link =
   'border-line hover:bg-soft rounded-button inline-flex min-h-12 items-center border-2 px-5 font-semibold no-underline';
 
-/** Lo que evalúa el curso: cuándo cierra, qué entregaron, qué falta calificar y cuánto pesa. */
+/** Las evaluaciones del curso y, aparte, sus simulacros: esos no cuentan para la nota. */
 export function Evaluations({
+  creating = false,
+  ...props
+}: Parameters<typeof Graded>[0] & {
+  /** Llega desde «Crear» para armar un simulacro. */
+  creating?: boolean;
+}) {
+  const { course } = props;
+  const grades = useMay('grades.change');
+  const [, , , , part, mock] = usePath().split('/');
+  // Quien solo arma simulacros y el curso que es solo de simulacros empiezan por ellos
+  const only = course.mode === 'MOCKS' || !grades;
+  if (part === 'simulacros' && mock) return <Results key={mock} course={course.id} id={mock} />;
+  if (part !== 'simulacros' && !only) return <Graded {...props} />;
+  return (
+    <div className="grid gap-4">
+      {!only && (
+        <Link
+          to={`/cursos/${course.id}/evaluaciones`}
+          className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
+        >
+          <ArrowLeft aria-hidden="true" className="size-5" /> {t.back}
+        </Link>
+      )}
+      {course.has_mocks === false && <p className="bg-soft rounded-xl px-4 py-3">{t.mocksOff}</p>}
+      <Manage key={String(creating)} course={course.id} begin={creating} />
+    </div>
+  );
+}
+
+/** Lo que evalúa el curso: cuándo cierra, qué entregaron, qué falta calificar y cuánto pesa. */
+function Graded({
   course,
   onCreate,
   onEdit,
@@ -23,7 +60,8 @@ export function Evaluations({
   onCreate: ((type: 'QUIZ' | 'TASK') => void) | null;
   onEdit: (section: string, item: DraftItem) => void;
 }) {
-  const mocks = useMay('exams.manage');
+  const mocks = [useFeature('mocks'), useMay('exams.manage')].every(Boolean);
+  const rewards = useFeature('rewards');
   const rows = course.sections.flatMap((section) =>
     section.items
       .filter((item) => item.type === 'QUIZ' || item.type === 'TASK')
@@ -56,8 +94,13 @@ export function Evaluations({
           </>
         )}
         {mocks && (
-          <Link to="/simulacros" className={link}>
+          <Link to={`/cursos/${course.id}/evaluaciones/simulacros`} className={link}>
             {t.mocks}
+          </Link>
+        )}
+        {rewards && (
+          <Link to="/retos" className={link}>
+            {t.rewards}
           </Link>
         )}
       </div>

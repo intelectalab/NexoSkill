@@ -77,17 +77,21 @@ const get = <T>(path: string, signal?: AbortSignal) =>
 const send = <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) =>
   request<{ data: T }>(method, `/practice${path}`, { body }).then((r) => r.data);
 
+const of = (course: string | null) => (course === null ? '' : `?course=${course}`);
+
 export const practice = {
-  map: (signal?: AbortSignal) => get<LearningMap>('', signal),
+  /** Sin curso, los temas de todos. */
+  map: (course: string | null, signal?: AbortSignal) => get<LearningMap>(of(course), signal),
   add: (topic: string) => send<LearningMap>('PUT', `/topics/${topic}`),
   remove: (topic: string) => send<LearningMap>('DELETE', `/topics/${topic}`),
   start: (topic_id: string, level: Level) =>
     send<PracticeSession>('POST', '/sessions', { topic_id, level }),
-  drill: () => send<PracticeSession>('POST', '/errors/sessions'),
+  drill: (course: string | null) => send<PracticeSession>('POST', `/errors/sessions${of(course)}`),
   open: (id: string, signal?: AbortSignal) => get<PracticeSession>(`/sessions/${id}`, signal),
   answer: (id: string, question: string, key: string, response: unknown) =>
     send<PracticeOutcome>('POST', `/sessions/${id}/questions/${question}`, { key, response }),
   history: (signal?: AbortSignal) => get<PastPractice[]>('/history', signal),
-  errors: (signal?: AbortSignal) => get<PendingError[]>('/errors', signal),
+  errors: (course: string | null, signal?: AbortSignal) =>
+    get<PendingError[]>(`/errors${of(course)}`, signal),
   error: (id: string, signal?: AbortSignal) => get<ActivityQuestion>(`/errors/${id}`, signal),
 };

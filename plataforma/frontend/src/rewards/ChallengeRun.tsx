@@ -2,6 +2,7 @@ import { ArrowLeft, Clock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { asApiError } from '../http';
+import { usePlace } from '../practice/place';
 import { QuestionRun } from '../questions/QuestionRun';
 import { navigate } from '../router';
 import { Button } from '../ui/Button';
@@ -18,11 +19,12 @@ import { texts } from './texts';
 const t = texts.run;
 
 export function ChallengeRun({ id }: { id: string }) {
+  const { base } = usePlace();
   const [attempt, error, setAttempt] = useLoad((signal) => rewards.attempt(id, signal), id);
   return (
     <section className="grid gap-6">
       <Link
-        to="/retos"
+        to={`${base}/retos`}
         className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
       >
         <ArrowLeft aria-hidden="true" className="size-5" /> {t.back}
@@ -143,13 +145,14 @@ function Run({ attempt, onChange }: { attempt: Attempt; onChange: (attempt: Atte
 }
 
 function Done({ attempt, onReview }: { attempt: Attempt; onReview: () => void }) {
+  const { base } = usePlace();
   const { challenge, won, prize } = attempt;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const again = async () => {
     setBusy(true);
     try {
-      navigate(`/retos/intento/${(await rewards.start(challenge.id)).id}`);
+      navigate(`${base}/retos/intento/${(await rewards.start(challenge.id)).id}`);
     } catch (e) {
       setProblem(asApiError(e).message);
       setBusy(false);
@@ -176,7 +179,7 @@ function Done({ attempt, onReview }: { attempt: Attempt; onReview: () => void })
             {t.review}
           </Button>
         )}
-        <Link to="/retos" className="text-brand-ink px-3 py-3 font-semibold">
+        <Link to={`${base}/retos`} className="text-brand-ink px-3 py-3 font-semibold">
           {t.back}
         </Link>
       </div>

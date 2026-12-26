@@ -1,4 +1,5 @@
 import { plainDay } from '../dates';
+import type { CourseMode } from './api';
 import { texts } from './texts';
 
 const t = texts.card;
@@ -7,14 +8,14 @@ interface Facts {
   sections?: number | undefined;
   students?: number | undefined;
   hours?: number | null | undefined;
-  mode?: 'GUIDED' | 'SELF' | null | undefined;
+  mode?: CourseMode | null | undefined;
   starts_on?: string | null | undefined;
 }
 
 /** «5 módulos · 24 participantes · Empieza el 12 de enero». Lo que no se sabe, no se dice. */
 export const factsOf = ({ sections = 0, students = 0, hours, mode, starts_on }: Facts) =>
   [
-    sections > 0 && t.modules(sections),
+    mode === 'MOCKS' ? t.mocks : sections > 0 && t.modules(sections),
     students > 0 && texts.list.students(students),
     hours && t.hours(hours),
     starts_on

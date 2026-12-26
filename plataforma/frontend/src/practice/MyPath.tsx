@@ -5,6 +5,7 @@ import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { practice, type Topic } from './api';
+import { Parts } from './place';
 import { texts } from './texts';
 import { byPlace, FEW, looks, UnitBox, useStart } from './topics';
 
@@ -12,7 +13,7 @@ const t = texts.path;
 const COLUMNS = 3;
 
 export function MyPath({ title }: { title: string }) {
-  const [map, error] = useLoad((signal) => practice.map(signal), 'map');
+  const [map, error] = useLoad((signal) => practice.map(null, signal), 'map');
   const { start, busy, message } = useStart();
   const mine = map?.topics.filter((topic) => topic.mine) ?? [];
   const current = mine.find((topic) => topic.id === map?.current);
@@ -23,6 +24,7 @@ export function MyPath({ title }: { title: string }) {
         <h1 className="text-4xl font-bold">{title}</h1>
         {mine.length > 0 && <p className="text-muted text-lg">{t.about}</p>}
       </header>
+      <Parts part="topics" pending={map?.errors ?? 0} />
       {error && <Notice>{error}</Notice>}
       {message && <Notice>{message}</Notice>}
       {map === null && !error && <p role="status">{texts.loading}</p>}
@@ -78,7 +80,7 @@ export function MyPath({ title }: { title: string }) {
         </section>
       ))}
       {map !== null && (
-        <Link to="/practicar" className="text-brand-ink justify-self-start py-2 font-semibold">
+        <Link to="/mi-ruta/temas" className="text-brand-ink justify-self-start py-2 font-semibold">
           {t.addMore}
         </Link>
       )}

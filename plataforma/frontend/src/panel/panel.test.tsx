@@ -215,8 +215,8 @@ it('con Ctrl K encuentra a un alumno y abre su ficha', async () => {
   await screen.findByRole('heading', { level: 1, name: /Elsa/ });
   await userEvent.keyboard('{Control>}k{/Control}');
   const search = screen.getByRole('combobox', { name: /Busca una pantalla/ });
-  await userEvent.type(search, 'simulacros');
-  expect(screen.getByRole('option', { name: /^Simulacros/ })).toBeInTheDocument();
+  await userEvent.type(search, 'retos');
+  expect(screen.getByRole('option', { name: /^Retos e insignias/ })).toBeInTheDocument();
   await userEvent.clear(search);
   await userEvent.type(search, 'ana díaz');
   await userEvent.click(await screen.findByRole('option', { name: /Ana Díaz/ }));

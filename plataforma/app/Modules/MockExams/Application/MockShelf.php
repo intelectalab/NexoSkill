@@ -6,11 +6,13 @@ namespace App\Modules\MockExams\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Modules\MockExams\Application\Contracts\CourseMocks;
 use App\Modules\MockExams\Application\Contracts\MockDates;
 use App\Modules\Questions\Application\Contracts\MockBank;
-use Illuminate\Database\Query\Builder;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use stdClass;
 
 /**
@@ -18,9 +20,9 @@ use stdClass;
  *
  * @phpstan-import-type Area from MockBank
  */
-final readonly class MockShelf implements MockDates
+final readonly class MockShelf implements CourseMocks, MockDates
 {
-    public function __construct(private CurrentPerson $person, private CourseDirectory $courses, private MockBank $bank) {}
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private MockBank $bank) {}
 
     /** @return Collection<int, stdClass> del más nuevo al más antiguo */
     public function all(): Collection
@@ -55,30 +57,50 @@ final readonly class MockShelf implements MockDates
         return $areas;
     }
 
-    /** Lo cambia y ve sus resultados quien lo creó, el administrador y, si es de un curso, quien lo dicta. */
+    /** @param list<array{name: string, topics: list<string>, level: string, count: int, points: float, questions: list<string>}> $areas */
+    public function putAreas(string $mockId, array $areas): void
+    {
+        $tenant = ['tenant_id' => $this->context->tenantId()];
+        DB::table('mock_exam_areas')->where('mock_exam_id', $mockId)->delete();
+        foreach ($areas as $k => $a) {
+            $id = (string) Str::uuid7();
+            DB::table('mock_exam_areas')->insert([...$tenant, 'id' => $id, 'mock_exam_id' => $mockId, 'position' => $k + 1, 'name' => $a['name'], 'level' => $a['level'], 'question_count' => $a['count'], 'points' => $a['points']]);
+            DB::table('mock_area_topics')->insert(array_map(fn (string $t): array => [...$tenant, 'area_id' => $id, 'skill_id' => $t], $a['topics']));
+            DB::table('mock_area_questions')->insert(array_map(fn (string $q, int $i): array => [...$tenant, 'area_id' => $id, 'question_id' => $q, 'position' => $i + 1], $a['questions'], array_keys($a['questions'])));
+        }
+    }
+
+    /** Lo cambia y ve sus resultados quien lo creó, el administrador y quien dicta el curso. */
     public function canManage(stdClass $mock): bool
     {
-        return $mock->created_by === $this->person->id() || $this->person->isAdministrator() || ($mock->course_id !== null && $this->courses->canEdit($mock->course_id));
+        return $mock->created_by === $this->person->id() || $this->person->isAdministrator() || $this->courses->canEdit($mock->course_id);
     }
 
     /**
-     * Los que un alumno puede rendir: los de todos y los de sus cursos.
+     * Los que un alumno puede rendir: los de sus cursos.
      *
      * @return array<string, stdClass>
      */
     public function forStudent(string $studentId): array
     {
-        $courses = array_keys($this->courses->attended($studentId));
+        $courses = array_keys($this->courses->attended($studentId, 'mocks'));
 
-        return DB::table('mock_exams')->where('status', 'PUBLISHED')->where(fn (Builder $w) => $w->whereNull('course_id')->orWhereIn('course_id', $courses))
+        return DB::table('mock_exams')->where('status', 'PUBLISHED')->whereIn('course_id', $courses)
             ->orderByDesc('created_at')->orderBy('id')->get()->keyBy('id')->all();
+    }
+
+    public function has(string $studentId, string $courseId): bool
+    {
+        // Lo que ya rindió se sigue viendo aunque lo hayan quitado
+        return DB::table('mock_exams')->where('course_id', $courseId)->where('status', 'PUBLISHED')->exists()
+            || DB::table('mock_exams')->where('course_id', $courseId)->whereIn('id', array_keys($this->bank->attempts($studentId)))->exists();
     }
 
     public function dated(): array
     {
         $student = $this->person->role() === 'STUDENT';
         $mocks = $student ? $this->forStudent($this->person->id())
-            : $this->all()->filter(fn (stdClass $m): bool => $m->status === 'PUBLISHED' && ($m->course_id === null || $this->canManage($m)))->all();
+            : $this->all()->filter(fn (stdClass $m): bool => $m->status === 'PUBLISHED' && $this->canManage($m))->all();
         $done = $student ? $this->bank->attempts($this->person->id()) : [];
 
         return array_values(array_map(fn (stdClass $m): array => [

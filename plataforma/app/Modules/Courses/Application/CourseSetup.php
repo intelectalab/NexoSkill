@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Lo que se decide al crear un curso y después en sus ajustes. Llega por partes: lo que no viene, no cambia.
- * Lo que describe al curso se publica con él; las fechas, los cupos y la clave rigen apenas se guardan.
+ * Lo que describe al curso se publica con él; las fechas, los cupos, la clave y sus pestañas rigen apenas se guardan.
  */
 final readonly class CourseSetup
 {
@@ -40,7 +40,8 @@ final readonly class CourseSetup
             'category' => ['nullable', 'string', 'max:60'],
             'difficulty' => ['nullable', 'in:BASIC,MIDDLE,ADVANCED'],
             'goals' => ['nullable', 'string', 'max:2000'],
-            'mode' => ['in:GUIDED,SELF'],
+            'mode' => ['in:GUIDED,SELF,MOCKS'],
+            'has_practice' => ['boolean'], 'has_mocks' => ['boolean'],
             'hours' => ['nullable', 'integer', 'between:1,2000'],
             'starts_on' => $day, 'ends_on' => $day, 'enroll_from' => $day, 'enroll_until' => $day,
             'access_days' => ['nullable', 'integer', 'between:1,3650'],
@@ -69,8 +70,14 @@ final readonly class CourseSetup
         if (array_key_exists('title', $clean) && $clean['title'] === null) {
             throw ValidationException::withMessages(['title' => 'Escribe el nombre del curso, de hasta 160 letras.']);
         }
-        if (isset($clean['sequential'])) {
-            $clean['sequential'] = (bool) $clean['sequential'];
+        foreach (['sequential', 'has_practice', 'has_mocks'] as $field) {
+            if (isset($clean[$field])) {
+                $clean[$field] = (bool) $clean[$field];
+            }
+        }
+        // Un curso que solo tiene simulacros siempre los muestra
+        if (($clean['mode'] ?? null) === 'MOCKS') {
+            $clean['has_mocks'] = true;
         }
 
         return $clean;

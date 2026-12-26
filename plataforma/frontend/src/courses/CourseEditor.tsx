@@ -36,7 +36,6 @@ type Tab = keyof typeof t.tabs;
 
 /** Lo que hace falta para abrir cada pestaña. */
 const needs: Partial<Record<Tab, Permission>> = {
-  evaluations: 'grades.change',
   grades: 'grades.change',
   attendance: 'attendance.take',
   day: 'attendance.take',
@@ -63,10 +62,13 @@ export function CourseEditor({ id }: { id: string }) {
     item: DraftItem | null;
   } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Llegó desde «Crear» para armar un simulacro. */
+  const [creating, setCreating] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const permissions = useContext(Permissions);
   const edits = allows(permissions, 'courses.edit');
   const grades = allows(permissions, 'grades.change');
+  const mocks = [useFeature('mocks'), allows(permissions, 'exams.manage')].every(Boolean);
   const [queue] = useLoad((signal) => (grades ? grading.queue(signal) : Promise.resolve([])), id);
 
   useEffect(() => {
@@ -78,6 +80,7 @@ export function CourseEditor({ id }: { id: string }) {
   }, [id, attempt]);
   // Desde el panel se llega directo a la asistencia o a la agenda
   useOpening(course !== null, (what) => {
+    if (what === 'mock') return setCreating(true);
     if (typeof what === 'string' && what in t.tabs) setTab(what as Tab, true);
   });
 
@@ -104,7 +107,11 @@ export function CourseEditor({ id }: { id: string }) {
   const level = course.level ?? levelOfStudents();
   const waiting = (queue ?? []).filter((p) => p.course.id === id).length;
   const teachers = (course.teachers ?? []).map((p) => `${p.first_name} ${p.last_name}`.trim());
+  // El que es solo de simulacros no tiene clases, notas, asistencia ni certificado
+  const only = course.mode === 'MOCKS';
   const tabs = (Object.keys(t.tabs) as Tab[])
+    .filter((key) => !only || ['evaluations', 'people', 'bank', 'settings'].includes(key))
+    .filter((key) => key !== 'evaluations' || grades || mocks)
     .filter((key) => key !== 'certificate' || certificates)
     .filter((key) => level === 'KINDER' || (key !== 'day' && key !== 'areas'))
     .filter((key) => {
@@ -151,7 +158,8 @@ export function CourseEditor({ id }: { id: string }) {
             ...(course.version === null ? [say(t.neverPublished)] : []),
           ]}
           aside={
-            edits && (
+            edits &&
+            !only && (
               <Switch
                 label={t.mode}
                 on={editing}
@@ -167,7 +175,7 @@ export function CourseEditor({ id }: { id: string }) {
           onTab={setTab}
         />
 
-        {tab === 'content' && edits && (
+        {tab === (only ? 'evaluations' : 'content') && edits && (
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
             <p className={course.has_changes ? 'text-warn font-semibold' : 'text-muted'}>
               {say(
@@ -207,6 +215,7 @@ export function CourseEditor({ id }: { id: string }) {
         {tab === 'evaluations' && (
           <Evaluations
             course={course}
+            creating={creating}
             onCreate={
               edits && course.sections.length > 0
                 ? (type) => setForm({ section: course.sections.at(-1)?.id ?? '', type, item: null })
@@ -233,7 +242,7 @@ export function CourseEditor({ id }: { id: string }) {
             course={course}
             onSaved={setCourse}
             onPublished={() => setNotice(say(setupTexts.publish.done))}
-            onLeave={() => setTab('content')}
+            onLeave={() => setTab(only ? 'evaluations' : 'content')}
           />
         )}
       </section>

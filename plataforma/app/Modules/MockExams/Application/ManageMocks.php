@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\MockExams\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
-use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -24,29 +23,29 @@ use stdClass;
  *
  * @phpstan-import-type Area from MockBank
  *
- * @phpstan-type Exam array{title: string, instructions: string, course_id: string|null, penalty: float, pass: float|null, minutes: int, attempts: int|null, opens_at: string|null, closes_at: string|null, answers: string, show_rank: bool, areas: list<array{name: string, topics: list<string>, level: string, count: int, points: float, questions: list<string>}>}
+ * @phpstan-type Exam array{title: string, instructions: string, course_id: string, penalty: float, pass: float|null, minutes: int, attempts: int|null, opens_at: string|null, closes_at: string|null, answers: string, show_rank: bool, areas: list<array{name: string, topics: list<string>, level: string, count: int, points: float, questions: list<string>}>}
  */
 final readonly class ManageMocks
 {
     public function __construct(private AuditTrail $audit,
-        private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private CourseStanding $standing,
+        private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses,
         private StudentDirectory $people, private MockShelf $shelf, private MockBank $bank, private QuestionCatalog $questions,
     ) {}
 
-    /** @return array<string, mixed> */
-    public function show(): array
+    /** @return array<string, mixed> los simulacros de ese curso y los temas que pueden usar */
+    public function show(string $courseId): array
     {
-        $courses = $this->standing->followed();
-        $mocks = $this->shelf->all()->filter(fn (stdClass $m): bool => $this->shelf->canManage($m) || ($m->status === 'PUBLISHED' && $m->course_id === null))->values();
+        $this->courses->authorize($courseId);
+        $courses = $this->courses->titles([$courseId]);
+        $mocks = $this->shelf->all()->where('course_id', $courseId)->values();
         $areas = $this->shelf->areas(array_values($mocks->pluck('id')->all()));
         $picked = $this->questions->describe(array_values(array_unique(array_merge(...array_map(fn (array $a): array => $a['questions'], array_merge(...array_values($areas)))))));
         $taken = $this->bank->taken();
 
         return [
-            'courses' => (object) $courses,
             'topics' => array_values(array_map(fn (array $t): array => [...$t, 'course' => $courses[$t['course_id']] ?? null, 'counts' => (object) $t['counts']], $this->bank->topics(array_keys($courses)))),
             'mocks' => array_values($mocks->map(fn (stdClass $m): array => [
-                'id' => $m->id, 'title' => $m->title, 'instructions' => $m->instructions, 'course_id' => $m->course_id, 'course' => $courses[$m->course_id] ?? null,
+                'id' => $m->id, 'title' => $m->title, 'instructions' => $m->instructions, 'course_id' => $m->course_id,
                 'penalty' => (float) $m->penalty, 'pass' => $m->pass_score === null ? null : (float) $m->pass_score, 'minutes' => $m->minutes, 'attempts' => $m->attempts,
                 'opens_at' => $m->opens_at, 'closes_at' => $m->closes_at, 'answers' => $m->answers, 'show_rank' => $m->show_rank, 'status' => $m->status,
                 'mine' => $this->shelf->canManage($m), 'taken' => $taken[$m->id] ?? 0,
@@ -60,7 +59,7 @@ final readonly class ManageMocks
     {
         $isNew = DB::transaction(function () use ($id, $data, $publish): ?stdClass {
             $before = $id === null ? null : $this->mine($id, lock: true);
-            if ($data['course_id'] !== null && $data['course_id'] !== $before?->course_id) {
+            if ($data['course_id'] !== $before?->course_id) {
                 $this->courses->authorize($data['course_id']);
             }
             $row = ['title' => $data['title'], 'instructions' => $data['instructions'], 'course_id' => $data['course_id'], 'penalty' => $data['penalty'], 'pass_score' => $data['pass'], 'minutes' => $data['minutes'],
@@ -74,12 +73,18 @@ final readonly class ManageMocks
                 $before === null
                     ? DB::table('mock_exams')->insert([...$row, 'id' => $id, 'tenant_id' => $this->context->tenantId(), 'created_by' => $this->person->id()])
                     : DB::table('mock_exams')->where('id', $id)->update($row);
-                $this->putAreas($id, $data['areas']);
+                $this->shelf->putAreas($id, $data['areas']);
             }
 
             return $publish || $before?->status === 'PUBLISHED' ? $this->turnOn($id) : null;
         });
         $this->announce($isNew);
+    }
+
+    /** De qué curso es, para volver a mostrar los suyos. */
+    public function courseOf(string $id): string
+    {
+        return $this->shelf->find($id)->course_id;
     }
 
     public function publish(string $id, bool $on): void
@@ -107,7 +112,7 @@ final readonly class ManageMocks
             $copy = (string) Str::uuid7();
             DB::table('mock_exams')->insert([...array_diff_key((array) $mock, ['created_at' => 1]), 'id' => $copy, 'title' => Str::limit($mock->title, 71, '…').' (copia)', 'status' => 'DRAFT', 'created_by' => $this->person->id(),
                 'opens_at' => null, 'closes_at' => null, 'answers' => $mock->answers === 'CLOSE' ? 'END' : $mock->answers]);
-            $this->putAreas($copy, $this->shelf->areas([$mock->id])[$mock->id] ?? []);
+            $this->shelf->putAreas($copy, $this->shelf->areas([$mock->id])[$mock->id] ?? []);
         });
     }
 
@@ -196,7 +201,7 @@ final readonly class ManageMocks
      */
     private function mustFit(array $data): void
     {
-        $topics = $this->bank->topics($data['course_id'] === null ? [] : [$data['course_id']]);
+        $topics = $this->bank->topics([$data['course_id']]);
         $seen = [];
         foreach ($data['areas'] as $k => $area) {
             if (array_diff($area['topics'], array_keys($topics)) !== []) {
@@ -223,19 +228,6 @@ final readonly class ManageMocks
         }, $areas);
         if ($plain($data['areas']) !== $plain($this->shelf->areas([$before->id])[$before->id] ?? []) || (float) $before->penalty !== $data['penalty'] || $before->course_id !== $data['course_id']) {
             throw ValidationException::withMessages(['areas' => 'Ya lo rindió alguien: sus áreas, su puntaje y para quién es no cambian. Duplícalo para hacer otro.']);
-        }
-    }
-
-    /** @param list<array{name: string, topics: list<string>, level: string, count: int, points: float, questions: list<string>}> $areas */
-    private function putAreas(string $mockId, array $areas): void
-    {
-        $tenant = ['tenant_id' => $this->context->tenantId()];
-        DB::table('mock_exam_areas')->where('mock_exam_id', $mockId)->delete();
-        foreach ($areas as $k => $a) {
-            $id = (string) Str::uuid7();
-            DB::table('mock_exam_areas')->insert([...$tenant, 'id' => $id, 'mock_exam_id' => $mockId, 'position' => $k + 1, 'name' => $a['name'], 'level' => $a['level'], 'question_count' => $a['count'], 'points' => $a['points']]);
-            DB::table('mock_area_topics')->insert(array_map(fn (string $t): array => [...$tenant, 'area_id' => $id, 'skill_id' => $t], $a['topics']));
-            DB::table('mock_area_questions')->insert(array_map(fn (string $q, int $i): array => [...$tenant, 'area_id' => $id, 'question_id' => $q, 'position' => $i + 1], $a['questions'], array_keys($a['questions'])));
         }
     }
 }

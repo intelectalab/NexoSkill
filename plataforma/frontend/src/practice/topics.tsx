@@ -5,6 +5,7 @@ import { asApiError } from '../http';
 import type { Level } from '../questions/api';
 import { navigate } from '../router';
 import { practice, type State, type Topic } from './api';
+import { usePlace } from './place';
 import { texts } from './texts';
 
 /** Cómo se ve cada estado. El color nunca va solo: lo acompañan su icono y su nombre. */
@@ -44,6 +45,9 @@ export function byPlace(topics: Topic[]): Place[] {
   return places;
 }
 
+/** Para buscar sin tildes ni mayúsculas. */
+export const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 /** Con pocos temas se ve todo; con muchos, cada unidad se abre al tocarla. */
 export const FEW = 12;
 
@@ -70,8 +74,54 @@ export function UnitBox({
   );
 }
 
+/** Los cinco niveles de un tema. El que no tiene preguntas se ve, pero no se toca. */
+export function LevelButtons({
+  topic,
+  busy,
+  onStart,
+}: {
+  topic: Topic;
+  busy: boolean;
+  onStart: (level: Level) => void;
+}) {
+  return (
+    <ul className="flex gap-2">
+      {topic.levels.map(({ level, state }) => {
+        if (state === 'EMPTY')
+          return (
+            <li
+              key={level}
+              className="border-line text-muted grid size-12 place-items-center rounded-xl border-2 border-dashed tabular-nums"
+            >
+              <span aria-hidden="true">{level}</span>
+              <span className="sr-only">
+                {texts.level(level)}: {texts.practice.noQuestions}
+              </span>
+            </li>
+          );
+        const { icon: LevelIcon, box } = looks[state];
+        return (
+          <li key={level}>
+            <button
+              type="button"
+              disabled={busy}
+              aria-label={`${topic.title}, ${texts.level(level).toLowerCase()}: ${texts.states[state].toLowerCase()}`}
+              onClick={() => onStart(level)}
+              className={`hover:border-ink grid size-12 content-center justify-items-center rounded-xl border-2 leading-none font-bold tabular-nums ${box}`}
+            >
+              {level}
+              {state !== 'NONE' && <LevelIcon aria-hidden="true" className="mt-1 size-3.5" />}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Empieza una práctica, o sigue la que quedó a medias, y la abre. */
 export function useStart() {
+  const { base, course } = usePlace();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const open = async (begin: () => Promise<{ id: string }>) => {
@@ -79,7 +129,7 @@ export function useStart() {
     setBusy(true);
     setMessage(null);
     try {
-      navigate(`/practicar/${(await begin()).id}`);
+      navigate(`${base}/sesion/${(await begin()).id}`);
     } catch (e) {
       setMessage(asApiError(e).message);
     }
@@ -89,6 +139,6 @@ export function useStart() {
     busy,
     message,
     start: (topic: string, level: Level) => void open(() => practice.start(topic, level)),
-    drill: () => void open(practice.drill),
+    drill: () => void open(() => practice.drill(course)),
   };
 }

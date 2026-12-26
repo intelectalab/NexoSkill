@@ -18,18 +18,22 @@ final readonly class MyRewards
 {
     public function __construct(private TenantContext $context, private CourseDirectory $courses, private ChallengeBank $bank, private Awards $awards, private Measures $measures, private ChallengeList $list) {}
 
-    /** @return array<string, mixed> */
-    public function show(string $studentId): array
+    /** @return array<string, mixed> los de todos sus cursos o, con uno, los de ese curso y los que son para todos */
+    public function show(string $studentId, ?string $courseId = null): array
     {
-        return $this->asServer(function () use ($studentId): array {
+        return $this->asServer(function () use ($studentId, $courseId): array {
             $this->closeLate($studentId);
             $courses = $this->courses->attended($studentId);
             $earned = DB::table('user_badges')->where('user_id', $studentId)->pluck('earned_at', 'badge_id')->all();
             $attempts = $this->bank->attempts($studentId);
+            abort_if($courseId !== null && ! isset($courses[$courseId]), 404);
             $topics = $this->bank->topics(array_keys($courses));
 
             $challenges = [];
             foreach ($this->list->all($topics) as $c) {
+                if ($courseId !== null && ! self::fits(array_map(fn (string $id): ?string => $topics[$id]['course_id'], $c['topic_ids']), $courseId)) {
+                    continue;
+                }
                 $mine = $attempts[$c['id']] ?? ['open' => null, 'tries' => 0, 'best' => null];
                 $won = isset($earned[$c['badge']['id']]);
                 // Sin preguntas suficientes en lo que puede ver, no hay reto. Lo que ganó o dejó a medias sigue a la vista
@@ -50,6 +54,7 @@ final readonly class MyRewards
             $measure = $this->measures->of([$studentId])[$studentId];
             $badges = DB::table('badges')->whereNotNull('rule')->where(fn (Builder $q) => $q->whereIn('id', array_keys($earned))
                 ->orWhere(fn (Builder $w) => $w->whereNull('archived_at')->where('is_active', true)->where(fn (Builder $x) => $x->whereNull('course_id')->orWhereIn('course_id', array_keys($courses)))))
+                ->when($courseId !== null, fn (Builder $q) => $q->where(fn (Builder $w) => $w->whereNull('course_id')->orWhere('course_id', $courseId)))
                 ->orderBy('created_at')->get();
 
             return [
@@ -61,6 +66,18 @@ final readonly class MyRewards
                 ])->all()),
             ];
         });
+    }
+
+    /**
+     * Un reto con temas de otro curso se ve en ese otro.
+     *
+     * @param  list<string|null>  $from  de qué curso es cada tema; null: del banco general
+     */
+    private static function fits(array $from, string $courseId): bool
+    {
+        $named = array_filter($from);
+
+        return $named === [] || in_array($courseId, $named, true);
     }
 
     /** @return array<string, mixed> */

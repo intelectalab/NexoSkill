@@ -19,7 +19,7 @@ final readonly class LearnerGrades implements StudentGrades
     public function list(string $studentId): array
     {
         $list = [];
-        foreach ($this->courses->attended($studentId) as $id => $title) {
+        foreach ($this->courses->attended($studentId, 'lessons') as $id => $title) {
             $rules = $this->book->rules($id);
             if ($rules === null || $rules['items'] === []) {
                 $list[] = ['id' => $id, 'title' => $title, 'graded' => 0, 'total' => 0, 'final' => null];

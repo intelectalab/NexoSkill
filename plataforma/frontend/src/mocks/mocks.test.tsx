@@ -18,7 +18,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
 beforeEach(() => {
   calls.length = 0;
-  history.replaceState(null, '', '/simulacros');
+  history.replaceState(null, '', '/cursos/h/simulacros');
   window.scrollTo = () => undefined;
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -40,6 +40,7 @@ afterEach(() => {
 
 const info: MockInfo = {
   id: 'm',
+  course_id: 'h',
   title: 'Admisión 1',
   instructions: 'Usa lápiz y papel.',
   minutes: 30,
@@ -89,6 +90,7 @@ const attempt = (over: Partial<MockAttempt> = {}): MockAttempt => ({
     questions: [],
   },
   mock: info,
+  practice: true,
   result: {
     points: 7.25,
     max: 24,
@@ -102,25 +104,27 @@ const attempt = (over: Partial<MockAttempt> = {}): MockAttempt => ({
 
 it('el alumno ve qué trae y confirma antes de que corra el tiempo', async () => {
   routes = {
-    'GET /mocks': data({ mocks: [mine()] }),
+    'GET /mocks?course=h': data({ mocks: [mine()] }),
     'POST /mocks/m/attempts': data({ id: 'a2' }),
   };
-  render(<MyMocks />);
-  expect(await screen.findByText('6 preguntas · 30 minutos · máximo 24 puntos')).toBeTruthy();
+  render(<MyMocks course="h" />);
+  expect(await screen.findByText('Un simulacro no cuenta para tu nota.')).toBeTruthy();
+  const row = screen.getByRole('row', { name: /Admisión 1/ });
+  expect(row.textContent).toMatch(/Preguntas: 6.*Tiempo: 30 min.*Tu mejor puntaje: 7.25 de 24/);
+  expect(screen.getByText(/Máximo 24 puntos/)).toBeTruthy();
   expect(screen.getByText(/Cada error resta 0.25. En blanco no suma ni resta./)).toBeTruthy();
   expect(screen.getByText(/Te queda 1 de 2 intentos/)).toBeTruthy();
-  expect(screen.getByText('7.25 de 24')).toBeTruthy();
-  await userEvent.click(button('Intentar otra vez: Admisión 1'));
+  await userEvent.click(button('Volver a dar: Admisión 1'));
   expect(sent('POST /mocks/m/attempts')).toHaveLength(0);
   await userEvent.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: 'Empezar' }),
   );
-  await vi.waitFor(() => expect(location.pathname).toBe('/simulacros/intento/a2'));
+  await vi.waitFor(() => expect(location.pathname).toBe('/cursos/h/simulacros/a2'));
 });
 
 it('uno en curso se retoma sin preguntar, y uno que no empieza no tiene botón', async () => {
   routes = {
-    'GET /mocks': data({
+    'GET /mocks?course=h': data({
       mocks: [
         mine({ state: 'RUNNING', open: 'a9', attempts: [] }),
         mine({
@@ -133,17 +137,22 @@ it('uno en curso se retoma sin preguntar, y uno que no empieza no tiene botón',
       ],
     }),
   };
-  render(<MyMocks />);
+  render(<MyMocks course="h" />);
   expect(await screen.findByText(/Empieza el/)).toBeTruthy();
   expect(screen.getAllByRole('button')).toHaveLength(1);
   await userEvent.click(button('Seguir: Admisión 1'));
-  expect(location.pathname).toBe('/simulacros/intento/a9');
+  expect(location.pathname).toBe('/cursos/h/simulacros/a9');
 });
 
 it('el resultado dice el puntaje, el puesto propio, cada área y por dónde empezar', async () => {
   routes = { 'GET /mock-attempts/a2': data(attempt()) };
-  render(<MockRun id="a2" />);
+  render(<MockRun course="h" id="a2" />);
   expect(await screen.findByText('Puesto 12 de 48')).toBeTruthy();
+  expect(screen.getByText('Es práctica: no cuenta para tu nota.')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Ir a practicar' })).toHaveAttribute(
+    'href',
+    '/cursos/h/practicar',
+  );
   expect(screen.getByText('Te faltaron 0.75 puntos para el mínimo.')).toBeTruthy();
   expect(screen.getByText('0 bien, 2 mal, 1 en blanco')).toBeTruthy();
   // Un área bajo cero se escribe tal cual y su barra queda vacía
@@ -173,7 +182,7 @@ it('en marcha, avisa que lo que deje en blanco no resta', async () => {
     ],
   };
   routes = { 'GET /mock-attempts/a2': data(running) };
-  render(<MockRun id="a2" />);
+  render(<MockRun course="h" id="a2" />);
   expect((await screen.findByRole('timer')).textContent).toContain('30:00');
   await userEvent.click(
     screen.getAllByRole('button', { name: 'Terminar y entregar' })[0] as Element,
@@ -192,7 +201,6 @@ const topic = (id: string, unit: string, course: string | null = null) => ({
   counts: { 1: 2, 2: 4 },
 });
 const managed = (over: Partial<Managed> = {}): Managed => ({
-  courses: { h: 'Historia' },
   topics: [
     topic('Capitales', 'Geografía'),
     topic('Ríos', 'Geografía'),
@@ -205,8 +213,7 @@ const saved: Mock = {
   id: 'm',
   title: 'Admisión 1',
   instructions: '',
-  course_id: null,
-  course: null,
+  course_id: 'h',
   penalty: 0.25,
   pass: null,
   minutes: 30,
@@ -223,34 +230,33 @@ const saved: Mock = {
   ],
 };
 
-it('una plantilla arma un área por unidad, solo con el banco general', () => {
-  const draft = draftFrom('QUICK', managed());
-  expect(draft.areas).toHaveLength(1);
-  expect(draft.areas[0]).toMatchObject({
-    name: 'Geografía',
-    topics: ['Capitales', 'Ríos'],
-    count: 5,
-  });
-  expect(draftFrom('ADMISSION', managed())).toMatchObject({ penalty: 0.25, answers: 'CLOSE' });
+it('una plantilla arma un área por unidad: primero lo del curso y después el banco general', () => {
+  const draft = draftFrom('QUICK', managed(), 'h');
+  expect(draft.course_id).toBe('h');
+  expect(draft.areas).toMatchObject([
+    { name: 'Perú', topics: ['Incas'], count: 5 },
+    { name: 'Geografía', topics: ['Capitales', 'Ríos'], count: 5 },
+  ]);
+  expect(draftFrom('ADMISSION', managed(), 'h')).toMatchObject({ penalty: 0.25, answers: 'CLOSE' });
 });
 
 it('el docente crea uno desde una plantilla, ve cómo quedará y lo publica', async () => {
   let n = 0;
   routes = {
-    'GET /mocks/manage': data(managed()),
+    'GET /mocks/manage?course=h': data(managed()),
     'POST /mocks': () =>
       n++ === 0
         ? json({ message: 'Revisa', errors: { publish: ['En «Geografía» hay 1 pregunta.'] } }, 422)
         : json({ data: managed({ mocks: [saved] }) }, 201),
   };
-  render(<Manage />);
+  render(<Manage course="h" />);
   await userEvent.click(await screen.findByRole('button', { name: 'Crear simulacro' }));
   await userEvent.click(button(/Simulacro rápido/));
-  expect(screen.getByText('5 preguntas · 15 minutos · máximo 5 puntos')).toBeTruthy();
+  expect(screen.getByText('10 preguntas · 15 minutos · máximo 10 puntos')).toBeTruthy();
   const minutes = screen.getByLabelText('Minutos');
   await userEvent.clear(minutes);
   await userEvent.type(minutes, '2');
-  expect(screen.getByText('Son 24 segundos por pregunta: es muy poco.')).toBeTruthy();
+  expect(screen.getByText('Son 12 segundos por pregunta: es muy poco.')).toBeTruthy();
   await userEvent.click(button('Publicar'));
   expect(await screen.findByText('En «Geografía» hay 1 pregunta.')).toBeTruthy();
   await userEvent.click(button('Publicar'));
@@ -260,25 +266,22 @@ it('el docente crea uno desde una plantilla, ve cómo quedará y lo publica', as
     publish: true,
     minutes: 2,
     attempts: null,
-    areas: [{ topics: ['Capitales', 'Ríos'], count: 5, questions: [] }],
+    course_id: 'h',
+    areas: [{ topics: ['Incas'] }, { topics: ['Capitales', 'Ríos'], count: 5, questions: [] }],
   });
 });
 
-it('para los alumnos de un curso se suman sus temas; al volver a todos, salen', async () => {
-  routes = { 'GET /mocks/manage': data(managed({ mocks: [{ ...saved, status: 'DRAFT' }] })) };
-  render(<Manage />);
-  await userEvent.click(await screen.findByRole('button', { name: /^Editar/ }));
-  expect(screen.queryByRole('checkbox', { name: /Incas/ })).toBeNull();
-  await userEvent.selectOptions(screen.getByLabelText('Para quién'), 'h');
-  await userEvent.click(screen.getByRole('checkbox', { name: /Incas/ }));
-  expect(screen.getByText('2 temas elegidos')).toBeTruthy();
-  await userEvent.selectOptions(screen.getByLabelText('Para quién'), '');
-  expect(screen.getByText('1 tema elegido')).toBeTruthy();
+it('desde «Crear» empieza por la plantilla, y ya no pregunta para quién es', async () => {
+  routes = { 'GET /mocks/manage?course=h': data(managed()) };
+  render(<Manage course="h" begin />);
+  await userEvent.click(await screen.findByRole('button', { name: /^En blanco/ }));
+  expect(screen.getByRole('checkbox', { name: /Incas/ })).toBeTruthy();
+  expect(screen.queryByLabelText('Para quién')).toBeNull();
 });
 
 it('con intentos, sus áreas no se tocan', async () => {
-  routes = { 'GET /mocks/manage': data(managed({ mocks: [{ ...saved, taken: 2 }] })) };
-  render(<Manage />);
+  routes = { 'GET /mocks/manage?course=h': data(managed({ mocks: [{ ...saved, taken: 2 }] })) };
+  render(<Manage course="h" />);
   expect(await screen.findByText('Lo empezaron 2 alumnos')).toBeTruthy();
   await userEvent.click(button(/^Editar/));
   expect(screen.getByText(/Duplícalo para hacer otro/)).toBeTruthy();
@@ -308,7 +311,7 @@ it('los resultados muestran el promedio, cada alumno y la que más fallan', asyn
       hardest: { stem: '¿Capital de Ica?', wrong: 2, seen: 2 },
     }),
   };
-  render(<Results id="m" />);
+  render(<Results course="h" id="m" />);
   expect(await screen.findByText('3.5 de 12')).toBeTruthy();
   expect(screen.getByText('1 de 2')).toBeTruthy();
   expect(screen.getByRole('row', { name: /Beto -1/ })).toBeTruthy();

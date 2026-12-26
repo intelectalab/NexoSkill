@@ -5,7 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LearningMap, PracticeSession, State, Topic } from './api';
 import { ErrorReview, Errors } from './Errors';
 import { MyPath } from './MyPath';
+import { inCourse } from './place';
 import { Practice } from './Practice';
+import { PracticePages } from './PracticePages';
 import { Session } from './Session';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -16,7 +18,7 @@ const sent = (key: string) => calls.filter((c) => c.key === key).map((c) => c.bo
 
 beforeEach(() => {
   calls.length = 0;
-  history.replaceState(null, '', '/practicar');
+  history.replaceState(null, '', '/mi-ruta');
   window.scrollTo = () => undefined;
   vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
     const key = `${init.method ?? 'GET'} ${url.replace('/api/v1/practice', '')}`;
@@ -106,7 +108,7 @@ it('tocar un tema de la ruta abre el nivel que le toca', async () => {
   render(<MyPath title="Mi ruta" />);
   await userEvent.click(await screen.findByRole('button', { name: /^Tema a/ }));
   expect(sent('POST /sessions')).toEqual([{ topic_id: 'a', level: 2 }]);
-  expect(location.pathname).toBe('/practicar/p');
+  expect(location.pathname).toBe('/mi-ruta/sesion/p');
 });
 
 it('una ruta vacía dice cómo se llena', async () => {
@@ -114,7 +116,10 @@ it('una ruta vacía dice cómo se llena', async () => {
   render(<MyPath title="Mi ruta" />);
   expect(await screen.findByText('Tu ruta todavía está vacía.')).toBeInTheDocument();
   expect(screen.queryByText('Tema a')).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Agregar temas' })).toHaveAttribute('href', '/practicar');
+  expect(screen.getByRole('link', { name: 'Agregar temas' })).toHaveAttribute(
+    'href',
+    '/mi-ruta/temas',
+  );
 });
 
 it('con 40 temas abre solo la unidad donde va, y el buscador no mira las tildes', async () => {
@@ -156,7 +161,7 @@ it('un nivel sin preguntas no se puede tocar, y si ya no quedan se dice por qué
   expect(within(row).getAllByRole('button')).toHaveLength(2);
   await userEvent.click(screen.getByRole('button', { name: 'Tema a, nivel 2: sin empezar' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Aquí ya no hay preguntas');
-  expect(location.pathname).toBe('/practicar');
+  expect(location.pathname).toBe('/mi-ruta');
 });
 
 it('agrega y quita un tema del banco general sin moverlo de lugar', async () => {
@@ -209,7 +214,7 @@ it('da la pista al primer fallo, y al terminar dice cómo quedó el nivel', asyn
   expect(screen.queryByRole('button', { name: /Subir/ })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Practicar otra vez' }));
   expect(sent('POST /sessions')).toEqual([{ topic_id: 'a', level: 2 }]);
-  expect(location.pathname).toBe('/practicar/otra');
+  expect(location.pathname).toBe('/mi-ruta/sesion/otra');
 });
 
 it('si domina el nivel, ofrece subir al siguiente que tiene preguntas', async () => {
@@ -246,11 +251,54 @@ it('los errores dicen cuánto falta, se repasan juntos y se puede ver la última
   expect(await screen.findByText('Falta 1 acierto')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /Capital del Perú/ })).toHaveTextContent('Fallada 1 vez');
   await userEvent.click(screen.getByRole('button', { name: 'Repasar 1 pregunta' }));
-  expect(location.pathname).toBe('/practicar/p');
+  expect(location.pathname).toBe('/mi-ruta/sesion/p');
   list.unmount();
 
   render(<ErrorReview id="e" />);
   expect(await screen.findByDisplayValue('Cusco')).toBeDisabled();
   expect(screen.getByText('Se fundó en 1535.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Comprobar' })).not.toBeInTheDocument();
+});
+
+it('en el curso se practican sus temas y los del banco general, con sus niveles a la vista', async () => {
+  history.replaceState(null, '', '/cursos/c/practicar');
+  routes = {
+    'GET ?course=c': data(
+      map(
+        [
+          topic('a', { state: 'STARTED', mastered: 1, next: 2 }),
+          topic('b', { course: null, mine: false }),
+        ],
+        { errors: 3 },
+      ),
+    ),
+    'POST /sessions': data(session()),
+  };
+  render(<PracticePages place={inCourse('c')} />);
+  expect(await screen.findByText('¿Qué quieres practicar?')).toBeInTheDocument();
+  expect(screen.getByText('Geografía · 1 de 2 niveles')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /^Cuaderno de errores/ })).toHaveAttribute(
+    'href',
+    '/cursos/c/practicar/errores',
+  );
+  expect(screen.queryByText('Tema b')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Banco general' }));
+  expect(screen.getByRole('button', { name: 'Empezar: Tema b' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'De este curso' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar: Tema a' }));
+  expect(sent('POST /sessions')).toEqual([{ topic_id: 'a', level: 2 }]);
+  expect(location.pathname).toBe('/cursos/c/practicar/sesion/p');
+});
+
+it('el cuaderno de errores de un curso trae y repasa solo los suyos', async () => {
+  history.replaceState(null, '', '/cursos/c/practicar/errores');
+  routes = {
+    'GET /errors?course=c': data([
+      { id: 'e', topic: 'Capitales', level: 2, times: 1, streak: 0, stem: '¿Cuál?' },
+    ]),
+    'POST /errors/sessions?course=c': data(session({ topic: null, level: null })),
+  };
+  render(<PracticePages place={inCourse('c')} />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Repasar 1 pregunta' }));
+  expect(location.pathname).toBe('/cursos/c/practicar/sesion/p');
 });

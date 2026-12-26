@@ -38,9 +38,7 @@ import {
   ShoppingCart,
   SwatchBook,
   Tag,
-  Target,
   TicketPercent,
-  Timer,
   TrendingUp,
   Upload,
   UserRound,
@@ -128,24 +126,6 @@ const screens: Record<Role, Record<string, Screen>> = {
       about: 'Tu avance, tema por tema, como un camino.',
       feature: 'path',
     },
-    '/practicar': {
-      icon: Target,
-      label: 'Practicar',
-      about: 'Ejercicios por tema, en cinco niveles.',
-      feature: 'practice',
-    },
-    '/simulacros': {
-      icon: Timer,
-      label: 'Simulacros',
-      about: 'Exámenes de práctica con el tiempo y el puntaje de uno real.',
-      feature: 'mocks',
-    },
-    '/retos': {
-      icon: Medal,
-      label: 'Retos e insignias',
-      about: 'Tus puntos, los retos con premio y lo que ganaste.',
-      feature: 'rewards',
-    },
     '/horario': timetable,
   },
   TEACHER: {
@@ -186,12 +166,6 @@ const screens: Record<Role, Record<string, Screen>> = {
       label: 'Avance del curso',
       about: 'Hasta dónde llega cada grupo.',
       need: 'reports.view',
-    },
-    '/simulacros': {
-      icon: Timer,
-      label: 'Simulacros',
-      about: 'Exámenes de práctica por áreas, para tus alumnos.',
-      feature: 'mocks',
     },
     '/retos': {
       icon: Medal,
@@ -334,12 +308,6 @@ const screens: Record<Role, Record<string, Screen>> = {
       label: 'Retos',
       about: 'Retos con premio para los alumnos.',
       feature: 'rewards',
-    },
-    '/simulacros': {
-      icon: Timer,
-      label: 'Simulacros',
-      about: 'Exámenes de práctica por áreas, para los alumnos.',
-      feature: 'mocks',
     },
     '/alumnos': {
       icon: GraduationCap,

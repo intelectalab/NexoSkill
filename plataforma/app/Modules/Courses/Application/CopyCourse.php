@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 final readonly class CopyCourse
 {
     /** Lo que es de esa edición y no se repite: su clave, su publicación y sus inscripciones. */
-    private const array LEFT_OUT = ['id', 'title', 'status', 'published_version_id', 'created_by', 'created_at', 'draft_changed_at', 'enroll_key', 'publish_at', 'publish_by', 'publish_problem'];
+    private const array LEFT_OUT = ['id', 'title', 'status', 'published_version_id', 'created_by', 'created_at', 'draft_changed_at', 'enroll_key', 'publish_at', 'publish_by', 'publish_problem', 'everyone'];
 
     public function __construct(private TenantContext $context, private CourseDraft $draft, private BankCopies $banks, private GradedItems $graded) {}
 
@@ -42,7 +42,7 @@ final readonly class CopyCourse
             $map = $this->banks->copy($from, $id);
             $items = $this->content($from, $id, $map, $days);
             $this->graded->copyGrading($from, $id, $items);
-            event(new CourseCopied($from, $id));
+            event(new CourseCopied($from, $id, $map['questions'], $map['topics'], $days));
             DB::table('audit_events')->insert(['tenant_id' => $row['tenant_id'], 'actor_user_id' => $this->context->userId(), 'action' => 'course.copied',
                 'subject_type' => 'course', 'subject_id' => $id, 'changes_json' => json_encode(['from' => $row['title']], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
 

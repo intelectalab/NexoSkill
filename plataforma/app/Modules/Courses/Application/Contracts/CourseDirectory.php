@@ -37,11 +37,12 @@ interface CourseDirectory
     public function taught(?string $teacherId = null): array;
 
     /**
-     * Los cursos publicados en los que está ese alumno.
+     * Los cursos publicados en los que está ese alumno. Con una parte, los que la tienen: `practice` y `mocks`,
+     * abiertos hoy, o `lessons`, sin los que son solo de simulacros.
      *
      * @return array<string, string> título por curso
      */
-    public function attended(string $studentId): array;
+    public function attended(string $studentId, ?string $part = null): array;
 
     /**
      * Los nombres de esos cursos, como están en el borrador. Solo para quien ve todos.

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { day } from '../dates';
 import { asApiError } from '../http';
 import { card, Tag } from '../participation/common';
+import { Parts, Title, usePlace } from '../practice/place';
 import { navigate } from '../router';
 import { Bar } from '../ui/Bar';
 import { Button } from '../ui/Button';
@@ -16,14 +17,15 @@ import { type Tab, Tabs } from './Tabs';
 import { texts } from './texts';
 
 export function MyRewards({ tab }: { tab: Tab }) {
-  const [data, error] = useLoad((signal) => rewards.mine(signal), tab);
+  const { base, course } = usePlace();
+  const [data, error] = useLoad((signal) => rewards.mine(course, signal), `${base}/${tab}`);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const start = async (id: string) => {
     setBusy(true);
     setProblem(null);
     try {
-      navigate(`/retos/intento/${(await rewards.start(id)).id}`);
+      navigate(`${base}/retos/intento/${(await rewards.start(id)).id}`);
     } catch (e) {
       setProblem(asApiError(e).message);
     }
@@ -32,7 +34,8 @@ export function MyRewards({ tab }: { tab: Tab }) {
 
   return (
     <section className="grid gap-6">
-      <Tabs tab={tab}>
+      <Parts part="challenges" />
+      <Tabs tab={tab} base={`${base}/retos`} title={<Title>{texts.title}</Title>}>
         {data && (
           <div className="grid gap-1">
             <p className="flex items-center gap-3 text-2xl font-bold tabular-nums">

@@ -8,7 +8,7 @@ import { Dialog } from '../ui/Dialog';
 import { Loaded } from '../ui/Loaded';
 import { useLoad } from '../ui/useLoad';
 import type { Me } from './api';
-import { createsOf } from './creates';
+import { type Creation, createsOf } from './creates';
 import { texts } from './texts';
 
 const t = texts.shell;
@@ -19,13 +19,13 @@ const row =
 export function Create({
   me,
   template,
-  choosing = false,
+  choosing = null,
   onClose,
 }: {
   me: Me;
   template: Template | undefined;
-  /** Empieza ya en «¿En qué curso?». */
-  choosing?: boolean;
+  /** Empieza ya en «¿En qué curso?», para crear esto. */
+  choosing?: Creation | null;
   onClose: () => void;
 }) {
   const [asking, setAsking] = useState(choosing);
@@ -34,29 +34,32 @@ export function Create({
     navigate(path, { open });
   };
   return (
-    <Dialog key={String(asking)} title={asking ? t.whichCourse : t.create} onClose={onClose}>
+    <Dialog key={asking?.kind ?? ''} title={asking ? t.whichCourse : t.create} onClose={onClose}>
       <div className="grid gap-5">
         {asking ? (
-          <Courses onPick={(id) => go(`/cursos/${id}`, false)} />
+          <Courses onPick={(id) => go(`/cursos/${id}${asking.tail}`, asking.open)} />
         ) : (
           <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {createsOf(me, template).map(({ kind, label, icon: Icon, path, open }) => (
-              <li key={kind} className="grid">
-                <button
-                  type="button"
-                  onClick={() => (path === null ? setAsking(true) : go(path, open))}
-                  className={`grid min-h-20 content-start gap-2 ${row}`}
-                >
-                  <Icon aria-hidden="true" className="text-brand-ink size-6" strokeWidth={1.8} />
-                  {label}
-                </button>
-              </li>
-            ))}
+            {createsOf(me, template).map((one) => {
+              const { icon: Icon } = one;
+              return (
+                <li key={one.kind} className="grid">
+                  <button
+                    type="button"
+                    onClick={() => (one.path === null ? setAsking(one) : go(one.path, one.open))}
+                    className={`grid min-h-20 content-start gap-2 ${row}`}
+                  >
+                    <Icon aria-hidden="true" className="text-brand-ink size-6" strokeWidth={1.8} />
+                    {one.label}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
         <div className="flex flex-wrap gap-3">
           {asking && !choosing && (
-            <Button look="plain" onClick={() => setAsking(false)}>
+            <Button look="plain" onClick={() => setAsking(null)}>
               {t.back}
             </Button>
           )}

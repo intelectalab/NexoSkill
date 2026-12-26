@@ -12,7 +12,13 @@ export const texts = {
   } satisfies Record<State, string>,
   level: (n: number) => `Nivel ${String(n)}`,
   mastered: (n: number, total: number) => `${String(n)} de ${String(total)} dominados`,
-  places: { added: 'Temas que agregaste', other: 'Del banco general' },
+  parts: {
+    topics: 'Practicar',
+    errors: 'Cuaderno de errores',
+    challenges: 'Retos',
+    history: 'Últimas prácticas',
+  },
+  places: { mine: 'Mis temas', added: 'Temas que agregaste', other: 'Del banco general' },
   path: {
     title: 'Mi ruta',
     about: 'Toca un tema para seguir donde te quedaste.',
@@ -26,8 +32,22 @@ export const texts = {
     levels: (mastered: number, total: number) =>
       `${String(mastered)} de ${plural(total, 'nivel', 'niveles')}`,
   },
+  course: {
+    title: '¿Qué quieres practicar?',
+    about: 'Elige un tema y toca un nivel. Son 5 preguntas cortas.',
+    source: 'De dónde salen',
+    sources: { own: 'De este curso', general: 'Banco general' },
+    legend: 'Qué dice cada nivel',
+    sofar: (mastered: number, total: number) =>
+      mastered === 0
+        ? 'sin dominar'
+        : `${String(mastered)} de ${plural(total, 'nivel', 'niveles')}`,
+    start: 'Empezar',
+    go: 'Continuar',
+  },
   practice: {
     title: 'Practicar',
+    all: 'Todos los temas',
     about: 'Dos aciertos seguidos a la primera dominan un nivel. Nada de esto cambia tus notas.',
     streak: (days: number) => plural(days, 'día seguido', 'días seguidos'),
     noStreak: 'Sin racha todavía',
@@ -45,6 +65,8 @@ export const texts = {
   },
   session: {
     back: 'Volver a Practicar',
+    toPath: 'Volver a mi ruta',
+    topics: 'Ver los temas',
     drill: 'Errores por repasar',
     concept: 'Repasar el tema antes de empezar',
     counted: {
@@ -75,7 +97,7 @@ export const texts = {
     resume: 'Seguir',
   },
   errors: {
-    title: 'Errores por repasar',
+    title: 'Cuaderno de errores',
     about: 'Cada pregunta sale de aquí con dos aciertos seguidos a la primera.',
     start: (n: number) => `Repasar ${plural(n, 'pregunta', 'preguntas')}`,
     empty: 'No tienes errores por repasar. Aquí llegan las preguntas que falles al practicar.',

@@ -145,7 +145,8 @@ const send = <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown
   request<{ data: T }>(method, path, { body }).then((r) => r.data);
 
 export const rewards = {
-  mine: (signal?: AbortSignal) => get<MyRewards>('/rewards', signal),
+  mine: (course: string | null, signal?: AbortSignal) =>
+    get<MyRewards>(course === null ? '/rewards' : `/rewards?course=${course}`, signal),
   start: (challenge: string) => send<Attempt>('POST', `/challenges/${challenge}/attempts`),
   attempt: (id: string, signal?: AbortSignal) => get<Attempt>(`/challenge-attempts/${id}`, signal),
   answer: (id: string, question: string, key: string, response: unknown) =>

@@ -12,34 +12,27 @@ import { useLoad } from '../ui/useLoad';
 import { mocks, type MyMock } from './api';
 import { texts } from './texts';
 
-/** Los simulacros, para el alumno. */
-export function MyMocks() {
-  const [list, error] = useLoad((signal) => mocks.mine(signal), 'mine');
+/** Los simulacros de un curso, para el alumno. */
+export function MyMocks({ course }: { course: string }) {
+  const [list, error] = useLoad((signal) => mocks.mine(course, signal), course);
   const [asking, setAsking] = useState<MyMock | null>(null);
+  const open = (attempt: string) => navigate(`/cursos/${course}/simulacros/${attempt}`);
   return (
-    <section className="grid gap-6">
-      <header className="grid gap-1">
-        <h1 className="text-4xl font-bold">{texts.title}</h1>
-        <p className="text-muted text-lg">{texts.about}</p>
-      </header>
+    <section className="grid gap-5">
+      <p className="bg-soft rounded-xl px-4 py-3">
+        <b>{texts.practice}</b> {texts.unmarkedLong}
+      </p>
       <Loaded value={list} error={error}>
         {(all) =>
           all.length === 0 ? (
             <p className="text-lg">{texts.empty}</p>
           ) : (
             <>
-              <ul className="grid gap-4 lg:grid-cols-2">
-                {all.map((m) => (
-                  <Mock
-                    key={m.id}
-                    mock={m}
-                    onStart={() => {
-                      if (m.open === null) setAsking(m);
-                      else navigate(`/simulacros/intento/${m.open}`);
-                    }}
-                  />
-                ))}
-              </ul>
+              <Table
+                all={all}
+                course={course}
+                onStart={(m) => (m.open === null ? setAsking(m) : open(m.open))}
+              />
               <Progress all={all} />
             </>
           )
@@ -51,9 +44,7 @@ export function MyMocks() {
           detail={texts.askDetail(asking.minutes)}
           action={texts.start}
           cancel={texts.notNow}
-          onConfirm={async () =>
-            navigate(`/simulacros/intento/${(await mocks.start(asking.id)).id}`)
-          }
+          onConfirm={async () => open((await mocks.start(asking.id)).id)}
           onClose={() => setAsking(null)}
         />
       )}
@@ -61,70 +52,143 @@ export function MyMocks() {
   );
 }
 
-function Mock({ mock: m, onStart }: { mock: MyMock; onStart: () => void }) {
+const best = (m: MyMock) =>
+  m.attempts.reduce<MyMock['attempts'][number] | null>(
+    (top, a) => (a.points !== null && a.points > (top?.points ?? -Infinity) ? a : top),
+    null,
+  );
+
+/** En el celular cada simulacro es un bloque, con el nombre de cada dato al lado. */
+function Table({
+  all,
+  course,
+  onStart,
+}: {
+  all: MyMock[];
+  course: string;
+  onStart: (mock: MyMock) => void;
+}) {
+  const [name, questions, time, top, action] = texts.columns;
+  const cell = 'md:border-line md:border-b md:px-3 md:py-3 align-top';
+  const label = 'text-muted md:hidden';
+  return (
+    <table className="block w-full border-separate border-spacing-0 text-left md:table">
+      <thead className="text-muted hidden text-[15px] md:table-header-group">
+        <tr>
+          {[name, questions, time, top, action].map((title, i) => (
+            <th key={title} scope="col" className="border-line border-b px-3 py-2 font-medium">
+              <span className={i === 4 ? 'sr-only' : ''}>{title}</span>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="grid gap-3 md:table-row-group">
+        {all.map((m) => {
+          const can = m.state === 'OPEN' || m.state === 'RUNNING';
+          const score = best(m);
+          return (
+            <tr
+              key={m.id}
+              className="border-line bg-surface grid gap-1 rounded-2xl border p-4 md:table-row md:bg-transparent"
+            >
+              <th scope="row" className={`${cell} font-normal`}>
+                <Name mock={m} course={course} />
+              </th>
+              <td className={`${cell} tabular-nums`}>
+                <span className={label}>{questions}: </span>
+                {m.questions}
+              </td>
+              <td className={`${cell} whitespace-nowrap tabular-nums`}>
+                <span className={label}>{time}: </span>
+                {texts.minutes(m.minutes)}
+              </td>
+              <td className={`${cell} tabular-nums`}>
+                <span className={label}>{top}: </span>
+                {score?.points != null && score.max !== null
+                  ? texts.of(score.points, score.max)
+                  : m.attempts.length > 0
+                    ? texts.correcting
+                    : '—'}
+              </td>
+              <td className={`${cell} max-md:pt-2`}>
+                {can && (
+                  <Button
+                    look={m.attempts.length > 0 && m.state !== 'RUNNING' ? 'plain' : 'main'}
+                    onClick={() => onStart(m)}
+                  >
+                    {m.state === 'RUNNING'
+                      ? texts.keepGoing
+                      : m.attempts.length > 0
+                        ? texts.again
+                        : texts.start}
+                    <span className="sr-only">: {m.title}</span>
+                  </Button>
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+/** Su nombre, cuándo se puede dar y, al abrirlo, cómo es y lo que ya sacó. */
+function Name({ mock: m, course }: { mock: MyMock; course: string }) {
   const state = texts.states[m.state];
   const can = m.state === 'OPEN' || m.state === 'RUNNING';
   return (
-    <li className={`${card} content-between`}>
-      <div className="grid gap-2">
-        <h2 className="text-xl font-bold break-words">{m.title}</h2>
-        <p className="flex flex-wrap gap-2 empty:hidden">
-          {m.course && <Tag>{m.course}</Tag>}
-          {state && <Tag warn={m.state === 'RUNNING'}>{state}</Tag>}
-        </p>
-        {m.instructions && <p className="break-words whitespace-pre-line">{m.instructions}</p>}
-        <p className="font-semibold">{texts.facts(m.questions, m.minutes, m.max)}</p>
-        <p className="text-muted">
-          {m.areas.map((a) => texts.area(a.name, a.questions)).join(' · ')}
-        </p>
-        <p>
-          {texts.penalty(m.penalty)} {m.pass !== null && texts.pass(m.pass)}
-        </p>
-        {(can || m.state === 'SOON') && (
-          <p>
-            {m.state === 'SOON' && m.opens_at && `${texts.opens(when(m.opens_at))} `}
-            {m.closes_at && `${texts.closes(when(m.closes_at))} `}
-            {m.state !== 'RUNNING' && texts.left(m.attempts_left, m.attempts_max)}
-          </p>
-        )}
-      </div>
-      {can && (
-        <Button className="justify-self-start" onClick={onStart}>
-          {m.state === 'RUNNING'
-            ? texts.keepGoing
-            : m.attempts.length > 0
-              ? texts.again
-              : texts.start}
+    <div className="grid gap-1">
+      <b className="text-lg leading-tight break-words">{m.title}</b>
+      {state && (
+        <span>
+          <Tag warn={m.state === 'RUNNING'}>{state}</Tag>
+        </span>
+      )}
+      {(can || m.state === 'SOON') && (
+        <span className="text-muted">
+          {m.state === 'SOON' && m.opens_at && `${texts.opens(when(m.opens_at))} `}
+          {m.closes_at && `${texts.closes(when(m.closes_at))} `}
+          {m.state !== 'RUNNING' && texts.left(m.attempts_left, m.attempts_max)}
+        </span>
+      )}
+      <details>
+        <summary className="text-brand-ink min-h-11 cursor-pointer py-2.5 font-semibold">
+          {m.attempts.length > 0 ? texts.moreYours : texts.more}
           <span className="sr-only">: {m.title}</span>
-        </Button>
-      )}
-      {m.attempts.length > 0 && (
-        <div className="border-line border-t pt-3">
-          <h3 className="font-semibold">{texts.yours}</h3>
-          <ul className="divide-line divide-y">
-            {m.attempts.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-x-4">
-                <span className="flex-1">
-                  {texts.attempt(a.number)}:{' '}
-                  <b className="tabular-nums">
-                    {a.points === null || a.max === null
-                      ? texts.correcting
-                      : texts.of(a.points, a.max)}
-                  </b>
-                </span>
-                <Link
-                  to={`/simulacros/intento/${a.id}`}
-                  aria-label={texts.seeOne(m.title, a.number)}
-                  className="text-brand-ink flex min-h-11 items-center px-2 font-semibold"
-                >
-                  {texts.see}
-                </Link>
-              </li>
-            ))}
-          </ul>
+        </summary>
+        <div className="grid gap-2 pb-2">
+          {m.instructions && <p className="break-words whitespace-pre-line">{m.instructions}</p>}
+          <p>
+            {m.areas.map((a) => texts.area(a.name, a.questions)).join(' · ')}. {texts.most(m.max)}{' '}
+            {texts.penalty(m.penalty)} {m.pass !== null && texts.pass(m.pass)}
+          </p>
+          {m.attempts.length > 0 && (
+            <ul aria-label={texts.yours} className="divide-line border-line divide-y border-t">
+              {m.attempts.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center gap-x-4">
+                  <span className="flex-1">
+                    {texts.attempt(a.number)}:{' '}
+                    <b className="tabular-nums">
+                      {a.points === null || a.max === null
+                        ? texts.correcting
+                        : texts.of(a.points, a.max)}
+                    </b>
+                  </span>
+                  <Link
+                    to={`/cursos/${course}/simulacros/${a.id}`}
+                    aria-label={texts.seeOne(m.title, a.number)}
+                    className="text-brand-ink flex min-h-11 items-center px-2 font-semibold"
+                  >
+                    {texts.see}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-      )}
-    </li>
+      </details>
+    </div>
   );
 }
 

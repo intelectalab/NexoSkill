@@ -22,7 +22,7 @@ import {
   mocks,
   type Topic,
 } from './api';
-import { available, blankArea, usable } from './templates';
+import { available, blankArea } from './templates';
 import { texts } from './texts';
 
 const t = texts.form;
@@ -58,28 +58,12 @@ export function MockForm({
     onSaved(await mocks.save(mock?.id ?? null, draft, publish.current));
   });
   const e = form.fields;
-  const topics = usable(data.topics, draft.course_id);
 
   const setArea = (at: number, change: Partial<Area>) =>
     set({ areas: draft.areas.map((a, i) => (i === at ? { ...a, ...change } : a)) });
-  const setCourse = (courseId: string | null) => {
-    const still = new Set(usable(data.topics, courseId).map((x) => x.id));
-    set({
-      course_id: courseId,
-      // Las elegidas del curso anterior no sirven en otro
-      areas: draft.areas.map((a) => ({
-        ...a,
-        topics: a.topics.filter((id) => still.has(id)),
-        questions: [],
-      })),
-    });
-  };
-
   return (
     <form onSubmit={form.onSubmit} noValidate className="grid gap-6">
-      <h1 className="text-3xl font-bold break-words sm:text-4xl">
-        {mock?.title ?? texts.manage.create}
-      </h1>
+      <h2 className="text-2xl font-bold break-words">{mock?.title ?? texts.manage.create}</h2>
       {locked && (
         <p className="bg-warn-soft text-warn rounded-xl px-4 py-3 font-semibold">{t.locked}</p>
       )}
@@ -102,14 +86,6 @@ export function MockForm({
               onChange={(x) => set({ instructions: x.target.value })}
               error={e.instructions}
             />
-            <Select
-              label={t.who}
-              disabled={locked}
-              options={{ '': t.everyone, ...data.courses }}
-              value={draft.course_id ?? ''}
-              onChange={(x) => setCourse(x.target.value || null)}
-              error={e.course_id}
-            />
           </section>
 
           <section className="grid gap-4">
@@ -123,7 +99,7 @@ export function MockForm({
                 key={keys[i]}
                 at={i}
                 area={area}
-                topics={topics}
+                topics={data.topics}
                 courseId={draft.course_id}
                 locked={locked}
                 errors={e}
@@ -319,7 +295,7 @@ function AreaFields({
   at: number;
   area: Area;
   topics: Topic[];
-  courseId: string | null;
+  courseId: string;
   locked: boolean;
   errors: Record<string, string>;
   onChange: (change: Partial<Area>) => void;
