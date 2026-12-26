@@ -399,6 +399,8 @@ export const texts = {
     key: 'Clave',
   },
   import: {
+    onlyFirst: (n: number) =>
+      n === 1 ? 'Agregar solo el primero' : `Agregar los primeros ${String(n)}`,
     title: 'Cargar lista de alumnos',
     steps: [
       'Descarga la plantilla y ábrela en Excel.',

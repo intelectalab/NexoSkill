@@ -9,6 +9,7 @@ use App\Modules\Agenda\Domain\Events\ExcuseSent;
 use App\Modules\Agenda\Domain\Events\ReminderCame;
 use App\Modules\Assessment\Domain\Events\DeadlineExtended;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
+use App\Modules\Billing\Domain\Events\PlanNews;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
@@ -147,6 +148,11 @@ final readonly class WhenToNotify
     {
         $this->notifier->send([$event->authorId], 'SUPPORT', $event->solved ? 'Resolvieron tu consulta' : 'Respondieron tu consulta',
             "«{$event->subject}». ".($event->solved ? 'Entra para leer la respuesta y calificarla.' : 'Entra para leer la respuesta.'), "/ayuda/{$event->ticketId}", 'support:'.Str::uuid());
+    }
+
+    public function plan(PlanNews $event): void
+    {
+        $this->notifier->send($this->people->administratorsWho('institution.manage'), 'PLAN', $event->title, $event->body, '/plan-y-consumo', $event->key, severity: $event->severity, action: 'Ver mi plan');
     }
 
     public function complaint(ComplaintFiled $event): void

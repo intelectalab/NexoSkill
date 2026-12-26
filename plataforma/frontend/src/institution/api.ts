@@ -192,10 +192,11 @@ export const api = {
     request<Data<Person>>('POST', `/people/${id}/children/${student}/confirm`).then(data),
   removeChild: (id: string, student: string) =>
     request<Data<Person>>('DELETE', `/people/${id}/children/${student}`).then(data),
-  importStudents: (file: File, signed: boolean) => {
+  importStudents: (file: File, signed: boolean, onlyFit: boolean) => {
     const body = new FormData();
     body.set('file', file);
     if (signed) body.set('signed', '1');
+    if (onlyFit) body.set('only_fit', '1');
     return request<Data<ImportResult>>('POST', '/people/import', { body }).then(data);
   },
 };

@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Billing\Application\Contracts;
+
+/** Lo que un plan puede limitar, para quien administra los planes. */
+interface PlanCatalog
+{
+    /** @return list<array{key: string, name: string, kind: 'COUNT'|'AMOUNT'|'FEATURE'}> */
+    public function keys(): array;
+
+    /**
+     * Lo que trae, para quien compara planes: «Hasta 150 alumnos», «Certificados».
+     *
+     * @param  array<string, int|null>  $limits
+     * @return list<string>
+     */
+    public function lines(array $limits): array;
+}

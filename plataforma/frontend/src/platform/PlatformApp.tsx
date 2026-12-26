@@ -16,10 +16,14 @@ import { platformTools, TextToolsContext } from '../ui/text/upload';
 import { type Admin, api } from './api';
 import { Activate } from './Activate';
 import { ClientForm } from './ClientForm';
+import { Clients } from './Clients';
 import { Header, pageAt, pagesOf } from './Header';
 import { Institutions } from './Institutions';
 import { LandingEditor } from './LandingEditor';
 import { Login } from './Login';
+import { Money } from './Money';
+import { OneClient } from './OneClient';
+import { Plans } from './Plans';
 import { Posts } from './Posts';
 import { Team } from './Team';
 import { texts } from './texts';
@@ -65,6 +69,25 @@ export function PlatformApp() {
           <Team admin={me} />
         </main>
       );
+    const wide = 'mx-auto max-w-7xl px-4 py-8';
+    if (path === '/planes')
+      return (
+        <main className={wide}>
+          <Plans edits={me.permissions.includes('plans')} />
+        </main>
+      );
+    if (path === '/cobros')
+      return (
+        <main className={wide}>
+          <Money />
+        </main>
+      );
+    if (/^\/uso(\/|$)/.test(path)) {
+      const id = path.split('/')[2];
+      return (
+        <main className={wide}>{id ? <OneClient key={id} id={id} admin={me} /> : <Clients />}</main>
+      );
+    }
     if (path === '/portada') return <LandingEditor onLeave={leave} />;
     if (path === '/blog') return <Posts />;
     if (/^\/prospectos(\/|$)/.test(path))

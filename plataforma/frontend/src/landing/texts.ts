@@ -222,6 +222,7 @@ export const texts = {
     free: (months: number) => (months === 1 ? '1 mes gratis' : `${String(months)} meses gratis`),
     ask: 'Solicitar prueba',
     note: 'Los paga la institución, no sus alumnos.',
+    launch: 'Beneficios de lanzamiento, pueden cambiar con 30 días de aviso.',
   },
   quotes: 'Lo que dicen nuestros clientes',
   blog: {

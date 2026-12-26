@@ -36,12 +36,12 @@ final class MockExamsServiceProvider extends ServiceProvider
 
         Route::prefix('api/v1/mocks')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
             Route::get('manage', [ManageController::class, 'show']);
-            Route::post('/', [ManageController::class, 'store'])->middleware('may:exams.manage');
+            Route::post('/', [ManageController::class, 'store'])->middleware(['may:exams.manage', 'plan:MOCKS']);
             Route::prefix('{mock}')->whereUuid('mock')->group(function (): void {
                 Route::put('/', [ManageController::class, 'update'])->middleware('may:exams.manage');
                 Route::delete('/', [ManageController::class, 'destroy'])->middleware('may:exams.manage');
-                Route::post('publish', [ManageController::class, 'publish'])->middleware('may:exams.manage');
-                Route::post('duplicate', [ManageController::class, 'duplicate'])->middleware('may:exams.manage');
+                Route::post('publish', [ManageController::class, 'publish'])->middleware(['may:exams.manage', 'plan:MOCKS']);
+                Route::post('duplicate', [ManageController::class, 'duplicate'])->middleware(['may:exams.manage', 'plan:MOCKS']);
                 Route::get('sample', [ManageController::class, 'sample']);
                 Route::get('results', [ManageController::class, 'results']);
             });

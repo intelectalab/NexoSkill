@@ -101,8 +101,8 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::get('summary', [SalesController::class, 'summary']);
                 Route::get('offers', [SalesController::class, 'offers']);
                 Route::get('offers/{course}', [SalesController::class, 'offer'])->whereUuid('course');
-                Route::put('offers/{course}', [SalesController::class, 'price'])->whereUuid('course');
-                Route::put('offers/{course}/modules', [SalesController::class, 'modules'])->whereUuid('course');
+                Route::put('offers/{course}', [SalesController::class, 'price'])->whereUuid('course')->middleware('plan:SALES');
+                Route::put('offers/{course}/modules', [SalesController::class, 'modules'])->whereUuid('course')->middleware('plan:SALES');
                 Route::get('receivables', [SalesController::class, 'receivables']);
                 Route::prefix('receivables/{due}')->whereUuid('due')->group(function (): void {
                     Route::post('pay', [SalesController::class, 'collect']);
@@ -112,21 +112,21 @@ final class SalesServiceProvider extends ServiceProvider
                 });
                 Route::put('instructions', [SalesController::class, 'explain']);
                 Route::get('online', [OnlineController::class, 'show']);
-                Route::put('online', [OnlineController::class, 'connect']);
+                Route::put('online', [OnlineController::class, 'connect'])->middleware('plan:SALES');
                 Route::delete('online', [OnlineController::class, 'disconnect']);
                 Route::post('online/test', [OnlineController::class, 'test']);
                 Route::put('overdue', [SalesController::class, 'onOverdue']);
-                Route::post('bundles', [SalesController::class, 'bundle']);
+                Route::post('bundles', [SalesController::class, 'bundle'])->middleware('plan:SALES');
                 Route::put('bundles/{bundle}', [SalesController::class, 'bundle'])->whereUuid('bundle');
                 Route::get('plans', [PlanController::class, 'index']);
-                Route::post('plans', [PlanController::class, 'save']);
+                Route::post('plans', [PlanController::class, 'save'])->middleware('plan:SALES');
                 Route::put('plans/{plan}', [PlanController::class, 'save'])->whereUuid('plan');
                 Route::post('plans/{plan}/people', [PlanController::class, 'register'])->whereUuid('plan');
                 Route::get('subscriptions', [PlanController::class, 'people']);
                 Route::post('subscriptions/{subscription}/cancel', [PlanController::class, 'cancel'])->whereUuid('subscription');
                 Route::post('subscriptions/{subscription}/resume', [PlanController::class, 'resume'])->whereUuid('subscription');
                 Route::get('coupons', [SalesController::class, 'coupons']);
-                Route::post('coupons', [SalesController::class, 'coupon']);
+                Route::post('coupons', [SalesController::class, 'coupon'])->middleware('plan:SALES');
                 Route::put('coupons/{coupon}', [SalesController::class, 'coupon'])->whereUuid('coupon');
                 Route::prefix('leads')->group(fn () => LeadController::routes());
                 Route::get('companies', [CompanyController::class, 'index']);

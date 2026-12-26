@@ -48,14 +48,14 @@ final class CertificatesServiceProvider extends ServiceProvider
             Route::middleware('person:STUDENT')->get('learn/certificates', [CertificateController::class, 'mine']);
             Route::middleware(['person:COORDINATOR', 'may:certificates.manage'])->group(function (): void {
                 Route::get('certificate-templates', [TemplateController::class, 'index']);
-                Route::post('certificate-templates', [TemplateController::class, 'save']);
+                Route::post('certificate-templates', [TemplateController::class, 'save'])->middleware('plan:CERTIFICATES');
                 Route::put('certificate-templates/{template}', [TemplateController::class, 'save'])->whereUuid('template');
                 Route::delete('certificate-templates/{template}', [TemplateController::class, 'destroy'])->whereUuid('template');
                 Route::get('issued-certificates', [CertificateController::class, 'issued']);
             });
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
                 Route::get('courses/{course}/certificates', [CertificateController::class, 'index'])->whereUuid('course');
-                Route::put('courses/{course}/certificates', [CertificateController::class, 'configure'])->whereUuid('course')->middleware('may:certificates.manage');
+                Route::put('courses/{course}/certificates', [CertificateController::class, 'configure'])->whereUuid('course')->middleware(['may:certificates.manage', 'plan:CERTIFICATES']);
                 Route::post('issued-certificates/{certificate}/revoke', [CertificateController::class, 'revoke'])->whereUuid('certificate')->middleware('may:certificates.manage');
                 Route::post('issued-certificates/{certificate}/reissue', [CertificateController::class, 'reissue'])->whereUuid('certificate')->middleware('may:certificates.manage');
             });

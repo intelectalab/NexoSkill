@@ -2,20 +2,24 @@ import { texts as leads } from '../leads/texts';
 import { hrefOf, navigate, usePath } from '../router';
 import { texts as support } from '../support/texts';
 import { type Admin, api, type Permission } from './api';
+import { plansTexts } from './plansTexts';
 import { texts } from './texts';
 
-const pages: [path: string, name: string, needs: Permission][] = [
+const pages: [path: string, name: string, ...needs: Permission[]][] = [
   ['/', texts.list.title, 'institutions.view'],
   ['/portada', texts.landing.title, 'site'],
   ['/blog', texts.blog.title, 'site'],
   ['/prospectos', leads.crm, 'leads'],
+  ['/uso', plansTexts.use.title, 'institutions.view', 'billing', 'plans'],
+  ['/cobros', plansTexts.money.title, 'billing'],
+  ['/planes', plansTexts.plans.title, 'plans', 'billing'],
   ['/soporte', support.desk.title, 'support'],
   ['/reclamaciones', support.complaints.title, 'complaints'],
   ['/equipo', texts.team.title, 'team'],
 ];
 /** Lo que su rol le deja abrir. El servidor lo comprueba también. */
 export const pagesOf = (admin: Admin) =>
-  pages.filter(([, , needs]) => admin.permissions.includes(needs));
+  pages.filter(([, , ...needs]) => needs.some((need) => admin.permissions.includes(need)));
 export const pageAt = (path: string) =>
   pages.find(([to]) => to !== '/' && path.startsWith(to))?.[0] ?? '/';
 
@@ -30,7 +34,7 @@ export function Header({ admin, onLeave }: { admin: Admin; onLeave: () => void }
         </div>
         <nav
           aria-label={texts.menu}
-          className="order-last grid w-full grid-cols-2 gap-1 max-sm:pb-3 sm:order-none sm:flex sm:w-auto sm:flex-1"
+          className="order-last grid w-full grid-cols-2 gap-1 max-sm:pb-3 sm:flex sm:flex-wrap"
         >
           {pagesOf(admin).map(([to, name]) => (
             <a
@@ -42,7 +46,7 @@ export function Header({ admin, onLeave }: { admin: Admin; onLeave: () => void }
                 e.preventDefault();
                 navigate(to);
               }}
-              className="aria-[current=page]:bg-page aria-[current=page]:text-ink flex rounded-xl sm:rounded-b-none min-h-12 items-center px-3 sm:px-5 font-semibold no-underline not-aria-[current=page]:hover:bg-black/15"
+              className="aria-[current=page]:bg-page aria-[current=page]:text-ink flex rounded-xl sm:rounded-b-none min-h-12 items-center px-3 sm:px-4 font-semibold no-underline not-aria-[current=page]:hover:bg-black/15"
             >
               {name}
             </a>

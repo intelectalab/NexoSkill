@@ -106,6 +106,11 @@ final class World
         $this->add('certificate_templates', 'plantilla', ['name' => 'Del curso', 'title' => 'Certificado', 'body' => 'por terminar', 'color' => '#33415c']);
         $this->add('certificate_settings', null, [...$inCourse, 'is_enabled' => true, 'template_id' => $this->id['plantilla']]);
         $this->add('reminder_rules', null, ['kind' => 'DUE']);
+        $plan = $this->platform()->table('plans')->where('code', 'PROFESIONAL')->first();
+        $team = platformAdmin()->id;
+        $this->add('tenant_subscriptions', null, ['plan_id' => $plan->id, 'plan_name' => $plan->name, 'is_trial' => false, 'started_on' => '2026-01-01', 'limits_json' => json_encode($this->platform()->table('plan_limits')->where('plan_id', $plan->id)->pluck('value', 'key'))]);
+        $this->add('tenant_limit_overrides', null, ['key' => 'STUDENTS', 'value' => 900, 'reason' => 'x', 'created_by' => $team]);
+        $this->add('tenant_payments', null, ['plan_name' => $plan->name, 'kind' => 'RENEW', 'amount' => 1, 'method' => 'YAPE', 'reference' => (string) Str::uuid(), 'paid_on' => '2026-01-01', 'covers_from' => '2026-01-01', 'covers_to' => '2026-01-31', 'before_json' => '{}', 'created_by' => $team]);
         $this->add('automatic_mails', null, ['kind' => 'GRADE', 'is_on' => false]);
         $this->add('certificates', 'certificado', [...$inCourse, 'student_id' => $this->id['ana'], 'code' => 'AAAA-BBBB-CCCC', 'student_name' => 'Ana Prueba', 'course_title' => 'Matemática', 'institution_name' => 'x']);
         $this->add('announcements', null, [...$inCourse, 'title' => 'Del curso', 'body' => 'x', 'author_id' => $this->id['docente']]);

@@ -19,6 +19,8 @@ export type Permission =
   | 'complaints'
   | 'leads'
   | 'site'
+  | 'plans'
+  | 'billing'
   | 'team';
 
 export interface TeamPerson {

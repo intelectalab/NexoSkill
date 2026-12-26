@@ -10,6 +10,8 @@ final class TeamPermissions
     public const array ALL = [
         'institutions.view' => 'Ver las instituciones',
         'institutions.edit' => 'Crear, cambiar y suspender instituciones',
+        'plans' => 'Cambiar los planes, sus precios, límites y excepciones',
+        'billing' => 'Ver los cobros y registrar pagos',
         'support' => 'Atender los tickets de sus áreas',
         'support.all' => 'Ver los tickets de todas las áreas',
         'support.setup' => 'Cambiar las áreas, los tiempos y las respuestas guardadas',

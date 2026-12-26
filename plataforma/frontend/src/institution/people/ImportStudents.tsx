@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { asApiError } from '../../http';
 import { hrefOf } from '../../router';
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
@@ -23,9 +24,17 @@ export function ImportStudents({
   const [file, setFile] = useState<File | null>(null);
   const [signed, setSigned] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+  /** Cuántos caben en el plan, si la lista trae más. */
+  const [left, setLeft] = useState<number | null>(null);
   const form = useSubmit(async () => {
     if (file === null) return;
-    setResult(await api.importStudents(file, signed));
+    try {
+      setResult(await api.importStudents(file, signed, left !== null));
+    } catch (e) {
+      const { body, code } = asApiError(e);
+      if (code === 'PLAN_LIMIT') setLeft((body as { left?: number }).left ?? null);
+      throw e;
+    }
     onLoaded();
   });
 
@@ -50,7 +59,10 @@ export function ImportStudents({
             label={t.file}
             type="file"
             accept=".xlsx,.csv"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+              setLeft(null);
+            }}
             error={form.fields.file}
             className="py-2.5"
           />
@@ -62,8 +74,8 @@ export function ImportStudents({
             {t.signed}
           </Check>
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" disabled={form.busy || file === null}>
-              {form.busy ? t.working : t.submit}
+            <Button type="submit" disabled={form.busy || file === null || left === 0}>
+              {form.busy ? t.working : left ? t.onlyFirst(left) : t.submit}
             </Button>
             <Button look="plain" onClick={onClose}>
               {texts.cancel}

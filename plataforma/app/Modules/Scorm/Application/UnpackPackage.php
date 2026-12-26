@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Scorm\Application;
 
+use App\Modules\Billing\Application\Contracts\Plan;
 use App\Modules\Files\Application\Contracts\PackageFiles;
 use App\Modules\Scorm\Domain\BadPackage;
 use App\Modules\Scorm\Domain\Manifest;
@@ -39,9 +40,9 @@ final class UnpackPackage implements ShouldQueue
 
     public function __construct(private readonly string $tenantId, private readonly string $packageId) {}
 
-    public function handle(TenantContext $context, PackageFiles $files): void
+    public function handle(TenantContext $context, PackageFiles $files, Plan $plan): void
     {
-        $context->runForTenant($this->tenantId, fn () => $context->elevate(function () use ($files): void {
+        $context->runForTenant($this->tenantId, fn () => $context->elevate(function () use ($files, $plan): void {
             $package = DB::table('scorm_packages')->where('id', $this->packageId)->where('status', 'CHECKING')->first(['directory', 'file_id', 'course_id']);
             if ($package === null) {
                 return;
@@ -51,6 +52,8 @@ final class UnpackPackage implements ShouldQueue
             try {
                 PackageDisk::disk()->deleteDirectory($folder); // lo que dejó un intento anterior
                 [$manifest, $count, $bytes] = $this->unpack(PackageDisk::path($zip), PackageDisk::path($folder), $files);
+                // Cuenta lo que ocupa descomprimido; el .zip ya estaba contado
+                $plan->fits('STORAGE_MB', (int) ceil(max(0, $bytes - (int) filesize(PackageDisk::path($zip))) / 1048576)) || throw new BadPackage('Descomprimido no cabe en el espacio del plan de tu institución.');
                 DB::table('scorm_packages')->where('id', $this->packageId)->update(['status' => 'READY', 'version' => $manifest->version, 'entry' => $manifest->entry, 'title' => $manifest->title,
                     'lessons' => min($manifest->lessons, 30_000), 'mastery_percent' => $manifest->mastery, 'launch_data' => $manifest->launchData, 'files_count' => $count]);
                 $files->settle($package->file_id, true, $bytes);

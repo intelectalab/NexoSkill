@@ -9,6 +9,7 @@ use App\Modules\Agenda\Domain\Events\ExcuseSent;
 use App\Modules\Agenda\Domain\Events\ReminderCame;
 use App\Modules\Assessment\Domain\Events\DeadlineExtended;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
+use App\Modules\Billing\Domain\Events\PlanNews;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Courses\Domain\Events\ItemMoved;
@@ -77,6 +78,7 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(ReminderCame::class, [WhenToNotify::class, 'remind']);
         Event::listen(GuardianConfirmed::class, [WhenToNotify::class, 'guardian']);
 
+        Event::listen(PlanNews::class, [WhenToNotify::class, 'plan']);
         Event::listen(ExcuseSent::class, [WhenToNotify::class, 'excuse']);
         Event::listen(ExcuseDecided::class, [WhenToNotify::class, 'excuseDecided']);
         Event::listen(DaySent::class, [WhenToNotify::class, 'day']);

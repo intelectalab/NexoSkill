@@ -1,0 +1,72 @@
+import { plainDay } from '../dates';
+import type { Limit, Method, Period, PlanState } from './api';
+
+const number = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 });
+
+/** «1.5 GB», «150», y «Sin límite» si no hay número. */
+export const amount = (key: string, value: Limit) =>
+  value === null
+    ? 'Sin límite'
+    : key !== 'STORAGE_MB'
+      ? number.format(value)
+      : value >= 1024
+        ? `${number.format(value / 1024)} GB`
+        : `${number.format(value)} MB`;
+
+export const states: Record<PlanState, string> = {
+  TRIAL: 'En prueba',
+  ACTIVE: 'Al día',
+  LATE: 'Pago atrasado',
+  READ_ONLY: 'Solo lectura',
+  ENDED: 'Cerrada',
+};
+export const methods: Record<Method, string> = {
+  YAPE: 'Yape',
+  TRANSFER: 'Transferencia',
+  DEPOSIT: 'Depósito',
+};
+export const periods: Record<Period, string> = {
+  MONTH: 'Al mes',
+  CYCLE: 'Por ciclo',
+  YEAR: 'Al año',
+};
+
+export const texts = {
+  title: 'Plan y consumo',
+  none: 'Tu institución no tiene límites de plan.',
+  noneAbout: 'Si algo cambia, lo verás aquí y te avisaremos antes.',
+  want: 'Quiero cambiar de plan',
+  plan: (name: string) => `Plan ${name}`,
+  trialUntil: (date: string) => `Tu prueba termina el ${plainDay(date)}.`,
+  renews: (date: string, price: string) => `Se renueva el ${plainDay(date)} por ${price}.`,
+  late: (date: string) =>
+    `Venció el ${plainDay(date)}. Todo sigue funcionando mientras registramos tu pago.`,
+  readOnly: (date: string) =>
+    `Todos pueden entrar, mirar y descargar, pero no se puede agregar ni publicar. Si no se renueva, se cierra el ${plainDay(date)}.`,
+  open: 'No tiene fecha de renovación.',
+  usage: 'Lo que usas',
+  of: (used: string, limit: string) => `${used} de ${limit}`,
+  free: (used: string) => `${used}, sin límite`,
+  full: 'Llegaste al límite',
+  near: 'Cerca del límite',
+  includes: 'Qué incluye',
+  yes: 'Incluido',
+  no: 'No incluido',
+  changes: (date: string) => `Tu plan cambia el ${plainDay(date)}`,
+  kept: 'Nada de lo que ya tienes se borra.',
+  payments: 'Pagos',
+  noPayments: 'Todavía no hay pagos registrados.',
+  covers: (from: string, to: string) => `Del ${plainDay(from)} al ${plainDay(to)}`,
+  operation: (n: string) => `Operación ${n}`,
+  ask: {
+    title: '¿Qué plan te interesa?',
+    about: 'Te escribimos para coordinar el cambio. Tu plan no cambia hasta que lo confirmes.',
+    plan: 'Plan',
+    other: 'Otro, quiero conversarlo',
+    message: 'Cuéntanos qué necesitas',
+    send: 'Enviar',
+    cancel: 'Cancelar',
+    sent: 'Recibimos tu pedido. Te escribiremos al correo de tu cuenta.',
+    month: (price: string) => `${price} al mes`,
+  },
+};

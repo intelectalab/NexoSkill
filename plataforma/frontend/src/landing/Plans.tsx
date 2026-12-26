@@ -95,7 +95,10 @@ export function Plans({ plans, landing }: { plans: Plan[]; landing: Landing }) {
           );
         })}
       </ul>
-      <p className="text-muted text-[0.94rem]">{t.note}</p>
+      <p className="text-muted text-[0.94rem]">
+        {t.note}
+        {landing.offered.length > 0 && ` ${t.launch}`}
+      </p>
     </>
   );
 }

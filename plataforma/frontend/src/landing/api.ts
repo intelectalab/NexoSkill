@@ -92,6 +92,8 @@ export interface Post extends PostCard {
 }
 
 export interface Landing extends LandingContent {
+  /** Los publicados en Planes. Mientras haya alguno, reemplazan a los escritos a mano. */
+  offered: Plan[];
   images: Partial<Record<Box, SiteImage>>;
   /** Cuántos tipos de actividad hay. */
   kinds: number;
@@ -120,3 +122,7 @@ export const findCertificate = (code: string) =>
   request<{ data: { url: string } }>('GET', `/landing/certificates/${code}`).then(
     ({ data }) => data.url,
   );
+
+/** La portada con los planes que se muestran de verdad. */
+export const withPlans = (landing: Landing): Landing =>
+  landing.offered.length > 0 ? { ...landing, plans: landing.offered } : landing;

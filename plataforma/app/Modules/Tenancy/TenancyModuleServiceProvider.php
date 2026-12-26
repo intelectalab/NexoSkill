@@ -35,10 +35,10 @@ final class TenancyModuleServiceProvider extends ServiceProvider
         Route::middleware(['institution', 'person:COORDINATOR', 'may:institution.manage'])->prefix('api/v1')->group(function (): void {
             Route::get('institution/details', [DetailsController::class, 'show']);
             Route::put('institution/details', [DetailsController::class, 'update']);
-            Route::put('institution/appearance', AppearanceController::class);
+            Route::put('institution/appearance', AppearanceController::class)->middleware('plan:OWN_BRAND');
             Route::put('institution/template', [TemplateController::class, 'update']);
             Route::delete('institution/template', [TemplateController::class, 'reset']);
-            Route::post('institution/logo', [AppearanceController::class, 'logo'])->middleware('throttle:uploads');
+            Route::post('institution/logo', [AppearanceController::class, 'logo'])->middleware(['plan:OWN_BRAND', 'throttle:uploads']);
             Route::delete('institution/logo', [AppearanceController::class, 'removeLogo']);
             Route::post('institution/setup', [AppearanceController::class, 'finishSetup']);
             Route::put('institution/entrance', [EntranceController::class, 'update']);

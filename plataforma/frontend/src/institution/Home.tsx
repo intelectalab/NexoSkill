@@ -57,6 +57,7 @@ import { itemFor } from './menus';
 import { movedTo, OldMocks } from './Moved';
 import { Audit } from './people/Audit';
 import { People } from './people/People';
+import { PlanPage } from '../billing/PlanPage';
 import { Roles } from './people/Roles';
 import { Shell } from './Shell';
 import { StudentHome } from './StudentHome';
@@ -156,6 +157,7 @@ export function Home({
     if (at === '/certificados')
       return me.role === 'COORDINATOR' ? <CertificatesAdmin /> : <MyCertificates />;
     if (at === '/correos') return <Mails />;
+    if (at === '/plan-y-consumo') return <PlanPage />;
     if (at === '/avance' && me.role === 'TEACHER') return <CoursesReport />;
     if (at === '/avance' || (at === '/alumnos' && me.role === 'TEACHER')) {
       const title =

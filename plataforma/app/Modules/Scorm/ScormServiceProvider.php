@@ -35,8 +35,8 @@ final class ScormServiceProvider extends ServiceProvider
                 Route::put('{attempt}', [PlayerController::class, 'commit']);
             });
             Route::middleware('person:TEACHER,COORDINATOR')->prefix('courses/{course}')->whereUuid(['course', 'item', 'package'])->group(function (): void {
-                Route::post('scorm/parts', [PackageController::class, 'receive'])->middleware(['may:courses.edit', 'throttle:uploads']);
-                Route::post('scorm', [PackageController::class, 'store'])->middleware(['may:courses.edit', 'throttle:uploads']);
+                Route::post('scorm/parts', [PackageController::class, 'receive'])->middleware(['may:courses.edit', 'plan:SCORM', 'throttle:uploads']);
+                Route::post('scorm', [PackageController::class, 'store'])->middleware(['may:courses.edit', 'plan:SCORM', 'throttle:uploads']);
                 Route::get('scorm/{package}', [PackageController::class, 'show']);
                 Route::post('scorm/{package}/open', [PackageController::class, 'preview']);
                 Route::get('items/{item}/scorm/results', [PackageController::class, 'results']);

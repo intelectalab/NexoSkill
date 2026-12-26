@@ -135,6 +135,13 @@ export function Institutions({
                     >
                       {shortUrl(institution.url)}
                     </a>
+                    <Link
+                      to={`/uso/${institution.id}`}
+                      aria-label={`${t.plan}: ${institution.name}`}
+                      className="text-brand-ink flex min-h-11 items-center font-semibold underline"
+                    >
+                      {t.plan}
+                    </Link>
                     {sells && institution.lead_id && (
                       <Link
                         to={`/prospectos/${institution.lead_id}`}

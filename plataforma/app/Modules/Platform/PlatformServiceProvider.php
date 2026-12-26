@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform;
 
+use App\Modules\Billing\Domain\Events\PlanWanted;
 use App\Modules\Platform\Application\CheckServices;
+use App\Modules\Platform\Application\MorningReport;
+use App\Modules\Platform\Application\ReceivePlanRequest;
 use App\Modules\Platform\Application\ReceiveTicket;
 use App\Modules\Platform\Application\WatchTeamTickets;
 use App\Modules\Platform\Console\SavePlatformAdmin;
@@ -18,6 +21,7 @@ use App\Modules\Platform\Http\EnsureTeamMay;
 use App\Modules\Platform\Http\InstitutionController;
 use App\Modules\Platform\Http\LandingController;
 use App\Modules\Platform\Http\LeadController;
+use App\Modules\Platform\Http\PlanController;
 use App\Modules\Platform\Http\PlatformSession;
 use App\Modules\Platform\Http\PostController;
 use App\Modules\Platform\Http\SessionController;
@@ -58,6 +62,7 @@ final class PlatformServiceProvider extends ServiceProvider
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->job(new QueueHeartbeat)->everyTenSeconds();
             $schedule->job(new WatchTeamTickets)->everyFiveMinutes();
+            $schedule->job(new MorningReport)->dailyAt('08:00')->timezone('America/Lima');
         });
     }
 
@@ -68,6 +73,7 @@ final class PlatformServiceProvider extends ServiceProvider
         }
 
         Event::listen(TeamNeeded::class, [ReceiveTicket::class, 'handle']);
+        Event::listen(PlanWanted::class, [ReceivePlanRequest::class, 'handle']);
         Event::listen(JobFailed::class, fn () => Incidents::add(Incidents::JOBS));
 
         // Tiene que correr antes que la sesión de Laravel, que se crea con la configuración que encuentre.
@@ -131,6 +137,25 @@ final class PlatformServiceProvider extends ServiceProvider
                         Route::post('institutions/{institution}/reactivate', [InstitutionController::class, 'reactivate'])->whereUuid('institution');
                         Route::post('institutions/{institution}/administrators', [InstitutionController::class, 'inviteAdministrator'])->whereUuid('institution');
                         Route::post('institutions/{institution}/administrators/phone', [InstitutionController::class, 'forgetAdministratorPhone'])->whereUuid('institution');
+                    });
+
+                    Route::get('plans', [PlanController::class, 'index'])->middleware(EnsureTeamMay::class.':plans,billing');
+                    Route::middleware(EnsureTeamMay::class.':plans')->group(function (): void {
+                        Route::post('plans', [PlanController::class, 'save']);
+                        Route::put('plans/{plan}', [PlanController::class, 'save'])->whereUuid('plan');
+                        Route::post('plans/{plan}/announce', [PlanController::class, 'announce'])->whereUuid('plan');
+                        Route::put('clients/{client}/plan', [PlanController::class, 'put'])->whereUuid('client');
+                        Route::post('clients/{client}/grants', [PlanController::class, 'grant'])->whereUuid('client');
+                        Route::delete('clients/{client}/grants/{grant}', [PlanController::class, 'removeGrant'])->whereUuid(['client', 'grant']);
+                    });
+                    Route::middleware(EnsureTeamMay::class.':institutions.view,billing,plans')->group(function (): void {
+                        Route::get('clients', [PlanController::class, 'clients']);
+                        Route::get('clients/{client}', [PlanController::class, 'client'])->whereUuid('client');
+                    });
+                    Route::middleware(EnsureTeamMay::class.':billing')->group(function (): void {
+                        Route::get('money', [PlanController::class, 'money']);
+                        Route::post('clients/{client}/payments', [PlanController::class, 'pay'])->whereUuid('client');
+                        Route::post('clients/{client}/payments/{payment}/void', [PlanController::class, 'void'])->whereUuid(['client', 'payment']);
                     });
 
                     Route::prefix('support')->middleware(EnsureTeamMay::class.':support')->group(function (): void {

@@ -28,6 +28,7 @@ const landing = (more: Partial<Landing> = {}): Landing => ({
   contact_phone: null,
   whatsapp: null,
   plans: [],
+  offered: [],
   questions: [],
   plan_questions: [],
   quotes: [],

@@ -68,6 +68,7 @@ export const texts = {
     back: 'Usar otro correo',
   },
   list: {
+    plan: 'Plan y consumo',
     story: 'Su historia en Ventas',
     title: 'Instituciones',
     logout: 'Salir',

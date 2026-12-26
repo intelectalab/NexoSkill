@@ -1,7 +1,14 @@
 import { useState } from 'react';
 
 import { asApiError } from '../http';
-import type { Box, Entry, Landing, LandingContent, SiteImage } from '../landing/api';
+import {
+  type Box,
+  type Entry,
+  type Landing,
+  type LandingContent,
+  type SiteImage,
+  withPlans,
+} from '../landing/api';
 import { Frame } from '../landing/Frame';
 import { LandingView } from '../landing/LandingView';
 import { hasPhoto, Photo } from '../landing/parts';
@@ -16,6 +23,7 @@ import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { api } from './api';
+import { plansTexts } from './plansTexts';
 import { texts } from './texts';
 
 const t = texts.landing;
@@ -217,7 +225,9 @@ function Form({
           </fieldset>
 
           <Rows
-            words={t.plans}
+            words={
+              landing.offered.length > 0 ? { ...t.plans, hint: plansTexts.plans.replaces } : t.plans
+            }
             list={draft.plans}
             max={4}
             name="plans"
@@ -297,7 +307,7 @@ function Form({
           data-testid="preview"
         >
           <Frame landing={{ ...landing, ...draft }} preview>
-            <LandingView landing={{ ...landing, ...draft }} />
+            <LandingView landing={withPlans({ ...landing, ...draft })} />
           </Frame>
         </div>
       </figure>

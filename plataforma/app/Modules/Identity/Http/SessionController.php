@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Http;
 
+use App\Modules\Billing\Application\Contracts\Plan;
 use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\PersonAccess;
@@ -43,6 +44,7 @@ final readonly class SessionController
         private AccessTokens $tokens,
         private PersonAccess $access,
         private TenantContext $context,
+        private Plan $plan,
         private SecondStep $secondStep,
         private ClassroomDoors $doors,
         private ChildClassrooms $classrooms,
@@ -218,6 +220,10 @@ final readonly class SessionController
         $tenant = (string) $this->context->tenantId();
         // Nadie usa esto para llenar de correos a otra persona ni la institución de cuentas
         self::count(['signup:'.hash('sha256', "$tenant|$email") => [3, 3600], "signup-net:$tenant|{$request->ip()}" => [60, 3600], "signup-all:$tenant" => [600, 3600]], 'email');
+        // Corre después y en silencio: si no hay lugar, se dice antes, sea quien sea
+        if (! $this->plan->fits('STUDENTS')) {
+            return new JsonResponse(['code' => 'UNAVAILABLE', 'message' => 'Por ahora no se reciben cuentas nuevas. Escríbele a la institución.'], 409);
+        }
         SignUp::dispatch($tenant, [...$clean, 'email' => $email]);
 
         return new JsonResponse(null, 202);

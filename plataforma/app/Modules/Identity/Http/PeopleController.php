@@ -166,7 +166,7 @@ final readonly class PeopleController
         assert($file instanceof UploadedFile);
 
         try {
-            return new JsonResponse(['data' => $import($file->getPathname(), mb_strtolower($file->getClientOriginalExtension()))]);
+            return new JsonResponse(['data' => $import($file->getPathname(), mb_strtolower($file->getClientOriginalExtension()), $request->boolean('only_fit'))]);
         } catch (UnreadableFile $e) {
             throw ValidationException::withMessages(['file' => $e->getMessage()]);
         } catch (UniqueConstraintViolationException) {

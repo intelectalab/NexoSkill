@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application;
 
+use App\Modules\Billing\Application\Contracts\Plan;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Domain\Built;
@@ -29,7 +30,7 @@ use stdClass;
  */
 final readonly class QuestionStore
 {
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks, private QuestionAudio $audio, private QuestionImages $images, private MathService $math) {}
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks, private QuestionAudio $audio, private QuestionImages $images, private MathService $math, private Plan $plan) {}
 
     /**
      * Valida y separa lo visible de lo secreto, sin guardar nada. También arma la vista previa.
@@ -172,6 +173,7 @@ final readonly class QuestionStore
 
             $row = ['skill_id' => $clean['topic_id'], 'complexity_level' => (int) $clean['level'], ...(isset($clean['exam_only']) ? ['exam_only' => (bool) $clean['exam_only']] : [])];
             if ($questionId === null) {
+                in_array($data['kind'], KindCatalog::MATH, true) && $this->plan->demand('MATH');
                 $questionId = (string) Str::uuid7();
                 DB::table('questions')->insert([...$row, 'id' => $questionId, 'tenant_id' => $this->context->tenantId(), 'created_by' => $this->person->id()]);
             } else {

@@ -134,7 +134,7 @@ final class IdentityServiceProvider extends ServiceProvider
                     Route::post('reactivate', [PeopleController::class, 'reactivate']);
                     Route::post('access', [PeopleController::class, 'renewAccess']);
                     Route::delete('phone', [PeopleController::class, 'forgetPhone']);
-                    Route::post('children', [PeopleController::class, 'addChild']);
+                    Route::post('children', [PeopleController::class, 'addChild'])->middleware('plan:FAMILIES');
                     Route::post('children/{student}/confirm', [PeopleController::class, 'confirmChild'])->whereUuid('student');
                     Route::delete('children/{student}', [PeopleController::class, 'removeChild'])->whereUuid('student');
                     Route::put('authorization', [PeopleController::class, 'authorizeMinor']);

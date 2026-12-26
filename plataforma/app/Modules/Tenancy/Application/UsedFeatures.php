@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace App\Modules\Tenancy\Application;
 
+use App\Modules\Billing\Application\Contracts\Plan;
 use App\Modules\Tenancy\Application\Contracts\Features;
 use App\Shared\Tenancy\Level;
 use Illuminate\Support\Facades\DB;
 
-final class UsedFeatures implements Features
+final readonly class UsedFeatures implements Features
 {
+    public function __construct(private Plan $plan) {}
+
     public function sells(): bool
     {
-        return $this->uses('sales');
+        return $this->uses('sales') && $this->plan->allows('SALES');
     }
 
     public function trains(): bool

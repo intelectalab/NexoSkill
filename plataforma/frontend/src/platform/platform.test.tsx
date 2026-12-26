@@ -173,6 +173,7 @@ it('el administrador general cambia la portada y ve cómo queda', async () => {
     contact_email: null,
     contact_phone: null,
     plans: [],
+    offered: [],
     questions: [],
     quotes: [],
     plan_questions: [],

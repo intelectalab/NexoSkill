@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Application;
 
+use App\Modules\Billing\Application\Contracts\Plan;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Application\Contracts\StudentIntake;
@@ -15,12 +16,15 @@ use Illuminate\Support\Facades\DB;
 /** Carga una lista: las filas correctas entran juntas y de las demás se dice qué corregir. */
 final readonly class ImportStudents implements StudentIntake
 {
-    public function __construct(private StudentSheet $sheet, private People $people, private StudentDirectory $directory, private CurrentPerson $person) {}
+    public function __construct(private StudentSheet $sheet, private People $people, private StudentDirectory $directory, private CurrentPerson $person, private Plan $plan) {}
 
-    /** @return array{created: int, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>} */
-    public function __invoke(string $path, string $extension): array
+    /**
+     * @param  bool  $onlyFit  si no caben todos en el plan, los primeros que quepan
+     * @return array{created: int, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>}
+     */
+    public function __invoke(string $path, string $extension, bool $onlyFit = false): array
     {
-        $result = $this->load($this->sheet->read($path, $extension));
+        $result = $this->load($this->sheet->read($path, $extension), $onlyFit);
 
         return ['created' => count($result['ids']), 'errors' => $result['errors'], 'keys' => $result['keys']];
     }
@@ -63,7 +67,7 @@ final readonly class ImportStudents implements StudentIntake
      * @param  array<int, array<string, string>>  $rows
      * @return array{ids: list<string>, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>}
      */
-    private function load(array $rows): array
+    private function load(array $rows, bool $onlyFit = false): array
     {
         $good = $errors = [];
 
@@ -97,6 +101,15 @@ final readonly class ImportStudents implements StudentIntake
                     $seen[$value] = $number;
                 }
             }
+        }
+
+        $left = $this->plan->left('STUDENTS');
+        if ($left !== null && count($good) > $left) {
+            $onlyFit && $left > 0 || throw new ListTooLong(count($good), $left);
+            foreach (array_slice($good, $left, null, true) as $number => $clean) {
+                $errors[$number] = self::error($number, $clean, 'No cabe en el plan de tu institución.');
+            }
+            $good = array_slice($good, 0, $left, true);
         }
 
         $good = array_values($good);

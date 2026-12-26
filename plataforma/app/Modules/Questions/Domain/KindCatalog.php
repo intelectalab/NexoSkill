@@ -128,6 +128,9 @@ final class KindCatalog
         'satisfies' => EquationFunction::class,
     ];
 
+    /** Los que calcula el servicio de matemática: el plan puede no traerlos. */
+    public const array MATH = ['symbolic', 'stepwise', 'quantity', 'split_quantity', 'multi_stage', 'param_single', 'param_tf', 'letter_formula', 'integral', 'matrix', 'value_set', 'multi_part', 'time_function', 'satisfies', 'interval'];
+
     /** @return list<string> */
     public static function codes(): array
     {

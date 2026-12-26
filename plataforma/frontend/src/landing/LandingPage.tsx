@@ -5,7 +5,7 @@ import { StatusPage } from '../status/StatusPage';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
-import { dataInPage, fetchLanding, type Landing } from './api';
+import { dataInPage, fetchLanding, type Landing, withPlans } from './api';
 import { Ask } from './Ask';
 import { Article, PostList } from './BlogPage';
 import { AboutPage, BrandPage, ContactPage, HelpPage, RecoverPage } from './CompanyPages';
@@ -32,14 +32,14 @@ const CertificateFinder = lazy(() => services().then((m) => ({ default: m.Certif
 /** El sitio de ventas de NexoSkill: la portada y sus páginas, con la misma cabecera y el mismo pie. */
 export function LandingPage() {
   const [ready] = useState(dataInPage);
-  return ready ? <Site landing={ready} /> : <Load />;
+  return ready ? <Site landing={withPlans(ready)} /> : <Load />;
 }
 
 function Load() {
   const [attempt, setAttempt] = useState(0);
   const [landing, error] = useLoad(fetchLanding, String(attempt));
   const path = usePath();
-  if (landing) return <Site landing={landing} />;
+  if (landing) return <Site landing={withPlans(landing)} />;
   // Justo cuando algo falla es cuando más se consulta
   if (error !== null && path === pages.status) return <StatusPage />;
   return (

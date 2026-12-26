@@ -49,6 +49,8 @@ type View =
 const problems: Record<string, State> = {
   INSTITUTION_NOT_FOUND: { kind: 'missing' },
   INSTITUTION_SUSPENDED: { kind: 'suspended' },
+  // Quien estudia no tiene por qué saber que es por un pago
+  INSTITUTION_ENDED: { kind: 'suspended' },
 };
 
 /** Los correos apuntan a /activar#… y /restablecer#… */

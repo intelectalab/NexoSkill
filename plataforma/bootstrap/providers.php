@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Agenda\AgendaServiceProvider;
 use App\Modules\Assessment\AssessmentServiceProvider;
+use App\Modules\Billing\BillingServiceProvider;
 use App\Modules\Certificates\CertificatesServiceProvider;
 use App\Modules\Courses\CoursesServiceProvider;
 use App\Modules\Family\FamilyServiceProvider;
@@ -32,6 +33,7 @@ return [
     TenancyServiceProvider::class,
     PlatformServiceProvider::class,
     IdentityServiceProvider::class,
+    BillingServiceProvider::class,
     FilesServiceProvider::class,
     CoursesServiceProvider::class,
     AssessmentServiceProvider::class,

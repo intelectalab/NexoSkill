@@ -16,6 +16,7 @@ import {
   FileWarning,
   Filter,
   Gamepad2,
+  Gauge,
   Globe,
   GraduationCap,
   KeyRound,
@@ -421,6 +422,12 @@ const screens: Record<Role, Record<string, Screen>> = {
       about: 'Los que se envían solos: su texto, y cuáles van apagados.',
       need: 'institution.manage',
     },
+    '/plan-y-consumo': {
+      icon: Gauge,
+      label: 'Plan y consumo',
+      about: 'Qué trae el plan de la institución, cuánto se usa y cuándo se renueva.',
+      need: 'institution.manage',
+    },
   },
 };
 
@@ -548,6 +555,7 @@ const settings: Entry[] = [
   '/sedes',
   '/apariencia',
   '/correos',
+  '/plan-y-consumo',
 ];
 const everyone: Entry[] = ['/alumnos', '/docentes', '/familias', '/mensajes', ...accounts];
 const analysis: Entry[] = ['/avance', '/auditoria'];

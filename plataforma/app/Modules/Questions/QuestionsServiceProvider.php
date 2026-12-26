@@ -116,7 +116,7 @@ final class QuestionsServiceProvider extends ServiceProvider
                 Route::get('questions', [QuestionController::class, 'index']);
                 Route::post('questions', [QuestionController::class, 'store'])->middleware('may:bank.edit');
                 Route::post('import', [ImportController::class, 'store'])->middleware('throttle:imports')->middleware('may:bank.edit');
-                Route::get('export', [ImportController::class, 'export']);
+                Route::get('export', [ImportController::class, 'export'])->middleware('plan:EXPORT');
             });
             Route::put('topics/{topic}', [BankController::class, 'updateTopic'])->whereUuid('topic')->middleware('may:bank.edit');
             Route::delete('topics/{topic}', [BankController::class, 'deleteTopic'])->whereUuid('topic')->middleware('may:bank.edit');

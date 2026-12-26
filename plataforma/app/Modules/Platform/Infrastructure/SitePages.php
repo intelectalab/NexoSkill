@@ -63,7 +63,7 @@ final readonly class SitePages
         $hidden = is_array($landing['hidden']) ? $landing['hidden'] : [];
 
         return match ($path) {
-            '/precios' => $landing['plans'] !== [] && ! in_array('plans', $hidden, true),
+            '/precios' => [...(array) $landing['plans'], ...(array) $landing['offered']] !== [] && ! in_array('plans', $hidden, true),
             '/solicitar-demo' => $landing['form'] === true,
             '/prueba' => $landing['form'] === true && in_array('trial', $ready, true),
             '/docentes' => $landing['form'] === true && in_array('teachers', $ready, true),
