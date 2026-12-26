@@ -1,21 +1,27 @@
 import { texts as leads } from '../leads/texts';
 import { hrefOf, navigate, usePath } from '../router';
 import { texts as support } from '../support/texts';
-import { type Admin, api } from './api';
+import { type Admin, api, type Permission } from './api';
 import { texts } from './texts';
 
-const pages = [
-  ['/', texts.list.title],
-  ['/portada', texts.landing.title],
-  ['/blog', texts.blog.title],
-  ['/prospectos', leads.title],
-  ['/soporte', support.desk.title],
-  ['/reclamaciones', support.complaints.title],
-] as const;
+const pages: [path: string, name: string, needs: Permission][] = [
+  ['/', texts.list.title, 'institutions.view'],
+  ['/portada', texts.landing.title, 'site'],
+  ['/blog', texts.blog.title, 'site'],
+  ['/prospectos', leads.title, 'leads'],
+  ['/soporte', support.desk.title, 'support'],
+  ['/reclamaciones', support.complaints.title, 'complaints'],
+  ['/equipo', texts.team.title, 'team'],
+];
+/** Lo que su rol le deja abrir. El servidor lo comprueba también. */
+export const pagesOf = (admin: Admin) =>
+  pages.filter(([, , needs]) => admin.permissions.includes(needs));
+export const pageAt = (path: string) =>
+  pages.find(([to]) => to !== '/' && path.startsWith(to))?.[0] ?? '/';
 
 export function Header({ admin, onLeave }: { admin: Admin; onLeave: () => void }) {
   const path = usePath();
-  const current = pages.find(([to]) => to !== '/' && path.startsWith(to))?.[0] ?? '/';
+  const current = pageAt(path);
   return (
     <header className="bg-side text-side-ink">
       <div className="mx-auto flex max-w-7xl flex-wrap items-end gap-x-3 gap-y-2 px-4 sm:gap-x-8 pt-3">
@@ -26,7 +32,7 @@ export function Header({ admin, onLeave }: { admin: Admin; onLeave: () => void }
           aria-label={texts.menu}
           className="order-last grid w-full grid-cols-2 gap-1 max-sm:pb-3 sm:order-none sm:flex sm:w-auto sm:flex-1"
         >
-          {pages.map(([to, name]) => (
+          {pagesOf(admin).map(([to, name]) => (
             <a
               key={to}
               href={hrefOf(to)}

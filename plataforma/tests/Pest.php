@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
+use App\Modules\Platform\Infrastructure\TeamStore;
 use App\Modules\Questions\Application\MathService;
 use App\Modules\Questions\Domain\Calculated;
 use App\Modules\Questions\Domain\Ids;
@@ -193,12 +194,15 @@ function readFully(string $kind, object $q, array $raw): array
         ? $type->checked($response, array_map(fn (array $job): mixed => app(MathService::class)->run(...$job), $type->toCheck($q->prompt, $q->secret, $response))) : $response;
 }
 
-function platformAdmin(?string $secret = null): PlatformAdmin
+/** Sin decir el rol, es dueño. */
+function platformAdmin(?string $secret = null, ?string $role = null): PlatformAdmin
 {
     $admin = new PlatformAdmin(['email' => Str::random(8).'@nexoskill.test', 'full_name' => 'Equipo', 'password_hash' => 'clave-de-prueba']);
     $admin->email = mb_strtolower($admin->email);
     $admin->two_factor_secret_enc = $secret;
     $admin->save();
+
+    $role === null ? app(TeamStore::class)->makeOwner($admin->id) : DB::connection('pgsql_platform')->table('platform_admin_roles')->insertUsing(['admin_id', 'role_id'], DB::connection('pgsql_platform')->table('platform_roles')->where('name', $role)->selectRaw('?::uuid, id', [$admin->id]));
 
     return $admin->refresh();
 }

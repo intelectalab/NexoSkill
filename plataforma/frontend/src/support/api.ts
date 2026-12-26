@@ -9,14 +9,16 @@ export const topics = {
   OTHER: 'Otro',
 } as const;
 export type Topic = keyof typeof topics;
-export type Priority = 'HIGH' | 'MEDIUM' | 'LOW';
-export type Status = 'OPEN' | 'ANSWERED' | 'CLOSED';
+export type Priority = 'URGENT' | 'HIGH' | 'MEDIUM' | 'LOW';
+export type Status = 'OPEN' | 'IN_PROGRESS' | 'WAITING' | 'SOLVED' | 'CLOSED';
+export type Impact = 'BLOCKED' | 'PARTIAL' | 'QUESTION';
+export type Tray = 'UNASSIGNED' | 'MINE' | 'DUE' | 'ALL' | 'SOLVED';
 
 export interface Ticket {
   id: string;
+  code: string;
   subject: string;
   topic: Topic;
-  priority: Priority;
   status: Status;
   /** Hay una respuesta sin abrir. */
   unread: boolean;
@@ -29,9 +31,132 @@ export interface Message {
   body: string;
   at: string;
 }
-export type OpenTicket = Ticket & { messages: Message[] };
-export type DeskTicket = Ticket & { who: string };
-export type OpenDeskTicket = DeskTicket & { messages: Message[] };
+/** Como lo ve quien preguntó. */
+export type OpenTicket = Ticket & {
+  area: string | null;
+  course: string | null;
+  browser: string | null;
+  rating: number | null;
+  can_write: boolean;
+  /** En cuántas horas de atención llega la primera respuesta. Null: ya llegó. */
+  answer_hours: number | null;
+  messages: Message[];
+};
+export type DeskTicket = Ticket & {
+  who: string;
+  priority: Priority;
+  area_id: string | null;
+  area: string | null;
+  assignee_id: string | null;
+  assignee: string | null;
+  /** Null: el reloj está detenido. */
+  due_at: string | null;
+  tags: string[];
+  created_at: string;
+};
+export interface Brief {
+  id: string;
+  code: string;
+  subject: string;
+}
+export interface TicketEvent {
+  id: string;
+  /** Vacío: quien preguntó. */
+  who: string;
+  what:
+    | 'CREATED'
+    | 'AREA'
+    | 'PRIORITY'
+    | 'STATUS'
+    | 'PERSON'
+    | 'COURSE'
+    | 'TAGS'
+    | 'MERGED'
+    | 'RAISED'
+    | 'REOPENED'
+    | 'RATED';
+  before: string | null;
+  after: string | null;
+  at: string;
+}
+export type OpenDeskTicket = DeskTicket & {
+  author: string;
+  browser: string | null;
+  page: string | null;
+  impact: Impact | null;
+  course: string | null;
+  rating: number | null;
+  rating_note: string | null;
+  merged_into: Brief | null;
+  /** Los otros abiertos de la misma persona. */
+  others: Brief[];
+  messages: (Message & { staff: boolean; internal: boolean })[];
+  events: TicketEvent[];
+};
+
+export interface DeskFilter {
+  tray: Tray;
+  page: number;
+  area?: string;
+  priority?: string;
+  status?: string;
+  client?: string;
+  assignee?: string;
+  from?: string;
+  tag?: string;
+  q?: string;
+}
+export type DeskPage = Page<DeskTicket> & { counts: Record<Exclude<Tray, 'SOLVED'>, number> };
+
+export interface Area {
+  id: string;
+  name: string;
+  topics: Topic[];
+  /** LEAST: llega solo a quien tiene menos abiertos. */
+  share: 'MANUAL' | 'LEAST';
+  /** 1 es lunes. */
+  days: number[];
+  opens: string;
+  closes: string;
+  hours: Record<Priority, number>;
+  people: string[];
+  lead_id: string | null;
+}
+export interface Reply {
+  id: string;
+  title: string;
+  body: string;
+}
+export interface DeskSetup {
+  me: string;
+  areas: Area[];
+  people: { id: string; name: string; away_until: string | null }[];
+  replies: Reply[];
+}
+export interface ReportSums {
+  total: number;
+  solved: number;
+  late: number;
+  /** Minutos, en promedio. */
+  first: number | null;
+  solution: number | null;
+  rating: number | null;
+  rated: number;
+}
+export type DeskReport = ReportSums & {
+  areas: (ReportSums & { name: string | null })[];
+  topics: { topic: Topic; total: number }[];
+  tags: { tag: string; total: number }[];
+};
+export interface TicketChange {
+  area_id?: string;
+  priority?: Priority;
+  status?: Status;
+  assignee_id?: string | null;
+  tags?: string[];
+  course_id?: string | null;
+  note?: string;
+}
 
 export interface Page<T> {
   data: T[];
@@ -68,13 +193,34 @@ export interface Complaint extends Omit<ComplaintInput, 'phone' | 'guardian' | '
 type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
 
+export interface Choices {
+  areas: { id: string; name: string }[];
+  courses: { id: string; title: string }[];
+}
+export interface Question {
+  subject: string;
+  topic?: Topic;
+  area_id?: string;
+  impact?: Impact;
+  course_id?: string;
+  raised_from?: string;
+  page?: string;
+  body: string;
+}
+
 /** Mis consultas. */
 export const support = {
   list: (signal: AbortSignal) => request<Data<Ticket[]>>('GET', '/support', { signal }).then(data),
   open: (id: string, signal: AbortSignal) =>
     request<Data<OpenTicket>>('GET', `/support/${id}`, { signal }).then(data),
-  ask: (body: { subject: string; topic: Topic; body: string }) =>
-    request<Data<OpenTicket>>('POST', '/support', { body }).then(data),
+  /** Las áreas de NexoSkill, para la administración, y mis cursos. */
+  choices: (signal: AbortSignal) =>
+    request<Data<Choices>>('GET', '/support/choices', { signal }).then(data),
+  ask: (body: Question) => request<Data<OpenTicket>>('POST', '/support', { body }).then(data),
+  rate: (id: string, rating: number, rating_note: string) =>
+    request<Data<OpenTicket>>('POST', `/support/${id}/rating`, {
+      body: { rating, rating_note },
+    }).then(data),
   add: (id: string, body: string) =>
     request<Data<OpenTicket>>('POST', `/support/${id}`, { body: { body } }).then(data),
   solved: (id: string) => request<Data<OpenTicket>>('POST', `/support/${id}/solved`).then(data),
@@ -82,15 +228,68 @@ export const support = {
 
 /** Las que se atienden: las de la institución, o las que las instituciones le hacen a NexoSkill. */
 const deskAt = (base: string) => ({
-  list: (status: Status, page: number, signal: AbortSignal) =>
-    request<Page<DeskTicket>>('GET', `${base}?status=${status}&page=${String(page)}`, { signal }),
+  platform: base.startsWith('/platform'),
+  list: (filter: DeskFilter, signal: AbortSignal) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(filter)) if (value) query.set(key, String(value));
+    return request<DeskPage>('GET', `${base}?${query.toString()}`, { signal });
+  },
   open: (id: string, signal: AbortSignal) =>
     request<Data<OpenDeskTicket>>('GET', `${base}/${id}`, { signal }).then(data),
-  answer: (id: string, body: string) =>
-    request<Data<OpenDeskTicket>>('POST', `${base}/${id}`, { body: { body } }).then(data),
-  prioritize: (id: string, priority: Priority) =>
-    request<Data<OpenDeskTicket>>('PUT', `${base}/${id}`, { body: { priority } }).then(data),
-  close: (id: string) => request<Data<OpenDeskTicket>>('POST', `${base}/${id}/close`).then(data),
+  say: (id: string, body: { body: string; internal?: boolean; solve?: boolean; tell?: string[] }) =>
+    request<Data<OpenDeskTicket>>('POST', `${base}/${id}`, { body }).then(data),
+  change: (id: string, body: TicketChange) =>
+    request<Data<OpenDeskTicket>>('PUT', `${base}/${id}`, { body }).then(data),
+  merge: (id: string, into: string) =>
+    request<Data<OpenDeskTicket>>('POST', `${base}/${id}/merge`, { body: { into } }).then(data),
+  take: (body: {
+    client?: string;
+    person: string;
+    subject: string;
+    area_id: string;
+    impact: Impact;
+    body: string;
+  }) => request<Data<OpenDeskTicket>>('POST', base, { body }).then(data),
+  /** Las instituciones: solo para el equipo de NexoSkill. */
+  clients: (signal: AbortSignal) =>
+    base.startsWith('/platform')
+      ? request<Data<{ id: string; name: string }[]>>('GET', `${base}/clients`, { signal }).then(
+          data,
+        )
+      : Promise.resolve([]),
+  /** Quién pudo preguntar: en NexoSkill, la administración de esa institución; en una institución, por su nombre. */
+  people: (of: string, signal: AbortSignal) =>
+    of === ''
+      ? Promise.resolve([])
+      : request<Data<{ id: string; name: string }[]>>(
+          'GET',
+          base.startsWith('/platform')
+            ? `${base}/clients/${of}/people`
+            : `${base}/people?q=${encodeURIComponent(of)}`,
+          { signal },
+        ).then(data),
+  courses: (signal: AbortSignal) =>
+    request<Data<{ id: string; title: string }[]>>('GET', `${base}/courses`, { signal }).then(data),
+  report: (from: string, to: string, signal: AbortSignal) =>
+    request<Data<DeskReport>>('GET', `${base}/report?from=${from}&to=${to}`, { signal }).then(data),
+  setup: (signal: AbortSignal) =>
+    request<Data<DeskSetup>>('GET', `${base}/setup`, { signal }).then(data),
+  saveArea: (id: string | null, body: Omit<Area, 'id'>) =>
+    request<Data<DeskSetup>>(id ? 'PUT' : 'POST', `${base}/setup/areas${id ? `/${id}` : ''}`, {
+      body,
+    }).then(data),
+  removeArea: (id: string) =>
+    request<Data<DeskSetup>>('DELETE', `${base}/setup/areas/${id}`).then(data),
+  away: (person: string, away_until: string | null) =>
+    request<Data<DeskSetup>>('PUT', `${base}/setup/people/${person}`, {
+      body: { away_until },
+    }).then(data),
+  saveReply: (id: string | null, body: { title: string; body: string }) =>
+    request<Data<DeskSetup>>(id ? 'PUT' : 'POST', `${base}/setup/replies${id ? `/${id}` : ''}`, {
+      body,
+    }).then(data),
+  removeReply: (id: string) =>
+    request<Data<DeskSetup>>('DELETE', `${base}/setup/replies/${id}`).then(data),
 });
 export type DeskApi = ReturnType<typeof deskAt>;
 export const institutionDesk = deskAt('/support/desk');

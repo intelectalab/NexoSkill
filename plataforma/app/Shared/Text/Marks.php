@@ -26,6 +26,12 @@ final class Marks
         return trim($text);
     }
 
+    /** Cuántas imágenes, archivos y audios lleva el texto. */
+    public static function attachments(string $text): int
+    {
+        return (int) preg_match_all('/(?:\]\(imagen|\[\[(?:archivo|audio)):/', $text);
+    }
+
     /** ¿El texto muestra este archivo? */
     public static function shows(string $text, string $fileId): bool
     {

@@ -1,183 +1,348 @@
-import { ArrowLeft, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { ChartNoAxesColumn, Search, SlidersHorizontal, X } from 'lucide-react';
+import { type SelectHTMLAttributes, useDeferredValue, useState } from 'react';
 
-import { when } from '../dates';
-import { Said } from '../messages/Said';
-import { card, Tag } from '../participation/common';
+import { dayOf } from '../dates';
+import { navigate } from '../router';
 import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
-import { Notice } from '../ui/Notice';
-import { Select } from '../ui/Select';
-import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
-import { useSubmit } from '../ui/useSubmit';
-import { type DeskApi, type OpenDeskTicket, type Priority, type Status, topics } from './api';
-import { Pager, Tabs } from './Tabs';
+import type { DeskApi, DeskFilter, DeskSetup, DeskTicket, Tray } from './api';
+import { DueTag, PriorityTag } from './look';
+import { NewTicket } from './NewTicket';
+import { Report } from './Report';
+import { Setup } from './Setup';
+import { Pager } from './Tabs';
 import { texts } from './texts';
+import { TicketView } from './TicketView';
 
 const t = texts.desk;
+type Filters = Omit<DeskFilter, 'tray' | 'page'>;
 
-/** Las consultas por atender: las usa la institución y también el equipo de NexoSkill. */
+/** Los tickets por atender: la lista a la izquierda y el elegido a la derecha. Los usa la institución y también el equipo de NexoSkill. */
 export function Desk({
   api,
   about,
   ticketId,
+  setsUp = true,
+  reports = true,
 }: {
   api: DeskApi;
   about: string;
   ticketId: string | undefined;
+  /** Puede cambiar las áreas y ver el informe. */
+  setsUp?: boolean;
+  reports?: boolean;
 }) {
-  return ticketId ? (
-    <Conversation key={ticketId} api={api} id={ticketId} />
-  ) : (
-    <All api={api} about={about} />
-  );
-}
-
-function All({ api, about }: { api: DeskApi; about: string }) {
-  const [status, setStatus] = useState<Status>('OPEN');
+  const [tray, setTray] = useState<Tray>('ALL');
   const [page, setPage] = useState(1);
+  const [filters, setFilters] = useState<Filters>({});
+  const [q, setQ] = useState('');
+  const search = useDeferredValue(q.trim());
+  const [changes, setChanges] = useState(0);
+  const [showing, setShowing] = useState<'setup' | 'new' | 'report' | null>(null);
+  const [setup, , setSetup] = useLoad((signal) => api.setup(signal), 'setup');
+  const [clients] = useLoad((signal) => api.clients(signal), 'clients');
+  const wanted: DeskFilter = { ...filters, tray, page, ...(search && { q: search }) };
   const [shown, error] = useLoad(
-    (signal) => api.list(status, page, signal).then((p) => ({ ...p, status })),
-    `${status}/${String(page)}`,
+    (signal) => api.list(wanted, signal).then((p) => ({ ...p, tray })),
+    `${JSON.stringify(wanted)}/${String(changes)}`,
   );
-  return (
-    <section className="grid gap-6">
-      <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
-        <p className="text-muted text-lg">{about}</p>
-      </header>
-      <Tabs
-        label={t.filter}
-        options={t.tabs}
-        value={status}
-        count={shown?.waiting}
-        onChange={(next) => {
-          setStatus(next);
-          setPage(1);
-        }}
-      />
-      <Loaded value={shown} error={error}>
-        {({ data, meta, status: of }) => (
-          <>
-            {data.length === 0 ? (
-              <p className="text-lg">{t.empty[of]}</p>
-            ) : (
-              <ul className="divide-line border-line divide-y border-y">
-                {data.map((q) => (
-                  <li key={q.id}>
-                    <Link
-                      to={`/soporte/${q.id}`}
-                      className="hover:bg-soft flex min-h-20 items-center gap-4 px-2 py-4 no-underline"
-                    >
-                      <span className="grid min-w-0 flex-1 gap-1">
-                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <span className="text-lg font-bold break-words">{q.subject}</span>
-                          {q.priority === 'HIGH' && <Tag warn>{t.high}</Tag>}
-                        </span>
-                        <span className="break-words">{q.who}</span>
-                        <span className="text-muted text-[15px]">
-                          {topics[q.topic]} · {when(q.at)}
-                        </span>
-                      </span>
-                      <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <Pager page={page} pages={meta.pages} onChange={setPage} />
-          </>
-        )}
-      </Loaded>
-    </section>
-  );
-}
-
-function Conversation({ api, id }: { api: DeskApi; id: string }) {
-  const [ticket, error, setTicket] = useLoad((signal) => api.open(id, signal), id);
-  return (
-    <section className="grid max-w-3xl gap-6">
-      <Link
-        to="/soporte"
-        className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
-      >
-        <ArrowLeft aria-hidden="true" className="size-5" /> {t.back}
-      </Link>
-      <Loaded value={ticket} error={error}>
-        {(open) => <Open key={open.id} api={api} ticket={open} onChange={setTicket} />}
-      </Loaded>
-    </section>
-  );
-}
-
-function Open({
-  api,
-  ticket,
-  onChange,
-}: {
-  api: DeskApi;
-  ticket: OpenDeskTicket;
-  onChange: (next: OpenDeskTicket) => void;
-}) {
-  const [body, setBody] = useState('');
-  const [wanted, setWanted] = useState<Priority>(ticket.priority);
-  const answer = useSubmit(async () => {
-    onChange(await api.answer(ticket.id, body));
-    setBody('');
-  });
-  const close = useSubmit(async () => onChange(await api.close(ticket.id)));
-  const [problem, setProblem] = useState<string | null>(null);
-  const prioritize = (next: Priority) => {
-    setWanted(next);
-    setProblem(null);
-    api.prioritize(ticket.id, next).then(onChange, (e: unknown) => {
-      setWanted(ticket.priority);
-      setProblem(e instanceof Error ? e.message : null);
-    });
+  const filtering = search !== '' || Object.values(filters).some(Boolean);
+  const filter = (next: Filters) => {
+    setFilters({ ...filters, ...next });
+    setPage(1);
   };
-  const message = answer.message ?? close.message ?? problem;
   return (
-    <>
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="grid min-w-0 flex-1 basis-72 justify-items-start gap-2">
-          <h1 className="text-3xl font-bold break-words">{ticket.subject}</h1>
-          <p className="text-lg break-words">{ticket.who}</p>
-          <p className="flex flex-wrap items-center gap-3">
-            <Tag warn={ticket.status === 'OPEN'}>{texts.status[ticket.status]}</Tag>
-            <span className="text-muted">{topics[ticket.topic]}</span>
-          </p>
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <header
+        className={`flex flex-wrap items-center justify-between gap-3 ${ticketId ? 'max-lg:hidden' : ''}`}
+      >
+        <div className="grid gap-1">
+          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <p className="text-muted text-lg">{about}</p>
         </div>
-        <Select
-          label={t.priority}
-          options={t.priorities}
-          value={wanted}
-          onChange={(e) => prioritize(e.target.value as Priority)}
-        />
-      </header>
-      <Said messages={ticket.messages} you={texts.you} />
-      <form onSubmit={answer.onSubmit} className={card} noValidate>
-        {message && <Notice>{message}</Notice>}
-        <TextEditor
-          label={t.answer}
-          rows={4}
-          maxLength={5000}
-          value={body}
-          onChange={(text) => setBody(text)}
-          error={answer.fields.body}
-        />
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={answer.busy}>
-            {t.send}
-          </Button>
-          {ticket.status !== 'CLOSED' && (
-            <Button look="plain" disabled={close.busy} onClick={close.run}>
-              {t.close}
+        <div className="flex flex-wrap gap-2">
+          {reports && (
+            <Button look="plain" onClick={() => setShowing('report')}>
+              <ChartNoAxesColumn aria-hidden="true" className="-ml-1 inline size-5" /> {t.report}
             </Button>
           )}
+          <Button look="plain" disabled={setup === null} onClick={() => setShowing('setup')}>
+            {t.setup}
+          </Button>
+          <Button disabled={setup === null} onClick={() => setShowing('new')}>
+            {t.new}
+          </Button>
         </div>
-      </form>
-    </>
+      </header>
+      <div className={`grid gap-3 ${ticketId ? 'max-lg:hidden' : ''}`}>
+        <div
+          role="group"
+          aria-label={t.filter}
+          className="border-line bg-surface flex max-w-full gap-0.5 justify-self-start overflow-x-auto rounded-xl border"
+        >
+          {(Object.keys(t.trays) as Tray[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={key === tray}
+              onClick={() => {
+                setTray(key);
+                setPage(1);
+              }}
+              className="aria-pressed:bg-side aria-pressed:text-side-ink not-aria-pressed:hover:bg-soft min-h-11 shrink-0 px-4 font-semibold"
+            >
+              {t.trays[key]}
+              {key !== 'SOLVED' && shown ? ` ${String(shown.counts[key])}` : ''}
+            </button>
+          ))}
+        </div>
+        <FilterRow
+          filters={filters}
+          setup={setup}
+          clients={clients ?? []}
+          q={q}
+          onSearch={(text) => {
+            setQ(text);
+            setPage(1);
+          }}
+          onChange={filter}
+          onClear={
+            filtering
+              ? () => {
+                  setFilters({});
+                  setQ('');
+                }
+              : null
+          }
+        />
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <div className={`grid gap-3 ${ticketId ? 'max-lg:hidden' : ''}`}>
+          <Loaded value={shown} error={error}>
+            {({ data, meta, tray: of }) => (
+              <>
+                {data.length === 0 ? (
+                  <p className="text-lg">{filtering ? t.nothing : t.empty[of]}</p>
+                ) : (
+                  <ul className="grid gap-2">
+                    {data.map((ticket) => (
+                      <li key={ticket.id}>
+                        <Row ticket={ticket} chosen={ticket.id === ticketId} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <Pager page={page} pages={meta.pages} onChange={setPage} />
+              </>
+            )}
+          </Loaded>
+        </div>
+        {ticketId ? (
+          <TicketView
+            key={ticketId}
+            api={api}
+            id={ticketId}
+            setup={setup}
+            onTag={(tag) => {
+              filter({ tag });
+              navigate('/soporte');
+            }}
+            onChanged={() => setChanges((n) => n + 1)}
+          />
+        ) : (
+          <p className="border-line text-muted grid min-h-64 place-items-center rounded-2xl border border-dashed p-6 text-center max-lg:hidden">
+            {t.choose}
+          </p>
+        )}
+      </div>
+      {showing === 'setup' && setup && (
+        <Setup
+          api={api}
+          setup={setup}
+          edits={setsUp}
+          onChange={setSetup}
+          onClose={() => setShowing(null)}
+        />
+      )}
+      {showing === 'new' && setup && (
+        <NewTicket
+          api={api}
+          setup={setup}
+          clients={clients ?? []}
+          onDone={(id) => {
+            setShowing(null);
+            setChanges((n) => n + 1);
+            navigate(`/soporte/${id}`);
+          }}
+          onClose={() => setShowing(null)}
+        />
+      )}
+      {showing === 'report' && <Report api={api} onClose={() => setShowing(null)} />}
+    </section>
+  );
+}
+
+function Row({ ticket, chosen }: { ticket: DeskTicket; chosen: boolean }) {
+  return (
+    <Link
+      to={`/soporte/${ticket.id}`}
+      aria-current={chosen ? 'true' : undefined}
+      className="border-line bg-surface hover:bg-soft aria-[current=true]:border-brand aria-[current=true]:bg-soft grid gap-1.5 rounded-xl border p-3 no-underline"
+    >
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-muted min-w-0 text-[15px] break-words">
+          {ticket.code} · {ticket.who}
+        </span>
+        <PriorityTag of={ticket.priority} />
+      </span>
+      <span className="font-bold break-words">{ticket.subject}</span>
+      <span className="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px]">
+        <span>{ticket.area ?? t.noArea}</span>
+        <DueTag ticket={ticket} />
+        <span>{ticket.assignee ?? t.nobody}</span>
+      </span>
+    </Link>
+  );
+}
+
+function Pick({
+  name,
+  options,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & {
+  name: string;
+  options: [string, string][];
+}) {
+  return (
+    <select
+      aria-label={name}
+      className="border-line bg-surface min-h-11 max-w-44 rounded-xl border px-3 font-semibold max-sm:max-w-none"
+      {...props}
+    >
+      <option value="">{name}</option>
+      {options.map(([value, text]) => (
+        <option key={value} value={value}>
+          {text}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function FilterRow({
+  filters,
+  setup,
+  clients,
+  q,
+  onSearch,
+  onChange,
+  onClear,
+}: {
+  filters: Filters;
+  setup: DeskSetup | null;
+  clients: { id: string; name: string }[];
+  q: string;
+  onSearch: (text: string) => void;
+  onChange: (next: Filters) => void;
+  onClear: (() => void) | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const [days, setDays] = useState('');
+  const named = (list: { id: string; name: string }[]): [string, string][] =>
+    list.map((x) => [x.id, x.name]);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <label className="relative flex-1 basis-60 sm:max-w-72">
+        <span className="sr-only">{t.search}</span>
+        <Search
+          aria-hidden="true"
+          className="text-muted pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2"
+        />
+        <input
+          type="search"
+          placeholder={t.search}
+          value={q}
+          maxLength={100}
+          onChange={(e) => onSearch(e.target.value)}
+          className="border-line bg-surface min-h-11 w-full rounded-xl border pr-3 pl-10"
+        />
+      </label>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="border-line flex min-h-11 items-center gap-2 rounded-xl border px-4 font-semibold sm:hidden"
+      >
+        <SlidersHorizontal aria-hidden="true" className="size-5" /> {t.filters}
+      </button>
+      <div
+        className={`${open ? 'grid' : 'hidden'} w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap`}
+      >
+        <Pick
+          name={t.all.area}
+          options={named(setup?.areas ?? [])}
+          value={filters.area ?? ''}
+          onChange={(e) => onChange({ area: e.target.value })}
+        />
+        <Pick
+          name={t.all.priority}
+          options={Object.entries(t.priorities)}
+          value={filters.priority ?? ''}
+          onChange={(e) => onChange({ priority: e.target.value })}
+        />
+        <Pick
+          name={t.all.status}
+          options={Object.entries(t.statuses)}
+          value={filters.status ?? ''}
+          onChange={(e) => onChange({ status: e.target.value })}
+        />
+        {clients.length > 0 && (
+          <Pick
+            name={t.all.client}
+            options={named(clients)}
+            value={filters.client ?? ''}
+            onChange={(e) => onChange({ client: e.target.value })}
+          />
+        )}
+        <Pick
+          name={t.all.assignee}
+          options={named(setup?.people ?? [])}
+          value={filters.assignee ?? ''}
+          onChange={(e) => onChange({ assignee: e.target.value })}
+        />
+        <Pick
+          name={t.all.from}
+          options={Object.entries(t.dates)}
+          value={filters.from ? days : ''}
+          onChange={(e) => {
+            const back = e.target.value;
+            setDays(back);
+            onChange({
+              from: back === '' ? '' : dayOf(new Date(Date.now() - Number(back) * 86_400_000)),
+            });
+          }}
+        />
+      </div>
+      {filters.tag && (
+        <button
+          type="button"
+          onClick={() => onChange({ tag: '' })}
+          className="bg-soft flex min-h-11 items-center gap-2 rounded-full px-4 font-semibold"
+        >
+          {t.tagged(filters.tag)} <X aria-hidden="true" className="size-4" />
+        </button>
+      )}
+      {onClear && (
+        <button
+          type="button"
+          onClick={onClear}
+          className="text-brand-ink min-h-11 px-2 font-semibold underline"
+        >
+          {t.clear}
+        </button>
+      )}
+    </div>
   );
 }

@@ -131,7 +131,13 @@ export const texts = {
     teachers: 'Todavía no hay docentes.',
     activity: 'Todavía no hay movimientos.',
   },
-  ticket: { OPEN: 'Espera respuesta', ANSWERED: 'Respondida', CLOSED: 'Cerrada' },
+  ticket: {
+    OPEN: 'Espera respuesta',
+    IN_PROGRESS: 'En proceso',
+    WAITING: 'Respondida',
+    SOLVED: 'Resuelta',
+    CLOSED: 'Cerrada',
+  },
   teacher: (courses: number, seen: string | null) =>
     `${String(courses)} ${plural(courses, 'curso', 'cursos')} · ${seen === null ? 'nunca entró' : `entró ${seen}`}`,
   soon: 'Nada programado.',

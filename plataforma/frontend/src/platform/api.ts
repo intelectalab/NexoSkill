@@ -10,7 +10,61 @@ import {
 import type { Level } from '../theme/palette';
 import type { PhoneSetup } from '../ui/SecondStep';
 
+export type Permission =
+  | 'institutions.view'
+  | 'institutions.edit'
+  | 'support'
+  | 'support.all'
+  | 'support.setup'
+  | 'complaints'
+  | 'leads'
+  | 'site'
+  | 'team';
+
+export interface TeamPerson {
+  id: string;
+  name: string;
+  email: string;
+  active: boolean;
+  /** Ya vinculó su teléfono. */
+  secure: boolean;
+  invited: boolean;
+  role_ids: string[];
+}
+export interface TeamRole {
+  id: string;
+  name: string;
+  /** El dueño: puede todo y no se cambia. */
+  owner: boolean;
+  permissions: string[];
+}
+export interface Team {
+  people: TeamPerson[];
+  roles: TeamRole[];
+  permissions: Record<string, string>;
+}
+
+const people = '/platform/team';
+const same = (path: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown) =>
+  request<{ data: Team }>(method, `${people}${path}`, { body }).then(({ data }) => data);
+export const team = {
+  all: (signal: AbortSignal) =>
+    request<{ data: Team }>('GET', people, { signal }).then(({ data }) => data),
+  invite: (body: { name: string; email: string; role_ids: string[] }) => same('', 'POST', body),
+  inviteAgain: (id: string) => same(`/${id}/invite`, 'POST'),
+  update: (id: string, body: { name: string; role_ids: string[]; active: boolean }) =>
+    same(`/${id}`, 'PUT', body),
+  forgetPhone: (id: string) => same(`/${id}/phone`, 'POST'),
+  saveRole: (id: string | null, body: { name: string; permissions: string[] }) =>
+    same(id ? `/roles/${id}` : '/roles', id ? 'PUT' : 'POST', body),
+  removeRole: (id: string) => same(`/roles/${id}`, 'DELETE'),
+  accept: (token: string, password: string) =>
+    request<unknown>('POST', `${people}/accept`, { body: { token, password } }),
+};
+
 export interface Admin {
+  id: string;
+  permissions: Permission[];
   name: string;
   email: string;
 }

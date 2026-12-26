@@ -18,7 +18,7 @@ type Open =
   | { kind: 'form'; institution: Institution | null }
   | { kind: 'status' | 'invite' | 'phone'; institution: Institution };
 
-export function Institutions({ onLeave }: { onLeave: () => void }) {
+export function Institutions({ edits, onLeave }: { edits: boolean; onLeave: () => void }) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
@@ -74,7 +74,9 @@ export function Institutions({ onLeave }: { onLeave: () => void }) {
             }}
           />
         </div>
-        <Button onClick={() => setOpen({ kind: 'form', institution: null })}>{t.create}</Button>
+        {edits && (
+          <Button onClick={() => setOpen({ kind: 'form', institution: null })}>{t.create}</Button>
+        )}
       </div>
 
       {error !== null && (
@@ -131,34 +133,38 @@ export function Institutions({ onLeave }: { onLeave: () => void }) {
                   >
                     {active ? t.active : t.suspended}
                   </span>
-                  <Button
-                    look="plain"
-                    aria-label={`${t.edit} ${institution.name}`}
-                    onClick={() => setOpen({ kind: 'form', institution })}
-                  >
-                    {t.edit}
-                  </Button>
-                  <Button
-                    look="plain"
-                    aria-label={`${t.invite} en ${institution.name}`}
-                    onClick={() => setOpen({ kind: 'invite', institution })}
-                  >
-                    {t.invite}
-                  </Button>
-                  <Button
-                    look="plain"
-                    aria-label={`${t.phone} en ${institution.name}`}
-                    onClick={() => setOpen({ kind: 'phone', institution })}
-                  >
-                    {t.phone}
-                  </Button>
-                  <Button
-                    look="plain"
-                    aria-label={`${active ? t.suspend : t.reactivate} ${institution.name}`}
-                    onClick={() => setOpen({ kind: 'status', institution })}
-                  >
-                    {active ? t.suspend : t.reactivate}
-                  </Button>
+                  {edits && (
+                    <>
+                      <Button
+                        look="plain"
+                        aria-label={`${t.edit} ${institution.name}`}
+                        onClick={() => setOpen({ kind: 'form', institution })}
+                      >
+                        {t.edit}
+                      </Button>
+                      <Button
+                        look="plain"
+                        aria-label={`${t.invite} en ${institution.name}`}
+                        onClick={() => setOpen({ kind: 'invite', institution })}
+                      >
+                        {t.invite}
+                      </Button>
+                      <Button
+                        look="plain"
+                        aria-label={`${t.phone} en ${institution.name}`}
+                        onClick={() => setOpen({ kind: 'phone', institution })}
+                      >
+                        {t.phone}
+                      </Button>
+                      <Button
+                        look="plain"
+                        aria-label={`${active ? t.suspend : t.reactivate} ${institution.name}`}
+                        onClick={() => setOpen({ kind: 'status', institution })}
+                      >
+                        {active ? t.suspend : t.reactivate}
+                      </Button>
+                    </>
+                  )}
                 </div>
               </li>
             );

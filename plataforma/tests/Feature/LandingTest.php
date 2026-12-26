@@ -6,6 +6,7 @@ use App\Modules\Platform\Domain\Landing;
 use App\Modules\Platform\Domain\SiteImage;
 use App\Modules\Platform\Http\SiteController;
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
+use App\Modules\Platform\Infrastructure\TeamStore;
 use App\Modules\Questions\Domain\KindCatalog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,7 @@ beforeEach(function (): void {
     $this->enter = function (): void {
         $admin = new PlatformAdmin(['email' => Str::lower(Str::random(8)).'@nexoskill.test', 'full_name' => 'Equipo', 'password_hash' => 'clave-de-prueba']);
         $admin->save();
+        app(TeamStore::class)->makeOwner($admin->id);
         $this->actingAs($admin, 'platform')->withSession([PlatformAdmin::STAMP => $admin->refresh()->stamp()]);
     };
     $this->content = ['title' => 'Bienvenidos', 'subtitle' => null, 'first_button' => 'Pedir', 'second_button' => 'Ver', 'notice' => 'Matrícula abierta', 'video_url' => null,

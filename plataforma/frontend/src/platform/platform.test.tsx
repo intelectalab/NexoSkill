@@ -6,7 +6,14 @@ import { PlatformApp } from './PlatformApp';
 import { suggestSlug } from './slug';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const admin = { data: { name: 'Rosa', email: 'rosa@nexoskill.test' } };
+const admin = {
+  data: {
+    id: 'rosa',
+    name: 'Rosa',
+    email: 'rosa@nexoskill.test',
+    permissions: ['institutions.view', 'institutions.edit', 'site', 'leads', 'team'],
+  },
+};
 const school = {
   id: '1',
   name: 'Colegio Uno',
@@ -217,4 +224,76 @@ it('el administrador general cambia la portada y ve cómo queda', async () => {
   });
   await userEvent.click(screen.getByRole('link', { name: 'Instituciones' }));
   expect(await screen.findByText('Colegio Uno')).toBeInTheDocument();
+});
+
+const people = (more = {}) => ({
+  people: [
+    {
+      id: 'rosa',
+      name: 'Rosa',
+      email: 'rosa@nexoskill.test',
+      active: true,
+      secure: true,
+      invited: false,
+      role_ids: ['o'],
+    },
+  ],
+  roles: [
+    { id: 'o', name: 'Dueño', owner: true, permissions: [] },
+    { id: 's', name: 'Soporte', owner: false, permissions: ['support'] },
+  ],
+  permissions: { support: 'Atender los tickets', leads: 'Ver el CRM' },
+  ...more,
+});
+
+it('invita a alguien al equipo y crea un rol sin dar lo que no tiene', async () => {
+  const user = userEvent.setup();
+  routes = {
+    'GET /session': () => json(admin),
+    'GET /team': () => json({ data: people() }),
+    'POST /team': () => json({ data: people() }, 201),
+    'POST /team/roles': () => json({ data: people() }),
+  };
+  history.replaceState(null, '', '/equipo');
+  render(<PlatformApp />);
+  await user.click(await screen.findByRole('button', { name: 'Invitar' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Invitar' }));
+  await user.type(dialog.getByLabelText('Nombre'), 'Nora Paz');
+  await user.type(dialog.getByLabelText('Correo'), 'nora@nexoskill.test');
+  await user.click(dialog.getByRole('checkbox', { name: 'Soporte' }));
+  await user.click(dialog.getByRole('button', { name: 'Enviar invitación' }));
+  expect(await screen.findByText('Enviamos el enlace a nora@nexoskill.test.')).toBeTruthy();
+  expect(calls.find((c) => c.key === 'POST /team')?.body).toEqual({
+    name: 'Nora Paz',
+    email: 'nora@nexoskill.test',
+    role_ids: ['s'],
+  });
+
+  await user.click(screen.getByRole('button', { name: 'Nuevo rol' }));
+  await user.type(screen.getByLabelText('Nombre del rol'), 'Comercial');
+  expect(
+    screen.getByRole<HTMLInputElement>('checkbox', { name: 'Atender los tickets' }).disabled,
+  ).toBe(true);
+  await user.click(screen.getByRole('checkbox', { name: 'Ver el CRM' }));
+  await user.click(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() =>
+    expect(calls.find((c) => c.key === 'POST /team/roles')?.body).toEqual({
+      name: 'Comercial',
+      permissions: ['leads'],
+    }),
+  );
+});
+
+it('con el enlace de la invitación se elige la contraseña', async () => {
+  const user = userEvent.setup();
+  routes = {
+    'GET /session': () => json({ data: null }),
+    'POST /team/accept': () => new Response(null, { status: 204 }),
+  };
+  history.replaceState(null, '', '/activar#el-codigo');
+  render(<PlatformApp />);
+  await user.type(await screen.findByLabelText('Contraseña'), 'una-clave-bien-larga');
+  await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+  expect(await screen.findByText('Tu contraseña quedó guardada')).toBeTruthy();
+  expect(calls.at(-1)?.body).toEqual({ token: 'el-codigo', password: 'una-clave-bien-larga' });
 });

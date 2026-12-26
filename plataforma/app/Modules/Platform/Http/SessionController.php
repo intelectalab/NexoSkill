@@ -126,9 +126,9 @@ final readonly class SessionController
         RateLimiter::hit($key, 300);
     }
 
-    /** @return array{name: string, email: string} */
+    /** @return array{id: string, name: string, email: string, permissions: list<string>} */
     private static function present(PlatformAdmin $admin): array
     {
-        return ['name' => $admin->full_name, 'email' => $admin->email];
+        return ['id' => $admin->id, 'name' => $admin->full_name, 'email' => $admin->email, 'permissions' => $admin->permissions()];
     }
 }

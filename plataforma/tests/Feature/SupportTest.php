@@ -42,17 +42,17 @@ it('quien pregunta a su institución recibe respuesta y puede seguir la conversa
     ($this->as)('admin');
     $this->school->call('GET', '/support/desk')->assertOk()->assertJsonPath('waiting', 1)->assertJsonPath('data.0.who', ucfirst($who).' Prueba')->assertJsonPath('data.0.id', $id);
     $this->school->call('PUT', "/support/desk/$id", ['priority' => 'HIGH'])->assertOk()->assertJsonPath('data.priority', 'HIGH');
-    $this->school->call('POST', "/support/desk/$id", ['body' => 'Ya está arreglado.'])->assertOk()->assertJsonPath('data.status', 'ANSWERED')->assertJsonPath('data.messages.2.mine', true);
+    $this->school->call('POST', "/support/desk/$id", ['body' => 'Ya está arreglado.'])->assertOk()->assertJsonPath('data.status', 'WAITING')->assertJsonPath('data.messages.2.mine', true);
     expect(($this->notices)($who))->toBe(["/ayuda/$id"]);
 
     ($this->as)($who);
     $this->school->call('GET', '/support')->assertJsonPath('data.0.unread', true);
     $this->school->call('GET', "/support/$id")->assertOk()->assertJsonPath('data.messages.2.author', 'Admin Prueba')->assertJsonPath('data.messages.2.mine', false);
     $this->school->call('GET', '/support')->assertJsonPath('data.0.unread', false);
-    $this->school->call('POST', "/support/$id/solved")->assertOk()->assertJsonPath('data.status', 'CLOSED');
-    // Escribir en una cerrada la abre, y entonces sí avisa
+    $this->school->call('POST', "/support/$id/solved")->assertOk()->assertJsonPath('data.status', 'SOLVED');
+    // Escribir en una resuelta la abre, y entonces sí avisa; ahora solo a quien la atiende
     $this->school->call('POST', "/support/$id", ['body' => 'Volvió a pasar.'])->assertJsonPath('data.status', 'OPEN');
-    expect(($this->notices)('admin'))->toHaveCount(2);
+    expect(($this->notices)('admin'))->toHaveCount(2)->and(($this->notices)('segunda'))->toHaveCount(1);
 })->with(['luis', 'docente', 'rosa']);
 
 it('una consulta solo la leen quien la hizo y la administración', function (): void {
@@ -70,12 +70,12 @@ it('una consulta solo la leen quien la hizo y la administración', function (): 
     $another->call('GET', "/support/desk/$id")->assertNotFound();
 });
 
-it('cerrar queda en la auditoría, y sin el permiso no se atiende ni se avisa', function (): void {
+it('resolver sin responder queda en la auditoría, y sin el permiso no se atiende ni se avisa', function (): void {
     ($this->as)('luis');
     $id = ($this->ask)('Mi nota');
     ($this->as)('admin');
-    $this->school->call('POST', "/support/desk/$id/close")->assertOk()->assertJsonPath('data.status', 'CLOSED');
-    $this->school->call('POST', "/support/desk/$id/close")->assertOk();
+    $this->school->call('PUT', "/support/desk/$id", ['status' => 'SOLVED'])->assertOk()->assertJsonPath('data.status', 'SOLVED');
+    $this->school->call('PUT', "/support/desk/$id", ['status' => 'SOLVED'])->assertOk();
     expect(collect($this->school->call('GET', '/audit')->json('data'))->pluck('what')->filter(fn (string $w): bool => $w === 'cerró la consulta «Mi nota»'))->toHaveCount(1);
 
     $role = $this->school->call('POST', '/roles', ['name' => 'Solo cursos', 'base_role' => 'COORDINATOR', 'permissions' => ['courses.edit']])->assertCreated()->json('created');
@@ -103,7 +103,7 @@ it('la administración le pregunta a NexoSkill, que no ve las consultas de adent
     $team->getJson(TEAM."/support/$private")->assertNotFound();
     $team->getJson(TEAM."/support/$id")->assertOk()->assertJsonPath('data.who', 'Colegio de Prueba')->assertJsonPath('data.messages.0.author', 'Admin Prueba');
     $team->putJson(TEAM."/support/$id", ['priority' => 'LOW'])->assertOk()->assertJsonPath('data.priority', 'LOW');
-    $team->postJson(TEAM."/support/$id", ['body' => 'Claro, ya lo ampliamos.'])->assertOk()->assertJsonPath('data.status', 'ANSWERED')->assertJsonPath('data.messages.1.mine', true);
+    $team->postJson(TEAM."/support/$id", ['body' => 'Claro, ya lo ampliamos.'])->assertOk()->assertJsonPath('data.status', 'WAITING')->assertJsonPath('data.messages.1.mine', true);
     expect(($this->notices)('admin'))->toContain("/ayuda/$id")->and(School::db()->table('support_messages')->where('ticket_id', $private)->count())->toBe(0);
 
     Auth::forgetGuards();

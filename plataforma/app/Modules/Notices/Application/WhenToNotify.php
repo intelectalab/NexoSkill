@@ -31,7 +31,7 @@ use App\Modules\Sales\Domain\Events\OrderMoved;
 use App\Modules\Sales\Domain\Events\PlanEnded;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
 use App\Modules\Support\Domain\Events\QuestionAnswered;
-use App\Modules\Support\Domain\Events\QuestionAsked;
+use App\Modules\Support\Domain\Events\TicketNeedsStaff;
 use App\Modules\Training\Domain\Events\AreaBehind;
 use App\Modules\Training\Domain\Events\CourseAssigned;
 use App\Modules\Training\Domain\Events\TrainingDue;
@@ -125,15 +125,25 @@ final readonly class WhenToNotify
         $this->notifier->send($event->to, 'MESSAGE', "{$event->from} te escribió", "Es sobre {$event->studentName}. Entra para leerlo y responder.", "/mensajes/{$event->threadId}", "message:{$event->messageId}");
     }
 
-    public function asked(QuestionAsked $event): void
+    public function ticket(TicketNeedsStaff $event): void
     {
-        $this->notifier->send($this->people->administratorsWho('support.manage'), 'SUPPORT', "{$event->from} hizo una consulta", $event->subject, "/soporte/{$event->ticketId}", 'support:'.Str::uuid(), email: false);
+        $title = match ($event->why) {
+            'NEW' => "{$event->from} hizo una consulta",
+            'REPLY' => "{$event->from} respondió su consulta",
+            'ASSIGNED' => "Te asignaron el ticket {$event->code}",
+            'MENTION' => "Te mencionaron en el ticket {$event->code}",
+            'WARN' => "El ticket {$event->code} está por vencer",
+            'LATE' => "Se venció el ticket {$event->code}",
+            'VERY_LATE' => "El ticket {$event->code} sigue vencido",
+        };
+        $this->notifier->send($event->to ?: $this->people->administratorsWho('support.manage'), 'SUPPORT', $title, $event->subject, "/soporte/{$event->ticketId}", 'support:'.Str::uuid(), email: ! in_array($event->why, ['NEW', 'REPLY'], true));
     }
 
     /** El correo no lleva la respuesta: se lee al entrar. */
     public function answered(QuestionAnswered $event): void
     {
-        $this->notifier->send([$event->authorId], 'SUPPORT', 'Respondieron tu consulta', "«{$event->subject}». Entra para leer la respuesta.", "/ayuda/{$event->ticketId}", 'support:'.Str::uuid());
+        $this->notifier->send([$event->authorId], 'SUPPORT', $event->solved ? 'Resolvieron tu consulta' : 'Respondieron tu consulta',
+            "«{$event->subject}». ".($event->solved ? 'Entra para leer la respuesta y calificarla.' : 'Entra para leer la respuesta.'), "/ayuda/{$event->ticketId}", 'support:'.Str::uuid());
     }
 
     public function complaint(ComplaintFiled $event): void

@@ -104,6 +104,9 @@ final class World
         $this->add('calendar_events', null, ['title' => 'Mío', 'audience' => 'PERSONAL', 'starts_at' => now(), 'created_by' => $this->id['ana']]);
         $this->add('calendar_events', null, [...$inCourse, 'title' => 'Del curso', 'audience' => 'COURSE', 'starts_at' => now(), 'created_by' => $this->id['docente']]);
         $this->add('calendar_links', null, ['user_id' => $this->id['ana'], 'token_hash' => hash('sha256', 'ana'.$this->id['tenant']), 'token_encrypted' => 'x']);
+        $this->add('support_areas', 'area', ['name' => 'Técnica']);
+        $this->add('support_area_people', null, ['area_id' => $this->id['area'], 'person_id' => $this->id['docente']]);
+        $this->add('support_replies', null, ['title' => 'Saludo', 'body' => 'Hola']);
         $this->add('notification_preferences', null, ['user_id' => $this->id['ana'], 'channel' => 'EMAIL', 'is_enabled' => false]);
         $this->add('grade_groups', null, [...$inCourse, 'name' => 'Prácticas', 'weight' => 40]);
         $this->add('gradebook_overrides', null, [...$inCourse, 'activity_id' => $this->id['tarea'], 'student_id' => $this->id['ana'], 'percent' => 80, 'reason' => 'x', 'created_by' => $this->id['docente']]);

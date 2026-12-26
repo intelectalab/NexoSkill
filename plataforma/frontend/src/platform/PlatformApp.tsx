@@ -4,7 +4,7 @@ import { platformLeads } from '../leads/api';
 import { Leads } from '../leads/Leads';
 import { texts as leads } from '../leads/texts';
 import { landingUrl } from '../place';
-import { usePath } from '../router';
+import { navigate, usePath } from '../router';
 import { platformBook, platformDesk } from '../support/api';
 import { Complaints } from '../support/Complaints';
 import { Desk } from '../support/Desk';
@@ -14,11 +14,13 @@ import { Notice } from '../ui/Notice';
 import { TextFiles } from '../ui/text/place';
 import { platformTools, TextToolsContext } from '../ui/text/upload';
 import { type Admin, api } from './api';
-import { Header } from './Header';
+import { Activate } from './Activate';
+import { Header, pageAt, pagesOf } from './Header';
 import { Institutions } from './Institutions';
 import { LandingEditor } from './LandingEditor';
 import { Login } from './Login';
 import { Posts } from './Posts';
+import { Team } from './Team';
 import { texts } from './texts';
 
 type State = { kind: 'loading' | 'error' | 'out' } | { kind: 'in'; admin: Admin };
@@ -43,7 +45,25 @@ export function PlatformApp() {
     };
   }, [attempt]);
 
-  const page = () => {
+  const admin = state.kind === 'in' ? state.admin : null;
+  const allowed = admin ? pagesOf(admin).map(([to]) => to) : [];
+  const first = allowed[0];
+  const lost = first !== undefined && !allowed.includes(pageAt(path));
+  // «/» son las instituciones: quien no las ve empieza en lo suyo
+  useEffect(() => {
+    if (lost) navigate(first, { replace: true });
+  }, [lost, first]);
+
+  const page = (me: Admin) => {
+    if (first === undefined)
+      return <p className="mx-auto max-w-4xl px-4 py-8 text-lg">{texts.nothing}</p>;
+    if (lost) return null;
+    if (path === '/equipo')
+      return (
+        <main className="mx-auto max-w-5xl px-4 py-8">
+          <Team admin={me} />
+        </main>
+      );
     if (path === '/portada') return <LandingEditor onLeave={leave} />;
     if (path === '/blog') return <Posts />;
     if (path === '/prospectos')
@@ -55,12 +75,14 @@ export function PlatformApp() {
       );
     if (/^\/soporte(\/|$)/.test(path))
       return (
-        <main className="mx-auto max-w-4xl px-4 py-8">
+        <main className="mx-auto max-w-7xl px-4 py-8">
           <TextFiles value="/api/v1/platform/support/files/">
             <Desk
               api={platformDesk}
               about={support.desk.platform}
               ticketId={path.split('/')[2] || undefined}
+              setsUp={me.permissions.includes('support.setup')}
+              reports={me.permissions.includes('support.all')}
             />
           </TextFiles>
         </main>
@@ -75,14 +97,15 @@ export function PlatformApp() {
           />
         </main>
       );
-    return <Institutions onLeave={leave} />;
+    return <Institutions edits={me.permissions.includes('institutions.edit')} onLeave={leave} />;
   };
 
+  if (path === '/activar') return <Activate />;
   if (state.kind === 'in')
     return (
       <>
         <Header admin={state.admin} onLeave={leave} />
-        <TextToolsContext value={platformTools}>{page()}</TextToolsContext>
+        <TextToolsContext value={platformTools}>{page(state.admin)}</TextToolsContext>
       </>
     );
   if (state.kind === 'out') return <Login onEnter={(admin) => setState({ kind: 'in', admin })} />;

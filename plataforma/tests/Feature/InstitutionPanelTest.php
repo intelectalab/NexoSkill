@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Shared\Tenancy\TenantContext;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -64,18 +63,13 @@ it('dice cuánto se tarda en responder y muestra las últimas consultas', functi
     $this->school->call('POST', "/support/$first", ['body' => '¿Hola?'])->assertOk();
     ($this->as)('admin');
     $this->school->call('GET', '/support/desk/recent')->assertOk()->assertJsonPath('data.minutes', null)->assertJsonPath('data.waiting', 1);
-    // La hora de un mensaje la pone la base: aquí se escribe la respuesta como si hubiera llegado dos horas después
-    ($this->system)(function () use ($first): void {
-        $asked = DB::table('support_tickets')->where('id', $first)->value('created_at');
-        app(TenantContext::class)->setActor($this->admin, 'COORDINATOR');
-        DB::table('support_messages')->insert(['tenant_id' => $this->school->tenant, 'ticket_id' => $first, 'author_id' => $this->admin, 'body' => 'Ya está', 'created_at' => Carbon::parse($asked)->addHours(2)]);
-        DB::table('support_tickets')->where('id', $first)->update(['status' => 'ANSWERED']);
-    });
+    $this->travel(2)->hours();
+    $this->school->call('POST', "/support/desk/$first", ['body' => 'Ya está'])->assertOk()->assertJsonPath('data.status', 'WAITING');
     ($this->as)('beto');
     $this->school->call('POST', '/support', ['subject' => 'Otra', 'topic' => 'OTHER', 'body' => 'x'])->assertCreated();
     ($this->as)('admin');
     $recent = $this->school->call('GET', '/support/desk/recent')->assertOk()->json('data');
-    expect($recent['minutes'])->toBe(120)->and($recent['waiting'])->toBe(1)->and(array_column($recent['latest'], 'status'))->toContain('ANSWERED', 'OPEN');
+    expect($recent['minutes'])->toBe(120)->and($recent['waiting'])->toBe(1)->and(array_column($recent['latest'], 'status'))->toContain('WAITING', 'OPEN');
 });
 
 it('suma lo cobrado, lo vencido, los planes y cómo pagan', function (): void {

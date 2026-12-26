@@ -6,5 +6,5 @@ namespace App\Modules\Support\Domain\Events;
 
 final readonly class QuestionAnswered
 {
-    public function __construct(public string $ticketId, public string $authorId, public string $subject) {}
+    public function __construct(public string $ticketId, public string $authorId, public string $subject, public bool $solved = false) {}
 }

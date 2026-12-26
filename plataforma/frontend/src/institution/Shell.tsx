@@ -170,7 +170,9 @@ function useWaiting(me: Me, items: MenuItem[]): Waiting {
       me.role === 'TEACHER'
         ? count('/por-calificar', () => grading.queue(signal).then((q) => q.length))
         : 0,
-      count('/soporte', () => institutionDesk.list('OPEN', 1, signal).then((p) => p.waiting)),
+      count('/soporte', () =>
+        institutionDesk.list({ tray: 'ALL', page: 1 }, signal).then((p) => p.waiting),
+      ),
       count('/reclamaciones', () => institutionBook.list(false, 1, signal).then((p) => p.waiting)),
       count('/ventas', () => sales.list('REVIEW', '', 1, signal).then((p) => p.waiting)),
     ]);

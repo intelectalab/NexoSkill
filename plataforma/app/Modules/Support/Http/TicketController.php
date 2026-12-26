@@ -5,23 +5,28 @@ declare(strict_types=1);
 namespace App\Modules\Support\Http;
 
 use App\Modules\Support\Application\Tickets;
+use App\Shared\Desk\Browser;
+use App\Shared\Desk\DeskHttp;
+use App\Shared\Desk\TicketFlow;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
+/** Lo que hace quien pregunta. */
 final readonly class TicketController
 {
-    public const array TOPICS = ['COURSES', 'GRADES', 'CERTIFICATES', 'ACCOUNT', 'PAYMENTS', 'OTHER'];
-
     private const array BODY = ['body' => ['required', 'string', 'max:5000']];
-
-    private const array TEXTS = ['body.*' => 'Escribe qué pasa, en hasta 2000 letras.', 'subject.*' => 'Escribe el asunto, en hasta 120 letras.', 'topic.*' => 'Elige de qué trata.', 'priority.*' => 'Elige la prioridad.'];
 
     public function __construct(private Tickets $tickets) {}
 
     public function index(): JsonResponse
     {
         return new JsonResponse(['data' => $this->tickets->mine()]);
+    }
+
+    public function choices(): JsonResponse
+    {
+        return new JsonResponse(['data' => $this->tickets->choices()]);
     }
 
     public function show(string $ticket): JsonResponse
@@ -31,15 +36,18 @@ final readonly class TicketController
 
     public function store(Request $request): JsonResponse
     {
-        $request->validate(['subject' => ['required', 'string', 'max:120'], 'topic' => ['required', Rule::in(self::TOPICS)], ...self::BODY], self::TEXTS);
-        $id = $this->tickets->ask($request->string('subject')->squish()->value(), $request->string('topic')->value(), $request->string('body')->trim()->value());
+        $request->validate(['subject' => ['required', 'string', 'max:120'], 'topic' => ['required_without:area_id', 'nullable', Rule::in(DeskHttp::TOPICS)], 'area_id' => ['nullable', 'uuid'], 'impact' => ['nullable', Rule::in(array_keys(TicketFlow::IMPACTS))],
+            'course_id' => ['nullable', 'uuid'], 'raised_from' => ['nullable', 'uuid'], 'page' => ['nullable', 'string', 'max:200', 'regex:/^\/[^\s?#]*$/'], ...self::BODY], [...DeskHttp::TEXTS, 'course_id.*' => 'Elige uno de tus cursos.']);
+        $text = fn (string $field): ?string => $request->string($field)->value() ?: null;
+        $id = $this->tickets->ask(['subject' => $request->string('subject')->squish()->value(), 'topic' => $text('topic') ?? 'OTHER', 'area_id' => $text('area_id'), 'impact' => $text('impact'), 'course_id' => $text('course_id'),
+            'raised_from' => $text('raised_from'), 'body' => $request->string('body')->trim()->value(), 'browser' => Browser::name($request->userAgent()), 'page' => $text('page')]);
 
-        return new JsonResponse(['data' => $this->tickets->openMine($id)], 201);
+        return $this->show($id)->setStatusCode(201);
     }
 
     public function add(Request $request, string $ticket): JsonResponse
     {
-        $request->validate(self::BODY, self::TEXTS);
+        $request->validate(self::BODY, DeskHttp::TEXTS);
         $this->tickets->add($ticket, $request->string('body')->trim()->value());
 
         return $this->show($ticket);
@@ -52,43 +60,16 @@ final readonly class TicketController
         return $this->show($ticket);
     }
 
-    public function desk(Request $request): JsonResponse
+    public function rate(Request $request, string $ticket): JsonResponse
     {
-        $request->validate(['status' => ['nullable', Rule::in(['OPEN', 'ANSWERED', 'CLOSED'])], 'page' => ['nullable', 'integer', 'between:1,100000']]);
+        $request->validate(['rating' => ['required', 'integer', 'between:1,5'], 'rating_note' => ['nullable', 'string', 'max:500']], DeskHttp::TEXTS);
+        $this->tickets->rate($ticket, $request->integer('rating'), $request->string('rating_note')->trim()->value() ?: null);
 
-        return new JsonResponse($this->tickets->desk($request->string('status')->value() ?: 'OPEN'));
+        return $this->show($ticket);
     }
 
     public function recent(): JsonResponse
     {
         return new JsonResponse(['data' => $this->tickets->recent()]);
-    }
-
-    public function open(string $ticket): JsonResponse
-    {
-        return new JsonResponse(['data' => $this->tickets->openAtDesk($ticket)]);
-    }
-
-    public function answer(Request $request, string $ticket): JsonResponse
-    {
-        $request->validate(self::BODY, self::TEXTS);
-        $this->tickets->answer($ticket, $request->string('body')->trim()->value());
-
-        return $this->open($ticket);
-    }
-
-    public function prioritize(Request $request, string $ticket): JsonResponse
-    {
-        $request->validate(['priority' => ['required', Rule::in(['HIGH', 'MEDIUM', 'LOW'])]], self::TEXTS);
-        $this->tickets->prioritize($ticket, $request->string('priority')->value());
-
-        return $this->open($ticket);
-    }
-
-    public function close(string $ticket): JsonResponse
-    {
-        $this->tickets->close($ticket);
-
-        return $this->open($ticket);
     }
 }

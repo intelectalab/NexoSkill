@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
+use App\Modules\Platform\Infrastructure\TeamStore;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -27,6 +28,7 @@ beforeEach(function (): void {
     $this->team = function (): void {
         $admin = new PlatformAdmin(['email' => Str::lower(Str::random(8)).'@nexoskill.test', 'full_name' => 'Equipo Uno', 'password_hash' => 'clave-de-prueba']);
         $admin->save();
+        app(TeamStore::class)->makeOwner($admin->id);
         $this->actingAs($admin, 'platform')->withSession([PlatformAdmin::STAMP => $admin->refresh()->stamp()]);
     };
     ($this->as)('admin');

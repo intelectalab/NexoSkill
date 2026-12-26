@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Platform\Console;
 
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
+use App\Modules\Platform\Infrastructure\TeamStore;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 
@@ -16,7 +17,7 @@ final class SavePlatformAdmin extends Command
 
     protected $description = 'Crea a una persona del equipo de NexoSkill o le cambia la contraseña';
 
-    public function handle(): int
+    public function handle(TeamStore $team): int
     {
         $email = mb_strtolower(trim((string) $this->argument('correo')));
         $admin = PlatformAdmin::query()->firstOrNew(['email' => $email]);
@@ -53,7 +54,10 @@ final class SavePlatformAdmin extends Command
             $admin->two_factor_secret_enc = null;
         }
 
+        $isNew = ! $admin->exists;
         $admin->save();
+        // Quien entra al servidor ya puede todo; los demás se invitan desde «Equipo»
+        $isNew && $team->makeOwner($admin->id);
         $this->info("Listo. {$email} ya puede ingresar en ".str_replace('{slug}', 'admin', config()->string('tenancy.institution_url')).'.');
 
         return self::SUCCESS;

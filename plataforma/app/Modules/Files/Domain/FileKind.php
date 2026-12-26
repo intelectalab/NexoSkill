@@ -48,8 +48,7 @@ enum FileKind: string
     {
         return match ($this) {
             self::Audio => 30,
-            self::Work => 25,
-            self::Document => 20,
+            self::Work, self::Document => 25,
             self::Image => 5,
         };
     }

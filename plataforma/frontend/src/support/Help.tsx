@@ -1,22 +1,21 @@
-import { ArrowLeft, BookText, ChevronRight, PenLine } from 'lucide-react';
+import { ArrowLeft, BookText, ChevronRight, PenLine, Star } from 'lucide-react';
 import { useState } from 'react';
 
 import { when } from '../dates';
 import type { Role } from '../institution/api';
 import { Said } from '../messages/Said';
 import { card, Tag } from '../participation/common';
-import { navigate } from '../router';
+import { cameFrom } from '../router';
 import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
-import { Select } from '../ui/Select';
+import { TextArea } from '../ui/TextArea';
 import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type OpenTicket, support, type Topic, topics } from './api';
+import { type OpenTicket, support, topics } from './api';
+import { Ask } from './Ask';
 import { BOOK_PATH, questions, texts } from './texts';
 
 const t = texts.help;
@@ -96,56 +95,15 @@ function All({ role }: { role: Role }) {
       >
         <BookText aria-hidden="true" className="size-5" /> {t.book}
       </Link>
-      {asking && <Ask onClose={() => setAsking(false)} />}
+      {asking && (
+        <Ask
+          role={role}
+          administrator={role === 'COORDINATOR'}
+          from={cameFrom() ?? '/ayuda'}
+          onClose={() => setAsking(false)}
+        />
+      )}
     </section>
-  );
-}
-
-function Ask({ onClose }: { onClose: () => void }) {
-  const [subject, setSubject] = useState('');
-  const [topic, setTopic] = useState<Topic>('COURSES');
-  const [body, setBody] = useState('');
-  const form = useSubmit(async () => {
-    navigate(`/ayuda/${(await support.ask({ subject, topic, body })).id}`);
-  });
-  return (
-    <Dialog title={t.ask} onClose={onClose}>
-      <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
-        {form.message && <Notice>{form.message}</Notice>}
-        <Field
-          label={t.subject}
-          maxLength={120}
-          value={subject}
-          autoFocus
-          onChange={(e) => setSubject(e.target.value)}
-          error={form.fields.subject}
-        />
-        <Select
-          label={t.topic}
-          options={topics}
-          value={topic}
-          onChange={(e) => setTopic(e.target.value as Topic)}
-          error={form.fields.topic}
-        />
-        <TextEditor
-          label={t.body}
-          hint={t.bodyHint}
-          rows={5}
-          maxLength={LETTERS}
-          value={body}
-          onChange={(text) => setBody(text)}
-          error={form.fields.body}
-        />
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={form.busy}>
-            {t.send}
-          </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
   );
 }
 
@@ -166,10 +124,20 @@ function Mine({ id }: { id: string }) {
               <h1 className="text-3xl font-bold break-words">{open.subject}</h1>
               <p className="flex flex-wrap items-center gap-3">
                 <Tag>{texts.status[open.status]}</Tag>
-                <span className="text-muted">{topics[open.topic]}</span>
+                <span className="text-muted">
+                  {[open.code, open.area ?? topics[open.topic], open.course]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
               </p>
             </header>
+            {open.answer_hours !== null && (
+              <p className="bg-soft rounded-xl p-4">{t.expect(open.answer_hours)}</p>
+            )}
             <Said messages={open.messages} you={texts.you} />
+            {(open.status === 'SOLVED' || open.status === 'CLOSED') && (
+              <Rate ticket={open} onSent={setTicket} />
+            )}
             <More ticket={open} onSent={setTicket} />
           </>
         )}
@@ -185,13 +153,14 @@ function More({ ticket, onSent }: { ticket: OpenTicket; onSent: (next: OpenTicke
     setBody('');
   });
   const solve = useSubmit(async () => onSent(await support.solved(ticket.id)));
-  const closed = ticket.status === 'CLOSED';
+  const done = ticket.status === 'SOLVED';
+  if (!ticket.can_write) return <p className="text-muted text-lg">{t.closed}</p>;
   return (
     <form onSubmit={form.onSubmit} className={card} noValidate>
       {(form.message ?? solve.message) && <Notice>{form.message ?? solve.message}</Notice>}
       <TextEditor
         label={t.more}
-        hint={closed ? t.reopen : undefined}
+        hint={done ? t.reopen : t.bodyHint}
         rows={3}
         maxLength={LETTERS}
         value={body}
@@ -202,12 +171,74 @@ function More({ ticket, onSent }: { ticket: OpenTicket; onSent: (next: OpenTicke
         <Button type="submit" disabled={form.busy}>
           {t.send}
         </Button>
-        {!closed && (
+        {!done && (
           <Button look="plain" disabled={solve.busy} onClick={solve.run}>
             {t.solved}
           </Button>
         )}
       </div>
+    </form>
+  );
+}
+
+function Rate({ ticket, onSent }: { ticket: OpenTicket; onSent: (next: OpenTicket) => void }) {
+  const [stars, setStars] = useState(0);
+  const [note, setNote] = useState('');
+  const form = useSubmit(async () => onSent(await support.rate(ticket.id, stars, note)));
+  if (ticket.rating !== null)
+    return (
+      <p className="bg-ok-soft rounded-xl p-4" role="status">
+        <strong>
+          {t.rated}: {t.stars(ticket.rating)}.
+        </strong>{' '}
+        {t.thanks}
+      </p>
+    );
+  return (
+    <form onSubmit={form.onSubmit} className={card} noValidate>
+      {(form.message ?? form.fields.rating) && (
+        <Notice>{form.message ?? form.fields.rating}</Notice>
+      )}
+      <fieldset className="grid gap-2">
+        <legend className="mb-1 text-lg font-bold">{t.rate}</legend>
+        <div className="flex gap-1">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <label
+              key={n}
+              className="has-focus-visible:outline-brand grid size-12 cursor-pointer place-items-center rounded-full has-focus-visible:outline-3"
+            >
+              <input
+                type="radio"
+                name="rating"
+                value={n}
+                checked={stars === n}
+                onChange={() => setStars(n)}
+                className="sr-only"
+              />
+              <span className="sr-only">{t.stars(n)}</span>
+              <Star
+                aria-hidden="true"
+                className={`size-8 ${n <= stars ? 'fill-mark text-ink' : 'text-muted'}`}
+              />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {stars > 0 && (
+        <>
+          <TextArea
+            label={t.rateNote}
+            rows={2}
+            maxLength={500}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            error={form.fields.rating_note}
+          />
+          <Button type="submit" className="justify-self-start" disabled={form.busy}>
+            {t.rateSend}
+          </Button>
+        </>
+      )}
     </form>
   );
 }

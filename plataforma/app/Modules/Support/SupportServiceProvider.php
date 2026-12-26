@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Modules\Support;
 
 use App\Modules\Support\Application\ComplaintMail;
+use App\Modules\Support\Application\WatchTickets;
 use App\Modules\Support\Http\ComplaintController;
+use App\Modules\Support\Http\DeskController;
 use App\Modules\Support\Http\TicketController;
 use App\Shared\Outbox\OutboxHandler;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +23,7 @@ final class SupportServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag(ComplaintMail::class, OutboxHandler::TAG);
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new WatchTickets)->everyFiveMinutes());
     }
 
     public function boot(): void
@@ -37,22 +41,36 @@ final class SupportServiceProvider extends ServiceProvider
             Route::prefix('support')->middleware('person:STUDENT,TEACHER,COORDINATOR,PARENT')->group(function (): void {
                 Route::get('/', [TicketController::class, 'index']);
                 Route::post('/', [TicketController::class, 'store'])->middleware('throttle:support');
+                Route::get('choices', [TicketController::class, 'choices']);
                 Route::get('{ticket}', [TicketController::class, 'show'])->whereUuid('ticket');
                 Route::post('{ticket}', [TicketController::class, 'add'])->whereUuid('ticket')->middleware('throttle:support');
                 Route::post('{ticket}/solved', [TicketController::class, 'solved'])->whereUuid('ticket');
+                Route::post('{ticket}/rating', [TicketController::class, 'rate'])->whereUuid('ticket');
             });
 
             Route::middleware(['person:COORDINATOR', 'may:support.manage'])->group(function (): void {
                 Route::get('complaints', [ComplaintController::class, 'index']);
                 Route::post('complaints/{complaint}/answer', [ComplaintController::class, 'answer'])->whereUuid('complaint');
 
-                Route::get('support/desk', [TicketController::class, 'desk']);
-                Route::get('support/desk/recent', [TicketController::class, 'recent']);
-                Route::prefix('support/desk/{ticket}')->whereUuid('ticket')->group(function (): void {
-                    Route::get('/', [TicketController::class, 'open']);
-                    Route::post('/', [TicketController::class, 'answer'])->middleware('throttle:support');
-                    Route::put('/', [TicketController::class, 'prioritize']);
-                    Route::post('close', [TicketController::class, 'close']);
+                Route::prefix('support/desk')->group(function (): void {
+                    Route::get('/', [DeskController::class, 'index']);
+                    Route::post('/', [DeskController::class, 'take'])->middleware('throttle:support');
+                    Route::get('recent', [TicketController::class, 'recent']);
+                    Route::get('report', [DeskController::class, 'report']);
+                    Route::get('people', [DeskController::class, 'people']);
+                    Route::get('courses', [DeskController::class, 'courses']);
+                    Route::get('setup', [DeskController::class, 'setup']);
+                    Route::post('setup/areas', [DeskController::class, 'saveArea']);
+                    Route::put('setup/areas/{area}', [DeskController::class, 'saveArea'])->whereUuid('area');
+                    Route::delete('setup/areas/{area}', [DeskController::class, 'removeArea'])->whereUuid('area');
+                    Route::put('setup/people/{person}', [DeskController::class, 'away'])->whereUuid('person');
+                    Route::post('setup/replies', [DeskController::class, 'saveReply']);
+                    Route::put('setup/replies/{reply}', [DeskController::class, 'saveReply'])->whereUuid('reply');
+                    Route::delete('setup/replies/{reply}', [DeskController::class, 'removeReply'])->whereUuid('reply');
+                    Route::get('{ticket}', [DeskController::class, 'show'])->whereUuid('ticket');
+                    Route::post('{ticket}', [DeskController::class, 'say'])->whereUuid('ticket')->middleware('throttle:support');
+                    Route::put('{ticket}', [DeskController::class, 'change'])->whereUuid('ticket');
+                    Route::post('{ticket}/merge', [DeskController::class, 'merge'])->whereUuid('ticket');
                 });
             });
         });

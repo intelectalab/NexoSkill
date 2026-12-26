@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Platform;
 
 use App\Modules\Platform\Application\CheckServices;
+use App\Modules\Platform\Application\ReceiveTicket;
+use App\Modules\Platform\Application\WatchTeamTickets;
 use App\Modules\Platform\Console\SavePlatformAdmin;
 use App\Modules\Platform\Console\WatchPlatform;
 use App\Modules\Platform\Domain\SiteImage;
@@ -12,6 +14,7 @@ use App\Modules\Platform\Http\AddressController;
 use App\Modules\Platform\Http\CertificateAddressController;
 use App\Modules\Platform\Http\ComplaintController;
 use App\Modules\Platform\Http\EnsurePlatformAdmin;
+use App\Modules\Platform\Http\EnsureTeamMay;
 use App\Modules\Platform\Http\InstitutionController;
 use App\Modules\Platform\Http\LandingController;
 use App\Modules\Platform\Http\LeadController;
@@ -22,6 +25,7 @@ use App\Modules\Platform\Http\SiteController;
 use App\Modules\Platform\Http\SiteFileController;
 use App\Modules\Platform\Http\StatusController;
 use App\Modules\Platform\Http\SupportController;
+use App\Modules\Platform\Http\TeamController;
 use App\Modules\Platform\Infrastructure\DatabaseProbe;
 use App\Modules\Platform\Infrastructure\HttpProbe;
 use App\Modules\Platform\Infrastructure\Incidents;
@@ -29,6 +33,7 @@ use App\Modules\Platform\Infrastructure\QueueHeartbeat;
 use App\Modules\Platform\Infrastructure\QueueProbe;
 use App\Modules\Platform\Infrastructure\RedisProbe;
 use App\Modules\Platform\Infrastructure\SocketProbe;
+use App\Modules\Support\Domain\Events\TeamNeeded;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Queue\Events\JobFailed;
@@ -52,6 +57,7 @@ final class PlatformServiceProvider extends ServiceProvider
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->job(new QueueHeartbeat)->everyTenSeconds();
+            $schedule->job(new WatchTeamTickets)->everyFiveMinutes();
         });
     }
 
@@ -61,6 +67,7 @@ final class PlatformServiceProvider extends ServiceProvider
             $this->commands([SavePlatformAdmin::class, WatchPlatform::class]);
         }
 
+        Event::listen(TeamNeeded::class, [ReceiveTicket::class, 'handle']);
         Event::listen(JobFailed::class, fn () => Incidents::add(Incidents::JOBS));
 
         // Tiene que correr antes que la sesión de Laravel, que se crea con la configuración que encuentre.
@@ -97,39 +104,82 @@ final class PlatformServiceProvider extends ServiceProvider
                 Route::post('session/code', [SessionController::class, 'confirm']);
                 Route::delete('session', [SessionController::class, 'destroy']);
 
+                Route::post('team/accept', [TeamController::class, 'accept'])->middleware('throttle:10,1');
+
                 Route::middleware(EnsurePlatformAdmin::class)->group(function (): void {
-                    Route::put('landing', [LandingController::class, 'update']);
-                    Route::post('landing/images/{box}', [LandingController::class, 'storeImage'])->whereIn('box', SiteImage::BOXES);
-                    Route::put('landing/images/{box}', [LandingController::class, 'describeImage'])->whereIn('box', SiteImage::BOXES);
-                    Route::delete('landing/images/{box}', [LandingController::class, 'removeImage'])->whereIn('box', SiteImage::BOXES);
-                    Route::get('institutions', [InstitutionController::class, 'index']);
-                    Route::post('institutions', [InstitutionController::class, 'store']);
-                    Route::put('institutions/{institution}', [InstitutionController::class, 'update'])->whereUuid('institution');
-                    Route::post('institutions/{institution}/suspend', [InstitutionController::class, 'suspend'])->whereUuid('institution');
-                    Route::post('institutions/{institution}/reactivate', [InstitutionController::class, 'reactivate'])->whereUuid('institution');
-                    Route::post('institutions/{institution}/administrators', [InstitutionController::class, 'inviteAdministrator'])->whereUuid('institution');
-                    Route::post('institutions/{institution}/administrators/phone', [InstitutionController::class, 'forgetAdministratorPhone'])->whereUuid('institution');
-                    Route::get('support', [SupportController::class, 'index']);
-                    Route::get('support/files/{file}', [SupportController::class, 'textFile'])->whereUuid('file');
-                    Route::post('site-files', [SiteFileController::class, 'store']);
-                    Route::get('support/{ticket}', [SupportController::class, 'show'])->whereUuid('ticket');
-                    Route::post('support/{ticket}', [SupportController::class, 'answer'])->whereUuid('ticket');
-                    Route::put('support/{ticket}', [SupportController::class, 'prioritize'])->whereUuid('ticket');
-                    Route::post('support/{ticket}/close', [SupportController::class, 'close'])->whereUuid('ticket');
-                    Route::get('leads', [LeadController::class, 'index']);
-                    Route::post('leads', [LeadController::class, 'store']);
-                    Route::get('leads/{lead}', [LeadController::class, 'show'])->whereUuid('lead');
-                    Route::put('leads/{lead}', [LeadController::class, 'update'])->whereUuid('lead');
-                    Route::delete('leads/{lead}', [LeadController::class, 'destroy'])->whereUuid('lead');
-                    Route::post('leads/{lead}/notes', [LeadController::class, 'note'])->whereUuid('lead');
-                    Route::get('posts', [PostController::class, 'all']);
-                    Route::post('posts', [PostController::class, 'save']);
-                    Route::put('posts/{post}', [PostController::class, 'save'])->whereUuid('post');
-                    Route::delete('posts/{post}', [PostController::class, 'destroy'])->whereUuid('post');
-                    Route::post('posts/{post}/image', [PostController::class, 'storeImage'])->whereUuid('post');
-                    Route::delete('posts/{post}/image', [PostController::class, 'removeImage'])->whereUuid('post');
-                    Route::get('complaints', [ComplaintController::class, 'index']);
-                    Route::post('complaints/{complaint}/answer', [ComplaintController::class, 'answer'])->whereUuid('complaint');
+                    // Lo usan los artículos y las respuestas
+                    Route::post('site-files', [SiteFileController::class, 'store'])->middleware(EnsureTeamMay::class.':site,support');
+
+                    Route::middleware(EnsureTeamMay::class.':site')->group(function (): void {
+                        Route::put('landing', [LandingController::class, 'update']);
+                        Route::post('landing/images/{box}', [LandingController::class, 'storeImage'])->whereIn('box', SiteImage::BOXES);
+                        Route::put('landing/images/{box}', [LandingController::class, 'describeImage'])->whereIn('box', SiteImage::BOXES);
+                        Route::delete('landing/images/{box}', [LandingController::class, 'removeImage'])->whereIn('box', SiteImage::BOXES);
+                        Route::get('posts', [PostController::class, 'all']);
+                        Route::post('posts', [PostController::class, 'save']);
+                        Route::put('posts/{post}', [PostController::class, 'save'])->whereUuid('post');
+                        Route::delete('posts/{post}', [PostController::class, 'destroy'])->whereUuid('post');
+                        Route::post('posts/{post}/image', [PostController::class, 'storeImage'])->whereUuid('post');
+                        Route::delete('posts/{post}/image', [PostController::class, 'removeImage'])->whereUuid('post');
+                    });
+
+                    Route::get('institutions', [InstitutionController::class, 'index'])->middleware(EnsureTeamMay::class.':institutions.view');
+                    Route::middleware(EnsureTeamMay::class.':institutions.edit')->group(function (): void {
+                        Route::post('institutions', [InstitutionController::class, 'store']);
+                        Route::put('institutions/{institution}', [InstitutionController::class, 'update'])->whereUuid('institution');
+                        Route::post('institutions/{institution}/suspend', [InstitutionController::class, 'suspend'])->whereUuid('institution');
+                        Route::post('institutions/{institution}/reactivate', [InstitutionController::class, 'reactivate'])->whereUuid('institution');
+                        Route::post('institutions/{institution}/administrators', [InstitutionController::class, 'inviteAdministrator'])->whereUuid('institution');
+                        Route::post('institutions/{institution}/administrators/phone', [InstitutionController::class, 'forgetAdministratorPhone'])->whereUuid('institution');
+                    });
+
+                    Route::prefix('support')->middleware(EnsureTeamMay::class.':support')->group(function (): void {
+                        Route::get('/', [SupportController::class, 'index']);
+                        Route::post('/', [SupportController::class, 'take']);
+                        Route::get('report', [SupportController::class, 'report'])->middleware(EnsureTeamMay::class.':support.all');
+                        Route::get('clients', [SupportController::class, 'clients']);
+                        Route::get('clients/{client}/people', [SupportController::class, 'people'])->whereUuid('client');
+                        Route::get('files/{file}', [SupportController::class, 'textFile'])->whereUuid('file');
+                        Route::get('setup', [SupportController::class, 'setup']);
+                        Route::middleware(EnsureTeamMay::class.':support.setup')->group(function (): void {
+                            Route::post('setup/areas', [SupportController::class, 'saveArea']);
+                            Route::put('setup/areas/{area}', [SupportController::class, 'saveArea'])->whereUuid('area');
+                            Route::delete('setup/areas/{area}', [SupportController::class, 'removeArea'])->whereUuid('area');
+                            Route::put('setup/people/{person}', [SupportController::class, 'away'])->whereUuid('person');
+                            Route::post('setup/replies', [SupportController::class, 'saveReply']);
+                            Route::put('setup/replies/{reply}', [SupportController::class, 'saveReply'])->whereUuid('reply');
+                            Route::delete('setup/replies/{reply}', [SupportController::class, 'removeReply'])->whereUuid('reply');
+                        });
+                        Route::get('{ticket}', [SupportController::class, 'show'])->whereUuid('ticket');
+                        Route::post('{ticket}', [SupportController::class, 'say'])->whereUuid('ticket');
+                        Route::put('{ticket}', [SupportController::class, 'change'])->whereUuid('ticket');
+                        Route::post('{ticket}/merge', [SupportController::class, 'merge'])->whereUuid('ticket');
+                    });
+
+                    Route::prefix('leads')->middleware(EnsureTeamMay::class.':leads')->group(function (): void {
+                        Route::get('/', [LeadController::class, 'index']);
+                        Route::post('/', [LeadController::class, 'store']);
+                        Route::get('{lead}', [LeadController::class, 'show'])->whereUuid('lead');
+                        Route::put('{lead}', [LeadController::class, 'update'])->whereUuid('lead');
+                        Route::delete('{lead}', [LeadController::class, 'destroy'])->whereUuid('lead');
+                        Route::post('{lead}/notes', [LeadController::class, 'note'])->whereUuid('lead');
+                    });
+
+                    Route::middleware(EnsureTeamMay::class.':complaints')->group(function (): void {
+                        Route::get('complaints', [ComplaintController::class, 'index']);
+                        Route::post('complaints/{complaint}/answer', [ComplaintController::class, 'answer'])->whereUuid('complaint');
+                    });
+
+                    Route::prefix('team')->middleware(EnsureTeamMay::class.':team')->group(function (): void {
+                        Route::get('/', [TeamController::class, 'index']);
+                        Route::post('/', [TeamController::class, 'invite'])->middleware('throttle:20,1');
+                        Route::put('{person}', [TeamController::class, 'update'])->whereUuid('person');
+                        Route::post('{person}/invite', [TeamController::class, 'again'])->whereUuid('person')->middleware('throttle:20,1');
+                        Route::post('{person}/phone', [TeamController::class, 'forgetPhone'])->whereUuid('person');
+                        Route::post('roles', [TeamController::class, 'saveRole']);
+                        Route::put('roles/{role}', [TeamController::class, 'saveRole'])->whereUuid('role');
+                        Route::delete('roles/{role}', [TeamController::class, 'removeRole'])->whereUuid('role');
+                    });
                 });
             });
     }

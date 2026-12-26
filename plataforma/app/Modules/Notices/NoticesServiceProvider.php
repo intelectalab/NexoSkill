@@ -34,7 +34,7 @@ use App\Modules\Sales\Domain\Events\OrderMoved;
 use App\Modules\Sales\Domain\Events\PlanEnded;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
 use App\Modules\Support\Domain\Events\QuestionAnswered;
-use App\Modules\Support\Domain\Events\QuestionAsked;
+use App\Modules\Support\Domain\Events\TicketNeedsStaff;
 use App\Modules\Training\Domain\Events\AreaBehind;
 use App\Modules\Training\Domain\Events\CourseAssigned;
 use App\Modules\Training\Domain\Events\TrainingDue;
@@ -72,7 +72,7 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(ExcuseSent::class, [WhenToNotify::class, 'excuse']);
         Event::listen(ExcuseDecided::class, [WhenToNotify::class, 'excuseDecided']);
         Event::listen(DaySent::class, [WhenToNotify::class, 'day']);
-        Event::listen(QuestionAsked::class, [WhenToNotify::class, 'asked']);
+        Event::listen(TicketNeedsStaff::class, [WhenToNotify::class, 'ticket']);
         Event::listen(QuestionAnswered::class, [WhenToNotify::class, 'answered']);
         Event::listen(ComplaintFiled::class, [WhenToNotify::class, 'complaint']);
         Event::listen(InstallmentDue::class, [WhenToNotify::class, 'installment']);

@@ -29,12 +29,17 @@ export function usePath(): string {
   return useSyncExternalStore(subscribe, currentPath);
 }
 
+let before: string | null = null;
+/** La pantalla que se veía antes de esta, para contarla al pedir ayuda. */
+export const cameFrom = () => before;
+
 /** Con `open`, la pantalla de destino abre además su formulario de crear, o el que se nombre: lo escucha `useOpening`. */
 export function navigate(
   path: string,
   { replace = false, open = false }: { replace?: boolean; open?: boolean | string } = {},
 ): void {
   if (path === currentPath() && !open) return;
+  if (path !== currentPath()) before = currentPath();
   const state = open ? { open } : null;
   if (replace || path === currentPath()) history.replaceState(state, '', hrefOf(path));
   else history.pushState(state, '', hrefOf(path));
