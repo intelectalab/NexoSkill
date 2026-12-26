@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Assessment\Application;
 
+use App\Modules\Assessment\Domain\Events\DeadlineExtended;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -53,8 +54,8 @@ final readonly class TaskBoard
         if (Carbon::parse($until)->lte(Carbon::parse($task['due_at'])) || Carbon::parse($until)->isPast()) {
             throw ValidationException::withMessages(['due_at' => 'Elige una fecha futura, después de la entrega de todos.']);
         }
-        DB::transaction(function () use ($courseId, $itemId, $studentIds, $until, $reason): void {
-            $title = $this->courses->items([$itemId])[$itemId]['title'] ?? '';
+        $title = $this->courses->items([$itemId])[$itemId]['title'] ?? '';
+        DB::transaction(function () use ($courseId, $itemId, $title, $studentIds, $until, $reason): void {
             DB::table('task_extensions')->upsert(array_map(fn (string $id): array => ['tenant_id' => $this->context->tenantId(), 'task_id' => $itemId, 'student_id' => $id, 'due_at' => Carbon::parse($until), 'reason' => $reason,
                 'created_by' => $this->context->userId(), 'created_at' => now()], $studentIds), ['tenant_id', 'task_id', 'student_id'], ['due_at', 'reason', 'created_by', 'created_at']);
             foreach ($studentIds as $id) {
@@ -62,6 +63,9 @@ final readonly class TaskBoard
                 $this->audit->note('task.extended', 'person', $id, ['name' => $title, 'course' => $courseId, 'item' => $itemId, 'due_at' => $until]);
             }
         });
+        // Entregan un solo trabajo: el plazo de uno es el de su grupo
+        $teams = ($task['by_team'] ?? false) ? array_filter($this->teams->list($itemId), fn (array $t): bool => array_intersect($t['members'], $studentIds) !== []) : [];
+        event(new DeadlineExtended($courseId, $itemId, $title, array_values(array_unique([...$studentIds, ...array_merge([], ...array_column($teams, 'members'))])), $task['due_at'], Carbon::parse($until)->toIso8601String()));
     }
 
     /** @param list<array{name: string, members: list<string>}> $teams */

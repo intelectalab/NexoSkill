@@ -26,18 +26,21 @@ final readonly class Notifier
      * @param  string  $key  lo que lo hace único para esa persona
      * @param  AutomaticMail|null  $mail  si es de los que la institución puede cambiar o apagar: el correo lleva su texto
      * @param  array<string, string>  $values  los datos de ese texto
+     * @param  'INFO'|'SUCCESS'|'WARNING'|'URGENT'  $severity
+     * @param  string|null  $action  lo que dice el botón
+     * @param  list<string>  $covers  todo lo que ya dice este aviso, para no repetirlo en otro
      */
-    public function send(array $userIds, string $kind, string $title, string $body, string $path, string $key, bool $email = true, ?AutomaticMail $mail = null, array $values = []): void
+    public function send(array $userIds, string $kind, string $title, string $body, string $path, string $key, bool $email = true, ?AutomaticMail $mail = null, array $values = [], string $severity = 'INFO', ?string $action = null, array $covers = []): void
     {
-        $this->context->elevate(fn () => DB::transaction(function () use ($userIds, $kind, $title, $body, $path, $key, $email, $mail, $values): void {
+        $this->context->elevate(fn () => DB::transaction(function () use ($userIds, $kind, $title, $body, $path, $key, $email, $mail, $values, $severity, $action, $covers): void {
             $written = $mail === null ? ['subject' => $title, 'body' => $body] : $this->mails->prepare($mail, $values);
             foreach (array_chunk(array_values(array_unique($userIds)), 500) as $chunk) {
-                $payload = json_encode(['title' => $title, 'body' => $body], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                $payload = json_encode(['title' => $title, 'body' => $body, ...($action === null ? [] : ['action' => $action]), ...($covers === [] ? [] : ['covers' => $covers, 'mailed' => $email])], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
                 DB::table('notifications')->insertOrIgnore(array_map(fn (string $id): array => [
-                    'tenant_id' => $this->context->tenantId(), 'user_id' => $id, 'channel' => 'IN_APP', 'template_code' => $kind, 'action_path' => $path, 'payload' => $payload, 'dedupe_key' => $key, 'status' => 'DELIVERED',
+                    'tenant_id' => $this->context->tenantId(), 'user_id' => $id, 'channel' => 'IN_APP', 'template_code' => $kind, 'severity' => $severity, 'action_path' => $path, 'payload' => $payload, 'dedupe_key' => $key, 'status' => 'DELIVERED',
                 ], $chunk));
                 if ($email && $written !== null) {
-                    $this->mail($chunk, $written, $path, $key, $mail !== null);
+                    $this->mail($chunk, $written, $path, $key, $mail !== null, $action);
                 }
             }
         }));
@@ -48,7 +51,7 @@ final readonly class Notifier
      * @param  array{subject: string, body: string}  $written
      * @param  bool  $named  falta poner el nombre de cada quien
      */
-    private function mail(array $userIds, array $written, string $path, string $key, bool $named): void
+    private function mail(array $userIds, array $written, string $path, string $key, bool $named, ?string $action): void
     {
         $preferences = DB::table('notification_preferences')->whereIn('user_id', $userIds)->where('channel', 'EMAIL')->get(['user_id', 'is_enabled', 'quiet_hours'])->keyBy('user_id');
         $now = $later = [];
@@ -58,7 +61,7 @@ final readonly class Notifier
                 continue;
             }
             $texts = $named ? array_map(fn (string $text): string => AutomaticMails::fill($text, ['nombre' => $person['name']]), $written) : $written;
-            $event = ['user_id' => $id, 'key' => $key, ...$person, 'title' => $texts['subject'], 'body' => $texts['body'], 'path' => $path];
+            $event = ['user_id' => $id, 'key' => $key, ...$person, 'title' => $texts['subject'], 'body' => $texts['body'], 'path' => $path, 'action' => $action];
             $wants === null || $wants->quiet_hours ? $later["$key|$id"] = $event : $now["$key|$id"] = $event;
         }
         $this->outbox->add(NoticeMail::TOPIC, $now);

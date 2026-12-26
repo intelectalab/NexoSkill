@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Practice;
 
+use App\Modules\Practice\Application\Contracts\WeakTopics;
+use App\Modules\Practice\Application\ReadWeakTopics;
 use App\Modules\Practice\Http\PracticeController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -11,6 +13,11 @@ use Illuminate\Support\ServiceProvider;
 /** Practicar por niveles, los errores por repasar y Mi ruta. Las preguntas las entrega y corrige Questions. */
 final class PracticeServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(WeakTopics::class, ReadWeakTopics::class);
+    }
+
     public function boot(): void
     {
         Route::prefix('api/v1/practice')->middleware(['institution', 'person:STUDENT'])->group(function (): void {

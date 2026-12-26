@@ -19,7 +19,7 @@ enum AutomaticMail: string
     public function name(): string
     {
         return match ($this) {
-            self::Welcome => 'Bienvenida', self::Enrolled => 'Matrícula', self::Due => 'Tarea por vencer', self::Grade => 'Nota publicada',
+            self::Welcome => 'Bienvenida', self::Enrolled => 'Matrícula', self::Due => 'Algo está por cerrar', self::Grade => 'Nota publicada',
             self::Paid => 'Pago confirmado', self::Installment => 'Cuota por vencer', self::Missed => 'Te extrañamos', self::Certificate => 'Certificado',
         };
     }
@@ -27,7 +27,7 @@ enum AutomaticMail: string
     public function when(): string
     {
         return match ($this) {
-            self::Welcome => 'Cuando se crea la cuenta', self::Enrolled => 'Cuando alguien queda inscrito', self::Due => 'Un día antes', self::Grade => 'Al calificar',
+            self::Welcome => 'Cuando se crea la cuenta', self::Enrolled => 'Cuando alguien queda inscrito', self::Due => 'Días antes del cierre', self::Grade => 'Al calificar',
             self::Paid => 'Al confirmar el pago', self::Installment => '3 días antes', self::Missed => '10 días sin entrar', self::Certificate => 'Al terminar un curso',
         };
     }
@@ -38,7 +38,7 @@ enum AutomaticMail: string
         [$subject, $body] = match ($this) {
             self::Welcome => ['Bienvenido a {institucion}, {nombre}', 'Ya puedes entrar a {institucion}. Toca el botón para crear tu contraseña.'],
             self::Enrolled => ['Ya estás en {curso}', 'Tu curso {curso} te espera. Empieza cuando quieras.'],
-            self::Due => ['Mañana vence: {actividad}', 'Tienes hasta mañana para entregar {actividad}.'],
+            self::Due => ['{actividad}: {cuando}', '{detalle}'],
             self::Grade => ['Ya tienes nota en {actividad}', 'Revisa tu nota y el comentario de tu docente.'],
             self::Paid => ['Recibimos tu pago', 'Confirmamos tu pago de {curso}.'],
             self::Installment => ['Tu cuota vence pronto', 'Tu próxima cuota de {curso} vence el {fecha}.'],
@@ -54,7 +54,7 @@ enum AutomaticMail: string
     {
         return ['nombre', ...match ($this) {
             self::Welcome => [],
-            self::Due => ['actividad'],
+            self::Due => ['actividad', 'cuando', 'detalle'],
             self::Grade => ['actividad', 'curso'],
             self::Installment => ['curso', 'fecha'],
             default => ['curso'],

@@ -32,6 +32,14 @@ interface CourseStanding
      */
     public function of(string $courseId, ?string $studentId = null): array;
 
+    /**
+     * Para quién es cada curso publicado y si se lleva a su ritmo.
+     *
+     * @param  list<string>  $courseIds
+     * @return array<string, array{level: string|null, mode: string}> «level» null: no se eligió, ni en el curso ni en la institución
+     */
+    public function about(array $courseIds): array;
+
     /** @return list<object{at: string, value: int}> cada matrícula desde ese momento, sin las anuladas */
     public function enrolledSince(string $at): array;
 

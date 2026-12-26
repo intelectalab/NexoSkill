@@ -7,6 +7,8 @@ namespace App\Modules\Reports\Application;
 use App\Modules\Assessment\Application\Contracts\CourseResults;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Practice\Application\Contracts\WeakTopics;
+use App\Modules\Reports\Application\Contracts\NeedsAttention;
 use App\Modules\Reports\Domain\Events\StudentReminded;
 use App\Shared\Trend;
 use Carbon\CarbonImmutable;
@@ -21,7 +23,7 @@ use Illuminate\Support\Str;
  * @phpstan-type Line array{id: string, title: string, progress: int, final: array{shown: string, passes: bool}|null, reasons: list<string>}
  * @phpstan-type Row array{id: string, name: string, email: string|null, code: string|null, last_seen: string|null, days: int, reasons: list<string>, courses: list<Line>}
  */
-final readonly class FollowUp
+final readonly class FollowUp implements NeedsAttention
 {
     /** Más días que estos sin entrar. También es la espera para quien recién se matriculó. */
     public const int DAYS = 10;
@@ -31,7 +33,7 @@ final readonly class FollowUp
 
     private const int PER_PAGE = 50;
 
-    public function __construct(private CourseStanding $standing, private CourseResults $results, private StudentDirectory $people) {}
+    public function __construct(private CourseStanding $standing, private CourseResults $results, private StudentDirectory $people, private WeakTopics $weak) {}
 
     /**
      * @param  string  $filter  ALL, CALL (algún motivo), AWAY, BEHIND o FAILING
@@ -149,6 +151,29 @@ final readonly class FollowUp
         if (Cache::add(self::reminder($courseId, $studentId), true, now()->addWeek())) {
             event(new StudentReminded($studentId, $courseId, $followed[$courseId]));
         }
+    }
+
+    public function of(array $courses): array
+    {
+        $found = [];
+        foreach (self::only($this->rows($courses), 'CALL') as $row) {
+            // El curso donde tiene más motivos: con dos a la vez el aviso no se entiende
+            $line = collect($row['courses'])->sortByDesc(fn (array $c): int => count($c['reasons']))->first();
+            if ($line !== null) {
+                $found[] = ['id' => $row['id'], 'line' => $line, 'name' => $row['name'], 'away' => $row['last_seen'] === null ? 'nunca entró' : "no entra hace {$row['days']} días"];
+            }
+        }
+        $weak = [];
+        foreach (array_unique(array_map(fn (array $f): string => $f['line']['id'], $found)) as $course) {
+            $weak[$course] = $this->weak->of($course, array_column(array_filter($found, fn (array $f): bool => $f['line']['id'] === $course), 'id'));
+        }
+
+        return array_map(fn (array $f): array => ['name' => $f['name'], 'course' => $f['line']['title'], 'reasons' => [
+            ...array_map(fn (string $r): string => match ($r) {
+                'AWAY' => $f['away'], 'BEHIND' => "lleva {$f['line']['progress']} % del curso", default => 'va por debajo de la nota para aprobar'
+            }, $f['line']['reasons']),
+            ...(isset($weak[$f['line']['id']][$f['id']]) ? ["tiene por repasar «{$weak[$f['line']['id']][$f['id']]}»"] : []),
+        ]], $found);
     }
 
     private static function reminder(string $courseId, string $studentId): string

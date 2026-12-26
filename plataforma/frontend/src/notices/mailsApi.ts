@@ -16,8 +16,32 @@ export interface AutomaticMail {
   variables: string[];
 }
 
+/** Qué se recuerda y cuántas horas antes. */
+export interface Reminders {
+  hours: number[];
+  due: boolean;
+  path: boolean;
+  teacher: boolean;
+  week: boolean;
+}
+
 type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
+
+export const reminders = {
+  get: (signal: AbortSignal) =>
+    request<Data<Reminders>>('GET', '/reminders', { signal }).then(data),
+  save: (body: Reminders) => request<Data<Reminders>>('PUT', '/reminders', { body }).then(data),
+  course: (id: string, signal: AbortSignal) =>
+    request<Data<CourseReminders>>('GET', `/courses/${id}/reminders`, { signal }).then(data),
+  turn: (id: string, on: boolean) =>
+    request<Data<CourseReminders>>('PUT', `/courses/${id}/reminders`, { body: { on } }).then(data),
+};
+/** «institution»: si la institución los tiene encendidos. */
+export interface CourseReminders {
+  on: boolean;
+  institution: boolean;
+}
 
 export const mails = {
   list: (signal: AbortSignal) =>

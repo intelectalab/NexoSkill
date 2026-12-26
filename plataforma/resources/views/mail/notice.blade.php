@@ -7,7 +7,7 @@
     <h1 style="margin:8px 0 12px;font-size:24px;line-height:1.2">{{ $title }}</h1>
     <p style="white-space:pre-line">{{ $body }}</p>
     <p style="margin:24px 0">
-      <a href="{{ $url }}" style="display:inline-block;padding:14px 26px;border-radius:99px;background:#2b0f2b;color:#fff;font-weight:700;text-decoration:none">Verlo en la plataforma</a>
+      <a href="{{ $url }}" style="display:inline-block;padding:14px 26px;border-radius:99px;background:#2b0f2b;color:#fff;font-weight:700;text-decoration:none">{{ $action ?? 'Verlo en la plataforma' }}</a>
     </p>
     <p style="color:#6d566c">Para dejar de recibir avisos por correo, entra a tu cuenta.</p>
   </div>

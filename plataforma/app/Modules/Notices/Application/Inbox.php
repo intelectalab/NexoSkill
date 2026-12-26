@@ -20,8 +20,9 @@ final readonly class Inbox
         $mine = DB::table('notifications')->where('user_id', $this->person->id());
 
         return ['unread' => (clone $mine)->where('status', '<>', 'READ')->count(),
-            'items' => array_values($mine->orderByDesc('created_at')->limit(50)->get(['id', 'template_code', 'action_path', 'payload', 'status', 'created_at'])->map(fn (stdClass $n): array => [
-                'id' => $n->id, 'kind' => $n->template_code, 'path' => $n->action_path, 'at' => $n->created_at, 'read' => $n->status === 'READ', ...(array) json_decode($n->payload, true),
+            'items' => array_values($mine->orderByDesc('created_at')->limit(50)->get(['id', 'template_code', 'severity', 'action_path', 'payload', 'status', 'created_at'])->map(fn (stdClass $n): array => [
+                'id' => $n->id, 'kind' => $n->template_code, 'path' => $n->action_path, 'at' => $n->created_at, 'read' => $n->status === 'READ', 'severity' => $n->severity,
+                ...array_intersect_key((array) json_decode($n->payload, true), ['title' => 1, 'body' => 1, 'action' => 1]),
             ])->all())];
     }
 

@@ -46,6 +46,21 @@ interface QuizResults
      */
     public function hasAttempts(array $itemIds): bool;
 
+    /**
+     * En qué va cada quien en esos cuestionarios, para avisarle a tiempo. Quien no aparece no empezó.
+     *
+     * @param  list<string>  $itemIds
+     * @return array<string, array{minutes: int|null, people: array<string, array{done: bool, answered: int}>, except: array<string, array{percent: int, attempts: int}>}> por elemento. «minutes»: la mediana de quienes lo terminaron, si son cinco o más
+     */
+    public function advance(array $itemIds): array;
+
+    /**
+     * Cómo salió un cuestionario que ya cerró, con el primer intento de cada quien.
+     *
+     * @return array{finished: int, waiting: int, average: float|null, hardest: array{question: string, failed: int}|null} «hardest»: la que más fallaron, si la respondieron diez o más
+     */
+    public function outcome(string $itemId): array;
+
     /** Empezó un cuestionario y todavía no lo entrega. */
     public function inProgress(string $studentId, string $itemId): bool;
 

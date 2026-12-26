@@ -58,6 +58,12 @@ final readonly class AutomaticMails implements MailTexts
         return self::isOn($mail, $this->saved($mail));
     }
 
+    /** ¿El texto de este correo lleva ese dato? */
+    public function mentions(AutomaticMail $mail, string $variable): bool
+    {
+        return str_contains(implode(' ', self::texts($mail, $this->saved($mail))), '{'.$variable.'}');
+    }
+
     /**
      * @param  array<string, string>  $values  los datos de este envío, menos el nombre de la persona
      * @return array{subject: string, body: string}|null con {nombre} todavía por poner; null: está apagado

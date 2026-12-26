@@ -22,6 +22,9 @@ export interface NoticeItem {
   path: string;
   at: string;
   read: boolean;
+  severity?: 'INFO' | 'SUCCESS' | 'WARNING' | 'URGENT';
+  /** Lo que se hace al tocarlo: «Continuar», «Repasar primero». */
+  action?: string;
 }
 export interface Inbox {
   unread: number;

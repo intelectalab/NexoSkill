@@ -7,6 +7,7 @@ namespace App\Modules\Questions\Application;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Questions\Domain\Events\ExamExcepted;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -94,6 +95,9 @@ final readonly class ExamBoard
                 $this->audit->note('exam.exception', 'person', $id, ['name' => $item['title'], 'course' => $courseId, 'item' => $itemId, 'percent' => $percent, 'attempts' => $attempts, 'closes_at' => $closesAt]);
             }
         });
+        if ($percent > 0 || $attempts > 0 || $closesAt !== null) {
+            event(new ExamExcepted($courseId, $itemId, $item['title'], $studentIds, $percent, $attempts, $item['closes_at'], $closesAt === null ? null : Carbon::parse($closesAt)->toIso8601String()));
+        }
     }
 
     public function close(string $courseId, string $itemId, string $attemptId, string $reason): void

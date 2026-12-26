@@ -7,6 +7,7 @@ namespace App\Modules\Notices\Application;
 use App\Modules\Agenda\Domain\Events\ExcuseDecided;
 use App\Modules\Agenda\Domain\Events\ExcuseSent;
 use App\Modules\Agenda\Domain\Events\ReminderCame;
+use App\Modules\Assessment\Domain\Events\DeadlineExtended;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
@@ -23,6 +24,7 @@ use App\Modules\MockExams\Domain\Events\MockMoved;
 use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Notices\Domain\AutomaticMail;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
+use App\Modules\Questions\Domain\Events\ExamExcepted;
 use App\Modules\Reports\Domain\Events\StudentReminded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use App\Modules\Sales\Domain\Events\InstallmentDue;
@@ -276,6 +278,21 @@ final readonly class WhenToNotify
         $body = ($event->from === null ? '' : 'Antes: '.$this->moment($event->from).'. ')."$verb el ".$this->moment($event->to).'.';
         $path = $event instanceof MockMoved ? "/cursos/{$event->courseId}/simulacros" : "/cursos/{$event->courseId}/{$event->itemId}";
         $this->notifier->send($this->courses->students($event->courseId), 'DATE', ($isClass ? 'Cambió la hora de la clase' : 'Cambió la fecha de')." «{$event->title}»", $body, $path, 'moved:'.Str::uuid());
+    }
+
+    /** Solo la fecha: el motivo puede ser de salud y en un grupo lo leerían los demás. */
+    public function extended(DeadlineExtended $event): void
+    {
+        $this->notifier->send($event->studentIds, 'DATE', "Tienes más plazo en «{$event->title}»", 'Antes: '.$this->moment($event->from).'. Ahora se entrega el '.$this->moment($event->to).'.', "/cursos/{$event->courseId}/{$event->itemId}", 'extended:'.Str::uuid(), action: 'Verlo');
+    }
+
+    public function excepted(ExamExcepted $event): void
+    {
+        $gets = array_filter([$event->percent > 0 ? "{$event->percent} % más de tiempo" : null, match ($event->attempts) {
+            0 => null, 1 => '1 intento más', default => "{$event->attempts} intentos más"
+        }]);
+        $body = implode(' ', array_filter([$event->to === null ? null : ($event->from === null ? '' : 'Antes: '.$this->moment($event->from).'. ').'Ahora se cierra el '.$this->moment($event->to).'.', $gets === [] ? null : 'Tienes '.implode(' y ', $gets).'.']));
+        $this->notifier->send($event->studentIds, 'DATE', $event->to === null ? "Cambió tu examen «{$event->title}»" : "Tienes otra fecha para «{$event->title}»", $body, "/cursos/{$event->courseId}/{$event->itemId}", 'excepted:'.Str::uuid(), action: 'Verlo');
     }
 
     public function remind(ReminderCame $event): void

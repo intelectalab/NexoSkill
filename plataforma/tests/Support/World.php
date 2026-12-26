@@ -105,6 +105,7 @@ final class World
         $this->add('attendance_marks', null, [...$inCourse, 'sheet_id' => $this->id['lista'], 'student_id' => $this->id['ana'], 'status' => 'PRESENT']);
         $this->add('certificate_templates', 'plantilla', ['name' => 'Del curso', 'title' => 'Certificado', 'body' => 'por terminar', 'color' => '#33415c']);
         $this->add('certificate_settings', null, [...$inCourse, 'is_enabled' => true, 'template_id' => $this->id['plantilla']]);
+        $this->add('reminder_rules', null, ['kind' => 'DUE']);
         $this->add('automatic_mails', null, ['kind' => 'GRADE', 'is_on' => false]);
         $this->add('certificates', 'certificado', [...$inCourse, 'student_id' => $this->id['ana'], 'code' => 'AAAA-BBBB-CCCC', 'student_name' => 'Ana Prueba', 'course_title' => 'Matemática', 'institution_name' => 'x']);
         $this->add('announcements', null, [...$inCourse, 'title' => 'Del curso', 'body' => 'x', 'author_id' => $this->id['docente']]);

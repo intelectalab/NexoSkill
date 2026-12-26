@@ -18,6 +18,7 @@ final class Notice extends Mailable
         public readonly string $title,
         public readonly string $body,
         public readonly string $url,
+        public readonly ?string $action = null,
     ) {}
 
     public function envelope(): Envelope

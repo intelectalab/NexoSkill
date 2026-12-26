@@ -89,16 +89,21 @@ export function Bell() {
                       >
                         <Icon
                           aria-hidden="true"
-                          className={`mt-0.5 size-5 shrink-0 ${n.read ? 'text-muted' : 'text-brand-ink'}`}
+                          className={`mt-0.5 size-5 shrink-0 ${n.read ? 'text-muted' : n.severity === 'URGENT' ? 'text-bad' : 'text-brand-ink'}`}
                         />
                         <span className="min-w-0 flex-1">
                           <span className={`block break-words ${n.read ? '' : 'font-bold'}`}>
                             {n.title}
                           </span>
-                          <span className="text-muted line-clamp-2 block text-[15px] break-words">
+                          <span className="text-muted line-clamp-6 block text-[15px] break-words whitespace-pre-line">
                             {n.body}
                           </span>
-                          <span className="text-muted block text-[15px]">{when(n.at)}</span>
+                          <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-[15px]">
+                            <span className="text-muted">{when(n.at)}</span>
+                            {n.action && (
+                              <span className="text-brand-ink font-semibold">{n.action}</span>
+                            )}
+                          </span>
                         </span>
                         {!n.read && (
                           <span className="bg-brand mt-2 size-2.5 shrink-0 rounded-full">

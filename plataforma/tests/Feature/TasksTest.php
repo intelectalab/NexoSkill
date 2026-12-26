@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Assessment\Domain\Rubric;
-use App\Modules\Notices\Application\RemindStudents;
+use App\Modules\Notices\Application\RemindDeadlines;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\School;
@@ -62,12 +62,14 @@ it('da más plazo a una persona: solo ella entrega, y nadie más ve por qué', f
 });
 
 it('quitar la prórroga devuelve el plazo de todos, y el aviso sale el día antes de cada quien', function (): void {
+    $this->travelTo('2026-12-21 17:00:00');       // mediodía en Lima
+    ($this->as)('docente');
     $at = ($this->publish)(['due_at' => now()->addDay()->toIso8601String()]);
     $path = "/courses/{$at[0]}/tasks/{$at[1]}/extensions";
     $this->school->call('PUT', $path, ['student_ids' => [$this->ana, $this->beto], 'due_at' => now()->addDays(4)->toIso8601String()])->assertOk();
     $this->school->call('PUT', $path, ['student_ids' => [$this->beto], 'due_at' => null])->assertOk();
     $told = function (): array {
-        app()->call([new RemindStudents, 'handle']);
+        app()->call([new RemindDeadlines, 'handle']);
 
         return School::db()->table('notifications')->whereIn('user_id', [$this->ana, $this->beto, $this->carla])->where('dedupe_key', 'like', '%due:%')->distinct()->pluck('user_id')->sort()->values()->all();
     };

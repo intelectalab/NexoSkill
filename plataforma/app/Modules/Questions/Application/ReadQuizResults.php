@@ -15,6 +15,12 @@ use stdClass;
 
 final readonly class ReadQuizResults implements QuizResults
 {
+    /** Con menos entregas, el tiempo de una persona se notaría en la mediana. */
+    private const int FOR_MINUTES = 5;
+
+    /** Con menos respuestas, un porcentaje engaña. */
+    private const int FOR_PERCENT = 10;
+
     public function __construct(private TenantContext $context, private QuestionList $questions, private ExamPool $pool) {}
 
     public function unusable(string $courseId, string ...$questionIds): ?array
@@ -87,6 +93,46 @@ final readonly class ReadQuizResults implements QuizResults
     public function hasAttempts(array $itemIds): bool
     {
         return DB::table('submissions')->whereIn('assessment_id', $itemIds)->exists();
+    }
+
+    public function advance(array $itemIds): array
+    {
+        if ($itemIds === []) {
+            return [];
+        }
+
+        return $this->context->elevate(function () use ($itemIds): array {
+            $attempts = DB::table('submissions')->whereIn('course_item_id', $itemIds)->where('mode', 'QUIZ')->where('status', '<>', 'VOIDED')->groupBy('course_item_id', 'user_id')
+                ->selectRaw("course_item_id, user_id, bool_or(status <> 'IN_PROGRESS') as done, max(id::text) filter (where status = 'IN_PROGRESS') as open")->get();
+            $answered = DB::table('submission_items')->whereIn('submission_id', $attempts->pluck('open')->filter()->all())->groupBy('submission_id')
+                ->selectRaw('submission_id, count(*) filter (where draft_json is not null or answered_at is not null) as answered')->pluck('answered', 'submission_id');
+            $people = $except = $minutes = [];
+            foreach ($attempts as $row) {
+                $people[(string) $row->course_item_id][(string) $row->user_id] = ['done' => (bool) $row->done, 'answered' => (int) ($answered[$row->open] ?? 0)];
+            }
+            foreach (DB::table('submissions')->whereIn('course_item_id', $itemIds)->where('mode', 'QUIZ')->whereIn('status', ['FINISHED', 'IN_REVIEW'])->groupBy('course_item_id')->havingRaw('count(distinct user_id) >= ?', [self::FOR_MINUTES])
+                ->selectRaw('course_item_id, percentile_cont(0.5) within group (order by extract(epoch from finished_at - started_at)) as seconds')->get() as $row) {
+                $minutes[(string) $row->course_item_id] = (int) ceil((float) $row->seconds / 60);
+            }
+            foreach (DB::table('assessment_exceptions')->whereIn('assessment_id', $itemIds)->get(['assessment_id', 'student_id', 'extra_percent', 'extra_attempts']) as $row) {
+                $except[(string) $row->assessment_id][(string) $row->student_id] = ['percent' => (int) $row->extra_percent, 'attempts' => (int) $row->extra_attempts];
+            }
+
+            return array_combine($itemIds, array_map(fn (string $id): array => ['minutes' => $minutes[$id] ?? null, 'people' => $people[$id] ?? [], 'except' => $except[$id] ?? []], $itemIds));
+        });
+    }
+
+    public function outcome(string $itemId): array
+    {
+        return $this->context->elevate(function () use ($itemId): array {
+            $first = DB::table('submissions')->where('course_item_id', $itemId)->where('mode', 'QUIZ')->whereIn('status', ['FINISHED', 'IN_REVIEW'])->orderBy('attempt_number')->get(['id', 'user_id', 'status', 'grade_percent'])->unique('user_id');
+            $graded = $first->whereNotNull('grade_percent');
+            $hardest = DB::table('submission_items as i')->join('question_versions as v', 'v.id', '=', 'i.question_version_id')->whereIn('i.submission_id', $first->pluck('id')->all())->whereNotNull('i.score_fraction')
+                ->groupBy('v.question_id')->havingRaw('count(*) >= ?', [self::FOR_PERCENT])->selectRaw('v.question_id, round(100 * (1 - avg(greatest(i.score_fraction, 0))))::int as failed')->orderByDesc('failed')->first();
+
+            return ['finished' => $first->count(), 'waiting' => $first->where('status', 'IN_REVIEW')->count(), 'average' => $graded->isEmpty() ? null : (float) $graded->avg('grade_percent'),
+                'hardest' => $hardest === null || $hardest->failed === 0 ? null : ['question' => $hardest->question_id, 'failed' => $hardest->failed]];
+        });
     }
 
     public function inProgress(string $studentId, string $itemId): bool

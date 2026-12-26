@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { type Block, timetable } from '../../agenda/schedule';
 import { texts as agenda } from '../../agenda/scheduleTexts';
 import { BlockForm } from '../../agenda/Timetable';
+import { CourseReminders } from '../../notices/Reminders';
 import { useMay } from '../../permissions';
 import { useFeature, useSay } from '../../template';
 import { Button } from '../../ui/Button';
@@ -83,6 +84,7 @@ export function Dates({ course, v, set, fields }: StepProps) {
           )}
         </Pair>
       )}
+      <CourseReminders courseId={course.id} />
       <p className="bg-brand-tint rounded-xl p-4">
         {say(t.calendar)} {t.now}
       </p>

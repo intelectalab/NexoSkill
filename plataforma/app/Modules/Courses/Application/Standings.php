@@ -56,6 +56,14 @@ final readonly class Standings implements CourseStanding
         })->all());
     }
 
+    public function about(array $courseIds): array
+    {
+        $usual = DB::table('tenant_settings')->value('level');
+
+        return array_map(fn (stdClass $c): array => ['level' => $c->level ?? $usual, 'mode' => $c->mode],
+            DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->whereIn('c.id', $courseIds)->selectRaw("c.id, v.snapshot->'course'->>'level' as level, c.mode")->get()->keyBy('id')->all());
+    }
+
     public function enrolledSince(string $at): array
     {
         /** @var list<object{at: string, value: int}> */

@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use stdClass;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * El curso como lo ve el alumno: la versión publicada, sin lo oculto, con lo que aún no se abre
@@ -549,6 +550,28 @@ final readonly class LearnerCourse implements CourseItems
 
         return ['enrollment_id' => $enrollmentId, 'title' => $item['title'], 'closes_at' => $item['closes_at'], 'content' => $item['content'],
             'closed' => $over || $item['closes_at'] !== null && Carbon::now()->gte(Carbon::parse($item['closes_at']))];
+    }
+
+    public function lockOf(string $studentId, string $courseId, string $itemId): ?string
+    {
+        try {
+            [$enrollmentId, $snapshot, , $dates] = $this->enrolled($studentId, $courseId);
+        } catch (NotFoundHttpException) {
+            return 'GONE';
+        }
+        $item = array_values(array_filter(array_merge([], ...array_column($snapshot['sections'], 'items')), fn (array $i): bool => $i['id'] === $itemId && ! $i['hidden']))[0] ?? null;
+        if ($item === null) {
+            return 'GONE';
+        }
+
+        return ($dates->lock() ?? self::lock($snapshot, $item, $this->completed($enrollmentId), self::titles($snapshot), $this->holds->of($studentId)[$courseId] ?? null))['reason'] ?? null;
+    }
+
+    public function nextFor(string $studentId, string $courseId): ?array
+    {
+        [$enrollmentId, $snapshot, , $dates] = $this->enrolled($studentId, $courseId);
+
+        return $dates->lock() === null ? self::next($snapshot, $this->completed($enrollmentId), $this->holds->of($studentId)[$courseId] ?? null) : null;
     }
 
     /**

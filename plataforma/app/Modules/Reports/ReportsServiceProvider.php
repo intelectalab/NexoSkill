@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Reports;
 
+use App\Modules\Reports\Application\Contracts\NeedsAttention;
+use App\Modules\Reports\Application\FollowUp;
 use App\Modules\Reports\Http\PanelController;
 use App\Modules\Reports\Http\ReportController;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +14,11 @@ use Illuminate\Support\ServiceProvider;
 /** Avance y riesgo, y el informe de cada curso. De los demás solo lee; suyo es el orden del panel de cada quien. */
 final class ReportsServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(NeedsAttention::class, FollowUp::class);
+    }
+
     public function boot(): void
     {
         Route::prefix('api/v1')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {

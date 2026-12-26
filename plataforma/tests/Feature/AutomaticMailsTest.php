@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Identity\Mail\AccessLink;
+use App\Modules\Notices\Application\RemindDeadlines;
 use App\Modules\Notices\Application\RemindStudents;
 use App\Modules\Notices\Mail\Notice;
 use Illuminate\Support\Facades\Mail;
@@ -33,7 +34,7 @@ beforeEach(function (): void {
     };
     $this->enroll = fn (string $course, string ...$who) => $this->school->call('POST', "/courses/$course/participants", ['student_ids' => array_map(fn (string $w): string => $this->$w, $who)])->assertOk();
     /** @return list<string> los asuntos que recibió */
-    $this->got = fn (string $who): array => Mail::sent(Notice::class, fn (Notice $m): bool => $m->hasTo("$who@ejemplo.test"))->map(fn (Notice $m): string => $m->title)->values()->all();
+    $this->got = fn (string $who): array => Mail::sent(Notice::class, fn (Notice $m): bool => $m->hasTo("$who@ejemplo.test") && str_contains($m->url, $this->school->slug))->map(fn (Notice $m): string => $m->title)->values()->all();
     $this->told = fn (string $who): array => School::db()->table('notifications')->where('user_id', $this->$who)->orderBy('created_at')->pluck('payload')->map(fn (string $p): string => json_decode($p, true)['title'])->all();
 });
 
@@ -93,16 +94,33 @@ it('la bienvenida lleva su texto y nunca pierde el enlace', function (): void {
 });
 
 it('un día antes avisa, en un solo correo, lo que cada quien no entregó', function (): void {
-    // Mañana en Lima: del 22 a las 05:00 al 23 a las 04:59, hora universal
-    $course = ($this->open)('Costura', '2026-12-22 23:00:00', '2026-12-23 04:30:00', '2026-12-23 06:00:00');
+    // Mañana en Lima: a las 09:30, a las 23:30 y, la última, dentro de cinco días
+    $course = ($this->open)('Costura', '2026-12-22 14:30:00', '2026-12-23 04:30:00', '2026-12-26 15:00:00');
     ($this->enroll)($course, 'ana', 'beto');
     ($this->as)('beto');
     $this->school->call('PUT', "/learn/courses/$course/tasks/{$this->items[0]}", ['text' => 'Listo', 'file_ids' => [], 'submit' => true])->assertOk();
     Mail::fake();
-    dispatch_sync(new RemindStudents);
-    dispatch_sync(new RemindStudents);
-    expect(($this->got)('ana'))->toBe(['Mañana vence: Tarea 1 y Tarea 2'])->and(($this->got)('beto'))->toBe(['Mañana vence: Tarea 2']);
-    Mail::assertSent(Notice::class, fn (Notice $m): bool => $m->hasTo('beto@ejemplo.test') && str_ends_with($m->url, "/cursos/$course/{$this->items[1]}"));
+    dispatch_sync(new RemindDeadlines);
+    dispatch_sync(new RemindDeadlines);
+    // A Beto le toca por la tarde: lo que cierra de noche no se recuerda de noche
+    expect(($this->got)('ana'))->toBe(['Tarea 1 y Tarea 2: se cierran pronto'])->and(($this->got)('beto'))->toBe([]);
+    $this->travelTo('2026-12-21 23:05:00');
+    dispatch_sync(new RemindDeadlines);
+    expect(($this->got)('ana'))->toHaveCount(1)->and(($this->got)('beto'))->toBe(['Tarea 2: se cierra mañana a las 23:30']);
+    Mail::assertSent(Notice::class, fn (Notice $m): bool => $m->hasTo('beto@ejemplo.test') && str_ends_with($m->url, "/cursos/$course/{$this->items[1]}") && $m->action === 'Empezar' && $m->body === 'Es de Costura y todavía no la empiezas.');
+});
+
+it('el texto que la institución escribió para «un día antes» solo sale un día antes', function (): void {
+    ($this->as)('admin');
+    ($this->write)('DUE', 'Mañana vence {actividad}', 'Apúrate.')->assertOk();
+    $course = ($this->open)('Costura', '2026-12-24 15:00:00');
+    ($this->enroll)($course, 'ana');
+    Mail::fake();
+    dispatch_sync(new RemindDeadlines);
+    expect(($this->got)('ana'))->toBe(['«Tarea 1»: se cierra el jueves a las 10:00']);
+    $this->travelTo('2026-12-23 15:05:00');
+    dispatch_sync(new RemindDeadlines);
+    expect(($this->got)('ana'))->toBe(['«Tarea 1»: se cierra el jueves a las 10:00', 'Mañana vence Tarea 1']);
 });
 
 it('a quien lleva diez días sin entrar le escribe una vez, si la institución lo encendió', function (): void {
