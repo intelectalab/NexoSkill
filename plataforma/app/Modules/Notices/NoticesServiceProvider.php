@@ -6,14 +6,17 @@ namespace App\Modules\Notices;
 
 use App\Modules\Agenda\Domain\Events\ExcuseDecided;
 use App\Modules\Agenda\Domain\Events\ExcuseSent;
+use App\Modules\Agenda\Domain\Events\ReminderCame;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
+use App\Modules\Courses\Domain\Events\ItemMoved;
 use App\Modules\Courses\Domain\Events\MaterialShared;
 use App\Modules\Courses\Domain\Events\StudentsEnrolled;
 use App\Modules\Identity\Domain\Events\GuardianConfirmed;
 use App\Modules\Kinder\Domain\Events\DaySent;
 use App\Modules\Messages\Domain\Events\MessageSent;
+use App\Modules\MockExams\Domain\Events\MockMoved;
 use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Notices\Application\AutomaticMails;
 use App\Modules\Notices\Application\Contracts\MailTexts;
@@ -62,6 +65,8 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(MaterialShared::class, [WhenToNotify::class, 'material']);
         Event::listen(BadgeEarned::class, [WhenToNotify::class, 'badge']);
         Event::listen(MockPublished::class, [WhenToNotify::class, 'mock']);
+        Event::listen([ItemMoved::class, MockMoved::class], [WhenToNotify::class, 'moved']);
+        Event::listen(ReminderCame::class, [WhenToNotify::class, 'remind']);
         Event::listen(GuardianConfirmed::class, [WhenToNotify::class, 'guardian']);
 
         Event::listen(ExcuseSent::class, [WhenToNotify::class, 'excuse']);

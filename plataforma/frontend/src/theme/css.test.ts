@@ -22,6 +22,12 @@ const names: Record<string, keyof typeof palette.light> = {
   'warn-soft': 'warnSoft',
   lock: 'lock',
   mark: 'mark',
+  'day-class': 'dayClass',
+  'day-due': 'dayDue',
+  'day-exam': 'dayExam',
+  'day-pay': 'dayPay',
+  'day-course': 'dayCourse',
+  'day-event': 'dayEvent',
   pen: 'pen',
 };
 

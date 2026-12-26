@@ -9,6 +9,7 @@ use App\Modules\Identity\Application\Contracts\AdministratorInviter;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\Guardianship;
+use App\Modules\Identity\Application\Contracts\OnBehalfOf;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Application\Contracts\StudentIntake;
 use App\Modules\Identity\Application\Families;
@@ -24,6 +25,7 @@ use App\Modules\Identity\Http\InstitutionSession;
 use App\Modules\Identity\Http\PeopleController;
 use App\Modules\Identity\Http\RequirePermission;
 use App\Modules\Identity\Http\RoleController;
+use App\Modules\Identity\Http\RunAsPerson;
 use App\Modules\Identity\Http\SessionController;
 use App\Modules\Identity\Http\SignedInPerson;
 use App\Modules\Identity\Infrastructure\AuditLog;
@@ -49,6 +51,7 @@ final class IdentityServiceProvider extends ServiceProvider
         $this->app->bind(StudentDirectory::class, StudentQueries::class);
         $this->app->bind(StudentIntake::class, ImportStudents::class);
         $this->app->bind(CurrentPerson::class, RequestPerson::class);
+        $this->app->bind(OnBehalfOf::class, RunAsPerson::class);
         $this->app->tag(AccessMail::class, OutboxHandler::TAG);
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {

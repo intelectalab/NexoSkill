@@ -1,12 +1,20 @@
 import { request } from '../http';
 
-export type EntryKind = 'OPENS' | 'CLOSES' | 'DUE' | 'CLASS' | 'EVENT';
+export type EntryKind =
+  'OPENS' | 'CLOSES' | 'DUE' | 'CLASS' | 'EVENT' | 'REMINDER' | 'PAYMENT' | 'STARTS' | 'ENDS';
+/** Con qué casilla se muestra u oculta. */
+export type EntryGroup = 'CLASS' | 'DUE' | 'EXAM' | 'PAYMENT' | 'COURSE' | 'EVENT';
 export type EventAudience = 'PERSONAL' | 'COURSE' | 'STAFF' | 'ALL';
 
 export interface Entry {
   id: string;
   kind: EntryKind;
+  group: EntryGroup;
+  /** Qué actividad es, si es de un curso. */
+  type: string | null;
   at: string;
+  /** No tiene hora. */
+  all_day: boolean;
   title: string;
   course: { id: string; title: string } | null;
   minutes: number | null;
@@ -15,10 +23,41 @@ export interface Entry {
   /** Ya lo terminó. */
   done: boolean;
   cancelled: boolean;
+  /** Todavía no se publica: lo ve solo quien enseña. */
+  draft: boolean;
+  /** Quien mira puede cambiarle la fecha. */
+  movable: boolean;
+  /** Al cambiarla se avisa a los alumnos. */
+  tells: boolean;
+  /** Las indicaciones de un evento. */
+  note: string | null;
   /** Solo en lo que alguien escribió a mano. */
-  event: { id: string; audience: EventAudience; editable: boolean } | null;
+  event: { id: string; audience: EventAudience; editable: boolean; series: boolean } | null;
+}
+export type ItemKind = 'TASK' | 'QUIZ' | 'LIVE' | 'MOCK';
+export interface Place {
+  id: string;
+  title: string;
+  mode: 'GUIDED' | 'SELF' | 'MOCKS';
+  sections: { id: string; title: string }[];
+}
+export interface ItemInput {
+  type: ItemKind;
+  title: string;
+  course_id: string;
+  section_id: string | null;
+  opens_at: string | null;
+  closes_at: string | null;
+  minutes: number;
+  url: string;
+  text: string;
+  times: number;
 }
 export interface EventInput {
+  kind: 'EVENT' | 'REMINDER';
+  note: string;
+  /** Uno por semana, al crearlo. */
+  times: number;
   title: string;
   starts_at: string | null;
   minutes: number;
@@ -77,7 +116,25 @@ export const agenda = {
     id === null
       ? request<unknown>('POST', '/calendar/events', { body })
       : request<unknown>('PUT', `/calendar/events/${id}`, { body }),
-  remove: (id: string) => request<undefined>('DELETE', `/calendar/events/${id}`),
+  remove: (id: string, following = false) =>
+    request<undefined>('DELETE', `/calendar/events/${id}${following ? '?following=1' : ''}`),
+  places: (signal: AbortSignal) =>
+    request<Data<Place[]>>('GET', '/calendar/places', { signal }).then(data),
+  create: (body: ItemInput) =>
+    request<Data<{ id: string }>>('POST', '/calendar/items', { body }).then(data),
+  move: (entry: Entry, at: string | null) =>
+    request<unknown>('POST', '/calendar/move', {
+      body: {
+        entry: entry.id,
+        at,
+        course_id: entry.course?.id ?? null,
+        mock: entry.type === 'MOCK',
+      },
+    }),
+  link: (signal: AbortSignal) =>
+    request<Data<{ url: string | null }>>('GET', '/calendar/link', { signal }).then(data),
+  renewLink: () => request<Data<{ url: string | null }>>('POST', '/calendar/link').then(data),
+  removeLink: () => request<undefined>('DELETE', '/calendar/link'),
 };
 
 export const attendance = {

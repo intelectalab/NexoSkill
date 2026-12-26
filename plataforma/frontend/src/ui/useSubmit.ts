@@ -24,6 +24,7 @@ export function useSubmit(send: () => Promise<void>) {
     code: error?.code ?? null,
     /** Lo que no corresponde a ningún campo. */
     message: error && Object.keys(error.fields).length === 0 ? error.message : null,
+    clear: () => setError(null),
     run: () => void run(),
     onSubmit: (event: FormEvent) => {
       event.preventDefault();

@@ -41,6 +41,13 @@
   --color-lock: light-dark(#56647c, #bac8c1);
   /* El resaltador: solo para lo que sigue */
   --color-mark: light-dark(#ffe45c, #6b5d12);
+  /* Las cosas del calendario */
+  --color-day-class: light-dark(#d5e8ff, #1f3f63);
+  --color-day-due: light-dark(#ffe4d8, #5c3424);
+  --color-day-exam: light-dark(#e8ddff, #433268);
+  --color-day-pay: light-dark(#fff1cc, #4f431a);
+  --color-day-course: light-dark(#d5f4ec, #1d4b41);
+  --color-day-event: light-dark(#eceff1, #363c43);
   /* El lapicero rojo: solo para corregir */
   --color-pen: light-dark(#c41e30, #ff9d9d);
 

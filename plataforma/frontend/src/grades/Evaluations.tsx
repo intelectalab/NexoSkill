@@ -24,7 +24,7 @@ export function Evaluations({
   ...props
 }: Parameters<typeof Graded>[0] & {
   /** Llega desde «Crear» para armar un simulacro. */
-  creating?: boolean;
+  creating?: boolean | string;
 }) {
   const { course } = props;
   const grades = useMay('grades.change');

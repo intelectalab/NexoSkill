@@ -37,7 +37,7 @@ it('el catálogo del código es el de la base', function (): void {
 it('cada ruta del personal que cambia algo pide un permiso', function (): void {
     // Lo que no cambia nada de la institución, o es de cada quien en su propio espacio
     $free = ['POST api/v1/files', 'POST api/v1/text-files', 'POST api/v1/text-files/copy/{picture}', 'POST api/v1/questions/preview', 'POST api/v1/notices/read', 'PUT api/v1/me/notices', 'PUT api/v1/me/password', 'POST api/v1/announcements/{announcement}/ack',
-        'POST api/v1/support', 'POST api/v1/support/{ticket}', 'POST api/v1/support/{ticket}/solved', 'PUT api/v1/panel/layout'];
+        'POST api/v1/support', 'POST api/v1/support/{ticket}', 'POST api/v1/support/{ticket}/solved', 'PUT api/v1/panel/layout', 'POST api/v1/calendar/link', 'DELETE api/v1/calendar/link'];
     $missing = [];
     foreach (Route::getRoutes() as $route) {
         $middleware = implode(' ', array_map(strval(...), $route->gatherMiddleware()));

@@ -48,6 +48,13 @@ final readonly class PublishCourse
                     if ($kinder && $item['rule']['visible'] && ! ItemType::from($item['type'])->isForChildren()) {
                         $problems[] = "«{$item['title']}» no va en un curso de kinder: ocúltalo o quítalo.";
                     }
+                    // Los que se crearon desde el calendario y nadie completó
+                    if ($item['rule']['visible'] && $item['type'] === ItemType::Quiz->value && ($item['graded']['questions'] ?? []) === []) {
+                        $problems[] = "«{$item['title']}» todavía no tiene preguntas: agrégalas u ocúltalo.";
+                    }
+                    if ($item['rule']['visible'] && $item['type'] === ItemType::Task->value && trim((string) ($item['graded']['text'] ?? '')) === '') {
+                        $problems[] = "«{$item['title']}» todavía no dice qué hay que hacer: escríbelo u ocúltala.";
+                    }
                     foreach (array_filter([$item['file'], ...$item['files']]) as $file) {
                         if ($file['status'] !== 'CLEAN') {
                             $problems[] = $file['status'] === 'INFECTED'

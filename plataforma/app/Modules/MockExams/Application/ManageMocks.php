@@ -168,6 +168,9 @@ final readonly class ManageMocks
     {
         $mock = $this->shelf->find($id);
         $areas = $this->shelf->areas([$id])[$id] ?? [];
+        if ($areas === []) {
+            throw ValidationException::withMessages(['publish' => 'Todavía no tiene áreas: edítalo y agrega al menos una.']);
+        }
         $short = $this->bank->shortage($areas, $mock->course_id);
         if ($short !== null) {
             $name = $areas[$short['area']]['name'];

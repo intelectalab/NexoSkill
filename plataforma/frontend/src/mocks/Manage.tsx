@@ -15,10 +15,14 @@ import { useLoad } from '../ui/useLoad';
 import { type Managed, type Mock, type MockDraft, mocks } from './api';
 import { MockForm } from './MockForm';
 import { Sample } from './Sample';
-import { draftFrom, type Template } from './templates';
+import { blankArea, draftFrom, type Template } from './templates';
 import { texts } from './texts';
 
 const t = texts.manage;
+
+/** El que nació en el calendario todavía no tiene áreas: se empieza con una. */
+const filled = (mock: Mock): MockDraft =>
+  mock.areas.length > 0 ? mock : { ...mock, areas: [blankArea()] };
 
 /** Los simulacros de un curso, para quien los arma. */
 export function Manage({
@@ -26,13 +30,19 @@ export function Manage({
   begin = false,
 }: {
   course: string;
-  /** Llega desde «Crear»: empieza por elegir la plantilla. */
-  begin?: boolean;
+  /** Llega desde «Crear»: empieza por elegir la plantilla, o por completar ese. */
+  begin?: boolean | string;
 }) {
   const [data, error, setData] = useLoad((signal) => mocks.manage(course, signal), course);
   const [editing, setEditing] = useState<{ mock: Mock | null; draft: MockDraft } | null>(null);
   const may = useMay('exams.manage');
-  const [choosing, setChoosing] = useState(begin);
+  const [choosing, setChoosing] = useState(begin === true);
+  const started = typeof begin === 'string' ? data?.mocks.find((m) => m.id === begin) : undefined;
+  const [seen, setSeen] = useState(false);
+  if (started && !seen) {
+    setSeen(true);
+    setEditing({ mock: started, draft: filled(started) });
+  }
   const open = (next: typeof editing) => {
     setChoosing(false);
     setEditing(next);
@@ -58,7 +68,7 @@ export function Manage({
               data={now}
               onChange={setData}
               onCreate={() => setChoosing(true)}
-              onEdit={(mock) => open({ mock, draft: mock })}
+              onEdit={(mock) => open({ mock, draft: filled(mock) })}
             />
           )
         }

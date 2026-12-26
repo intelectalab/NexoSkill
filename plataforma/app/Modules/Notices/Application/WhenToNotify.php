@@ -6,10 +6,12 @@ namespace App\Modules\Notices\Application;
 
 use App\Modules\Agenda\Domain\Events\ExcuseDecided;
 use App\Modules\Agenda\Domain\Events\ExcuseSent;
+use App\Modules\Agenda\Domain\Events\ReminderCame;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Courses\Domain\Events\ItemMoved;
 use App\Modules\Courses\Domain\Events\MaterialShared;
 use App\Modules\Courses\Domain\Events\StudentsEnrolled;
 use App\Modules\Identity\Application\Contracts\Guardianship;
@@ -17,6 +19,7 @@ use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Domain\Events\GuardianConfirmed;
 use App\Modules\Kinder\Domain\Events\DaySent;
 use App\Modules\Messages\Domain\Events\MessageSent;
+use App\Modules\MockExams\Domain\Events\MockMoved;
 use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Notices\Domain\AutomaticMail;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
@@ -34,6 +37,7 @@ use App\Modules\Training\Domain\Events\CourseAssigned;
 use App\Modules\Training\Domain\Events\TrainingDue;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /** Lo que le pasa a un alumno y vale la pena que sepa. El correo no lleva la nota: se ve al entrar. */
@@ -233,6 +237,28 @@ final readonly class WhenToNotify
     private static function date(string $day): string
     {
         return Carbon::parse($day)->settings(['locale' => 'es'])->isoFormat('D [de] MMMM');
+    }
+
+    /** La fecha anterior y la nueva: con una sola, quien ya la tenía anotada no sabe qué cambió. */
+    public function moved(ItemMoved|MockMoved $event): void
+    {
+        $isClass = $event->kind === 'CLASS';
+        $verb = ['OPENS' => 'Se abre', 'CLOSES' => 'Se cierra', 'DUE' => 'Se entrega', 'CLASS' => 'Será'][$event->kind];
+        $body = ($event->from === null ? '' : 'Antes: '.$this->moment($event->from).'. ')."$verb el ".$this->moment($event->to).'.';
+        $path = $event instanceof MockMoved ? "/cursos/{$event->courseId}/simulacros" : "/cursos/{$event->courseId}/{$event->itemId}";
+        $this->notifier->send($this->courses->students($event->courseId), 'DATE', ($isClass ? 'Cambió la hora de la clase' : 'Cambió la fecha de')." «{$event->title}»", $body, $path, 'moved:'.Str::uuid());
+    }
+
+    public function remind(ReminderCame $event): void
+    {
+        $this->notifier->send([$event->userId], 'REMINDER', $event->title, 'Es un recordatorio que pusiste en tu calendario.', '/calendario', "reminder:{$event->id}:".now()->timestamp, email: false);
+    }
+
+    private function moment(string $at): string
+    {
+        $zone = (string) (DB::table('tenant_settings')->value('timezone') ?? 'America/Lima');
+
+        return Carbon::parse($at)->setTimezone($zone)->settings(['locale' => 'es'])->isoFormat('dddd D [de] MMMM [a las] HH:mm');
     }
 
     /** Ocultarlo y publicarlo otra vez no avisa de nuevo. */

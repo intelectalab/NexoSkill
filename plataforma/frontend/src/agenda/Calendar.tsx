@@ -1,332 +1,337 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
-import { courses } from '../courses/api';
-import { fromLocal, plainDay, toLocal } from '../dates';
+import { plainDay, when } from '../dates';
+import { asApiError } from '../http';
 import type { Role } from '../institution/api';
-import { useOpening } from '../router';
 import { useMay } from '../permissions';
-import { useFeature } from '../template';
+import { useOpening } from '../router';
+import { useFeature, useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
-import { Dialog } from '../ui/Dialog';
-import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
-import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
-import { useSubmit } from '../ui/useSubmit';
-import { agenda, type Entry, type EventAudience } from './api';
-import { byDay, dayKey, weeksOf } from './days';
+import { agenda, type Entry, type EntryGroup } from './api';
+import { Connect } from './Connect';
+import { CreateDialog } from './CreateDialog';
+import { byDay, dayKey, weekOf, weeksOf } from './days';
+import { EntryDialog } from './EntryDialog';
 import { EntryRow } from './EntryRow';
+import { onDay, paint } from './look';
+import { MonthGrid } from './MonthGrid';
 import { texts as weekTexts } from './scheduleTexts';
 import { texts } from './texts';
 
 const t = texts.calendar;
-const f = texts.form;
+type View = keyof typeof t.views;
+type Doing =
+  | { is: 'create'; day: string }
+  | { is: 'edit' | 'copy' | 'see'; entry: Entry }
+  | { is: 'move'; entry: Entry; to: string }
+  | { is: 'connect' };
 
 export function Calendar({ role }: { role: Role }) {
+  const say = useSay();
   const today = dayKey(new Date());
-  const [month, setMonth] = useState(() => {
-    const now = new Date();
-    return { y: now.getFullYear(), m: now.getMonth() };
-  });
+  const [view, setView] = useState<View>('month');
+  /** Un día dentro del mes o de la semana que se ve. */
+  const [at, setAt] = useState(() => new Date());
   const [day, setDay] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
-  const [editing, setEditing] = useState<Entry | 'new' | null>(null);
-  const [removing, setRemoving] = useState<Entry | null>(null);
+  const [doing, setDoing] = useState<Doing | null>(null);
+  const [hidden, setHidden] = useState<EntryGroup[]>([]);
+  const [course, setCourse] = useState('');
 
-  const cells = weeksOf(month.y, month.m);
+  const cells = view === 'week' ? weekOf(at) : weeksOf(at.getFullYear(), at.getMonth());
   const from = cells[0] as Date;
   const end = new Date(from);
   end.setDate(from.getDate() + cells.length);
-  const key = `${String(month.y)}-${String(month.m)}`;
+  const key = `${dayKey(from)}|${String(cells.length)}`;
   const [loaded, error] = useLoad(
     async (signal) => ({ key, list: await agenda.between(from, end, signal) }),
     `${key}|${String(version)}`,
   );
   // Mientras llega otro mes no se muestra el anterior como si fuera ese
-  const entries = loaded?.key === key ? loaded.list : null;
-  const days = byDay(entries ?? []);
-  const name = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric' }).format(
-    new Date(month.y, month.m, 1),
+  const all = loaded?.key === key ? loaded.list : null;
+  const shown = (all ?? []).filter(
+    (e) => !hidden.includes(e.group) && (course === '' || e.course?.id === course),
   );
-  const go = (step: number) => {
-    const next = new Date(month.y, month.m + step, 1);
-    setMonth({ y: next.getFullYear(), m: next.getMonth() });
-    setDay(null);
-  };
-  const inMonth = (d: Date) => d.getMonth() === month.m;
-  const shown =
-    day === null ? cells.filter((d) => inMonth(d) && days.has(dayKey(d))).map(dayKey) : [day];
+  const days = byDay(shown);
+  const inView = (d: Date) => view === 'week' || d.getMonth() === at.getMonth();
+  const inCourses = Object.fromEntries(
+    (all ?? []).flatMap((e) => (e.course ? [[e.course.id, e.course.title]] : [])),
+  ) as Record<string, string>;
 
   const edits = useMay('calendar.edit');
-  useOpening(edits, () => setEditing('new'));
+  const sales = useFeature('sales');
   const timetable = useFeature('timetable');
-  return (
-    <section className="grid gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid gap-1">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
-          {timetable && (
-            <Link to="/horario" className="text-brand-ink justify-self-start font-semibold">
-              {role === 'COORDINATOR' ? weekTexts.links : weekTexts.link}
-            </Link>
-          )}
-        </div>
-        {edits && (
-          <Button onClick={() => setEditing('new')}>
-            <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.add}
-          </Button>
-        )}
-      </header>
+  const mocks = useFeature('mocks');
+  useOpening(edits, () => setDoing({ is: 'create', day: today }));
+  const groups = (Object.keys(t.groups) as EntryGroup[]).filter(
+    (g) => g !== 'PAYMENT' || (sales && role !== 'TEACHER'),
+  );
 
-      <div className="grid gap-6 lg:grid-cols-[24rem_1fr]">
-        <div className="border-line bg-surface grid content-start gap-3 self-start rounded-2xl border p-3 sm:p-4">
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              aria-label={t.previous}
-              onClick={() => go(-1)}
-              className="hover:bg-soft grid size-11 place-items-center rounded-full"
-            >
-              <ChevronLeft aria-hidden="true" />
-            </button>
-            <h2 aria-live="polite" className="text-xl font-bold first-letter:uppercase">
-              {name}
-            </h2>
-            <button
-              type="button"
-              aria-label={t.next}
-              onClick={() => go(1)}
-              className="hover:bg-soft grid size-11 place-items-center rounded-full"
-            >
-              <ChevronRight aria-hidden="true" />
-            </button>
-          </div>
-          <div className="grid grid-cols-7 gap-1">
-            {t.days.map((d) => (
-              <span
-                key={d}
-                aria-hidden="true"
-                className="text-muted text-center text-[15px] font-semibold"
-              >
-                {d}
-              </span>
+  const step = (n: number) => {
+    setDay(null);
+    setAt(
+      view === 'week'
+        ? new Date(at.getFullYear(), at.getMonth(), at.getDate() + 7 * n)
+        : new Date(at.getFullYear(), at.getMonth() + n, 1),
+    );
+  };
+  const refresh = () => {
+    setDoing(null);
+    setVersion((v) => v + 1);
+  };
+  const [problem, setProblem] = useState<string | null>(null);
+  const move = async (entry: Entry, to: string) => {
+    setProblem(null);
+    if (entry.tells) return setDoing({ is: 'move', entry, to });
+    try {
+      await agenda.move(entry, to);
+      refresh();
+    } catch (e) {
+      const { fields, message } = asApiError(e);
+      setDoing(null);
+      setProblem(fields.at ?? message);
+    }
+  };
+  const list = (keys: string[]) =>
+    keys.map((k) => (
+      <section key={k} className="grid gap-2">
+        <h2 className="text-lg font-bold">
+          {plainDay(k)}
+          {k === today && ` · ${t.today}`}
+        </h2>
+        {days.has(k) ? (
+          <ul className="divide-line border-line divide-y border-y">
+            {days.get(k)?.map((e) => (
+              <EntryRow
+                key={e.id}
+                entry={e}
+                {...(e.movable || e.note !== null
+                  ? { onOpen: () => setDoing({ is: 'see', entry: e }) }
+                  : {})}
+              />
             ))}
-            {cells.map((d) => {
-              const k = dayKey(d);
-              const n = days.get(k)?.length ?? 0;
-              if (!inMonth(d)) return <span key={k} />;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={day === k}
-                  aria-current={k === today ? 'date' : undefined}
-                  aria-label={t.dayLabel(plainDay(k), n)}
-                  onClick={() => setDay(day === k ? null : k)}
-                  className={`grid h-11 place-items-center content-center rounded-xl tabular-nums ${
-                    day === k
-                      ? 'bg-brand text-on-brand font-bold'
-                      : k === today
-                        ? 'border-brand-ink hover:bg-soft border-2 font-bold'
-                        : 'hover:bg-soft'
-                  }`}
-                >
-                  {d.getDate()}
-                  <span
-                    className={`size-1.5 rounded-full ${n === 0 ? '' : day === k ? 'bg-on-brand' : 'bg-brand-ink'}`}
-                  />
-                </button>
-              );
-            })}
+          </ul>
+        ) : (
+          <p className="text-muted">{t.emptyDay}</p>
+        )}
+      </section>
+    ));
+  const withThings = cells.filter((d) => inView(d) && days.has(dayKey(d))).map(dayKey);
+  const name = say(
+    view === 'week'
+      ? spanOf(from, cells.at(-1) as Date)
+      : new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric' }).format(at),
+  );
+  return (
+    <section className="grid gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 aria-live="polite" className="text-3xl font-bold first-letter:uppercase">
+            <span className="sr-only">{t.title}: </span>
+            <span className="inline-block first-letter:uppercase">{name}</span>
+          </h1>
+          <div className="flex gap-1">
+            <Step label={t.previous[view]} onClick={() => step(-1)}>
+              <ChevronLeft aria-hidden="true" />
+            </Step>
+            <button
+              type="button"
+              onClick={() => {
+                setAt(new Date());
+                setDay(null);
+              }}
+              className="border-line hover:bg-soft min-h-11 rounded-xl border px-3 font-semibold"
+            >
+              {t.today}
+            </button>
+            <Step label={t.next[view]} onClick={() => step(1)}>
+              <ChevronRight aria-hidden="true" />
+            </Step>
           </div>
         </div>
-
-        <div className="grid content-start gap-5">
-          {day !== null && (
-            <Button look="plain" className="justify-self-start" onClick={() => setDay(null)}>
-              {t.whole}
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label={t.view} className="border-line flex rounded-xl border p-1">
+            {(Object.keys(t.views) as View[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => {
+                  setView(v);
+                  setDay(null);
+                }}
+                className={`min-h-10 rounded-lg px-3 font-semibold ${view === v ? 'bg-ink text-surface' : 'hover:bg-soft'}`}
+              >
+                {t.views[v]}
+              </button>
+            ))}
+          </div>
+          <Button look="plain" className="max-sm:px-3" onClick={() => setDoing({ is: 'connect' })}>
+            {t.connect}
+          </Button>
+          {edits && (
+            <Button
+              className="max-sm:px-3"
+              onClick={() => setDoing({ is: 'create', day: day ?? today })}
+            >
+              <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
             </Button>
           )}
-          <Loaded value={entries} error={error}>
-            {() =>
-              shown.length === 0 ? (
-                <p className="text-muted text-lg">{t.emptyMonth}</p>
-              ) : (
-                <>
-                  {shown.map((k) => (
-                    <section key={k} className="grid gap-2">
-                      <h3 className="text-lg font-bold">
-                        {plainDay(k)}
-                        {k === today && ` · ${t.today}`}
-                      </h3>
-                      {days.has(k) ? (
-                        <ul className="divide-line border-line divide-y border-y">
-                          {days.get(k)?.map((e) => (
-                            <EntryRow key={e.id} entry={e}>
-                              {edits && e.event?.editable && (
-                                <div className="flex flex-wrap gap-2">
-                                  <Button look="plain" onClick={() => setEditing(e)}>
-                                    {t.edit}
-                                    <span className="sr-only">: {e.title}</span>
-                                  </Button>
-                                  <Button look="plain" onClick={() => setRemoving(e)}>
-                                    {t.remove}
-                                    <span className="sr-only">: {e.title}</span>
-                                  </Button>
-                                </div>
-                              )}
-                            </EntryRow>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="text-muted">{t.emptyDay}</p>
-                      )}
-                    </section>
-                  ))}
-                </>
-              )
-            }
-          </Loaded>
         </div>
-      </div>
+      </header>
 
-      {editing !== null && (
-        <EventForm
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <fieldset className="contents">
+          <legend className="sr-only">{t.filter}</legend>
+          {groups.map((g) => (
+            <label key={g} className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px]">
+              <input
+                type="checkbox"
+                checked={!hidden.includes(g)}
+                onChange={(e) =>
+                  setHidden(e.target.checked ? hidden.filter((x) => x !== g) : [...hidden, g])
+                }
+                className="accent-brand size-5"
+              />
+              <span className={`text-ink rounded-md px-2 py-0.5 font-semibold ${paint[g]}`}>
+                {say(g === 'EXAM' && !mocks ? t.onlyExams : t.groups[g])}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {Object.keys(inCourses).length > 1 || course !== '' ? (
+          <select
+            aria-label={say(t.course)}
+            value={course}
+            onChange={(e) => setCourse(e.target.value)}
+            className="border-muted bg-surface min-h-11 max-w-full min-w-0 rounded-xl border px-3"
+          >
+            <option value="">{say(t.allCourses)}</option>
+            {Object.entries(inCourses).map(([id, title]) => (
+              <option key={id} value={id}>
+                {title}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        {timetable && (
+          <Link to="/horario" className="text-brand-ink min-h-11 content-center font-semibold">
+            {role === 'COORDINATOR' ? weekTexts.links : weekTexts.link}
+          </Link>
+        )}
+      </div>
+      {problem && <Notice>{problem}</Notice>}
+
+      <Loaded value={all} error={error}>
+        {() => (
+          <>
+            {view !== 'agenda' && (
+              <MonthGrid
+                cells={cells}
+                month={view === 'week' ? null : at.getMonth()}
+                days={days}
+                day={day}
+                today={today}
+                onDay={(k) => setDay(day === k ? null : k)}
+                onCreate={edits ? (k) => setDoing({ is: 'create', day: k }) : null}
+                onOpen={(entry) => setDoing({ is: 'see', entry })}
+                onMove={(entry, k) => void move(entry, onDay(entry, k))}
+              />
+            )}
+            {view !== 'agenda' && (all ?? []).some((e) => e.movable) && (
+              <p className="text-muted bg-soft hidden rounded-xl px-4 py-3 md:block">
+                {say(t.hint)}
+              </p>
+            )}
+            {day !== null ? (
+              <div className="grid gap-4">
+                {list([day])}
+                {edits && (
+                  <Button
+                    look="plain"
+                    className="justify-self-start"
+                    onClick={() => setDoing({ is: 'create', day })}
+                  >
+                    {t.addOn}
+                  </Button>
+                )}
+              </div>
+            ) : withThings.length === 0 ? (
+              <p className="text-muted">{t.empty[view]}</p>
+            ) : (
+              <div className={`grid gap-5 ${view === 'agenda' ? '' : 'md:hidden'}`}>
+                {list(withThings)}
+              </div>
+            )}
+          </>
+        )}
+      </Loaded>
+
+      {(doing?.is === 'create' || doing?.is === 'edit' || doing?.is === 'copy') && (
+        <CreateDialog
           role={role}
-          entry={editing === 'new' ? null : editing}
-          day={day ?? today}
-          onSaved={() => {
-            setEditing(null);
-            setVersion((v) => v + 1);
-          }}
-          onClose={() => setEditing(null)}
+          day={doing.is === 'create' ? doing.day : dayKey(new Date(doing.entry.at))}
+          entry={doing.is === 'create' ? null : doing.entry}
+          copy={doing.is === 'copy'}
+          onSaved={refresh}
+          onClose={() => setDoing(null)}
         />
       )}
-      {removing && (
+      {doing?.is === 'see' && (
+        <EntryDialog
+          entry={doing.entry}
+          onEdit={() => setDoing({ is: 'edit', entry: doing.entry })}
+          onDuplicate={() => setDoing({ is: 'copy', entry: doing.entry })}
+          onMove={(to) => void move(doing.entry, to)}
+          onChanged={refresh}
+          onClose={() => setDoing(null)}
+        />
+      )}
+      {doing?.is === 'move' && (
         <Confirm
-          title={`${t.remove}: ${removing.title}`}
-          detail={t.removeDetail}
-          action={t.remove}
+          title={texts.entry.moving(doing.entry.title)}
+          detail={`${texts.entry.before}: ${when(doing.entry.at)}. ${texts.entry.after}: ${when(doing.to)}. ${say(texts.entry.tells)}`}
+          action={texts.entry.confirm}
           onConfirm={async () => {
-            await agenda.remove(removing.event?.id ?? '');
+            await agenda.move(doing.entry, doing.to);
             setVersion((v) => v + 1);
           }}
-          onClose={() => setRemoving(null)}
+          onClose={() => setDoing(null)}
         />
       )}
+      {doing?.is === 'connect' && <Connect onClose={() => setDoing(null)} />}
     </section>
   );
 }
 
-const allowed: Record<Role, EventAudience[]> = {
-  STUDENT: ['PERSONAL'],
-  PARENT: [],
-  TEACHER: ['PERSONAL', 'COURSE'],
-  COORDINATOR: ['ALL', 'STAFF', 'COURSE', 'PERSONAL'],
-};
+const range = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long' });
+/** «21 al 27 de diciembre», «28 de diciembre al 3 de enero». */
+const spanOf = (from: Date, to: Date) =>
+  `${from.getMonth() === to.getMonth() ? String(from.getDate()) : range.format(from)} al ${range.format(to)}`;
 
-function EventForm({
-  role,
-  entry,
-  day,
-  onSaved,
-  onClose,
+function Step({
+  label,
+  onClick,
+  children,
 }: {
-  role: Role;
-  entry: Entry | null;
-  day: string;
-  onSaved: () => void;
-  onClose: () => void;
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
 }) {
-  const [mine] = useLoad(
-    (signal) => (role === 'STUDENT' ? Promise.resolve([]) : courses.list('', signal)),
-    'courses',
-  );
-  const [title, setTitle] = useState(entry?.title ?? '');
-  const [at, setAt] = useState(entry ? toLocal(entry.at) : `${day}T09:00`);
-  const [minutes, setMinutes] = useState(String(entry?.minutes ?? 60));
-  const [url, setUrl] = useState(entry?.url ?? '');
-  const [audience, setAudience] = useState<EventAudience>(
-    entry?.event?.audience ?? allowed[role][0] ?? 'PERSONAL',
-  );
-  const [course, setCourse] = useState(entry?.course?.id ?? '');
-  const options = Object.fromEntries((mine ?? []).map((c) => [c.id, c.title]));
-  const inCourse = course || Object.keys(options)[0] || '';
-  const form = useSubmit(async () => {
-    await agenda.save(entry?.event?.id ?? null, {
-      title,
-      starts_at: fromLocal(at),
-      minutes: Number(minutes),
-      url,
-      audience,
-      course_id: audience === 'COURSE' ? inCourse || null : null,
-    });
-    onSaved();
-  });
   return (
-    <Dialog title={entry ? f.edit : f.create} onClose={onClose}>
-      <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
-        {form.message && <Notice>{form.message}</Notice>}
-        <Field
-          label={f.title}
-          value={title}
-          maxLength={160}
-          onChange={(e) => setTitle(e.target.value)}
-          error={form.fields.title}
-        />
-        <Field
-          label={f.at}
-          type="datetime-local"
-          value={at}
-          onChange={(e) => setAt(e.target.value)}
-          error={form.fields.starts_at}
-        />
-        <Field
-          label={f.minutes}
-          inputMode="numeric"
-          value={minutes}
-          onChange={(e) => setMinutes(e.target.value)}
-          error={form.fields.minutes}
-        />
-        <Field
-          label={f.url}
-          hint={f.urlHint}
-          type="url"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          error={form.fields.url}
-        />
-        {allowed[role].length > 1 && (
-          <Select
-            label={f.audience}
-            options={Object.fromEntries(allowed[role].map((a) => [a, t.who[a]]))}
-            value={audience}
-            onChange={(e) => setAudience(e.target.value as EventAudience)}
-            error={form.fields.audience}
-          />
-        )}
-        {audience === 'COURSE' && (
-          <Select
-            label={f.course}
-            options={options}
-            value={inCourse}
-            onChange={(e) => setCourse(e.target.value)}
-            error={form.fields.course_id}
-          />
-        )}
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={form.busy}>
-            {f.save}
-          </Button>
-          <Button look="plain" onClick={onClose}>
-            {f.cancel}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="border-line hover:bg-soft grid size-11 place-items-center rounded-xl border"
+    >
+      {children}
+    </button>
   );
 }

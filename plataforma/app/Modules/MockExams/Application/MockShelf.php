@@ -8,11 +8,14 @@ use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\MockExams\Application\Contracts\CourseMocks;
 use App\Modules\MockExams\Application\Contracts\MockDates;
+use App\Modules\MockExams\Domain\Events\MockMoved;
 use App\Modules\Questions\Application\Contracts\MockBank;
 use App\Shared\Tenancy\TenantContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use stdClass;
 
 /**
@@ -100,12 +103,38 @@ final readonly class MockShelf implements CourseMocks, MockDates
     {
         $student = $this->person->role() === 'STUDENT';
         $mocks = $student ? $this->forStudent($this->person->id())
-            : $this->all()->filter(fn (stdClass $m): bool => $m->status === 'PUBLISHED' && $this->canManage($m))->all();
+            : $this->all()->filter(fn (stdClass $m): bool => $this->canManage($m))->all();
         $done = $student ? $this->bank->attempts($this->person->id()) : [];
 
         return array_values(array_map(fn (stdClass $m): array => [
             'id' => $m->id, 'title' => $m->title, 'course_id' => $m->course_id, 'opens_at' => $m->opens_at, 'closes_at' => $m->closes_at,
-            'done' => array_filter($done[$m->id] ?? [], fn (array $a): bool => ! $a['open']) !== [],
+            'done' => array_filter($done[$m->id] ?? [], fn (array $a): bool => ! $a['open']) !== [], 'draft' => $m->status !== 'PUBLISHED',
         ], array_filter($mocks, fn (stdClass $m): bool => $m->opens_at !== null || $m->closes_at !== null)));
+    }
+
+    public function create(string $courseId, string $title, int $minutes, ?CarbonImmutable $opens, ?CarbonImmutable $closes): string
+    {
+        $this->courses->authorize($courseId);
+        $id = (string) Str::uuid7();
+        DB::table('mock_exams')->insert(['id' => $id, 'tenant_id' => $this->context->tenantId(), 'created_by' => $this->person->id(), 'course_id' => $courseId, 'title' => Str::limit($title, 79, '…'),
+            'instructions' => '', 'penalty' => 0, 'minutes' => $minutes, 'answers' => 'END', 'opens_at' => $opens, 'closes_at' => $closes]);
+
+        return $id;
+    }
+
+    public function move(string $id, string $kind, CarbonImmutable $to): void
+    {
+        $moved = DB::transaction(function () use ($id, $kind, $to): ?MockMoved {
+            $mock = DB::table('mock_exams')->where('id', $id)->where('status', '<>', 'ARCHIVED')->lockForUpdate()->first() ?? abort(404);
+            abort_unless($this->canManage($mock), 403, 'Este simulacro lo creó otra persona.');
+            [$opens, $closes] = $kind === 'OPENS' ? [$to, $mock->closes_at] : [$mock->opens_at, $to];
+            if ($opens !== null && $closes !== null && CarbonImmutable::parse($opens)->gte(CarbonImmutable::parse($closes))) {
+                throw ValidationException::withMessages(['at' => 'El cierre tiene que ser después de la apertura.']);
+            }
+            DB::table('mock_exams')->where('id', $id)->update([$kind === 'OPENS' ? 'opens_at' : 'closes_at' => $to]);
+
+            return $mock->status === 'PUBLISHED' ? new MockMoved($id, $mock->title, $mock->course_id, $kind === 'OPENS' ? 'OPENS' : 'CLOSES', $kind === 'OPENS' ? $mock->opens_at : $mock->closes_at, $to->toIso8601String()) : null;
+        });
+        $moved === null || event($moved);
     }
 }

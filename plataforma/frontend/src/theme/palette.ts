@@ -29,6 +29,13 @@ export const palette = {
     lock: '#56647c',
     /** El resaltador: marca lo que sigue, y nada más. */
     mark: '#ffe45c',
+    /** Las cosas del calendario. Cada una dice además qué es: el color solo ayuda a encontrarla. */
+    dayClass: '#d5e8ff',
+    dayDue: '#ffe4d8',
+    dayExam: '#e8ddff',
+    dayPay: '#fff1cc',
+    dayCourse: '#d5f4ec',
+    dayEvent: '#eceff1',
     /** El lapicero rojo: corrige, y nada más. */
     pen: '#c41e30',
   },
@@ -47,6 +54,12 @@ export const palette = {
     warnSoft: '#4d4117',
     lock: '#bac8c1',
     mark: '#6b5d12',
+    dayClass: '#1f3f63',
+    dayDue: '#5c3424',
+    dayExam: '#433268',
+    dayPay: '#4f431a',
+    dayCourse: '#1d4b41',
+    dayEvent: '#363c43',
     pen: '#ff9d9d',
   },
   /** Los forros de los cursos, con letra blanca encima. No los toca la marca. */
@@ -146,5 +159,11 @@ export const textPairs = (s: Colors) => [
   [s.bad, s.badSoft],
   [s.warn, s.warnSoft],
   [s.ink, s.mark],
+  [s.ink, s.dayClass],
+  [s.ink, s.dayDue],
+  [s.ink, s.dayExam],
+  [s.ink, s.dayPay],
+  [s.ink, s.dayCourse],
+  [s.ink, s.dayEvent],
   [s.pen, s.surface],
 ];

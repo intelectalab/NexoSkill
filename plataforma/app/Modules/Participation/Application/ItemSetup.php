@@ -9,6 +9,7 @@ use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use App\Shared\Tenancy\TenantContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -71,6 +72,14 @@ final readonly class ItemSetup implements SharedItems
         }
 
         DB::table('course_activities')->where('id', $itemId)->update(['settings_json' => json_encode((object) $settings, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+    }
+
+    public function moveClass(string $itemId, CarbonImmutable $to): string
+    {
+        $class = DB::table('class_sessions')->where('activity_id', $itemId)->lockForUpdate()->sole(['id', 'starts_at']);
+        DB::table('class_sessions')->where('id', $class->id)->update(['starts_at' => $to]);
+
+        return $class->starts_at;
     }
 
     public function hasWork(array $ids): bool

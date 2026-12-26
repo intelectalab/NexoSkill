@@ -7,7 +7,9 @@ namespace App\Modules\Sales;
 use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Courses\Domain\Events\CourseCopied;
 use App\Modules\Sales\Application\CheckOnlinePayments;
+use App\Modules\Sales\Application\Contracts\PaymentDates;
 use App\Modules\Sales\Application\CopyOffer;
+use App\Modules\Sales\Application\DuePayments;
 use App\Modules\Sales\Application\OverduePayments;
 use App\Modules\Sales\Application\RemindInstallments;
 use App\Modules\Sales\Application\RenewPlans;
@@ -34,6 +36,7 @@ final class SalesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(SeatHolds::class, OverduePayments::class);
+        $this->app->bind(PaymentDates::class, DuePayments::class);
         $this->app->bind(OnlineGateway::class, Culqi::class);
     }
 

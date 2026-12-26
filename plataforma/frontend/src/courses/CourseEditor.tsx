@@ -63,7 +63,7 @@ export function CourseEditor({ id }: { id: string }) {
   } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** Llegó desde «Crear» para armar un simulacro. */
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<boolean | string>(false);
   const [attempt, setAttempt] = useState(0);
   const permissions = useContext(Permissions);
   const edits = allows(permissions, 'courses.edit');
@@ -81,6 +81,14 @@ export function CourseEditor({ id }: { id: string }) {
   // Desde el panel se llega directo a la asistencia o a la agenda
   useOpening(course !== null, (what) => {
     if (what === 'mock') return setCreating(true);
+    // Desde el calendario: «Crear y completar»
+    if (typeof what === 'string' && what.startsWith('mock:')) return setCreating(what.slice(5));
+    if (typeof what === 'string' && what.startsWith('item:')) {
+      const at = course?.sections.find((s) => s.items.some((i) => i.id === what.slice(5)));
+      const item = at?.items.find((i) => i.id === what.slice(5));
+      if (at && item) setForm({ section: at.id, type: item.type, item });
+      return;
+    }
     if (typeof what === 'string' && what in t.tabs) setTab(what as Tab, true);
   });
 

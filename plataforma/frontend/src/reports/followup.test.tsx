@@ -202,6 +202,13 @@ describe('calendario', () => {
     const entry = {
       id: 'x',
       kind: 'DUE',
+      group: 'DUE',
+      type: 'TASK',
+      all_day: false,
+      draft: false,
+      movable: false,
+      tells: false,
+      note: null,
       at,
       title: 'Ensayo',
       course: { id: 'c1', title: 'Historia' },
@@ -223,11 +230,12 @@ describe('calendario', () => {
     await userEvent.click(screen.getByRole('button', { name: /^16 de / }));
     expect(screen.getByText('No hay nada este día.')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Agregar un evento' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Crear en este día' }));
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.queryByLabelText('Quién lo ve')).not.toBeInTheDocument();
-    await userEvent.type(dialog.getByLabelText('Qué es'), 'Repasar');
-    await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }));
+    expect(dialog.queryByLabelText('Para quién')).not.toBeInTheDocument();
+    expect(dialog.queryByLabelText('Tarea')).not.toBeInTheDocument();
+    await userEvent.type(dialog.getByLabelText('Título'), 'Repasar');
+    await userEvent.click(dialog.getByRole('button', { name: 'Crear' }));
     expect(sent('POST /calendar/events')[0]).toMatchObject({
       title: 'Repasar',
       audience: 'PERSONAL',

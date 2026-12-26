@@ -1,15 +1,18 @@
 import {
+  Bell,
   CalendarClock,
   CalendarDays,
   Check,
+  CreditCard,
   DoorOpen,
   ExternalLink,
+  Flag,
   type LucideIcon,
   Video,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
 
 import { hour } from '../dates';
+import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
 import type { Entry, EntryKind } from './api';
 import { texts } from './texts';
@@ -21,17 +24,22 @@ const icons: Record<EntryKind, LucideIcon> = {
   DUE: CalendarClock,
   CLASS: Video,
   EVENT: CalendarDays,
+  REMINDER: Bell,
+  PAYMENT: CreditCard,
+  STARTS: Flag,
+  ENDS: Flag,
 };
 
 export function EntryRow({
   entry: e,
   plain = false,
-  children,
+  onOpen,
 }: {
   entry: Entry;
   /** Sin ícono ni margen, dentro de otra lista. */
   plain?: boolean;
-  children?: ReactNode;
+  /** Ver su detalle, con lo que se puede hacer. */
+  onOpen?: () => void;
 }) {
   const Icon = icons[e.kind];
   const quiet = e.done || e.cancelled;
@@ -52,10 +60,12 @@ export function EntryRow({
           </Link>
         )}
         <p className="text-muted text-[15px] break-words">
-          {t.kinds[e.kind]} · {e.minutes === null ? hour(e.at) : t.lasts(e.at, e.minutes)}
-          {e.course && ` · ${e.course.title}`}
+          {t.kinds[e.kind]}
+          {!e.all_day && ` · ${e.minutes === null ? hour(e.at) : t.lasts(e.at, e.minutes)}`}
+          {e.course && !e.all_day && ` · ${e.course.title}`}
           {e.event?.audience === 'PERSONAL' && ` · ${t.onlyMe}`}
         </p>
+        {e.draft && <p className="text-warn font-semibold">{t.draft}</p>}
         {e.cancelled && <p className="text-warn font-semibold">{t.cancelled}</p>}
         {e.done && !e.cancelled && (
           <p className="text-ok flex items-center gap-1 font-semibold">
@@ -73,7 +83,12 @@ export function EntryRow({
           </a>
         )}
       </div>
-      {children}
+      {onOpen && (
+        <Button look="plain" onClick={onOpen}>
+          {t.see}
+          <span className="sr-only">: {e.title}</span>
+        </Button>
+      )}
     </li>
   );
 }

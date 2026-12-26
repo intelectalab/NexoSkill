@@ -14,6 +14,13 @@ export function weeksOf(year: number, month: number): Date[] {
   return Array.from({ length: total }, (_, i) => new Date(year, month, 1 - lead + i));
 }
 
+/** La semana de ese día, de lunes a domingo. */
+export const weekOf = (d: Date): Date[] =>
+  Array.from(
+    { length: 7 },
+    (_, i) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7) + i),
+  );
+
 export function byDay(entries: Entry[]): Map<string, Entry[]> {
   const days = new Map<string, Entry[]>();
   for (const entry of entries) {

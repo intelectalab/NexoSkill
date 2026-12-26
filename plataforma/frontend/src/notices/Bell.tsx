@@ -2,9 +2,12 @@ import {
   Award,
   Bell as BellIcon,
   BookOpen,
+  CalendarClock,
+  CircleHelp,
   ClipboardCheck,
   type LucideIcon,
   Medal,
+  ShoppingCart,
   Timer,
   Megaphone,
   MessageCircle,
@@ -28,10 +31,14 @@ const icons: Record<NoticeItem['kind'], LucideIcon> = {
   CERTIFICATE: Award,
   BADGE: Medal,
   MOCK: Timer,
+  DATE: CalendarClock,
   FAMILY: Users,
   MESSAGE: MessageCircle,
   REMINDER: BookOpen,
   COURSE: BookOpen,
+  SALE: ShoppingCart,
+  SUPPORT: CircleHelp,
+  COMPLAINT: CircleHelp,
 };
 
 /** Se actualiza al cambiar de pantalla: no hace falta tener la página preguntando todo el tiempo. */

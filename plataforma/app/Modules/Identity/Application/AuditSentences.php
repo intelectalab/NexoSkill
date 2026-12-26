@@ -40,6 +40,7 @@ final class AuditSentences
 
         'course.published' => ['courses', 'publicó el curso «{course}»'],
         'course.copied' => ['courses', 'creó el curso «{course}» desde «{from}»'],
+        'course.date_moved' => ['courses', 'cambió la fecha de «{name}»'],
         'course.archived' => ['courses', 'archivó el curso «{course}»'],
         'course.restored' => ['courses', 'sacó del archivo el curso «{course}»'],
         'course.enrolled' => ['courses', 'inscribió en «{course}» (alumnos: {students})'],

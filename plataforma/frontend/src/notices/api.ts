@@ -9,10 +9,14 @@ export interface NoticeItem {
     | 'CERTIFICATE'
     | 'BADGE'
     | 'MOCK'
+    | 'DATE'
     | 'FAMILY'
     | 'MESSAGE'
     | 'COURSE'
-    | 'REMINDER';
+    | 'REMINDER'
+    | 'SALE'
+    | 'SUPPORT'
+    | 'COMPLAINT';
   title: string;
   body: string;
   path: string;

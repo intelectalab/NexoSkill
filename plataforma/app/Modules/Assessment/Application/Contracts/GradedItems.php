@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Assessment\Application\Contracts;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
 /** La configuración de cuestionarios y tareas, para armar el curso y publicarlo. Quien llama ya comprobó que puede editarlo. */
@@ -21,6 +22,9 @@ interface GradedItems
      * @throws ValidationException con los campos en «graded.…»
      */
     public function save(string $courseId, string $itemId, string $type, array $data): void;
+
+    /** El plazo de una tarea. */
+    public function moveDue(string $itemId, CarbonImmutable $to): void;
 
     /**
      * ¿Algún alumno ya entregó o tiene nota en uno de estos?

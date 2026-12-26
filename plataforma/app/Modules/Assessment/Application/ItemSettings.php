@@ -8,6 +8,7 @@ use App\Modules\Assessment\Application\Contracts\GradedItems;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use App\Modules\Questions\Application\Contracts\QuizResults;
 use App\Shared\Tenancy\TenantContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -57,6 +58,11 @@ final readonly class ItemSettings implements GradedItems
         $type === 'QUIZ' ? $this->saveQuiz($courseId, $itemId, $data) : $this->saveTask($itemId, $data);
     }
 
+    public function moveDue(string $itemId, CarbonImmutable $to): void
+    {
+        DB::table('tasks')->where('activity_id', $itemId)->update(['due_at' => $to]);
+    }
+
     public function hasWork(array $ids): bool
     {
         return $ids !== [] && ($this->results->hasAttempts($ids)
@@ -94,7 +100,8 @@ final readonly class ItemSettings implements GradedItems
     private function saveQuiz(string $courseId, string $itemId, array $data): void
     {
         $clean = self::validate($data, [
-            'questions' => ['required', 'array', 'max:100'],
+            // Desde el calendario nace sin preguntas; no se publica hasta que las tenga
+            'questions' => [($data['later'] ?? false) === true ? 'present' : 'required', 'array', 'max:100'],
             'questions.*.id' => ['required', 'uuid', 'distinct'],
             'questions.*.points' => ['required', 'decimal:0,2', 'between:0.25,100'],
             'minutes' => ['nullable', 'integer', 'between:1,600'],
@@ -135,7 +142,7 @@ final readonly class ItemSettings implements GradedItems
     private function saveTask(string $itemId, array $data): void
     {
         $clean = self::validate($data, [
-            'text' => ['required', 'string', 'max:20000'],
+            'text' => [($data['later'] ?? false) === true ? 'nullable' : 'required', 'string', 'max:20000'],
             'due_at' => ['nullable', 'date'],
             'late' => ['required', 'in:NO,YES,PENALTY'],
             'penalty' => ['required_if:late,PENALTY', 'nullable', 'decimal:0,2', 'between:0,100'],
@@ -165,7 +172,7 @@ final readonly class ItemSettings implements GradedItems
 
         DB::table('tasks')->upsert([
             'id' => $itemId, 'tenant_id' => $this->context->tenantId(), 'activity_id' => $itemId,
-            'instructions_json' => json_encode(['text' => trim($clean['text'])], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            'instructions_json' => json_encode(['text' => trim($clean['text'] ?? '')], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             'due_at' => isset($clean['due_at']) ? Carbon::parse($clean['due_at']) : null, 'accept_late' => $clean['late'] !== 'NO', 'late_penalty_pct_per_day' => $clean['late'] === 'PENALTY' ? $clean['penalty'] : 0,
             'allow_text' => $clean['allow_text'], 'allow_file' => $clean['allow_file'], 'allowed_types' => '{'.implode(',', ($clean['types'] ?? []) ?: ['PDF', 'IMAGE']).'}',
             'max_files' => $clean['max_files'], 'max_file_mb' => $clean['max_mb'],

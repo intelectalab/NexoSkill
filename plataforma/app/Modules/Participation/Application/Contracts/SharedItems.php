@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Participation\Application\Contracts;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
 /** Foro, muro, elección, encuesta, glosario, video y clase en vivo, para armar el curso y publicarlo. Quien llama ya comprobó que puede editarlo. */
@@ -21,6 +22,9 @@ interface SharedItems
      * @throws ValidationException con los campos en «shared.…»
      */
     public function save(string $courseId, string $itemId, string $type, array $data): void;
+
+    /** Cambia la hora de una clase en vivo. Devuelve la que tenía. */
+    public function moveClass(string $itemId, CarbonImmutable $to): string;
 
     /**
      * ¿Algún alumno ya participó en uno de estos?
