@@ -1,4 +1,4 @@
-import { ImagePlus, Pencil, Trash2 } from 'lucide-react';
+import { Ban, ImagePlus, Pencil, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -6,14 +6,26 @@ import { asApiError } from '../http';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
+import { DropImage } from '../ui/DropImage';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
+import { tabLook, tabRow } from '../ui/tab';
 import { useSubmit } from '../ui/useSubmit';
+import { drawing } from './board/catalog';
+import { DrawingPicker } from './board/DrawingPicker';
 import { fitsWide } from './crop';
 import { Cropper } from './Cropper';
-import { type Image, type ImageData, images, type LibraryImage } from './images';
+import { FreeBank } from './FreeBank';
+import {
+  addDrawing,
+  type FreeImage,
+  type Image,
+  type ImageData,
+  images,
+  type LibraryImage,
+} from './images';
 import { Credit, Picture } from './Picture';
 import { texts } from './texts';
 
@@ -81,7 +93,8 @@ export function ImageField({
   );
 }
 
-type View = 'list' | 'new' | LibraryImage;
+type Tab = keyof typeof t.tabs;
+type View = Tab | LibraryImage;
 
 export function Library({
   crop = false,
@@ -96,12 +109,15 @@ export function Library({
   onPick: (image: LibraryImage) => void;
   onClose: () => void;
 }) {
-  const [view, setView] = useState<View>(file ? 'new' : 'list');
+  const [view, setView] = useState<View>('upload');
   const [cutting, setCutting] = useState<{ image: LibraryImage; photo: Blob } | null>(null);
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
   const [removing, setRemoving] = useState<LibraryImage | null>(null);
+  // Sin un banco donde buscar, no se ofrece
+  const [hasFree] = useLoad(images.freeOpen, 'banco-libre');
+  const [withdrawing, setWithdrawing] = useState<LibraryImage | null>(null);
   const [found, error] = useLoad(
     (signal) => images.list(q.trim(), page, signal),
     JSON.stringify([q.trim(), page, version]),
@@ -151,71 +167,64 @@ export function Library({
     );
   }
 
-  if (view !== 'list') {
-    const editing = view === 'new' ? null : view;
+  if (typeof view !== 'string')
     return (
-      <Dialog title={editing ? t.edit : t.upload} onClose={onClose} wide>
+      <Dialog title={t.edit} onClose={onClose} wide>
         <AboutForm
-          editing={editing}
-          crop={crop}
-          first={file}
-          onSaved={(saved) => {
-            if (editing === null) return onPick(saved);
+          editing={view}
+          crop={false}
+          first={null}
+          onSaved={() => {
             setVersion(version + 1);
-            setView('list');
+            setView('library');
           }}
-          onBack={() => setView('list')}
+          onBack={() => setView('library')}
         />
       </Dialog>
     );
-  }
 
   const icon = 'hover:bg-soft grid size-11 place-items-center rounded-full';
-  return (
-    <Dialog title={t.library} onClose={onClose} wide>
-      <div className="grid gap-5">
-        <p className="text-muted">{t.shared}</p>
-        <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
-          <Field
-            label={t.search}
-            value={q}
-            maxLength={100}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
-            }}
-          />
-          <Button onClick={() => setView('new')}>{t.upload}</Button>
-        </div>
-        {closed && <Notice>{closed}</Notice>}
-        {error ? (
-          <Notice>{error}</Notice>
-        ) : found === null ? (
-          <p role="status">{texts.loading}</p>
-        ) : found.data.length === 0 ? (
-          <p>{q.trim() === '' ? t.empty : t.noResults}</p>
-        ) : (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {found.data.map((image) => (
-              <li key={image.id} className="grid content-between gap-1">
-                <button
-                  type="button"
-                  aria-label={t.pick(image.alt)}
-                  disabled={opening !== null}
-                  onClick={() => choose(image)}
-                  className="border-line hover:border-brand-ink bg-soft h-32 overflow-hidden rounded-xl border-2"
-                >
-                  <img
-                    src={image.url ?? ''}
-                    alt=""
-                    loading="lazy"
-                    className="size-full object-contain"
-                  />
-                </button>
-                <span className="leading-snug font-semibold break-words">{image.alt}</span>
-                <Credit image={image} />
+  const list = (
+    <>
+      <p className="text-muted">{t.shared}</p>
+      <Field
+        label={t.search}
+        value={q}
+        maxLength={100}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setPage(1);
+        }}
+      />
+      {error ? (
+        <Notice>{error}</Notice>
+      ) : found === null ? (
+        <p role="status">{texts.loading}</p>
+      ) : found.data.length === 0 ? (
+        <p>{q.trim() === '' ? t.empty : t.noResults}</p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {found.data.map((image) => (
+            <li key={image.id} className="grid content-between gap-1">
+              <button
+                type="button"
+                aria-label={t.pick(image.alt)}
+                disabled={opening !== null}
+                onClick={() => choose(image)}
+                className="border-line hover:border-brand-ink bg-soft h-32 overflow-hidden rounded-xl border-2"
+              >
+                <img
+                  src={image.url ?? ''}
+                  alt=""
+                  loading="lazy"
+                  className="size-full object-contain"
+                />
+              </button>
+              <span className="leading-snug font-semibold break-words">{image.alt}</span>
+              <Credit image={image} />
+              <span className="flex empty:hidden">
                 {image.can_change && (
-                  <span className="flex">
+                  <>
                     <button
                       type="button"
                       className={icon}
@@ -232,30 +241,91 @@ export function Library({
                     >
                       <Trash2 aria-hidden="true" className="size-5" />
                     </button>
-                  </span>
+                  </>
                 )}
-              </li>
+                {image.can_withdraw && image.license !== 'OWN' && (
+                  <button
+                    type="button"
+                    className={icon}
+                    aria-label={t.withdrawOne(image.alt)}
+                    onClick={() => setWithdrawing(image)}
+                  >
+                    <Ban aria-hidden="true" className="size-5" />
+                  </button>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {found !== null && found.meta.pages > 1 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button look="plain" disabled={page === 1} onClick={() => setPage(page - 1)}>
+            {texts.bank.previous}
+          </Button>
+          <span>{texts.bank.page(found.meta.page, found.meta.pages)}</span>
+          <Button
+            look="plain"
+            disabled={page >= found.meta.pages}
+            onClick={() => setPage(page + 1)}
+          >
+            {texts.bank.next}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+  return (
+    <Dialog title={t.title} onClose={onClose} wide>
+      <div className="grid gap-5">
+        <div role="tablist" aria-label={t.title} className={tabRow}>
+          {(Object.keys(t.tabs) as Tab[])
+            // Un dibujo no llena una portada a lo ancho: ahí se elige aparte
+            .filter((k) => (k !== 'drawings' || !crop) && (k !== 'free' || hasFree === true))
+            .map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={view === k}
+                onClick={() => {
+                  setClosed(null);
+                  setView(k);
+                }}
+                className={tabLook(view === k)}
+              >
+                {t.tabs[k]}
+              </button>
             ))}
-          </ul>
+        </div>
+        {closed && <Notice>{closed}</Notice>}
+        {view === 'upload' && (
+          <AboutForm editing={null} crop={crop} first={file} onSaved={onPick} onBack={onClose} />
         )}
-        {found !== null && found.meta.pages > 1 && (
-          <div className="flex flex-wrap items-center gap-3">
-            <Button look="plain" disabled={page === 1} onClick={() => setPage(page - 1)}>
-              {texts.bank.previous}
-            </Button>
-            <span>{texts.bank.page(found.meta.page, found.meta.pages)}</span>
-            <Button
-              look="plain"
-              disabled={page >= found.meta.pages}
-              onClick={() => setPage(page + 1)}
-            >
-              {texts.bank.next}
-            </Button>
-          </div>
+        {view === 'free' && <FreeForm onTaken={choose} />}
+        {view === 'drawings' && (
+          <>
+            <p className="text-muted">{t.drawingsHint}</p>
+            <DrawingPicker
+              value={opening}
+              onPick={(code) => {
+                const { name, url } = drawing(code);
+                if (opening !== null || url === undefined) return;
+                setOpening(code);
+                setClosed(null);
+                addDrawing(code, name, url)
+                  .then(onPick, (e: unknown) => setClosed(asApiError(e).message))
+                  .finally(() => setOpening(null));
+              }}
+            />
+          </>
         )}
-        <Button look="plain" className="justify-self-start" onClick={onClose}>
-          {texts.close}
-        </Button>
+        {view === 'library' && list}
+        {view !== 'upload' && (
+          <Button look="plain" className="justify-self-start" onClick={onClose}>
+            {texts.close}
+          </Button>
+        )}
       </div>
       {removing && (
         <Confirm
@@ -269,7 +339,53 @@ export function Library({
           onClose={() => setRemoving(null)}
         />
       )}
+      {withdrawing && (
+        <Confirm
+          title={t.withdrawTitle}
+          detail={t.withdrawDetail}
+          action={t.withdrawAction}
+          onConfirm={async () => {
+            await images.withdraw(withdrawing.id);
+            setVersion(version + 1);
+          }}
+          onClose={() => setWithdrawing(null)}
+        />
+      )}
     </Dialog>
+  );
+}
+
+/** La elegida se copia a la biblioteca al decir qué se ve en ella. */
+function FreeForm({ onTaken }: { onTaken: (image: LibraryImage) => void }) {
+  const [picked, setPicked] = useState<FreeImage | null>(null);
+  const [alt, setAlt] = useState('');
+  const form = useSubmit(async () => {
+    if (picked) onTaken(await images.takeFree(picked.key, alt));
+  });
+  return (
+    <div className="grid gap-5">
+      <FreeBank picked={picked} onPick={setPicked} />
+      {picked && (
+        <>
+          <Field
+            label={t.alt}
+            hint={t.altHint}
+            value={alt}
+            maxLength={300}
+            onChange={(e) => setAlt(e.target.value)}
+            error={form.fields.alt}
+          />
+          {form.message && <Notice>{form.fields.image ?? form.message}</Notice>}
+          <Button
+            className="justify-self-start"
+            disabled={form.busy || alt.trim() === ''}
+            onClick={form.run}
+          >
+            {form.busy ? t.free.taking : t.free.use}
+          </Button>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -319,18 +435,20 @@ function AboutForm({
           <Picture image={editing} credit={false} />
         </div>
       ) : (
-        <Field
-          label={t.file}
-          hint={t.fileHint}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="py-2.5"
-          onChange={(event) => {
-            setFile(event.target.files?.[0] ?? null);
-            setCut(false);
-          }}
-          error={e.file}
-        />
+        <>
+          <DropImage
+            onFile={(next) => {
+              setFile(next);
+              setCut(false);
+            }}
+          />
+          {file && !cut && (
+            <p className="min-w-0 break-words">
+              <strong>{t.chosenFile}</strong> {file.name}
+            </p>
+          )}
+          {e.file && <Notice>{e.file}</Notice>}
+        </>
       )}
       {cut && (
         <div className="flex flex-wrap items-center gap-3">
@@ -354,30 +472,36 @@ function AboutForm({
         onChange={(event) => set({ alt: event.target.value })}
         error={e.alt}
       />
-      <Select
-        label={t.license}
-        options={{ '': t.chooseLicense, ...t.licenseNames }}
-        value={about.license}
-        onChange={(event) => set({ license: event.target.value as ImageData['license'] })}
-        error={e.license}
-      />
-      <p className="text-muted -mt-3">{t.licenseHint}</p>
-      <Field
-        label={t.author}
-        value={about.author}
-        maxLength={200}
-        onChange={(event) => set({ author: event.target.value })}
-        error={e.author}
-      />
-      {about.license !== 'OWN' && (
-        <Field
-          label={t.from}
-          hint={t.fromHint}
-          value={about.source}
-          maxLength={500}
-          onChange={(event) => set({ source: event.target.value })}
-          error={e.source}
-        />
+      {editing?.free ? (
+        <p className="text-muted">{t.freeOwner}</p>
+      ) : (
+        <>
+          <Select
+            label={t.license}
+            options={{ '': t.chooseLicense, ...t.licenseNames }}
+            value={about.license}
+            onChange={(event) => set({ license: event.target.value as ImageData['license'] })}
+            error={e.license}
+          />
+          <p className="text-muted -mt-3">{t.licenseHint}</p>
+          <Field
+            label={t.author}
+            value={about.author}
+            maxLength={200}
+            onChange={(event) => set({ author: event.target.value })}
+            error={e.author}
+          />
+          {about.license !== 'OWN' && (
+            <Field
+              label={t.from}
+              hint={t.fromHint}
+              value={about.source}
+              maxLength={500}
+              onChange={(event) => set({ source: event.target.value })}
+              error={e.source}
+            />
+          )}
+        </>
       )}
       {form.message && <Notice>{form.message}</Notice>}
       <div className="flex flex-wrap gap-3">
@@ -385,7 +509,7 @@ function AboutForm({
           {form.busy ? t.saving : editing ? texts.save : t.add}
         </Button>
         <Button look="plain" onClick={onBack}>
-          {t.back}
+          {editing ? t.back : texts.close}
         </Button>
       </div>
     </div>

@@ -220,8 +220,26 @@ function Figure({ block }: { block: ImageBlock }) {
           className="max-h-[75dvh] w-full rounded-xl object-contain"
         />
       )}
-      {block.credit && <figcaption className="text-muted text-[15px]">{block.credit}</figcaption>}
+      {block.credit && <TextCredit credit={block.credit} />}
     </figure>
+  );
+}
+
+/** «Imagen: Ana Ruiz · CC BY · https://…»: la dirección se muestra como un enlace. */
+function TextCredit({ credit }: { credit: string }) {
+  const [, about, page] = / · https:\/\//.test(credit)
+    ? (/^(.*) · (https:\/\/\S+)$/.exec(credit) ?? [])
+    : [];
+  return (
+    <figcaption className="text-muted text-[15px] break-words">
+      {about === undefined || page === undefined ? (
+        credit
+      ) : (
+        <>
+          {about} · <Goes to={page}>fuente</Goes>
+        </>
+      )}
+    </figcaption>
   );
 }
 

@@ -22,9 +22,25 @@ export interface Image {
   author?: string;
   license?: License;
   source?: string;
+  /** La página que explica su licencia. */
+  license_url?: string;
+  /** De un banco libre: a quién se debe no se cambia. */
+  free?: boolean;
 }
 export interface LibraryImage extends Required<Image> {
   can_change: boolean;
+  can_withdraw?: boolean;
+}
+/** Una encontrada en un banco libre, todavía sin copiar. */
+export interface FreeImage {
+  key: string;
+  url: string;
+  title: string;
+  author: string;
+  license: License;
+  license_url: string;
+  source: string;
+  ratio: number;
 }
 export interface ImageData {
   alt: string;
@@ -77,6 +93,27 @@ export async function shrink(file: File): Promise<Blob> {
   }
 }
 
+/** Un dibujo de NexoSkill, como imagen: entra una sola vez a la biblioteca. */
+export async function addDrawing(code: string, name: string, url: string) {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const side = 900;
+  const scale = side / Math.max(image.width || side, image.height || side);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round((image.width || side) * scale);
+  canvas.height = Math.round((image.height || side) * scale);
+  canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (blob === null) throw new Error('No se pudo dibujar');
+  return images.add(new File([blob], `${code}.png`, { type: 'image/png' }), {
+    alt: name,
+    author: 'NexoSkill',
+    license: 'OWN',
+    source: `dibujo:${code}`,
+  });
+}
+
 type Data<T> = { data: T };
 
 export const images = {
@@ -94,5 +131,19 @@ export const images = {
   },
   change: (id: string, body: ImageData) =>
     request<Data<LibraryImage>>('PUT', `/images/${id}`, { body }).then(({ data }) => data),
+  freeOpen: (signal?: AbortSignal) =>
+    request<Data<{ open: boolean }>>('GET', '/images/free/open', signal ? { signal } : {}).then(
+      ({ data }) => data.open,
+    ),
+  free: (q: string, page: number) =>
+    request<{ data: FreeImage[]; meta: { page: number; more: boolean } }>(
+      'GET',
+      `/images/free?${new URLSearchParams({ q, page: String(page) }).toString()}`,
+    ),
+  takeFree: (key: string, alt: string) =>
+    request<Data<LibraryImage>>('POST', `/images/free/${key}`, { body: { alt } }).then(
+      ({ data }) => data,
+    ),
+  withdraw: (id: string) => request<undefined>('POST', `/images/${id}/withdrawal`),
   remove: (id: string) => request<undefined>('DELETE', `/images/${id}`),
 };

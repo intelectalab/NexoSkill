@@ -50,7 +50,16 @@ export const texts = {
   images: {
     add: 'Agregar imagen',
     edit: 'Cambiar la imagen',
-    tabs: { upload: 'Subir', library: 'Mis imágenes', drawings: 'Dibujos' },
+    tabs: {
+      upload: 'Subir',
+      library: 'Mis imágenes',
+      free: 'Banco libre',
+      drawings: 'Dibujos',
+    },
+    rights:
+      'Usa imágenes tuyas o que tengas permiso de usar. Que esté en internet no da permiso: en «Banco libre» hay muchas que sí.',
+    gotIt: 'Entendido',
+    freeCredit: 'Aparece solo debajo de la imagen.',
     drop: 'Arrastra tu imagen o elígela',
     dropHint: 'JPG, PNG o WebP de hasta 10 MB. También puedes pegarla.',
     pick: 'Elegir imagen',

@@ -900,6 +900,7 @@ it('el docente elige una imagen de la biblioteca, marca puntos y les pone nombre
     touch && view.rerender(<touch.Form value={value} onChange={onChange} errors={{}} />);
   show(touch?.empty);
   await press('Elegir imagen')(user);
+  await user.click(screen.getByRole('tab', { name: 'Mis imágenes' }));
   await user.click(await screen.findByRole('button', { name: 'Usar: Imagen i' }));
   expect(onChange).toHaveBeenLastCalledWith({ image: inLibrary, spots: [] });
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -938,11 +939,12 @@ it('subir una imagen pide su licencia y su fuente, y muestra lo que falta', asyn
   const onChange = vi.fn();
   if (touch) render(<touch.Form value={touch.empty} onChange={onChange} errors={{}} />);
   await press('Elegir imagen')(user);
+  await user.click(screen.getByRole('tab', { name: 'Mis imágenes' }));
   expect(await screen.findByText(/Todavía no hay imágenes/)).toBeInTheDocument();
-  await press('Subir imagen')(user);
+  await user.click(screen.getByRole('tab', { name: 'Subir' }));
   expect(screen.getByRole('button', { name: 'Guardar y usar' })).toBeDisabled();
   await user.upload(
-    screen.getByLabelText('Archivo'),
+    screen.getByLabelText('Elegir imagen', { selector: 'input' }),
     new File(['x'], 'a.png', { type: 'image/png' }),
   );
   await user.type(screen.getByLabelText('Qué se ve'), 'Un corazón');
@@ -966,6 +968,77 @@ it('subir una imagen pide su licencia y su fuente, y muestra lo que falta', asyn
   await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith({ image: inLibrary, spots: [] }));
 });
 
+it('del banco libre: busca cuando se lo piden, y la copia con lo que se ve en ella', async () => {
+  const user = userEvent.setup();
+  const volcano = {
+    key: 'k1',
+    url: '/api/v1/images/free/k1',
+    title: 'Misti',
+    author: 'Ana Ruiz',
+    license: 'CC_BY_SA',
+    license_url: 'https://creativecommons.org/licenses/by-sa/4.0',
+    source: 'https://commons.wikimedia.org/wiki/File:Misti.jpg',
+    ratio: 1.5,
+  };
+  const asked: string[] = [];
+  const taken: unknown[] = [];
+  routes = {
+    'GET /images': () => libraryPage(),
+    'GET /images/free/open': () => json({ data: { open: true } }),
+    'GET /images/free': () => {
+      asked.push('sí');
+      return json({ data: [volcano], meta: { page: 1, more: false } });
+    },
+    'POST /images/free/k1': (body) => {
+      taken.push(body);
+      return json({ data: { ...inLibrary, free: true } }, 201);
+    },
+  };
+  const touch = kinds.hotspot;
+  const onChange = vi.fn();
+  if (touch) render(<touch.Form value={touch.empty} onChange={onChange} errors={{}} />);
+  await press('Elegir imagen')(user);
+  await user.click(await screen.findByRole('tab', { name: 'Banco libre' }));
+  await user.type(screen.getByLabelText('¿Qué buscas?'), 'volcán');
+  expect(asked).toEqual([]);
+  await user.keyboard('{Enter}');
+  await user.click(await screen.findByRole('button', { name: 'Elegir: Misti' }));
+  expect(screen.getByRole('link', { name: 'CC BY-SA' })).toHaveAttribute(
+    'href',
+    volcano.license_url,
+  );
+  // Sin decir qué se ve, no entra
+  expect(screen.getByRole('button', { name: 'Usar esta imagen' })).toBeDisabled();
+  await user.type(screen.getByLabelText('Qué se ve'), 'Un volcán nevado');
+  await press('Usar esta imagen')(user);
+  await vi.waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(taken).toEqual([{ alt: 'Un volcán nevado' }]);
+});
+
+it('la administración retira una imagen por un reclamo; a quién se debe no se cambia', async () => {
+  const user = userEvent.setup();
+  const withdrawn = vi.fn();
+  routes = {
+    'GET /images': () =>
+      libraryPage({ ...inLibrary, license: 'CC_BY', free: true, can_withdraw: true }),
+    'POST /images/i/withdrawal': () => {
+      withdrawn();
+      return new Response(null, { status: 204 });
+    },
+  };
+  const touch = kinds.hotspot;
+  if (touch) render(<touch.Form value={touch.empty} onChange={vi.fn()} errors={{}} />);
+  await press('Elegir imagen')(user);
+  await user.click(screen.getByRole('tab', { name: 'Mis imágenes' }));
+  await user.click(await screen.findByRole('button', { name: /^Cambiar los datos de/ }));
+  expect(screen.getByLabelText('Qué se ve')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Autor')).toBeNull();
+  await press('Volver a la biblioteca')(user);
+  await user.click(await screen.findByRole('button', { name: /^Retirar por un reclamo/ }));
+  await press('Sí, retirarla')(user);
+  await vi.waitFor(() => expect(withdrawn).toHaveBeenCalledOnce());
+});
+
 it('una imagen en uso no se borra, y dice por qué', async () => {
   const user = userEvent.setup();
   routes = {
@@ -977,6 +1050,7 @@ it('una imagen en uso no se borra, y dice por qué', async () => {
   const touch = kinds.hotspot;
   if (touch) render(<touch.Form value={touch.empty} onChange={vi.fn()} errors={{}} />);
   await press('Elegir imagen')(user);
+  await user.click(screen.getByRole('tab', { name: 'Mis imágenes' }));
   await user.click(await screen.findByRole('button', { name: 'Borrar: Imagen i' }));
   expect(screen.queryByRole('button', { name: 'Borrar: Ajena' })).toBeNull();
   await press('Sí, borrar')(user);

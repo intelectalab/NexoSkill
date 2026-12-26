@@ -74,6 +74,7 @@ final class AuditSentences
 
         'question.published' => ['questions', 'publicó una pregunta'],
         'question.archived' => ['questions', 'archivó una pregunta'],
+        'image.withdrawn' => ['questions', 'retiró por un reclamo la imagen «{name}»'],
         'question.imported' => ['questions', 'importó preguntas al banco (cantidad: {count})'],
         'mock.published' => ['questions', 'publicó el simulacro «{name}»'],
         'mock.withdrawn' => ['questions', 'retiró el simulacro «{name}»'],

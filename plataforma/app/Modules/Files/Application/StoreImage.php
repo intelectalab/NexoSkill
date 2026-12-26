@@ -79,6 +79,27 @@ final readonly class StoreImage implements ImageStore
         });
     }
 
+    public function blank(array $fileIds): void
+    {
+        $image = imagecreatetruecolor(640, 400);
+        imagefill($image, 0, 0, (int) imagecolorallocate($image, 236, 238, 240));
+        $text = 'Imagen retirada';
+        imagestring($image, 5, (int) ((640 - imagefontwidth(5) * strlen($text)) / 2), 192, $text, (int) imagecolorallocate($image, 70, 80, 90));
+        $webp = self::encode($image);
+        $this->context->elevate(function () use ($fileIds, $webp): void {
+            $sums = DB::table('files')->whereIn('id', $fileIds)->pluck('checksum');
+            // Una copia en un texto tiene el mismo contenido
+            $files = DB::table('files')->where('tenant_id', $this->context->tenantId())->where('mime_type', 'image/webp')->whereIn('checksum', $sums);
+            $places = (clone $files)->get(['disk', 'path']);
+            $files->update(['checksum' => hash('sha256', $webp), 'size_bytes' => strlen($webp)]);
+            DB::afterCommit(function () use ($places, $webp): void {
+                foreach ($places as $place) {
+                    Storage::disk($place->disk)->put($place->path, $webp);
+                }
+            });
+        });
+    }
+
     public function toWebp(UploadedFile $upload, int $maxSide, string $field): string
     {
         return self::encode(self::shrink($upload, $maxSide, $field));

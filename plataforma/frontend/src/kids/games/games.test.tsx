@@ -123,7 +123,8 @@ it('cuenta, se equivoca, prueba otra vez y gana su figurita', async () => {
   open('/jugar/num/1');
   for (let round = 1; round <= 4; round++) {
     const asked = await screen.findByRole('heading', { name: /^¿Cuánt/ });
-    expect(spoken.at(-1)).toBe(asked.textContent);
+    // La voz arranca justo después de pintar la pregunta
+    await vi.waitFor(() => expect(spoken.at(-1)).toBe(asked.textContent));
     const main = within(screen.getByRole('main'));
     const count = screen.getByRole('main').querySelectorAll('img').length;
     if (round === 1) {

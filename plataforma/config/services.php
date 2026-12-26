@@ -43,6 +43,9 @@ return [
     // Las llaves no van aquí: cada institución conecta su cuenta
     // Entrar con Google: las crea NexoSkill en console.cloud.google.com, con la dirección <dominio>/api/v1/google/callback
     'google' => ['client_id' => (string) env('GOOGLE_CLIENT_ID', ''), 'client_secret' => (string) env('GOOGLE_CLIENT_SECRET', '')],
+    // Bancos de imágenes libres. Wikimedia exige decir quién consulta: un nombre y una dirección de contacto. Sin eso no se ofrece.
+    // Openverse da su llave gratis en api.openverse.org; sin ella solo se busca en Wikimedia Commons
+    'free_images' => ['agent' => (string) env('FREE_IMAGES_AGENT', ''), 'openverse_id' => (string) env('OPENVERSE_CLIENT_ID', ''), 'openverse_secret' => (string) env('OPENVERSE_CLIENT_SECRET', '')],
     'culqi' => ['url' => env('CULQI_URL', 'https://api.culqi.com')],
     // A quién se le escribe cuando algo falla. Vacío: solo queda en el registro.
     'alerts' => ['email' => env('ALERTS_EMAIL', ''), 'disk_percent' => (int) env('ALERTS_DISK_PERCENT', 15)],

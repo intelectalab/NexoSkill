@@ -41,11 +41,13 @@ final readonly class QuestionImages
             $like = '%'.addcslashes($search, '\\%_').'%';
             $query->where(fn ($q) => $q->where('a.alt_text', 'ilike', $like)->orWhere('a.author', 'ilike', $like));
         }
+        // Un dibujo se elige en su pestaña, y una retirada ya no se usa
+        $query->whereNull('a.withdrawn_at')->where(fn ($q) => $q->whereNull('a.origin')->orWhere('a.origin', '<>', 'DRAWING'));
         $total = (clone $query)->count();
         $rows = $query->orderByDesc('a.created_at')->orderBy('a.file_id')->forPage($page, self::PAGE)->get(['a.*', 'f.uploaded_by']);
 
         return [
-            'data' => array_values($rows->map(fn (stdClass $r): array => [...$this->shown($r, $this->person->id()), 'can_change' => $this->canChange($r->uploaded_by)])->all()),
+            'data' => array_values($rows->map(fn (stdClass $r): array => [...$this->shown($r, $this->person->id()), 'can_change' => $this->canChange($r->uploaded_by), 'can_withdraw' => $this->person->role() === 'COORDINATOR'])->all()),
             'meta' => ['total' => $total, 'page' => $page, 'pages' => max(1, (int) ceil($total / self::PAGE))],
         ];
     }
@@ -57,10 +59,19 @@ final readonly class QuestionImages
     public function add(UploadedFile $upload, array $data): array
     {
         $about = self::about($data);
+        // Un dibujo de NexoSkill se guarda una sola vez
+        $isDrawing = preg_match('/^dibujo:[a-z-]{1,40}$/', $about['source']) === 1 && $about['license'] === 'OWN';
+        $before = $isDrawing ? $this->fromSource($about['source']) : null;
+        if ($before !== null) {
+            return $before;
+        }
 
-        return DB::transaction(function () use ($upload, $about): array {
+        // El recorte de una de un banco libre se sigue debiendo a su autor
+        $free = str_starts_with($about['source'], 'https://') ? DB::table('file_annotations')->where('source', $about['source'])->whereIn('origin', ['COMMONS', 'OPENVERSE'])->first(['origin', 'author', 'license', 'license_url']) : null;
+
+        return DB::transaction(function () use ($upload, $about, $isDrawing, $free): array {
             $picture = $this->images->storePicture($upload);
-            DB::table('file_annotations')->insert([...$about, 'tenant_id' => $this->context->tenantId(), 'file_id' => $picture['id'], 'ratio' => $picture['ratio']]);
+            DB::table('file_annotations')->insert([...$about, 'origin' => $isDrawing ? 'DRAWING' : null, ...(array) $free, 'tenant_id' => $this->context->tenantId(), 'file_id' => $picture['id'], 'ratio' => $picture['ratio']]);
 
             return $this->one($picture['id']);
         });
@@ -125,9 +136,64 @@ final readonly class QuestionImages
     public function change(string $id, array $data): array
     {
         $this->authorize($id);
-        DB::table('file_annotations')->where('file_id', $id)->update(self::about($data));
+        $origin = DB::table('file_annotations')->where('file_id', $id)->first(['origin', 'author', 'license', 'source']);
+        // De un banco libre solo se corrige qué se ve: a quién se debe no se toca
+        $about = self::about($origin?->origin === null ? $data : [...$data, 'author' => $origin->author, 'license' => $origin->license, 'source' => $origin->source]);
+        DB::table('file_annotations')->where('file_id', $id)->update($about);
 
         return $this->one($id);
+    }
+
+    /** @return array<string, mixed>|null la que ya se trajo de esa página */
+    public function fromSource(string $source): ?array
+    {
+        $id = DB::table('file_annotations')->where('source', $source)->whereNotNull('origin')->whereNull('withdrawn_at')->orderBy('created_at')->value('file_id');
+
+        return $id === null ? null : $this->one($id);
+    }
+
+    /**
+     * De un banco libre: el autor, la licencia y la fuente los pone el sistema.
+     *
+     * @param  array{origin: string, author: string, license: string, license_url: string, source: string}  $from
+     * @return array<string, mixed>
+     */
+    public function addFree(string $bytes, array $from, string $alt): array
+    {
+        return DB::transaction(function () use ($bytes, $from, $alt): array {
+            $picture = self::withFile($bytes, $this->images->storePicture(...));
+            DB::table('file_annotations')->insert([
+                'tenant_id' => $this->context->tenantId(), 'file_id' => $picture['id'], 'ratio' => $picture['ratio'], 'alt_text' => $alt,
+                ...array_intersect_key($from, array_flip(['origin', 'author', 'license', 'license_url', 'source'])),
+            ]);
+
+            return $this->one($picture['id']);
+        });
+    }
+
+    /** Chica y rehecha: lo que manda un banco de fuera no llega tal cual al navegador. */
+    public function small(string $bytes): string
+    {
+        return self::withFile($bytes, fn (UploadedFile $file): string => $this->images->toWebp($file, 330, 'file'));
+    }
+
+    /** Por un reclamo. Donde estaba, en cualquier curso, queda un recuadro que lo dice; la original se borra del disco. */
+    public function withdraw(string $id): void
+    {
+        abort_unless($this->person->role() === 'COORDINATOR', 403, 'La retira la administración.');
+        DB::transaction(function () use ($id): void {
+            $row = DB::table('file_annotations')->where('file_id', $id)->whereNull('withdrawn_at')->lockForUpdate()->first();
+            abort_if($row === null, 404);
+            // Una recortada queda como otra imagen, con la misma página de origen
+            $ids = array_values(DB::table('file_annotations')->where('file_id', $id)
+                ->when(str_starts_with($row->source, 'https://'), fn ($q) => $q->orWhere('source', $row->source))->pluck('file_id')->map(strval(...))->all());
+            DB::table('file_annotations')->whereIn('file_id', $ids)->update(['withdrawn_at' => now(), 'alt_text' => 'Imagen retirada']);
+            $this->images->blank($ids);
+            DB::table('audit_events')->insert([
+                'tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->person->id(), 'action' => 'image.withdrawn',
+                'subject_type' => 'file', 'subject_id' => $id, 'changes_json' => json_encode(['name' => $row->alt_text], JSON_THROW_ON_ERROR),
+            ]);
+        });
     }
 
     /** Una que ya está en una pregunta o en un curso no se borra: la pueden tener delante los alumnos. */
@@ -158,7 +224,7 @@ final readonly class QuestionImages
     {
         $found = self::find($content, 'content');
         $ids = array_filter($found, Str::isUuid(...));
-        $known = $ids === [] ? [] : DB::table('file_annotations')->whereIn('file_id', array_unique($ids))->sharedLock()->pluck('file_id')->all();
+        $known = $ids === [] ? [] : DB::table('file_annotations')->whereIn('file_id', array_unique($ids))->whereNull('withdrawn_at')->sharedLock()->pluck('file_id')->all();
         $bad = array_filter($found, fn (string $id): bool => ! in_array($id, $known, true) && ! ($sample && str_starts_with($id, self::SAMPLE)));
 
         if ($bad !== []) {
@@ -233,7 +299,7 @@ final readonly class QuestionImages
     private function shown(stdClass $row, ?string $personId): array
     {
         return ['id' => $row->file_id, 'ratio' => (float) $row->ratio, 'url' => $personId === null ? "/api/v1/web/pictures/{$row->file_id}" : $this->files->pictureLink($row->file_id, $personId),
-            'alt' => $row->alt_text, 'author' => $row->author, 'license' => $row->license, 'source' => $row->source];
+            'alt' => $row->alt_text, 'author' => $row->withdrawn_at === null ? $row->author : '', 'license' => $row->license, 'license_url' => $row->license_url, 'source' => $row->source, 'free' => $row->origin === 'COMMONS' || $row->origin === 'OPENVERSE'];
     }
 
     /**

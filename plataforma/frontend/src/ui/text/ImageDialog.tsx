@@ -1,12 +1,13 @@
-import { ImagePlus } from 'lucide-react';
 import { useContext, useState } from 'react';
 
 import { DrawingPicker } from '../../questions/board/DrawingPicker';
 import { drawing } from '../../questions/board/catalog';
-import type { LibraryImage } from '../../questions/images';
+import { FreeBank } from '../../questions/FreeBank';
+import { type FreeImage, images, type LibraryImage } from '../../questions/images';
 import { texts as questionTexts } from '../../questions/texts';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
+import { DropImage } from '../DropImage';
 import { Field } from '../Field';
 import { Notice } from '../Notice';
 import { Select } from '../Select';
@@ -20,6 +21,30 @@ import { TextToolsContext } from './upload';
 const t = texts.images;
 type Tab = keyof typeof t.tabs;
 const about = questionTexts.images;
+
+/** De quién es, con la página de donde salió. */
+const creditOf = (image: LibraryImage | FreeImage) =>
+  image.author
+    ? about.credit(image.author, about.licenses[image.license]) +
+      (image.license !== 'OWN' && image.source.startsWith('https://') ? ` · ${image.source}` : '')
+    : '';
+
+/** El recordatorio de los derechos se muestra una vez. */
+const SEEN = 'derechos-de-imagen';
+const isWarned = () => {
+  try {
+    return localStorage.getItem(SEEN) !== null;
+  } catch {
+    return false;
+  }
+};
+const remember = () => {
+  try {
+    localStorage.setItem(SEEN, '1');
+  } catch {
+    // Sin memoria en el navegador se vuelve a mostrar
+  }
+};
 
 /** Subir, elegir de la biblioteca o un dibujo; y siempre, qué se ve en ella. */
 export function ImageDialog({
@@ -39,29 +64,48 @@ export function ImageDialog({
   const [tab, setTab] = useState<Tab>(editing?.ref.startsWith('dibujo:') ? 'drawings' : 'upload');
   const [file, setFile] = useState<File | null>(dropped);
   const [picked, setPicked] = useState<LibraryImage | null>(null);
+  const [free, setFree] = useState<FreeImage | null>(null);
+  const isStaff = tools.library !== null;
+  const [hasFree] = useLoad(
+    (signal) => (isStaff ? images.freeOpen(signal) : Promise.resolve(false)),
+    'banco-libre',
+  );
+  const [warned, setWarned] = useState(isWarned);
   const [draft, setDraft] = useState<ImageBlock>(
     editing ?? { type: 'image', ref: '', alt: '', size: 'mediana', place: 'centro', credit: '' },
   );
   const [missing, setMissing] = useState(false);
   const set = (change: Partial<ImageBlock>) => setDraft((now) => ({ ...now, ...change }));
-  const hasImage = file !== null || picked !== null || draft.ref !== '';
+  const hasImage = file !== null || picked !== null || free !== null || draft.ref !== '';
+  // A quién se debe una de un banco libre no se escribe ni se borra
+  const owed =
+    free !== null ||
+    picked?.free === true ||
+    (file === null && / · https:\/\/\S+$/.test(draft.credit));
 
   const done = useSubmit(async () => {
     let ref = draft.ref;
     if (file) ref = `imagen:${(await tools.upload(file, 'image')).id}`;
-    else if (picked) ref = `imagen:${(await tools.copy(picked.id)).id}`;
+    else if (free) {
+      const taken = await images.takeFree(free.key, draft.alt.trim());
+      ref = `imagen:${(await tools.copy(taken.id)).id}`;
+    } else if (picked) ref = `imagen:${(await tools.copy(picked.id)).id}`;
     onDone({ ...draft, ref });
   });
-  const choose = (next: File | undefined) => {
-    if (!next) return;
+  const choose = (next: File) => {
     setFile(next);
+    if (picked !== null || free !== null || owed) set({ credit: '' });
     setPicked(null);
+    setFree(null);
   };
-  const tabs = (Object.keys(t.tabs) as Tab[]).filter((k) => k !== 'library' || tools.library);
+  const tabs = (Object.keys(t.tabs) as Tab[]).filter((k) =>
+    k === 'library' ? isStaff : k !== 'free' || hasFree === true,
+  );
   const drawn = draft.ref.startsWith('dibujo:') ? draft.ref.slice(7) : null;
   const shown = file
     ? null
-    : (picked?.url ??
+    : (free?.url ??
+      picked?.url ??
       (drawn ? drawing(drawn).url : draft.ref ? fileUrl(base, draft.ref.slice(7)) : null));
 
   return (
@@ -82,25 +126,23 @@ export function ImageDialog({
           ))}
         </div>
         {tab === 'upload' && (
-          <label
-            className="border-line hover:bg-soft focus-within:outline-brand-ink grid cursor-pointer justify-items-center gap-1 rounded-xl border-2 border-dashed p-6 text-center focus-within:outline-2"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              choose(e.dataTransfer.files[0]);
-            }}
-          >
-            <ImagePlus aria-hidden="true" className="text-brand-ink size-8" />
-            <span className="font-bold">{t.drop}</span>
-            <span className="text-muted">{t.dropHint}</span>
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              aria-label={t.pick}
-              className="sr-only"
-              onChange={(e) => choose(e.target.files?.[0])}
-            />
-          </label>
+          <>
+            {!warned && (
+              <div className="bg-soft grid justify-items-start gap-2 rounded-xl px-4 py-3">
+                <p>{t.rights}</p>
+                <Button
+                  look="plain"
+                  onClick={() => {
+                    remember();
+                    setWarned(true);
+                  }}
+                >
+                  {t.gotIt}
+                </Button>
+              </div>
+            )}
+            <DropImage onFile={choose} />
+          </>
         )}
         {tab === 'library' && tools.library && (
           <Library
@@ -109,12 +151,19 @@ export function ImageDialog({
             onPick={(image) => {
               setPicked(image);
               setFile(null);
-              set({
-                alt: image.alt,
-                credit: image.author
-                  ? about.credit(image.author, about.licenses[image.license])
-                  : '',
-              });
+              setFree(null);
+              set({ alt: image.alt, credit: creditOf(image) });
+            }}
+          />
+        )}
+        {tab === 'free' && (
+          <FreeBank
+            picked={free}
+            onPick={(image) => {
+              setFree(image);
+              setPicked(null);
+              setFile(null);
+              set({ credit: creditOf(image) });
             }}
           />
         )}
@@ -124,6 +173,7 @@ export function ImageDialog({
             onPick={(code) => {
               setFile(null);
               setPicked(null);
+              setFree(null);
               set({ ref: `dibujo:${code}`, credit: '', alt: draft.alt || drawing(code).name });
             }}
           />
@@ -163,9 +213,10 @@ export function ImageDialog({
         </div>
         <Field
           label={t.credit}
-          hint={t.creditHint}
+          readOnly={owed}
+          hint={owed ? t.freeCredit : t.creditHint}
           value={draft.credit}
-          maxLength={200}
+          {...(owed ? {} : { maxLength: 200 })}
           onChange={(e) => set({ credit: e.target.value })}
         />
         {done.message && <Notice>{done.fields.file ?? done.message}</Notice>}

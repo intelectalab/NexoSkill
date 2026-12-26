@@ -68,6 +68,13 @@ interface ImageStore
     /** El contenido de una imagen de pregunta, en WebP. Null si no está. */
     public function pictureContent(string $fileId): ?string;
 
+    /**
+     * Pone en su lugar un recuadro que dice «Imagen retirada», también en las copias que haya en los textos de la institución.
+     *
+     * @param  list<string>  $fileIds
+     */
+    public function blank(array $fileIds): void;
+
     /** Borra una imagen de pregunta. Quien llama ya comprobó que nadie la usa. */
     public function deletePicture(string $fileId): void;
 }

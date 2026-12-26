@@ -23,7 +23,7 @@ final readonly class ImageController
 
     public function store(Request $request): JsonResponse
     {
-        $request->validate(['file' => ['required', 'file', 'max:5120']], ['file.*' => 'Sube una imagen de hasta 5 MB.']);
+        $request->validate(['file' => ['required', 'file', 'max:10240']], ['file.*' => 'Sube una imagen de hasta 10 MB.']);
         $file = $request->file('file');
         assert($file instanceof UploadedFile);
 
@@ -33,6 +33,14 @@ final readonly class ImageController
     public function update(Request $request, string $image): JsonResponse
     {
         return new JsonResponse(['data' => $this->images->change($image, $request->all())]);
+    }
+
+    /** Por un reclamo: deja de verse en todos los cursos de la institución. */
+    public function withdraw(string $image): JsonResponse
+    {
+        $this->images->withdraw($image);
+
+        return new JsonResponse(null, 204);
     }
 
     public function destroy(string $image): JsonResponse

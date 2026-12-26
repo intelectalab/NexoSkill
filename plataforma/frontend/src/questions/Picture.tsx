@@ -13,10 +13,20 @@ export function Credit({ image, plain = false }: { image: Image; plain?: boolean
   // Un niño no sale de su pantalla
   const noLink = useContext(ChildContext) || plain;
   if (!image.author || !image.license) return null;
-  const { license, source = '' } = image;
+  const { license, source = '', license_url: terms = '' } = image;
   return (
     <span className="text-muted text-[15px] break-words">
-      {t.credit(image.author, t.licenses[license])}
+      {terms !== '' && !noLink ? (
+        <>
+          {t.credit(image.author, '')}
+          {' · '}
+          <a href={terms} target="_blank" rel="noopener noreferrer" className="underline">
+            {t.licenses[license]}
+          </a>
+        </>
+      ) : (
+        t.credit(image.author, t.licenses[license])
+      )}
       {license !== 'OWN' && source !== '' && (
         <>
           {' · '}

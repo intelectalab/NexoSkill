@@ -32,6 +32,7 @@ use App\Modules\Questions\Http\AudioController;
 use App\Modules\Questions\Http\BankController;
 use App\Modules\Questions\Http\ExamController;
 use App\Modules\Questions\Http\FormulaController;
+use App\Modules\Questions\Http\FreeImageController;
 use App\Modules\Questions\Http\ImageController;
 use App\Modules\Questions\Http\ImportController;
 use App\Modules\Questions\Http\QuestionController;
@@ -74,6 +75,7 @@ final class QuestionsServiceProvider extends ServiceProvider
 
         // Hasta 50 archivos juntos, que se revisan y después se guardan; y mientras escribe, una por pausa
         RateLimiter::for('imports', fn (Request $request): Limit => Limit::perMinute(240)->by('imports|'.$request->session()->getId()));
+        RateLimiter::for('free-images', fn (Request $request): Limit => Limit::perMinute(20)->by('free-images|'.$request->session()->getId()));
         // Un juego manda una petición por jugada
         RateLimiter::for('samples', fn (Request $request): Limit => Limit::perMinute(240)->by('samples|'.$request->ip()));
         Route::post('api/v1/landing/activities/{kind}', SampleController::class)->where('kind', '[a-z0-9_]{1,24}')->middleware('throttle:samples');
@@ -133,6 +135,11 @@ final class QuestionsServiceProvider extends ServiceProvider
             Route::get('question-audio/{file}', [AudioController::class, 'question'])->whereUuid('file');
             Route::get('images', [ImageController::class, 'index']);
             Route::post('images', [ImageController::class, 'store'])->middleware('throttle:uploads')->middleware('may:bank.edit');
+            Route::get('images/free', [FreeImageController::class, 'index'])->middleware('throttle:free-images');
+            Route::get('images/free/open', [FreeImageController::class, 'open']);
+            Route::get('images/free/{key}', [FreeImageController::class, 'show'])->where('key', '[0-9a-f-]{32,36}');
+            Route::post('images/free/{key}', [FreeImageController::class, 'store'])->where('key', '[0-9a-f-]{32,36}')->middleware('throttle:uploads')->middleware('may:bank.edit');
+            Route::post('images/{image}/withdrawal', [ImageController::class, 'withdraw'])->whereUuid('image')->middleware('may:bank.edit');
             Route::put('images/{image}', [ImageController::class, 'update'])->whereUuid('image')->middleware('may:bank.edit');
             Route::delete('images/{image}', [ImageController::class, 'destroy'])->whereUuid('image')->middleware('may:bank.edit');
             Route::get('questions/import/template', [ImportController::class, 'template']);
