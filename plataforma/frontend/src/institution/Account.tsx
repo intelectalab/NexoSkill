@@ -49,7 +49,7 @@ export function Account({
         </fieldset>
         {me.email && <EmailChoice />}
         <div className="border-line grid justify-items-start gap-3 border-t pt-5">
-          {!me.guest && (
+          {!me.guest && !me.visit && (
             <Button look="plain" onClick={onChangePassword}>
               {texts.home.changePassword}
             </Button>

@@ -16,6 +16,7 @@ use App\Modules\Identity\Infrastructure\AccessTokens;
 use App\Modules\Identity\Infrastructure\ClassroomDoors;
 use App\Modules\Identity\Infrastructure\GoogleAccounts;
 use App\Modules\Identity\Infrastructure\PersonFinder;
+use App\Modules\Identity\Infrastructure\SupportVisits;
 use App\Modules\Tenancy\Application\Contracts\Features;
 use App\Shared\Security\Passwords;
 use App\Shared\Security\WeakPassword;
@@ -49,6 +50,7 @@ final readonly class SessionController
         private ClassroomDoors $doors,
         private ChildClassrooms $classrooms,
         private Features $features,
+        private SupportVisits $visits,
     ) {}
 
     public function show(Request $request): JsonResponse
@@ -274,6 +276,21 @@ final readonly class SessionController
         return $this->proceed($request, $person);
     }
 
+    /** Alguien de NexoSkill entra a mirar, con el permiso que le dio esta institución. */
+    public function enterVisit(Request $request): JsonResponse
+    {
+        $request->validate(['link' => ['required', 'string', 'max:100']]);
+        self::count(['visit:'.$this->context->tenantId()."|{$request->ip()}" => [30, 600]], 'link');
+        $entered = $this->visits->enter($request->string('link')->value());
+        $person = $entered === null ? null : $this->people->byId($entered['person']);
+        if ($entered === null || $person === null || ! $person->canUseAccount()) {
+            return new JsonResponse(['code' => 'ACCESS_EXPIRED', 'message' => 'Este paso ya se usó o venció. Vuelve al ticket y ábrelo otra vez.'], 410);
+        }
+        $this->signedIn->open($request->session(), $person, visit: $entered['visit']);
+
+        return new JsonResponse(['data' => $this->present($request, $person)]);
+    }
+
     /** Antes de mostrar el formulario: ¿el enlace todavía sirve?, ¿de quién es? */
     public function checkLink(Request $request): JsonResponse
     {
@@ -425,18 +442,28 @@ final readonly class SessionController
         return ['first_name' => $person->firstName, 'min_password' => $person->role->minPasswordLength()];
     }
 
+    /** @return array{id: string, first_name: string, last_name: string, email: string|null, visit: array{until: string|null}|null} */
+    private function describe(Person $person, ?string $visit): array
+    {
+        return $visit === null
+            ? ['id' => $person->id, 'first_name' => $person->firstName, 'last_name' => $person->lastName, 'email' => $person->email, 'visit' => null]
+            : ['id' => $person->id, 'first_name' => $this->visits->who($visit), 'last_name' => '', 'email' => null, 'visit' => ['until' => $this->visits->until($visit)]];
+    }
+
     /** @return array<string, mixed> */
     private function present(Request $request, Person $person): array
     {
         $drawing = $this->signedIn->drawing($request->session());
         $entrance = SignedInPerson::entrance($request->session());
+        $visit = SignedInPerson::visit($request->session());
 
         return [
+            // Quien mira para ayudar no es esa persona: se usa su menú, no su nombre
+            ...$this->describe($person, $visit),
             // Los niños ven otra pantalla. Quien toca su dibujo siempre es uno
             'child' => $entrance !== null || ($person->role === Role::Student && $this->classrooms->isChild($person->id)),
             'drawing' => $drawing, 'entrance' => $entrance,
-            'id' => $person->id, 'first_name' => $person->firstName, 'last_name' => $person->lastName,
-            'email' => $person->email, 'role' => $person->role->value, 'min_password' => $person->role->minPasswordLength(),
+            'role' => $person->role->value, 'min_password' => $person->role->minPasswordLength(),
             'guest' => SignedInPerson::asGuest($request->session()),
             'role_name' => $person->roleName, 'permissions' => $person->permissions,
         ];

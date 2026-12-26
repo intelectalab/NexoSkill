@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Support\Http;
 
 use App\Modules\Support\Application\Tickets;
+use App\Modules\Support\Application\Visits;
 use App\Shared\Desk\Browser;
 use App\Shared\Desk\DeskHttp;
 use App\Shared\Desk\TicketFlow;
@@ -64,6 +65,22 @@ final readonly class TicketController
     {
         $request->validate(['rating' => ['required', 'integer', 'between:1,5'], 'rating_note' => ['nullable', 'string', 'max:500']], DeskHttp::TEXTS);
         $this->tickets->rate($ticket, $request->integer('rating'), $request->string('rating_note')->trim()->value() ?: null);
+
+        return $this->show($ticket);
+    }
+
+    /** NexoSkill pidió ver el aula para ayudar. */
+    public function decideVisit(Request $request, Visits $visits, string $ticket): JsonResponse
+    {
+        $request->validate(['accept' => ['required', 'boolean']]);
+        $visits->decide($ticket, $request->boolean('accept'));
+
+        return $this->show($ticket);
+    }
+
+    public function closeVisit(Visits $visits, string $ticket): JsonResponse
+    {
+        $visits->close($ticket);
 
         return $this->show($ticket);
     }

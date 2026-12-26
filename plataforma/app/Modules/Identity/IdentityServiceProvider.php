@@ -104,6 +104,7 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::post('signup', [SessionController::class, 'signUp']);
             Route::post('session/google', [SessionController::class, 'google']);
             Route::post('session/google/enter', [SessionController::class, 'enterWithGoogle']);
+            Route::post('session/visit', [SessionController::class, 'enterVisit']);
             Route::post('session/guest/look', [GuestController::class, 'look']);
             Route::post('session/guest', [GuestController::class, 'enter']);
             Route::post('session/guest/back', [GuestController::class, 'back']);

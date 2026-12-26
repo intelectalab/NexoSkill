@@ -40,6 +40,8 @@ export interface Template {
   personal?: boolean;
   /** Quien mira entró con un apodo, por el enlace de su docente. */
   guest?: boolean;
+  /** Quien mira es de NexoSkill: ayuda a distancia y no cambia nada. */
+  visiting?: boolean;
 }
 
 export const PLAIN: Template = {

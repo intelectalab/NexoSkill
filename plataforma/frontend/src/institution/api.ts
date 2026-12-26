@@ -63,6 +63,8 @@ export interface Me {
   child?: boolean;
   /** Entró con un apodo, por el enlace de su docente. */
   guest?: boolean;
+  /** Es de NexoSkill y mira el aula para ayudar, hasta esa hora. */
+  visit?: { until: string | null } | null;
   /** El dibujo con el que entró, si no usó contraseña. */
   drawing?: string | null;
   /** Por dónde entró un niño sin contraseña: tocando su dibujo en el aula o desde la cuenta de su familia. */
@@ -146,6 +148,8 @@ export const api = {
   /** Quien acaba de elegir su contraseña al registrarse. Ese permiso sirve una vez. */
   enterWithLink: (link: string) =>
     request<Data<Me | NeedsCode>>('POST', '/session/link', { body: { link } }).then(data),
+  enterVisit: (link: string) =>
+    request<Data<Me>>('POST', '/session/visit', { body: { link } }).then(data),
   signOut: () => request<undefined>('DELETE', '/session'),
   forgot: (email: string) => request<undefined>('POST', '/password/forgot', { body: { email } }),
   signUp: (body: { first_name: string; last_name: string; email: string; birth_date: string }) =>

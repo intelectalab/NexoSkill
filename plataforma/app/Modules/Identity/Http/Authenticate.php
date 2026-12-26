@@ -6,6 +6,7 @@ namespace App\Modules\Identity\Http;
 
 use App\Modules\Identity\Domain\Person;
 use App\Modules\Identity\Domain\Role;
+use App\Modules\Identity\Infrastructure\SupportVisits;
 use App\Shared\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -19,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class Authenticate
 {
-    public function __construct(private SignedInPerson $signedIn, private TenantContext $context) {}
+    public function __construct(private SignedInPerson $signedIn, private TenantContext $context, private SupportVisits $visits) {}
 
     private const array INSTITUTION = ['STUDENT', 'TEACHER', 'COORDINATOR'];
 
@@ -52,6 +53,11 @@ final readonly class Authenticate
         $this->context->setActor($person->id, $person->role->value);
         $request->attributes->set(Person::class, $person);
 
+        $visit = SignedInPerson::visit($request->session());
+        if ($visit !== null) {
+            return $this->visiting($visit, $request, $next);
+        }
+
         if ((int) $request->session()->get('seen', 0) < time() - self::SEEN_EVERY) {
             $this->context->elevate(function () use ($person): void {
                 DB::table('users')->where('id', $person->id)->update(['last_seen_at' => now()]);
@@ -64,6 +70,37 @@ final readonly class Authenticate
         }
 
         return $next($request);
+    }
+
+    /**
+     * Quien ayuda desde NexoSkill mira y no cambia nada: aunque una consulta intentara escribir, la base la rechaza.
+     *
+     * @param  Closure(Request): Response  $next
+     */
+    private function visiting(string $visit, Request $request, Closure $next): Response
+    {
+        $what = VisitScreens::of($request);
+        if ($what === false) {
+            return new JsonResponse(['code' => 'FORBIDDEN', 'message' => $request->isMethodSafe() ? 'Esto no se muestra al equipo de NexoSkill.' : 'Estás mirando para ayudar: aquí no puedes cambiar nada.'], 403);
+        }
+        $what === null || $this->visits->saw($visit, $what);
+        DB::statement('set default_transaction_read_only = on');
+        try {
+            return self::withoutMails($request, $next($request));
+        } finally {
+            DB::statement('set default_transaction_read_only = off');
+        }
+    }
+
+    /** De quien dicta un curso se ve el nombre, no cómo escribirle. */
+    private static function withoutMails(Request $request, Response $response): Response
+    {
+        if ($response instanceof JsonResponse && $request->is('api/v1/courses', 'api/v1/courses/*')) {
+            // Dentro de un texto las comillas van escapadas: esto solo encuentra el dato, no lo que alguien escribió
+            $response->setJson((string) preg_replace('/"email":"(?:[^"\\\\]|\\\\.)*+"/', '"email":null', (string) $response->getContent()));
+        }
+
+        return $response;
     }
 
     private static function forGuests(Request $request): bool

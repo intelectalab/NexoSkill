@@ -1,6 +1,8 @@
 import type { Role } from '../institution/api';
 import type { Impact, Priority, Status, TicketEvent, Tray } from './api';
 
+import { ended } from '../dates';
+
 export const BOOK_PATH = '/libro-de-reclamaciones';
 
 const priorities: Record<Priority, string> = {
@@ -70,6 +72,39 @@ export const texts = {
   } satisfies Record<Status, string>,
   newAnswer: 'Respuesta nueva',
   you: 'Tú',
+  /** Ver el aula de un cliente para ayudarlo. */
+  visit: {
+    title: 'Ver el aula',
+    wants: (who: string) => `${who}, de NexoSkill, pide ver tu aula`,
+    why: 'Motivo:',
+    terms:
+      'Dura 60 minutos y solo puede mirar cómo está armada. No verá notas, respuestas, documentos ni datos de tus alumnos; de tus docentes, solo su nombre en cada curso. Lo que abra queda en tu auditoría.',
+    accept: 'Dejar que la vea',
+    refuse: 'No por ahora',
+    isOpen: (who: string) => `${who}, de NexoSkill, puede ver tu aula`,
+    ends: (time: string) => ended(`Termina a las ${time}`),
+    cut: 'Cortar ahora',
+    ask: 'Pedir ver su aula',
+    askAbout:
+      'Su administración tiene que aceptar. Son 60 minutos, solo para mirar, y ve qué pantallas abriste.',
+    reason: 'Para qué la necesitas ver',
+    send: 'Enviar pedido',
+    enter: 'Ver su aula',
+    end: 'Terminar',
+    withdraw: 'Retirar pedido',
+    states: {
+      WAITING: () => 'Esperando que acepten que veas su aula.',
+      OPEN: (who: string) => `${who} puede ver su aula.`,
+      REFUSED: () => 'No aceptaron que se vea su aula.',
+      CLOSED: () => 'La visita a su aula se cortó.',
+      ENDED: () => 'La visita a su aula terminó.',
+    },
+    band: 'Visita de soporte',
+    watching: (name: string) => `Estás viendo el aula de ${name}.`,
+    only: (minutes: number) =>
+      `Solo puedes mirar. ${minutes === 1 ? 'Queda 1 minuto' : `Quedan ${String(minutes)} minutos`}.`,
+    leave: 'Salir del aula',
+  },
   desk: {
     title: 'Soporte',
     institution: 'Lo que preguntan los alumnos, los docentes y las familias.',
@@ -153,6 +188,8 @@ export const texts = {
     course: 'Curso',
     noCourse: 'Ninguno',
     raise: 'Elevar a NexoSkill',
+    raiseShare: 'Mensajes que quieres incluir',
+    raiseShareAbout: 'No viaja ninguno que no marques. Van sin el nombre de quien los escribió.',
     raiseAbout: 'NexoSkill no ve este ticket: cuéntale lo necesario, sin datos personales.',
     save: 'Guardar',
     cancel: 'Cancelar',

@@ -120,6 +120,8 @@ final class World
         $this->add('support_areas', 'area', ['name' => 'Técnica']);
         $this->add('support_area_people', null, ['area_id' => $this->id['area'], 'person_id' => $this->id['docente']]);
         $this->add('support_replies', null, ['title' => 'Saludo', 'body' => 'Hola']);
+        $this->add('support_tickets', 'consulta', ['scope' => 'PLATFORM', 'author_id' => $this->id['admin'], 'subject' => 'x', 'topic' => 'OTHER', 'number' => random_int(100000, 2000000000)]);
+        $this->add('support_visits', null, ['ticket_id' => $this->id['consulta'], 'asked_by' => $team, 'asked_name' => 'Diego', 'reason' => 'x']);
         $this->add('notification_preferences', null, ['user_id' => $this->id['ana'], 'channel' => 'EMAIL', 'is_enabled' => false]);
         $this->add('grade_groups', null, [...$inCourse, 'name' => 'Prácticas', 'weight' => 40]);
         $this->add('gradebook_overrides', null, [...$inCourse, 'activity_id' => $this->id['tarea'], 'student_id' => $this->id['ana'], 'percent' => 80, 'reason' => 'x', 'created_by' => $this->id['docente']]);

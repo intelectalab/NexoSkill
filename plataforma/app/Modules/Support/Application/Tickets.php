@@ -122,6 +122,32 @@ final readonly class Tickets
         $this->flow($ticket->scope === 'PLATFORM')->note($ticket, null, 'RATED', null, (string) $rating);
     }
 
+    public function owns(string $id): bool
+    {
+        return $this->person->isAdministrator() && $this->own($id)->scope === 'PLATFORM';
+    }
+
+    /** El último pedido de NexoSkill para ver el aula desde este ticket. */
+    public static function visit(string $id): ?stdClass
+    {
+        /** @var stdClass|null */
+        return DB::table('support_visits')->where('ticket_id', $id)->orderByDesc('asked_at')->first(['id', 'asked_name', 'reason', 'asked_at', 'decided_at', 'allowed', 'ends_at', 'closed_at']);
+    }
+
+    /** @return array{who: string, reason: string, state: string, until: string|null}|null */
+    private static function shownVisit(stdClass $ticket): ?array
+    {
+        $visit = $ticket->scope === 'PLATFORM' ? self::visit($ticket->id) : null;
+
+        return $visit === null ? null : ['who' => $visit->asked_name, 'reason' => $visit->reason, 'until' => $visit->ends_at, 'state' => match (true) {
+            $visit->closed_at !== null => 'CLOSED',
+            $visit->decided_at === null => 'WAITING',
+            ! $visit->allowed => 'REFUSED',
+            Carbon::parse($visit->ends_at)->isFuture() => 'OPEN',
+            default => 'ENDED',
+        }];
+    }
+
     /** @return array<string, mixed> */
     public function openMine(string $id): array
     {
@@ -133,7 +159,7 @@ final readonly class Tickets
         $flow = $this->flow($ticket->scope === 'PLATFORM');
         $area = $this->context->elevate(fn (): ?stdClass => $flow->area($ticket->{$flow->column('area_id')}));
 
-        return [...self::shown($ticket), 'area' => $area?->name, 'course' => $ticket->course_title, 'browser' => $ticket->browser, 'rating' => $ticket->rating, 'can_write' => self::canWrite($ticket),
+        return [...self::shown($ticket), 'area' => $area?->name, 'course' => $ticket->course_title, 'browser' => $ticket->browser, 'rating' => $ticket->rating, 'can_write' => self::canWrite($ticket), 'visit' => self::shownVisit($ticket),
             'answer_hours' => in_array($ticket->status, TicketFlow::OPEN, true) && $ticket->first_answer_at === null ? TicketFlow::hours($area, $ticket->priority) : null, 'messages' => $this->messages($ticket)];
     }
 

@@ -15,12 +15,13 @@ import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import type { DeskApi, DeskSetup, OpenDeskTicket, Priority, Status, TicketChange } from './api';
-import { Ask } from './Ask';
+import { Ask, wordsOf } from './Ask';
 import { DueTag, PriorityTag } from './look';
 import { texts } from './texts';
+import { VisitState } from './VisitAsk';
 
 const t = texts.desk;
-type Doing = 'merge' | 'pass' | 'tags' | 'course' | 'raise';
+type Doing = 'merge' | 'pass' | 'tags' | 'course' | 'raise' | 'visit';
 
 export function TicketView({
   api,
@@ -94,7 +95,9 @@ function Open({
     { label: t.pass, run: () => setDoing('pass') },
     { label: t.tags, run: () => setDoing('tags') },
     ...(api.platform
-      ? []
+      ? ticket.status === 'CLOSED'
+        ? []
+        : [{ label: texts.visit.ask, run: () => setDoing('visit') }]
       : [
           { label: t.link, run: () => setDoing('course') },
           { label: t.raise, run: () => setDoing('raise') },
@@ -181,6 +184,14 @@ function Open({
           ))}
         </p>
       )}
+      {api.platform && (
+        <VisitState
+          key={`visita-${String(ticket.messages.length)}`}
+          id={ticket.id}
+          asking={doing === 'visit'}
+          onClose={() => setDoing(null)}
+        />
+      )}
       <ul className="grid gap-3">
         {ticket.messages.map((m, i) => (
           <li
@@ -250,6 +261,7 @@ function Open({
           title={t.raise}
           about={t.raiseAbout}
           raisedFrom={ticket}
+          said={ticket.messages.filter((m) => !m.internal).map((m) => wordsOf(m.body))}
           administrator
           onClose={() => setDoing(null)}
         />

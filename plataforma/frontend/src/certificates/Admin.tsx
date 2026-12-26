@@ -24,6 +24,7 @@ const NEW = 'new';
 
 /** Los diseños de la institución y todos los certificados que dio. */
 export function Admin() {
+  const { visiting = false } = useContext(TemplateContext);
   const [designs, error, setDesigns] = useLoad((signal) => certificates.designs(signal), 'designs');
   const [chosen, setChosen] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -81,7 +82,8 @@ export function Admin() {
           );
         }}
       </Loaded>
-      <Issued />
+      {/* Quien ayuda a distancia no ve a quién se le dieron */}
+      {!visiting && <Issued />}
       {checking && <CheckCode onClose={() => setChecking(false)} />}
     </section>
   );

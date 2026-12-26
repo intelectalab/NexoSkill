@@ -69,11 +69,14 @@ export function CourseEditor({ id }: { id: string }) {
   const [creating, setCreating] = useState<boolean | string>(false);
   const [attempt, setAttempt] = useState(0);
   const permissions = useContext(Permissions);
-  const { personal = false } = useContext(TemplateContext);
+  const { personal = false, visiting = false } = useContext(TemplateContext);
   const edits = allows(permissions, 'courses.edit');
   const grades = allows(permissions, 'grades.change');
   const mocks = [useFeature('mocks'), allows(permissions, 'exams.manage')].every(Boolean);
-  const [queue] = useLoad((signal) => (grades ? grading.queue(signal) : Promise.resolve([])), id);
+  const [queue] = useLoad(
+    (signal) => (grades && !visiting ? grading.queue(signal) : Promise.resolve([])),
+    id,
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -125,6 +128,8 @@ export function CourseEditor({ id }: { id: string }) {
     .filter((key) => !only || ['evaluations', 'people', 'bank', 'settings'].includes(key))
     .filter((key) => key !== 'evaluations' || grades || mocks)
     .filter((key) => key !== 'certificate' || certificates)
+    // Quien ayuda a distancia no ve a nadie ni sus notas
+    .filter((key) => !visiting || key === 'content' || key === 'settings')
     // Con invitados no se pasa lista
     .filter((key) => !personal || key !== 'attendance')
     .filter((key) => level === 'KINDER' || (key !== 'day' && key !== 'areas'))

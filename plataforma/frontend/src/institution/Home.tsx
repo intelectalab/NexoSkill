@@ -45,6 +45,7 @@ import { Complaints } from '../support/Complaints';
 import { Desk } from '../support/Desk';
 import { Help } from '../support/Help';
 import { BOOK_PATH, texts as support } from '../support/texts';
+import { VisitBand } from '../support/VisitBand';
 import { type Feature, PLAIN, say, type Template, TemplateContext } from '../template';
 import { Carry, Received } from '../teachers/Carry';
 import { GuestContext } from '../teachers/guest';
@@ -88,11 +89,13 @@ export function Home({
   const given = institution.template ?? PLAIN;
   const personal = institution.personal === true;
   const guest = me.guest === true;
+  const visiting = Boolean(me.visit);
   const template: Template = {
     ...given,
     off: [...given.off, ...(guest ? NOT_GUEST : personal ? NOT_PERSONAL : [])],
     personal,
     guest,
+    visiting,
     level: institution.level,
     place: { name: institution.name, logo: institution.logo ?? null },
   };
@@ -108,8 +111,8 @@ export function Home({
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
   // «Ayuda» está arriba, junto a los avisos.
   const inside =
-    (!guest && /^\/ayuda(\/|$)/.test(path)) ||
-    path.startsWith('/banco/nueva/') ||
+    (!guest && !visiting && /^\/ayuda(\/|$)/.test(path)) ||
+    (!visiting && path.startsWith('/banco/nueva/')) ||
     (path.startsWith(`${item.path}/`) &&
       [
         '/cursos',
@@ -136,7 +139,8 @@ export function Home({
   const page = (() => {
     if (moved !== null) return null;
     if (oldMocks) return <OldMocks attempt={itemId} />;
-    if (!guest && path.startsWith('/ayuda')) return <Help role={me.role} ticketId={courseId} />;
+    if (!guest && !visiting && path.startsWith('/ayuda'))
+      return <Help role={me.role} ticketId={courseId} />;
     if (at === '/anuncios') return <Announcements role={me.role} />;
     if (at === '/mensajes') return <Messages role={me.role} threadId={courseId} />;
     if (me.role === 'PARENT')
@@ -244,6 +248,9 @@ export function Home({
         <PersonId value={me.id}>
           <Permissions value={me.permissions ?? null}>
             <TemplateContext value={template}>
+              {me.visit?.until && (
+                <VisitBand until={me.visit.until} name={institution.name} onLeave={onLeave} />
+              )}
               <Shell
                 institution={{ ...institution, template }}
                 me={me}

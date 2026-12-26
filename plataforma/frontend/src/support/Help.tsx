@@ -17,6 +17,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { type OpenTicket, support, topics } from './api';
 import { Ask } from './Ask';
 import { BOOK_PATH, questions, texts } from './texts';
+import { VisitAnswer } from './VisitAsk';
 
 const t = texts.help;
 const LETTERS = 5000;
@@ -135,6 +136,7 @@ function Mine({ id }: { id: string }) {
               <p className="bg-soft rounded-xl p-4">{t.expect(open.answer_hours)}</p>
             )}
             <Said messages={open.messages} you={texts.you} />
+            <VisitAnswer ticket={open} onSent={setTicket} />
             {(open.status === 'SOLVED' || open.status === 'CLOSED') && (
               <Rate ticket={open} onSent={setTicket} />
             )}

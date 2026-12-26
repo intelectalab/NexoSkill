@@ -112,6 +112,11 @@ final class AuditSentences
         'sale.online_disconnected' => ['sales', 'desconectó Culqi: ya no se cobra en línea'],
         'sale.instructions_changed' => ['sales', 'cambió a dónde se paga'],
 
+        'support.visit_asked' => ['institution', 'pidió ver el aula para ayudar: {name}'],
+        'support.visit_allowed' => ['institution', 'dejó que {name}, de NexoSkill, viera el aula durante 60 minutos'],
+        'support.visit_refused' => ['institution', 'no dejó que {name}, de NexoSkill, viera el aula'],
+        'support.visit_closed' => ['institution', 'cortó la visita de {name}, de NexoSkill'],
+        'support.saw' => ['institution', 'vio {name}'],
         'support.closed' => ['institution', 'cerró la consulta «{name}»'],
         'complaint.answered' => ['institution', 'respondió la reclamación {name}'],
         'campus.saved' => ['institution', 'guardó la sede «{name}»'],

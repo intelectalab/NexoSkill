@@ -99,6 +99,16 @@ async function withEntry(link: string, personal: boolean): Promise<View> {
   }
 }
 
+/** Alguien de NexoSkill entra a mirar, con el permiso que le dieron. */
+async function withVisit(link: string): Promise<View> {
+  history.replaceState(null, '', hrefOf('/'));
+  try {
+    return { kind: 'home', me: await api.enterVisit(link) };
+  } catch (e) {
+    return { kind: 'sign-in', problem: asApiError(e).message };
+  }
+}
+
 /** Un invitado que vuelve en el mismo equipo sigue donde estaba, sin buscar su enlace. */
 const knownGuest = () =>
   guestDoor.back().then(
@@ -124,6 +134,7 @@ export function InstitutionPage() {
   const path = usePath();
   const [google] = useState(googleAnswer);
   const [entry] = useState(() => secretAt('/entrar'));
+  const [visit] = useState(() => secretAt('/ver-aula'));
   const [shown] = useState(() => secretAt('/presentacion'));
   const answered = useRef<Promise<View> | null>(null);
   const code = codeIn(path);
@@ -137,14 +148,16 @@ export function InstitutionPage() {
         api.institution(controller.signal),
         link === null && currentPath() !== '/aula' ? api.me() : null,
       ]);
-      const known = institution.personal && !found && !entry && !invited && link === null;
-      const me = entry ? null : known ? await knownGuest() : found;
+      const known = institution.personal && !found && !entry && !visit && !invited && link === null;
+      const me = entry || visit ? null : known ? await knownGuest() : found;
       // Una sola vez aunque la pantalla se monte dos: el código ya no serviría
       const entered = entry
         ? await (answered.current ??= withEntry(entry, institution.personal === true))
-        : google && !me
-          ? await (answered.current ??= withGoogle(google))
-          : null;
+        : visit
+          ? await (answered.current ??= withVisit(visit))
+          : google && !me
+            ? await (answered.current ??= withGoogle(google))
+            : null;
       const room =
         link === null && !me && !entered && !institution.personal ? await classroom() : null;
       if (controller.signal.aborted) return;
@@ -169,7 +182,7 @@ export function InstitutionPage() {
       setState(problems[asApiError(error).code ?? ''] ?? { kind: 'error' });
     });
     return () => controller.abort();
-  }, [attempt, google, entry]);
+  }, [attempt, google, entry, visit]);
 
   const look = state.kind === 'ready' ? state.institution : null;
   // La pantalla de los niños se ve así aunque la institución tenga también colegio
@@ -182,6 +195,7 @@ export function InstitutionPage() {
     state.kind === 'ready' &&
     view.kind === 'home' &&
     view.me.role === 'COORDINATOR' &&
+    !view.me.visit &&
     (state.institution.needs_setup === true || path === '/crear-sitio');
   useLayoutEffect(() => {
     if (look === null) return;

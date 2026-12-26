@@ -51,6 +51,7 @@ import {
 } from 'lucide-react';
 
 import { allows, type Permission } from '../permissions';
+import { VISIT_SCREENS } from '../support/visit';
 import { type Feature, PLAIN, say, type Template, uses } from '../template';
 import type { Level } from '../theme/level';
 import type { Me, Role } from './api';
@@ -751,13 +752,14 @@ export const menuOf = (who: Who, template: Template = PLAIN) =>
 
 /** Todas las pantallas de su tipo de cuenta, sin lo que su rol no permite ni lo que su institución apagó. */
 export function screensOf({ role, permissions }: Who, template: Template = PLAIN): MenuItem[] {
-  const { personal = false, guest = false } = template;
+  const { personal = false, guest = false, visiting = false } = template;
   return menuFor(role, template.level ?? 'SCHOOL', personal)
     .filter(
       ({ path, need, feature, only }) =>
         (only === undefined || (only === 'personal') === personal) &&
         // Con un apodo se entra a un curso, y nada más
         (!guest || path === '/cursos') &&
+        (!visiting || VISIT_SCREENS.includes(path)) &&
         (need === undefined || allows(permissions, need)) &&
         (feature === undefined || uses(template, feature)),
     )
@@ -776,7 +778,9 @@ export function itemFor(me: Who, path: string, template: Template = PLAIN): Menu
   const items = screensOf(me, { ...template, off: [] });
   const within = (item: MenuItem) =>
     item.path === path || (item.path !== '/' && path.startsWith(`${item.path}/`));
-  return items
-    .filter(within)
-    .reduce((a, b) => (b.path.length > a.path.length ? b : a), items[0] as MenuItem);
+  // La primera es el inicio; quien mira para ayudar empieza por los cursos
+  const first = items.find((item) => item.path === VISIT_SCREENS[0]);
+  return (items.filter(within).sort((a, b) => b.path.length - a.path.length)[0] ??
+    (template.visiting ? first : undefined) ??
+    items[0]) as MenuItem;
 }

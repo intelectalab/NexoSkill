@@ -41,7 +41,7 @@ export function CourseList({ admin }: { admin: boolean }) {
   const [attempt, setAttempt] = useState(0);
   const edits = useMay('courses.edit');
   const say = useSay();
-  const { personal = false } = useContext(TemplateContext);
+  const { personal = false, visiting = false } = useContext(TemplateContext);
   // Quien enseña aquí y tiene además su cuenta personal puede traer lo que armó en ella
   const [own] = useLoad(
     (signal) => (admin || personal ? Promise.resolve({ url: null }) : teacher.personal(signal)),
@@ -104,7 +104,9 @@ export function CourseList({ admin }: { admin: boolean }) {
               {teacherTexts.carry.bring}
             </a>
           )}
-          {edits && <Button onClick={() => navigate('/cursos/nuevo')}>{say(t.create)}</Button>}
+          {edits && !visiting && (
+            <Button onClick={() => navigate('/cursos/nuevo')}>{say(t.create)}</Button>
+          )}
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] lg:max-w-4xl">

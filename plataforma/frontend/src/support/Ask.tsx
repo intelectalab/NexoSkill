@@ -3,10 +3,12 @@ import { useState } from 'react';
 import type { Role } from '../institution/api';
 import { currentPath, navigate } from '../router';
 import { Button } from '../ui/Button';
+import { Check } from '../ui/Check';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
+import { readBlocks } from '../ui/text/read';
 import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
@@ -36,6 +38,14 @@ export function similar(role: Role, text: string): [string, string][] {
     .map(({ q }) => q);
 }
 
+/** Un mensaje sin sus imágenes ni archivos: esos no salen de la institución. */
+export const wordsOf = (body: string) =>
+  readBlocks(body)
+    .map((read) => read.source)
+    .filter((source) => !/\((?:imagen|dibujo):|\[\[/.test(source))
+    .join('\n\n')
+    .trim();
+
 /** Pedir ayuda. A su institución se le pregunta por tema; a NexoSkill, a un área. */
 export function Ask({
   title = t.ask,
@@ -43,6 +53,7 @@ export function Ask({
   role = 'COORDINATOR',
   administrator,
   raisedFrom,
+  said = [],
   from,
   onClose,
 }: {
@@ -51,6 +62,8 @@ export function Ask({
   role?: Role;
   administrator: boolean;
   raisedFrom?: Brief;
+  /** Lo que se dijo en el ticket que se eleva, para elegir qué se comparte. */
+  said?: string[];
   /** La pantalla en la que estaba antes de venir a pedir ayuda. */
   from?: string;
   onClose: () => void;
@@ -62,12 +75,17 @@ export function Ask({
   const [impact, setImpact] = useState<Impact>('PARTIAL');
   const [course, setCourse] = useState('');
   const [body, setBody] = useState('');
+  // Un mensaje que era solo una imagen no deja nada que compartir
+  const told = said.filter((text) => text !== '');
+  const [shared, setShared] = useState<number[]>([]);
   const areas = choices?.areas ?? [];
   const form = useSubmit(async () => {
     const chosen = area || areas[0]?.id;
     const made = await support.ask({
       subject,
-      body,
+      body: [body, ...told.filter((_, i) => shared.includes(i)).map((x) => `«${x}»`)]
+        .filter((x) => x.trim() !== '')
+        .join('\n\n'),
       impact,
       page: from ?? currentPath(),
       ...(administrator && chosen ? { area_id: chosen } : { topic }),
@@ -148,6 +166,23 @@ export function Ask({
           onChange={setBody}
           error={form.fields.body}
         />
+        {told.length > 0 && (
+          <fieldset className="grid gap-1">
+            <legend className="font-semibold">{texts.desk.raiseShare}</legend>
+            <p className="text-muted text-[15px]">{texts.desk.raiseShareAbout}</p>
+            {told.map((text, i) => (
+              <Check
+                key={i}
+                checked={shared.includes(i)}
+                onChange={(e) =>
+                  setShared(e.target.checked ? [...shared, i] : shared.filter((x) => x !== i))
+                }
+              >
+                <span className="line-clamp-3 break-words">{text}</span>
+              </Check>
+            ))}
+          </fieldset>
+        )}
         <p className="text-muted text-[15px]">{t.sees}</p>
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={form.busy || choices === null}>

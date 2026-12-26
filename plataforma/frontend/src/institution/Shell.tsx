@@ -236,8 +236,9 @@ export function Shell({
   const drawer = useRef<HTMLDialogElement>(null);
   const items = menuOf(me, institution.template);
   const path = usePath();
-  const guest = me.guest === true;
-  const staff = me.role === 'TEACHER' || me.role === 'COORDINATOR';
+  // Quien entró con un apodo o mira para ayudar no busca, no crea ni recibe avisos
+  const guest = me.guest === true || Boolean(me.visit);
+  const staff = !me.visit && (me.role === 'TEACHER' || me.role === 'COORDINATOR');
   const waiting = useWaiting(me, items);
 
   useEffect(() => {

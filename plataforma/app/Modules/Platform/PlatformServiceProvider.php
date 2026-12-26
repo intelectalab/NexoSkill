@@ -190,6 +190,10 @@ final class PlatformServiceProvider extends ServiceProvider
                         Route::post('{ticket}', [SupportController::class, 'say'])->whereUuid('ticket');
                         Route::put('{ticket}', [SupportController::class, 'change'])->whereUuid('ticket');
                         Route::post('{ticket}/merge', [SupportController::class, 'merge'])->whereUuid('ticket');
+                        Route::get('{ticket}/visit', [SupportController::class, 'visit'])->whereUuid('ticket');
+                        Route::post('{ticket}/visit', [SupportController::class, 'askVisit'])->whereUuid('ticket');
+                        Route::post('{ticket}/visit/open', [SupportController::class, 'openVisit'])->whereUuid('ticket');
+                        Route::delete('{ticket}/visit', [SupportController::class, 'closeVisit'])->whereUuid('ticket');
                     });
 
                     Route::prefix('leads')->middleware(EnsureTeamMay::class.':leads')->group(function (): void {

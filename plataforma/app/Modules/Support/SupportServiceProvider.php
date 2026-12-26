@@ -45,6 +45,8 @@ final class SupportServiceProvider extends ServiceProvider
                 Route::get('{ticket}', [TicketController::class, 'show'])->whereUuid('ticket');
                 Route::post('{ticket}', [TicketController::class, 'add'])->whereUuid('ticket')->middleware('throttle:support');
                 Route::post('{ticket}/solved', [TicketController::class, 'solved'])->whereUuid('ticket');
+                Route::post('{ticket}/visit', [TicketController::class, 'decideVisit'])->whereUuid('ticket');
+                Route::delete('{ticket}/visit', [TicketController::class, 'closeVisit'])->whereUuid('ticket');
                 Route::post('{ticket}/rating', [TicketController::class, 'rate'])->whereUuid('ticket');
             });
 

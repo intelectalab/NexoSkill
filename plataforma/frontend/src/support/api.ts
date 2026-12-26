@@ -31,6 +31,18 @@ export interface Message {
   body: string;
   at: string;
 }
+/** NexoSkill mira el aula 60 minutos, si la institución acepta. */
+export interface Visit {
+  who: string;
+  reason: string;
+  state: 'WAITING' | 'OPEN' | 'REFUSED' | 'CLOSED' | 'ENDED';
+  until: string | null;
+}
+export type TeamVisit = Visit & {
+  /** Lo pidió quien mira: solo esa persona puede entrar. */
+  mine: boolean;
+  asked_at: string;
+};
 /** Como lo ve quien preguntó. */
 export type OpenTicket = Ticket & {
   area: string | null;
@@ -38,6 +50,8 @@ export type OpenTicket = Ticket & {
   browser: string | null;
   rating: number | null;
   can_write: boolean;
+  /** NexoSkill pidió ver el aula. */
+  visit?: Visit | null;
   /** En cuántas horas de atención llega la primera respuesta. Null: ya llegó. */
   answer_hours: number | null;
   messages: Message[];
@@ -224,6 +238,22 @@ export const support = {
   add: (id: string, body: string) =>
     request<Data<OpenTicket>>('POST', `/support/${id}`, { body: { body } }).then(data),
   solved: (id: string) => request<Data<OpenTicket>>('POST', `/support/${id}/solved`).then(data),
+  decideVisit: (id: string, accept: boolean) =>
+    request<Data<OpenTicket>>('POST', `/support/${id}/visit`, { body: { accept } }).then(data),
+  closeVisit: (id: string) =>
+    request<Data<OpenTicket>>('DELETE', `/support/${id}/visit`).then(data),
+};
+
+const visitAt = (id: string) => `/platform/support/${id}/visit`;
+/** El lado de NexoSkill de la misma visita. */
+export const teamVisit = {
+  show: (id: string, signal?: AbortSignal) =>
+    request<Data<TeamVisit | null>>('GET', visitAt(id), signal ? { signal } : {}).then(data),
+  ask: (id: string, reason: string) =>
+    request<Data<TeamVisit>>('POST', visitAt(id), { body: { reason } }).then(data),
+  open: (id: string) =>
+    request<Data<{ url: string }>>('POST', `${visitAt(id)}/open`).then((r) => r.data.url),
+  close: (id: string) => request<Data<TeamVisit>>('DELETE', visitAt(id)).then(data),
 };
 
 /** Las que se atienden: las de la institución, o las que las instituciones le hacen a NexoSkill. */

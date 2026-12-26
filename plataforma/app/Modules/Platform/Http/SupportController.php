@@ -8,6 +8,7 @@ use App\Modules\Files\Application\Contracts\TextFiles;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
 use App\Modules\Platform\Infrastructure\TeamSide;
+use App\Modules\Platform\Infrastructure\TeamVisits;
 use App\Shared\Desk\DeskHttp;
 use App\Shared\Tenancy\TenantContext;
 use App\Shared\Text\Marks;
@@ -49,6 +50,32 @@ final readonly class SupportController
     public function merge(Request $request, string $ticket): JsonResponse
     {
         return $this->http($request)->merge($request, $ticket);
+    }
+
+    /** Ver el aula del cliente para ayudarlo, si su administración acepta. */
+    public function visit(Request $request, TeamVisits $visits, string $ticket): JsonResponse
+    {
+        return new JsonResponse(['data' => $visits->of($this->http($request)->desk, self::admin($request), $ticket)]);
+    }
+
+    public function askVisit(Request $request, TeamVisits $visits, string $ticket): JsonResponse
+    {
+        $request->validate(['reason' => ['required', 'string', 'max:300']], ['reason.*' => 'Escribe para qué necesitas verla, en hasta 300 letras.']);
+        $visits->ask($this->http($request)->desk, self::admin($request), $ticket, $request->string('reason')->squish()->value());
+
+        return $this->visit($request, $visits, $ticket);
+    }
+
+    public function openVisit(Request $request, TeamVisits $visits, string $ticket): JsonResponse
+    {
+        return new JsonResponse(['data' => ['url' => $visits->open($this->http($request)->desk, self::admin($request), $ticket)]]);
+    }
+
+    public function closeVisit(Request $request, TeamVisits $visits, string $ticket): JsonResponse
+    {
+        $visits->close($this->http($request)->desk, $ticket);
+
+        return $this->visit($request, $visits, $ticket);
     }
 
     /** A nombre de alguien de la administración de una institución. */
@@ -127,9 +154,13 @@ final readonly class SupportController
 
     private function http(Request $request): DeskHttp
     {
-        $admin = $request->user('platform');
-        abort_unless($admin instanceof PlatformAdmin, 401);
+        return new DeskHttp($this->side->as(self::admin($request)));
+    }
 
-        return new DeskHttp($this->side->as($admin));
+    private static function admin(Request $request): PlatformAdmin
+    {
+        $admin = $request->user('platform');
+
+        return $admin instanceof PlatformAdmin ? $admin : abort(401);
     }
 }
