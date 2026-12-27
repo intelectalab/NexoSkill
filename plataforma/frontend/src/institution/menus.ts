@@ -42,6 +42,7 @@ import {
   Settings2,
   Shapes,
   ShoppingCart,
+  Sparkles,
   SwatchBook,
   Tag,
   TicketPercent,
@@ -72,6 +73,8 @@ interface Screen {
   feature?: Feature;
   /** Solo en la cuenta personal de un docente, o solo fuera de ella. */
   only?: 'personal' | 'institution';
+  /** Solo donde se puede crear con IA. */
+  ai?: true;
 }
 
 export interface MenuItem extends Screen {
@@ -96,6 +99,13 @@ const timetable: Screen = {
   label: 'Horario',
   about: 'Las clases de la semana.',
   feature: 'timetable',
+};
+
+const credits: Screen = {
+  icon: Sparkles,
+  label: 'Créditos de IA',
+  about: 'Cuántos quedan para crear preguntas con IA, y en qué se usaron.',
+  ai: true,
 };
 
 /** Todas las pantallas de cada tipo de cuenta. Una nueva primero busca dentro de cuál de estas va. */
@@ -200,6 +210,7 @@ const screens: Record<Role, Record<string, Screen>> = {
       about: 'Copiarlos a la institución donde enseñas.',
       only: 'personal',
     },
+    '/creditos-ia': credits,
     '/plan-y-consumo': {
       icon: Gauge,
       label: 'Mi plan',
@@ -465,6 +476,7 @@ const screens: Record<Role, Record<string, Screen>> = {
       about: 'El alumno entra desde su curso de siempre y la nota vuelve sola.',
       need: 'institution.manage',
     },
+    '/creditos-ia': credits,
     '/plan-y-consumo': {
       icon: Gauge,
       label: 'Plan y consumo',
@@ -513,7 +525,14 @@ const student: Record<Level, Entry[]> = {
   COMPANY: [['/', 'Mi capacitación'], '/cursos', '/calendario', '/certificados', COMMUNIQUES],
 };
 
-const teaches = (list: Entry[]): Entry[] => ['/', '/cursos', '/por-calificar', '/banco', ...list];
+const teaches = (list: Entry[]): Entry[] => [
+  '/',
+  '/cursos',
+  '/por-calificar',
+  '/banco',
+  ...list,
+  '/creditos-ia',
+];
 const instructor = teaches([
   '/alumnos',
   '/calendario',
@@ -532,6 +551,7 @@ const teacher: Record<Level, Entry[]> = {
     '/calendario',
     COMMUNIQUES,
     ['/mensajes', 'Mensajes'],
+    '/creditos-ia',
   ],
   PRIMARY: schoolTeacher,
   SCHOOL: schoolTeacher,
@@ -551,6 +571,7 @@ const onTheirOwn: Entry[] = [
   '/calendario',
   '/presentar',
   '/llevar-cursos',
+  '/creditos-ia',
   '/plan-y-consumo',
 ];
 
@@ -613,6 +634,7 @@ const settings: Entry[] = [
   '/correos',
   '/moodle',
   '/herramientas',
+  '/creditos-ia',
   '/plan-y-consumo',
 ];
 const everyone: Entry[] = ['/alumnos', '/docentes', '/familias', '/mensajes', ...accounts];
@@ -771,11 +793,12 @@ export function screensOf({ role, permissions }: Who, template: Template = PLAIN
   const { personal = false, guest = false, visiting = false } = template;
   return menuFor(role, template.level ?? 'SCHOOL', personal)
     .filter(
-      ({ path, need, feature, only }) =>
+      ({ path, need, feature, only, ai }) =>
         (only === undefined || (only === 'personal') === personal) &&
         // Con un apodo se entra a un curso, y nada más
         (!guest || path === '/cursos') &&
         (!visiting || VISIT_SCREENS.includes(path)) &&
+        (!ai || template.ai === true) &&
         (need === undefined || allows(permissions, need)) &&
         (feature === undefined || uses(template, feature)),
     )

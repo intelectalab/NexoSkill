@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Questions\Application\Contracts;
+
+/**
+ * Preguntas que escribió la IA. Pasan por las mismas comprobaciones que una importada, y entran al banco
+ * publicadas y firmadas por quien las leyó.
+ *
+ * @phpstan-type Written array{kind: string, stem: string, hint: string, explanation: string, content: array<string, mixed>}
+ */
+interface WrittenQuestions
+{
+    /**
+     * Se detiene si el banco no existe o no puede entrar.
+     *
+     * @return array{course_id: string|null, topic: string} el título del tema elegido, o vacío
+     */
+    public function place(string $bankId, ?string $topicId): array;
+
+    /**
+     * Cómo quedaría cada una, sin guardar nada.
+     *
+     * @param  list<Written>  $list
+     * @return array{ready: list<array<string, mixed>>, discarded: list<array{number: int, name: string, message: string}>}
+     */
+    public function look(string $bankId, array $list): array;
+
+    /**
+     * Un problema de números, con unos valores ya puestos y su resultado aparte.
+     *
+     * @param  Written  $question
+     * @return array{asked: string, value: float, unit: string}
+     */
+    public function worked(array $question): array;
+
+    /**
+     * @param  list<Written>  $list
+     * @param  string  $topic  si no hay tema elegido, con este título se crea
+     * @return list<array{id: string, kind: string, stem: string}> las que entraron
+     */
+    public function keep(string $bankId, array $list, ?string $topicId, string $topic, int $level): array;
+}

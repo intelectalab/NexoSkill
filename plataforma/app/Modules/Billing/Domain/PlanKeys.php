@@ -33,8 +33,18 @@ final class PlanKeys
         'EXPORT' => 'Exportar el banco',
     ];
 
-    /** Todavía no funcionan: la página de precios no las ofrece. */
-    public const array NOT_YET = ['AI_CREDITS', 'EXAM_AT_ONCE', 'OWN_DOMAIN'];
+    /** Todavía no funcionan. */
+    private const array NOT_YET = ['EXAM_AT_ONCE', 'OWN_DOMAIN'];
+
+    /**
+     * Lo que no se le ofrece ni se le cuenta a nadie. La IA, mientras el servidor no tenga su llave.
+     *
+     * @return list<string>
+     */
+    public static function notYet(): array
+    {
+        return [...self::NOT_YET, ...(config()->string('services.ai.key') === '' ? ['AI_CREDITS'] : [])];
+    }
 
     /** @return list<string> */
     public static function all(): array

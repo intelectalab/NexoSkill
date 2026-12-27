@@ -1,6 +1,8 @@
-import { Pencil, Plus, Trash2, Upload } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { useContext, useEffect, useState } from 'react';
 
+import { texts as aiTexts } from '../ai/texts';
+import { WriteQuestions } from '../ai/WriteQuestions';
 import { asApiError } from '../http';
 import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
@@ -12,6 +14,7 @@ import { Notice } from '../ui/Notice';
 import { plain } from '../ui/plain';
 import { WithFormulas } from '../ui/RichText';
 import { useOpening } from '../router';
+import { TemplateContext } from '../template';
 import { Select } from '../ui/Select';
 import { tabLook, tabRow } from '../ui/tab';
 import { useLoad } from '../ui/useLoad';
@@ -146,6 +149,8 @@ export function BankView({
             setTaking(true);
             window.scrollTo(0, 0);
           }}
+          // Puede traer un tema nuevo
+          onWritten={() => void questions.bank(courseId).then(setBank, () => undefined)}
         />
       ) : (
         <Topics bank={bank} onBank={setBank} />
@@ -156,7 +161,7 @@ export function BankView({
 
 type Asking =
   | { kind: 'remove' | 'take-out' | 'general'; question: QuestionRow }
-  | { kind: 'gallery' | 'bring' };
+  | { kind: 'gallery' | 'bring' | 'write' };
 
 function Questions({
   bank,
@@ -166,6 +171,7 @@ function Questions({
   choosing,
   onOpen,
   onTake,
+  onWritten,
 }: {
   bank: Bank;
   courseId: string | null;
@@ -175,7 +181,10 @@ function Questions({
   choosing: boolean;
   onOpen: (editing: Editing) => void;
   onTake: () => void;
+  onWritten: () => void;
 }) {
+  const { ai = false } = useContext(TemplateContext);
+  const [written, setWritten] = useState(0);
   const [page, setPage] = useState<QuestionPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<Asking | null>(choosing ? { kind: 'gallery' } : null);
@@ -238,7 +247,17 @@ function Questions({
           <Button look="plain" onClick={onTake}>
             <Upload aria-hidden="true" className="-ml-1 inline size-5" /> {texts.import.open}
           </Button>
+          {ai && (
+            <Button look="plain" onClick={() => setAsking({ kind: 'write' })}>
+              <Sparkles aria-hidden="true" className="-ml-1 inline size-5" /> {aiTexts.write.open}
+            </Button>
+          )}
         </div>
+      )}
+      {written > 0 && (
+        <p role="status" className="bg-ok-soft rounded-xl p-4">
+          {aiTexts.write.done(written)}
+        </p>
       )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Field
@@ -346,6 +365,20 @@ function Questions({
         </nav>
       )}
 
+      {asking?.kind === 'write' && (
+        <WriteQuestions
+          bank={bank}
+          topicId={filter.topic ?? null}
+          onClose={() => setAsking(null)}
+          onSaved={(saved) => {
+            setAsking(null);
+            setWritten(saved.length);
+            onWritten();
+            change({});
+            reload();
+          }}
+        />
+      )}
       {asking?.kind === 'gallery' && (
         <Dialog title={texts.gallery.title} onClose={() => setAsking(null)} wide>
           <KindCards heading="h3" onCreate={(kind) => onOpen({ id: null, kind })} />
@@ -564,7 +597,13 @@ function Bring({
     <Dialog title={t.bringTitle} onClose={onClose} wide>
       <div className="grid gap-5">
         <p className="text-muted">{t.bringDetail}</p>
-        <QuestionPicker courseId={null} picked={picked} onChange={setPicked} max={50} />
+        <QuestionPicker
+          courseId={null}
+          picked={picked}
+          onChange={setPicked}
+          max={50}
+          writes={false}
+        />
         {form.message && <Notice>{form.message}</Notice>}
         <div className="flex flex-wrap gap-3">
           <Button onClick={form.run} disabled={form.busy || picked.length === 0}>

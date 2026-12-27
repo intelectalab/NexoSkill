@@ -57,6 +57,10 @@ x-app: &app
     MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?}
     # true: la administración puede descargar el plugin de Moodle
     MOODLE_PLUGIN: ${MOODLE_PLUGIN:-false}
+    # Vacía, no se ofrece crear con IA
+    AI_API_KEY: ${AI_API_KEY-}
+    AI_MODEL: ${AI_MODEL:-claude-sonnet-5-6}
+    AI_CHECK_MODEL: ${AI_CHECK_MODEL:-claude-opus-5-6}
     # Vacías, nadie ve «Entrar con Google»
     FREE_IMAGES_AGENT: ${FREE_IMAGES_AGENT-}
     OPENVERSE_CLIENT_ID: ${OPENVERSE_CLIENT_ID-}

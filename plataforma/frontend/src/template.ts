@@ -42,6 +42,8 @@ export interface Template {
   guest?: boolean;
   /** Quien mira es de NexoSkill: ayuda a distancia y no cambia nada. */
   visiting?: boolean;
+  /** Se puede crear con IA. */
+  ai?: boolean;
 }
 
 export const PLAIN: Template = {

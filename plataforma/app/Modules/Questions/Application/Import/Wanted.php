@@ -16,6 +16,7 @@ final readonly class Wanted
      * @param  string  $source  el nombre del archivo: es la fuente de sus imágenes
      * @param  list<int>  $caseFor  a cuáles pertenece el caso que faltaba
      * @param  list<int>  $openings  a cuáles se les agrega el «¿» que faltaba
+     * @param  bool  $byAi  las escribió la IA, y quien las guarda las leyó
      */
     public function __construct(
         public bool $save = false,
@@ -30,5 +31,6 @@ final readonly class Wanted
         public string $case = '',
         public array $caseFor = [],
         public array $openings = [],
+        public bool $byAi = false,
     ) {}
 }

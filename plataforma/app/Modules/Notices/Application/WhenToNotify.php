@@ -7,6 +7,7 @@ namespace App\Modules\Notices\Application;
 use App\Modules\Agenda\Domain\Events\ExcuseDecided;
 use App\Modules\Agenda\Domain\Events\ExcuseSent;
 use App\Modules\Agenda\Domain\Events\ReminderCame;
+use App\Modules\Ai\Domain\Events\CreditNews;
 use App\Modules\Assessment\Domain\Events\DeadlineExtended;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Billing\Domain\Events\PlanNews;
@@ -156,6 +157,12 @@ final readonly class WhenToNotify
     {
         // En la cuenta personal de un docente no hay administración: es su dueño
         $this->notifier->send($this->people->administratorsWho('institution.manage') ?: $this->people->withRole('TEACHER'), 'PLAN', $event->title, $event->body, '/plan-y-consumo', $event->key, severity: $event->severity, action: 'Ver mi plan');
+    }
+
+    public function credits(CreditNews $event): void
+    {
+        $to = $this->context->elevate(fn (): array => $this->people->administratorsWho('institution.manage') ?: $this->people->withRole('TEACHER'));
+        $this->notifier->send($to, 'CREDITS', $event->title, $event->body, '/creditos-ia', $event->key, severity: $event->severity, action: 'Ver los créditos');
     }
 
     /** A la administración, que un docente quiere traer sus cursos; al docente, en qué quedó. */

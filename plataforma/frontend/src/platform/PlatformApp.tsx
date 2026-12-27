@@ -17,6 +17,7 @@ import { type Admin, api } from './api';
 import { Activate } from './Activate';
 import { ClientForm } from './ClientForm';
 import { Clients } from './Clients';
+import { Credits } from './Credits';
 import { Header, pageAt, pagesOf } from './Header';
 import { Institutions } from './Institutions';
 import { LandingEditor } from './LandingEditor';
@@ -75,6 +76,15 @@ export function PlatformApp() {
       return (
         <main className={wide}>
           <Plans edits={me.permissions.includes('plans')} />
+        </main>
+      );
+    if (path === '/creditos-ia')
+      return (
+        <main className={wide}>
+          <Credits
+            sets={me.permissions.includes('plans')}
+            charges={me.permissions.includes('billing')}
+          />
         </main>
       );
     if (path === '/docentes')

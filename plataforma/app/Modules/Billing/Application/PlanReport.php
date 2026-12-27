@@ -46,7 +46,7 @@ final class PlanReport
      */
     private static function ready(array $keys): array
     {
-        return array_values(array_diff(array_keys($keys), PlanKeys::NOT_YET));
+        return array_values(array_diff(array_keys($keys), PlanKeys::notYet()));
     }
 
     /** @return stdClass|null con su estado de hoy */

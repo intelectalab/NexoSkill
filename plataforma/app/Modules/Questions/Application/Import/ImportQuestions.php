@@ -156,15 +156,21 @@ final readonly class ImportQuestions
                 $topics[$key] = $wanted->save ? $this->banks->saveTopic($bankId, null, ['unit' => $in, 'title' => $title]) : '';
             }
             $topicId ??= $topics[$key];
+            $saved = null;
             if ($wanted->save) {
                 $figures = [];
                 foreach ($one->pictures as $i => $picture) {
                     $figures[] = ['image' => $stored[$pictures[$i]] ??= $this->store($picture, $one, $wanted), 'print' => $pictures[$i]];
                 }
-                $this->questions->save($bankId, $replaces ? $before['id'] : null, [...$data, 'figures' => $figures, 'topic_id' => $topicId, 'level' => $one->level ?? $wanted->level], explained: false);
+                $saved = $this->questions->save($bankId, $replaces ? $before['id'] : null, [...$data, 'figures' => $figures, 'topic_id' => $topicId, 'level' => $one->level ?? $wanted->level], explained: false);
+                if ($wanted->byAi) {
+                    DB::table('questions')->where('id', $saved)->update(['origin' => 'AI', 'reviewed_by' => $this->person->id(), 'reviewed_at' => now()]);
+                    // Quien la marcó acaba de leerla con su respuesta: queda lista para usarse
+                    $this->questions->publishMany([$saved]);
+                }
             }
             $ready[] = [
-                'number' => $one->number, 'line' => $one->line, 'name' => $one->name, 'kind' => $data['kind'],
+                'number' => $one->number, 'line' => $one->line, 'name' => $one->name, 'kind' => $data['kind'], 'id' => $saved, 'stem' => $data['stem'],
                 'topic' => $wanted->topicId === null ? $title : (string) DB::table('skills')->where('id', $wanted->topicId)->value('title'),
                 'notes' => array_values(array_unique($notes)), 'before' => $one->before, 'kept' => $one->kept, 'images' => count($one->pictures),
                 'traits' => Traits::of($data), 'print' => $print, 'shown' => self::shown($data),
@@ -174,7 +180,7 @@ final readonly class ImportQuestions
 
         if ($wanted->save && $ready !== []) {
             DB::table('audit_events')->insert([
-                'tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->person->id(), 'action' => 'question.imported',
+                'tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->person->id(), 'action' => $wanted->byAi ? 'question.written_ai' : 'question.imported',
                 'subject_type' => 'question_bank', 'subject_id' => $bankId, 'changes_json' => json_encode(['count' => count($ready)], JSON_THROW_ON_ERROR),
             ]);
         }

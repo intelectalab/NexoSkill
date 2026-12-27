@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform;
 
+use App\Modules\Ai\Domain\Events\CreditsOrdered;
 use App\Modules\Billing\Domain\Events\PlanWanted;
 use App\Modules\Platform\Application\CheckServices;
 use App\Modules\Platform\Application\Contracts\TransferBook;
 use App\Modules\Platform\Application\MorningReport;
+use App\Modules\Platform\Application\ReceiveCreditOrder;
 use App\Modules\Platform\Application\ReceivePlanRequest;
 use App\Modules\Platform\Application\ReceivePresentation;
 use App\Modules\Platform\Application\ReceiveTicket;
@@ -18,6 +20,7 @@ use App\Modules\Platform\Domain\SiteImage;
 use App\Modules\Platform\Http\AddressController;
 use App\Modules\Platform\Http\CertificateAddressController;
 use App\Modules\Platform\Http\ComplaintController;
+use App\Modules\Platform\Http\CreditController;
 use App\Modules\Platform\Http\EnsurePlatformAdmin;
 use App\Modules\Platform\Http\EnsureTeamMay;
 use App\Modules\Platform\Http\InstitutionController;
@@ -81,6 +84,7 @@ final class PlatformServiceProvider extends ServiceProvider
         Event::listen(TeamNeeded::class, [ReceiveTicket::class, 'handle']);
         Event::listen(PresentationAnswered::class, [ReceivePresentation::class, 'handle']);
         Event::listen(PlanWanted::class, [ReceivePlanRequest::class, 'handle']);
+        Event::listen(CreditsOrdered::class, [ReceiveCreditOrder::class, 'handle']);
         Event::listen(JobFailed::class, fn () => Incidents::add(Incidents::JOBS));
 
         // Tiene que correr antes que la sesión de Laravel, que se crea con la configuración que encuentre.
@@ -149,6 +153,8 @@ final class PlatformServiceProvider extends ServiceProvider
                         Route::post('institutions/{institution}/administrators/phone', [InstitutionController::class, 'forgetAdministratorPhone'])->whereUuid('institution');
                     });
 
+                    Route::get('credits', [CreditController::class, 'index'])->middleware(EnsureTeamMay::class.':plans,billing');
+                    Route::put('credits', [CreditController::class, 'save'])->middleware(EnsureTeamMay::class.':plans');
                     Route::get('plans', [PlanController::class, 'index'])->middleware(EnsureTeamMay::class.':plans,billing');
                     Route::middleware(EnsureTeamMay::class.':plans')->group(function (): void {
                         Route::post('plans', [PlanController::class, 'save']);
@@ -165,6 +171,12 @@ final class PlatformServiceProvider extends ServiceProvider
                     });
                     Route::middleware(EnsureTeamMay::class.':billing')->group(function (): void {
                         Route::get('money', [PlanController::class, 'money']);
+                        Route::post('credits/gifts', [CreditController::class, 'gift']);
+                        Route::prefix('credits/purchases/{purchase}')->whereUuid('purchase')->group(function (): void {
+                            Route::post('confirm', [CreditController::class, 'confirm']);
+                            Route::post('reject', [CreditController::class, 'reject']);
+                            Route::post('refund', [CreditController::class, 'refund']);
+                        });
                         Route::post('clients/{client}/payments', [PlanController::class, 'pay'])->whereUuid('client');
                         Route::post('clients/{client}/payments/{payment}/void', [PlanController::class, 'void'])->whereUuid(['client', 'payment']);
                     });

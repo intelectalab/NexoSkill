@@ -121,6 +121,13 @@ final class World
         $this->add('tenant_subscriptions', null, ['plan_id' => $plan->id, 'plan_name' => $plan->name, 'is_trial' => false, 'started_on' => '2026-01-01', 'limits_json' => json_encode($this->platform()->table('plan_limits')->where('plan_id', $plan->id)->pluck('value', 'key'))]);
         $this->add('tenant_limit_overrides', null, ['key' => 'STUDENTS', 'value' => 900, 'reason' => 'x', 'created_by' => $team]);
         $this->add('tenant_payments', null, ['plan_name' => $plan->name, 'kind' => 'RENEW', 'amount' => 1, 'method' => 'YAPE', 'reference' => (string) Str::uuid(), 'paid_on' => '2026-01-01', 'covers_from' => '2026-01-01', 'covers_to' => '2026-01-31', 'before_json' => '{}', 'created_by' => $team]);
+        $this->add('ai_credit_purchases', null, ['credits' => 100, 'amount' => 29, 'valid_months' => 12]);
+        $this->add('ai_credit_lots', 'lote', ['source' => 'GIFT', 'credits' => 100, 'remaining' => 95, 'reason' => 'x', 'expires_at' => now()->addYear()]);
+        $this->add('ai_jobs', 'pedido_ia', ['user_id' => $this->id['docente'], 'request_key' => (string) Str::uuid(), 'purpose' => 'QUESTIONS', 'description' => 'x', 'items_json' => '{"QUESTION":5}', 'tariff_json' => '{"QUESTION":1}', 'is_free' => true, 'reserved' => 5]);
+        $this->add('ai_credit_entries', null, ['lot_id' => $this->id['lote'], 'job_id' => $this->id['pedido_ia'], 'delta' => -5]);
+        $this->add('ai_usage', null, ['job_id' => $this->id['pedido_ia'], 'task' => 'WRITE', 'model' => 'x', 'prompt_version' => 1, 'input_tokens' => 1, 'output_tokens' => 1, 'cost_usd' => 0.01]);
+        $this->add('ai_credit_settings', null, ['low_balance' => 20]);
+        $this->add('ai_credit_requests', null, ['user_id' => $this->id['docente'], 'needed' => 5]);
         $this->add('automatic_mails', null, ['kind' => 'GRADE', 'is_on' => false]);
         $this->add('certificates', 'certificado', [...$inCourse, 'student_id' => $this->id['ana'], 'code' => 'AAAA-BBBB-CCCC', 'student_name' => 'Ana Prueba', 'course_title' => 'Matemática', 'institution_name' => 'x']);
         $this->add('announcements', null, [...$inCourse, 'title' => 'Del curso', 'body' => 'x', 'author_id' => $this->id['docente']]);

@@ -19,11 +19,13 @@ use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use App\Modules\Questions\Application\Contracts\QuizResults;
 use App\Modules\Questions\Application\Contracts\RemoteQuestions;
 use App\Modules\Questions\Application\Contracts\Scenes;
+use App\Modules\Questions\Application\Contracts\WrittenQuestions;
 use App\Modules\Questions\Application\CopyBank;
 use App\Modules\Questions\Application\LookOnlyScenes;
 use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\ReadGroupFigures;
 use App\Modules\Questions\Application\ReadQuizResults;
+use App\Modules\Questions\Application\ReceiveWritten;
 use App\Modules\Questions\Application\RunActivity;
 use App\Modules\Questions\Application\RunChallenge;
 use App\Modules\Questions\Application\RunLevelTest;
@@ -65,6 +67,7 @@ final class QuestionsServiceProvider extends ServiceProvider
         $this->app->bind(QuizResults::class, ReadQuizResults::class);
         $this->app->bind(Scenes::class, LookOnlyScenes::class);
         $this->app->bind(RemoteQuestions::class, AnsweredElsewhere::class);
+        $this->app->bind(WrittenQuestions::class, ReceiveWritten::class);
     }
 
     public function boot(): void

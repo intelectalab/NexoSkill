@@ -40,6 +40,8 @@ final class InstitutionController
             'web' => $features->showsWeb(),
             'signup' => $features->opensSignup(),
             'google' => $features->entersWithGoogle(),
+            // Sin la llave del proveedor, nada de la IA aparece
+            'ai' => config()->string('services.ai.key') !== '',
             'idle_minutes' => $institution->idle_minutes,
             // Los que la ley pide en el libro de reclamaciones
             'legal' => ['name' => $institution->legal_name, 'tax_id' => $institution->tax_id, 'address' => $institution->address],

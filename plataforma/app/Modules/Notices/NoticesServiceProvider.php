@@ -7,6 +7,7 @@ namespace App\Modules\Notices;
 use App\Modules\Agenda\Domain\Events\ExcuseDecided;
 use App\Modules\Agenda\Domain\Events\ExcuseSent;
 use App\Modules\Agenda\Domain\Events\ReminderCame;
+use App\Modules\Ai\Domain\Events\CreditNews;
 use App\Modules\Assessment\Domain\Events\DeadlineExtended;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Billing\Domain\Events\PlanNews;
@@ -83,6 +84,7 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(TransferMoved::class, [WhenToNotify::class, 'transfer']);
         Event::listen(PresentationAnswered::class, [WhenToNotify::class, 'presented']);
         Event::listen(PlanNews::class, [WhenToNotify::class, 'plan']);
+        Event::listen(CreditNews::class, [WhenToNotify::class, 'credits']);
         Event::listen(ExcuseSent::class, [WhenToNotify::class, 'excuse']);
         Event::listen(ExcuseDecided::class, [WhenToNotify::class, 'excuseDecided']);
         Event::listen(DaySent::class, [WhenToNotify::class, 'day']);

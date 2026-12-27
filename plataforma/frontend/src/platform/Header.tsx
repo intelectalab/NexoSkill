@@ -2,6 +2,7 @@ import { texts as leads } from '../leads/texts';
 import { hrefOf, navigate, usePath } from '../router';
 import { texts as support } from '../support/texts';
 import { type Admin, api, type Permission } from './api';
+import { creditTexts } from './creditTexts';
 import { plansTexts } from './plansTexts';
 import { texts } from './texts';
 
@@ -14,6 +15,7 @@ const pages: [path: string, name: string, ...needs: Permission[]][] = [
   ['/docentes', plansTexts.teachers.title, 'institutions.view', 'billing', 'plans'],
   ['/cobros', plansTexts.money.title, 'billing'],
   ['/planes', plansTexts.plans.title, 'plans', 'billing'],
+  ['/creditos-ia', creditTexts.title, 'plans', 'billing'],
   ['/soporte', support.desk.title, 'support'],
   ['/reclamaciones', support.complaints.title, 'complaints'],
   ['/equipo', texts.team.title, 'team'],

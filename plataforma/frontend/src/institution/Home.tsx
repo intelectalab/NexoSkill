@@ -62,6 +62,7 @@ import { itemFor } from './menus';
 import { movedTo, OldMocks } from './Moved';
 import { Audit } from './people/Audit';
 import { People } from './people/People';
+import { CreditsPage } from '../ai/CreditsPage';
 import { PlanPage } from '../billing/PlanPage';
 import { MoodlePage } from '../moodle/MoodlePage';
 import { PickForMoodle } from '../moodle/PickForMoodle';
@@ -108,6 +109,7 @@ export function Home({
     personal,
     guest,
     visiting,
+    ai: institution.ai === true,
     level: institution.level,
     place: { name: institution.name, logo: institution.logo ?? null },
   };
@@ -202,6 +204,7 @@ export function Home({
       return me.role === 'COORDINATOR' ? <CertificatesAdmin /> : <MyCertificates />;
     if (at === '/correos') return <Mails />;
     if (at === '/plan-y-consumo') return <PlanPage personal={personal} />;
+    if (at === '/creditos-ia') return <CreditsPage />;
     if (at === '/moodle') return <MoodlePage />;
     if (at === '/herramientas') return <ToolsPage />;
     if (at === '/presentar') return <Present />;

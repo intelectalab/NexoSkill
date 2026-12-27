@@ -6,6 +6,7 @@
     "license": "proprietary",
     "require": {
         "php": "^8.4",
+        "anthropic-ai/sdk": "^1.25",
         "bacon/bacon-qr-code": "^3.1",
         "firebase/php-jwt": "^7.0",
         "laravel/framework": "^12.0",

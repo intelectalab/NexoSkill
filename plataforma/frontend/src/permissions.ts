@@ -31,11 +31,14 @@ export const allows = (permissions: Permission[] | null | undefined, permission:
 /** Quién está usando la plataforma. Separa lo que cada persona deja a medias en un mismo navegador. */
 export const PersonId = createContext('');
 
-/** Si quien mira es de la administración. Las ventas son solo suyas, aunque el rol del docente no tenga límites. */
+/** Solo de la administración, aunque el rol del docente no tenga límites. */
+const OFFICE_ONLY: Permission[] = ['sales.manage', 'institution.manage'];
+
+/** Si quien mira es de la administración. */
 export const Office = createContext(true);
 
 export function useMay(permission: Permission): boolean {
   const office = useContext(Office);
   const permissions = useContext(Permissions);
-  return (permission !== 'sales.manage' || office) && allows(permissions, permission);
+  return (office || !OFFICE_ONLY.includes(permission)) && allows(permissions, permission);
 }

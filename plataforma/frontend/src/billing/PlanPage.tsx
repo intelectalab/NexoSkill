@@ -13,6 +13,7 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type MyPlan, myPlan, teacherPlan } from './api';
 import { amount, methods, states, texts as t } from './texts';
+import { BuyCredits } from './BuyCredits';
 import { Usage } from './Usage';
 
 /** Lo que la institución tiene contratado con NexoSkill, y cuánto usa. */
@@ -57,6 +58,7 @@ export function PlanPage({ personal = false }: { personal?: boolean }) {
           )
         }
       </Loaded>
+      <BuyCredits personal={personal} />
     </section>
   );
 }

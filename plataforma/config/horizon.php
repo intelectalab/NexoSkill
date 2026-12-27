@@ -212,6 +212,19 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+        // Una pregunta a la IA tarda: no ocupa el lugar de los correos ni de los avisos
+        'supervisor-ai' => [
+            'connection' => 'redis-long',
+            'queue' => ['ai'],
+            'balance' => false,
+            'maxProcesses' => 2,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 192,
+            'tries' => 1,
+            'timeout' => 850,
+            'nice' => 0,
+        ],
         // De a uno: un paquete grande no detiene los correos ni a los demás
         'supervisor-long' => [
             'connection' => 'redis-long',
@@ -230,6 +243,7 @@ return [
     'environments' => [
         'production' => [
             'supervisor-long' => [],
+            'supervisor-ai' => ['maxProcesses' => 4],
             'supervisor-1' => [
                 'maxProcesses' => 10,
                 'balanceMaxShift' => 1,
@@ -239,6 +253,7 @@ return [
 
         'local' => [
             'supervisor-long' => [],
+            'supervisor-ai' => [],
             'supervisor-1' => [
                 'maxProcesses' => 3,
             ],

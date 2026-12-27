@@ -40,6 +40,8 @@ export interface Institution {
   signup?: boolean;
   /** Se puede entrar con la cuenta de Google. */
   google?: boolean;
+  /** Se puede crear con IA. */
+  ai?: boolean;
   /** Su plan trae marca propia: sin ella se ve con el aspecto de su tipo. */
   own_brand?: boolean;
   /** Es la cuenta personal de un docente: una sola persona, sin administración. */

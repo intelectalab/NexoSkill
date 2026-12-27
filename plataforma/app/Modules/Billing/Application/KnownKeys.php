@@ -28,7 +28,7 @@ final class KnownKeys implements PlanCatalog
         foreach ($limits === [] ? [] : PlanKeys::all() as $key) {
             $value = array_key_exists($key, $limits) ? $limits[$key] : 0;
             $name = PlanKeys::name($key);
-            if ($value === 0 || in_array($key, PlanKeys::NOT_YET, true)) {
+            if ($value === 0 || in_array($key, PlanKeys::notYet(), true)) {
                 continue;
             }
             $lines[] = match (true) {

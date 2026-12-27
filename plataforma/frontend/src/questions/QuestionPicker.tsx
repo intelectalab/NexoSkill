@@ -1,13 +1,18 @@
-import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, Plus, Sparkles, X } from 'lucide-react';
+import { useContext, useEffect, useState } from 'react';
 
+import { texts as aiTexts } from '../ai/texts';
+import { WriteQuestions } from '../ai/WriteQuestions';
 import { asApiError } from '../http';
+import { useMay } from '../permissions';
+import { TemplateContext } from '../template';
+import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { plain } from '../ui/plain';
 import { WithFormulas } from '../ui/RichText';
 import { Select } from '../ui/Select';
-import { type QuestionRow, questions } from './api';
+import { type Bank, type QuestionRow, questions } from './api';
 import { kinds } from './kinds';
 import { Thumb } from './Picture';
 import { moved } from './kinds/rows';
@@ -31,6 +36,7 @@ export function QuestionPicker({
   label = t.label,
   games = true,
   without = [],
+  writes = true,
 }: {
   /** Null: solo del banco general. */
   courseId: string | null;
@@ -43,7 +49,13 @@ export function QuestionPicker({
   games?: boolean;
   /** Otros tipos que no sirven ahí. */
   without?: readonly string[];
+  /** Deja crear otras con IA sin salir de aquí. */
+  writes?: boolean;
 }) {
+  const { ai = false } = useContext(TemplateContext);
+  const offers = useMay('bank.edit') && ai && writes;
+  const [bank, setBank] = useState<Bank | null>(null);
+  const [writing, setWriting] = useState(false);
   const [source, setSource] = useState<keyof typeof t.sources>(
     courseId === null ? 'general' : 'course',
   );
@@ -57,9 +69,10 @@ export function QuestionPicker({
       () => {
         questions
           .bank(source === 'course' ? courseId : null, controller.signal)
-          .then((bank) =>
-            questions.list(bank.id, { q: query, status: 'PUBLISHED' }, controller.signal),
-          )
+          .then((from) => {
+            if (!controller.signal.aborted) setBank(from);
+            return questions.list(from.id, { q: query, status: 'PUBLISHED' }, controller.signal);
+          })
           .then(
             (page) => {
               setFound(page.data);
@@ -170,6 +183,22 @@ export function QuestionPicker({
               }}
             />
           </div>
+          {offers && bank !== null && (
+            <Button look="plain" className="justify-self-start" onClick={() => setWriting(true)}>
+              <Sparkles aria-hidden="true" className="-ml-1 inline size-5" /> {aiTexts.write.open}
+            </Button>
+          )}
+          {writing && bank !== null && (
+            <WriteQuestions
+              bank={bank}
+              without={without}
+              onClose={() => setWriting(false)}
+              onSaved={(saved) => {
+                setWriting(false);
+                onChange([...picked, ...saved].slice(0, max));
+              }}
+            />
+          )}
           {problem && <Notice>{problem}</Notice>}
           {found === null && !problem && <p role="status">{texts.loading}</p>}
           {found?.length === 0 && (
