@@ -190,3 +190,40 @@ it('el panel muestra solo lo que ve su rol, y el menú se agrupa', async () => {
   await user.click(screen.getByRole('button', { name: 'CRM' }));
   expect(screen.getByRole('link', { name: 'Renovaciones' })).toBeInTheDocument();
 });
+
+it('con Ctrl K el equipo encuentra a un cliente, y «Crear» abre el formulario de cada cosa', async () => {
+  const user = userEvent.setup();
+  permissions = ['leads', 'institutions.edit', 'plans'];
+  routes = {
+    'GET /crm/clients': () => json([card(), card({ id: 'c2', name: 'Academia Óptima' })]),
+    'GET /crm/clients/c2': () => json(card({ id: 'c2', name: 'Academia Óptima' })),
+    'GET /plan-coupons': () => json([]),
+  };
+  history.replaceState(null, '', '/estado');
+  render(<PlatformApp />);
+  await screen.findByRole('button', { name: /Buscar o ir a/ });
+  await user.keyboard('{Control>}k{/Control}');
+  const box = await screen.findByRole('combobox');
+  await user.type(box, 'optima');
+  expect(await screen.findByRole('option', { name: /Academia Óptima/ })).toBeInTheDocument();
+  await user.keyboard('{Enter}');
+  expect(location.pathname).toBe('/clientes/c2');
+
+  await user.click(screen.getByRole('button', { name: 'Crear' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Crear' }));
+  // Sin permiso para el sitio web no se ofrece
+  expect(dialog.queryByRole('button', { name: 'Novedad' })).toBeNull();
+  await user.click(dialog.getByRole('button', { name: 'Cliente' }));
+  expect(location.pathname).toBe('/clientes');
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  await user.keyboard('{Escape}');
+
+  // Desde una pantalla que también se abre así, el aviso llega a la nueva
+  cleanup();
+  history.replaceState(null, '', '/clientes');
+  render(<PlatformApp />);
+  await user.click(await screen.findByRole('button', { name: 'Crear' }));
+  await user.click(screen.getByRole('button', { name: 'Cupón de planes' }));
+  expect(location.pathname).toBe('/cupones');
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+});

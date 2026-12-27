@@ -54,7 +54,7 @@ it('un niño entra tocando su dibujo y solo llega a sus juegos', function (): vo
     ($this->pair)();
 
     // El equipo ve nombres y dibujos, nada más
-    $this->paired->assertExactJson(['data' => ['name' => 'Los Colibríes', 'children' => [['name' => 'Luz', 'drawing' => $drawings[$this->luz]], ['name' => 'Mateo', 'drawing' => $drawings[$this->mateo]]]]]);
+    $this->paired->assertExactJson(['data' => ['name' => 'Los Colibríes', 'ways' => ['FACES', 'CARD'], 'children' => [['name' => 'Luz', 'drawing' => $drawings[$this->luz]], ['name' => 'Mateo', 'drawing' => $drawings[$this->mateo]]]]]);
     $this->school->call('GET', '/session')->assertExactJson(['data' => null]);
     $this->school->call('POST', '/session/drawing', ['drawing' => 'triangle'])->assertStatus(410);
 
@@ -314,4 +314,94 @@ it('la tarjeta abre el espacio de su niño solo en una tablet autorizada, y se p
     $this->school->call('POST', "/classrooms/{$this->group}/cards/{$this->mateo}")->assertOk();
     expect($card())->not->toBe($first);
     $this->school->call('POST', '/session/card', ['card' => $first])->assertStatus(410);
+});
+
+it('con dibujos secretos entra solo quien toca los dos suyos, en orden', function (): void {
+    $this->ways = fn (array $ways): TestResponse => $this->school->call('PUT', '/institution/kid-doors', ['ways' => $ways]);
+    ($this->ways)([])->assertJsonValidationErrorFor('ways');
+    ($this->ways)(['VOZ'])->assertUnprocessable();
+    ($this->ways)(['SECRET', 'CARD'])->assertOk()->assertExactJson(['data' => ['CARD', 'SECRET']]);
+    $this->school->call('GET', '/institution')->assertJsonPath('data.kid_doors', ['CARD', 'SECRET']);
+    $child = fn (): array => collect($this->school->call('GET', "/classrooms/{$this->group}")->assertOk()->json('data.children'))->firstWhere('id', $this->mateo);
+    $before = $child();
+    $this->school->call('POST', "/classrooms/{$this->group}/secrets/{$this->mateo}")->assertOk();
+    $now = $child();
+    expect($now['secret'])->toHaveCount(2)->not->toBe($before['secret']);
+    ($this->pair)();
+    $this->paired->assertJsonPath('data.ways', ['CARD', 'SECRET'])->assertJsonCount(2, 'data.children');
+    expect($this->paired->getContent())->not->toContain('secret');
+
+    // Tocar solo el dibujo ya no basta
+    $this->school->call('POST', '/session/drawing', ['drawing' => $now['drawing']])->assertStatus(410)->assertJsonPath('code', 'WAY_CLOSED');
+    $try = fn (array $secret): TestResponse => $this->school->call('POST', '/session/drawing', ['drawing' => $now['drawing'], 'secret' => $secret]);
+    $try(array_reverse($now['secret']))->assertUnprocessable()->assertJsonPath('code', 'SECRET_WRONG');
+    $try($now['secret'])->assertOk()->assertJsonPath('data.first_name', 'Mateo')->assertJsonPath('data.child', true);
+    $this->school->call('DELETE', '/session');
+    foreach (range(1, 11) as $_) {
+        $try(array_reverse($now['secret']))->assertUnprocessable();
+    }
+    $try($now['secret'])->assertUnprocessable()->assertJsonPath('code', 'SECRET_HELP');
+});
+
+it('el equipo de la casa recuerda a su niño hasta que lo olvidan', function (): void {
+    $invite = fn (): TestResponse => $this->school->call('POST', "/classrooms/{$this->group}/devices/{$this->mateo}");
+    $invite()->assertStatus(409);
+    $this->school->call('PUT', '/institution/kid-doors', ['ways' => ['FACES', 'FAMILY', 'REMEMBERED']])->assertOk();
+    $mother = $this->school->person('PARENT', 'mama@ejemplo.test');
+    School::asSystem(fn ($db) => $db->table('guardian_links')->insert(['tenant_id' => $this->school->tenant, 'guardian_user_id' => $mother, 'student_user_id' => $this->mateo, 'relationship' => 'MADRE', 'verified_at' => now()]));
+    ($this->as)('miss@ejemplo.test');
+    $this->school->call('POST', "/classrooms/{$this->group}/devices/".Str::uuid())->assertNotFound();
+    $old = explode('#', (string) $invite()->assertOk()->json('data.link'))[1];
+    $link = explode('#', (string) $invite()->assertOk()->json('data.link'))[1];
+
+    $open = fn (string $code): TestResponse => $this->school->call('POST', '/session/device', ['link' => $code]);
+    $open($old)->assertStatus(410);
+    $home = $open($link)->assertOk()->assertJsonPath('data.name', 'Mateo');
+    // Se abre una sola vez
+    $open($link)->assertStatus(410);
+    $this->school->call('GET', '/session/device')->assertExactJson(['data' => null]);
+    $this->withCookie('nexo_casa', $home->getCookie('nexo_casa')->getValue());
+    $this->withCredentials();
+    $this->school->call('GET', '/session/device')->assertJsonPath('data.name', 'Mateo');
+    $this->school->call('POST', '/session/device/enter')->assertOk()->assertJsonPath('data.child', true)->assertJsonPath('data.entrance', 'HOME');
+    $this->school->call('GET', '/session')->assertJsonPath('data.id', $this->mateo);
+    $this->school->call('GET', '/family')->assertForbidden();
+
+    // Apagar la forma de entrar lo saca
+    $set = fn (string $ways) => School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['kid_doors' => $ways]);
+    $set('{FACES}');
+    $this->school->call('GET', '/session')->assertExactJson(['data' => null]);
+    $set('{FACES,FAMILY,REMEMBERED}');
+
+    ($this->as)('mama@ejemplo.test');
+    $this->school->call('GET', "/family/{$this->luz}/devices")->assertNotFound();
+    $devices = $this->school->call('GET', "/family/{$this->mateo}/devices")->assertOk()->assertJsonPath('data.home', true)->assertJsonCount(1, 'data.devices')->json('data.devices');
+    $this->school->call('DELETE', "/family/{$this->mateo}/devices/{$devices[0]['id']}")->assertOk()->assertJsonCount(0, 'data.devices');
+    $this->school->call('DELETE', '/session');
+    $this->school->call('GET', '/session/device')->assertExactJson(['data' => null]);
+    $this->school->call('POST', '/session/device/enter')->assertStatus(410);
+});
+
+it('la familia envía la foto de la tarea que hizo en casa, y su docente la recibe', function (): void {
+    $task = ['text' => 'Dibuja tu animal.', 'due_at' => null, 'late' => 'YES', 'penalty' => null, 'allow_text' => false, 'allow_file' => false, 'types' => [], 'max_files' => 1, 'max_mb' => 5, 'criteria' => [], 'weight' => null];
+    ($this->add)('TASK', 'Mi animal', ['graded' => [...$task, 'allow_text' => true]])->assertCreated();
+    $this->school->call('POST', "/courses/{$this->course['id']}/publish")->assertOk();
+    $item = $this->school->call('GET', "/courses/{$this->course['id']}")->json('data.sections.0.items.0.id');
+    $mother = $this->school->person('PARENT', 'mama@ejemplo.test');
+    School::asSystem(fn ($db) => $db->table('guardian_links')->insert(['tenant_id' => $this->school->tenant, 'guardian_user_id' => $mother, 'student_user_id' => $this->mateo, 'relationship' => 'MADRE', 'verified_at' => now()]));
+    ($this->as)('mama@ejemplo.test');
+    $list = "/family/{$this->mateo}/home-work";
+    $send = fn (string $child, ?UploadedFile $file = null): TestResponse => $this->school->call('POST', "/family/$child/home-work/{$this->course['id']}/$item", ['file' => $file ?? UploadedFile::fake()->image('dibujo.jpg', 300, 200)]);
+    $this->school->call('GET', $list)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.state', 'PENDING')->assertJsonPath('data.0.room', true);
+    $send($this->luz)->assertNotFound();
+    $send($this->mateo, UploadedFile::fake()->createWithContent('nota.pdf', '%PDF-1.4 hola'))->assertUnprocessable();
+    $send($this->mateo)->assertOk()->assertJsonPath('data.0.state', 'SENT')->assertJsonPath('data.0.photos', 1);
+    $send($this->mateo)->assertOk();
+    $send($this->mateo)->assertOk()->assertJsonPath('data.0.room', false);
+    $send($this->mateo)->assertUnprocessable()->assertJsonValidationErrorFor('file');
+
+    ($this->as)('miss@ejemplo.test');
+    $work = School::db()->table('task_submissions')->where('activity_id', $item)->where('student_id', $this->mateo)->sole();
+    expect($work->comment)->toBe('Lo hizo en casa.')->and($work->status)->toBe('SUBMITTED');
+    $this->school->call('GET', "/task-works/{$work->id}")->assertOk()->assertJsonCount(3, 'data.files');
 });

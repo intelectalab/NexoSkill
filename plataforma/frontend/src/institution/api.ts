@@ -1,4 +1,5 @@
 import { request } from '../http';
+import type { KidWay } from '../kids/api';
 import type { Permission } from '../permissions';
 import { hrefOf } from '../router';
 import type { Template } from '../template';
@@ -40,6 +41,8 @@ export interface Institution {
   signup?: boolean;
   /** Se puede entrar con la cuenta de Google. */
   google?: boolean;
+  /** Cómo entran los niños del jardín, en el orden en que se ofrece. */
+  kid_doors?: KidWay[] | null;
   /** Se puede crear con IA. */
   ai?: boolean;
   /** Su plan trae marca propia: sin ella se ve con el aspecto de su tipo. */

@@ -6,6 +6,7 @@ namespace App\Modules\Identity\Http;
 
 use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Identity\Infrastructure\ClassroomDoors;
+use App\Modules\Identity\Infrastructure\KidDevices;
 use App\Shared\Security\Qr;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 /** Quien enseña en kinder prepara y abre el ingreso con dibujos de sus secciones. */
 final readonly class ClassroomController
 {
-    public function __construct(private ChildClassrooms $classrooms, private ClassroomDoors $doors, private TenantContext $context) {}
+    public function __construct(private ChildClassrooms $classrooms, private ClassroomDoors $doors, private KidDevices $devices, private TenantContext $context) {}
 
     public function index(): JsonResponse
     {
@@ -81,6 +82,42 @@ final readonly class ClassroomController
         return $this->cards($classroom);
     }
 
+    /** Otros dos dibujos secretos para un niño. */
+    public function newSecret(Request $request, string $classroom, string $student): JsonResponse
+    {
+        $this->authorize($classroom);
+        $this->doors->newSecret($classroom, $student);
+        $this->audit($request, $classroom, 'classroom.secret_changed');
+
+        return $this->respond($classroom);
+    }
+
+    /** El enlace para el equipo de su casa. */
+    public function invite(Request $request, string $classroom, string $student): JsonResponse
+    {
+        $this->authorizeChild($classroom, $student);
+        abort_unless($this->devices->allows('REMEMBERED'), 409, 'Tu institución no tiene activa esta forma de entrar.');
+        $link = $this->place().'/hola#'.$this->devices->invite($student, Authenticate::person($request)->id);
+        $this->audit($request, $classroom, 'classroom.home_link');
+
+        return new JsonResponse(['data' => ['link' => $link, 'hours' => KidDevices::LINK_HOURS]]);
+    }
+
+    public function forgetDevices(Request $request, string $classroom, string $student): JsonResponse
+    {
+        $this->authorizeChild($classroom, $student);
+        $this->devices->forget($student);
+        $this->audit($request, $classroom, 'classroom.home_forgotten');
+
+        return $this->respond($classroom);
+    }
+
+    private function authorizeChild(string $classroom, string $student): void
+    {
+        $this->authorize($classroom);
+        abort_unless(in_array($student, array_column($this->doors->children($classroom), 'id'), true), 404);
+    }
+
     private function place(): string
     {
         $slug = DB::table('tenants')->where('id', $this->context->tenantId())->value('slug');
@@ -90,7 +127,7 @@ final readonly class ClassroomController
 
     private function respond(string $classroom): JsonResponse
     {
-        return new JsonResponse(['data' => ['open' => $this->doors->open()[$classroom] ?? null, 'children' => $this->doors->children($classroom)]]);
+        return new JsonResponse(['data' => ['open' => $this->doors->open()[$classroom] ?? null, 'ways' => $this->devices->ways(), 'children' => $this->doors->children($classroom)]]);
     }
 
     private function authorize(string $classroom): void

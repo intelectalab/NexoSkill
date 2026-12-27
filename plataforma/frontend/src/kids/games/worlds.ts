@@ -12,7 +12,7 @@ export type WorldId = keyof typeof worlds;
 export const isWorld = (id: string): id is WorldId => id in worlds;
 export const worldIds = Object.keys(worlds) as WorldId[];
 
-/** Qué juego hay en cada una de las cinco paradas, por edad: de 3 a 5 años y de 6 a 8. Un juego se cambia aquí. */
+/** Qué juego hay en cada una de las cinco paradas, por edad: de 3 a 5 años, de 6 a 8 y de 9 a 11. Un juego se cambia aquí. */
 const stops: Record<WorldId, [Game, Game, Game, Game, Game]>[] = [
   {
     num: ['count', 'touch', 'traceNumber', 'popNumber', 'size'],
@@ -27,6 +27,13 @@ const stops: Record<WorldId, [Game, Game, Game, Game, Game]>[] = [
     for: ['patternOfThree', 'shapeAndColor', 'sortColors', 'shadows', 'morePairs'],
     ani: ['flies', 'oddOne', 'morePairs', 'missing', 'add'],
     pen: ['patternOfThree', 'orderNumbers', 'oddOne', 'morePairs', 'add'],
+  },
+  {
+    num: ['fraction', 'equation', 'proportion', 'fraction', 'equation'],
+    let: ['reading', 'english', 'reading', 'english', 'reading'],
+    for: ['fraction', 'sequence', 'morePairs', 'fraction', 'sequence'],
+    ani: ['science', 'english', 'science', 'morePairs', 'science'],
+    pen: ['sequence', 'equation', 'proportion', 'sequence', 'proportion'],
   },
 ];
 

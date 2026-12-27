@@ -2,8 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import { CertificatePage, codeIn } from '../certificates/CertificatePage';
 import { asApiError } from '../http';
-import { type Faces, kids } from '../kids/api';
-import { FacesPage, GardenDoor } from '../kids/FacesPage';
+import { type Faces, kids, type Remembered } from '../kids/api';
+import { FacesPage, GardenDoor, RememberedPage } from '../kids/FacesPage';
 import { KidsHome } from '../kids/KidsHome';
 import { texts as kidsTexts } from '../kids/texts';
 import { moodle } from '../moodle/api';
@@ -52,7 +52,9 @@ type View =
   | { kind: 'code'; setup: PhoneSetup | null }
   /** Un equipo del aula: los dibujos de los niños, o su código ya vencido. */
   | { kind: 'faces'; faces: Faces }
-  | { kind: 'expired'; message: string; card?: boolean }
+  /** Un equipo de la casa que ya conoce a su niño. */
+  | { kind: 'remembered'; child: Remembered }
+  | { kind: 'expired'; message: string; title?: string }
   | { kind: 'home'; me: Me };
 
 const problems: Record<string, State> = {
@@ -140,7 +142,7 @@ async function classroom(): Promise<View | null> {
     try {
       return { kind: 'home', me: await kids.withCard(code.slice('tarjeta-'.length)) };
     } catch (e) {
-      return { kind: 'expired', message: asApiError(e).message, card: true };
+      return { kind: 'expired', message: asApiError(e).message, title: kidsTexts.expired.card };
     }
   }
   try {
@@ -149,6 +151,24 @@ async function classroom(): Promise<View | null> {
   } catch (e) {
     return code ? { kind: 'expired', message: asApiError(e).message } : null;
   }
+}
+
+/** El enlace que la maestra mandó a la casa: se abre una vez y el equipo recuerda al niño. */
+async function rememberHere(link: string): Promise<View> {
+  history.replaceState(null, '', hrefOf('/'));
+  try {
+    return { kind: 'remembered', child: await kids.remember(link) };
+  } catch (e) {
+    return { kind: 'expired', message: asApiError(e).message, title: kidsTexts.expired.home };
+  }
+}
+
+/** La entrada de los niños en este equipo: el aula que abrió su maestra o, si no, su casa. */
+async function kidsDoor(institution: Institution): Promise<View | null> {
+  const room = await classroom();
+  if (room || !institution.kid_doors?.includes('REMEMBERED')) return room;
+  const child = await kids.remembered().catch(() => null);
+  return child && { kind: 'remembered', child };
 }
 
 export function InstitutionPage() {
@@ -160,6 +180,7 @@ export function InstitutionPage() {
   const [entry] = useState(() => secretAt('/entrar'));
   const [visit] = useState(() => secretAt('/ver-aula'));
   const [shown] = useState(() => secretAt('/presentacion'));
+  const [home] = useState(() => secretAt('/hola'));
   const [company] = useState(() => secretAt('/empresa'));
   const [fromMoodle] = useState(() => secretAt('/moodle'));
   const [picking, setPicking] = useState(() => secretAt('/elegir-para-moodle'));
@@ -173,7 +194,7 @@ export function InstitutionPage() {
       const invited = secretAt('/invitado');
       const [institution, found] = await Promise.all([
         api.institution(controller.signal),
-        link === null && currentPath() !== '/aula' ? api.me() : null,
+        link === null && home === null && currentPath() !== '/aula' ? api.me() : null,
       ]);
       const known =
         institution.personal &&
@@ -191,11 +212,15 @@ export function InstitutionPage() {
           ? await (answered.current ??= withVisit(visit))
           : fromMoodle
             ? await (answered.current ??= withMoodle(fromMoodle))
-            : google && !me
-              ? await (answered.current ??= withGoogle(google))
-              : null;
+            : home !== null
+              ? await (answered.current ??= rememberHere(home))
+              : google && !me
+                ? await (answered.current ??= withGoogle(google))
+                : null;
       const room =
-        link === null && !me && !entered && !institution.personal ? await classroom() : null;
+        link === null && !me && !entered && !institution.personal
+          ? await kidsDoor(institution)
+          : null;
       if (controller.signal.aborted) return;
       document.title = institution.name;
       if (link !== null) setView({ kind: 'link', link });
@@ -218,13 +243,14 @@ export function InstitutionPage() {
       setState(problems[asApiError(error).code ?? ''] ?? { kind: 'error' });
     });
     return () => controller.abort();
-  }, [attempt, google, entry, visit, fromMoodle]);
+  }, [attempt, google, entry, visit, fromMoodle, home]);
 
   const look = state.kind === 'ready' ? state.institution : null;
   // La pantalla de los niños se ve así aunque la institución tenga también colegio
   const child =
     view.kind === 'faces' ||
     view.kind === 'garden' ||
+    view.kind === 'remembered' ||
     (view.kind === 'home' && view.me.child === true);
   const staff = view.kind === 'home' && view.me.role !== 'STUDENT';
   const setup =
@@ -267,12 +293,12 @@ export function InstitutionPage() {
     void api
       .signOut()
       .catch(() => undefined)
-      .then(classroom)
+      .then(() => (look ? kidsDoor(look) : classroom()))
       .then((room) => {
         if (!room) toDoor();
         setView(room ?? { kind: garden ? 'garden' : 'sign-in' });
       });
-  }, [garden, toDoor]);
+  }, [garden, look, toDoor]);
   /** «Con mamá o papá»: después de ingresar llega a «Jugar en casa», para elegir quién juega. */
   const toFamily = useCallback(() => {
     history.replaceState(null, '', hrefOf('/tareas'));
@@ -310,6 +336,8 @@ export function InstitutionPage() {
   }
 
   const { institution } = state;
+  const ways = institution.kid_doors ?? null;
+  const onHome = ways === null || ways.includes('FAMILY') ? toFamily : undefined;
   const enter = (next: Me | NeedsCode) =>
     go('second_step' in next ? { kind: 'code', setup: next.setup } : { kind: 'home', me: next });
 
@@ -440,7 +468,18 @@ export function InstitutionPage() {
           faces={view.faces}
           onEnter={(me) => setView({ kind: 'home', me })}
           onRoom={(faces) => setView({ kind: 'faces', faces })}
-          onHome={toFamily}
+          onHome={onHome}
+          onAdult={toSignIn}
+        />
+      );
+    case 'remembered':
+      return (
+        <RememberedPage
+          institution={{ name: institution.name, logo: institution.logo ?? null }}
+          child={view.child}
+          onEnter={(me) => setView({ kind: 'home', me })}
+          onForget={() => setView({ kind: garden ? 'garden' : 'sign-in' })}
+          onHome={onHome}
           onAdult={toSignIn}
         />
       );
@@ -448,19 +487,17 @@ export function InstitutionPage() {
       return (
         <GardenDoor
           institution={{ name: institution.name, logo: institution.logo ?? null }}
+          room={ways === null || ways.some((w) => w !== 'FAMILY' && w !== 'REMEMBERED')}
           onRoom={(faces) => setView({ kind: 'faces', faces })}
-          onHome={toFamily}
+          onHome={onHome}
           onAdult={toSignIn}
         />
       );
     case 'expired':
       return (
-        <Card
-          owner={institution}
-          title={view.card ? kidsTexts.expired.card : kidsTexts.expired.title}
-        >
+        <Card owner={institution} title={view.title ?? kidsTexts.expired.title}>
           <p className="text-lg">{view.message}</p>
-          {view.card ? (
+          {view.title ? (
             <Button onClick={() => location.assign(hrefOf('/'))}>
               {kidsTexts.expired.cardBack}
             </Button>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { when } from '../dates';
 import { card, Tag } from '../participation/common';
+import { useOpening } from '../router';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
@@ -22,6 +23,7 @@ export function News() {
   const [list, error, setList] = useLoad(offersApi.news, 'news');
   const [editing, setEditing] = useState<NewsItem | 'new' | null>(null);
   const [removing, setRemoving] = useState<NewsItem | null>(null);
+  useOpening(true, () => setEditing('new'));
   return (
     <main className="mx-auto grid max-w-7xl gap-6 px-4 py-8">
       <header className="flex flex-wrap items-start justify-between gap-3">

@@ -1,7 +1,7 @@
 import { Search, SlidersHorizontal } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
 
-import { hrefOf, navigate, usePath } from '../router';
+import { hrefOf, navigate, useOpening, usePath } from '../router';
 import { Pager } from '../support/Tabs';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
@@ -58,6 +58,7 @@ export function Leads({
   const [page, setPage] = useState(1);
   const [changes, setChanges] = useState(0);
   const [showing, setShowing] = useState<Showing | null>(null);
+  useOpening(true, () => setShowing('add'));
   const [losing, setLosing] = useState<{ lead: Lead; stage: string } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);

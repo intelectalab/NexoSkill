@@ -50,12 +50,15 @@ export function navigate(
 /** Abre el formulario de esta pantalla cuando se llegó desde «Crear». Una sola vez: volver atrás no lo repite. */
 export function useOpening(ready: boolean, open: (what: boolean | string) => void): void {
   const latest = useRef(open);
+  const path = usePath();
   useEffect(() => {
     latest.current = open;
   });
   useEffect(() => {
     if (!ready) return;
     const check = () => {
+      // La pantalla que se está dejando también escucha: el aviso es para la que llega
+      if (path !== currentPath()) return;
       const what = (history.state as { open?: boolean | string } | null)?.open;
       if (!what) return;
       history.replaceState(null, '');
@@ -63,5 +66,5 @@ export function useOpening(ready: boolean, open: (what: boolean | string) => voi
     };
     check();
     return subscribe(check);
-  }, [ready]);
+  }, [ready, path]);
 }

@@ -87,6 +87,24 @@ export interface HomePlay {
   choices: number[];
 }
 
+/** Una tarea de kinder: la hace el niño y la foto la envía su familia. */
+export interface HomeWork {
+  id: string;
+  course_id: string;
+  title: string;
+  course: string;
+  due_at: string | null;
+  state: 'PENDING' | 'SENT' | 'REVIEWED';
+  photos: number;
+  /** Todavía recibe otra foto. */
+  room: boolean;
+}
+
+export interface Home {
+  home: boolean;
+  devices: { id: string; since: string; last: string | null }[];
+}
+
 export const family = {
   games: (id: string, signal: AbortSignal) =>
     request<{ data: HomePlay }>('GET', `/family/${id}/games`, { signal }).then((r) => r.data),
@@ -94,6 +112,22 @@ export const family = {
     request<{ data: HomePlay }>('PUT', `/family/${id}/games/limit`, { body: { minutes } }).then(
       (r) => r.data,
     ),
+  homeWork: (id: string, signal: AbortSignal) =>
+    request<{ data: HomeWork[] }>('GET', `/family/${id}/home-work`, { signal }).then((r) => r.data),
+  sendPhoto: (id: string, work: HomeWork, photo: File) => {
+    const body = new FormData();
+    body.set('file', photo);
+    return request<{ data: HomeWork[] }>(
+      'POST',
+      `/family/${id}/home-work/${work.course_id}/${work.id}`,
+      { body },
+    ).then((r) => r.data);
+  },
+  /** Si se puede abrir su espacio desde aquí, y qué equipos lo recuerdan. */
+  homes: (id: string, signal: AbortSignal) =>
+    request<{ data: Home }>('GET', `/family/${id}/devices`, { signal }).then((r) => r.data),
+  forgetHome: (id: string, device: string) =>
+    request<{ data: Home }>('DELETE', `/family/${id}/devices/${device}`).then((r) => r.data),
   /** Desde aquí este equipo queda en el espacio del niño: para volver hay que ingresar. */
   enter: (id: string) => request('POST', '/session/child', { body: { student_id: id } }),
   mine: (signal: AbortSignal) => get<Family>('', signal),

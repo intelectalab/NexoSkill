@@ -2,9 +2,25 @@ import { request } from '../http';
 import type { Me } from '../institution/api';
 import type { WorldId } from './games/worlds';
 
+/** Las formas de entrar que sirven en un equipo del aula, y todas las del jardín. */
+export type RoomWay = 'FACES' | 'CARD' | 'SECRET';
+export const KID_WAYS = ['FACES', 'CARD', 'FAMILY', 'REMEMBERED', 'SECRET'] as const;
+export type KidWay = (typeof KID_WAYS)[number];
+
+/** Los seis dibujos de los que salen los secretos; los mismos que en el servidor. */
+export const SECRETS = ['sun', 'fish', 'flower', 'house', 'moon', 'apple'];
+
+/** A quién recuerda este equipo de la casa. */
+export interface Remembered {
+  name: string;
+  drawing: string | null;
+}
+
 /** Lo que muestra un equipo autorizado. */
 export interface Faces {
   name: string;
+  /** Cómo se entra en este equipo, en el orden en que se ofrece. */
+  ways?: RoomWay[];
   children: { name: string; drawing: string }[];
 }
 
@@ -19,11 +35,16 @@ export interface Classroom {
 }
 export interface ClassroomDetail {
   open: Door | null;
+  ways?: KidWay[];
   children: {
     id: string;
     name: string;
     drawing: string | null;
     problem: 'AUTHORIZATION' | 'SUSPENDED' | null;
+    /** Sus dos dibujos secretos, en orden. */
+    secret?: [string, string] | null;
+    /** Cuántos equipos de su casa lo recuerdan. */
+    devices?: number;
   }[];
 }
 export interface Code {
@@ -67,8 +88,17 @@ export const kids = {
   faces: () => request<Data<Faces | null>>('GET', '/session/classroom').then(data),
   authorize: (code: string) =>
     request<Data<Faces>>('POST', '/session/classroom', { body: { code } }).then(data),
-  touch: (drawing: string) =>
-    request<Data<Me>>('POST', '/session/drawing', { body: { drawing } }).then(data),
+  touch: (drawing: string, secret?: string[]) =>
+    request<Data<Me>>('POST', '/session/drawing', {
+      body: secret ? { drawing, secret } : { drawing },
+    }).then(data),
+
+  /** Null: ningún niño vive en este equipo. */
+  remembered: () => request<Data<Remembered | null>>('GET', '/session/device').then(data),
+  remember: (link: string) =>
+    request<Data<Remembered>>('POST', '/session/device', { body: { link } }).then(data),
+  enterHere: () => request<Data<Me>>('POST', '/session/device/enter').then(data),
+  forgetHere: () => request<undefined>('DELETE', '/session/device'),
 
   withCard: (card: string) =>
     request<Data<Me>>('POST', '/session/card', { body: { card } }).then(data),
@@ -85,6 +115,17 @@ export const kids = {
     request<Data<ClassroomDetail>>('PUT', `/classrooms/${id}/drawings`, {
       body: { student_id, drawing },
     }).then(data),
+  newSecret: (id: string, student: string) =>
+    request<Data<ClassroomDetail>>('POST', `/classrooms/${id}/secrets/${student}`).then(data),
+  homeLink: (id: string, student: string) =>
+    request<Data<{ link: string; hours: number }>>(
+      'POST',
+      `/classrooms/${id}/devices/${student}`,
+    ).then(data),
+  forgetHomes: (id: string, student: string) =>
+    request<Data<ClassroomDetail>>('DELETE', `/classrooms/${id}/devices/${student}`).then(data),
+  setWays: (ways: KidWay[]) =>
+    request<Data<KidWay[]>>('PUT', '/institution/kid-doors', { body: { ways } }).then(data),
   open: (id: string) => request<Data<Code>>('POST', `/classrooms/${id}/door`).then(data),
   games: (id: string, signal: AbortSignal) =>
     request<Data<RoomGameList>>('GET', `/classrooms/${id}/games`, { signal }).then(data),

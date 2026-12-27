@@ -71,6 +71,43 @@ export function Drawn({ shown }: { shown: Shown }) {
           <Gap className="size-[46px] sm:size-[74px]">?</Gap>
         </span>
       );
+    case 'phrase':
+      return (
+        <span className="block max-w-[560px] px-1 text-[21px] leading-snug font-bold break-words sm:text-[25px]">
+          {shown.value}
+        </span>
+      );
+    case 'fraction':
+      return (
+        <svg
+          viewBox={`0 0 ${String(shown.parts * 40)} 60`}
+          role="img"
+          aria-label={texts.strip}
+          className="h-[70px] max-w-full sm:h-[90px]"
+        >
+          {Array.from({ length: shown.parts }, (_, i) => (
+            <rect
+              key={i}
+              x={i * 40 + 2}
+              y="2"
+              width="36"
+              height="56"
+              rx="5"
+              strokeWidth="3"
+              className={`stroke-kid-ink ${i < shown.taken ? 'fill-(--kid)' : 'fill-white'}`}
+            />
+          ))}
+        </svg>
+      );
+    case 'numbers':
+      return (
+        <span className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+          {shown.values.map((n) => (
+            <Big key={n}>{String(n)}</Big>
+          ))}
+          <Gap className="size-[56px] sm:size-[74px]">?</Gap>
+        </span>
+      );
     case 'clock':
       return <Clock hour={shown.hour} />;
     case 'word':

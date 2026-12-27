@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { plainDay } from '../dates';
+import { day, plainDay, when } from '../dates';
 import { gameNames } from '../kids/games/generators';
 import { stopsOf, worlds } from '../kids/games/worlds';
 import { hrefOf } from '../router';
@@ -9,7 +9,7 @@ import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type Child, family } from './api';
+import { type Child, family, type Home } from './api';
 import { texts } from './texts';
 
 const t = texts.play;
@@ -18,6 +18,7 @@ const box = 'border-box-line bg-box grid content-start gap-3 rounded-2xl border 
 /** «Jugar en casa»: lo que pidió su maestra, cuánto juega por día y la puerta a su espacio. */
 export function HomeGames({ child }: { child: Child }) {
   const [data, error, setData] = useLoad((signal) => family.games(child.id, signal), child.id);
+  const [homes, , setHomes] = useLoad((signal) => family.homes(child.id, signal), child.id);
   const [opening, setOpening] = useState(false);
   const [problem, setProblem] = useState(false);
   const enter = useSubmit(async () => {
@@ -60,7 +61,9 @@ export function HomeGames({ child }: { child: Child }) {
                 );
               })}
             </ul>
-            {opening ? (
+            {homes?.home === false ? (
+              <p className="text-muted">{t.closed}</p>
+            ) : opening ? (
               <div className="bg-surface grid justify-items-start gap-3 rounded-xl p-4">
                 <p>{t.openDetail(child.first_name)}</p>
                 {enter.message && <Notice>{enter.message}</Notice>}
@@ -98,8 +101,53 @@ export function HomeGames({ child }: { child: Child }) {
             <p className="font-semibold">{t.played(time.minutes)}</p>
             <p className="text-muted text-[15px]">{t.safe}</p>
           </section>
+          {homes && homes.devices.length > 0 && (
+            <Homes child={child} devices={homes.devices} onSaved={setHomes} />
+          )}
         </div>
       )}
     </Loaded>
+  );
+}
+
+/** Los equipos de la casa que abren su espacio con un toque. */
+function Homes({
+  child,
+  devices,
+  onSaved,
+}: {
+  child: Child;
+  devices: Home['devices'];
+  onSaved: (home: Home) => void;
+}) {
+  const [problem, setProblem] = useState(false);
+  return (
+    <section className={box}>
+      <h2 className="text-2xl font-bold">{t.devices}</h2>
+      <p>{t.devicesDetail(child.first_name)}</p>
+      {problem && <Notice>{t.forgetFailed}</Notice>}
+      <ul className="divide-line divide-y">
+        {devices.map((device) => (
+          <li key={device.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div>
+              <p className="font-semibold">{t.since(day(device.since))}</p>
+              <p className="text-muted text-[15px]">
+                {device.last ? t.last(when(device.last)) : t.unused}
+              </p>
+            </div>
+            <Button
+              look="plain"
+              aria-label={`${t.forget}: ${t.since(day(device.since))}`}
+              onClick={() => {
+                setProblem(false);
+                family.forgetHome(child.id, device.id).then(onSaved, () => setProblem(true));
+              }}
+            >
+              {t.forget}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

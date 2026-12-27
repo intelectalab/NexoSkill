@@ -20,10 +20,14 @@ final readonly class Game
         return $slips <= 1 ? 3 : ($slips <= 4 ? 2 : 1);
     }
 
-    /** Para qué edad son sus juegos. Sin fecha de nacimiento, los de los más pequeños. Los de 9 a 11 años todavía no están. */
+    /** Para qué edad son sus juegos. Sin fecha de nacimiento, los de los más pequeños. */
     public static function ageGroup(?int $age): int
     {
-        return $age !== null && $age >= 6 ? 1 : 0;
+        return match (true) {
+            $age === null || $age < 6 => 0,
+            $age < 9 => 1,
+            default => 2,
+        };
     }
 
     /** @param list<string> $won */

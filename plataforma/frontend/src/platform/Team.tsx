@@ -1,6 +1,7 @@
 import { useDeferredValue, useState } from 'react';
 
 import { Tag } from '../participation/common';
+import { useOpening } from '../router';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
@@ -33,6 +34,7 @@ export function Team({ admin }: { admin: Admin }) {
   const [q, setQ] = useState('');
   const search = useDeferredValue(q.trim().toLowerCase());
   const close = () => setShowing(null);
+  useOpening(data !== null, () => setShowing({ what: 'person', person: null }));
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">

@@ -5,6 +5,7 @@ import type { Post } from '../landing/api';
 import { PostView } from '../landing/BlogPage';
 import { card, Tag } from '../participation/common';
 import { landingUrl } from '../place';
+import { useOpening } from '../router';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Field } from '../ui/Field';
@@ -25,6 +26,7 @@ export function Posts() {
   const [posts, error, setPosts] = useLoad(api.posts, 'posts');
   const [editing, setEditing] = useState<string | null>(null);
   const post = posts?.find((p) => p.id === editing) ?? null;
+  useOpening(true, () => setEditing('new'));
   return (
     <main className="mx-auto grid max-w-7xl gap-6 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">

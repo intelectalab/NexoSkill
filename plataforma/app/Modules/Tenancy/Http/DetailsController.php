@@ -10,17 +10,21 @@ use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /** Los datos de la institución, quién puede crear su cuenta y cuánto dura una sesión sin uso. */
 final readonly class DetailsController
 {
     private const array SETTINGS = ['legal_name', 'tax_id', 'address', 'contact_email', 'contact_phone', 'timezone', 'open_signup', 'google_login', 'idle_minutes'];
 
+    /** En el orden en que se ofrecen: la primera activa es la que aparece al abrir. */
+    private const array KID_DOORS = ['FACES', 'CARD', 'FAMILY', 'REMEMBERED', 'SECRET'];
+
     public function __construct(private TenantContext $context) {}
 
     public function show(): JsonResponse
     {
-        return new JsonResponse(['data' => $this->now(), 'google_ready' => UsedFeatures::googleReady()]);
+        return new JsonResponse(['data' => $this->now(), 'google_ready' => UsedFeatures::googleReady(), 'kid_doors' => self::doors(DB::table('tenant_settings')->value('kid_doors'))]);
     }
 
     public function update(Request $request): JsonResponse
@@ -72,6 +76,30 @@ final readonly class DetailsController
         });
 
         return $this->show();
+    }
+
+    /** Cómo entran los niños de un jardín. Siempre queda al menos una forma. */
+    public function kidDoors(Request $request): JsonResponse
+    {
+        $request->validate(['ways' => ['required', 'array', 'min:1'], 'ways.*' => ['string', 'distinct', Rule::in(self::KID_DOORS)]], ['ways.*' => 'Debe quedar al menos una forma de entrar.']);
+        $ways = array_values(array_intersect(self::KID_DOORS, $request->array('ways')));
+        DB::transaction(function () use ($ways, $request): void {
+            $before = self::doors(DB::table('tenant_settings')->lockForUpdate()->value('kid_doors'));
+            if ($before === $ways) {
+                return;
+            }
+            DB::table('tenant_settings')->update(['kid_doors' => '{'.implode(',', $ways).'}', 'updated_at' => now()]);
+            DB::table('audit_events')->insert(['tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->context->userId(), 'action' => 'institution.kid_doors_changed',
+                'subject_type' => 'institution', 'subject_id' => $this->context->tenantId(), 'ip_address' => $request->ip(), 'changes_json' => json_encode(['kid_doors' => [$before, $ways]], JSON_THROW_ON_ERROR)]);
+        });
+
+        return new JsonResponse(['data' => $ways]);
+    }
+
+    /** @return list<string> */
+    public static function doors(mixed $saved): array
+    {
+        return is_string($saved) ? array_values(array_intersect(self::KID_DOORS, explode(',', trim($saved, '{}')))) : [];
     }
 
     /** @return array<string, string|int|bool|null> */

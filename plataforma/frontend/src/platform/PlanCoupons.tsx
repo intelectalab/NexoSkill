@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { dayOf, plainDay } from '../dates';
 import { card, Tag } from '../participation/common';
+import { useOpening } from '../router';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Dialog } from '../ui/Dialog';
@@ -19,6 +20,7 @@ const t = offersTexts.coupons;
 export function PlanCoupons({ edits }: { edits: boolean }) {
   const [list, error, setList] = useLoad(offersApi.coupons, 'plan-coupons');
   const [editing, setEditing] = useState<PlanCoupon | 'new' | null>(null);
+  useOpening(edits, () => setEditing('new'));
   return (
     <main className="mx-auto grid max-w-7xl gap-6 px-4 py-8">
       <header className="flex flex-wrap items-start justify-between gap-3">

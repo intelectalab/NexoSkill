@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Infrastructure;
 
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -24,7 +25,13 @@ final readonly class ClassroomDoors
         'sun', 'moon', 'star', 'flower', 'tree', 'apple', 'banana', 'strawberry', 'carrot', 'grapes', 'ball', 'balloon', 'car', 'bus', 'house', 'heart',
         'cloud', 'rainbow', 'umbrella', 'hat', 'gift', 'key', 'clock', 'book', 'backpack', 'corn', 'orange', 'bird', 'leaf', 'mountain', 'milk', 'egg', 'bread', 'pencil'];
 
-    public function __construct(private TenantContext $context) {}
+    /** Con los que se arman los dibujos secretos: seis muy distintos, para que un niño los recuerde. */
+    public const array SECRETS = ['sun', 'fish', 'flower', 'house', 'moon', 'apple'];
+
+    /** Las formas de entrar que sirven en un equipo del aula. */
+    private const array IN_ROOM = ['FACES', 'CARD', 'SECRET'];
+
+    public function __construct(private TenantContext $context, private KidDevices $devices) {}
 
     /**
      * Las que están abiertas ahora.
@@ -40,13 +47,13 @@ final readonly class ClassroomDoors
     /**
      * Los niños de una sección, con su dibujo. A quien le falta uno se le da el primero libre.
      *
-     * @return list<array{id: string, name: string, drawing: string|null, problem: 'AUTHORIZATION'|'SUSPENDED'|null}>
+     * @return list<array{id: string, name: string, drawing: string|null, problem: 'AUTHORIZATION'|'SUSPENDED'|null, secret: array{string, string}|null, devices: int}>
      */
     public function children(string $groupId): array
     {
         return $this->context->elevate(function () use ($groupId): array {
             $children = $this->members($groupId);
-            if ($children->contains('drawing', null)) {
+            if ($children->contains(fn (stdClass $c): bool => $c->drawing === null || $c->secret_one === null)) {
                 $children = DB::transaction(function () use ($groupId): Collection {
                     // Dos personas miran a la vez: la segunda espera y ya los encuentra repartidos
                     DB::table('groups')->where('id', $groupId)->lockForUpdate()->value('id');
@@ -57,13 +64,47 @@ final readonly class ClassroomDoors
                         DB::table('group_members')->where('group_id', $groupId)->where('user_id', $child->id)->update(['drawing' => $child->drawing]);
                     }
 
+                    foreach ($children->whereNull('secret_one') as $child) {
+                        [$child->secret_one, $child->secret_two] = $this->giveSecret($groupId, $child->id);
+                    }
+
                     return $children;
                 });
             }
 
-            /** @var list<array{id: string, name: string, drawing: string|null, problem: 'AUTHORIZATION'|'SUSPENDED'|null}> */
-            return array_values($children->map(fn (stdClass $c): array => ['id' => $c->id, 'name' => trim("{$c->first_name} {$c->last_name}"), 'drawing' => $c->drawing, 'problem' => self::problem($c)])->all());
+            $devices = $this->devices->count(array_values($children->pluck('id')->all()));
+
+            /** @var list<array{id: string, name: string, drawing: string|null, problem: 'AUTHORIZATION'|'SUSPENDED'|null, secret: array{string, string}|null, devices: int}> */
+            return array_values($children->map(fn (stdClass $c): array => ['id' => $c->id, 'name' => trim("{$c->first_name} {$c->last_name}"), 'drawing' => $c->drawing, 'problem' => self::problem($c),
+                'secret' => $c->secret_one === null ? null : [$c->secret_one, $c->secret_two], 'devices' => $devices[$c->id] ?? 0])->all());
         });
+    }
+
+    /** Otros dos dibujos secretos para ese niño. */
+    public function newSecret(string $groupId, string $studentId): void
+    {
+        $this->context->elevate(function () use ($groupId, $studentId): void {
+            abort_unless(DB::table('group_members')->where('group_id', $groupId)->where('user_id', $studentId)->exists(), 404);
+            $this->giveSecret($groupId, $studentId);
+        });
+    }
+
+    /** ¿Son los dos de ese niño, y en su orden? */
+    public function knowsSecret(string $doorId, string $studentId, string $one, string $two): bool
+    {
+        return $this->context->elevate(fn (): bool => DB::table('group_members')->where('group_id', $this->door($doorId)->group_id ?? null)->where('user_id', $studentId)->where('secret_one', $one)->where('secret_two', $two)->exists());
+    }
+
+    /** @return array{string, string} */
+    private function giveSecret(string $groupId, string $studentId): array
+    {
+        $now = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $studentId)->first(['secret_one', 'secret_two']);
+        do {
+            [$one, $two] = Arr::shuffle(self::SECRETS);
+        } while ($now !== null && $now->secret_one === $one && $now->secret_two === $two);
+        DB::table('group_members')->where('group_id', $groupId)->where('user_id', $studentId)->update(['secret_one' => $one, 'secret_two' => $two]);
+
+        return [$one, $two];
     }
 
     /** Si otro niño ya lo tenía, se lo cambian. */
@@ -90,6 +131,9 @@ final readonly class ClassroomDoors
      */
     public function show(string $groupId, string $openedBy): array
     {
+        if (array_intersect(self::IN_ROOM, $this->devices->ways()) === []) {
+            throw ValidationException::withMessages(['door' => 'Tu institución no tiene activa ninguna forma de entrar en el aula.']);
+        }
         if ($this->children($groupId) === []) {
             throw ValidationException::withMessages(['door' => 'Esta sección todavía no tiene alumnos.']);
         }
@@ -128,9 +172,10 @@ final readonly class ClassroomDoors
     }
 
     /**
-     * Lo que ve un equipo autorizado: el nombre de la sección y de cada niño, y su dibujo. Nada más.
+     * Lo que ve un equipo autorizado: el nombre de la sección, cómo se entra y, si se entra tocando, el nombre de cada
+     * niño y su dibujo. Nada más.
      *
-     * @return array{name: string, children: list<array{name: string, drawing: string}>}|null
+     * @return array{name: string, ways: list<string>, children: list<array{name: string, drawing: string}>}|null
      */
     public function faces(string $doorId): ?array
     {
@@ -141,8 +186,12 @@ final readonly class ClassroomDoors
             }
             $children = $this->members($door->group_id)->filter(fn (stdClass $c): bool => $c->drawing !== null && self::problem($c) === null);
             $repeated = $children->countBy('first_name');
+            $ways = array_values(array_intersect(self::IN_ROOM, $this->devices->ways()));
+            if (array_diff($ways, ['CARD']) === []) {
+                return ['name' => $door->name, 'ways' => $ways, 'children' => []];
+            }
 
-            return ['name' => $door->name, 'children' => array_values($children->map(fn (stdClass $c): array => [
+            return ['name' => $door->name, 'ways' => $ways, 'children' => array_values($children->map(fn (stdClass $c): array => [
                 // La inicial, solo si hay dos con el mismo nombre
                 'name' => $c->first_name.($repeated[$c->first_name] > 1 ? ' '.mb_substr($c->last_name, 0, 1).'.' : ''), 'drawing' => $c->drawing,
             ])->all())];
@@ -220,7 +269,7 @@ final readonly class ClassroomDoors
     private function members(string $groupId): Collection
     {
         return DB::table('group_members as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.group_id', $groupId)->orderBy('u.first_name')->orderBy('u.last_name')->orderBy('u.id')
-            ->get(['u.id', 'u.first_name', 'u.last_name', 'u.status', 'm.drawing', DB::raw('app.needs_authorization(u.id) as needs_authorization')]);
+            ->get(['u.id', 'u.first_name', 'u.last_name', 'u.status', 'm.drawing', 'm.secret_one', 'm.secret_two', DB::raw('app.needs_authorization(u.id) as needs_authorization')]);
     }
 
     /** @return 'AUTHORIZATION'|'SUSPENDED'|null */

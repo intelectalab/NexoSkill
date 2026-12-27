@@ -23,6 +23,7 @@ import { useLoad } from '../ui/useLoad';
 import type { Institution, Me } from './api';
 import { BandSlot } from './band';
 import { Create } from './Create';
+import { useFinderKey } from '../ui/FinderBox';
 import { Finder } from './Finder';
 import { type Group, groupIcons, groupName, type MenuItem, menuOf } from './menus';
 import { texts } from './texts';
@@ -246,17 +247,7 @@ export function Shell({
     else drawer.current?.close();
   }, [open]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
-      // Con otra ventana abierta, el atajo no pone una encima
-      if (guest || document.querySelector('dialog[open]')) return;
-      event.preventDefault();
-      setDialog('find');
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [guest]);
+  useFinderKey(() => setDialog('find'), !guest);
 
   const shrink = () => {
     localStorage.setItem(SMALL, small ? '0' : '1');

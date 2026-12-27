@@ -13,7 +13,7 @@ import { clientsApi, type Health, type KeptClient } from './clientsApi';
 import { clientsTexts, daysTo } from './clientsTexts';
 import { InstitutionForm } from './InstitutionForm';
 import { plansTexts } from './plansTexts';
-import { isByPath } from '../router';
+import { isByPath, useOpening } from '../router';
 
 const t = clientsTexts.list;
 type Show = 'all' | 'risk' | 'watch' | 'trial' | 'late' | 'near';
@@ -58,6 +58,7 @@ export function ClientList({ creates }: { creates: boolean }) {
   const [q, setQ] = useState('');
   const [adding, setAdding] = useState(false);
   const search = useDeferredValue(q.trim().toLowerCase());
+  useOpening(creates, () => setAdding(true));
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">

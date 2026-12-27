@@ -70,6 +70,7 @@ final class World
         $this->add('group_members', null, ['group_id' => $this->id['grupo'], 'user_id' => $this->id['ana']]);
         $this->add('kid_game_tasks', null, ['group_id' => $this->id['grupo'], 'world' => 'num', 'stop' => 1, 'due_on' => '2026-12-31', 'created_by' => $this->id['docente']]);
         $this->add('classroom_doors', null, ['group_id' => $this->id['grupo'], 'opened_by' => $this->id['docente'], 'token_hash' => hash('sha256', Str::random()), 'token_expires_at' => now()->addMinute(), 'closes_at' => now()->addHour()]);
+        $this->add('kid_devices', null, ['student_id' => $this->id['ana'], 'invited_by' => $this->id['docente'], 'token_hash' => hash('sha256', Str::random()), 'expires_at' => now()->addHour()]);
         $this->add('course_groups', null, ['course_id' => $this->id['curso'], 'group_id' => $this->id['grupo']]);
 
         foreach (['tarea' => 'TASK', 'cuestionario' => 'QUIZ', 'foro' => 'FORUM', 'muro' => 'WALL', 'eleccion' => 'CHOICE', 'encuesta' => 'SURVEY', 'glosario' => 'GLOSSARY', 'video' => 'VIDEO', 'clase' => 'LIVE'] as $name => $type) {

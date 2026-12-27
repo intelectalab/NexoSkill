@@ -18,6 +18,21 @@ export const texts = {
     home: 'Con mamá o papá',
     adult: 'Soy familia o maestra',
     hello: '¡Hola!',
+    ways: { FACES: 'Tocar mi dibujo', CARD: 'Mostrar mi tarjeta', SECRET: 'Mis dibujos secretos' },
+    card: {
+      title: 'Muestra tu tarjeta',
+      ask: 'Acércala a la cámara.',
+      camera: 'Lo que ve la cámara',
+      byHand: 'Pide a tu maestra que la lea con la cámara de la tablet.',
+      blocked: 'La cámara no se pudo abrir. Pide ayuda a tu maestra.',
+      other: 'Esa no es una tarjeta del aula.',
+    },
+    secret: {
+      ask: 'Toca tu dibujo. Después, tus dos dibujos secretos.',
+      two: 'Toca tus dos dibujos secretos',
+      chosen: (n: number) => `${String(n)} de 2 elegidos`,
+      back: 'Volver',
+    },
     closed: 'Pide a tu maestra que abra esta tablet.',
     closedDetail:
       'Maestra: en tu cuenta, entra a «Mis aulas», toca «Preparar el ingreso» y escanea el código con esta tablet, o escribe aquí sus seis números.',
@@ -27,7 +42,16 @@ export const texts = {
       change: 'Soy la maestra: cambiar de aula',
     },
   },
+  remembered: {
+    enter: 'Entrar',
+    ask: (name: string) => `¡Hola, ${name}! Toca el botón amarillo.`,
+    not: (name: string) => `Este equipo no es de ${name}`,
+    title: '¿Olvidar este equipo?',
+    detail: 'La próxima vez habrá que pedir otro enlace a su maestra.',
+    yes: 'Sí, olvidarlo',
+  },
   expired: {
+    home: 'Este enlace no abrió',
     title: 'El código ya venció',
     card: 'Esta tarjeta no abrió',
     cardBack: 'Volver al inicio',
@@ -128,10 +152,38 @@ export const staffTexts = {
   here: 'Usar este equipo',
   hereNote: 'Tu sesión se cierra aquí y salen los dibujos.',
   children: 'Los niños y sus dibujos',
-  change: (name: string, drawing: string) => `Cambiar el dibujo de ${name}. Ahora: ${drawing}`,
+  change: (name: string, drawing: string) => `Cambiar el ingreso de ${name}. Su dibujo: ${drawing}`,
   noDrawing: 'sin dibujo',
-  choose: (name: string) => `Elige el dibujo de ${name}`,
+  choose: (name: string) => `Cómo entra ${name}`,
+  drawing: 'Su dibujo',
   swap: 'Si otro niño ya lo tiene, se lo cambian.',
+  secret: {
+    title: 'Sus dibujos secretos',
+    now: (one: string, two: string) => `Primero ${one}, después ${two}.`,
+    change: 'Darle otros dos',
+    note: 'Son pocas combinaciones: ayudan a que nadie entre por otro niño, pero no son una contraseña.',
+  },
+  home: {
+    title: 'El equipo de su casa',
+    detail: (hours: number) =>
+      `La familia lo abre una sola vez en su tablet o celular. Vence en ${String(hours)} horas si nadie lo abre.`,
+    create: 'Crear el enlace',
+    another: 'Crear otro enlace',
+    whatsapp: 'Enviar por WhatsApp',
+    message: (name: string, link: string) =>
+      `Hola. Con este enlace, ${name} entra a sus juegos desde casa. Ábrelo una sola vez, en el equipo que va a usar: ${link}`,
+    careful: 'Envíalo solo a su familia: quien lo abra primero entra a su espacio.',
+    devices: (n: number) =>
+      n === 0
+        ? 'Ningún equipo lo recuerda todavía.'
+        : n === 1
+          ? '1 equipo lo recuerda.'
+          : `${String(n)} equipos lo recuerdan.`,
+    forget: 'Olvidar sus equipos',
+    forgetDetail: (name: string) =>
+      `Los equipos que recuerdan a ${name} dejarán de abrir su espacio. Para volver a usarlos hará falta otro enlace.`,
+    forgetYes: 'Sí, olvidarlos',
+  },
   problems: {
     AUTHORIZATION: 'Falta la autorización de su familia: no puede entrar.',
     SUSPENDED: 'Su cuenta está suspendida: no puede entrar.',
@@ -156,4 +208,48 @@ export const staffTexts = {
     remove: 'Quitar',
     removeYes: 'Sí, quitar',
   },
+};
+
+/** «Cómo entran los niños», para quien administra. */
+export const waysTexts = {
+  title: 'Cómo entran los niños',
+  detail: 'Puedes activar varias. La primera activa es la que aparece al abrir la tablet.',
+  last: 'Debe quedar al menos una.',
+  on: 'Activa',
+  off: 'Apagada',
+  mix: 'Mientras «Tocar su dibujo» siga activa, un niño puede entrar sin sus dibujos secretos.',
+  room: 'En el aula',
+  home: 'En casa',
+  ways: {
+    FACES: [
+      'Tocar su dibujo',
+      'La maestra abre la tablet al empezar el día y el niño toca su dibujo.',
+      'room',
+      'Solo funciona en las tablets que abrió la maestra, hasta que termina el día.',
+    ],
+    CARD: [
+      'Mostrar su tarjeta',
+      'Acerca a la cámara una tarjeta con su código.',
+      'room',
+      'Si se pierde, la maestra la cambia y la anterior deja de servir.',
+    ],
+    FAMILY: [
+      'Con mamá o papá',
+      'En casa, la familia entra con su cuenta y elige quién va a jugar.',
+      'home',
+      'Para volver a la parte de la familia se pide la contraseña.',
+    ],
+    REMEMBERED: [
+      'Equipo recordado',
+      'La familia abre una vez el enlace que le manda la maestra. Desde entonces, ese equipo saluda al niño por su nombre.',
+      'home',
+      'Úsalo solo en un equipo de la casa. La familia lo puede olvidar cuando quiera.',
+    ],
+    SECRET: [
+      'Dibujos secretos',
+      'El niño toca su dibujo y después otros dos que solo él conoce.',
+      'room',
+      'Para equipos compartidos. Son pocas combinaciones: no es una contraseña.',
+    ],
+  } satisfies Record<string, [string, string, 'room' | 'home', string]>,
 };

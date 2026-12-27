@@ -45,6 +45,7 @@ import {
   type PendingWork,
 } from './api';
 import { HomeGames } from './HomeGames';
+import { HomePhotos } from './HomePhotos';
 import { texts } from './texts';
 
 const list = 'border-line bg-surface divide-line divide-y rounded-2xl border';
@@ -236,7 +237,8 @@ function WithOverview({
           ) : page === '/tareas' ? (
             <>
               {o.kinder && <HomeGames child={child} />}
-              {(!o.kinder || o.pending.length > 0) && <AllWork pending={o.pending} />}
+              {o.kinder && <HomePhotos child={child} />}
+              <OtherWork kinder={o.kinder !== null} pending={o.pending} />
             </>
           ) : (
             <Summary overview={o} />
@@ -461,6 +463,12 @@ function WorkList({ work }: { work: PendingWork[] }) {
       })}
     </ul>
   );
+}
+
+/** En kinder las tareas ya están arriba, con su foto: aquí queda lo demás. */
+function OtherWork({ kinder, pending }: { kinder: boolean; pending: PendingWork[] }) {
+  const rest = kinder ? pending.filter((w) => w.type !== 'TASK') : pending;
+  return kinder && rest.length === 0 ? null : <AllWork pending={rest} />;
 }
 
 function AllWork({ pending }: { pending: PendingWork[] }) {

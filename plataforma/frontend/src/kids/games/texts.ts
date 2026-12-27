@@ -32,6 +32,7 @@ export const texts = {
   pickThing: 'Primero toca una figura.',
   pickDrawing: 'Primero toca un dibujo.',
   hour: 'Reloj',
+  strip: 'Una tira cortada en partes iguales',
   end: '¡Lo lograste!',
   sticker: 'Nueva figurita:',
   stickerSaid: (name: string) => `¡Lo lograste! Ganaste una figurita: ${name}.`,

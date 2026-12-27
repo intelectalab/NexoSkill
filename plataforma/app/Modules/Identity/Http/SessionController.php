@@ -15,6 +15,7 @@ use App\Modules\Identity\Domain\Role;
 use App\Modules\Identity\Infrastructure\AccessTokens;
 use App\Modules\Identity\Infrastructure\ClassroomDoors;
 use App\Modules\Identity\Infrastructure\GoogleAccounts;
+use App\Modules\Identity\Infrastructure\KidDevices;
 use App\Modules\Identity\Infrastructure\PersonFinder;
 use App\Modules\Identity\Infrastructure\SupportVisits;
 use App\Modules\Tenancy\Application\Contracts\Features;
@@ -51,6 +52,7 @@ final readonly class SessionController
         private ChildClassrooms $classrooms,
         private Features $features,
         private SupportVisits $visits,
+        private KidDevices $devices,
     ) {}
 
     public function show(Request $request): JsonResponse
@@ -172,12 +174,19 @@ final readonly class SessionController
         return (new JsonResponse(['data' => $this->doors->faces($door->id)]))->withCookie($cookie);
     }
 
-    /** Un niño toca su dibujo. */
+    /** Un niño toca su dibujo y, donde se piden, sus dos dibujos secretos. */
     public function touchDrawing(Request $request): JsonResponse
     {
-        $request->validate(['drawing' => ['required', 'string', 'max:40']]);
+        $request->validate(['drawing' => ['required', 'string', 'max:40'], 'secret' => ['nullable', 'array', 'size:2'], 'secret.*' => ['string', 'max:40']]);
         $door = $this->deviceDoor($request);
+        $secret = $request->filled('secret');
+        if (! $this->devices->allows($secret ? 'SECRET' : 'FACES')) {
+            return new JsonResponse(['code' => 'WAY_CLOSED', 'message' => 'Así ya no se entra. Avisa a tu docente.'], 410);
+        }
         $id = $door === null ? null : $this->doors->childWith($door, $request->string('drawing')->value());
+        if ($secret && $door !== null && $id !== null && ($wrong = $this->wrongSecret($request, $door, $id)) !== null) {
+            return $wrong;
+        }
         $person = $id === null ? null : $this->people->byId($id);
 
         return $person?->canEnterByDrawing()
@@ -185,10 +194,30 @@ final readonly class SessionController
             : new JsonResponse(['code' => 'DOOR_EXPIRED', 'message' => 'El ingreso con dibujos se cerró. Avisa a tu docente.'], 410);
     }
 
+    /** Son pocas combinaciones: tras diez fallos hay que esperar o pedir ayuda. */
+    private function wrongSecret(Request $request, string $door, string $student): ?JsonResponse
+    {
+        $limit = "secret:$door|$student";
+        $help = new JsonResponse(['code' => 'SECRET_HELP', 'message' => 'Pide ayuda a tu maestra.'], 422);
+        if (RateLimiter::tooManyAttempts($limit, 10)) {
+            return $help;
+        }
+        if ($this->doors->knowsSecret($door, $student, $request->string('secret.0')->value(), $request->string('secret.1')->value())) {
+            RateLimiter::clear($limit);
+
+            return null;
+        }
+
+        return RateLimiter::hit($limit, 600) > 2 ? $help : new JsonResponse(['code' => 'SECRET_WRONG', 'message' => 'Casi. Prueba otra vez.'], 422);
+    }
+
     /** Un niño muestra su tarjeta a la cámara de un equipo autorizado. */
     public function showCard(Request $request): JsonResponse
     {
         $request->validate(['card' => ['required', 'string', 'max:80']]);
+        if (! $this->devices->allows('CARD')) {
+            return new JsonResponse(['code' => 'WAY_CLOSED', 'message' => 'Aquí no se entra con tarjeta. Avisa a tu docente.'], 410);
+        }
         $door = $this->deviceDoor($request);
         $id = $door === null ? null : $this->doors->childWithCard($door, $request->string('card')->value());
         $person = $id === null ? null : $this->people->byId($id);
@@ -203,7 +232,7 @@ final readonly class SessionController
     {
         $request->validate(['student_id' => ['required', 'uuid']]);
         $child = $this->people->byId($family->child($request->string('student_id')->value())['id']);
-        if ($child === null || ! $child->canEnterByDrawing() || ! $this->classrooms->isChild($child->id)) {
+        if ($child === null || ! $this->devices->allows('FAMILY') || ! $child->canEnterByDrawing() || ! $this->classrooms->isChild($child->id)) {
             return new JsonResponse(['code' => 'CHILD_CLOSED', 'message' => 'Su espacio de juegos no está abierto. Consulta con su institución.'], 409);
         }
 
@@ -369,9 +398,9 @@ final readonly class SessionController
         return new JsonResponse(['code' => 'LOGIN_EXPIRED', 'message' => $message], 409);
     }
 
-    private function enter(Request $request, Person $person, ?string $door = null, ?Person $guardian = null): JsonResponse
+    public function enter(Request $request, Person $person, ?string $door = null, ?Person $guardian = null, ?string $device = null): JsonResponse
     {
-        $this->signedIn->open($request->session(), $person, $door, $guardian);
+        $this->signedIn->open($request->session(), $person, $door, $guardian, device: $device);
         $this->context->elevate(fn () => DB::table('users')->where('id', $person->id)->update(['last_login_at' => now()]));
 
         return new JsonResponse(['data' => $this->present($request, $person)]);

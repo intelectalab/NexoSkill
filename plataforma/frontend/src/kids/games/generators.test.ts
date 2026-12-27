@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { art, stickers } from './art';
+import { english, readings, science } from './facts';
 import { type Game, gameNames, generators, type Question, rounds, type Shown } from './generators';
 import { colors, shapes } from './shapes';
 import { follow, type Point, traces } from './traces';
@@ -17,7 +18,8 @@ function seeded(seed: number) {
 }
 const REPEAT = 1000;
 const games = Object.keys(generators) as Game[];
-const read = (shown: Shown) => (shown.type === 'text' ? shown.value : JSON.stringify(shown));
+const read = (shown: Shown) =>
+  shown.type === 'text' || shown.type === 'phrase' ? shown.value : JSON.stringify(shown);
 const total = (sum: string) => sum.split('+').reduce((all, n) => all + Number(n), 0);
 const capital = (word: string) => word.charAt(0).normalize('NFD').charAt(0).toUpperCase();
 const kinds = ['cat fish duck bear bee', 'apple grapes banana', 'sun moon star'];
@@ -27,6 +29,33 @@ function solve(game: Game, q: Extract<Question, { kind: 'choose' }>): boolean[] 
   const { shown, options, say } = q;
   const number = (good: number) =>
     options.map((o) => o.type === 'text' && o.value === String(good));
+  if (shown?.type === 'fraction')
+    return options.map((o) => {
+      const [up = 0, down = 1] = o.type === 'text' ? o.value.split('/').map(Number) : [];
+      return up * shown.parts === shown.taken * down;
+    });
+  if (shown?.type === 'numbers') {
+    const [a = 0, b = 0, c = 0, d = 0] = shown.values;
+    return number(b - a === c - b ? d + (d - c) : d * 2);
+  }
+  if (game === 'equation' && shown?.type === 'text') {
+    const [, left = '', right = ''] = /^(.+) = (\d+)$/.exec(shown.value) ?? [];
+    return options.map((o) => {
+      const x = o.type === 'text' ? +o.value : NaN;
+      const n = Number(/\d+/.exec(left)?.[0]);
+      return +right === (left.includes('+') ? x + n : left.includes('−') ? x - n : x * n);
+    });
+  }
+  if (game === 'proportion') {
+    const [a = 0, b = 0, c = 0] = [...say.matchAll(/\d+/g)].map(Number);
+    return number(say.includes('por ciento') ? (a * b) / 100 : (b / a) * c);
+  }
+  if (game === 'reading')
+    return options.map((o) => readings.some((r) => r.ask === say && read(o) === r.right));
+  if (game === 'science')
+    return options.map((o) => science.some((r) => r.ask === say && read(o) === r.right));
+  if (game === 'english' && shown?.type === 'picture')
+    return options.map((o) => read(o) === english[shown.drawing]);
   if (shown?.type === 'sum') return number(shown.first + shown.second);
   if (shown?.type === 'group') return number(shown.count - (shown.gone ?? 0));
   if (shown?.type === 'clock')
@@ -62,13 +91,13 @@ function solve(game: Game, q: Extract<Question, { kind: 'choose' }>): boolean[] 
   );
 }
 
-it('son los 26 juegos, y cada uno tiene su nombre', () => {
-  expect(games).toHaveLength(26);
-  expect(new Set(Object.values(gameNames)).size).toBe(26);
+it('son los 33 juegos, y cada uno tiene su nombre', () => {
+  expect(games).toHaveLength(33);
+  expect(new Set(Object.values(gameNames)).size).toBe(33);
 });
 
 describe.each(games)('%s', (game) => {
-  it.each([0, 1])('una sola respuesta correcta y opciones distintas, edad %i', (ageGroup) => {
+  it.each([0, 1, 2])('una sola respuesta correcta y opciones distintas, edad %i', (ageGroup) => {
     const random = seeded(ageGroup + 7);
     const positions = new Set<number>();
     let options = 0;
@@ -136,7 +165,7 @@ describe.each(games)('%s', (game) => {
     const random = seeded(3);
     const sizes = new Set<number>();
     for (let i = 0; i < 200; i++) {
-      const played = rounds(game, i % 2, random);
+      const played = rounds(game, i % 3, random);
       sizes.add(played.length);
       const keys = played.map((q) =>
         q.kind === 'choose' ? q.say + JSON.stringify([q.shown, q.options]) : JSON.stringify(q),

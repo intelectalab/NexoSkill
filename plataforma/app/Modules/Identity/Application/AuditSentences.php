@@ -19,6 +19,9 @@ final class AuditSentences
         'person.phone_forgotten' => ['access', 'quitó el teléfono de {person}, para que vincule otro'],
         'classroom.opened' => ['access', 'abrió el ingreso con dibujos de un aula'],
         'classroom.card_changed' => ['access', 'cambió la tarjeta de ingreso de un niño'],
+        'classroom.secret_changed' => ['access', 'cambió los dibujos secretos de un niño'],
+        'classroom.home_link' => ['access', 'creó el enlace para el equipo de la casa de un niño'],
+        'classroom.home_forgotten' => ['access', 'olvidó los equipos de la casa de un niño'],
         'classroom.closed' => ['access', 'cerró el ingreso con dibujos de un aula'],
 
         'person.created' => ['people', 'agregó a {person}'],
@@ -143,6 +146,7 @@ final class AuditSentences
         'complaint.answered' => ['institution', 'respondió la reclamación {name}'],
         'campus.saved' => ['institution', 'guardó la sede «{name}»'],
         'campus.deleted' => ['institution', 'eliminó la sede «{name}»'],
+        'institution.kid_doors_changed' => ['institution', 'cambió cómo entran los niños'],
         'institution.created' => ['institution', 'creó la institución'],
         'institution.signed_up' => ['institution', 'abrió el aula al confirmarse su registro'],
         'institution.updated' => ['institution', 'cambió los datos de la institución'],

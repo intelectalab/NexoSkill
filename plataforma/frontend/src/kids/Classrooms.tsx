@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
 import { drawing } from '../questions/board/catalog';
-import { DrawingPicker } from '../questions/board/DrawingPicker';
 import { navigate } from '../router';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -10,6 +9,7 @@ import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Classroom, type ClassroomDetail, type Code, type Door, kids } from './api';
+import { ChildEntrance } from './ChildEntrance';
 import { Picture } from './parts';
 import { RoomGames } from './RoomGames';
 import { staffTexts as t } from './texts';
@@ -119,21 +119,18 @@ function Entrance({ classroom, onClose }: { classroom: Classroom; onClose: () =>
   if (child)
     return (
       <Dialog key="child" title={t.choose(child.name)} onClose={() => setChild(null)} wide>
-        <div className="grid gap-4">
-          <p className="text-muted">{t.swap}</p>
-          <DrawingPicker
-            value={child.drawing}
-            onPick={(next) => {
-              void kids.draw(id, child.id, next).then((saved) => {
-                setDetail(saved);
-                setChild(null);
-              });
-            }}
-          />
-          <Button look="plain" className="justify-self-start" onClick={() => setChild(null)}>
-            {t.back}
-          </Button>
-        </div>
+        <ChildEntrance
+          room={id}
+          child={child}
+          ways={detail?.ways ?? []}
+          onSaved={(saved) => {
+            setDetail(saved);
+            const now = saved.children.find((c) => c.id === child.id);
+            // Elegido su dibujo se vuelve a la lista; lo demás se sigue viendo aquí
+            setChild(now && now.drawing === child.drawing ? now : null);
+          }}
+          onBack={() => setChild(null)}
+        />
       </Dialog>
     );
 

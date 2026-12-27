@@ -1,4 +1,5 @@
 import { type Sticker, stickers } from './art';
+import { english, readings, science } from './facts';
 import type { Color, Shape } from './shapes';
 import { colors, shapes } from './shapes';
 import type { Glyph } from './traces';
@@ -18,6 +19,12 @@ export type Shown =
   /** Una fila que sigue un orden y termina en un hueco. */
   | { type: 'row'; drawings: Sticker[] }
   | { type: 'clock'; hour: number }
+  /** Palabras: una lectura o una respuesta escrita. */
+  | { type: 'phrase'; value: string }
+  /** Una tira cortada en partes iguales, con algunas pintadas. */
+  | { type: 'fraction'; parts: number; taken: number }
+  /** Números en orden que terminan en un hueco. */
+  | { type: 'numbers'; values: number[] }
   /** Una palabra con su dibujo y una letra escondida. */
   | { type: 'word'; drawing: Sticker; word: string; hidden: number };
 
@@ -71,6 +78,7 @@ function choices(random: Random, right: Shown, wrong: Shown[]) {
   return { kind: 'choose' as const, options, answer: options.indexOf(right) };
 }
 const text = (value: string | number): Shown => ({ type: 'text', value: String(value) });
+const phrase = (value: string): Shown => ({ type: 'phrase', value });
 const picture = (drawing: Sticker): Shown => ({ type: 'picture', drawing });
 
 /** La correcta y dos números más, todos distintos. */
@@ -195,7 +203,7 @@ const pattern =
     };
   };
 
-/** Los 26 juegos. Cada uno inventa una pregunta; la mecánica con que se juega sale de su `kind`. */
+/** Los 33 juegos. Cada uno inventa una pregunta; la mecánica con que se juega sale de su `kind`. */
 export const generators = {
   count: (ageGroup, random) => {
     const count = between(random, 1, ageGroup > 0 ? 9 : 5);
@@ -478,6 +486,117 @@ export const generators = {
       ),
     };
   },
+  // De 9 a 11 años
+  fraction: (_, random) => {
+    const parts = between(random, 2, 8);
+    const taken = between(random, 1, parts - 1);
+    // 2/4 y 1/2 son la misma cantidad: no pueden ser dos respuestas distintas
+    const others = [
+      [parts - taken, parts],
+      [taken, parts + 1],
+      [taken, parts + 2],
+      [parts, taken],
+      [taken + 1, parts + 2],
+    ].filter(([up = 0, down = 1]) => up * parts !== taken * down);
+    return {
+      say: '¿Qué parte de la tira está pintada?',
+      shown: { type: 'fraction', parts, taken },
+      after: `Son ${String(parts)} partes iguales y ${String(taken)} ${taken === 1 ? 'pintada' : 'pintadas'}.`,
+      ...choices(
+        random,
+        text(`${String(taken)}/${String(parts)}`),
+        some(random, others, 2).map(([up, down]) => text(`${String(up)}/${String(down)}`)),
+      ),
+    };
+  },
+  equation: (_, random) => {
+    const x = between(random, 2, 12);
+    const n = between(random, 2, 9);
+    const [shown, after] = pick(random, [
+      [`x + ${String(n)} = ${String(x + n)}`, `${String(x)} más ${String(n)} es ${String(x + n)}.`],
+      [`x − ${String(n)} = ${String(x)}`, `${String(x + n)} menos ${String(n)} es ${String(x)}.`],
+      [`${String(n)} · x = ${String(n * x)}`, `${String(n)} por ${String(x)} es ${String(n * x)}.`],
+    ]);
+    const right = shown.includes('−') ? x + n : x;
+    return {
+      say: '¿Cuánto vale la letra x?',
+      shown: text(shown),
+      after,
+      ...numbers(random, right, [right - 1, right + 1, right + 2, right + n]),
+    };
+  },
+  proportion: (_, random) => {
+    if (random() < 0.5) {
+      const percent = pick(random, [10, 20, 25, 50]);
+      const whole = between(random, 1, 10) * 20;
+      const right = (whole * percent) / 100;
+      return {
+        say: `¿Cuánto es el ${String(percent)} por ciento de ${String(whole)}?`,
+        shown: text(`${String(percent)} % de ${String(whole)}`),
+        ...numbers(random, right, [right + 5, right * 2, right + 10, whole - right]),
+      };
+    }
+    const each = between(random, 2, 6);
+    const few = between(random, 2, 4);
+    const more = few + between(random, 1, 5);
+    const right = each * more;
+    return {
+      say: `Si ${String(few)} cuestan ${String(few * each)} soles, ¿cuánto cuestan ${String(more)}?`,
+      shown: text(`${String(few)} → ${String(few * each)}`),
+      after: `Cada uno cuesta ${String(each)} soles.`,
+      ...numbers(random, right, [right - each, right + each, right + 1, few * each + more]),
+    };
+  },
+  sequence: (_, random) => {
+    const first = between(random, 1, 9);
+    const step = between(random, 2, 9);
+    const doubles = random() < 0.3;
+    const values = Array.from({ length: 5 }, (_n, i) =>
+      doubles ? first * 2 ** i : first + step * i,
+    );
+    const [right = 0, before = 0] = [values[4], values[3]];
+    return {
+      say: 'Mira los números. ¿Cuál sigue?',
+      shown: { type: 'numbers', values: values.slice(0, 4) },
+      after: doubles
+        ? 'Cada número es el doble del anterior.'
+        : `Van de ${String(step)} en ${String(step)}.`,
+      ...numbers(random, right, [right + 1, right - 1, right + 2, before + 1]),
+    };
+  },
+  reading: (_, random) => {
+    const { text: read, ask, right, wrong } = pick(random, readings as [(typeof readings)[0]]);
+    return {
+      say: ask,
+      shown: phrase(read),
+      ...choices(random, phrase(right), wrong.map(phrase)),
+    };
+  },
+  english: (_, random) => {
+    const known = Object.entries(english) as [Sticker, string][];
+    const [[drawing, name], ...others] = some(random, known, 3) as [
+      [Sticker, string],
+      ...[Sticker, string][],
+    ];
+    return {
+      say: `¿Cómo se dice ${stickers[drawing]} en inglés?`,
+      shown: picture(drawing),
+      ...choices(
+        random,
+        phrase(name),
+        others.map(([, word]) => phrase(word)),
+      ),
+    };
+  },
+  science: (_, random) => {
+    const { ask, right, wrong, after } = pick(random, science as [(typeof science)[0]]);
+    return {
+      say: ask,
+      shown: null,
+      after,
+      ...choices(random, phrase(right), wrong.map(phrase)),
+    };
+  },
 } satisfies Record<string, Generator>;
 export type Game = keyof typeof generators;
 
@@ -509,6 +628,13 @@ export const gameNames: Record<Game, string> = {
   whereLives: 'Dónde vive',
   flies: 'Quién vuela',
   oddOne: 'El intruso',
+  fraction: 'Fracciones',
+  equation: 'Ecuaciones',
+  proportion: 'Proporciones',
+  sequence: 'Sucesiones',
+  reading: 'Lectura',
+  english: 'Inglés',
+  science: 'Ciencia',
 };
 
 /** Cuántas preguntas trae una partida. Las que llevan más toques son menos. */

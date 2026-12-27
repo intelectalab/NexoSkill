@@ -5,6 +5,7 @@ import { amount } from '../billing/texts';
 import { dayOf } from '../dates';
 import { soles } from '../leads/look';
 import { Tag } from '../participation/common';
+import { useOpening } from '../router';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Dialog } from '../ui/Dialog';
@@ -27,6 +28,7 @@ export function Plans({ edits }: { edits: boolean }) {
   const [open, setOpen] = useState<{ what: 'edit' | 'announce'; plan: Plan | null } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const close = () => setOpen(null);
+  useOpening(edits && data !== null, () => setOpen({ what: 'edit', plan: null }));
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">

@@ -29,6 +29,7 @@ use App\Modules\Identity\Http\GoogleReturnController;
 use App\Modules\Identity\Http\GuestController;
 use App\Modules\Identity\Http\GuestLinkController;
 use App\Modules\Identity\Http\InstitutionSession;
+use App\Modules\Identity\Http\KidDeviceController;
 use App\Modules\Identity\Http\MoodleEntryController;
 use App\Modules\Identity\Http\PeopleController;
 use App\Modules\Identity\Http\PersonalAccount;
@@ -106,6 +107,14 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::post('session/drawing', [SessionController::class, 'touchDrawing']);
             Route::post('session/card', [SessionController::class, 'showCard'])->middleware('throttle:120,1');
             Route::middleware(Authenticate::class.':PARENT')->post('session/child', [SessionController::class, 'enterChild']);
+            Route::middleware(Authenticate::class.':PARENT')->prefix('family/{student}/devices')->whereUuid('student')->group(function (): void {
+                Route::get('/', [KidDeviceController::class, 'ofChild']);
+                Route::delete('{device}', [KidDeviceController::class, 'forget'])->whereUuid('device');
+            });
+            Route::get('session/device', [KidDeviceController::class, 'show']);
+            Route::post('session/device', [KidDeviceController::class, 'store'])->middleware('throttle:60,1');
+            Route::post('session/device/enter', [KidDeviceController::class, 'enter']);
+            Route::delete('session/device', [KidDeviceController::class, 'destroy']);
             Route::post('signup', [SessionController::class, 'signUp']);
             Route::post('session/google', [SessionController::class, 'google']);
             Route::post('session/google/enter', [SessionController::class, 'enterWithGoogle']);
@@ -129,6 +138,9 @@ final class IdentityServiceProvider extends ServiceProvider
                     Route::put('drawings', [ClassroomController::class, 'draw'])->middleware('may:attendance.take');
                     Route::get('cards', [ClassroomController::class, 'cards'])->middleware('may:attendance.take');
                     Route::post('cards/{student}', [ClassroomController::class, 'newCard'])->whereUuid('student')->middleware('may:attendance.take');
+                    Route::post('secrets/{student}', [ClassroomController::class, 'newSecret'])->whereUuid('student')->middleware('may:attendance.take');
+                    Route::post('devices/{student}', [ClassroomController::class, 'invite'])->whereUuid('student')->middleware('may:attendance.take');
+                    Route::delete('devices/{student}', [ClassroomController::class, 'forgetDevices'])->whereUuid('student')->middleware('may:attendance.take');
                     Route::post('door', [ClassroomController::class, 'open'])->middleware('may:attendance.take');
                     Route::delete('door', [ClassroomController::class, 'close'])->middleware('may:attendance.take');
                 });

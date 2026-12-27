@@ -1,9 +1,13 @@
-import { ChevronDown, Menu, X } from 'lucide-react';
+import { ChevronDown, Menu, Plus, Search, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
+import { useFinderKey } from '../ui/FinderBox';
 import { Link } from '../ui/Link';
 import { type Admin, api } from './api';
 import { type Group, groups, type Page, pagesOf } from './menu';
+import { teamCreates } from './create';
+import { finderTexts } from './finderTexts';
+import { TeamCreate, TeamFinder } from './TeamFinder';
 import { texts } from './texts';
 
 const ROW =
@@ -84,7 +88,9 @@ export function Shell({
 }) {
   const [open, setOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
+  const [dialog, setDialog] = useState<'find' | 'create' | null>(null);
   const pages = pagesOf(admin);
+  useFinderKey(() => setDialog('find'));
   useEffect(() => {
     if (open) drawer.current?.showModal();
     else drawer.current?.close();
@@ -139,7 +145,30 @@ export function Shell({
           >
             <Menu aria-hidden="true" />
           </button>
-          <span className="text-muted ml-auto min-w-0 truncate">{admin.name}</span>
+          <button
+            type="button"
+            onClick={() => setDialog('find')}
+            aria-keyshortcuts="Control+K"
+            className="text-muted hover:bg-soft sm:border-line sm:bg-surface flex size-11 shrink-0 items-center justify-center gap-2.5 rounded-full sm:w-auto sm:max-w-[27rem] sm:flex-1 sm:justify-start sm:border-2 sm:px-3.5"
+          >
+            <Search aria-hidden="true" className="max-sm:text-ink size-5 shrink-0" />
+            <span className="flex-1 truncate text-left max-sm:sr-only">{finderTexts.search}</span>
+            <kbd className="border-line rounded-md border px-1.5 font-sans text-[13px] max-lg:hidden">
+              Ctrl K
+            </kbd>
+          </button>
+          <span className="flex-1" />
+          {teamCreates(admin).length > 0 && (
+            <button
+              type="button"
+              onClick={() => setDialog('create')}
+              className="bg-accent text-on-accent rounded-button flex min-h-11 shrink-0 items-center gap-1 px-3 text-[15px] font-semibold hover:brightness-95 lg:min-h-9"
+            >
+              <Plus aria-hidden="true" className="size-5 sm:size-4" />
+              <span className="max-sm:sr-only">{finderTexts.create}</span>
+            </button>
+          )}
+          <span className="text-muted min-w-0 truncate max-sm:hidden">{admin.name}</span>
           <button
             type="button"
             className="rounded-button hover:bg-soft min-h-11 shrink-0 px-4 font-semibold underline"
@@ -150,6 +179,8 @@ export function Shell({
         </header>
         <div id="contenido">{children}</div>
       </div>
+      {dialog === 'find' && <TeamFinder admin={admin} onClose={() => setDialog(null)} />}
+      {dialog === 'create' && <TeamCreate admin={admin} onClose={() => setDialog(null)} />}
     </div>
   );
 }

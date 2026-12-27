@@ -63,6 +63,9 @@ it('los de seis años o más juegan otros juegos y conservan sus figuritas', fun
     School::asSystem(fn ($db) => $db->table('learner_profiles')->where('user_id', $this->killa)->update(['birth_date' => now()->subYears(6)->subDay()->toDateString()]));
     $this->school->call('GET', '/learn/games')->assertJsonPath('data.age_group', 1)->assertJsonPath('data.results', [])->assertJsonPath('data.stickers', ['cat']);
     ($this->play)('num', 1, 0)->assertJsonPath('data.sticker', 'fish');
+    School::asSystem(fn ($db) => $db->table('learner_profiles')->where('user_id', $this->killa)->update(['birth_date' => now()->subYears(9)->subDay()->toDateString()]));
+    $this->school->call('GET', '/learn/games')->assertJsonPath('data.age_group', 2)->assertJsonPath('data.results', []);
+    ($this->play)('num', 1, 0)->assertJsonPath('data.sticker', 'duck');
 });
 
 it('ve los juegos que le dejó su maestra hasta el día señalado', function (): void {

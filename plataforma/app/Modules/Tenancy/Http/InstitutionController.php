@@ -20,7 +20,7 @@ final class InstitutionController
             ->join('tenant_settings', 'tenant_settings.tenant_id', '=', 'tenants.id')
             ->sole(['tenants.name', 'tenants.kind', 'tenant_settings.brand_color', 'tenant_settings.logo_file_id', 'tenant_settings.level', 'tenant_settings.style', 'tenant_settings.setup_at', 'tenant_settings.look_json',
                 'tenant_settings.template_json', 'tenant_settings.login_title', 'tenant_settings.login_text', 'tenant_settings.login_photo_id',
-                'tenant_settings.own_brand', 'tenant_settings.idle_minutes', 'tenant_settings.legal_name', 'tenant_settings.tax_id', 'tenant_settings.address']);
+                'tenant_settings.own_brand', 'tenant_settings.idle_minutes', 'tenant_settings.legal_name', 'tenant_settings.tax_id', 'tenant_settings.address', 'tenant_settings.kid_doors']);
 
         return new JsonResponse(['data' => [
             'name' => $institution->name,
@@ -42,6 +42,8 @@ final class InstitutionController
             'google' => $features->entersWithGoogle(),
             // Sin la llave del proveedor, nada de la IA aparece
             'ai' => config()->string('services.ai.key') !== '',
+            // Un colegio con su salón de kinder también las tiene
+            'kid_doors' => $institution->kind === 'TEACHER' ? null : DetailsController::doors($institution->kid_doors),
             'idle_minutes' => $institution->idle_minutes,
             // Los que la ley pide en el libro de reclamaciones
             'legal' => ['name' => $institution->legal_name, 'tax_id' => $institution->tax_id, 'address' => $institution->address],

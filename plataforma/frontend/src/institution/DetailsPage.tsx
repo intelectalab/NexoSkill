@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { scales } from '../grades/api';
 import { SubstituteRule } from '../grades/SubstituteRule';
 import { request } from '../http';
+import type { KidWay } from '../kids/api';
+import { KidWays } from '../kids/KidWays';
 import { useMay } from '../permissions';
 import { hrefOf } from '../router';
 import { useFeature, useSay } from '../template';
@@ -39,6 +41,7 @@ interface Loading {
   data: Details;
   /** El servidor tiene las llaves de Google. */
   google_ready: boolean;
+  kid_doors?: KidWay[];
 }
 
 /** Quién es la institución y cómo se entra a ella. */
@@ -70,6 +73,7 @@ function Form({
   const [draft, setDraft] = useState(loaded.data);
   const [idle, setIdle] = useState(String(loaded.data.idle_minutes ?? ''));
   const [saved, setSaved] = useState(false);
+  const [ways, setWays] = useState(loaded.kid_doors ?? []);
   const say = useSay();
   const sells = useFeature('sales');
   const maySell = useMay('sales.manage');
@@ -194,6 +198,14 @@ function Form({
           </p>
         </div>
       </form>
+      <KidWays
+        always={children}
+        saved={ways}
+        onSaved={(next) => {
+          setWays(next);
+          onSaved({ kid_doors: next });
+        }}
+      />
       {!children && <Grades />}
       {exports && (
         <section className={box}>

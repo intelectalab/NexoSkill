@@ -16,6 +16,7 @@ use App\Modules\Assessment\Application\LearnerGrades;
 use App\Modules\Assessment\Application\ReadDeadlines;
 use App\Modules\Assessment\Http\ForumGradeController;
 use App\Modules\Assessment\Http\GradingController;
+use App\Modules\Assessment\Http\HomePhotoController;
 use App\Modules\Assessment\Http\LearnerController;
 use App\Modules\Assessment\Http\ScaleController;
 use App\Modules\Assessment\Http\TaskController;
@@ -47,6 +48,11 @@ final class AssessmentServiceProvider extends ServiceProvider
                     Route::post('home', [LearnerController::class, 'doneAtHome']);
                     Route::post('files', [LearnerController::class, 'upload'])->middleware('throttle:uploads');
                 });
+            });
+
+            Route::middleware('person:PARENT')->prefix('family/{student}/home-work')->whereUuid(['student', 'course', 'item'])->group(function (): void {
+                Route::get('/', [HomePhotoController::class, 'index']);
+                Route::post('{course}/{item}', [HomePhotoController::class, 'store'])->middleware('throttle:uploads');
             });
 
             Route::middleware('person:TEACHER')->get('to-grade', [GradingController::class, 'queue']);

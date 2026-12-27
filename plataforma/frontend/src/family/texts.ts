@@ -80,6 +80,22 @@ export const texts = {
             ? `Venció el ${when(w.at)}`
             : `Cerró el ${when(w.at)}`,
   },
+  photos: {
+    title: 'Fotos de sus tareas',
+    detail: (name: string) =>
+      `Toma una foto de lo que hizo ${name} en casa y envíasela a su maestra. Solo la ve ella.`,
+    empty: 'Su maestra todavía no dejó tareas.',
+    send: 'Enviar una foto',
+    another: 'Enviar otra foto',
+    sending: 'Enviando la foto…',
+    state: {
+      PENDING: 'Por hacer',
+      SENT: 'Ya la hizo',
+      REVIEWED: 'La maestra ya la revisó',
+    },
+    count: (n: number) =>
+      n === 0 ? 'Sin fotos' : n === 1 ? '1 foto enviada' : `${String(n)} fotos enviadas`,
+  },
   play: {
     title: 'Jugar en casa',
     asked: 'Lo que pidió su maestra',
@@ -98,6 +114,15 @@ export const texts = {
     limitFailed: 'No se guardó. Prueba otra vez.',
     minutes: (n: number) => `${String(n)} min`,
     played: (n: number) => (n === 1 ? 'Hoy jugó 1 minuto.' : `Hoy jugó ${String(n)} minutos.`),
+    closed: 'Su institución no tiene abierta la entrada desde la cuenta de la familia.',
+    devices: 'Equipos que lo recuerdan',
+    devicesDetail: (name: string) =>
+      `Quien use uno de estos equipos entra al espacio de ${name} con un toque.`,
+    since: (day: string) => `Desde el ${day}`,
+    last: (when: string) => `Se usó ${when}`,
+    unused: 'Todavía no se usó',
+    forget: 'Olvidar',
+    forgetFailed: 'No se pudo olvidar. Prueba otra vez.',
     safe: 'En el espacio del niño no hay compras, publicidad, chat ni enlaces.',
   },
 };

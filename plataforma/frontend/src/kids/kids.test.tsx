@@ -6,11 +6,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { Child } from '../family/api';
 import { HomeGames } from '../family/HomeGames';
+import { HomePhotos } from '../family/HomePhotos';
 import { InstitutionPage } from '../institution/InstitutionPage';
 import { drawing } from '../questions/board/catalog';
 import { ChildContext } from '../theme/child';
 import { RichText } from '../ui/RichText';
+import { cardIn } from './CardReader';
 import { Classrooms } from './Classrooms';
+import { KidWays } from './KidWays';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 let routes: Record<string, () => Response>;
@@ -246,10 +249,10 @@ it('la docente abre el ingreso, cambia un dibujo y lo cierra', async () => {
   await userEvent.click(dialog().getByRole('button', { name: 'Mostrar código' }));
   expect(await dialog().findByAltText(/Código QR/)).toBeInTheDocument();
 
-  await userEvent.click(dialog().getByRole('button', { name: /Cambiar el dibujo de Mateo/ }));
+  await userEvent.click(dialog().getByRole('button', { name: /Cambiar el ingreso de Mateo/ }));
   expect(dialog().getByRole('button', { name: 'Gato' })).toHaveAttribute('aria-pressed', 'true');
   await userEvent.click(dialog().getByRole('button', { name: 'Perro' }));
-  expect(await dialog().findByRole('button', { name: /Ahora: Perro/ })).toBeInTheDocument();
+  expect(await dialog().findByRole('button', { name: /Su dibujo: Perro/ })).toBeInTheDocument();
   expect(sent('PUT /classrooms/g/drawings')).toEqual([{ student_id: 'm', drawing: 'dog' }]);
 
   await userEvent.click(dialog().getByRole('button', { name: 'Cerrar el ingreso' }));
@@ -438,4 +441,193 @@ it('la tarea se escucha y se avisa con un toque; el muro muestra fotos y recibe 
   expect(await screen.findByAltText('Foto de Mateo')).toBeInTheDocument();
   expect(screen.getByText('Tu maestra todavía no la mira.')).toBeInTheDocument();
   expect(sent('POST /courses/c/wall/m')).toMatchObject([{ body: '', file_ids: ['f'] }]);
+});
+
+it('con dibujos secretos toca el suyo y después sus dos; si no son, prueba otra vez', async () => {
+  routes['GET /session/classroom'] = () => json({ data: { ...faces, ways: ['SECRET', 'CARD'] } });
+  routes['POST /session/drawing'] = () =>
+    json({ code: 'SECRET_WRONG', message: 'Casi. Prueba otra vez.' }, 422);
+  render(<InstitutionPage />);
+  await userEvent.click(await screen.findByRole('button', { name: /Mateo/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sol' }));
+  expect(screen.getByText('1 de 2 elegidos')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Luna' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Casi');
+  expect(screen.getByText('0 de 2 elegidos')).toBeInTheDocument();
+  routes['POST /session/drawing'] = () => json({ data: mateo });
+  await userEvent.click(screen.getByRole('button', { name: 'Luna' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sol' }));
+  await waitFor(() =>
+    expect(sent('POST /session/drawing')).toEqual([
+      { drawing: 'cat', secret: ['sun', 'moon'] },
+      { drawing: 'cat', secret: ['moon', 'sun'] },
+    ]),
+  );
+});
+
+it('la tarjeta se muestra a la cámara; si el navegador no lee códigos, dice qué hacer', async () => {
+  routes['GET /session/classroom'] = () => json({ data: { ...faces, ways: ['FACES', 'CARD'] } });
+  routes['POST /session/card'] = () => json({ data: mateo });
+  render(<InstitutionPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Mostrar mi tarjeta' }));
+  expect(screen.getByRole('heading', { name: 'Muestra tu tarjeta' })).toBeInTheDocument();
+  expect(screen.getByText(/Pide a tu maestra que la lea/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Tocar mi dibujo' }));
+
+  const stop = vi.fn();
+  const camera = { getUserMedia: () => Promise.resolve({ getTracks: () => [{ stop }] }) };
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: camera });
+  vi.stubGlobal(
+    'BarcodeDetector',
+    class {
+      detect = () => Promise.resolve([{ rawValue: 'https://x.test/aula#tarjeta-abc' }]);
+    },
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Mostrar mi tarjeta' }));
+  await waitFor(() => expect(sent('POST /session/card')).toEqual([{ card: 'abc' }]));
+  await waitFor(() => expect(stop).toHaveBeenCalled());
+  Reflect.deleteProperty(navigator, 'mediaDevices');
+  expect(cardIn('https://otro.test/pagar?x=1')).toBeNull();
+});
+
+it('el enlace de la casa hace que el equipo recuerde al niño, hasta que lo olvidan', async () => {
+  history.replaceState(null, '', '/hola#abc');
+  routes['GET /institution'] = () =>
+    json({
+      data: {
+        name: 'Jardín',
+        brand_color: '#0b6f5a',
+        level: 'KINDER',
+        logo: null,
+        kid_doors: ['REMEMBERED'],
+      },
+    });
+  routes['GET /session/classroom'] = () => json({ data: null });
+  routes['POST /session/device'] = () => json({ data: { name: 'Mateo', drawing: 'cat' } });
+  routes['DELETE /session/device'] = () => new Response(null, { status: 204 });
+  render(<InstitutionPage />);
+  expect(await screen.findByRole('heading', { name: /Mateo/ })).toBeInTheDocument();
+  expect(location.hash).toBe('');
+  expect(sent('POST /session/device')).toEqual([{ link: 'abc' }]);
+  // La institución no abre la entrada con la cuenta de la familia
+  expect(screen.queryByRole('button', { name: 'Con mamá o papá' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Este equipo no es de Mateo' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, olvidarlo' }));
+  expect(await screen.findByRole('heading', { name: '¡Hola!' })).toBeInTheDocument();
+  cleanup();
+
+  routes['GET /session/device'] = () => json({ data: { name: 'Mateo', drawing: null } });
+  routes['POST /session/device/enter'] = () => json({ data: { ...mateo, entrance: 'HOME' } });
+  render(<InstitutionPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Entrar' }));
+  await waitFor(() => expect(sent('POST /session/device/enter')).toHaveLength(1));
+});
+
+it('un enlace de la casa ya usado lo dice', async () => {
+  history.replaceState(null, '', '/hola#vieja');
+  routes['POST /session/device'] = () =>
+    json({ code: 'DEVICE_EXPIRED', message: 'Este enlace ya se usó o venció.' }, 410);
+  render(<InstitutionPage />);
+  expect(await screen.findByText(/ya se usó o venció/)).toBeInTheDocument();
+});
+
+it('la docente ve los dibujos secretos y crea el enlace para la casa', async () => {
+  const child = {
+    id: 'm',
+    name: 'Mateo Ríos',
+    drawing: 'cat',
+    problem: null,
+    secret: ['sun', 'moon'],
+    devices: 1,
+  };
+  const room = (over = {}) =>
+    json({
+      data: { open: null, ways: ['SECRET', 'REMEMBERED'], children: [{ ...child, ...over }] },
+    });
+  routes['GET /classrooms'] = () =>
+    json({ data: [{ id: 'g', name: 'Los Colibríes', open: null }] });
+  routes['GET /classrooms/g'] = () => room();
+  routes['POST /classrooms/g/secrets/m'] = () => room({ secret: ['fish', 'apple'] });
+  routes['POST /classrooms/g/devices/m'] = () =>
+    json({ data: { link: 'http://x/hola#zz', hours: 48 } });
+  routes['DELETE /classrooms/g/devices/m'] = () => room({ devices: 0 });
+  render(<Classrooms />);
+  await userEvent.click(await screen.findByRole('button', { name: /Preparar el ingreso/ }));
+  await userEvent.click(await screen.findByRole('button', { name: /Cambiar el ingreso de Mateo/ }));
+  expect(screen.getByText('Primero sol, después luna.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Darle otros dos' }));
+  expect(await screen.findByText('Primero pez, después manzana.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Crear el enlace' }));
+  expect(await screen.findByRole('link', { name: 'Enviar por WhatsApp' })).toHaveAttribute(
+    'href',
+    expect.stringContaining(encodeURIComponent('http://x/hola#zz')),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Olvidar sus equipos' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, olvidarlos' }));
+  expect(await screen.findByText(/Ningún equipo/)).toBeInTheDocument();
+});
+
+it('quien administra elige cómo entran los niños, y siempre queda una forma', async () => {
+  const saved = vi.fn();
+  routes['PUT /institution/kid-doors'] = () => json({ data: ['FACES', 'SECRET'] });
+  const { rerender } = render(<KidWays always saved={['FACES']} onSaved={saved} />);
+  expect(await screen.findByRole('checkbox', { name: /Tocar su dibujo/ })).toBeDisabled();
+  await userEvent.click(screen.getByRole('checkbox', { name: /Dibujos secretos/ }));
+  expect(sent('PUT /institution/kid-doors')).toEqual([{ ways: ['FACES', 'SECRET'] }]);
+  await waitFor(() => expect(saved).toHaveBeenCalledWith(['FACES', 'SECRET']));
+  rerender(<KidWays always saved={['FACES', 'SECRET']} onSaved={saved} />);
+  expect(screen.getByText(/puede entrar sin sus dibujos secretos/)).toBeInTheDocument();
+});
+
+it('la familia ve qué equipos recuerdan a su hijo y olvida uno', async () => {
+  const device = { id: 'd', since: '2026-12-26T10:00:00-05:00', last: null };
+  routes['GET /family/m/games'] = () =>
+    json({
+      data: {
+        age_group: 0,
+        today: [],
+        time: { limit: 20, minutes: 0, over: false },
+        choices: [20],
+      },
+    });
+  routes['GET /family/m/devices'] = () => json({ data: { home: false, devices: [device] } });
+  routes['DELETE /family/m/devices/d'] = () => json({ data: { home: false, devices: [] } });
+  render(
+    <HomeGames
+      child={{ id: 'm', first_name: 'Mateo', last_name: 'Ríos', relationship: 'MADRE' } as Child}
+    />,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: /^Olvidar/ }));
+  await waitFor(() => expect(screen.queryByText('Equipos que lo recuerdan')).toBeNull());
+  expect(screen.queryByRole('button', { name: /Abrir el espacio/ })).toBeNull();
+});
+
+it('la familia envía la foto de lo que hizo en casa', async () => {
+  const work = {
+    id: 't',
+    course_id: 'c',
+    title: 'Dibuja tu animal',
+    course: 'Arte',
+    due_at: null,
+    state: 'PENDING',
+    photos: 0,
+    room: true,
+  };
+  routes['GET /family/m/home-work'] = () => json({ data: [work] });
+  routes['POST /family/m/home-work/c/t'] = () =>
+    json({ data: [{ ...work, state: 'SENT', photos: 1 }] });
+  render(
+    <HomePhotos
+      child={{ id: 'm', first_name: 'Mateo', last_name: 'Ríos', relationship: 'MADRE' } as Child}
+    />,
+  );
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Enviar una foto: Dibuja tu animal' }),
+  );
+  await userEvent.upload(
+    screen.getByLabelText('Enviar una foto'),
+    new File(['x'], 'dibujo.png', { type: 'image/png' }),
+  );
+  expect(await screen.findByText(/Ya la hizo. 1 foto enviada/)).toBeInTheDocument();
+  expect(sent('POST /family/m/home-work/c/t')[0]).toBeInstanceOf(FormData);
 });

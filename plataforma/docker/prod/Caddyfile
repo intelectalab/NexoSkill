@@ -111,7 +111,7 @@ http://127.0.0.1:8081 {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
-		Permissions-Policy "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)"
+		Permissions-Policy "camera=(self), geolocation=(), payment=(), usb=(), microphone=(self)"
 		Cross-Origin-Opener-Policy same-origin
 		# Ni las aulas ni los certificados se buscan en Google. El sitio de ventas sí: manda el suyo
 		?X-Robots-Tag noindex
