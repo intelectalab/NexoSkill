@@ -15,6 +15,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -23,7 +24,7 @@ final readonly class FileController
     /** Sube un material de curso o el audio de una pregunta. Solo el personal. */
     public function store(Request $request, StoreUpload $store): JsonResponse
     {
-        $request->validate(['kind' => ['required', Rule::enum(FileKind::class)->only([FileKind::Document, FileKind::Audio])], 'for_question' => ['boolean'], 'for_task' => ['boolean']]);
+        $request->validate(['kind' => ['required', Rule::enum(FileKind::class)->only([FileKind::Document, FileKind::Audio, FileKind::Video])], 'for_question' => ['boolean'], 'for_task' => ['boolean']]);
         $kind = FileKind::from($request->string('kind')->value());
         $request->validate(['file' => ['required', 'file', 'max:'.($kind->maxMegabytes() * 1024)]],
             ['file.*' => "Sube un archivo de hasta {$kind->maxMegabytes()} MB."]);
@@ -63,17 +64,24 @@ final readonly class FileController
                 ? 'Este archivo tenía un virus y se eliminó.' : 'El archivo todavía se está revisando. Prueba en un minuto.'], 409);
         }
 
-        // Audio e imágenes se abren en la página; un PDF, solo si se pidió verlo; lo demás se descarga.
+        // Audio, video e imágenes se abren en la página; un PDF, solo si se pidió verlo; lo demás se descarga.
         $pdf = $row->mime_type === 'application/pdf' && $request->boolean('view');
-        $inline = $pdf || str_starts_with($row->mime_type, 'audio/') || str_starts_with($row->mime_type, 'image/');
+        $inline = $pdf || preg_match('#^(audio|video)/#', $row->mime_type) === 1 || str_starts_with($row->mime_type, 'image/');
 
-        return Storage::disk($row->disk)->response($row->path, $row->original_name, [
+        $headers = [
             'Content-Type' => $row->mime_type,
             'X-Content-Type-Options' => 'nosniff',
             // El visor de PDF del navegador no funciona dentro de «sandbox»
             'Content-Security-Policy' => $pdf ? "default-src 'none'; style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self'" : "default-src 'none'; sandbox",
             'Cache-Control' => 'private, max-age=600',
-        ], $inline ? 'inline' : 'attachment');
+        ];
+        $disk = Storage::disk($row->disk);
+        if (preg_match('#^(audio|video)/#', $row->mime_type) === 1 && config("filesystems.disks.{$row->disk}.driver") === 'local') {
+            // Por partes: sin esto no se puede adelantar, y Safari ni siquiera lo abre
+            return new BinaryFileResponse($disk->path($row->path), 200, $headers, false);
+        }
+
+        return $disk->response($row->path, $row->original_name, $headers, $inline ? 'inline' : 'attachment');
     }
 
     /** El logo, para cualquiera que abra la dirección de la institución. */

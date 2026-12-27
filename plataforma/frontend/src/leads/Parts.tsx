@@ -25,7 +25,7 @@ interface Part {
 }
 
 /** Una lista de la ficha: cada renglón se cambia o se quita, y al final se agrega otro. */
-function Rows<T extends { id: string }>({
+export function Rows<T extends { id: string }>({
   items,
   none,
   add,
@@ -81,10 +81,18 @@ function Rows<T extends { id: string }>({
   );
 }
 
-export function Contacts({ lead, api, onSaved }: Part) {
+export type ContactDraft = Record<'name' | 'job' | 'email' | 'phone', string>;
+/** De quién son los contactos: de un prospecto o de un cliente. */
+interface ContactBook<T> {
+  save: (id: string | null, draft: ContactDraft) => Promise<T>;
+  drop: (id: string) => Promise<T>;
+  onSaved: (next: T) => void;
+}
+
+export function Contacts<T>({ items, ...book }: ContactBook<T> & { items: Contact[] }) {
   return (
     <Rows
-      items={lead.contacts}
+      items={items}
       none={t.contacts.none}
       add={t.contacts.add}
       nameOf={(c) => c.name}
@@ -100,29 +108,26 @@ export function Contacts({ lead, api, onSaved }: Part) {
           </p>
         </>
       )}
-      form={(c, onClose) => (
-        <ContactForm lead={lead} api={api} contact={c} onSaved={onSaved} onClose={onClose} />
-      )}
-      remove={async (c) => onSaved(await api.drop(lead.id, 'contacts', c.id))}
+      form={(c, onClose) => <ContactForm {...book} contact={c} onClose={onClose} />}
+      remove={async (c) => book.onSaved(await book.drop(c.id))}
     />
   );
 }
 
-function ContactForm({
-  lead,
-  api,
+function ContactForm<T>({
+  save,
   contact,
   onSaved,
   onClose,
-}: Part & { contact: Contact | null; onClose: () => void }) {
-  const [draft, setDraft] = useState({
+}: ContactBook<T> & { contact: Contact | null; onClose: () => void }) {
+  const [draft, setDraft] = useState<ContactDraft>({
     name: contact?.name ?? '',
     job: contact?.job ?? '',
     email: contact?.email ?? '',
     phone: contact?.phone ?? '',
   });
   const form = useSubmit(async () => {
-    onSaved(await api.put(lead.id, 'contacts', contact?.id ?? null, draft));
+    onSaved(await save(contact?.id ?? null, draft));
     onClose();
   });
   const field = (name: keyof typeof draft) => ({

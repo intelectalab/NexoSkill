@@ -3,6 +3,8 @@ import { type ReactNode, useState } from 'react';
 
 import { when } from '../dates';
 import type { FileInfo } from '../files';
+import { ForumBoard, MyForumGrade } from '../grades/ForumBoard';
+import { texts as gradeTexts } from '../grades/texts';
 import { asApiError } from '../http';
 import { navigate, usePath } from '../router';
 import { readOnly, useGuest } from '../teachers/guest';
@@ -41,13 +43,20 @@ export function Forum({
   /** La vista previa de un formulario: no pide nada. */
   sample?: ForumState;
 }) {
-  const topic = usePath().split('/')[4];
+  const [topic, person] = usePath().split('/').slice(4);
   const room = roomOf('forum', courseId, itemId);
   const base = `/cursos/${courseId}/${itemId}`;
+  if (topic === 'calificar' && !sample)
+    return <ForumBoard courseId={courseId} itemId={itemId} base={base} student={person} />;
   return topic && !sample ? (
     <Topic key={topic} room={room} base={base} id={topic} />
   ) : (
-    <Topics room={room} base={base} sample={sample} />
+    <Topics
+      room={room}
+      base={base}
+      sample={sample}
+      grade={<MyForumGrade courseId={courseId} itemId={itemId} />}
+    />
   );
 }
 
@@ -55,9 +64,11 @@ function Topics({
   room,
   base,
   sample,
+  grade,
 }: {
   room: Room;
   base: string;
+  grade: ReactNode;
   sample: ForumState | undefined;
 }) {
   const guest = useGuest();
@@ -81,6 +92,19 @@ function Topics({
   return (
     <div className="grid gap-5">
       {shown.text && <RichText text={shown.text} />}
+      {shown.graded &&
+        !guest &&
+        !sample &&
+        (shown.staff ? (
+          <Link
+            to={`${base}/calificar`}
+            className="text-brand-ink inline-flex min-h-11 items-center justify-self-start font-semibold underline"
+          >
+            {gradeTexts.forum.title}
+          </Link>
+        ) : (
+          grade
+        ))}
       {shown.open && !shown.staff && shown.complete === 'BOTH' && (
         <p className="text-muted">{t.both}</p>
       )}

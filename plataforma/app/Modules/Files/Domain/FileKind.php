@@ -9,6 +9,8 @@ enum FileKind: string
 {
     case Document = 'document';
     case Audio = 'audio';
+    /** El video de una clase. Los largos van en YouTube, Vimeo o Bunny */
+    case Video = 'video';
     case Image = 'image';
     /** Lo que entrega un alumno en una tarea, además de fotos */
     case Work = 'work';
@@ -28,6 +30,7 @@ enum FileKind: string
             self::Audio => ['audio/mpeg' => 'mp3', 'audio/mp4' => 'm4a', 'audio/x-m4a' => 'm4a', 'audio/ogg' => 'ogg', 'audio/wav' => 'wav', 'audio/x-wav' => 'wav', 'audio/webm' => 'webm',
                 // Lo que graba un navegador se reconoce como video aunque solo tenga voz. Se entrega siempre como audio
                 'video/webm' => 'webm', 'video/mp4' => 'm4a'],
+            self::Video => ['video/mp4' => 'mp4', 'video/x-m4v' => 'mp4', 'video/webm' => 'webm'],
             self::Work => [
                 'application/pdf' => 'pdf',
                 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
@@ -41,13 +44,13 @@ enum FileKind: string
     /** Con qué tipo se guarda y se entrega. */
     public function servedAs(string $mime): string
     {
-        return $this === self::Audio ? str_replace('video/', 'audio/', $mime) : $mime;
+        return $this === self::Audio ? str_replace('video/', 'audio/', $mime) : str_replace('video/x-m4v', 'video/mp4', $mime);
     }
 
     public function maxMegabytes(): int
     {
         return match ($this) {
-            self::Audio => 30,
+            self::Audio, self::Video => 30,
             self::Work, self::Document => 25,
             self::Image => 5,
         };

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { plainDay, when } from '../dates';
 import { institutionLeads } from '../leads/api';
@@ -26,7 +26,8 @@ import { Bundles, Coupons } from './Products';
 import { Register } from './Register';
 import { byHand, methods, texts as t } from './texts';
 
-const parts = {
+/** `people`: dónde está la ficha de cada persona. */
+const parts: Record<string, (props: { people: string }) => ReactNode> = {
   cuotas: Dues,
   precios: Prices,
   paquetes: Bundles,
@@ -37,12 +38,20 @@ const parts = {
 };
 
 /** Cada parte es una entrada del menú: el título es el de esa entrada. */
-export function Sales({ part, title }: { part: string | undefined; title: string }) {
-  const Page = parts[part as keyof typeof parts] ?? Orders;
+export function Sales({
+  part,
+  title,
+  people,
+}: {
+  part: string | undefined;
+  title: string;
+  people: string;
+}) {
+  const Page = parts[part ?? ''] ?? Orders;
   return (
     <section className="grid gap-6">
       <h1 className="text-4xl font-bold break-words">{title}</h1>
-      <Page />
+      <Page people={people} />
     </section>
   );
 }

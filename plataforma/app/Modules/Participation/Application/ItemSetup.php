@@ -6,6 +6,7 @@ namespace App\Modules\Participation\Application;
 
 use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use App\Shared\Tenancy\TenantContext;
@@ -21,14 +22,16 @@ use stdClass;
  */
 final readonly class ItemSetup implements SharedItems
 {
-    public function __construct(private TenantContext $context, private CourseDirectory $courses, private QuestionCatalog $questions, private SettingsForm $form, private ChildClassrooms $classrooms) {}
+    private const float DEFAULT_WEIGHT = 10;
+
+    public function __construct(private TenantContext $context, private CourseDirectory $courses, private QuestionCatalog $questions, private SettingsForm $form, private ChildClassrooms $classrooms, private FileCatalog $files) {}
 
     public function load(string $courseId, array $ids): array
     {
         if ($ids === []) {
             return [];
         }
-        $rows = DB::table('course_activities')->whereIn('id', $ids)->get(['id', 'type', 'settings_json']);
+        $rows = DB::table('course_activities')->whereIn('id', $ids)->get(['id', 'type', 'weight', 'settings_json']);
         $classes = DB::table('class_sessions')->whereIn('activity_id', $ids)->get()->keyBy('activity_id');
         $waiting = DB::table('wall_posts')->whereIn('activity_id', $ids)->where('status', 'PENDING')->select('activity_id')
             ->unionAll(DB::table('glossary_entries')->whereIn('activity_id', $ids)->where('status', 'PENDING')->select('activity_id'))
@@ -36,10 +39,14 @@ final readonly class ItemSetup implements SharedItems
         $settings = $rows->mapWithKeys(fn (stdClass $r): array => [$r->id => (array) json_decode($r->settings_json, true, flags: JSON_THROW_ON_ERROR)]);
         $usable = $this->questions->usable($courseId, array_values($settings->flatMap(fn (array $s): array => self::questionIds($s))->unique()->all()));
 
+        $videos = $this->files->describe(array_values($settings->pluck('file_id')->filter()->all()));
+
         return $rows->mapWithKeys(fn (stdClass $r): array => [$r->id => [
             ...$settings[$r->id] ?? [],
             ...($r->type === 'VIDEO' ? ['pauses' => array_map(fn (array $p): array => [...$p, 'question' => $usable[$p['question_id'] ?? ''] ?? null], $settings[$r->id]['pauses'] ?? [])] : []),
+            ...(isset($settings[$r->id]['file_id']) ? ['file' => $videos[$settings[$r->id]['file_id']] ?? null] : []),
             ...($classes->has($r->id) ? self::classSettings($classes[$r->id]) : []),
+            ...($r->type === 'FORUM' ? ['policy' => $settings[$r->id]['policy'] ?? 'NONE', 'weight' => (float) $r->weight] : []),
             'waiting' => $waiting[$r->id] ?? 0,
         ]])->all();
     }
@@ -58,6 +65,10 @@ final readonly class ItemSetup implements SharedItems
                 ['tenant_id', 'activity_id'], ['starts_at', 'duration_minutes', 'provider', 'join_url', 'recording_url', 'status']);
         }
         if ($type === 'VIDEO') {
+            $file = $settings['file_id'] === null ? null : $this->files->describe([$settings['file_id']], 'course_resource')[$settings['file_id']] ?? null;
+            if ($settings['file_id'] !== null && ($file === null || $file['status'] === 'INFECTED' || ! str_starts_with($file['mime'], 'video/'))) {
+                throw ValidationException::withMessages(['shared.file_id' => 'Ese archivo ya no sirve. Súbelo de nuevo.']);
+            }
             $ids = self::questionIds($settings);
             $usable = $this->questions->usable($courseId, $ids);
             foreach ($settings['pauses'] as $n => $pause) {
@@ -71,7 +82,15 @@ final readonly class ItemSetup implements SharedItems
             $this->questions->bring($courseId, $ids);
         }
 
-        DB::table('course_activities')->where('id', $itemId)->update(['settings_json' => json_encode((object) $settings, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+        $weight = [];
+        if ($type === 'FORUM') {
+            $asked = $settings['weight'];
+            unset($settings['weight']);
+            // Sin nota no pesa; al volver a contarla recupera el peso de siempre
+            $weight = ['weight' => $settings['policy'] === 'NONE' ? 0 : ($asked === null || $asked === 0.0 && ($before['policy'] ?? 'NONE') === 'NONE' ? self::DEFAULT_WEIGHT : $asked)];
+        }
+
+        DB::table('course_activities')->where('id', $itemId)->update([...$weight, 'settings_json' => json_encode((object) $settings, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
     }
 
     public function moveClass(string $itemId, CarbonImmutable $to): string
@@ -103,7 +122,7 @@ final readonly class ItemSetup implements SharedItems
         $published = Rooms::contents($this->courses->published($courseId));
 
         foreach ($items as $id => ['type' => $type, 'title' => $title, 'settings' => $settings]) {
-            unset($settings['waiting']);
+            unset($settings['waiting'], $settings['weight'], $settings['file']);
             if ($type === 'WALL' && $this->classrooms->isKinderCourse($courseId)) {
                 // Entre niños pequeños nada se muestra sin que su docente lo haya visto
                 $settings['review'] = true;

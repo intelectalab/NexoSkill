@@ -193,7 +193,7 @@ export interface MyGrades {
   needed: { state: 'NONE' | 'SURE' | 'NEEDS' | 'IMPOSSIBLE'; grade: string | null };
   items: {
     id: string;
-    type: 'QUIZ' | 'TASK' | 'SCORM' | 'EXTERNAL';
+    type: 'QUIZ' | 'TASK' | 'SCORM' | 'EXTERNAL' | 'FORUM';
     title: string;
     group: string | null;
     share: number;
@@ -207,7 +207,7 @@ export interface MyGrades {
 /* Lo que califica el docente */
 export interface Pending {
   id: string;
-  kind: 'TASK' | 'ANSWERS';
+  kind: 'TASK' | 'ANSWERS' | 'FORUM';
   at: string;
   late_days: number;
   answers: number | null;
@@ -277,7 +277,7 @@ export interface Book {
   scale: ShownScale | null;
   items: {
     id: string;
-    type: 'QUIZ' | 'TASK' | 'SCORM' | 'EXTERNAL';
+    type: 'QUIZ' | 'TASK' | 'SCORM' | 'EXTERNAL' | 'FORUM';
     title: string;
     share: number;
     substitute: boolean;
@@ -287,6 +287,25 @@ export interface Book {
     cells: Record<string, Cell>;
     notes: Record<string, 'REPLACED' | 'DROPPED'>;
   })[];
+}
+/** Un foro con nota: quién escribió y qué nota tiene. */
+export interface ForumBoard {
+  scale: ShownScale;
+  people: {
+    id: string;
+    name: string;
+    messages: number;
+    state: CellState;
+    grade: string | null;
+    /** Cambiada a mano en el libro: manda sobre esta. */
+    changed: boolean;
+  }[];
+}
+export interface ForumWork {
+  id: string;
+  grade: string;
+  feedback: string;
+  messages: { topic: string; title: string | null; body: string; at: string; reply: boolean }[];
 }
 export interface Change {
   at: string;
@@ -298,7 +317,7 @@ export interface Change {
 
 export interface WeightItem {
   id: string;
-  type: 'QUIZ' | 'TASK' | 'SCORM' | 'EXTERNAL';
+  type: 'QUIZ' | 'TASK' | 'SCORM' | 'EXTERNAL' | 'FORUM';
   title: string;
   weight: number | '';
   group: string | null;
@@ -546,6 +565,25 @@ export const grading = {
   preview: (course: string, body: Weights) =>
     send<{ students: number }>('POST', `/courses/${course}/weights/preview`, body).then(
       (r) => r.students,
+    ),
+};
+
+const forumAt = (course: string, item: string) => `/courses/${course}/forum-grades/${item}`;
+export const forumGrades = {
+  board: (course: string, item: string, signal: AbortSignal) =>
+    get<ForumBoard>(forumAt(course, item), signal),
+  one: (course: string, item: string, student: string, signal: AbortSignal) =>
+    get<ForumWork>(`${forumAt(course, item)}/${student}`, signal),
+  grade: (
+    course: string,
+    item: string,
+    student: string,
+    body: { grade: string; feedback: string },
+  ) => send<ForumBoard>('PUT', `${forumAt(course, item)}/${student}`, body),
+  mine: (course: string, item: string, signal: AbortSignal) =>
+    get<{ grade: string | null; feedback: string; waiting: boolean }>(
+      `/learn${forumAt(course, item)}`,
+      signal,
     ),
 };
 

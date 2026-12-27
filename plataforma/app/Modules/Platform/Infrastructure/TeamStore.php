@@ -6,6 +6,7 @@ namespace App\Modules\Platform\Infrastructure;
 
 use App\Modules\Platform\Application\TeamLetter;
 use App\Modules\Platform\Domain\TeamPermissions;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
@@ -25,6 +26,23 @@ final class TeamStore
     {
         return DB::connection('pgsql_platform')->table('platform_admins as a')->where('a.status', 'ACTIVE')->whereExists(fn ($q) => $q->selectRaw('1')->from('platform_admin_roles as x')->join('platform_roles as r', 'r.id', '=', 'x.role_id')->whereColumn('x.admin_id', 'a.id')
             ->where(fn ($w) => $w->where('r.is_owner', true)->when($permission !== null, fn ($p) => $p->orWhereExists(fn ($e) => $e->selectRaw('1')->from('platform_role_permissions as rp')->whereColumn('rp.role_id', 'r.id')->where('rp.permission', $permission)))));
+    }
+
+    /** @return LengthAwarePaginator<(int|string), covariant array<string, mixed>> */
+    public function audit(string $text): LengthAwarePaginator
+    {
+        $like = '%'.addcslashes($text, '%_\\').'%';
+
+        return $this->db()->table('audit_events as e')->join('platform_admins as a', 'a.id', '=', 'e.platform_admin_id')->join('tenants as t', 't.id', '=', 'e.tenant_id')
+            ->when($text !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('a.full_name', 'ilike', $like)->orWhere('t.name', 'ilike', $like)))
+            ->orderByDesc('e.created_at')->orderByDesc('e.id')->paginate(30, ['e.id', 'e.action', 'e.changes_json', 'e.created_at', 'a.full_name', 't.name'])
+            ->through(function (stdClass $e): array {
+                $changes = json_decode($e->changes_json, true);
+
+                return ['id' => $e->id, 'action' => $e->action, 'at' => $e->created_at, 'by' => $e->full_name, 'institution' => $e->name,
+                    // Solo lo que explica el cambio: nunca los datos que se escribieron
+                    'plan' => $changes['plan'] ?? null, 'amount' => $changes['amount'] ?? null, 'count' => $changes['count'] ?? null, 'reason' => $changes['reason'] ?? null];
+            });
     }
 
     /** @return array<string, mixed> */

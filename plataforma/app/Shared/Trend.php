@@ -26,6 +26,12 @@ final readonly class Trend
         return new self($days, $zone, CarbonImmutable::now($zone)->startOfDay());
     }
 
+    /** Para el equipo de NexoSkill, que no está dentro de ninguna institución. */
+    public static function in(int $days, string $zone): self
+    {
+        return new self($days, $zone, CarbonImmutable::now($zone)->startOfDay());
+    }
+
     /** Cuándo empieza el periodo. */
     public function start(): CarbonImmutable
     {

@@ -25,7 +25,7 @@ final readonly class Forum
     public function topics(Room $room, int $page): array
     {
         $mode = self::mode($room);
-        $base = ['text' => $room->content['text'], 'mode' => $mode, 'attach' => $room->staff || $room->content['attach'], 'open' => $room->staff || ! $room->closed, 'staff' => $room->staff, 'complete' => $room->content['complete'] ?? 'POST'];
+        $base = ['text' => $room->content['text'], 'mode' => $mode, 'attach' => $room->staff || $room->content['attach'], 'open' => $room->staff || ! $room->closed, 'staff' => $room->staff, 'complete' => $room->content['complete'] ?? 'POST', 'graded' => ($room->content['policy'] ?? 'NONE') !== 'NONE'];
         if ($this->owes($room)) {
             return [...$base, 'must_post' => true, 'more' => false, 'topics' => []];
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Participation\Application;
 
+use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class Video
 {
-    public function __construct(private TenantContext $context, private Rooms $rooms, private ActivityRunner $runner) {}
+    public function __construct(private TenantContext $context, private Rooms $rooms, private ActivityRunner $runner, private FileCatalog $files) {}
 
     /** @return array<string, mixed> */
     public function show(Room $room): array
@@ -25,7 +26,13 @@ final readonly class Video
         $questions = $this->runner->gather($room->personId, $room->courseId, $room->itemId, array_values(array_filter(array_column($room->content['pauses'], 'question_id'))));
         $seen = DB::table('video_progress')->where('activity_id', $room->itemId)->where('user_id', $room->personId)->first();
 
-        return ['text' => $room->content['text'], 'source' => $room->content['source'], 'no_skip' => $room->content['no_skip'], 'captions' => $room->content['captions'] ?? null, 'min' => $room->content['min'] ?? null, 'open' => ! $room->closed,
+        $source = $room->content['source'];
+        if (($room->content['file_id'] ?? null) !== null) {
+            // El enlace dura lo que una clase larga y solo le sirve a esta persona
+            $source = [...$source, 'ref' => $this->files->pictureLink($room->content['file_id'], $room->personId), 'own' => true];
+        }
+
+        return ['text' => $room->content['text'], 'source' => $source, 'no_skip' => $room->content['no_skip'], 'captions' => $room->content['captions'] ?? null, 'min' => $room->content['min'] ?? null, 'open' => ! $room->closed,
             'last' => $seen->last_second ?? 0, 'max' => $seen->max_second ?? 0, 'ended' => ($seen->ended_at ?? null) !== null,
             'pauses' => array_map(fn (array $p): array => ['id' => $p['id'], 'at' => $p['at'], 'kind' => $p['kind'], 'text' => $p['text'], 'required' => $p['required'], 'rewind' => $p['rewind'],
                 'question' => $questions[$p['question_id'] ?? ''] ?? null], $this->pauses($room))];

@@ -19,13 +19,13 @@ use InvalidArgumentException;
 use stdClass;
 
 /**
- * Por calificar: tareas y respuestas abiertas de los cursos que dicta.
+ * Por calificar: tareas, respuestas abiertas y foros de los cursos que dicta.
  *
  * @phpstan-import-type Criterion from Rubric
  */
 final readonly class GradeTasks
 {
-    public function __construct(private CourseDirectory $courses, private StudentDirectory $students, private QuizResults $quizzes, private CurrentPerson $person, private Gradebook $book, private LearnerTasks $works, private PublishedTask $published) {}
+    public function __construct(private CourseDirectory $courses, private StudentDirectory $students, private QuizResults $quizzes, private CurrentPerson $person, private Gradebook $book, private LearnerTasks $works, private PublishedTask $published, private ForumGrades $forums) {}
 
     private const int COMMENTS = 20;
 
@@ -41,7 +41,10 @@ final readonly class GradeTasks
             ->map(fn (stdClass $t): array => ['kind' => 'TASK', 'answers' => null, ...(array) $t])->all();
         $answers = array_map(fn (array $a): array => ['kind' => 'ANSWERS', 'late_days' => 0, 'team' => null, ...$a], $this->quizzes->toReview(array_map(strval(...), array_keys($courses))));
 
-        $all = [...$tasks, ...$answers];
+        $forums = array_map(fn (array $f): array => ['kind' => 'FORUM', 'id' => "{$f['item_id']}/{$f['student_id']}", 'late_days' => 0, 'team' => null, 'answers' => null, ...$f],
+            array_slice($this->forums->waiting(array_map(strval(...), array_keys($courses))), 0, 300));
+
+        $all = [...$tasks, ...$answers, ...$forums];
         usort($all, fn (array $a, array $b): int => strcmp((string) $a['at'], (string) $b['at']));
         $people = $this->students->describe(array_values(array_unique(array_column($all, 'student_id'))));
         $items = $this->courses->items(array_values(array_unique(array_column($all, 'item_id'))));

@@ -4,6 +4,7 @@ import { Tag } from '../participation/common';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
+import { csv, download } from '../ui/csv';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
@@ -20,6 +21,9 @@ type Showing =
   | { what: 'role'; role: TeamRole | null }
   | { what: 'phone' | 'suspend'; person: TeamPerson }
   | { what: 'remove'; role: TeamRole };
+
+const stateOf = (p: TeamPerson) =>
+  !p.active ? t.suspended : p.invited ? t.invited : p.secure ? t.secure : t.notSecure;
 
 /** Quién entra a administrar NexoSkill, y qué puede hacer cada rol. */
 export function Team({ admin }: { admin: Admin }) {
@@ -60,13 +64,34 @@ export function Team({ admin }: { admin: Admin }) {
           );
           return (
             <>
-              <div className="sm:max-w-sm">
-                <Field
-                  label={t.search}
-                  type="search"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                />
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-0 flex-1 sm:max-w-sm">
+                  <Field
+                    label={t.search}
+                    type="search"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                  />
+                </div>
+                <Button
+                  look="plain"
+                  onClick={() =>
+                    download(
+                      'equipo.csv',
+                      csv([
+                        [t.name, t.email, t.role, t.state],
+                        ...found.map((p) => [
+                          p.name,
+                          p.email,
+                          names(p.role_ids) || t.noRole,
+                          stateOf(p),
+                        ]),
+                      ]),
+                    )
+                  }
+                >
+                  {t.excel}
+                </Button>
               </div>
               <ul className="divide-line border-line divide-y border-y">
                 {found.map((p) => (
@@ -85,15 +110,7 @@ export function Team({ admin }: { admin: Admin }) {
                       {names(p.role_ids) || t.noRole}
                     </span>
                     <span className="max-sm:col-span-2 max-sm:row-start-3">
-                      <Tag warn={!p.active || !p.secure}>
-                        {!p.active
-                          ? t.suspended
-                          : p.invited
-                            ? t.invited
-                            : p.secure
-                              ? t.secure
-                              : t.notSecure}
-                      </Tag>
+                      <Tag warn={!p.active || !p.secure}>{stateOf(p)}</Tag>
                     </span>
                     <span className="col-start-2 row-start-1 flex items-center gap-1 sm:col-start-4">
                       <Button

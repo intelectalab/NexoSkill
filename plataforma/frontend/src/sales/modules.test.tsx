@@ -310,6 +310,7 @@ it('cada módulo dice cómo está, una sola vez', async () => {
 const due = (id: string, more = {}) => ({
   id,
   company: false,
+  student_id: 'luis',
   who: 'Luis Quispe',
   title: 'Seguridad',
   kind: 'MODULE',
@@ -329,7 +330,13 @@ it('las cuotas por cobrar se registran, se recuerdan y se reprograman con motivo
   routes['GET /sales/receivables'] = {
     data: [
       due('d1'),
-      due('d2', { who: 'Minera Sur', company: true, kind: 'COMPANY', reminded: true }),
+      due('d2', {
+        who: 'Minera Sur',
+        company: true,
+        student_id: null,
+        kind: 'COMPANY',
+        reminded: true,
+      }),
     ],
     numbers: { late: '300.00', due: '900.00', owing: 2 },
     rule: 'NO_CUT',
@@ -340,6 +347,11 @@ it('las cuotas por cobrar se registran, se recuerdan y se reprograman con motivo
   routes['POST /sales/receivables/d1/move'] = null;
   open('COORDINATOR', '/ventas/cuotas');
   const row = await screen.findByRole('row', { name: /^Luis Quispe/ });
+  expect(within(row).getByRole('link', { name: 'Luis Quispe' })).toHaveAttribute(
+    'href',
+    expect.stringMatching(/\/avance\/luis$/),
+  );
+  expect(screen.queryByRole('link', { name: 'Minera Sur' })).toBeNull();
   expect(row).toHaveTextContent('Cuota 2 de 5');
   expect(row).toHaveTextContent('Vencida, 12 días');
   expect(screen.getByText('Personas con deuda').nextSibling).toHaveTextContent('2');

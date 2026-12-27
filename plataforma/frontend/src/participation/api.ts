@@ -13,6 +13,8 @@ export interface VideoSource {
   ref: string;
   library: string | null;
   hash: string | null;
+  /** Subido aquí: ningún otro sitio se entera de la visita. */
+  own?: boolean;
 }
 
 export type SurveyKind =
@@ -75,6 +77,9 @@ export interface SharedSettings {
     /** Participar antes de leer a los demás. */
     first?: boolean;
     complete?: 'POST' | 'BOTH';
+    /** TEACHER: su docente le pone una nota a cada uno. */
+    policy?: 'NONE' | 'TEACHER';
+    weight?: number | '' | null;
   };
   WALL: {
     text: string;
@@ -107,6 +112,9 @@ export interface SharedSettings {
   VIDEO: {
     text: string;
     url: string;
+    /** El video subido aquí, en lugar de un enlace. */
+    file_id?: string | null;
+    file?: FileInfo | null;
     no_skip: boolean;
     /** Cuánto hay que ver, en porcentaje. Null: hasta el final. */
     min?: number | null;
@@ -150,6 +158,7 @@ export interface ForumState {
   mode?: ForumMode;
   complete?: 'POST' | 'BOTH';
   must_post?: boolean;
+  graded?: boolean;
   attach: boolean;
   open: boolean;
   staff: boolean;

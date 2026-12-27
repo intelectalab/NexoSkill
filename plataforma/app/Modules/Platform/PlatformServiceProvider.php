@@ -19,8 +19,10 @@ use App\Modules\Platform\Console\WatchPlatform;
 use App\Modules\Platform\Domain\SiteImage;
 use App\Modules\Platform\Http\AddressController;
 use App\Modules\Platform\Http\CertificateAddressController;
+use App\Modules\Platform\Http\ClientController;
 use App\Modules\Platform\Http\ComplaintController;
 use App\Modules\Platform\Http\CreditController;
+use App\Modules\Platform\Http\DashboardController;
 use App\Modules\Platform\Http\EnsurePlatformAdmin;
 use App\Modules\Platform\Http\EnsureTeamMay;
 use App\Modules\Platform\Http\InstitutionController;
@@ -213,6 +215,25 @@ final class PlatformServiceProvider extends ServiceProvider
                         LeadController::routes();
                     });
 
+                    // Cada parte del panel pide su propio permiso
+                    Route::get('dashboard', DashboardController::class);
+                    Route::prefix('crm')->middleware(EnsureTeamMay::class.':leads')->group(function (): void {
+                        Route::get('tasks', [ClientController::class, 'tasks']);
+                        Route::get('clients', [ClientController::class, 'index']);
+                        Route::prefix('clients/{client}')->whereUuid(['client', 'row'])->group(function (): void {
+                            Route::get('/', [ClientController::class, 'show']);
+                            Route::put('/', [ClientController::class, 'save']);
+                            Route::post('notes', [ClientController::class, 'note']);
+                            Route::post('mail', [ClientController::class, 'mail'])->middleware('throttle:30,1');
+                            Route::post('tasks', [ClientController::class, 'task']);
+                            Route::put('tasks/{row}', [ClientController::class, 'task']);
+                            Route::delete('tasks/{row}', [ClientController::class, 'removeTask']);
+                            Route::post('contacts', [ClientController::class, 'contact']);
+                            Route::put('contacts/{row}', [ClientController::class, 'contact']);
+                            Route::delete('contacts/{row}', [ClientController::class, 'removeContact']);
+                        });
+                    });
+
                     Route::middleware(EnsureTeamMay::class.':complaints')->group(function (): void {
                         Route::get('complaints', [ComplaintController::class, 'index']);
                         Route::post('complaints/{complaint}/answer', [ComplaintController::class, 'answer'])->whereUuid('complaint');
@@ -220,6 +241,7 @@ final class PlatformServiceProvider extends ServiceProvider
 
                     Route::prefix('team')->middleware(EnsureTeamMay::class.':team')->group(function (): void {
                         Route::get('/', [TeamController::class, 'index']);
+                        Route::get('audit', [TeamController::class, 'audit']);
                         Route::post('/', [TeamController::class, 'invite'])->middleware('throttle:20,1');
                         Route::put('{person}', [TeamController::class, 'update'])->whereUuid('person');
                         Route::post('{person}/invite', [TeamController::class, 'again'])->whereUuid('person')->middleware('throttle:20,1');

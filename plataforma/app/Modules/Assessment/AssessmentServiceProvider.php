@@ -14,6 +14,7 @@ use App\Modules\Assessment\Application\FinalGrades;
 use App\Modules\Assessment\Application\ItemSettings;
 use App\Modules\Assessment\Application\LearnerGrades;
 use App\Modules\Assessment\Application\ReadDeadlines;
+use App\Modules\Assessment\Http\ForumGradeController;
 use App\Modules\Assessment\Http\GradingController;
 use App\Modules\Assessment\Http\LearnerController;
 use App\Modules\Assessment\Http\ScaleController;
@@ -39,6 +40,7 @@ final class AssessmentServiceProvider extends ServiceProvider
             Route::middleware('person:STUDENT')->prefix('learn')->group(function (): void {
                 Route::get('grades', [LearnerController::class, 'grades']);
                 Route::get('courses/{course}/grades', [LearnerController::class, 'courseGrades'])->whereUuid('course');
+                Route::get('courses/{course}/forum-grades/{item}', [ForumGradeController::class, 'mine'])->whereUuid(['course', 'item']);
                 Route::prefix('courses/{course}/tasks/{item}')->whereUuid(['course', 'item'])->group(function (): void {
                     Route::get('/', [LearnerController::class, 'task']);
                     Route::put('/', [LearnerController::class, 'save']);
@@ -55,6 +57,11 @@ final class AssessmentServiceProvider extends ServiceProvider
                     Route::get('/', [TaskController::class, 'show']);
                     Route::put('extensions', [TaskController::class, 'extend'])->middleware('may:grades.change');
                     Route::put('teams', [TaskController::class, 'group'])->middleware('may:grades.change');
+                });
+                Route::prefix('courses/{course}/forum-grades/{item}')->whereUuid(['course', 'item', 'student'])->group(function (): void {
+                    Route::get('/', [ForumGradeController::class, 'index']);
+                    Route::get('{student}', [ForumGradeController::class, 'show']);
+                    Route::put('{student}', [ForumGradeController::class, 'update'])->middleware('may:grades.change');
                 });
                 Route::prefix('task-works/{work}')->whereUuid('work')->group(function (): void {
                     Route::get('/', [GradingController::class, 'work']);

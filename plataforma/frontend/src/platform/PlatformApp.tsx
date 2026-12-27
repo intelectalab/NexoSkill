@@ -5,6 +5,7 @@ import { Leads } from '../leads/Leads';
 import { texts as leads } from '../leads/texts';
 import { landingUrl } from '../place';
 import { navigate, usePath } from '../router';
+import { Services } from '../status/StatusPage';
 import { platformBook, platformDesk } from '../support/api';
 import { Complaints } from '../support/Complaints';
 import { Desk } from '../support/Desk';
@@ -18,16 +19,24 @@ import { Activate } from './Activate';
 import { ClientForm } from './ClientForm';
 import { Clients } from './Clients';
 import { Credits } from './Credits';
-import { Header, pageAt, pagesOf } from './Header';
+import { ClientList } from './ClientList';
+import { ClientPage } from './ClientPage';
+import { Dashboard } from './Dashboard';
+import { clientsTexts } from './clientsTexts';
 import { Institutions } from './Institutions';
 import { LandingEditor } from './LandingEditor';
 import { Login } from './Login';
+import { pageAt, pagesOf } from './menu';
 import { Money } from './Money';
 import { OneClient } from './OneClient';
 import { Plans } from './Plans';
 import { Posts } from './Posts';
+import { Renewals } from './Renewals';
+import { Shell } from './Shell';
 import { TeacherAccounts } from './TeacherAccounts';
 import { Team } from './Team';
+import { TeamAudit } from './TeamAudit';
+import { TeamTasks } from './TeamTasks';
 import { texts } from './texts';
 
 type State = { kind: 'loading' | 'error' | 'out' } | { kind: 'in'; admin: Admin };
@@ -53,17 +62,14 @@ export function PlatformApp() {
   }, [attempt]);
 
   const admin = state.kind === 'in' ? state.admin : null;
-  const allowed = admin ? pagesOf(admin).map(([to]) => to) : [];
-  const first = allowed[0];
-  const lost = first !== undefined && !allowed.includes(pageAt(path));
-  // «/» son las instituciones: quien no las ve empieza en lo suyo
+  const current = pageAt(path);
+  const lost = admin !== null && !pagesOf(admin).some((page) => page.path === current);
+  // El panel lo ve todo el equipo: ahí vuelve quien abre algo que su rol no deja ver
   useEffect(() => {
-    if (lost) navigate(first, { replace: true });
-  }, [lost, first]);
+    if (lost) navigate('/', { replace: true });
+  }, [lost]);
 
   const page = (me: Admin) => {
-    if (first === undefined)
-      return <p className="mx-auto max-w-4xl px-4 py-8 text-lg">{texts.nothing}</p>;
     if (lost) return null;
     if (path === '/equipo')
       return (
@@ -72,6 +78,53 @@ export function PlatformApp() {
         </main>
       );
     const wide = 'mx-auto max-w-7xl px-4 py-8';
+    if (path === '/clientes')
+      return (
+        <main className={wide}>
+          <ClientList creates={me.permissions.includes('institutions.edit')} />
+        </main>
+      );
+    if (path.startsWith('/clientes/')) {
+      const id = path.split('/')[2] ?? '';
+      return (
+        <main className={wide}>
+          <ClientPage key={id} id={id} admin={me} />
+        </main>
+      );
+    }
+    if (path === '/tareas')
+      return (
+        <main className={wide}>
+          <TeamTasks />
+        </main>
+      );
+    if (path === '/renovaciones')
+      return (
+        <main className={wide}>
+          <Renewals />
+        </main>
+      );
+    if (path === '/auditoria')
+      return (
+        <main className={wide}>
+          <TeamAudit />
+        </main>
+      );
+    if (path === '/estado')
+      return (
+        <main className="mx-auto grid max-w-4xl gap-6 px-4 py-8">
+          <h1 className="text-4xl font-bold">{clientsTexts.status}</h1>
+          <Services />
+        </main>
+      );
+    if (path === '/instituciones')
+      return (
+        <Institutions
+          edits={me.permissions.includes('institutions.edit')}
+          sells={me.permissions.includes('leads')}
+          onLeave={leave}
+        />
+      );
     if (path === '/planes')
       return (
         <main className={wide}>
@@ -149,21 +202,18 @@ export function PlatformApp() {
         </main>
       );
     return (
-      <Institutions
-        edits={me.permissions.includes('institutions.edit')}
-        sells={me.permissions.includes('leads')}
-        onLeave={leave}
-      />
+      <main className={wide}>
+        <Dashboard admin={me} onLeave={leave} />
+      </main>
     );
   };
 
   if (path === '/activar') return <Activate />;
   if (state.kind === 'in')
     return (
-      <>
-        <Header admin={state.admin} onLeave={leave} />
+      <Shell admin={state.admin} current={current} onLeave={leave}>
         <TextToolsContext value={platformTools}>{page(state.admin)}</TextToolsContext>
-      </>
+      </Shell>
     );
   if (state.kind === 'out') return <Login onEnter={(admin) => setState({ kind: 'in', admin })} />;
 

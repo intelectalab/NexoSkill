@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class ReadDeadlines implements Deadlines
 {
-    public function __construct(private CourseStanding $standing, private CourseDirectory $courses, private PersonalDates $dates, private QuizResults $quizzes, private Gradebook $book) {}
+    public function __construct(private CourseStanding $standing, private CourseDirectory $courses, private PersonalDates $dates, private QuizResults $quizzes, private Gradebook $book, private ForumGrades $forums) {}
 
     public function between(DateTimeInterface $from, DateTimeInterface $to): array
     {
@@ -55,7 +55,7 @@ final readonly class ReadDeadlines implements Deadlines
 
     public function oldestUngraded(array $courseIds): ?string
     {
-        $dates = array_filter([DB::table('task_submissions')->whereIn('course_id', $courseIds)->where('status', 'SUBMITTED')->min('submitted_at'), $this->quizzes->toReview($courseIds)[0]['at'] ?? null]);
+        $dates = array_filter([DB::table('task_submissions')->whereIn('course_id', $courseIds)->where('status', 'SUBMITTED')->min('submitted_at'), $this->quizzes->toReview($courseIds)[0]['at'] ?? null, $this->forums->waiting($courseIds)[0]['at'] ?? null]);
 
         return $dates === [] ? null : (string) min($dates);
     }

@@ -433,6 +433,8 @@ export type DueFilter = 'LATE' | 'WEEK' | 'DUE' | 'PAID';
 export interface Due {
   id: string;
   company: boolean;
+  /** Null: la debe una empresa. */
+  student_id: string | null;
   who: string;
   title: string;
   kind: Order['kind'] | 'COMPANY';

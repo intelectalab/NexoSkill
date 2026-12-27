@@ -410,3 +410,40 @@ it('el docente arma un video con una pausa y ve qué falta', async () => {
     shared: { url: 'https://youtu.be/dQw4w9WgXcQ', pauses: [{ at: 90, kind: 'QUESTION' }] },
   });
 });
+
+it('un video propio se sube desde su formulario y se cambia por un enlace al quitarlo', async () => {
+  const course = { id: 'c1', sections: [{ id: 's1', title: 'U', items: [] }] } as unknown as Draft;
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:clase' }));
+  routes = {
+    'GET /bank': () => json({ data: { id: 'b1' } }),
+    'POST /api/v1/files': () =>
+      json({
+        data: { id: 'f1', name: 'clase.mp4', size: 900, mime: 'video/mp4', status: 'CLEAN' },
+      }),
+    'POST /items': () =>
+      json({ message: 'x', errors: { 'shared.file_id': ['Súbelo de nuevo.'] } }, 422),
+  };
+  render(
+    <ItemForm
+      course={course}
+      sectionId="s1"
+      type="VIDEO"
+      item={null}
+      onSaved={() => undefined}
+      onClose={() => undefined}
+    />,
+  );
+  await userEvent.type(screen.getByLabelText('Título'), 'Clase 1');
+  await userEvent.upload(
+    screen.getByLabelText('O arrastra aquí tu archivo de video'),
+    new File(['v'], 'clase.mp4', { type: 'video/mp4' }),
+  );
+  expect(await screen.findByText('clase.mp4')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Enlace del video')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Ver el video' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar en el curso' }));
+  expect(await screen.findByText('Súbelo de nuevo.')).toBeInTheDocument();
+  expect(sent('POST /items')[0]).toMatchObject({ shared: { url: '', file_id: 'f1', file: null } });
+  await userEvent.click(screen.getByRole('button', { name: /clase\.mp4$/ }));
+  expect(screen.getByLabelText('Enlace del video')).toBeInTheDocument();
+});

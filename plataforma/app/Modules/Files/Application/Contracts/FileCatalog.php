@@ -25,7 +25,7 @@ interface FileCatalog
     public function viewLink(string $fileId, string $personId): string;
 
     /**
-     * Enlace para ver una imagen durante una clase larga. Solo le sirve a esa persona, y es el mismo durante
+     * Enlace para ver una imagen o un video durante una clase larga. Solo le sirve a esa persona, y es el mismo durante
      * una hora: la página no la vuelve a pedir en cada jugada.
      */
     public function pictureLink(string $fileId, string $personId): string;

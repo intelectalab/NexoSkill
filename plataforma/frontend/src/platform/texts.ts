@@ -2,6 +2,9 @@ import type { Box, Pending, Section } from '../landing/api';
 export const texts = {
   brand: 'Equipo de NexoSkill',
   menu: 'Menú',
+  openMenu: 'Abrir el menú',
+  closeMenu: 'Cerrar el menú',
+  skip: 'Saltar al contenido',
   loading: 'Abriendo…',
   noServer: 'No se pudo consultar el servidor. Revisa tu conexión y vuelve a intentar.',
   retry: 'Volver a intentar',
@@ -17,6 +20,8 @@ export const texts = {
     nobody: 'Nadie coincide con tu búsqueda.',
     you: '(tú)',
     noRole: 'Sin rol',
+    excel: 'Excel',
+    state: 'Estado',
     secure: 'Doble verificación activa',
     notSecure: 'Falta la doble verificación',
     invited: 'Invitación enviada',

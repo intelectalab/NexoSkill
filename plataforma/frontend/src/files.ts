@@ -14,9 +14,11 @@ export interface FileInfo {
 
 type Data<T> = { data: T };
 
+export type UploadKind = 'document' | 'audio' | 'video';
+
 export const files = {
   /** `use`: el audio de una pregunta o la guía de una tarea no son material del curso. */
-  upload: (file: File, kind: 'document' | 'audio', use?: 'question' | 'task') => {
+  upload: (file: File, kind: UploadKind, use?: 'question' | 'task') => {
     const body = new FormData();
     body.set('file', file);
     body.set('kind', kind);

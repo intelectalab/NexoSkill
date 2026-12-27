@@ -69,7 +69,8 @@ final readonly class SectionPasses
     /** @param array<string, mixed> $item */
     private static function isGraded(array $item): bool
     {
-        return in_array($item['type'], [ItemType::Quiz->value, ItemType::Task->value, ItemType::Scorm->value, ItemType::External->value], true);
+        // Los demás llevan nota solo si el docente lo pide
+        return ItemType::from($item['type'])->isGraded() || in_array($item['type'], [ItemType::Scorm->value, ItemType::External->value, ItemType::Forum->value], true) && ($item['content']['policy'] ?? 'NONE') !== 'NONE';
     }
 
     /**

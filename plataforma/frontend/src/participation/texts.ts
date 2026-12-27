@@ -221,6 +221,9 @@ export const texts = {
       QA: 'Preguntas y respuestas',
     },
     first: 'Deben participar antes de leer a los demás',
+    graded: 'Lleva nota',
+    gradedHint:
+      'Lees lo que escribió cada alumno y le pones una nota. Entra en «Calificaciones» y en «Por calificar».',
     columns: 'Columnas (opcional)',
     columnsHint: 'Para ordenar lo que publican. Sin columnas, todo va junto.',
     column: (n: number) => `Columna ${String(n)}`,
@@ -333,6 +336,9 @@ export const texts = {
       url: 'Enlace del video',
       urlHint:
         'De YouTube, Vimeo o Bunny, o un archivo .mp4 o .webm. El video se queda en su sitio.',
+      drop: 'O arrastra aquí tu archivo de video',
+      dropHint: 'En .mp4 o .webm, de hasta 30 MB. Uno más largo, mejor con su enlace.',
+      own: 'Tu video',
       captions: 'Subtítulos (opcional)',
       captionsHint: 'Un archivo .vtt o .srt',
       captionsReady: 'Ya tiene subtítulos. Sube otro para cambiarlos.',

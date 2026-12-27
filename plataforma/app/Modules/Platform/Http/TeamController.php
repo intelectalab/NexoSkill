@@ -26,6 +26,14 @@ final readonly class TeamController
         return new JsonResponse(['data' => $this->team->all()]);
     }
 
+    /** Lo que hizo el equipo con las instituciones. Se guarda solo y nadie lo puede borrar. */
+    public function audit(Request $request): JsonResponse
+    {
+        $page = $this->team->audit(mb_substr($request->string('q')->trim()->value(), 0, 100));
+
+        return new JsonResponse(['data' => $page->items(), 'meta' => ['total' => $page->total(), 'page' => $page->currentPage(), 'pages' => $page->lastPage()]]);
+    }
+
     public function invite(Request $request): JsonResponse
     {
         $request->merge(['email' => mb_strtolower($request->string('email')->trim()->value())]);

@@ -39,6 +39,7 @@ const calls: { key: string; body: unknown }[] = [];
 
 beforeEach(() => {
   calls.length = 0;
+  history.replaceState(null, '', '/instituciones');
   // jsdom no implementa <dialog>
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -191,7 +192,8 @@ it('el administrador general cambia la portada y ve cómo queda', async () => {
     'PUT /landing/images/school': () => json({ data: landing }),
   };
   render(<PlatformApp />);
-  await userEvent.click(await screen.findByRole('link', { name: 'Portada' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Sitio web' }));
+  await userEvent.click(screen.getByRole('link', { name: 'Portada' }));
 
   const title = await screen.findByLabelText('Título');
   await userEvent.clear(title);
@@ -223,6 +225,7 @@ it('el administrador general cambia la portada y ve cómo queda', async () => {
     key: 'PUT /landing/images/school',
     body: { alt: 'Un aula', x: 50, y: 50 },
   });
+  await userEvent.click(screen.getByRole('button', { name: 'CRM' }));
   await userEvent.click(screen.getByRole('link', { name: 'Instituciones' }));
   expect(await screen.findByText('Colegio Uno')).toBeInTheDocument();
 });

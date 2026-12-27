@@ -174,6 +174,34 @@ it('un video se da por visto al llegar al porcentaje que pide el docente', funct
     expect(($this->progress)())->toBe(100);
 });
 
+it('un video subido se ve por partes, solo con el enlace propio, y se publica cuando ya se revisó', function (): void {
+    $send = fn (string $name, string $bytes, string $kind): TestResponse => $this->school->call('POST', '/files', ['file' => UploadedFile::fake()->createWithContent($name, $bytes), 'kind' => $kind]);
+    $mp4 = "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".str_repeat('v', 200);
+    $send('clase.mp4', '%PDF-1.4', 'video')->assertJsonValidationErrorFor('file');
+    $id = $send('clase.mp4', $mp4, 'video')->assertCreated()->assertJsonPath('data.mime', 'video/mp4')->json('data.id');
+    $pdf = $send('guia.pdf', "%PDF-1.4\n%fin", 'document')->json('data.id');
+    $settings = ['text' => '', 'url' => '', 'file_id' => $id, 'duration' => 100, 'no_skip' => false, 'min' => 80, 'pauses' => [], 'captions' => "WEBVTT\n\n00:01.000 --> 00:02.000\nHola"];
+    ($this->add)('VIDEO', [...$settings, 'file_id' => null])->assertJsonValidationErrorFor('shared.url');
+    ($this->add)('VIDEO', [...$settings, 'file_id' => $pdf])->assertJsonValidationErrorFor('shared.file_id');
+    ($this->publish)('VIDEO', $settings);
+    $draft = collect($this->school->call('GET', "/courses/{$this->course}")->json('data.sections.0.items'))->last()['shared'];
+    expect($draft['file']['name'])->toBe('clase.mp4')->and($draft['captions'])->not->toBeNull();
+    $this->school->call('GET', "/courses/{$this->course}/files/$id")->assertOk();
+
+    ($this->as)('ana');
+    $source = ($this->at)('video', 'GET')->assertOk()->assertJsonPath('data.source.own', true)->assertJsonPath('data.source.provider', 'FILE')->json('data.source');
+    $part = $this->get($source['ref'], ['Range' => 'bytes=4-11']);
+    $part->assertStatus(206)->assertHeader('Content-Type', 'video/mp4')->assertHeader('Content-Range', 'bytes 4-11/'.strlen($mp4));
+    ($this->at)('video', 'PUT', '/progress', ['second' => 81, 'ended' => false])->assertOk();
+    expect(($this->progress)())->toBe(100);
+    ($this->as)('beto');
+    $this->get($source['ref'])->assertForbidden();
+
+    ($this->as)('docente');
+    $copy = $this->school->call('POST', "/courses/{$this->course}/copy", ['title' => 'Copia'])->assertSuccessful()->json('data.id');
+    expect(collect($this->school->call('GET', "/courses/$copy")->json('data.sections.0.items'))->last()['shared']['file']['id'])->toBe($id);
+});
+
 it('un PDF que no se descarga se puede ver, y un libro se termina al leerlo entero', function (): void {
     $pdf = $this->school->call('POST', '/files', ['file' => UploadedFile::fake()->createWithContent('guia.pdf', "%PDF-1.4\n%fin"), 'kind' => 'document'])->assertCreated()->json('data.id');
     ($this->publish)('DOCUMENT', ['file_id' => $pdf, 'download' => false]);

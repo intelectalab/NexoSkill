@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Paperclip, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
-import { type FileInfo, files, scanned } from '../../files';
+import { type FileInfo, files, scanned, type UploadKind } from '../../files';
 import { asApiError } from '../../http';
 import { Button } from '../../ui/Button';
 import { size, texts } from '../texts';
@@ -11,6 +11,7 @@ const t = texts.item;
 const kinds = {
   document: '.pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp,.txt',
   audio: 'audio/*',
+  video: '.mp4,.m4v,.webm',
 };
 
 /** Un lugar donde soltar archivos, o elegirlos con el botón. Qué se hace con ellos lo decide quien lo usa. */
@@ -87,8 +88,8 @@ export function Drop({
 
 /** Sube a la biblioteca del curso, uno por uno, y espera a que el antivirus los revise. */
 export function useUpload(
-  kind: 'document' | 'audio',
-  onUploaded: (file: FileInfo) => void,
+  kind: UploadKind,
+  onUploaded: (file: FileInfo, chosen: File) => void,
   use?: 'task',
 ) {
   const [state, setState] = useState<'uploading' | 'scanning' | null>(null);
@@ -102,7 +103,7 @@ export function useUpload(
         setState('scanning');
         const status = stored.status === 'PENDING' ? await scanned(stored.id) : stored.status;
         if (status === 'INFECTED') setError(t.infected);
-        else onUploaded({ ...stored, status });
+        else onUploaded({ ...stored, status }, file);
       } catch (e) {
         const problem = asApiError(e);
         setError(problem.fields.file ?? problem.message);
@@ -118,22 +119,24 @@ export function Upload({
   multiple = false,
   use,
   label,
+  hint,
   error,
   onUploaded,
 }: {
-  kind: 'document' | 'audio';
+  kind: UploadKind;
   /** Para qué es, si no es material del curso. */
   use?: 'task';
   label?: string;
+  hint?: string;
   multiple?: boolean;
   error?: string | undefined;
-  onUploaded: (file: FileInfo) => void;
+  onUploaded: (file: FileInfo, chosen: File) => void;
 }) {
   const upload = useUpload(kind, onUploaded, use);
   return (
     <Drop
       label={label ?? (kind === 'audio' ? t.dropAudio : multiple ? t.dropAll : t.drop)}
-      hint={kind === 'audio' ? t.audioKinds : multiple ? t.dropAllHint : t.dropHint}
+      hint={hint ?? (kind === 'audio' ? t.audioKinds : multiple ? t.dropAllHint : t.dropHint)}
       accept={kinds[kind]}
       multiple={multiple}
       busy={upload.busy}

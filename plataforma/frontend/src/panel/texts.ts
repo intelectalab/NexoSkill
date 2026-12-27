@@ -59,6 +59,8 @@ export const texts = {
     answers: (n: number) => plural(n, 'respuesta abierta sin nota', 'respuestas abiertas sin nota'),
     tasks: (n: number) =>
       plural(n, 'tarea entregada espera nota', 'tareas entregadas esperan nota'),
+    forums: (n: number) =>
+      plural(n, 'participación en un foro espera nota', 'participaciones en foros esperan nota'),
     risk: (n: number) =>
       plural(n, 'alumno necesita acompañamiento', 'alumnos necesitan acompañamiento'),
     payments: (n: number) =>

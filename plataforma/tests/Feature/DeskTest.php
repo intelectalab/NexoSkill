@@ -212,7 +212,9 @@ it('un ticket nuevo llega por correo a quien lo atiende del equipo', function ()
 });
 
 it('toda dirección del equipo pide un permiso, y cada rol entra solo a lo suyo', function (): void {
-    $routes = collect(Route::getRoutes()->getRoutes())->filter(fn (RouteInfo $r): bool => str_starts_with($r->uri(), 'api/v1/platform/') && ! str_contains($r->uri(), '/session') && ! str_ends_with($r->uri(), 'team/accept'));
+    $routes = collect(Route::getRoutes()->getRoutes())->filter(fn (RouteInfo $r): bool => str_starts_with($r->uri(), 'api/v1/platform/') && ! str_contains($r->uri(), '/session') && ! str_ends_with($r->uri(), 'team/accept')
+        // El Panel es la entrada de todos: abajo se comprueba que cada bloque pide su permiso
+        && $r->uri() !== 'api/v1/platform/dashboard');
     expect($routes->count())->toBeGreaterThan(40);
     foreach ($routes as $route) {
         expect(collect($route->gatherMiddleware())->contains(fn (mixed $m): bool => is_string($m) && str_contains($m, 'EnsureTeamMay:')))->toBeTrue($route->uri());
@@ -225,6 +227,8 @@ it('toda dirección del equipo pide un permiso, y cada rol entra solo a lo suyo'
         }
     }
     asTeam($this, platformAdmin(role: 'Soporte'))->postJson(DESK.'/institutions', [])->assertForbidden();
+    $panel = asTeam($this, platformAdmin(role: 'Contenido'))->getJson(DESK.'/dashboard?days=30')->assertOk()->json('data');
+    expect(array_filter($panel, fn (mixed $block): bool => $block !== null))->toBe([]);
 });
 
 it('se invita por correo, la persona elige su contraseña una sola vez y suspenderla la saca', function (): void {

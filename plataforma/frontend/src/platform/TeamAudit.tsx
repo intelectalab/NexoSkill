@@ -1,0 +1,74 @@
+import { useDeferredValue, useState } from 'react';
+
+import { soon } from '../dates';
+import { soles } from '../leads/look';
+import { Pager } from '../support/Tabs';
+import { Field } from '../ui/Field';
+import { Loaded } from '../ui/Loaded';
+import { useLoad } from '../ui/useLoad';
+import { clientsApi, type TeamAction } from './clientsApi';
+import { clientsTexts } from './clientsTexts';
+
+const t = clientsTexts.audit;
+
+const said = (a: TeamAction) =>
+  [
+    t.actions[a.action] ?? t.other,
+    a.plan,
+    a.amount !== null && soles(String(a.amount)),
+    a.count !== null && a.count.toLocaleString('es-PE'),
+    a.reason,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+export function TeamAudit() {
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const search = useDeferredValue(q.trim());
+  const [data, error] = useLoad(
+    (signal) => clientsApi.audit(search, page, signal),
+    `${String(page)} ${search}`,
+  );
+  return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <header className="grid gap-1">
+        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <p className="text-muted text-lg">{t.about}</p>
+      </header>
+      <div className="sm:max-w-sm">
+        <Field
+          label={t.search}
+          type="search"
+          value={q}
+          maxLength={100}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setPage(1);
+          }}
+        />
+      </div>
+      <Loaded value={data} error={error}>
+        {({ data: actions, meta }) => (
+          <>
+            {actions.length === 0 && <p>{t.none}</p>}
+            <ul className="divide-line border-line divide-y border-y">
+              {actions.map((a) => (
+                <li
+                  key={a.id}
+                  className="grid gap-x-6 gap-y-0.5 py-3 sm:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)]"
+                >
+                  <span className="text-muted">{soon(a.at)}</span>
+                  <strong className="break-words">{a.by}</strong>
+                  <span className="break-words">{a.institution}</span>
+                  <span className="break-words">{said(a)}</span>
+                </li>
+              ))}
+            </ul>
+            <Pager page={meta.page} pages={meta.pages} onChange={setPage} />
+          </>
+        )}
+      </Loaded>
+    </section>
+  );
+}

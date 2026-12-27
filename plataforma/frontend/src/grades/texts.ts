@@ -15,6 +15,7 @@ export const texts = {
     TASK: 'Tarea',
     SCORM: 'Paquete SCORM',
     EXTERNAL: 'Herramienta externa',
+    FORUM: 'Foro',
   },
   percent: (n: number) => `${String(Math.round(n * 10) / 10)}${nbsp}%`,
   evaluations: {
@@ -271,6 +272,27 @@ export const texts = {
     answers: (n: number) => plural(n, 'respuesta abierta', 'respuestas abiertas'),
     late: (days: number) => plural(days, 'día tarde', 'días tarde'),
     back: 'Por calificar',
+  },
+  forum: {
+    title: 'Calificar el foro',
+    back: 'Volver al foro',
+    all: 'Todos los participantes',
+    waiting: (n: number) =>
+      n === 1
+        ? '1 persona escribió y espera su nota.'
+        : `${String(n)} personas escribieron y esperan su nota.`,
+    upToDate: 'Estás al día: nadie espera su nota.',
+    empty: 'Todavía no hay alumnos en este curso.',
+    messages: (n: number) => (n === 0 ? 'No escribió' : plural(n, 'mensaje', 'mensajes')),
+    pending: 'Por calificar',
+    none: 'Sin nota',
+    wroteNothing: 'No escribió en este foro.',
+    wrote: 'Su aporte',
+    replied: (title: string | null) => (title === null ? 'Respuesta' : `Respuesta en «${title}»`),
+    grade: 'Nota',
+    changed: 'Esta nota se cambió a mano en «Calificaciones»: ahí se vuelve a cambiar.',
+    counts: 'Este foro lleva nota.',
+    wait: 'Ya participaste. Tu docente todavía no pone la nota.',
   },
   board: {
     title: 'Entregas de los alumnos',

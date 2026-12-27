@@ -235,7 +235,14 @@ export function LeadCard({
             {tab === 'data' && (
               <DataForm lead={shown} api={api} setup={setup} whose={whose} onSaved={update} />
             )}
-            {tab === 'contacts' && <Contacts lead={shown} api={api} onSaved={update} />}
+            {tab === 'contacts' && (
+              <Contacts
+                items={shown.contacts}
+                save={(row, draft) => api.put(id, 'contacts', row, draft)}
+                drop={(row) => api.drop(id, 'contacts', row)}
+                onSaved={update}
+              />
+            )}
             {tab === 'tasks' && <Tasks lead={shown} api={api} onSaved={update} />}
             {tab === 'files' && <FileList lead={shown} />}
             {tab === 'proposals' && <Proposals lead={shown} api={api} onSaved={update} />}

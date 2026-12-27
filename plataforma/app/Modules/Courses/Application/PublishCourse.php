@@ -70,7 +70,7 @@ final readonly class PublishCourse
                         $problem === null || $problems[] = "«{$item['title']}»: $problem";
                         $shared[$item['id']] = $this->external->snapshot($item['external'] ?? []);
                     }
-                    foreach (array_filter([$item['file'], ...$item['files'], ...($item['graded']['files'] ?? [])]) as $file) {
+                    foreach (array_filter([$item['file'], ...$item['files'], ...($item['graded']['files'] ?? []), $item['shared']['file'] ?? null]) as $file) {
                         if ($file['status'] !== 'CLEAN') {
                             $problems[] = $file['status'] === 'INFECTED'
                                 ? "«{$item['title']}» tiene un archivo con virus: cámbialo."

@@ -160,8 +160,9 @@ final readonly class CourseController
         $inDraft = DB::table('course_resources')->where('course_id', $course)->where('file_id', $file)->exists()
             || DB::table('resource_files')->join('course_resources as r', 'r.id', '=', 'resource_files.resource_id')
                 ->where('r.course_id', $course)->where('resource_files.file_id', $file)->exists();
-        abort_unless($inDraft, 404);
+        $video = ! $inDraft && DB::table('course_activities')->where('course_id', $course)->where('type', 'VIDEO')->where('settings_json->file_id', $file)->exists();
+        abort_unless($inDraft || $video, 404);
 
-        return new JsonResponse(['data' => ['url' => $files->temporaryLink($file, $this->access->person()->id())]]);
+        return new JsonResponse(['data' => ['url' => $video ? $files->pictureLink($file, $this->access->person()->id()) : $files->temporaryLink($file, $this->access->person()->id())]]);
     }
 }

@@ -6,6 +6,7 @@ namespace App\Modules\Platform\Http;
 
 use App\Modules\Files\Application\Contracts\TextFiles;
 use App\Modules\Identity\Application\Contracts\AdministratorInviter;
+use App\Modules\Platform\Infrastructure\ClientFollowUp;
 use App\Modules\Platform\Infrastructure\ClientPlans;
 use App\Modules\Platform\Infrastructure\InstitutionStore;
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
@@ -53,6 +54,7 @@ final readonly class LeadController
             }
             $id = $store->create([...$request->details(), 'slug' => $request->string('slug')->value()], $admin->id);
             $this->work()->becameClient($lead, $id, $request->string('name')->value(), $request->boolean('trial'));
+            ClientFollowUp::fromLead($lead, $id);
             $request->boolean('trial') && $plans->startTrial($id, $admin->id);
 
             return $id;

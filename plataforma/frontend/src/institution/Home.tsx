@@ -181,7 +181,14 @@ export function Home({
         />
       );
     if (path === TEST_PAY_PATH && may('sales.manage')) return <TestPay />;
-    if (at === '/ventas') return <Sales part={courseId} title={item.label} />;
+    if (at === '/ventas')
+      return (
+        <Sales
+          part={courseId}
+          title={item.label}
+          people={me.role === 'TEACHER' ? '/alumnos' : '/avance'}
+        />
+      );
     if (at === '/horario')
       return me.role === 'COORDINATOR' ? <Timetables /> : <MyTimetable role={me.role} />;
     if (at === '/pagina-publica')

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { briefDay, day, dayOf } from '../dates';
 import { Tag } from '../participation/common';
+import { useMay } from '../permissions';
 import { Pager, Tabs } from '../support/Tabs';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -28,7 +29,7 @@ const partOf = (due: Due) =>
     : texts.orderPart({ kind: due.kind, part: due.part, parts: due.parts });
 
 /** Las cuotas por cobrar: las de cada persona y las de cada empresa. */
-export function Dues() {
+export function Dues({ people }: { people: string }) {
   const [show, setShow] = useState<DueFilter>('LATE');
   const [typed, setTyped] = useState('');
   const [query, setQuery] = useState('');
@@ -102,7 +103,7 @@ export function Dues() {
                 </thead>
                 <tbody className="max-md:divide-line max-md:grid max-md:divide-y">
                   {data.map((due) => (
-                    <Row key={due.id} due={due} onAsk={setAsking} onDone={again} />
+                    <Row key={due.id} due={due} people={people} onAsk={setAsking} onDone={again} />
                   ))}
                 </tbody>
               </table>
@@ -140,13 +141,16 @@ function Figure({ name, value }: { name: string; value: string }) {
 
 function Row({
   due,
+  people,
   onAsk,
   onDone,
 }: {
   due: Due;
+  people: string;
   onAsk: (asking: Asking) => void;
   onDone: () => void;
 }) {
+  const reads = useMay('reports.view');
   const remind = useSubmit(async () => {
     await sales.remind(due.id);
     onDone();
@@ -156,7 +160,16 @@ function Row({
   return (
     <tr className="max-md:grid max-md:gap-1 max-md:py-4">
       <th scope="row" className={`${cell} font-bold break-words`}>
-        {who}
+        {due.student_id && reads ? (
+          <Link
+            to={`${people}/${due.student_id}`}
+            className="text-brand-ink inline-flex min-h-11 items-center underline"
+          >
+            {who}
+          </Link>
+        ) : (
+          who
+        )}
         {due.company && (
           <span className="text-muted block text-[15px] font-normal">{t.company}</span>
         )}

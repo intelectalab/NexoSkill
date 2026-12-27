@@ -41,7 +41,7 @@ final readonly class Receivables
 
         return [
             'data' => array_map(fn (stdClass $r): array => [
-                'id' => $r->id, 'company' => $r->company_id !== null, 'company_id' => $r->company_id, 'who' => $r->company ?? trim(($names[$r->student_id]['first_name'] ?? '').' '.($names[$r->student_id]['last_name'] ?? '')),
+                'id' => $r->id, 'company' => $r->company_id !== null, 'company_id' => $r->company_id, 'student_id' => $r->student_id, 'who' => $r->company ?? trim(($names[$r->student_id]['first_name'] ?? '').' '.($names[$r->student_id]['last_name'] ?? '')),
                 'title' => $r->title, 'kind' => $r->kind, 'part' => $r->part, 'parts' => $r->parts, 'total' => $r->total, 'due_on' => $r->due_on, 'status' => $r->status, 'late_days' => $r->status === 'PENDING' && $r->due_on < $today ? (int) date_diff(date_create($r->due_on) ?: now(), date_create($today) ?: now())->days : 0,
                 'paid_at' => $r->paid_at, 'reminded' => $r->reminded_on === $today, 'can_drop' => $r->kind !== 'INITIAL' && ($r->kind !== 'NORMAL' || $r->part > 1) && ! ($r->status === 'PAID' && $r->method === 'ONLINE'),
             ], $items),

@@ -45,10 +45,13 @@ final readonly class SettingsForm
             'mode' => ['nullable', 'in:OPEN,ONE,QA'],
             'first' => ['boolean'],
             'complete' => ['nullable', 'in:POST,BOTH'],
-        ], []);
+            // TEACHER: su docente lee lo que escribió cada uno y le pone una nota
+            'policy' => ['nullable', 'in:NONE,TEACHER'],
+            'weight' => ['nullable', 'decimal:0,2', 'between:0,1000'],
+        ], ['weight.*' => 'Un número de 0 a 1000.']);
 
         return ['text' => FormRows::text($clean), 'attach' => (bool) $clean['attach'], 'mode' => $clean['mode'] ?? 'OPEN',
-            'first' => (bool) ($clean['first'] ?? false), 'complete' => $clean['complete'] ?? 'POST'];
+            'first' => (bool) ($clean['first'] ?? false), 'complete' => $clean['complete'] ?? 'POST', 'policy' => $clean['policy'] ?? 'NONE', 'weight' => isset($clean['weight']) ? (float) $clean['weight'] : null];
     }
 
     /**
@@ -135,7 +138,9 @@ final readonly class SettingsForm
     {
         $clean = FormRows::validate($data, [
             ...self::TEXT,
-            'url' => ['required', 'string', 'max:2000'],
+            // Un enlace o un archivo propio
+            'url' => ['nullable', 'required_without:file_id', 'string', 'max:2000'],
+            'file_id' => ['nullable', 'uuid'],
             'no_skip' => ['required', 'boolean'],
             // Cuánto hay que ver, en porcentaje. Vacío: hasta el final
             'min' => ['nullable', 'integer', 'between:10,100'],
@@ -150,7 +155,8 @@ final readonly class SettingsForm
             'pauses.*.required' => ['required', 'boolean'],
             'pauses.*.rewind' => ['nullable', 'integer', 'min:0'],
         ], [
-            'url.*' => 'Pega el enlace del video.',
+            'url.*' => 'Pega el enlace del video o sube el archivo.',
+            'file_id.*' => 'Ese archivo ya no sirve. Súbelo de nuevo.',
             'min.*' => 'De 10 a 100 por ciento.',
             'captions.*' => 'Sube los subtítulos en un archivo .vtt o .srt, de hasta 300 KB.',
             'pauses.*.at.distinct' => 'Ya hay otra pausa en ese momento.',
@@ -161,8 +167,9 @@ final readonly class SettingsForm
             'pauses.*.rewind.*' => 'Escribe el momento como minuto:segundo, por ejemplo 0:45.',
             'pauses.*' => 'Un video lleva hasta 50 pausas.',
         ]);
+        $own = $clean['file_id'] ?? null;
         try {
-            $source = VideoSource::read($clean['url']);
+            $source = $own === null ? VideoSource::read($clean['url'])->toArray() : ['provider' => 'FILE', 'ref' => $own, 'library' => null, 'hash' => null];
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['shared.url' => $e->getMessage()]);
         }
@@ -179,9 +186,9 @@ final readonly class SettingsForm
         }
         usort($pauses, fn (array $a, array $b): int => $a['at'] <=> $b['at']);
 
-        return ['text' => FormRows::text($clean), 'url' => trim($clean['url']), 'source' => $source->toArray(), 'no_skip' => (bool) $clean['no_skip'], 'min' => isset($clean['min']) ? (int) $clean['min'] : null,
+        return ['text' => FormRows::text($clean), 'url' => $own === null ? trim($clean['url']) : '', 'file_id' => $own, 'source' => $source, 'no_skip' => (bool) $clean['no_skip'], 'min' => isset($clean['min']) ? (int) $clean['min'] : null,
             // Los de YouTube, Vimeo y Bunny se ponen en su sitio
-            'captions' => $source->toArray()['provider'] === 'FILE' ? ($clean['captions'] ?? null) : null,
+            'captions' => $source['provider'] === 'FILE' ? ($clean['captions'] ?? null) : null,
             'duration' => isset($clean['duration']) ? (int) $clean['duration'] : null, 'pauses' => $pauses];
     }
 

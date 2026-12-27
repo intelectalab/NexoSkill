@@ -4,6 +4,7 @@ import type { Draft, DraftItem } from '../courses/api';
 import { when } from '../dates';
 import { Manage } from '../mocks/Manage';
 import { Results } from '../mocks/Results';
+import type { SharedSettings } from '../participation/api';
 import { useMay } from '../permissions';
 import { usePath } from '../router';
 import { useFeature } from '../template';
@@ -69,7 +70,9 @@ function Graded({
           item.type === 'QUIZ' ||
           item.type === 'TASK' ||
           (item.type === 'SCORM' && item.scorm?.policy !== 'NONE') ||
-          (item.type === 'EXTERNAL' && item.external?.policy !== 'NONE'),
+          (item.type === 'EXTERNAL' && item.external?.policy !== 'NONE') ||
+          (item.type === 'FORUM' &&
+            (item.shared as SharedSettings['FORUM'] | null | undefined)?.policy === 'TEACHER'),
       )
       .map((item) => ({ section, item })),
   );
@@ -138,9 +141,10 @@ function Graded({
                   return (
                     <tr key={item.id}>
                       <th scope="row" className={`${cell} font-normal`}>
-                        {(item.type === 'TASK' || item.type === 'QUIZ') && known ? (
+                        {(item.type === 'TASK' || item.type === 'QUIZ' || item.type === 'FORUM') &&
+                        known ? (
                           <Link
-                            to={`/cursos/${course.id}/${item.id}`}
+                            to={`/cursos/${course.id}/${item.id}${item.type === 'FORUM' ? '/calificar' : ''}`}
                             className="text-brand-ink block font-bold break-words"
                           >
                             {item.title}

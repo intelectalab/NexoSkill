@@ -365,7 +365,7 @@ it('el equipo de NexoSkill atiende a las instituciones', async () => {
     'GET /platform/support/setup': () => json({ data: { ...setup, me: 'r' } }),
     'GET /platform/support/clients': () => json({ data: [{ id: 'i1', name: 'Colegio Uno' }] }),
   };
-  history.replaceState(null, '', '/');
+  history.replaceState(null, '', '/soporte');
   render(<PlatformApp />);
   expect(await screen.findByText(/TK-0001 · Colegio Uno/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Soporte' }).getAttribute('aria-current')).toBe('page');

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 
-import { Drop } from '../courses/form/Uploads';
+import { Weight } from '../grades/Weight';
+import { Drop, FileRow, Upload } from '../courses/form/Uploads';
 import { fromLocal, toLocal } from '../dates';
 import { asApiError } from '../http';
 import { numberOrEmpty, removeAt, replaceAt } from '../questions/kinds/define';
@@ -23,10 +24,11 @@ import type {
 } from './api';
 import { readList } from './api';
 import { clock, toSeconds, toWebVtt } from './clock';
-import { type Control, readSource } from './players';
+import type { Control } from './players';
 import { SurveyFields, withIds } from './SurveyFields';
 import { blankQuestion } from './surveyStarters';
 import { texts } from './texts';
+import { useSource } from './useSource';
 import { VideoFrame } from './VideoFrame';
 
 const t = texts.form;
@@ -77,6 +79,10 @@ export function startShared(type: SharedType, saved: AnySettings | null | undefi
 }
 
 export function toSend(type: SharedType, settings: AnySettings): AnySettings {
+  if (type === 'FORUM') {
+    const forum = settings as SharedSettings['FORUM'];
+    return { ...forum, weight: forum.weight === '' ? null : (forum.weight ?? null) };
+  }
   if (type === 'CHOICE') {
     const choice = settings as SharedSettings['CHOICE'];
     return {
@@ -93,6 +99,8 @@ export function toSend(type: SharedType, settings: AnySettings): AnySettings {
     const second = (v: PauseSettings['at']) => (v === '' ? null : (toSeconds(v) ?? v));
     return {
       ...video,
+      // Quedó guardado aparte: basta con su id
+      file: null,
       pauses: video.pauses.map((p) => ({
         ...p,
         at: second(p.at),
@@ -171,6 +179,7 @@ function Instructions({
 
 function ForumFields({ value, onChange, errors }: Props<'FORUM'>) {
   const say = useSay();
+  const graded = value.policy === 'TEACHER';
   return (
     <>
       <Instructions
@@ -198,6 +207,29 @@ function ForumFields({ value, onChange, errors }: Props<'FORUM'>) {
       >
         {say(t.attach)}
       </Check>
+      <Check
+        checked={graded}
+        onChange={(e) =>
+          onChange({
+            ...value,
+            policy: e.target.checked ? 'TEACHER' : 'NONE',
+            // Sin nota no pesa: al volver a contarla, el peso de siempre
+            weight: e.target.checked && !Number(value.weight) ? 10 : (value.weight ?? 0),
+          })
+        }
+      >
+        {t.graded}
+      </Check>
+      {graded && (
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <Weight
+            value={value.weight ?? 10}
+            onChange={(weight) => onChange({ ...value, weight })}
+            error={errors['shared.weight']}
+          />
+          <p className="bg-soft rounded-xl p-4">{say(t.gradedHint)}</p>
+        </div>
+      )}
     </>
   );
 }
@@ -428,7 +460,7 @@ function VideoFields({ value, onChange, errors, courseId }: Props<'VIDEO'> & { c
   const v = t.video;
   const [second, setSecond] = useState(0);
   const player = useRef<Control | null>(null);
-  const source = readSource(value.url);
+  const source = useSource(courseId, value);
   const [problem, setProblem] = useState<string | null>(null);
   const bring = async (file: File) => {
     const captions = toWebVtt(await file.text());
@@ -439,17 +471,56 @@ function VideoFields({ value, onChange, errors, courseId }: Props<'VIDEO'> & { c
     onChange({ ...value, pauses: value.pauses.map((p, j) => (j === i ? { ...p, ...next } : p)) });
   return (
     <>
-      <Field
-        label={v.url}
-        hint={v.urlHint}
-        inputMode="url"
-        value={value.url}
-        onChange={(e) => {
-          setSecond(0);
-          onChange({ ...value, url: e.target.value, duration: null });
-        }}
-        error={errors['shared.url']}
-      />
+      {value.file ? (
+        <section className="grid gap-2">
+          <h3 className="font-semibold">{v.own}</h3>
+          <ul>
+            <FileRow
+              file={value.file}
+              onRemove={() => {
+                setSecond(0);
+                onChange({ ...value, file: null, file_id: null, duration: null });
+              }}
+            />
+          </ul>
+          {errors['shared.file_id'] && (
+            <p className="text-bad font-semibold">{errors['shared.file_id']}</p>
+          )}
+        </section>
+      ) : (
+        <>
+          <Field
+            label={v.url}
+            hint={v.urlHint}
+            inputMode="url"
+            value={value.url}
+            onChange={(e) => {
+              setSecond(0);
+              onChange({ ...value, url: e.target.value, duration: null });
+            }}
+            error={errors['shared.url']}
+          />
+          {value.url.trim() === '' && (
+            <Upload
+              kind="video"
+              label={v.drop}
+              hint={v.dropHint}
+              error={errors['shared.file_id']}
+              onUploaded={(file, chosen) => {
+                setSecond(0);
+                onChange({
+                  ...value,
+                  url: '',
+                  // Mientras no se guarda, se ve el de la computadora
+                  file: { ...file, url: URL.createObjectURL(chosen) },
+                  file_id: file.id,
+                  duration: null,
+                });
+              }}
+            />
+          )}
+        </>
+      )}
       {source && (
         <VideoFrame
           key={`${source.provider} ${source.ref}`}

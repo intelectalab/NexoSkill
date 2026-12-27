@@ -1,4 +1,12 @@
-import { BookOpen, Database, MessageSquareText, TriangleAlert, Upload, Video } from 'lucide-react';
+import {
+  BookOpen,
+  Database,
+  MessageSquareText,
+  MessagesSquare,
+  TriangleAlert,
+  Upload,
+  Video,
+} from 'lucide-react';
 import { type ReactNode, useContext, useState } from 'react';
 
 import { agenda } from '../agenda/api';
@@ -68,6 +76,12 @@ export function TeacherPanel({ me }: { me: Me }) {
       text: t.pending.tasks,
       to: '/por-calificar',
       icon: Upload,
+    },
+    {
+      n: queue?.filter((p) => p.kind === 'FORUM').length ?? 0,
+      text: t.pending.forums,
+      to: '/por-calificar',
+      icon: MessagesSquare,
     },
     { n: data?.risk ?? 0, text: t.pending.risk, to: '/alumnos', icon: TriangleAlert },
   ];

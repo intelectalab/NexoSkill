@@ -179,9 +179,10 @@ final readonly class ClientPlans
     /**
      * Cada cliente con su plan y lo que usa.
      *
+     * @param  string|null  $only  solo ese
      * @return list<array<string, mixed>>
      */
-    public function clients(): array
+    public function clients(?string $only = null): array
     {
         return array_values(array_map(function (stdClass $r): array {
             return [
@@ -191,7 +192,7 @@ final readonly class ClientPlans
             ];
         }, $this->db()->select("select t.id as client, t.name as client_name, t.status as client_status, s.*, app.plan_state(t.id) as state, (select max(u.last_seen_at) from users u where u.tenant_id = t.id) as last_seen_at,
             app.plan_used(t.id, 'STUDENTS') as students, app.plan_cap(t.id, 'STUDENTS') as students_cap, app.plan_used(t.id, 'STORAGE_MB') as storage, app.plan_cap(t.id, 'STORAGE_MB') as storage_cap
-            from tenants t left join tenant_subscriptions s on s.tenant_id = t.id order by t.name")));
+            from tenants t left join tenant_subscriptions s on s.tenant_id = t.id where t.id = coalesce(?::uuid, t.id) order by t.name", [$only])));
     }
 
     /** @param array<string, mixed> $changes */
@@ -261,8 +262,12 @@ final readonly class ClientPlans
             'next_on' => $s->next_limits_on, 'next_note' => $s->next_limits_note];
     }
 
-    /** @param array<string, mixed> $plan */
-    private static function monthly(array $plan): float
+    /**
+     * Lo que entra al mes por ese plan.
+     *
+     * @param  array<string, mixed>  $plan
+     */
+    public static function monthly(array $plan): float
     {
         $months = self::MONTHS[$plan['period']] ?? max(1, round(Carbon::parse($plan['started_on'])->diffInDays(Carbon::parse($plan['ends_on'])) / 30));
 

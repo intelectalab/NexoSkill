@@ -92,7 +92,9 @@ export function VideoFrame({
           </div>
         )}
       </div>
-      {state === 'cover' && <p className="text-muted">{t.site(t.sites[source.provider])}</p>}
+      {state === 'cover' && !source.own && (
+        <p className="text-muted">{t.site(t.sites[source.provider])}</p>
+      )}
       {state === 'loading' && <p role="status">{t.loading}</p>}
       {state === 'failed' && <Notice>{t.failed}</Notice>}
     </div>

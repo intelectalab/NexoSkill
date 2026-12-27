@@ -50,6 +50,7 @@ final class InstitutionStore
             $this->db()->table('tenants')->insert(['id' => $id, 'name' => $data['name'], 'slug' => $data['slug'], 'listed' => $data['listed'], 'kind' => $kind]);
             $this->db()->table('tenant_settings')->insert(['tenant_id' => $id, ...self::settings($data)]);
             $this->audit($id, $adminId, $adminId === null ? 'institution.signed_up' : 'institution.created', $data);
+            $kind === 'INSTITUTION' && ClientFollowUp::welcome($id);
         });
 
         return $id;
@@ -86,6 +87,7 @@ final class InstitutionStore
             if ($current !== null && $current !== $status) {
                 $this->db()->table('tenants')->where('id', $id)->update(['status' => $status]);
                 $this->audit($id, $adminId, $status === 'ACTIVE' ? 'institution.reactivated' : 'institution.suspended', ['reason' => $reason]);
+                ClientFollowUp::log($id, ($status === 'ACTIVE' ? 'Volvió: ' : 'Se dio de baja: ').$reason, $adminId);
             }
 
             return $current !== null;

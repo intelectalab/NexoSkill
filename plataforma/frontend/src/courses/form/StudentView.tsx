@@ -10,7 +10,7 @@ import { Choice } from '../../participation/Choice';
 import { Forum } from '../../participation/Forum';
 import { Glossary } from '../../participation/Glossary';
 import { LiveClass } from '../../participation/LiveClass';
-import { readSource } from '../../participation/players';
+import { useSource } from '../../participation/useSource';
 import { Answer } from '../../participation/Survey';
 import { Video } from '../../participation/Video';
 import { Wall } from '../../participation/Wall';
@@ -213,31 +213,8 @@ function Shown({
         </Still>
       );
     }
-    case 'VIDEO': {
-      const video = v.shared as SharedSettings['VIDEO'];
-      const source = readSource(video.url);
-      if (source === null) return <Missing>{t.noVideo}</Missing>;
-      const sample: VideoState = {
-        text: video.text,
-        source,
-        no_skip: video.no_skip,
-        min: video.min ?? null,
-        captions: video.captions ?? null,
-        open: true,
-        last: 0,
-        max: 0,
-        ended: false,
-        pauses: [],
-      };
-      return (
-        <div className="grid gap-3">
-          {video.pauses.length > 0 && <Missing>{t.pauses(video.pauses.length)}</Missing>}
-          <Still>
-            <Video {...at} title={v.title} sample={sample} />
-          </Still>
-        </div>
-      );
-    }
+    case 'VIDEO':
+      return <VideoPreview {...at} title={v.title} video={v.shared as SharedSettings['VIDEO']} />;
     case 'SURVEY':
       return <SurveyView survey={v.shared as SharedSettings['SURVEY']} />;
     case 'QUIZ': {
@@ -464,4 +441,39 @@ function Material({ type, values: v }: { type: ItemType; values: Values }) {
   );
   // En un libro y en las láminas se puede pasar de una a otra; un enlace o un archivo no se abre desde aquí
   return type === 'BOOK' || type === 'SLIDES' ? content : <Still>{content}</Still>;
+}
+
+function VideoPreview({
+  courseId,
+  itemId,
+  title,
+  video,
+}: {
+  courseId: string;
+  itemId: string;
+  title: string;
+  video: SharedSettings['VIDEO'];
+}) {
+  const source = useSource(courseId, video);
+  if (source === null) return <Missing>{t.noVideo}</Missing>;
+  const sample: VideoState = {
+    text: video.text,
+    source,
+    no_skip: video.no_skip,
+    min: video.min ?? null,
+    captions: video.captions ?? null,
+    open: true,
+    last: 0,
+    max: 0,
+    ended: false,
+    pauses: [],
+  };
+  return (
+    <div className="grid gap-3">
+      {video.pauses.length > 0 && <Missing>{t.pauses(video.pauses.length)}</Missing>}
+      <Still>
+        <Video key={source.ref} courseId={courseId} itemId={itemId} title={title} sample={sample} />
+      </Still>
+    </div>
+  );
 }

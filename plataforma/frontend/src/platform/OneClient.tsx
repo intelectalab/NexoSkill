@@ -30,7 +30,16 @@ const COUNTED: PlanKey[] = (
 ).map(([key, name]) => ({ key, name, kind: 'COUNT' }));
 
 /** El plan de una institución: qué usa, qué pagó y qué se le concedió. */
-export function OneClient({ id, admin }: { id: string; admin: Admin }) {
+export function OneClient({
+  id,
+  admin,
+  inside = false,
+}: {
+  id: string;
+  admin: Admin;
+  /** Dentro de la ficha del cliente, que ya dice de quién es. */
+  inside?: boolean;
+}) {
   const [data, error, setData] = useLoad(plansApi.client(id), id);
   const plans = admin.permissions.includes('plans');
   const bills = admin.permissions.includes('billing');
@@ -48,16 +57,18 @@ export function OneClient({ id, admin }: { id: string; admin: Admin }) {
   const nameOf = (key: string) => (keys ?? COUNTED).find((k) => k.key === key)?.name ?? key;
   return (
     <section className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
-      <Link to="/uso" className="text-brand-ink justify-self-start font-semibold underline">
-        {t.back}
-      </Link>
+      {!inside && (
+        <Link to="/uso" className="text-brand-ink justify-self-start font-semibold underline">
+          {t.back}
+        </Link>
+      )}
       <Loaded value={data} error={error}>
         {(client) => {
           const form = { client, onSaved: saved, onClose: close };
           const last = client.payments.find((p) => p.voided_at === null)?.id;
           return (
             <>
-              <header className="grid gap-1">
+              <header className="grid gap-1" hidden={inside}>
                 <h1 className="flex flex-wrap items-center gap-3 text-4xl font-bold break-words">
                   {client.name}
                   {client.status === 'SUSPENDED' && <Tag warn>{plansTexts.suspended}</Tag>}

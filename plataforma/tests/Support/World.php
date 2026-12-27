@@ -85,6 +85,7 @@ final class World
         $this->add('task_submission_files', null, ['task_submission_id' => $this->id['entrega'], 'file_id' => $this->id['archivo'], 'user_id' => $this->id['ana']]);
         $this->add('forum_topics', 'tema_foro', [...$inCourse, 'activity_id' => $this->id['foro'], 'author_id' => $this->id['ana'], 'body' => 'Hola']);
         $this->add('forum_posts', null, [...$inCourse, 'topic_id' => $this->id['tema_foro'], 'author_id' => $this->id['ana'], 'body' => 'Hola']);
+        $this->add('forum_grades', null, [...$inCourse, 'activity_id' => $this->id['foro'], 'student_id' => $this->id['ana'], 'percent' => 80, 'graded_by' => $this->id['docente']]);
         $this->add('forum_likes', null, [...$inCourse, 'topic_id' => $this->id['tema_foro'], 'user_id' => $this->id['ana']]);
         $this->add('post_files', null, [...$inCourse, 'topic_id' => $this->id['tema_foro'], 'file_id' => $this->id['archivo'], 'author_id' => $this->id['ana']]);
         $this->add('glossary_entries', null, [...$inCourse, 'activity_id' => $this->id['glosario'], 'author_id' => $this->id['ana'], 'term' => 'Fracción', 'meaning' => 'x']);
