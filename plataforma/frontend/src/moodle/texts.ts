@@ -19,6 +19,41 @@ export const texts = {
     once: (hours: number) =>
       `Sirve una sola vez y vence en ${String(hours)} horas. Al crear otro, este deja de servir.`,
   },
+  plugin: {
+    title: 'Preguntas dentro del cuestionario de Moodle',
+    about:
+      'Con nuestro plugin. El docente sigue usando el cuestionario de Moodle y elige «Pregunta NexoSkill». Las notas, los intentos y los horarios los lleva Moodle.',
+    steps: [
+      'Descarga el plugin',
+      'En Moodle, abre Administración del sitio → Extensiones → Instalar complementos, sube el archivo y pulsa «Instalar»',
+      'Crea tu clave de conexión y pégala en los ajustes del plugin',
+      'Pulsa «Probar conexión» en Moodle',
+    ],
+    download: 'Descargar el plugin (.zip)',
+    address: 'Dirección de tu Moodle',
+    addressHint: 'Solo desde ahí se podrán ver las preguntas.',
+    make: 'Crear la clave',
+    ours: 'Dirección de la institución',
+    key: 'Clave de conexión',
+    once: 'Se muestra una sola vez: pégala ahora. Al crear otra para el mismo Moodle, esta deja de servir.',
+    lastUse: (when: string) => `Último uso: ${when}`,
+    never: 'Todavía no se conectó',
+    pauseDetail:
+      'Las preguntas dejan de verse en ese Moodle y las respuestas quedan por calificar. Puedes volver a conectarlo.',
+  },
+  frame: { loading: 'Abriendo la pregunta…', blank: 'Sin respuesta.' },
+  pick: {
+    title: 'Elige una pregunta para Moodle',
+    about:
+      'Sirven las publicadas que se corrigen solas. Los juegos y las que califica un docente no entran.',
+    course: 'De qué curso',
+    general: 'Solo del banco general',
+    question: 'Pregunta',
+    code: 'Código de la pregunta',
+    copy: 'Copiar código',
+    paste:
+      'Cópialo y pégalo en el formulario de Moodle. Si después la cambias aquí, los intentos nuevos usan la versión nueva.',
+  },
   names:
     'Aquí cada alumno se ve como «Participante M-4F2A1C», porque su nombre se queda en Moodle. Su nota le llega a la persona correcta.',
   connected: 'Moodle conectados',

@@ -107,6 +107,7 @@ final class World
         $this->add('lti_seats', null, ['link_id' => $this->id['enlace_moodle'], 'user_id' => $this->id['ana'], 'placement' => '1']);
         $this->add('scorm_packages', 'paquete', ['course_id' => $this->id['curso'], 'file_id' => $this->id['archivo'], 'directory' => (string) Str::uuid(), 'uploaded_by' => $this->id['docente']]);
         $this->add('scorm_attempts', null, [...$inCourse, 'activity_id' => $this->id['video'], 'package_id' => $this->id['paquete'], 'student_id' => $this->id['ana'], 'number' => 1]);
+        $this->add('qtype_sites', 'plugin', ['origin' => 'https://aula.test', 'key_id' => Str::random(16), 'secret_enc' => 'x', 'created_by' => $this->id['admin']]);
         $this->add('lti_tools', 'herramienta', ['name' => 'x', 'login_url' => 'x', 'launch_url' => 'x', 'created_by' => $this->id['admin']]);
         $this->add('lti_tool_people', null, ['tool_id' => $this->id['herramienta'], 'user_id' => $this->id['ana']]);
         $this->add('lti_tool_results', null, [...$inCourse, 'activity_id' => $this->id['video'], 'student_id' => $this->id['ana'], 'tool_id' => $this->id['herramienta']]);

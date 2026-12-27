@@ -55,6 +55,8 @@ x-app: &app
     MAIL_USERNAME: ${MAIL_USERNAME-}
     MAIL_PASSWORD: ${MAIL_PASSWORD-}
     MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?}
+    # true: la administración puede descargar el plugin de Moodle
+    MOODLE_PLUGIN: ${MOODLE_PLUGIN:-false}
     # Vacías, nadie ve «Entrar con Google»
     FREE_IMAGES_AGENT: ${FREE_IMAGES_AGENT-}
     OPENVERSE_CLIENT_ID: ${OPENVERSE_CLIENT_ID-}

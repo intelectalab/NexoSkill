@@ -132,6 +132,7 @@ http://127.0.0.1:8081 {
 			query view=1
 		}
 		not path_regexp ^(/[a-z0-9-]+)?/api/v1/lti/(register|login|launch)$
+		not path_regexp ^(/[a-z0-9-]+)?/pregunta-de-moodle$
 	}
 	header @verpdf X-Frame-Options SAMEORIGIN
 	header @sinmarco X-Frame-Options DENY
@@ -184,6 +185,22 @@ http://127.0.0.1:8081 {
 	handle @puerta_propia {
 		vars puerta ""
 		import puerta
+	}
+
+	# Una pregunta dentro del cuestionario de un Moodle: la respuesta dice con frame-ancestors qué Moodle puede mostrarla
+	@pregunta path_regexp pregunta ^(/[a-z0-9-]+)?/pregunta-de-moodle$
+	handle @pregunta {
+		rewrite * /index.php
+		reverse_proxy app:9000 {
+			transport fastcgi {
+				root /app/public
+				split .php
+				read_timeout 60s
+				env REMOTE_ADDR {client_ip}
+				env HTTPS on
+				env REQUEST_URI {re.pregunta.1}/api/v1/qtype/page?{query}
+			}
+		}
 	}
 
 	handle /assets/* {

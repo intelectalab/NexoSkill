@@ -23,8 +23,30 @@ export interface Options {
   courses: { id: string; title: string; items: { id: string; type: string; title: string }[] }[];
 }
 
+export interface PluginSite {
+  id: string;
+  address: string;
+  open: boolean;
+  moodle: string | null;
+  last_used_at: string | null;
+}
+export interface Plugins {
+  /** Este servidor ofrece el plugin. */
+  offered: boolean;
+  /** La nuestra, para pegarla en Moodle. */
+  address: string;
+  sites: PluginSite[];
+}
+
 const send = <T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown) =>
   request<{ data: T }>(method, path, body === undefined ? {} : { body }).then(({ data }) => data);
+
+export const plugin = {
+  all: (signal: AbortSignal) =>
+    request<{ data: Plugins }>('GET', '/moodle/plugins', { signal }).then(({ data }) => data),
+  key: (address: string) => send<{ key: string }>('POST', '/moodle/plugins', { address }),
+  open: (id: string, open: boolean) => send<Plugins>('PUT', `/moodle/plugins/${id}`, { open }),
+};
 
 export const moodle = {
   all: (signal: AbortSignal) =>

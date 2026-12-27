@@ -12,6 +12,7 @@ import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Moodle, moodle } from './api';
+import { Plugin } from './Plugin';
 import { texts as t } from './texts';
 
 /** La administración conecta el Moodle que ya usa. */
@@ -72,6 +73,7 @@ export function MoodlePage() {
           }
         </Loaded>
       </section>
+      <Plugin />
       {open?.kind === 'name' && <Rename of={open.of} onSaved={setAll} onClose={close} />}
       {open?.kind === 'scores' && <Scores of={open.of} onClose={close} />}
       {open?.kind === 'cut' && (

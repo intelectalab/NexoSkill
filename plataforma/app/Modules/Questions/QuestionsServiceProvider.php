@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions;
 
+use App\Modules\Questions\Application\AnsweredElsewhere;
 use App\Modules\Questions\Application\CarryBank;
 use App\Modules\Questions\Application\CloseQuizzes;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
@@ -16,6 +17,7 @@ use App\Modules\Questions\Application\Contracts\MockBank;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use App\Modules\Questions\Application\Contracts\QuizResults;
+use App\Modules\Questions\Application\Contracts\RemoteQuestions;
 use App\Modules\Questions\Application\Contracts\Scenes;
 use App\Modules\Questions\Application\CopyBank;
 use App\Modules\Questions\Application\LookOnlyScenes;
@@ -62,6 +64,7 @@ final class QuestionsServiceProvider extends ServiceProvider
         $this->app->bind(GroupFigures::class, ReadGroupFigures::class);
         $this->app->bind(QuizResults::class, ReadQuizResults::class);
         $this->app->bind(Scenes::class, LookOnlyScenes::class);
+        $this->app->bind(RemoteQuestions::class, AnsweredElsewhere::class);
     }
 
     public function boot(): void

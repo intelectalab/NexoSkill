@@ -56,6 +56,13 @@ final readonly class FileQueries implements FileCatalog
         return $row === null ? null : Storage::disk($row->disk)->response($row->path, 'imagen.webp', ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=300', 'X-Content-Type-Options' => 'nosniff']);
     }
 
+    public function openMedia(string $fileId): ?Response
+    {
+        $row = $this->context->elevate(fn () => DB::table('files')->where('id', $fileId)->where('scan_status', 'CLEAN')->first(['disk', 'path', 'mime_type']));
+
+        return $row === null || preg_match('#^(image|audio)/#', $row->mime_type) !== 1 ? null : Storage::disk($row->disk)->response($row->path, 'archivo', ['Content-Type' => $row->mime_type, 'Cache-Control' => 'private, max-age=600', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'; sandbox"]);
+    }
+
     /** @param array<string, int> $more */
     private static function link(string $fileId, string $personId, CarbonInterface $until, array $more = []): string
     {

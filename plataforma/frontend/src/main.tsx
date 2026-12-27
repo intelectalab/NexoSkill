@@ -32,6 +32,7 @@ const pages = {
   landing: () => import('./landing/LandingPage').then((m) => m.LandingPage),
   platform: () => import('./platform/PlatformApp').then((m) => m.PlatformApp),
   institution: () => import('./institution/InstitutionPage').then((m) => m.InstitutionPage),
+  question: () => import('./moodle/QuestionFrame').then((m) => m.QuestionFrame),
   status: () => import('./status/StatusPage').then((m) => m.StatusPage),
 };
 const { place, base } = placeFor(location.hostname, location.pathname, mainDomain());

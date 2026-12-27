@@ -64,6 +64,7 @@ import { Audit } from './people/Audit';
 import { People } from './people/People';
 import { PlanPage } from '../billing/PlanPage';
 import { MoodlePage } from '../moodle/MoodlePage';
+import { PickForMoodle } from '../moodle/PickForMoodle';
 import { ToolsPage } from '../tools/ToolsPage';
 import { Roles } from './people/Roles';
 import { Shell } from './Shell';
@@ -119,11 +120,17 @@ export function Home({
     me.role === 'COORDINATOR' && allows(me.permissions, permission);
   /** Lo primero de la dirección: varias entradas del menú pueden ser partes de la misma pantalla. */
   const at = `/${item.path.split('/')[1] ?? ''}`;
+  // La abre el formulario de Moodle, no el menú
+  const forMoodle =
+    path === '/pregunta-para-moodle' &&
+    !visiting &&
+    (me.role === 'TEACHER' || me.role === 'COORDINATOR');
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
   // «Ayuda» está arriba, junto a los avisos.
   const inside =
     (!outsider && !visiting && /^\/ayuda(\/|$)/.test(path)) ||
     (!visiting && path.startsWith('/banco/nueva/')) ||
+    forMoodle ||
     (path.startsWith(`${item.path}/`) &&
       [
         '/cursos',
@@ -156,6 +163,7 @@ export function Home({
     if (oldMocks) return <OldMocks attempt={itemId} />;
     if (!outsider && !visiting && path.startsWith('/ayuda'))
       return <Help role={me.role} ticketId={courseId} />;
+    if (forMoodle) return <PickForMoodle />;
     if (at === '/anuncios') return <Announcements role={me.role} />;
     if (at === '/mensajes') return <Messages role={me.role} threadId={courseId} />;
     if (me.role === 'PARENT')

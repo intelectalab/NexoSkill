@@ -16,6 +16,8 @@ it.each([
   ['nexoskill.test', '/ingresar', 'landing', ''],
   ['nexoskill.test', '/admin', 'platform', '/admin'],
   ['nexoskill.test', '/san-martin', 'institution', '/san-martin'],
+  ['nexoskill.test', '/san-martin/pregunta-de-moodle', 'question', '/san-martin'],
+  ['san-martin.nexoskill.test', '/pregunta-de-moodle', 'question', ''],
   ['nexoskill.test', '/san-martin/cursos/1', 'institution', '/san-martin'],
   ['localhost', '/san-martin', 'status', ''],
   ['admin.nexoskill.test.otro.com', '/', 'status', ''],

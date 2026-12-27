@@ -45,10 +45,23 @@ final class MathService
         return Cache::remember("math:$job:".hash('sha256', json_encode($data, JSON_THROW_ON_ERROR)), 600, fn (): mixed => $this->ask($job, $data));
     }
 
+    /** Con el freno puesto, una respuesta buena saldría como mal escrita: quien corrige por su cuenta espera. */
+    public function refuseIfTired(): void
+    {
+        if (RateLimiter::tooManyAttempts($this->brake(), self::HARD_PER_MINUTE)) {
+            self::unavailable();
+        }
+    }
+
+    private function brake(): string
+    {
+        return 'math:hard:'.($this->context->userId() ?? $this->context->tenantId());
+    }
+
     /** @param array<string, mixed> $data */
     private function ask(string $job, array $data): mixed
     {
-        $hard = 'math:hard:'.($this->context->userId() ?? $this->context->tenantId());
+        $hard = $this->brake();
         if (RateLimiter::tooManyAttempts($hard, self::HARD_PER_MINUTE)) {
             throw new FormulaError('Escribiste varias expresiones demasiado largas. Espera un minuto y escríbela más corta.');
         }

@@ -5,7 +5,7 @@ const people = (n: number) => (n === 1 ? '1 persona' : `${String(n)} personas`);
 
 export const texts = {
   copy: 'Copiar enlace',
-  copied: 'Enlace copiado',
+  copied: 'Copiado',
   link: 'Enlace',
   cancel: 'Cancelar',
   door: {

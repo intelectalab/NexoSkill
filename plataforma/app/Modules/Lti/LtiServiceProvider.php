@@ -14,6 +14,7 @@ use App\Modules\Lti\Application\RetryScores;
 use App\Modules\Lti\Application\WhenGradesChange;
 use App\Modules\Lti\Http\LaunchController;
 use App\Modules\Lti\Http\MoodleController;
+use App\Modules\Lti\Http\PluginController;
 use App\Modules\Lti\Http\ServiceController;
 use App\Modules\Lti\Http\ToolController;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
@@ -44,6 +45,20 @@ final class LtiServiceProvider extends ServiceProvider
         // Un salón entero sale a internet por la misma dirección
         RateLimiter::for('lti', fn (Request $request): Limit => Limit::perMinute(1200)->by("lti|{$request->ip()}"));
 
+        // Un cuestionario de Moodle califica a todo un salón desde una sola dirección, y sus alumnos salen por otra
+        RateLimiter::for('qtype', fn (Request $request): Limit => Limit::perMinute(6000)->by("qtype|{$request->ip()}"));
+
+        // Sin sesión: lo que pide el plugin de Moodle va firmado, y lo que pide su marco lleva un permiso corto
+        Route::prefix('api/v1/qtype')->middleware(['throttle:qtype', ResolveInstitution::class])->group(function (): void {
+            Route::post('v1/ping', [PluginController::class, 'ping']);
+            Route::post('v1/question', [PluginController::class, 'question']);
+            Route::post('v1/grade', [PluginController::class, 'grade']);
+            Route::get('page', [PluginController::class, 'page']);
+            Route::post('frame', [PluginController::class, 'show']);
+            Route::post('frame/review', [PluginController::class, 'review']);
+            Route::get('files/{file}', [PluginController::class, 'file'])->whereUuid('file')->middleware('signed:relative')->name('qtype.file');
+        });
+
         // Sin sesión: Moodle las llama desde otro sitio, y abrir aquí una sesión nueva cerraría la que la persona ya tiene
         Route::prefix('api/v1/lti')->middleware(['throttle:lti', ResolveInstitution::class])->group(function (): void {
             Route::get('keys', [LaunchController::class, 'keys']);
@@ -62,6 +77,10 @@ final class LtiServiceProvider extends ServiceProvider
             Route::middleware(['person:COORDINATOR', 'may:institution.manage'])->prefix('moodle')->whereUuid('platform')->group(function (): void {
                 Route::get('/', [MoodleController::class, 'index']);
                 Route::post('link', [MoodleController::class, 'invite'])->middleware(['plan:MOODLE', 'throttle:20,1']);
+                Route::get('plugins/file', [PluginController::class, 'plugin']);
+                Route::get('plugins', [PluginController::class, 'index']);
+                Route::post('plugins', [PluginController::class, 'store'])->middleware(['plan:MOODLE', 'throttle:20,1']);
+                Route::put('plugins/{plugin}', [PluginController::class, 'update'])->whereUuid('plugin');
                 Route::put('{platform}', [MoodleController::class, 'update']);
                 Route::get('{platform}/scores', [MoodleController::class, 'scores']);
                 Route::post('{platform}/scores', [MoodleController::class, 'again'])->middleware('throttle:10,1');
