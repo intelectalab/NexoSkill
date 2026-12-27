@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 
 import { hrefOf } from '../../router';
+import { TemplateContext } from '../../template';
 import { Button } from '../../ui/Button';
 import { download } from '../../ui/csv';
 import { Dialog } from '../../ui/Dialog';
@@ -26,6 +27,7 @@ export function Guide({
   onWrite: () => void;
   onUpload: () => void;
 }) {
+  const { ai = false } = useContext(TemplateContext);
   const [from, setFrom] = useState<Source | null>(null);
   const ways = [
     { ...t.moodle, go: () => setFrom('moodle') },
@@ -94,17 +96,19 @@ export function Guide({
       <section className={card}>
         <h2 className="text-xl font-bold">{t.other}</h2>
         <div className="grid gap-3 sm:grid-cols-3">
-          {(Object.keys(sources) as Source[]).map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setFrom(key)}
-              className="border-line hover:border-brand-ink grid min-h-14 gap-0.5 rounded-xl border p-4 text-left"
-            >
-              <strong>{sources[key].name}</strong>
-              <span className="text-muted">{sources[key].detail}</span>
-            </button>
-          ))}
+          {(Object.keys(sources) as Source[])
+            .filter((key) => ai || key !== 'paper')
+            .map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFrom(key)}
+                className="border-line hover:border-brand-ink grid min-h-14 gap-0.5 rounded-xl border p-4 text-left"
+              >
+                <strong>{sources[key].name}</strong>
+                <span className="text-muted">{sources[key].detail}</span>
+              </button>
+            ))}
         </div>
       </section>
 
@@ -134,7 +138,7 @@ export function Guide({
                 >
                   {t.template}
                 </a>
-              ) : (
+              ) : from === 'paper' ? null : (
                 <Button
                   look="plain"
                   onClick={() =>

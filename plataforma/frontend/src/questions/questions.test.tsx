@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { PLAIN, TemplateContext } from '../template';
 import { ChildContext } from '../theme/child';
 import { Activity } from './Activity';
 import type { ActivityState, Board, Played, Prompt, Result } from './api';
@@ -1797,4 +1798,64 @@ it('la actividad se arma con preguntas publicadas y sin repetir', async () => {
     { id: 'q2', kind: 'single', stem: 'Pregunta q2' },
   ]);
   expect(calls.at(-1)?.url).toContain('status=PUBLISHED');
+});
+
+it('un PDF dice cuánto cuesta antes de leerlo con IA, y lo leído se revisa como cualquier archivo', async () => {
+  const user = userEvent.setup();
+  localStorage.clear();
+  sessionStorage.clear();
+  routes = {
+    'GET /bank': () => json({ data: { id: 'b', course_id: null, topics: [topic] } }),
+    'GET /banks/b/questions': () => page(),
+    'GET /ai/credits': () => json({ data: { open: true, balance: 25, tariff: { QUESTION: 1 } } }),
+    'POST /ai/read': () => json({ data: { id: 'j1' } }, 201),
+    'GET /ai/jobs/j1': () =>
+      json({
+        data: {
+          id: 'j1',
+          done: true,
+          charged: 2,
+          problem: null,
+          exam: { text: 'Uno', count: 2, figures: 1, more: false, people: false, images: false },
+        },
+      }),
+    'POST /banks/b/import': () => json({ data: found({ ready: [taken(1), taken(2)] }) }),
+  };
+  const view = render(
+    <TemplateContext value={{ ...PLAIN, ai: true }}>
+      <BankView />
+    </TemplateContext>,
+  );
+  await user.click(await screen.findByRole('button', { name: 'Traer preguntas' }));
+  await user.click(screen.getByRole('button', { name: 'Subir archivos' }));
+  await user.upload(screen.getByLabelText('Elegir archivos', { selector: 'input' }), [
+    new File(['x'], 'examen.pdf'),
+  ]);
+  expect(await screen.findByText(/Se cobra 1 crédito por pregunta/)).toHaveTextContent(
+    '20 créditos como máximo. Tienes 25.',
+  );
+  expect(imports()).toHaveLength(0);
+  // Si pide más de lo que alcanza, no se manda
+  await user.selectOptions(screen.getByLabelText('Preguntas por archivo'), '30');
+  expect(screen.getByRole('button', { name: 'Leer con IA' })).toBeDisabled();
+  await user.selectOptions(screen.getByLabelText('Preguntas por archivo'), '10');
+  await user.click(screen.getByRole('button', { name: 'Leer con IA' }));
+  await vi.waitFor(() =>
+    expect(screen.getByText('Listas', { selector: 'dt' }).nextSibling).toHaveTextContent('2'),
+  );
+  expect(screen.getByText(/1 pregunta necesita una figura/)).toHaveTextContent('Costó 2 créditos.');
+  expect((imports()[0]?.get('file') as File).name).toBe('examen.txt');
+
+  // Salir sin guardar no pierde lo que ya se pagó
+  view.unmount();
+  render(
+    <TemplateContext value={{ ...PLAIN, ai: true }}>
+      <BankView />
+    </TemplateContext>,
+  );
+  await user.click(await screen.findByRole('button', { name: 'Traer preguntas' }));
+  await vi.waitFor(() =>
+    expect(screen.getByText('Listas', { selector: 'dt' }).nextSibling).toHaveTextContent('2'),
+  );
+  expect(calls.filter((c) => c.key === 'POST /ai/read')).toHaveLength(1);
 });

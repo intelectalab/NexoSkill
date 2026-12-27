@@ -150,6 +150,16 @@ export const texts = {
         steps: [],
         text: 'Una pregunta por fila. Columnas: pregunta, opciones, correcta, tema, nivel y explicación. La plantilla ya las trae, con ejemplos.',
       },
+      paper: {
+        name: 'PDF o foto',
+        detail: 'Se lee con IA y gasta créditos',
+        steps: [
+          'Sube el PDF, hasta 20 páginas, o una foto clara de cada hoja.',
+          'Mira cuánto cuesta y acepta.',
+          'Revisa cada pregunta: la IA puede leer mal un número o un signo.',
+        ],
+        text: 'También sirve para un Word que no se pudo leer. Si el examen no marca las respuestas, las marcas tú.',
+      },
     },
     templateFile: 'plantilla-preguntas.txt',
     write: {
@@ -204,6 +214,8 @@ export const texts = {
     upload: {
       drop: 'Arrastra aquí tus archivos',
       limits: 'Hasta 50 archivos de 20 MB: Word, Moodle XML, TXT, Excel o CSV',
+      withAi: 'PDF, foto o Word sin formato: se leen con IA y ves el costo antes. Hasta 10 MB.',
+      sizeAi: 'Pesa más de 10 MB. Divídelo en varios.',
       choose: 'Elegir archivos',
       topic: 'Van al tema',
       detect: 'Detectar por el archivo',

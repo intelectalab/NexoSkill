@@ -47,6 +47,7 @@ final class TendCredits implements ShouldBeUnique, ShouldQueue
                 $context->runForTenant($tenant->id, fn () => $context->elevate(function () use ($credits, $tenant): void {
                     foreach (DB::table('ai_jobs')->where('status', 'RESERVED')->where('created_at', '<', now()->subMinutes(self::FORGOTTEN_MINUTES))->pluck('id') as $job) {
                         $credits->settle((string) $job, [], null, WriteQuestions::FAILED);
+                        ReadExam::disk()->delete(ReadExam::path($tenant->id, (string) $job));
                     }
                     $this->daily && $this->daily($tenant->id);
                 }));

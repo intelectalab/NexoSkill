@@ -4,9 +4,12 @@ import type { Imported, ReadyQuestion, Repeated, Trait } from '../api';
 export interface Source {
   id: number;
   file: File;
-  state: 'waiting' | 'read' | 'failed' | 'saved';
+  /** asks: solo la IA puede leerlo, y falta que el docente acepte el costo. */
+  state: 'waiting' | 'asks' | 'read' | 'failed' | 'saved';
   result: Imported | null;
   problem: string | null;
+  /** Lo que conviene saber de cómo se leyó. */
+  notes?: string[];
 }
 
 export interface Settings {
@@ -19,6 +22,12 @@ export interface Settings {
 export const MAX_FILES = 50;
 export const MAX_BYTES = 20 * 1024 * 1024;
 export const ACCEPT = '.docx,.xml,.txt,.xlsx,.csv';
+/** Además, si la institución crea con IA. */
+export const WITH_AI = '.pdf,.jpg,.jpeg,.png,.webp';
+const AI_BYTES = 10 * 1024 * 1024;
+export const endsIn = (file: File, ends: string) =>
+  ends.split(',').some((end) => file.name.toLowerCase().endsWith(end));
+export const fitsAi = (file: File) => file.size <= AI_BYTES;
 
 /** Cada pregunta se nombra con su archivo y su número. */
 export const keyOf = (source: Source, number: number) => `${String(source.id)}:${String(number)}`;

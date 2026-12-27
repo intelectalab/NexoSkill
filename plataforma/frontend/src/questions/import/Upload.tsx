@@ -4,7 +4,7 @@ import { Button } from '../../ui/Button';
 import { Select } from '../../ui/Select';
 import type { Bank } from '../api';
 import { texts } from '../texts';
-import { ACCEPT, type Settings } from './sources';
+import { ACCEPT, type Settings, WITH_AI } from './sources';
 
 const t = texts.import.upload;
 
@@ -12,11 +12,13 @@ export function Upload({
   bank,
   settings,
   onSettings,
+  ai,
   onFiles,
 }: {
   bank: Bank;
   settings: Settings;
   onSettings: (next: Settings) => void;
+  ai: boolean;
   onFiles: (files: File[]) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -41,10 +43,11 @@ export function Upload({
       >
         <h2 className="text-xl font-bold">{t.drop}</h2>
         <p className="text-muted">{t.limits}</p>
+        {ai && <p className="text-muted">{t.withAi}</p>}
         <input
           ref={input}
           type="file"
-          accept={ACCEPT}
+          accept={ai ? `${ACCEPT},${WITH_AI}` : ACCEPT}
           multiple
           aria-label={t.choose}
           className="sr-only"

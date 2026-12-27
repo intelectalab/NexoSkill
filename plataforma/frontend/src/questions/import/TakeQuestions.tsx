@@ -1,7 +1,14 @@
 import { ArrowLeft } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 
+import { ai } from '../../ai/api';
+import { memory } from '../../ai/memory';
+import { ReadExams } from '../../ai/ReadExams';
+import { type Problem, problemOf } from '../../ai/Short';
+import { texts as allAi } from '../../ai/texts';
+import { waitFor } from '../../ai/waitFor';
 import { asApiError } from '../../http';
+import { TemplateContext } from '../../template';
 import { Button } from '../../ui/Button';
 import { Notice } from '../../ui/Notice';
 import { tabLook, tabRow } from '../../ui/tab';
@@ -12,17 +19,21 @@ import { Guide } from './Guide';
 import { noChoices, Review } from './Review';
 import {
   ACCEPT,
+  endsIn,
+  fitsAi,
   gather,
   MAX_BYTES,
   MAX_FILES,
   numbersOf,
   type Settings,
   type Source,
+  WITH_AI,
 } from './sources';
 import { Upload } from './Upload';
 import { Write } from './Write';
 
 const t = texts.import;
+const aiTexts = allAi.read;
 type Tab = keyof typeof t.tabs;
 
 const SEEN = 'traer-preguntas-guia';
@@ -38,13 +49,26 @@ function firstTab(): Tab {
 }
 
 const unreadable = (file: File) =>
-  !ACCEPT.split(',').some((end) => file.name.toLowerCase().endsWith(end))
+  !endsIn(file, ACCEPT)
     ? file.name.toLowerCase().endsWith('.doc')
       ? t.upload.oldWord
       : t.upload.kind
     : file.size > MAX_BYTES
       ? t.upload.size
       : null;
+
+interface Pending {
+  id: string;
+  name: string;
+}
+/** Lo que se pagó y todavía no se guarda en el banco: volver a la pantalla no lo pierde. */
+const pendingAt = (place: string): Pending[] => {
+  try {
+    return JSON.parse(memory.get(place) ?? '[]') as Pending[];
+  } catch {
+    return [];
+  }
+};
 
 /** Traer preguntas de otro lado: escritas, pegadas o en archivos. Todas entran como borrador. */
 export function TakeQuestions({
@@ -70,14 +94,110 @@ export function TakeQuestions({
   const [finished, setFinished] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const nextId = useRef(1);
+  const keys = useRef<Record<number, string>>({});
   const alive = useRef<AbortController | null>(null);
-  useEffect(() => {
-    alive.current = new AbortController();
-    return () => alive.current?.abort();
-  }, []);
+  const { ai: offersAi = false } = useContext(TemplateContext);
+  const place = `ai-read:${bank.id}`;
+  const [short, setShort] = useState<Problem | null>(null);
 
   const put = (id: number, change: Partial<Source>) =>
     setSources((all) => all.map((s) => (s.id === id ? { ...s, ...change } : s)));
+  const keep = (next: Pending[]) =>
+    memory.set(place, next.length > 0 ? JSON.stringify(next) : null);
+
+  /** Lo que leyó la IA pasa por el mismo importador que un archivo del docente. */
+  const receive = async (source: number, job: Pending, signal: AbortSignal) => {
+    const { exam, charged } = await waitFor(
+      job.id,
+      (done) => (done.exam ? { exam: done.exam, charged: done.charged ?? 0 } : null),
+      aiTexts.failed,
+      signal,
+    );
+    const file = new File([exam.text], `${job.name.replace(/\.\w+$/, '')}.txt`, {
+      type: 'text/plain',
+    });
+    const result = await questions.import(bank.id, file, {}, signal);
+    put(source, {
+      state: 'read',
+      file,
+      result,
+      problem: null,
+      notes: [
+        aiTexts.pay(charged),
+        ...(exam.more ? [aiTexts.more] : []),
+        ...(exam.figures > 0 ? [aiTexts.figures(exam.figures)] : []),
+        ...(exam.images ? [aiTexts.images] : []),
+        ...(exam.people ? [aiTexts.people] : []),
+      ],
+    });
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    alive.current = controller;
+    const resume = async () => {
+      const waiting = pendingAt(place);
+      // Fuera del montaje: si se desmonta enseguida, no alcanza a empezar
+      await Promise.resolve();
+      if (waiting.length === 0 || controller.signal.aborted) return;
+      setTab('review');
+      setBusy(aiTexts.again);
+      for (const job of waiting) {
+        const id = nextId.current++;
+        const file = new File([], job.name);
+        setSources((all) => [...all, { id, file, state: 'waiting', result: null, problem: null }]);
+        try {
+          await receive(id, job, controller.signal);
+        } catch (e) {
+          if (controller.signal.aborted) return;
+          put(id, { state: 'failed', problem: asApiError(e).message });
+          keep(pendingAt(place).filter((p) => p.id !== job.id));
+        }
+      }
+      setBusy(null);
+    };
+    void resume();
+    return () => controller.abort();
+    // Solo al abrir la pantalla
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const canAsk = (file: File) => offersAi && endsIn(file, '.docx') && fitsAi(file);
+  const asking = sources.filter((s) => s.state === 'asks');
+  const readWithAi = async (most: number) => {
+    const signal = alive.current?.signal;
+    if (busy !== null || !signal) return;
+    setShort(null);
+    for (const [i, source] of asking.entries()) {
+      setBusy(aiTexts.reading(i + 1, asking.length));
+      let job: Pending | null = null;
+      try {
+        // La misma clave si se reintenta: no se pide ni se cobra dos veces
+        keys.current[source.id] ??= crypto.randomUUID();
+        const { id } = await ai.read(
+          keys.current[source.id] ?? '',
+          bank.id,
+          source.file,
+          most,
+          signal,
+        );
+        job = { id, name: source.file.name };
+        keep([...pendingAt(place), job]);
+        await receive(source.id, job, signal);
+      } catch (e) {
+        if (signal.aborted) return;
+        const error = asApiError(e);
+        const lacks = problemOf(error);
+        if (lacks) {
+          setShort(lacks);
+          break;
+        }
+        if (job) keep(pendingAt(place).filter((p) => p.id !== job?.id));
+        put(source.id, { state: 'failed', problem: error.fields.file ?? error.message });
+      }
+    }
+    setBusy(null);
+  };
 
   /** Uno tras otro: el que falla queda dicho y siguen los demás. */
   const read = async (files: File[]) => {
@@ -87,11 +207,12 @@ export function TakeQuestions({
     setFinished(0);
     setTab('review');
     const added = files.slice(0, MAX_FILES).map((file): Source => {
-      const reason = unreadable(file);
+      const seen = offersAi && endsIn(file, WITH_AI);
+      const reason = seen ? (fitsAi(file) ? null : t.upload.sizeAi) : unreadable(file);
       return {
         id: nextId.current++,
         file,
-        state: reason === null ? 'waiting' : 'failed',
+        state: reason !== null ? 'failed' : seen ? 'asks' : 'waiting',
         result: null,
         problem: reason,
       };
@@ -102,11 +223,18 @@ export function TakeQuestions({
       setBusy(t.review.reading(i + 1, good.length));
       try {
         const result = await questions.import(bank.id, source.file, {}, alive.current?.signal);
-        put(source.id, { state: 'read', result });
+        // Un Word escrito a su manera: ninguna se entendió
+        const loose = result.ready.length + result.repeats.length === 0 && canAsk(source.file);
+        put(source.id, { state: loose ? 'asks' : 'read', result });
       } catch (e) {
         if (alive.current?.signal.aborted) return;
         const error = asApiError(e);
-        put(source.id, { state: 'failed', problem: error.fields.file ?? error.message });
+        put(
+          source.id,
+          error.status === 422 && canAsk(source.file)
+            ? { state: 'asks' }
+            : { state: 'failed', problem: error.fields.file ?? error.message },
+        );
       }
     }
     setBusy(null);
@@ -146,7 +274,10 @@ export function TakeQuestions({
     }
     setBusy(null);
     setSaved(count);
-    if (count > 0) onSaved();
+    if (count > 0) {
+      keep([]);
+      onSaved();
+    }
   };
 
   return (
@@ -208,6 +339,7 @@ export function TakeQuestions({
           bank={bank}
           settings={settings}
           onSettings={setSettings}
+          ai={offersAi}
           onFiles={(files) => void read(files)}
         />
       )}
@@ -220,6 +352,25 @@ export function TakeQuestions({
           onSettings={setSettings}
           choices={choices}
           onChoices={setChoices}
+          exams={
+            asking.length > 0 && busy === null ? (
+              <ReadExams
+                names={asking.map((s) => s.file.name)}
+                busy={busy !== null}
+                problem={short}
+                onRead={(most) => void readWithAi(most)}
+                onLeave={() => {
+                  setShort(null);
+                  asking.forEach((s) =>
+                    put(
+                      s.id,
+                      s.result ? { state: 'read' } : { state: 'failed', problem: aiTexts.left },
+                    ),
+                  );
+                }}
+              />
+            ) : null
+          }
           fixed={fixed}
           onFix={(key, question) => {
             setFixed(new Set([...fixed, key]));
@@ -234,6 +385,8 @@ export function TakeQuestions({
           onDrafts={onDrafts}
           onClear={() => {
             setSources([]);
+            setShort(null);
+            keep([]);
             setChoices(noChoices);
             setFixed(new Set());
             setSaved(0);

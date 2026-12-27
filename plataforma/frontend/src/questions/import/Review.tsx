@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
@@ -45,6 +45,7 @@ export function Review({
   onSettings,
   choices,
   onChoices,
+  exams,
   fixed,
   onFix,
   onSave,
@@ -59,6 +60,8 @@ export function Review({
   onSettings: (next: Settings) => void;
   choices: Choices;
   onChoices: (next: Choices) => void;
+  /** Lo que espera a que se acepte leerlo con IA. */
+  exams: ReactNode;
   /** Las que ya se llevó a corregir. */
   fixed: ReadonlySet<string>;
   onFix: (key: string, question: UnreadQuestion) => void;
@@ -77,6 +80,7 @@ export function Review({
       .filter((x) => !fixed.has(x.key)),
   );
   const failed = sources.filter((s) => s.problem !== null);
+  const noted = open.filter((s) => (s.notes?.length ?? 0) > 0);
   // Con «Reemplazar» o «Conservar», las del banco también se guardan
   const again = settings.repeated === 'replace' || settings.repeated === 'keep';
   const toSave =
@@ -136,6 +140,16 @@ export function Review({
         </p>
       )}
       {saved > 0 && !busy && <Saved count={saved} onDrafts={onDrafts} />}
+      {exams}
+      {noted.length > 0 && (
+        <ul className="bg-warn-soft grid gap-2 rounded-xl px-4 py-3">
+          {noted.map((s) => (
+            <li key={s.id} className="break-words">
+              <strong>{s.file.name}:</strong> {s.notes?.join(' ')}
+            </li>
+          ))}
+        </ul>
+      )}
       <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {figures.map(({ name, n, list }) => (
           <div key={name} className={`${card} grid content-start gap-1`}>

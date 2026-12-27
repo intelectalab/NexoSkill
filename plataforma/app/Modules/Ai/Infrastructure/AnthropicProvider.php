@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Ai\Infrastructure;
 
+use Anthropic\Beta\Messages\BetaBase64ImageSource;
+use Anthropic\Beta\Messages\BetaBase64PDFSource;
+use Anthropic\Beta\Messages\BetaImageBlockParam;
+use Anthropic\Beta\Messages\BetaRequestDocumentBlock;
 use Anthropic\Beta\Messages\BetaTextBlock;
+use Anthropic\Beta\Messages\BetaTextBlockParam;
 use Anthropic\Beta\Messages\BetaUsage;
 use Anthropic\Client;
 use Anthropic\Core\Exceptions\APIException;
@@ -22,6 +27,9 @@ final readonly class AnthropicProvider implements AiProvider
     /** Segundos por intento. Con un reintento, dos pedidos caben en lo que dura el trabajo. */
     private const float WAIT = 150.0;
 
+    /** Copiar un examen entero tarda más, y va sin reintento. */
+    private const float LONG_WAIT = 600.0;
+
     public function isOpen(): bool
     {
         return config()->string('services.ai.key') !== '';
@@ -31,9 +39,9 @@ final readonly class AnthropicProvider implements AiProvider
     {
         $model = config()->string($ask->task === 'CHECK' ? 'services.ai.check_model' : 'services.ai.model');
         try {
-            $message = $this->client()->beta->messages->create(
+            $message = $this->client($ask->task === 'READ')->beta->messages->create(
                 maxTokens: $ask->maxTokens,
-                messages: [['role' => 'user', 'content' => $ask->text]],
+                messages: [['role' => 'user', 'content' => self::content($ask)]],
                 model: $model,
                 // Si el modelo se niega por precaución, contesta otro del mismo proveedor
                 fallbacks: 'default',
@@ -66,9 +74,23 @@ final readonly class AnthropicProvider implements AiProvider
         throw new AiFailed('La respuesta de la IA llegó vacía o cortada', $spent);
     }
 
-    private function client(): Client
+    /** @return string|list<BetaImageBlockParam|BetaRequestDocumentBlock|BetaTextBlockParam> */
+    private static function content(Ask $ask): string|array
     {
-        return new Client(apiKey: config()->string('services.ai.key'), requestOptions: ['transporter' => new Http(['timeout' => self::WAIT, 'connect_timeout' => 10]), 'maxRetries' => 1]);
+        if ($ask->file === null) {
+            return $ask->text;
+        }
+        $data = base64_encode($ask->file->bytes);
+
+        return [
+            $ask->file->mime === 'application/pdf' ? BetaRequestDocumentBlock::with(source: BetaBase64PDFSource::with(data: $data)) : BetaImageBlockParam::with(source: BetaBase64ImageSource::with(data: $data, mediaType: $ask->file->mime)),
+            BetaTextBlockParam::with(text: $ask->text),
+        ];
+    }
+
+    private function client(bool $isLong): Client
+    {
+        return new Client(apiKey: config()->string('services.ai.key'), requestOptions: ['transporter' => new Http(['timeout' => $isLong ? self::LONG_WAIT : self::WAIT, 'connect_timeout' => 10]), 'maxRetries' => $isLong ? 0 : 1]);
     }
 
     /** En dólares. De un modelo sin precio anotado se supone el más caro: el tope del día nunca se queda corto. */

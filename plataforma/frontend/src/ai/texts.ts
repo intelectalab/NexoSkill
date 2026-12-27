@@ -102,6 +102,36 @@ export const texts = {
     failed: 'La IA no respondió bien. No se gastaron créditos. Intenta otra vez.',
   },
 
+  read: {
+    title: (n: number) =>
+      n === 1 ? 'Este archivo se lee con IA' : `Estos ${String(n)} archivos se leen con IA`,
+    detail:
+      'Copia las preguntas como están. Si el archivo no marca la respuesta correcta, no la inventa: queda por revisar.',
+    most: 'Preguntas por archivo',
+    upTo: (n: number) => `Hasta ${String(n)}`,
+    cost: (each: number, most: number, left: number) =>
+      `Se cobra ${credits(each)} por pregunta encontrada: ${credits(most)} como máximo. Tienes ${String(left)}.`,
+    short: (most: number, left: number) =>
+      `Se necesitan hasta ${credits(most)} y tienes ${String(left)}. También puedes elegir menos preguntas.`,
+    privacy:
+      'El archivo va al servicio de IA y se borra al terminar. Tapa los nombres y notas de alumnos.',
+    go: 'Leer con IA',
+    leave: 'No leerlos',
+    reading: (at: number, of: number) =>
+      `Leyendo con IA ${String(at)} de ${String(of)}. Puede tardar unos minutos.`,
+    again: 'Terminando de leer lo que quedó pendiente…',
+    failed: 'La IA no respondió bien. No se gastaron créditos. Intenta otra vez.',
+    left: 'No se leyó.',
+    more: 'Tiene más preguntas de las que pediste. Sube aparte las páginas que faltan.',
+    figures: (n: number) =>
+      n === 1
+        ? '1 pregunta necesita una figura del original. Agrégala antes de publicarla.'
+        : `${String(n)} preguntas necesitan una figura del original. Agrégalas antes de publicarlas.`,
+    images: 'El Word trae imágenes que no se copiaron. Revisa si alguna pregunta las necesita.',
+    people: 'Traía nombres o notas de personas. No se copiaron.',
+    pay: (n: number) => `Costó ${credits(n)}.`,
+  },
+
   shop: {
     title: 'Créditos de IA',
     about:

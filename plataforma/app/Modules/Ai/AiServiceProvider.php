@@ -8,6 +8,7 @@ use App\Modules\Ai\Application\AiProvider;
 use App\Modules\Ai\Application\TendCredits;
 use App\Modules\Ai\Http\CourseWriterController;
 use App\Modules\Ai\Http\CreditController;
+use App\Modules\Ai\Http\ExamReaderController;
 use App\Modules\Ai\Http\WriterController;
 use App\Modules\Ai\Infrastructure\AnthropicProvider;
 use Illuminate\Console\Scheduling\Schedule;
@@ -36,6 +37,7 @@ final class AiServiceProvider extends ServiceProvider
                 Route::put('credits/settings', [CreditController::class, 'configure']);
             });
             Route::post('questions', [WriterController::class, 'questions'])->middleware(['may:bank.edit', 'throttle:40,1']);
+            Route::post('read', ExamReaderController::class)->middleware(['may:bank.edit', 'throttle:60,1']);
             Route::get('jobs/{job}', [WriterController::class, 'show'])->whereUuid('job');
             Route::post('jobs/{job}/questions', [WriterController::class, 'keep'])->whereUuid('job')->middleware('may:bank.edit');
 

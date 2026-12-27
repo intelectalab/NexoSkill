@@ -124,7 +124,7 @@ final readonly class WriterController
         return [
             'id' => $job->id, 'done' => $job->status === 'SETTLED', 'charged' => $job->charged, 'problem' => $job->problem,
             'questions' => array_map(fn (array $q): array => [...$q['ready'], 'doubt' => $q['doubt']], $result['questions'] ?? []),
-            'discarded' => $result['discarded'] ?? [], 'checked' => $result['checked'] ?? true, 'material' => $result['material'] ?? null,
+            'discarded' => $result['discarded'] ?? [], 'checked' => $result['checked'] ?? true, 'material' => $result['material'] ?? null, 'exam' => $result['exam'] ?? null,
         ];
     }
 }

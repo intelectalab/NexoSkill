@@ -54,6 +54,17 @@ export interface Job {
   checked: boolean;
   /** El borrador, si lo pedido era un material. */
   material?: MaterialDraft | null;
+  /** Un examen leído, en el formato fácil. */
+  exam?: Exam | null;
+}
+export interface Exam {
+  text: string;
+  count: number;
+  /** Cuántas necesitan un dibujo que no se copió. */
+  figures: number;
+  more: boolean;
+  people: boolean;
+  images: boolean;
 }
 export interface SavedQuestion {
   id: string;
@@ -92,6 +103,14 @@ export const ai = {
         material: order.source,
       },
     }).then(only),
+  read: (key: string, bank_id: string, file: File, most: number, signal: AbortSignal) => {
+    const body = new FormData();
+    body.set('key', key);
+    body.set('bank_id', bank_id);
+    body.set('most', String(most));
+    body.set('file', file);
+    return request<Data<{ id: string }>>('POST', '/ai/read', { body, signal }).then(only);
+  },
   job: (id: string, signal: AbortSignal) =>
     request<Data<Job>>('GET', `/ai/jobs/${id}`, { signal }).then(only),
   keep: (id: string, numbers: number[]) =>

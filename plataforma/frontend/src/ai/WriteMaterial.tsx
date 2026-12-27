@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { MaterialDialog } from '../courses/MaterialDialog';
 import type { MaterialDraft, MaterialKind, MaterialOrder } from '../courses/materials';
-import { ApiError, asApiError } from '../http';
+import { asApiError } from '../http';
 import { questions } from '../questions/api';
 import type { Level } from '../theme/palette';
 import { Button } from '../ui/Button';
@@ -13,31 +13,13 @@ import { useLoad } from '../ui/useLoad';
 import { ai } from './api';
 import { memory } from './memory';
 import { texts } from './texts';
+import { waitFor } from './waitFor';
 import { WriteQuestions } from './WriteQuestions';
 
 const t = texts.material;
-const EVERY = 2500;
 
-const pause = (ms: number, signal: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener('abort', () => clearTimeout(timer));
-  });
-
-/** Espera a que esté escrito. Un corte de internet no pierde el pedido. */
-async function waitFor(id: string, signal: AbortSignal): Promise<MaterialDraft> {
-  for (;;) {
-    const job = await ai.job(id, signal).catch((e: unknown) => {
-      if (signal.aborted || asApiError(e).status === 404) throw e;
-      return null;
-    });
-    if (job?.done) {
-      if (job.material) return job.material;
-      throw new ApiError(422, null, job.problem ?? t.failed);
-    }
-    await pause(EVERY, signal);
-  }
-}
+const drafted = (id: string, signal: AbortSignal) =>
+  waitFor(id, (job) => job.material, t.failed, signal);
 
 /** «Crear con IA» dentro de una sección: un material que se lee antes de agregarlo, o preguntas para su banco. */
 export function WriteMaterial({
@@ -68,7 +50,7 @@ export function WriteMaterial({
     life.current = controller;
     if (pending !== null) {
       const [kind = 'LESSON', id = ''] = pending.split(' ');
-      void waitFor(id, controller.signal).then(
+      void drafted(id, controller.signal).then(
         (draft) => setKept({ ...draft, kind: kind as MaterialKind }),
         (e: unknown) => {
           if (controller.signal.aborted) return;
@@ -88,7 +70,7 @@ export function WriteMaterial({
     last.current = { ...last.current, order: '' };
     memory.set(place, `${order.kind} ${id}`);
     try {
-      return await waitFor(id, life.current.signal);
+      return await drafted(id, life.current.signal);
     } catch (e) {
       if (!life.current.signal.aborted) memory.set(place, null);
       throw e;
