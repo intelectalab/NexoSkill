@@ -210,6 +210,39 @@ function Trial({ course }: { course: CatalogCourse }) {
   );
 }
 
+/** Lleno: en vez de comprar, puede pedir que le avisen. */
+function Wait({ course, says }: { course: CatalogCourse; says: string | null }) {
+  const [place, setPlace] = useState(course.waiting ?? null);
+  const form = useSubmit(async () => {
+    if (place !== null) {
+      await shop.leaveWait(course.id);
+      setPlace(null);
+      return;
+    }
+    const { data } = await shop.wait(course.id);
+    setPlace(data.find((c) => c.id === course.id)?.waiting ?? null);
+  });
+  const action = place === null ? t.tellMe : t.leaveWait;
+  return (
+    <div className="grid basis-full justify-items-start gap-2">
+      <span role="status" className="font-semibold">
+        {place === null ? says : t.waiting(place)}
+      </span>
+      {(form.message ?? form.fields.course) && (
+        <Notice>{form.message ?? form.fields.course}</Notice>
+      )}
+      <Button
+        look="plain"
+        disabled={form.busy}
+        aria-label={`${action}: ${course.title}`}
+        onClick={form.run}
+      >
+        {action}
+      </Button>
+    </div>
+  );
+}
+
 function Offer({
   item,
   bundle,
@@ -250,7 +283,9 @@ function Offer({
           <span>{t.upTo(item.parts, money(eachPart(item.price, item.parts)[0]))}</span>
         )}
       </span>
-      {item.order === null && closed ? (
+      {item.order === null && 'full' in item && item.full ? (
+        <Wait course={item} says={closed ?? null} />
+      ) : item.order === null && closed ? (
         <span className="basis-full font-semibold">{closed}</span>
       ) : item.order === null ? (
         <Button

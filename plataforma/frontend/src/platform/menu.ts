@@ -20,7 +20,9 @@ import {
   ShieldCheck,
   Sparkles,
   SquareCheckBig,
+  TicketPercent,
   Users,
+  Megaphone,
 } from 'lucide-react';
 
 import { texts as leads } from '../leads/texts';
@@ -28,6 +30,7 @@ import { texts as support } from '../support/texts';
 import type { Admin, Permission } from './api';
 import { clientsTexts } from './clientsTexts';
 import { creditTexts } from './creditTexts';
+import { offersTexts } from './offersTexts';
 import { plansTexts } from './plansTexts';
 import { texts } from './texts';
 
@@ -124,9 +127,23 @@ const pages: Page[] = [
   { path: '/portada', name: texts.landing.title, icon: Globe, group: 'site', needs: ['site'] },
   { path: '/blog', name: texts.blog.title, icon: Newspaper, group: 'site', needs: ['site'] },
   {
+    path: '/novedades',
+    name: offersTexts.news.title,
+    icon: Megaphone,
+    group: 'site',
+    needs: ['site'],
+  },
+  {
     path: '/planes',
     name: plansTexts.plans.title,
     icon: CreditCard,
+    group: 'product',
+    needs: ['plans', 'billing'],
+  },
+  {
+    path: '/cupones',
+    name: offersTexts.coupons.title,
+    icon: TicketPercent,
     group: 'product',
     needs: ['plans', 'billing'],
   },

@@ -135,6 +135,9 @@ export interface CatalogCourse extends ForSale, AboutCourse {
   /** Ya lo está probando. */
   trial: boolean;
   modules?: ModulePlan | null;
+  /** No le quedan cupos, y en qué puesto espera uno quien mira. */
+  full?: boolean;
+  waiting?: number | null;
 }
 export interface CatalogBundle extends ForSale {
   courses: string[];
@@ -155,7 +158,7 @@ export interface Catalog {
   /** El plan que ya tiene, o que pidió y falta pagar. */
   subscription: { plan_id: string; active: boolean } | null;
 }
-export type WebCourse = Omit<CatalogCourse, 'enrolled' | 'order' | 'trial'> & {
+export type WebCourse = Omit<CatalogCourse, 'enrolled' | 'order' | 'trial' | 'full' | 'waiting'> & {
   /** Va primero en la página. */
   featured: boolean;
 };
@@ -365,6 +368,8 @@ export interface Worker {
   percent: number | null;
   /** Dejó la empresa: sale de los cobros que faltan. */
   left_on: string | null;
+  /** La empresa le dijo que verá su avance. */
+  informed?: boolean;
 }
 /** Un cobro a la empresa por todo su grupo. */
 export interface Charge {
@@ -401,7 +406,11 @@ export interface Deal {
   /** Los cobros, si lo contrató por módulos. */
   charges: Charge[] | null;
 }
-export type OpenCompany = Company & { deals: Deal[] };
+export type OpenCompany = Company & {
+  deals: Deal[];
+  /** El enlace con el que la empresa mira a su gente. */
+  access?: { until: string; open: boolean; seen_at: string | null } | null;
+};
 export type Enrolled = ImportResult & { enrolled: number };
 export interface EnrollInput {
   product_id: string;
@@ -417,6 +426,7 @@ export interface Who {
   file: File | null;
   signed: boolean;
   students: string[];
+  informed: boolean;
 }
 
 export interface SalesPage {
@@ -461,12 +471,13 @@ const data = <T>({ data: value }: Data<T>) => value;
 
 /** La lista va como archivo, así que todo viaja en un formulario. */
 function workersForm(
-  { file, signed, students }: Who,
+  { file, signed, students, informed }: Who,
   more: Partial<EnrollInput> & { catch_up?: boolean } = {},
 ): FormData {
   const body = new FormData();
   if (file) body.set('file', file);
   if (signed) body.set('signed', '1');
+  if (informed) body.set('informed', '1');
   students.forEach((id) => body.append('students[]', id));
   for (const [key, value] of Object.entries(more))
     body.set(key, typeof value === 'boolean' ? (value ? '1' : '0') : value);
@@ -487,6 +498,12 @@ export const companies = {
       body,
     }).then(data),
   remove: (id: string) => request<null>('DELETE', `/sales/companies/${id}`),
+  sendAccess: (id: string) =>
+    request<Data<OpenCompany>>('POST', `/sales/companies/${id}/access`).then(data),
+  closeAccess: (id: string) =>
+    request<Data<OpenCompany>>('DELETE', `/sales/companies/${id}/access`).then(data),
+  informed: (id: string, deal: string) =>
+    request<Data<OpenCompany>>('PUT', `/sales/companies/${id}/deals/${deal}/informed`).then(data),
   enroll: (id: string, terms: EnrollInput, who: Who) =>
     request<Data<OpenCompany> & { result: Enrolled }>('POST', `/sales/companies/${id}/deals`, {
       body: workersForm(who, terms),
@@ -555,6 +572,8 @@ export const shop = {
     request<Mine>('POST', '/plan/courses', { body: { course_id, instead } }),
   cancelPlan: () => request<Mine>('POST', '/plan/cancel'),
   resumePlan: () => request<Mine>('POST', '/plan/resume'),
+  wait: (id: string) => request<Catalog>('POST', `/catalog/${id}/wait`),
+  leaveWait: (id: string) => request<undefined>('DELETE', `/learn/courses/${id}/wait`),
   tryOut: (id: string) => request<null>('POST', `/catalog/${id}/trial`),
   mine: (signal: AbortSignal) => request<Mine>('GET', '/purchases', { signal }),
   report: (id: string, method: Method, reference: string, parts: number) =>

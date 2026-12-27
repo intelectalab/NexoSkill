@@ -16,6 +16,7 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type OpenTicket, support, topics } from './api';
 import { Ask } from './Ask';
+import { NewsList } from './news';
 import { BOOK_PATH, questions, texts } from './texts';
 import { VisitAnswer } from './VisitAsk';
 
@@ -73,6 +74,7 @@ function All({ role }: { role: Role }) {
           )
         }
       </Loaded>
+      {(role === 'COORDINATOR' || role === 'TEACHER') && <NewsList />}
       <section className="grid gap-3">
         <h2 className="text-2xl font-bold">{t.questions}</h2>
         <div className="divide-line border-line divide-y border-y">

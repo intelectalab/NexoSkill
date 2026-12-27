@@ -19,6 +19,8 @@ export interface FollowedPerson {
     progress: number;
     final: { shown: string; passes: boolean } | null;
     reasons: Reason[];
+    /** Ya se le avisó hace poco. */
+    reminded?: boolean;
   }[];
 }
 export interface FollowUp {

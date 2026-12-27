@@ -104,6 +104,7 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::get('session/classroom', [SessionController::class, 'classroom']);
             Route::post('session/classroom', [SessionController::class, 'enterClassroom']);
             Route::post('session/drawing', [SessionController::class, 'touchDrawing']);
+            Route::post('session/card', [SessionController::class, 'showCard'])->middleware('throttle:120,1');
             Route::middleware(Authenticate::class.':PARENT')->post('session/child', [SessionController::class, 'enterChild']);
             Route::post('signup', [SessionController::class, 'signUp']);
             Route::post('session/google', [SessionController::class, 'google']);
@@ -126,6 +127,8 @@ final class IdentityServiceProvider extends ServiceProvider
                 Route::prefix('{classroom}')->whereUuid('classroom')->group(function (): void {
                     Route::get('/', [ClassroomController::class, 'show']);
                     Route::put('drawings', [ClassroomController::class, 'draw'])->middleware('may:attendance.take');
+                    Route::get('cards', [ClassroomController::class, 'cards'])->middleware('may:attendance.take');
+                    Route::post('cards/{student}', [ClassroomController::class, 'newCard'])->whereUuid('student')->middleware('may:attendance.take');
                     Route::post('door', [ClassroomController::class, 'open'])->middleware('may:attendance.take');
                     Route::delete('door', [ClassroomController::class, 'close'])->middleware('may:attendance.take');
                 });

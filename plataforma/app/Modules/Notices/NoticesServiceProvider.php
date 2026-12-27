@@ -16,6 +16,7 @@ use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Courses\Domain\Events\ItemMoved;
 use App\Modules\Courses\Domain\Events\MaterialShared;
+use App\Modules\Courses\Domain\Events\SeatOffered;
 use App\Modules\Courses\Domain\Events\StudentsEnrolled;
 use App\Modules\Identity\Domain\Events\GuardianConfirmed;
 use App\Modules\Kinder\Domain\Events\DaySent;
@@ -73,6 +74,7 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen([GradeChanged::class, AnswersGraded::class], [WhenToNotify::class, 'graded']);
         Event::listen([CertificateIssued::class, CertificateRevoked::class], [WhenToNotify::class, 'certificate']);
         Event::listen(StudentsEnrolled::class, [WhenToNotify::class, 'enrolled']);
+        Event::listen(SeatOffered::class, [WhenToNotify::class, 'seat']);
         Event::listen(MaterialShared::class, [WhenToNotify::class, 'material']);
         Event::listen(BadgeEarned::class, [WhenToNotify::class, 'badge']);
         Event::listen(MockPublished::class, [WhenToNotify::class, 'mock']);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Courses\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseSeats;
+use App\Modules\Courses\Domain\Events\SeatFreed;
 use App\Modules\Courses\Domain\Events\StudentsEnrolled;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -51,6 +52,7 @@ final readonly class Enrollments implements CourseSeats
             }
 
             if ($entered !== []) {
+                DB::table('course_waitlist')->where('course_id', $courseId)->whereIn('student_id', $entered)->delete();
                 $this->audit('course.enrolled', $courseId, ['how' => $how, 'students' => count($entered)]);
                 $title = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->where('c.id', $courseId)->selectRaw("v.snapshot->'course'->>'title' as title")->value('title');
                 $title === null || event(new StudentsEnrolled($courseId, $title, $entered, $how));
@@ -103,7 +105,8 @@ final readonly class Enrollments implements CourseSeats
             $id = DB::table('courses')->whereRaw('lower(enroll_key) = lower(?)', [$key])->where('status', 'PUBLISHED')->value('id');
             $problem = is_string($id) ? $this->closed([$id])[$id] ?? null : 'Esa clave no es de ningún curso. Revísala y vuelve a intentar.';
             if ($problem !== null) {
-                throw ValidationException::withMessages(['key' => $problem]);
+                // «full» le dice a la pantalla que puede ofrecer la lista de espera
+                throw ValidationException::withMessages(['key' => $problem, ...($problem === self::FULL ? ['full' => $problem] : [])]);
             }
             $this->enroll((string) $id, [$studentId], 'key', withinSeats: true);
 
@@ -127,7 +130,7 @@ final readonly class Enrollments implements CourseSeats
                 $c->status === 'ARCHIVED', $c->ends_on !== null && $today > $c->ends_on => 'Este curso ya terminó.',
                 $c->enroll_from !== null && $today < $c->enroll_from => 'Las inscripciones abren el '.self::day($c->enroll_from).'.',
                 $c->enroll_until !== null && $today > $c->enroll_until => 'Las inscripciones cerraron el '.self::day($c->enroll_until).'.',
-                $c->seats !== null && (int) $c->taken >= $c->seats => 'Este curso ya no tiene cupos.',
+                $c->seats !== null && (int) $c->taken >= $c->seats => self::FULL,
                 default => null,
             };
             $problem === null || $closed[(string) $c->id] = $problem;
@@ -188,6 +191,7 @@ final readonly class Enrollments implements CourseSeats
         DB::transaction(function () use ($courseId, $studentId): void {
             if (DB::table('enrollments')->where('course_id', $courseId)->where('student_id', $studentId)->where('status', 'ACTIVE')->update(['status' => 'CANCELLED']) > 0) {
                 $this->audit('course.unenrolled', $courseId, ['student' => $studentId]);
+                event(new SeatFreed($courseId));
             }
         });
     }

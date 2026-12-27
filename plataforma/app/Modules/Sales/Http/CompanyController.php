@@ -20,7 +20,7 @@ final readonly class CompanyController
         'product_id.*' => 'Elige qué contrata.', 'amount.*' => 'Escribe el monto en números, por ejemplo 1200.50.', 'due_on.*' => 'Elige un día desde hoy.', 'method.*' => 'Elige cómo pagó.', 'reference.*' => 'Admite hasta 40 letras y números.', 'reason.*' => 'Escribe el motivo, en hasta 300 letras.',
         'file.*' => 'Sube un archivo de Excel (.xlsx) o CSV, de hasta 2 MB.', 'signed.*' => 'Confírmalo para subir la lista.', 'students.*' => 'Elige a quiénes inscribir.'];
 
-    private const array WORKERS = ['file' => ['nullable', 'file', 'max:2048', 'extensions:xlsx,csv'], 'signed' => ['exclude_without:file', 'accepted'], 'students' => ['nullable', 'array', 'list', 'max:2000'], 'students.*' => ['uuid']];
+    private const array WORKERS = ['file' => ['nullable', 'file', 'max:2048', 'extensions:xlsx,csv'], 'signed' => ['exclude_without:file', 'accepted'], 'students' => ['nullable', 'array', 'list', 'max:2000'], 'students.*' => ['uuid'], 'informed' => ['nullable', 'boolean']];
 
     public function __construct(private Companies $companies) {}
 
@@ -60,14 +60,14 @@ final readonly class CompanyController
         $terms = ['product' => $request->string('product_id')->value(), 'bundle' => $request->boolean('bundle'), 'modules' => $request->boolean('modules'), 'total' => $request->string('amount')->value(), 'due_on' => $request->string('due_on')->value() ?: null,
             'method' => $request->string('method')->value() ?: null, 'reference' => self::text($request, 'reference')];
 
-        return $this->result($company, $this->companies->enroll($company, $terms, ...self::workers($request)));
+        return $this->result($company, $this->companies->enroll($company, $terms, ...[...self::workers($request), $request->boolean('informed')]));
     }
 
     public function add(Request $request, string $company, string $deal): JsonResponse
     {
         $request->validate([...self::WORKERS, 'catch_up' => ['nullable', 'boolean']], self::TEXTS);
 
-        return $this->result($company, $this->companies->add($company, $deal, ...[...self::workers($request), $request->boolean('catch_up')]));
+        return $this->result($company, $this->companies->add($company, $deal, ...[...self::workers($request), $request->boolean('catch_up'), $request->boolean('informed')]));
     }
 
     public function remove(string $company, string $deal, string $student): JsonResponse

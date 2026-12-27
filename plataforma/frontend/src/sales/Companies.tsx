@@ -120,7 +120,7 @@ function Row({ company, onOpen }: { company: CompanyRow; onOpen: () => void }) {
 
 type Asking =
   | { what: 'edit' | 'remove' | 'enroll' }
-  | { what: 'add' | 'pay' | 'annul'; deal: Deal }
+  | { what: 'add' | 'pay' | 'annul' | 'informed'; deal: Deal }
   | { what: 'take'; deal: Deal; worker: Worker }
   | { what: 'charge'; deal: Deal; charge: Charge };
 
@@ -167,6 +167,7 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
                 )}
               </div>
             </header>
+            <Access company={shown} onChange={setCompany} />
             {shown.deals.length === 0 && <p className="text-lg">{t.none}</p>}
             {shown.deals.map((deal) => (
               <DealBlock key={deal.id} deal={deal} onAsk={setAsking} />
@@ -201,6 +202,15 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
                 onClose={close}
               />
             )}
+            {asking?.what === 'informed' && (
+              <Confirm
+                title={t.markAsk}
+                detail={t.markDetail}
+                action={t.markYes}
+                onConfirm={async () => setCompany(await companies.informed(id, asking.deal.id))}
+                onClose={close}
+              />
+            )}
             {asking?.what === 'charge' && (
               <Settle
                 company={id}
@@ -229,10 +239,72 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
   );
 }
 
+/** El enlace con el que la empresa mira cómo va su gente. */
+function Access({
+  company,
+  onChange,
+}: {
+  company: OpenCompany;
+  onChange: (next: OpenCompany) => void;
+}) {
+  const a = t.access;
+  const [closing, setClosing] = useState(false);
+  const [sent, setSent] = useState(false);
+  const send = useSubmit(async () => {
+    onChange(await companies.sendAccess(company.id));
+    setSent(true);
+  });
+  const access = company.access ?? null;
+  const problem = send.message ?? send.fields.email;
+  return (
+    <section className="border-line grid gap-3 border-t pt-6">
+      <h3 className="text-2xl font-bold">{a.title}</h3>
+      <p className="max-w-[70ch]">{a.detail}</p>
+      {access && (
+        <p className="text-muted">
+          {access.open ? a.until(day(access.until)) : a.over(day(access.until))}{' '}
+          {access.seen_at ? a.seen(day(access.seen_at)) : a.unseen}
+        </p>
+      )}
+      <p role="status" className={sent ? 'text-ok font-semibold' : 'sr-only'}>
+        {sent && a.sent}
+      </p>
+      {problem && <Notice>{problem}</Notice>}
+      {company.email ? (
+        <div className="flex flex-wrap gap-3">
+          <Button look="plain" disabled={send.busy} onClick={send.run}>
+            {access ? a.again : a.send}
+          </Button>
+          {access && (
+            <Button look="plain" onClick={() => setClosing(true)}>
+              {a.close}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <p className="text-muted">{a.noEmail}</p>
+      )}
+      {closing && (
+        <Confirm
+          title={a.closeAsk}
+          detail={a.closeDetail}
+          action={a.close}
+          onConfirm={async () => {
+            onChange(await companies.closeAccess(company.id));
+            setSent(false);
+          }}
+          onClose={() => setClosing(false)}
+        />
+      )}
+    </section>
+  );
+}
+
 function DealBlock({ deal, onAsk }: { deal: Deal; onAsk: (asking: Asking) => void }) {
   const { status, workers } = deal;
   const live = status !== 'ANNULLED';
   const finished = workers.filter((w) => w.percent === 100).length;
+  const uninformed = workers.filter((w) => w.informed === false && w.left_on === null).length;
   return (
     <section aria-label={deal.title} className="border-line grid gap-4 border-t pt-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -299,6 +371,18 @@ function DealBlock({ deal, onAsk }: { deal: Deal; onAsk: (asking: Asking) => voi
           <p className="font-semibold">
             {workers.length === 0 ? t.workers(0) : t.finished(finished, workers.length)}
           </p>
+          {uninformed > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span className="text-muted">{t.uninformed(uninformed)}</span>
+              <Button
+                look="plain"
+                aria-label={`${t.markInformed}: ${deal.title}`}
+                onClick={() => onAsk({ what: 'informed', deal })}
+              >
+                {t.markInformed}
+              </Button>
+            </div>
+          )}
           <ul className="divide-line divide-y">
             {workers.map((worker) => (
               <li key={worker.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">

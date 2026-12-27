@@ -382,6 +382,29 @@ describe('avance y riesgo', () => {
   });
   const all = [person('Ana', ['AWAY']), person('Beto', ['BEHIND']), person('Caro', [])];
 
+  it('a quien está en riesgo se le recuerda desde aquí, una vez', async () => {
+    routes = {
+      'GET /follow-up': () =>
+        json({
+          counts: { ALL: 1, CALL: 1, AWAY: 1, BEHIND: 0, FAILING: 0 },
+          limits: { days: 10, progress: 35 },
+          titles: { c1: 'Historia' },
+          courses: [],
+          people: [person('Ana', ['AWAY'])],
+          total: 1,
+          page: 1,
+          pages: 1,
+        }),
+      'POST /follow-up/Ana/remind': () => new Response(null, { status: 204 }),
+    };
+    render(<FollowUp />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Recordarle a Ana que siga con «Historia»' }),
+    );
+    expect(await screen.findByText('Avisado')).toBeInTheDocument();
+    expect(sent('POST /follow-up/Ana/remind')).toEqual([{ course_id: 'c1' }]);
+  });
+
   it('la cifra que se toca y la lista que abre coinciden', async () => {
     routes = {
       'GET /follow-up': (query) => {

@@ -29,8 +29,18 @@ export interface ClassroomDetail {
 export interface Code {
   link: string;
   qr: string;
+  /** Seis números, para escribirlos en vez de escanear. */
+  pin?: string;
   minutes: number;
   open: Door | null;
+}
+
+/** La tarjeta de un niño: su código abre su espacio en un equipo autorizado. */
+export interface ChildCard {
+  id: string;
+  name: string;
+  drawing: string | null;
+  qr: string;
 }
 
 export interface RoomTask {
@@ -60,6 +70,13 @@ export const kids = {
   touch: (drawing: string) =>
     request<Data<Me>>('POST', '/session/drawing', { body: { drawing } }).then(data),
 
+  withCard: (card: string) =>
+    request<Data<Me>>('POST', '/session/card', { body: { card } }).then(data),
+
+  cards: (id: string, signal: AbortSignal) =>
+    request<Data<ChildCard[]>>('GET', `/classrooms/${id}/cards`, { signal }).then(data),
+  newCard: (id: string, student: string) =>
+    request<Data<ChildCard[]>>('POST', `/classrooms/${id}/cards/${student}`).then(data),
   classrooms: (signal: AbortSignal) =>
     request<Data<Classroom[]>>('GET', '/classrooms', { signal }).then(data),
   classroom: (id: string, signal: AbortSignal) =>

@@ -188,6 +188,32 @@ export const texts = {
           ? 'Listo. Se inscribió a 1 trabajador.'
           : `Listo. Se inscribió a ${String(n)} trabajadores.`,
     nobody: 'No se contrató nada: ninguna fila de la lista sirvió.',
+    informed: 'La empresa ya les informó que verá su avance en el curso.',
+    access: {
+      title: 'Ingreso de la empresa',
+      detail:
+        'Le enviamos un enlace a su correo para que vea el avance de su personal, sin crear una cuenta. No ve notas, respuestas ni pagos, y solo aparecen las personas que ya fueron informadas.',
+      noEmail: 'Escribe el correo de la empresa en «Cambiar datos» para poder enviárselo.',
+      send: 'Enviar el enlace',
+      again: 'Enviar otro enlace',
+      close: 'Quitar el acceso',
+      closeAsk: '¿Quitar el acceso de la empresa?',
+      closeDetail: 'El enlace que tiene deja de servir. Puedes enviarle otro cuando quieras.',
+      until: (day: string) => `El enlace sirve hasta el ${day}.`,
+      over: (day: string) => `El enlace venció el ${day}. La empresa puede pedir otro al abrirlo.`,
+      seen: (day: string) => `Lo abrió por última vez el ${day}.`,
+      unseen: 'Todavía no lo abrió.',
+      sent: 'Listo. El enlace va en camino a su correo.',
+    },
+    uninformed: (n: number) =>
+      n === 1
+        ? 'La empresa todavía no ve a 1 persona.'
+        : `La empresa todavía no ve a ${String(n)} personas.`,
+    markInformed: 'Ya fueron informados',
+    markAsk: '¿La empresa ya les informó?',
+    markDetail:
+      'Al confirmarlo, la empresa verá el nombre, el avance y la última visita de todas las personas de este grupo.',
+    markYes: 'Sí, ya lo saben',
   },
   site: 'Página de cursos',
   web: { link: 'Ver la página principal' },
@@ -385,6 +411,12 @@ export const texts = {
     enter: 'Entrar',
     buy: 'Comprar',
     tryOut: 'Probar gratis',
+    tellMe: 'Avisarme cuando haya un cupo',
+    leaveWait: 'Ya no esperar',
+    waiting: (place: number) =>
+      place === 1
+        ? 'Te avisaremos cuando haya un cupo.'
+        : `Te avisaremos cuando haya un cupo. Hay ${String(place - 1)} antes que tú.`,
     keepTrying: 'Seguir probando',
     free: (n: number) =>
       n === 1 ? 'La primera sección es gratis' : `Las ${String(n)} primeras secciones son gratis`,

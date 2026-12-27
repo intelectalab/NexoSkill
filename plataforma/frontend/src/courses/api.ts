@@ -480,12 +480,23 @@ export const courses = {
       Data<{
         students: (Person & { progress: number; up_to_date?: boolean | null })[];
         groups: { id: string; name: string }[];
+        /** Quien espera un cupo, por orden. `told_at`: ya se le avisó y falta que compre. */
+        waiting?: {
+          id: string;
+          first_name: string;
+          last_name: string;
+          at: string;
+          told_at: string | null;
+        }[];
       }>
     >('GET', `/courses/${id}/participants`, signal ? { signal } : {}).then(data),
   enroll: (id: string, body: { student_ids: string[] } | { list: string }) =>
     request<Data<AddResult>>('POST', `/courses/${id}/participants`, { body }).then(data),
   unenroll: (id: string, student: string) =>
     request<undefined>('DELETE', `/courses/${id}/participants/${student}`),
+  unwait: (id: string, student: string) =>
+    request<undefined>('DELETE', `/courses/${id}/waitlist/${student}`),
+  destroy: (id: string) => request<undefined>('DELETE', `/courses/${id}`),
   linkGroup: (id: string, group_id: string) =>
     request<Data<{ added: number }>>('POST', `/courses/${id}/groups`, { body: { group_id } }).then(
       data,
@@ -516,6 +527,14 @@ export const groups = {
     request<undefined>('DELETE', `/groups/${id}/members/${student}`),
 };
 
+/** Un curso lleno donde espera un cupo. `alone`: entra solo cuando le toque. */
+export interface Waiting {
+  id: string;
+  title: string;
+  place: number;
+  alone: boolean;
+}
+
 export const learn = {
   /** Avisos cortos para los niños de kinder, que se les leen en voz alta. */
   spoken: (signal: AbortSignal) =>
@@ -526,9 +545,16 @@ export const learn = {
     request<Data<MyCourse[]>>('GET', '/learn/courses', { signal }).then(data),
   /** Con `can_join`, algún curso recibe a quien tenga su clave. */
   mine: (signal: AbortSignal) =>
-    request<Data<MyCourse[]> & { can_join?: boolean }>('GET', '/learn/courses', { signal }),
+    request<Data<MyCourse[]> & { can_join?: boolean; waiting?: Waiting[] }>(
+      'GET',
+      '/learn/courses',
+      { signal },
+    ),
   join: (key: string) =>
     request<Data<{ id: string }>>('POST', '/learn/courses/join', { body: { key } }).then(data),
+  wait: (key: string) =>
+    request<Data<Waiting[]>>('POST', '/learn/courses/wait', { body: { key } }).then(data),
+  leaveWait: (course: string) => request<undefined>('DELETE', `/learn/courses/${course}/wait`),
   course: (id: string, signal?: AbortSignal) =>
     request<Data<LearnCourse>>('GET', `/learn/courses/${id}`, signal ? { signal } : {}).then(data),
   item: (course: string, item: string, signal?: AbortSignal) =>

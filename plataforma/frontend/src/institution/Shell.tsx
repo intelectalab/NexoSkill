@@ -265,7 +265,7 @@ export function Shell({
 
   return (
     <div
-      className={`min-h-dvh lg:grid ${small ? 'lg:grid-cols-[4rem_1fr]' : 'lg:grid-cols-[15.75rem_1fr]'}`}
+      className={`min-h-dvh lg:grid print:block! ${small ? 'lg:grid-cols-[4rem_1fr]' : 'lg:grid-cols-[15.75rem_1fr]'}`}
     >
       <a
         href="#contenido"
@@ -274,7 +274,7 @@ export function Shell({
         {t.skip}
       </a>
 
-      <aside className="bg-frame clean:border-line clean:border-r sticky top-0 hidden h-dvh grid-rows-[auto_1fr_auto] lg:grid">
+      <aside className="bg-frame clean:border-line clean:border-r sticky top-0 hidden h-dvh grid-rows-[auto_1fr_auto] lg:grid print:hidden!">
         <Brand institution={institution} small={small} />
         <div className="overflow-y-auto py-1">
           <Nav

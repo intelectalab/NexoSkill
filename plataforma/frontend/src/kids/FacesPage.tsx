@@ -8,6 +8,7 @@ import { kids } from './api';
 import { art } from './games/art';
 import { Hills, pressable, SpeakerMark } from './games/parts';
 import { TopBar } from './games/Screens';
+import { RoomCode } from './RoomCode';
 import { say, useSay } from './say';
 import { texts } from './texts';
 
@@ -79,16 +80,19 @@ export function FacesPage({
   institution,
   faces,
   onEnter,
+  onRoom,
   onHome,
   onAdult,
 }: {
   institution: Owner;
   faces: Faces;
   onEnter: (me: Me) => void;
+  onRoom: (faces: Faces) => void;
   onHome: () => void;
   onAdult: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const touch = async (child: Faces['children'][number]) => {
@@ -142,7 +146,27 @@ export function FacesPage({
           ))}
         </ul>
       )}
-      <p className="relative text-[17px] break-words">{t.room(faces.name)}</p>
+      <div className="relative grid justify-items-center gap-1 text-[17px]">
+        <p className="break-words">{t.room(faces.name)}</p>
+        {changing ? (
+          <div className="rounded-3xl bg-white px-5 py-4">
+            <RoomCode
+              onRoom={(next) => {
+                setChanging(false);
+                onRoom(next);
+              }}
+            />
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setChanging(true)}
+            className="min-h-11 cursor-pointer px-3 underline underline-offset-3"
+          >
+            {t.code.change}
+          </button>
+        )}
+      </div>
     </Meadow>
   );
 }
@@ -150,10 +174,12 @@ export function FacesPage({
 /** La entrada del jardín en un equipo que nadie autorizó: no muestra ningún nombre ni dibujo de un niño. */
 export function GardenDoor({
   institution,
+  onRoom,
   onHome,
   onAdult,
 }: {
   institution: Owner;
+  onRoom: (faces: Faces) => void;
   onHome: () => void;
   onAdult: () => void;
 }) {
@@ -169,6 +195,7 @@ export function GardenDoor({
       <div className="relative grid max-w-[560px] gap-2 rounded-[30px] bg-white/90 px-6 py-5">
         <p className="text-[24px] leading-tight font-extrabold">{t.closed}</p>
         <p className="text-[17px]">{t.closedDetail}</p>
+        <RoomCode onRoom={onRoom} />
       </div>
     </Meadow>
   );

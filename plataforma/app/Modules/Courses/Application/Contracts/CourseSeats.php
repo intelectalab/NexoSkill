@@ -7,6 +7,9 @@ namespace App\Modules\Courses\Application\Contracts;
 /** Dar y quitar un sitio en un curso. Quien llama ya comprobó que puede. */
 interface CourseSeats
 {
+    /** Lo que dice «closed» de un curso lleno: es lo único por lo que se puede esperar. */
+    public const string FULL = 'Este curso ya no tiene cupos.';
+
     /**
      * Matricular dos veces no duplica.
      *

@@ -7,6 +7,7 @@ namespace App\Modules\Courses\Http;
 use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Application\CourseAccess;
 use App\Modules\Courses\Application\Enrollments;
+use App\Modules\Courses\Application\Waitlist;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class ParticipantController
 {
-    public function __construct(private CourseAccess $access, private Enrollments $enrollments, private PaidModules $modules) {}
+    public function __construct(private CourseAccess $access, private Enrollments $enrollments, private PaidModules $modules, private Waitlist $waitlist) {}
 
     public function index(string $course): JsonResponse
     {
@@ -26,7 +27,7 @@ final readonly class ParticipantController
         $paid = $this->modules->upToDate($course);
         $students = array_map(fn (array $s): array => [...$s, 'up_to_date' => $paid[$s['id']] ?? null], $this->enrollments->participants($course));
 
-        return new JsonResponse(['data' => ['students' => $students, 'groups' => $groups]]);
+        return new JsonResponse(['data' => ['students' => $students, 'groups' => $groups, 'waiting' => $this->waitlist->shown($course)]]);
     }
 
     public function store(Request $request, string $course, StudentDirectory $people): JsonResponse
@@ -51,6 +52,14 @@ final readonly class ParticipantController
     {
         $this->access->authorize($course);
         $this->enrollments->remove($course, $student);
+
+        return new JsonResponse(null, 204);
+    }
+
+    public function dropWaiting(string $course, string $student): JsonResponse
+    {
+        $this->access->authorize($course);
+        $this->waitlist->leave($course, $student);
 
         return new JsonResponse(null, 204);
     }

@@ -6,6 +6,7 @@ namespace App\Modules\Reports;
 
 use App\Modules\Reports\Application\Contracts\NeedsAttention;
 use App\Modules\Reports\Application\FollowUp;
+use App\Modules\Reports\Http\DataController;
 use App\Modules\Reports\Http\PanelController;
 use App\Modules\Reports\Http\ReportController;
 use Illuminate\Support\Facades\Route;
@@ -21,6 +22,7 @@ final class ReportsServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Route::get('api/v1/institution/data', DataController::class)->middleware(['institution', 'person:COORDINATOR', 'may:institution.manage', 'may:people.manage', 'may:reports.view', 'throttle:6,1']);
         Route::prefix('api/v1')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
             Route::get('follow-up', [ReportController::class, 'followUp'])->middleware('may:reports.view');
             Route::get('follow-up/people', [ReportController::class, 'find'])->middleware('may:reports.view');

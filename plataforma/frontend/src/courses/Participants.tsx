@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { day } from '../dates';
 import { asApiError } from '../http';
 import { Tag } from '../participation/common';
 import { useMay } from '../permissions';
@@ -114,6 +115,41 @@ export function Participants({ courseId }: { courseId: string }) {
               </li>
             ))}
           </ul>
+        )}
+        {(data.waiting ?? []).length > 0 && (
+          <section className="mt-6 grid gap-3">
+            <h3 className="text-xl font-bold">{t.waiting}</h3>
+            <p className="text-muted">{t.waitingHint}</p>
+            <ol className="divide-line border-line divide-y border-y">
+              {data.waiting?.map((w) => (
+                <li key={w.id} className="flex items-center justify-between gap-3 px-2 py-3">
+                  <span className="grid min-w-0">
+                    <span className="font-semibold break-words">
+                      {w.last_name}, {w.first_name}
+                    </span>
+                    <span className="text-muted">
+                      {w.told_at ? t.told(day(w.told_at)) : t.since(day(w.at))}
+                    </span>
+                  </span>
+                  {edits && (
+                    <button
+                      type="button"
+                      aria-label={t.unwait(`${w.first_name} ${w.last_name}`)}
+                      className="hover:bg-soft grid size-11 shrink-0 place-items-center rounded-full"
+                      onClick={() =>
+                        void courses
+                          .unwait(courseId, w.id)
+                          .then(refresh, (e: unknown) => setError(asApiError(e).message))
+                      }
+                    >
+                      <X aria-hidden="true" className="size-5" />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {error && <Notice>{error}</Notice>}
+          </section>
         )}
       </section>
 

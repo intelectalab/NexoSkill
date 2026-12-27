@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Platform;
 
 use App\Modules\Ai\Domain\Events\CreditsOrdered;
+use App\Modules\Billing\Application\Contracts\PlanCoupons;
 use App\Modules\Billing\Domain\Events\PlanWanted;
 use App\Modules\Platform\Application\CheckServices;
 use App\Modules\Platform\Application\Contracts\TransferBook;
@@ -28,7 +29,9 @@ use App\Modules\Platform\Http\EnsureTeamMay;
 use App\Modules\Platform\Http\InstitutionController;
 use App\Modules\Platform\Http\LandingController;
 use App\Modules\Platform\Http\LeadController;
+use App\Modules\Platform\Http\NewsController;
 use App\Modules\Platform\Http\PlanController;
+use App\Modules\Platform\Http\PlanCouponController;
 use App\Modules\Platform\Http\PlatformSession;
 use App\Modules\Platform\Http\PostController;
 use App\Modules\Platform\Http\SessionController;
@@ -41,6 +44,7 @@ use App\Modules\Platform\Http\TeamController;
 use App\Modules\Platform\Infrastructure\DatabaseProbe;
 use App\Modules\Platform\Infrastructure\HttpProbe;
 use App\Modules\Platform\Infrastructure\Incidents;
+use App\Modules\Platform\Infrastructure\PlanCouponStore;
 use App\Modules\Platform\Infrastructure\QueueHeartbeat;
 use App\Modules\Platform\Infrastructure\QueueProbe;
 use App\Modules\Platform\Infrastructure\RedisProbe;
@@ -60,6 +64,7 @@ final class PlatformServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(TransferBook::class, Transfers::class);
+        $this->app->bind(PlanCoupons::class, PlanCouponStore::class);
         $this->app->bind(CheckServices::class, fn (): CheckServices => new CheckServices([
             new DatabaseProbe,
             new RedisProbe,
@@ -95,6 +100,9 @@ final class PlatformServiceProvider extends ServiceProvider
         Route::middleware('throttle:60,1')->prefix('api/v1')->group(function (): void {
             Route::get('status', StatusController::class);
         });
+
+        // Novedades del producto: las lee quien trabaja en una institución, no sus alumnos ni sus familias
+        Route::middleware(['institution', 'person:TEACHER,COORDINATOR'])->get('api/v1/news', [NewsController::class, 'visible']);
 
         // Las imágenes y los archivos que el equipo de NexoSkill pone en su blog y en sus respuestas
         Route::middleware('throttle:900,1')->get('api/v1/site/files/{file}', [SiteFileController::class, 'show'])->whereUuid('file');
@@ -137,6 +145,10 @@ final class PlatformServiceProvider extends ServiceProvider
                         Route::post('landing/images/{box}', [LandingController::class, 'storeImage'])->whereIn('box', SiteImage::BOXES);
                         Route::put('landing/images/{box}', [LandingController::class, 'describeImage'])->whereIn('box', SiteImage::BOXES);
                         Route::delete('landing/images/{box}', [LandingController::class, 'removeImage'])->whereIn('box', SiteImage::BOXES);
+                        Route::get('news', [NewsController::class, 'index']);
+                        Route::post('news', [NewsController::class, 'save']);
+                        Route::put('news/{news}', [NewsController::class, 'save'])->whereUuid('news');
+                        Route::delete('news/{news}', [NewsController::class, 'destroy'])->whereUuid('news');
                         Route::get('posts', [PostController::class, 'all']);
                         Route::post('posts', [PostController::class, 'save']);
                         Route::put('posts/{post}', [PostController::class, 'save'])->whereUuid('post');
@@ -158,7 +170,10 @@ final class PlatformServiceProvider extends ServiceProvider
                     Route::get('credits', [CreditController::class, 'index'])->middleware(EnsureTeamMay::class.':plans,billing');
                     Route::put('credits', [CreditController::class, 'save'])->middleware(EnsureTeamMay::class.':plans');
                     Route::get('plans', [PlanController::class, 'index'])->middleware(EnsureTeamMay::class.':plans,billing');
+                    Route::get('plan-coupons', [PlanCouponController::class, 'index'])->middleware(EnsureTeamMay::class.':plans,billing');
                     Route::middleware(EnsureTeamMay::class.':plans')->group(function (): void {
+                        Route::post('plan-coupons', [PlanCouponController::class, 'save']);
+                        Route::put('plan-coupons/{coupon}', [PlanCouponController::class, 'save'])->whereUuid('coupon');
                         Route::post('plans', [PlanController::class, 'save']);
                         Route::put('plans/{plan}', [PlanController::class, 'save'])->whereUuid('plan');
                         Route::post('plans/{plan}/announce', [PlanController::class, 'announce'])->whereUuid('plan');

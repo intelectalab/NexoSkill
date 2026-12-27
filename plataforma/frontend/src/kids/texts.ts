@@ -20,10 +20,17 @@ export const texts = {
     hello: '¡Hola!',
     closed: 'Pide a tu maestra que abra esta tablet.',
     closedDetail:
-      'Maestra: en tu cuenta, entra a «Mis aulas», toca «Preparar el ingreso» y escanea el código con esta tablet.',
+      'Maestra: en tu cuenta, entra a «Mis aulas», toca «Preparar el ingreso» y escanea el código con esta tablet, o escribe aquí sus seis números.',
+    code: {
+      label: 'Código de la maestra',
+      open: 'Abrir el aula',
+      change: 'Soy la maestra: cambiar de aula',
+    },
   },
   expired: {
     title: 'El código ya venció',
+    card: 'Esta tarjeta no abrió',
+    cardBack: 'Volver al inicio',
     button: 'Ir al ingreso',
   },
   home: {
@@ -82,6 +89,21 @@ export const texts = {
   },
 };
 
+/** Las tarjetas que se imprimen. */
+export const cardTexts = {
+  back: 'Volver a las aulas',
+  title: 'Tarjetas de los niños',
+  detail:
+    'Imprímelas y recórtalas. Cuando el aula está abierta en una tablet, el niño muestra su tarjeta a la cámara y entra a su espacio, sin buscar su dibujo. En cualquier otro equipo la tarjeta no abre nada.',
+  print: 'Imprimir',
+  empty: 'Esta aula todavía no tiene niños.',
+  qr: (name: string) => `Código de ${name}`,
+  change: 'Cambiar tarjeta',
+  changeAsk: (name: string) => `¿Cambiar la tarjeta de ${name}?`,
+  changeDetail: 'La que ya imprimiste dejará de servir. Úsalo si se perdió.',
+  changeYes: 'Sí, cambiarla',
+};
+
 /** Lo que ve quien enseña. */
 export const staffTexts = {
   title: 'Ingreso con dibujos',
@@ -99,6 +121,8 @@ export const staffTexts = {
     `Escanéalo con la cámara de cada tableta o teléfono del aula. El código dura ${String(minutes)} minutos; el equipo queda autorizado hasta que termine el día.`,
   qrAlt: 'Código QR para autorizar un equipo del aula',
   careful: 'No lo compartas en grupos: quien lo abra a tiempo verá los nombres y dibujos.',
+  pin: 'O escribe estos números en la tablet:',
+  cards: 'Tarjetas de los niños',
   copy: 'Copiar enlace',
   copied: 'Enlace copiado',
   here: 'Usar este equipo',

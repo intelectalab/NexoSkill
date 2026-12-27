@@ -114,11 +114,19 @@ it('la tarjeta entera es el enlace, y sus acciones van aparte en un menú con te
   await userEvent.keyboard('{Escape}');
   expect(screen.queryByRole('menu')).toBeNull();
   expect(button).toHaveFocus();
-  await userEvent.keyboard('{Enter}{ArrowUp}{Enter}');
+  await userEvent.keyboard('{Enter}{ArrowUp}{ArrowUp}{Enter}');
   await userEvent.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: 'Sí, archivar' }),
   );
   await waitFor(() => expect(sent('PUT /courses/a/archived')).toEqual([{ archived: true }]));
+
+  // Eliminar para siempre: si no se puede, dice por qué y sigue ahí
+  const why = 'Este curso tiene ventas registradas. Archívalo para que no aparezca más.';
+  routes['DELETE /courses/a'] = () => json({ message: why, errors: { course: [why] } }, 422);
+  await userEvent.click(screen.getByRole('button', { name: 'Acciones de Costura' }));
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Eliminar' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, eliminar para siempre' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(why);
 });
 
 it('duplicar pide el nombre y, si el original tenía fecha, la nueva', async () => {
@@ -284,6 +292,26 @@ it('el alumno ve cómo va, qué sigue y cuándo empieza, y entra con una clave',
   await userEvent.click(screen.getByRole('button', { name: 'Entrar al curso' }));
   await waitFor(() => expect(location.pathname).toBe('/cursos/k'));
   expect(sent('POST /learn/courses/join')).toEqual([{ key: 'hilo' }]);
+});
+
+it('si el curso está lleno, el alumno espera un cupo y puede dejar de esperar', async () => {
+  routes['GET /learn/courses'] = () => json({ can_join: true, data: [] });
+  const full = 'Este curso ya no tiene cupos.';
+  routes['POST /learn/courses/join'] = () =>
+    json({ message: full, errors: { key: [full], full: [full] } }, 422);
+  routes['POST /learn/courses/wait'] = () =>
+    json({ data: [{ id: 'k', title: 'Costura', place: 2, alone: true }] }, 201);
+  routes['DELETE /learn/courses/k/wait'] = () => new Response(null, { status: 204 });
+  render(<MyCourses />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Entrar con una clave' }));
+  expect(screen.queryByRole('button', { name: 'Esperar un cupo' })).toBeNull();
+  await userEvent.type(screen.getByLabelText('Clave'), 'hilo');
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar al curso' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Esperar un cupo' }));
+  expect(await screen.findByText('Hay 1 antes que tú.')).toBeInTheDocument();
+  expect(sent('POST /learn/courses/wait')).toEqual([{ key: 'hilo' }]);
+  await userEvent.click(screen.getByRole('button', { name: 'Ya no esperar: Costura' }));
+  await waitFor(() => expect(screen.queryByText('Costura')).toBeNull());
 });
 
 it('el recorte nunca se sale de la foto y siempre es de 16 por 9', () => {

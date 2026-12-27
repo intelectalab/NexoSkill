@@ -175,6 +175,11 @@ export const texts = {
     archiveDetail:
       'Pasa a «Terminados», sale del catálogo y ya no recibe a nadie. Sus alumnos conservan lo que podían ver. Puedes sacarlo del archivo cuando quieras.',
     archiveAction: 'Sí, archivar',
+    destroy: 'Eliminar',
+    destroyTitle: (title: string) => `¿Eliminar «${title}» para siempre?`,
+    destroyDetail:
+      'Se borran sus materiales, entregas, notas y avance, y no se podrán recuperar. Sus preguntas pasan al banco general. Si solo quieres que no aparezca, archívalo.',
+    destroyAction: 'Sí, eliminar para siempre',
     archived: 'Archivado',
     over: 'Terminado',
     scheduled: (at: string) => `Se publica el ${when(at)}`,
@@ -485,6 +490,12 @@ export const texts = {
     removeGroupNote: 'Quitar la sección no saca a sus alumnos del curso.',
     remove: (name: string) => `Quitar a ${name} del curso`,
     removeDetail: 'Sale del curso. Su avance se guarda por si vuelve.',
+    waiting: 'Esperan un cupo',
+    waitingHint:
+      'Quien tiene la clave entra solo cuando se libera un cupo. A quien debe comprar el curso se le avisa.',
+    since: (when: string) => `Espera desde el ${when}`,
+    told: (when: string) => `Se le avisó el ${when} que hay un cupo`,
+    unwait: (name: string) => `Quitar a ${name} de la lista de espera`,
   },
   settings: {
     searchTeacher: 'Buscar docente',
@@ -528,6 +539,17 @@ export const texts = {
     joinDetail: 'Tu docente te da la clave del curso.',
     key: 'Clave',
     joinAction: 'Entrar al curso',
+    waitDetail:
+      'Puedes esperar un cupo: cuando alguien salga y sea tu turno, entras solo y te avisamos.',
+    wait: 'Esperar un cupo',
+    waiting: 'Esperas un cupo',
+    place: (n: number) =>
+      n === 1 ? 'Eres el siguiente en entrar.' : `Hay ${String(n - 1)} antes que tú.`,
+    placeToBuy: (n: number) =>
+      n === 1
+        ? 'Te avisaremos cuando haya un cupo.'
+        : `Hay ${String(n - 1)} antes que tú. Te avisaremos.`,
+    leaveWait: 'Ya no esperar',
     progress: (n: number) => `${String(n)} % completado`,
     back: 'Volver al curso',
     backAll: 'Mis cursos',

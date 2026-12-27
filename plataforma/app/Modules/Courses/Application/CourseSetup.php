@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Courses\Domain\Events\SeatFreed;
 use App\Shared\Tenancy\Level;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
@@ -109,6 +110,7 @@ final readonly class CourseSetup
             if (isset($more['gates'])) {
                 $this->gates($courseId, $more['gates']);
             }
+            array_intersect(array_keys($clean), ['seats', 'enroll_from', 'enroll_until', 'enroll_key', 'ends_on']) === [] || event(new SeatFreed($courseId));
         });
     }
 

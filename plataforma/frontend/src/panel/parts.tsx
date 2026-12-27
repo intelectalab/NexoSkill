@@ -16,6 +16,7 @@ import type { Me } from '../institution/api';
 import { menuOf } from '../institution/menus';
 import { notices } from '../notices/api';
 import { useMay } from '../permissions';
+import { LatestNews } from '../support/news';
 import { TemplateContext, useSay } from '../template';
 import { Bar } from '../ui/Bar';
 import { Link } from '../ui/Link';
@@ -169,6 +170,7 @@ export function PanelPage({
         </div>
       </header>
       {problem && <Notice>{problem}</Notice>}
+      <LatestNews />
       {editing && <Arrange blocks={layout} onChange={arrange} />}
       <Figures items={garden?.figures ?? figures} />
       {!garden && children}

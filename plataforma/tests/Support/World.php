@@ -65,6 +65,7 @@ final class World
         $this->add('org_areas', 'area_org', ['name' => 'Operaciones', 'responsible_user_id' => $this->id['docente']]);
         $this->add('org_area_members', null, ['area_id' => $this->id['area_org'], 'user_id' => $this->id['ana']]);
         $this->add('org_assignments', null, ['course_id' => $this->id['curso'], 'area_id' => $this->id['area_org'], 'assigned_on' => '2026-12-21', 'due_on' => '2027-01-20', 'renew_months' => 12]);
+        $this->add('course_waitlist', null, ['course_id' => $this->id['curso'], 'student_id' => $this->id['ana'], 'enters_alone' => true]);
         $this->add('groups', 'grupo', ['name' => '4.º A']);
         $this->add('group_members', null, ['group_id' => $this->id['grupo'], 'user_id' => $this->id['ana']]);
         $this->add('kid_game_tasks', null, ['group_id' => $this->id['grupo'], 'world' => 'num', 'stop' => 1, 'due_on' => '2026-12-31', 'created_by' => $this->id['docente']]);

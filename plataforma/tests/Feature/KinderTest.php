@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Identity\Infrastructure\ClassroomDoors;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -286,4 +288,30 @@ it('hoy en el aula: quién vino, a quién falta mandarle la agenda y a quién ac
     $this->school->person('TEACHER', 'otra@ejemplo.test');
     ($this->as)('otra@ejemplo.test');
     $today()->assertJsonPath('data.children', 0)->assertJsonPath('data.rooms', [])->assertJsonPath('data.games.percent', null);
+});
+
+it('la tablet se abre también con seis números, y sirven diez minutos', function (): void {
+    ($this->as)('miss@ejemplo.test');
+    $pin = $this->school->call('POST', "/classrooms/{$this->group}/door")->assertOk()->json('data.pin');
+    expect($pin)->toMatch('/^\d{6}$/');
+    $this->school->call('POST', '/session/classroom', ['code' => $pin === '000000' ? '000001' : '000000'])->assertStatus(410);
+    $this->school->call('POST', '/session/classroom', ['code' => $pin])->assertOk()->assertJsonPath('data.name', 'Los Colibríes');
+    $this->travel(11)->minutes();
+    $this->school->call('POST', '/session/classroom', ['code' => $pin])->assertStatus(410);
+});
+
+it('la tarjeta abre el espacio de su niño solo en una tablet autorizada, y se puede cambiar', function (): void {
+    ($this->as)('miss@ejemplo.test');
+    $this->school->call('GET', "/classrooms/{$this->group}/cards")->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.name', 'Luz Prueba');
+    $card = fn (): string => app(TenantContext::class)->runForTenant($this->school->tenant, fn (): string => collect(app(ClassroomDoors::class)->cards($this->group))->firstWhere('id', $this->mateo)['code']);
+    $first = $card();
+    $this->school->call('POST', '/session/card', ['card' => $first])->assertStatus(410)->assertJsonPath('code', 'DOOR_CLOSED');
+    ($this->pair)();
+    $this->school->call('POST', '/session/card', ['card' => substr($first, 0, -1).'z'])->assertStatus(410)->assertJsonPath('code', 'CARD_UNKNOWN');
+    $this->school->call('POST', '/session/card', ['card' => $first])->assertOk()->assertJsonPath('data.first_name', 'Mateo')->assertJsonPath('data.child', true);
+
+    ($this->as)('miss@ejemplo.test');
+    $this->school->call('POST', "/classrooms/{$this->group}/cards/{$this->mateo}")->assertOk();
+    expect($card())->not->toBe($first);
+    $this->school->call('POST', '/session/card', ['card' => $first])->assertStatus(410);
 });

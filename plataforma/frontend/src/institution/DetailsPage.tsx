@@ -73,6 +73,8 @@ function Form({
   const say = useSay();
   const sells = useFeature('sales');
   const maySell = useMay('sales.manage');
+  const people = useMay('people.manage');
+  const exports = useMay('reports.view') && people;
   const children = draft.level === 'KINDER';
   const form = useSubmit(async () => {
     const { data } = await request<Loading>('PUT', '/institution/details', {
@@ -193,6 +195,19 @@ function Form({
         </div>
       </form>
       {!children && <Grades />}
+      {exports && (
+        <section className={box}>
+          <h2 className="text-2xl font-bold">{t.export}</h2>
+          <p>{t.exportDetail}</p>
+          <a
+            href={hrefOf('/api/v1/institution/data')}
+            download
+            className="text-brand-ink inline-flex min-h-11 items-center justify-self-start font-semibold underline"
+          >
+            {t.exportButton}
+          </a>
+        </section>
+      )}
       {sells && maySell && (
         <section className={box}>
           <h2 className="text-2xl font-bold">{t.payments}</h2>

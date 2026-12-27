@@ -19,6 +19,7 @@ use App\Modules\Sales\Application\RenewPlans;
 use App\Modules\Sales\Domain\OnlineGateway;
 use App\Modules\Sales\Http\CatalogController;
 use App\Modules\Sales\Http\CompanyController;
+use App\Modules\Sales\Http\CompanyDoorController;
 use App\Modules\Sales\Http\LeadController;
 use App\Modules\Sales\Http\LevelController;
 use App\Modules\Sales\Http\OnlineController;
@@ -60,6 +61,7 @@ final class SalesServiceProvider extends ServiceProvider
             Limit::perHour(20)->by('leads|'.$request->ip()),
             Limit::perDay(5)->by('leads|'.mb_strtolower($request->string('email')->trim()->value() ?: $request->string('phone')->trim()->value() ?: (string) $request->ip())),
         ]);
+        RateLimiter::for('company-door', fn (Request $request): Limit => Limit::perMinute(30)->by('company-door|'.$request->ip()));
         RateLimiter::for('purchases', fn (Request $request): Limit => Limit::perMinute(20)->by('purchases|'.$request->session()->getId()));
 
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
@@ -68,6 +70,8 @@ final class SalesServiceProvider extends ServiceProvider
             Route::get('web/files/{file}', [WebController::class, 'textFile'])->whereUuid('file');
             Route::get('web/pictures/{picture}', [WebController::class, 'picture'])->whereUuid('picture');
             Route::post('web/leads', [WebController::class, 'store'])->middleware('throttle:leads');
+            Route::post('company-door/look', [CompanyDoorController::class, 'look'])->middleware('throttle:company-door');
+            Route::post('company-door/again', [CompanyDoorController::class, 'again'])->middleware('throttle:company-door');
 
             Route::middleware('person:STUDENT')->group(function (): void {
                 Route::get('catalog', [CatalogController::class, 'index']);
@@ -81,6 +85,7 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::post('plan/cancel', [CatalogController::class, 'cancelPlan']);
                 Route::post('plan/resume', [CatalogController::class, 'resumePlan']);
                 Route::post('catalog/{course}', [CatalogController::class, 'buy'])->whereUuid('course')->middleware('throttle:purchases');
+                Route::post('catalog/{course}/wait', [CatalogController::class, 'wait'])->whereUuid('course')->middleware('throttle:purchases');
                 Route::post('catalog/{course}/trial', [CatalogController::class, 'tryOut'])->whereUuid('course')->middleware('throttle:purchases');
                 Route::get('purchases', [CatalogController::class, 'purchases']);
                 Route::post('purchases/{order}/payment', [CatalogController::class, 'report'])->whereUuid('order')->middleware('throttle:purchases');
@@ -139,6 +144,9 @@ final class SalesServiceProvider extends ServiceProvider
                     Route::get('/', [CompanyController::class, 'show']);
                     Route::put('/', [CompanyController::class, 'update']);
                     Route::delete('/', [CompanyController::class, 'destroy']);
+                    Route::post('access', [CompanyDoorController::class, 'send'])->middleware('throttle:20,1');
+                    Route::delete('access', [CompanyDoorController::class, 'close']);
+                    Route::put('deals/{deal}/informed', [CompanyDoorController::class, 'informed']);
                     Route::post('deals', [CompanyController::class, 'enroll'])->middleware('throttle:uploads');
                     Route::post('deals/{deal}/workers', [CompanyController::class, 'add'])->middleware('throttle:uploads');
                     Route::delete('deals/{deal}/workers/{student}', [CompanyController::class, 'remove']);

@@ -55,7 +55,7 @@ final readonly class FollowUp implements NeedsAttention
             'limits' => ['days' => self::DAYS, 'progress' => self::PROGRESS],
             'titles' => (object) $followed,
             'courses' => self::byCourse($rows),
-            'people' => array_slice($shown, ($page - 1) * self::PER_PAGE, self::PER_PAGE),
+            'people' => array_map(fn (array $r): array => [...$r, 'courses' => array_map(fn (array $c): array => [...$c, 'reminded' => $c['reasons'] !== [] && Cache::has(self::reminder($c['id'], $r['id']))], $r['courses'])], array_slice($shown, ($page - 1) * self::PER_PAGE, self::PER_PAGE)),
             'total' => count($shown), 'page' => $page, 'pages' => max(1, (int) ceil(count($shown) / self::PER_PAGE)),
         ];
     }

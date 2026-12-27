@@ -42,6 +42,7 @@ export function EnrollWorkers({
   ].filter((w) => !inside.has(w.id));
   const [file, setFile] = useState<File | null>(null);
   const [signed, setSigned] = useState(false);
+  const [informed, setInformed] = useState(false);
   const [students, setStudents] = useState<string[]>([]);
   const [terms, setTerms] = useState({
     product_id: '',
@@ -57,7 +58,7 @@ export function EnrollWorkers({
   const plan = whole ? null : offered;
   const [result, setResult] = useState<Enrolled | null>(null);
   const form = useSubmit(async () => {
-    const who = { file, signed, students };
+    const who = { file, signed, students, informed };
     const bundle = bundles.some((b) => b.id === terms.product_id);
     const saved = deal
       ? await companies.add(company.id, deal.id, who, catchUp)
@@ -180,6 +181,9 @@ export function EnrollWorkers({
             {t.signed}
           </Check>
         )}
+        <Check checked={informed} onChange={(e) => setInformed(e.target.checked)}>
+          {t.informed}
+        </Check>
         {!deal && !plan && (
           <>
             <Field

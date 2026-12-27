@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { Book, ExamRules, LearnerTask, QuizAttempt, QuizCover, Weights } from './api';
-import { GradeBook } from './GradeBook';
+import { GradeBook, sheet } from './GradeBook';
 import { CourseGrades } from './MyGrades';
 import { Quiz } from './Quiz';
 import { Task } from './Task';
@@ -310,6 +310,8 @@ it('cambiar una nota pide el motivo y muestra los cambios anteriores', async () 
     'PUT /courses/c/grades/s/i': () =>
       json({ errors: { reason: ['Escribe por qué cambias la nota.'] } }, 422),
   };
+  // Para Excel va el número solo
+  expect(sheet(book('12.5 de 20'))).toContain('"Quispe";"Ana";"12.5";"12.5"');
   render(<GradeBook courseId="c" />);
   await userEvent.click(
     await screen.findByRole('button', { name: 'Ana Quispe, Ensayo: 12 de 20' }),

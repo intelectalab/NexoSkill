@@ -29,9 +29,10 @@ final readonly class Offers
      * @param  array<string, array{id: string, status: string}>  $orders  lo que ya pidió
      * @param  list<string>  $tried  los cursos que está probando
      * @param  bool  $open  para la página que se ve sin cuenta
+     * @param  array<string, array{id: string, title: string, place: int, alone: bool}>  $waiting  los cursos llenos que espera
      * @return array{data: list<array<string, mixed>>, bundles: list<array<string, mixed>>}
      */
-    public function catalog(array $inside, array $orders, array $tried = [], bool $open = false): array
+    public function catalog(array $inside, array $orders, array $tried = [], bool $open = false, array $waiting = []): array
     {
         $offers = DB::table('course_offers')->where('listed', true)->where('sells_to', '<>', 'COMPANIES')->get(['course_id', 'price', 'max_parts', 'free_sections', 'featured', 'mode'])->keyBy('course_id');
         $bundles = array_values(array_filter($this->bundles(), fn (array $b): bool => $b['listed'] && $b['ready']));
@@ -52,7 +53,7 @@ final readonly class Offers
         $closed = $this->context->elevate(fn (): array => $this->seats->closed(array_keys($brochure)));
 
         return [
-            'data' => array_values(array_map(fn (array $c): array => [...array_diff_key($c, ['over' => true]), 'closed' => $closed[$c['id']] ?? null, 'featured' => (bool) $offers[$c['id']]->featured, 'price' => $offers[$c['id']]->price, 'parts' => $offers[$c['id']]->max_parts, 'modules' => $plans[$c['id']] ?? null, 'free' => self::free((int) $offers[$c['id']]->free_sections, $c['sections']), 'trial' => in_array($c['id'], $tried, true), 'enrolled' => isset($inside[$c['id']]), 'order' => $orders[$c['id']] ?? null], $brochure)),
+            'data' => array_values(array_map(fn (array $c): array => [...array_diff_key($c, ['over' => true]), 'closed' => $closed[$c['id']] ?? null, 'full' => ($closed[$c['id']] ?? null) === CourseSeats::FULL, 'waiting' => $waiting[$c['id']]['place'] ?? null, 'featured' => (bool) $offers[$c['id']]->featured, 'price' => $offers[$c['id']]->price, 'parts' => $offers[$c['id']]->max_parts, 'modules' => $plans[$c['id']] ?? null, 'free' => self::free((int) $offers[$c['id']]->free_sections, $c['sections']), 'trial' => in_array($c['id'], $tried, true), 'enrolled' => isset($inside[$c['id']]), 'order' => $orders[$c['id']] ?? null], $brochure)),
             'bundles' => array_map(fn (array $b): array => ['id' => $b['id'], 'title' => $b['title'], 'summary' => $b['summary'], 'price' => $b['price'], 'parts' => $b['parts'], 'courses' => array_column($b['courses'], 'title'),
                 'enrolled' => array_diff_key(array_column($b['courses'], 'title', 'id'), $inside) === [], 'order' => $orders[$b['id']] ?? null], $bundles),
         ];

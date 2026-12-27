@@ -169,6 +169,64 @@ it('el código autoriza el equipo y no queda en la dirección; vencido, lo dice'
   expect(await screen.findByText('Ese código ya venció. Pide otro.')).toBeInTheDocument();
 });
 
+it('los seis números de la maestra abren el aula en un equipo sin autorizar', async () => {
+  routes['GET /institution'] = () =>
+    json({ data: { name: 'Jardín', brand_color: '#0b6f5a', level: 'KINDER', logo: null } });
+  routes['GET /session/classroom'] = () => json({ data: null });
+  routes['POST /session/classroom'] = () => json({ data: faces });
+  render(<InstitutionPage />);
+  const code = await screen.findByLabelText('Código de la maestra');
+  await userEvent.type(code, '48a2 91');
+  expect(screen.getByRole('button', { name: 'Abrir el aula' })).toBeDisabled();
+  await userEvent.type(code, '3');
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir el aula' }));
+  expect(await screen.findByRole('heading', { name: '¿Quién eres?' })).toBeInTheDocument();
+  expect(sent('POST /session/classroom')).toEqual([{ code: '482913' }]);
+  // Desde los dibujos se cambia de aula con otro código
+  await userEvent.click(screen.getByRole('button', { name: 'Soy la maestra: cambiar de aula' }));
+  expect(screen.getByLabelText('Código de la maestra')).toBeInTheDocument();
+});
+
+it('la tarjeta de un niño lo lleva a su espacio; si no abre, lo dice', async () => {
+  history.replaceState(null, '', '/aula#tarjeta-m-xyz');
+  routes['POST /session/card'] = () => json({ data: mateo });
+  render(<InstitutionPage />);
+  expect(await screen.findByRole('heading', { name: '¡Hola, Mateo!' })).toBeInTheDocument();
+  expect(sent('POST /session/card')).toEqual([{ card: 'm-xyz' }]);
+  expect(location.hash).toBe('');
+  cleanup();
+
+  history.replaceState(null, '', '/aula#tarjeta-m-xyz');
+  routes['POST /session/card'] = () =>
+    json({ code: 'DOOR_CLOSED', message: 'Esta tablet no está abierta.' }, 410);
+  render(<InstitutionPage />);
+  expect(await screen.findByText('Esta tablet no está abierta.')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Esta tarjeta no abrió' })).toBeInTheDocument();
+});
+
+it('las tarjetas se imprimen, y la que se perdió se cambia', async () => {
+  const card = { id: 'm', name: 'Mateo Ríos', drawing: 'cat', qr: '<svg></svg>' };
+  routes['GET /classrooms/g/cards'] = () => json({ data: [card] });
+  routes['POST /classrooms/g/cards/m'] = () => json({ data: [card] });
+  const print = vi.fn();
+  vi.stubGlobal('print', print);
+  // Quien administra llega desde «Aulas», y la docente desde «Mis aulas»
+  history.replaceState(null, '', '/aulas/g');
+  routes['GET /session'] = () =>
+    json({ data: { ...mateo, child: false, role: 'COORDINATOR', permissions: null } });
+  routes['GET /institution'] = () =>
+    json({ data: { name: 'Jardín', brand_color: '#0b6f5a', level: 'KINDER', logo: null } });
+  render(<InstitutionPage />);
+  expect(await screen.findByRole('img', { name: 'Código de Mateo Ríos' })).toBeInTheDocument();
+  expect(location.pathname).toBe('/aulas/g');
+  await userEvent.click(screen.getByRole('button', { name: 'Imprimir' }));
+  expect(print).toHaveBeenCalledOnce();
+  await userEvent.click(screen.getByRole('button', { name: 'Cambiar tarjeta: Mateo Ríos' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, cambiarla' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(sent('POST /classrooms/g/cards/m')).toHaveLength(1);
+});
+
 it('la docente abre el ingreso, cambia un dibujo y lo cierra', async () => {
   const door = { closes_at: '2026-12-23T04:59:59Z', devices: 0 };
   const child = { id: 'm', name: 'Mateo Ríos', drawing: 'cat', problem: 'AUTHORIZATION' };

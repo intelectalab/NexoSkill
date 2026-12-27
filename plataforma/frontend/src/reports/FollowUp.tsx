@@ -1,12 +1,17 @@
 import { ChevronRight, Mail } from 'lucide-react';
 import { useState } from 'react';
 
+import { day } from '../dates';
+import { panel } from '../panel/api';
 import { Tag } from '../participation/common';
 import { Button } from '../ui/Button';
+import { csv, download } from '../ui/csv';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
+import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
+import { useSubmit } from '../ui/useSubmit';
 import { type Filter, type FollowedPerson, type FollowUp as Data, reports } from './api';
 import { texts } from './texts';
 
@@ -47,6 +52,62 @@ function Counters({
   );
 }
 
+/** Le llega un aviso para que siga con ese curso. */
+function Remind({
+  person,
+  course,
+}: {
+  person: FollowedPerson;
+  course: FollowedPerson['courses'][number];
+}) {
+  const [done, setDone] = useState(course.reminded === true);
+  const form = useSubmit(async () => {
+    await panel.remind(person.id, course.id);
+    setDone(true);
+  });
+  if (done) return <span className="text-ok font-semibold">{t.reminded}</span>;
+  return (
+    <>
+      <Button
+        look="plain"
+        disabled={form.busy}
+        aria-label={t.remindIn(person.name, course.title)}
+        onClick={form.run}
+      >
+        {t.remind}
+      </Button>
+      {(form.message ?? Object.values(form.fields)[0]) && (
+        <Notice>{form.message ?? Object.values(form.fields)[0]}</Notice>
+      )}
+    </>
+  );
+}
+
+/** Una fila por persona y curso, de todas las páginas de la lista que se mira. */
+async function sheet(course: string, filter: Filter): Promise<string> {
+  const { signal } = new AbortController();
+  const people: FollowedPerson[] = [];
+  for (let page = 1, pages = 1; page <= pages; page++) {
+    const next = await reports.followUp(course, filter, page, signal);
+    people.push(...next.people);
+    pages = next.pages;
+  }
+  return csv([
+    t.head,
+    ...people.flatMap((p) =>
+      p.courses.map((c) => [
+        p.name,
+        p.email ?? p.code ?? '',
+        p.last_seen ? day(p.last_seen) : t.never,
+        c.title,
+        String(c.progress),
+        (c.final?.shown ?? '').replace(/^([\d.,]+) de \d+$/, '$1'),
+        c.reasons.map((r) => t.why[r]).join(', '),
+      ]),
+    ),
+  ]);
+}
+
 function Person({ person: p, single }: { person: FollowedPerson; single: boolean }) {
   return (
     <li className="grid gap-2 px-2 py-4">
@@ -72,6 +133,7 @@ function Person({ person: p, single }: { person: FollowedPerson; single: boolean
             >
               {c.final === null ? t.noFinal : t.final(c.final.shown)}
             </span>
+            {c.reasons.length > 0 && <Remind person={p} course={c} />}
           </li>
         ))}
       </ul>
@@ -102,6 +164,7 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
     key,
   );
   const [showCourses, setShowCourses] = useState(true);
+  const save = useSubmit(async () => download(t.file, await sheet(course, filter)));
   const pick = (next: string) => {
     setCourse(next);
     setPage(1);
@@ -149,9 +212,15 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                 </p>
               ) : (
                 <div className="grid gap-3">
-                  <p role="status" className="font-semibold">
-                    {texts.students(shown.total)}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p role="status" className="font-semibold">
+                      {texts.students(shown.total)}
+                    </p>
+                    <Button look="plain" disabled={save.busy} onClick={save.run}>
+                      {save.busy ? t.downloading : t.download}
+                    </Button>
+                  </div>
+                  {save.message && <Notice>{save.message}</Notice>}
                   <ul className="divide-line border-line divide-y border-y">
                     {shown.people.map((p) => (
                       <Person key={p.id} person={p} single={course !== ''} />

@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { when } from '../dates';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
+import { csv, download } from '../ui/csv';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
@@ -41,6 +42,13 @@ export function GradeBook({ courseId }: { courseId: string }) {
       <p className="text-muted">
         {t.detail} {book.scale && t.pass(book.scale.pass)}
       </p>
+      <Button
+        look="plain"
+        className="justify-self-start"
+        onClick={() => download(t.file, sheet(book))}
+      >
+        {t.download}
+      </Button>
       <p role="status" className={saved ? 'text-ok font-semibold' : 'sr-only'}>
         {saved && t.saved}
       </p>
@@ -146,6 +154,22 @@ export function GradeBook({ courseId }: { courseId: string }) {
     </div>
   );
 }
+
+/** Las mismas notas de la pantalla: los números sin «de 20», para poder sumarlos. */
+export const sheet = (book: Book) =>
+  csv([
+    [t.lastName, t.firstName, t.final, ...book.items.map((i) => i.title)],
+    ...book.students.map((s) => [
+      s.last_name,
+      s.first_name,
+      bare(s.final?.shown ?? ''),
+      ...book.items.map((i) => {
+        const c = s.cells[i.id];
+        return c ? bare(c.shown ?? t.states[c.state]) : '';
+      }),
+    ]),
+  ]);
+const bare = (shown: string) => shown.replace(/^([\d.,]+) de \d+$/, '$1');
 
 /** La nota que no aprueba va encerrada, como en el registro de papel. */
 function Mark({ low, children }: { low: boolean; children: ReactNode }) {

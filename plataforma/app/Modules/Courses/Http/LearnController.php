@@ -6,6 +6,7 @@ namespace App\Modules\Courses\Http;
 
 use App\Modules\Courses\Application\Enrollments;
 use App\Modules\Courses\Application\LearnerCourse;
+use App\Modules\Courses\Application\Waitlist;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,9 +17,25 @@ final readonly class LearnController
 {
     public function __construct(private LearnerCourse $courses, private CurrentPerson $person) {}
 
-    public function index(Enrollments $seats): JsonResponse
+    public function index(Enrollments $seats, Waitlist $waitlist): JsonResponse
     {
-        return new JsonResponse(['data' => $this->courses->list($this->person->id()), 'can_join' => $seats->joinable()]);
+        return new JsonResponse(['data' => $this->courses->list($this->person->id()), 'can_join' => $seats->joinable(), 'waiting' => array_values($waitlist->of($this->person->id()))]);
+    }
+
+    /** El curso de esa clave está lleno: queda en su lista de espera. */
+    public function wait(Request $request, Waitlist $waitlist): JsonResponse
+    {
+        $request->validate(['key' => ['required', 'string', 'max:40']], ['key.*' => 'Escribe la clave del curso.']);
+        $waitlist->enterWithKey($this->person->id(), $request->string('key')->squish()->value());
+
+        return new JsonResponse(['data' => array_values($waitlist->of($this->person->id()))], 201);
+    }
+
+    public function stopWaiting(string $course, Waitlist $waitlist): JsonResponse
+    {
+        $waitlist->leave($course, $this->person->id());
+
+        return new JsonResponse(null, 204);
     }
 
     /** Con la clave que le dio su docente. */

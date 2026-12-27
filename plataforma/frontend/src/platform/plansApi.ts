@@ -82,6 +82,8 @@ export interface ClientPayment extends Payment {
   kind: 'RENEW' | 'UPGRADE';
   voided_at: string | null;
   void_reason: string | null;
+  coupon_code: string | null;
+  percent_off: number | null;
   by: string;
 }
 export interface OneClient {
@@ -120,6 +122,7 @@ export interface PaymentInput {
   paid_on: string;
   period: Period;
   covers_to: string | null;
+  coupon: string;
 }
 
 const get =

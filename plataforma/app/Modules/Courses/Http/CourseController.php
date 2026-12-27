@@ -15,9 +15,11 @@ use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /** Para docentes y administradores. */
 final readonly class CourseController
@@ -58,6 +60,28 @@ final readonly class CourseController
             DB::table('courses')->where('id', $course)->update($archived ? ['status' => 'ARCHIVED', 'publish_at' => null, 'publish_by' => null]
                 : ['status' => DB::raw("case when published_version_id is null then 'DRAFT' else 'PUBLISHED' end")]);
             $this->audit->note($archived ? 'course.archived' : 'course.restored', 'course', $course);
+        });
+
+        return new JsonResponse(null, 204);
+    }
+
+    /** Con sus matrículas, entregas y notas. Lo que se vendió o dio certificados no se elimina: se archiva. */
+    public function destroy(string $course): JsonResponse
+    {
+        $this->access->authorize($course);
+        DB::transaction(function () use ($course): void {
+            $title = DB::table('courses')->where('id', $course)->value('title');
+            $students = DB::table('enrollments')->where('course_id', $course)->where('status', 'ACTIVE')->count();
+            try {
+                DB::select('select app.delete_course(?)', [$course]);
+            } catch (QueryException $e) {
+                throw match (true) {
+                    str_contains($e->getMessage(), 'COURSE_CERTIFIED') => ValidationException::withMessages(['course' => 'Este curso ya dio certificados, y quien los tiene debe poder comprobarlos. Archívalo.']),
+                    str_contains($e->getMessage(), 'COURSE_SOLD') => ValidationException::withMessages(['course' => 'Este curso tiene ventas registradas. Archívalo para que no aparezca más.']),
+                    default => $e,
+                };
+            }
+            $this->audit->note('course.deleted', 'course', $course, ['title' => $title, 'students' => $students]);
         });
 
         return new JsonResponse(null, 204);

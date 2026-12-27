@@ -47,6 +47,7 @@ export function CourseList({
   const [error, setError] = useState<string | null>(null);
   const [copying, setCopying] = useState<CourseSummary | null>(null);
   const [archiving, setArchiving] = useState<CourseSummary | null>(null);
+  const [destroying, setDestroying] = useState<CourseSummary | null>(null);
   const [attempt, setAttempt] = useState(0);
   const edits = useMay('courses.edit');
   const say = useSay();
@@ -181,6 +182,7 @@ export function CourseList({
                                   .then(reload, (e: unknown) => setError(asApiError(e).message)),
                             }
                           : { label: t.archive, run: () => setArchiving(course) },
+                        { label: t.destroy, run: () => setDestroying(course) },
                       ]
                     : []
                 }
@@ -190,6 +192,18 @@ export function CourseList({
         </ul>
       )}
       {copying && <CopyCourse course={copying} onClose={() => setCopying(null)} />}
+      {destroying && (
+        <Confirm
+          title={t.destroyTitle(destroying.title)}
+          detail={say(t.destroyDetail)}
+          action={t.destroyAction}
+          onConfirm={async () => {
+            await courses.destroy(destroying.id);
+            reload();
+          }}
+          onClose={() => setDestroying(null)}
+        />
+      )}
       {archiving && (
         <Confirm
           title={t.archiveTitle(archiving.title)}

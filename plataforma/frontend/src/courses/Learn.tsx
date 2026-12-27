@@ -32,7 +32,7 @@ import { RichText } from '../ui/RichText';
 import { Ring } from '../ui/Ring';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { learn, type LearnCourse, type MyCourse } from './api';
+import { learn, type LearnCourse, type MyCourse, type Waiting } from './api';
 import { Content } from './Content';
 import { CourseBand } from './CourseBand';
 import { CourseCard } from './CourseCard';
@@ -58,7 +58,7 @@ function go(path: string) {
 
 export function MyCourses() {
   const say = useSay();
-  const [shown, error] = useLoad((signal) => learn.mine(signal), 'list');
+  const [shown, error, setShown] = useLoad((signal) => learn.mine(signal), 'list');
   const [joining, setJoining] = useState(false);
   const guest = useGuest();
   const mocks = useFeature('mocks');
@@ -90,7 +90,49 @@ export function MyCourses() {
           ))}
         </ul>
       )}
-      {joining && <Join onClose={() => setJoining(false)} />}
+      {(shown?.waiting ?? []).length > 0 && (
+        <section className="grid gap-3">
+          <h2 className="text-2xl font-bold">{t.waiting}</h2>
+          <ul className="divide-line border-line divide-y border-y">
+            {shown?.waiting?.map((w) => (
+              <li key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <span className="grid min-w-0">
+                  <span className="text-lg font-bold break-words">{w.title}</span>
+                  <span className="text-muted">
+                    {w.alone ? t.place(w.place) : t.placeToBuy(w.place)}
+                  </span>
+                </span>
+                <Button
+                  look="plain"
+                  aria-label={`${t.leaveWait}: ${w.title}`}
+                  onClick={() =>
+                    void learn
+                      .leaveWait(w.id)
+                      .then(() =>
+                        setShown({
+                          ...shown,
+                          waiting: shown.waiting?.filter((other) => other.id !== w.id) ?? [],
+                        }),
+                      )
+                      .catch(() => undefined)
+                  }
+                >
+                  {t.leaveWait}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {joining && (
+        <Join
+          onWait={(waiting) => {
+            if (shown) setShown({ ...shown, waiting });
+            setJoining(false);
+          }}
+          onClose={() => setJoining(false)}
+        />
+      )}
     </section>
   );
 }
@@ -137,13 +179,14 @@ function Mine({ course: c }: { course: MyCourse }) {
   );
 }
 
-function Join({ onClose }: { onClose: () => void }) {
+function Join({ onWait, onClose }: { onWait: (waiting: Waiting[]) => void; onClose: () => void }) {
   const say = useSay();
   const [key, setKey] = useState('');
   const form = useSubmit(async () => {
     const { id } = await learn.join(key);
     navigate(`/cursos/${id}`);
   });
+  const wait = useSubmit(async () => onWait(await learn.wait(key)));
   return (
     <Dialog title={t.join} onClose={onClose}>
       <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
@@ -154,11 +197,27 @@ function Join({ onClose }: { onClose: () => void }) {
           value={key}
           maxLength={40}
           autoComplete="off"
-          onChange={(e) => setKey(e.target.value)}
-          error={form.fields.key}
+          onChange={(e) => {
+            setKey(e.target.value);
+            form.clear();
+          }}
+          error={wait.fields.key ?? form.fields.key}
         />
+        {form.fields.full && (
+          <div className="grid justify-items-start gap-3">
+            <p>{t.waitDetail}</p>
+            {wait.message && <Notice>{wait.message}</Notice>}
+            <Button disabled={wait.busy} onClick={wait.run}>
+              {t.wait}
+            </Button>
+          </div>
+        )}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={form.busy || key.trim() === ''}>
+          <Button
+            type="submit"
+            look={form.fields.full ? 'plain' : 'main'}
+            disabled={form.busy || key.trim() === ''}
+          >
             {say(t.joinAction)}
           </Button>
           <Button look="plain" onClick={onClose}>

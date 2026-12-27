@@ -43,6 +43,21 @@ final readonly class FinalGrades implements CourseResults
         return $rules === null ? [] : array_map(fn (array $c): array => ['percent' => $c['percent'], 'state' => $c['state']], $this->book->cells($courseId, $rules, [$studentId])[$studentId] ?? []);
     }
 
+    public function table(string $courseId, array $studentIds): array
+    {
+        $rules = $this->book->rules($courseId);
+        if ($rules === null || $rules['items'] === [] || $studentIds === []) {
+            return [];
+        }
+
+        return array_map(function (array $cells) use ($rules): array {
+            $percent = $this->book->final($rules, $cells)['percent'];
+
+            return ['final' => $percent === null ? null : $rules['scale']->show($percent), 'passes' => $percent !== null && $rules['scale']->passes($percent),
+                'marks' => array_map(fn (array $i): array => ['title' => $i['title'], 'shown' => ($p = $cells[$i['id']]['percent'] ?? null) === null ? null : $rules['scale']->show($p)], $rules['items'])];
+        }, $this->book->cells($courseId, $rules, $studentIds));
+    }
+
     public function passMark(string $courseId): ?string
     {
         $rules = $this->book->rules($courseId);

@@ -613,6 +613,82 @@ it('inscribe con una lista y a quienes ya inscribió antes, y dice qué filas fa
   });
 });
 
+it('le envía a la empresa su enlace y confirma que su gente ya fue informada', async () => {
+  const worked = { ...worker('w1', 'Nora', 100), informed: false };
+  const shown = { ...company([deal({ workers: [worked] })]), email: 'rrhh@sur.test', access: null };
+  await openCompany();
+  await screen.findByText('Terminaron 1 de 2');
+  expect(screen.getByText(/Escribe el correo de la empresa/)).toBeVisible();
+  cleanup();
+
+  await openCompany();
+  routes['GET /sales/companies/e1'] = { data: shown };
+  cleanup();
+  open('COORDINATOR', '/ventas/empresas');
+  await userEvent.click(await screen.findByRole('button', { name: 'Ver: Minera Sur' }));
+  const access = { until: '2027-01-25 15:00:00+00', open: true, seen_at: null };
+  routes['POST /sales/companies/e1/access'] = { data: { ...shown, access } };
+  await userEvent.click(await screen.findByRole('button', { name: 'Enviar el enlace' }));
+  expect(await screen.findByText(/Todavía no lo abrió/)).toBeVisible();
+
+  routes['PUT /sales/companies/e1/deals/d1/informed'] = {
+    data: { ...shown, access, deals: [deal({ workers: [{ ...worked, informed: true }] })] },
+  };
+  await userEvent.click(screen.getByRole('button', { name: 'Ya fueron informados: Álgebra' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, ya lo saben' }));
+  await waitFor(() => expect(screen.queryByText(/todavía no ve a/)).toBeNull());
+});
+
+it('la empresa abre su enlace sin cuenta; vencido, pide otro', async () => {
+  routes['POST /company-door/look'] = {
+    data: {
+      company: 'Minera Sur',
+      institution: 'Uno',
+      until: '2027-01-25 15:00:00+00',
+      deals: [
+        {
+          id: 'd1',
+          title: 'Álgebra',
+          courses: ['Álgebra'],
+          hidden: 2,
+          workers: [{ id: 'w1', name: 'Nora Rojas', percent: 100, last_seen: null }],
+        },
+      ],
+    },
+  };
+  open('STUDENT', '/empresa#secreto');
+  expect(await screen.findByText('Terminaron 1 de 1')).toBeVisible();
+  expect(screen.getByText(/Falta mostrar a 2 personas/)).toBeVisible();
+  expect(body('POST /company-door/look')).toEqual({ link: 'secreto' });
+  cleanup();
+
+  routes['POST /company-door/look'] = new Response(JSON.stringify({ message: 'x' }), {
+    status: 410,
+  });
+  routes['POST /company-door/again'] = new Response(null, { status: 202 });
+  open('STUDENT', '/empresa#secreto');
+  await userEvent.click(await screen.findByRole('button', { name: 'Pedir otro enlace' }));
+  expect(await screen.findByText(/llega otro a ese correo/)).toBeVisible();
+});
+
+it('en un curso lleno se pide que avisen, y se puede dejar de esperar', async () => {
+  const full = { full: true, closed: 'Este curso ya no tiene cupos.', waiting: null };
+  routes['GET /catalog'] = { data: [course(full)], ...noPlans, bundles: [] };
+  routes['POST /catalog/c1/wait'] = {
+    data: [course({ ...full, waiting: 3 })],
+    ...noPlans,
+    bundles: [],
+  };
+  routes['DELETE /learn/courses/c1/wait'] = new Response(null, { status: 204 });
+  open('STUDENT', '/catalogo');
+  const ask = await screen.findByRole('button', { name: 'Avisarme cuando haya un cupo: Álgebra' });
+  expect(screen.queryByRole('button', { name: 'Comprar: Álgebra' })).toBeNull();
+  await userEvent.click(ask);
+  expect(await screen.findByText(/Hay 2 antes que tú/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Ya no esperar: Álgebra' }));
+  expect(await screen.findByText('Este curso ya no tiene cupos.')).toBeVisible();
+});
+
 it('sin permiso para agregar personas, avisa que solo entran quienes tienen cuenta', async () => {
   await openCompany([], ['sales.manage']);
   await userEvent.click(await screen.findByRole('button', { name: 'Inscribir trabajadores' }));

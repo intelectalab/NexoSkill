@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { drawing } from '../questions/board/catalog';
 import { DrawingPicker } from '../questions/board/DrawingPicker';
+import { navigate } from '../router';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Loaded } from '../ui/Loaded';
@@ -68,6 +69,13 @@ export function Classrooms() {
                 onClick={() => setGames(c)}
               >
                 {t.games.title}
+              </Button>
+              <Button
+                look="plain"
+                aria-label={`${t.cards}: ${c.name}`}
+                onClick={() => navigate(`/aulas/${c.id}`)}
+              >
+                {t.cards}
               </Button>
             </div>
           </li>
@@ -151,6 +159,14 @@ function Entrance({ classroom, onClose }: { classroom: Classroom; onClose: () =>
                 />
                 <div className="grid justify-items-start gap-3">
                   <p>{t.scan(code.minutes)}</p>
+                  {code.pin && (
+                    <p>
+                      {t.pin}
+                      <strong className="block text-4xl tracking-[0.15em] tabular-nums">
+                        {code.pin.slice(0, 3)} {code.pin.slice(3)}
+                      </strong>
+                    </p>
+                  )}
                   <p className="text-warn font-semibold">{t.careful}</p>
                   <Button
                     look="plain"

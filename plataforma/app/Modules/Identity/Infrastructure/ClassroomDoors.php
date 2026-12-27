@@ -83,24 +83,33 @@ final readonly class ClassroomDoors
         }));
     }
 
-    /** Un código nuevo. Si ya estaba abierta, los equipos de antes siguen sirviendo y el código anterior no. */
-    public function show(string $groupId, string $openedBy): string
+    /**
+     * Un código nuevo. Si ya estaba abierta, los equipos de antes siguen sirviendo y el código anterior no.
+     *
+     * @return array{code: string, pin: string} pin: seis números, para el equipo que no puede leer el QR
+     */
+    public function show(string $groupId, string $openedBy): array
     {
         if ($this->children($groupId) === []) {
             throw ValidationException::withMessages(['door' => 'Esta sección todavía no tiene alumnos.']);
         }
         $code = Str::random(40);
+        $pin = '';
 
-        $this->context->elevate(function () use ($groupId, $openedBy, $code): void {
+        $this->context->elevate(function () use ($groupId, $openedBy, $code, &$pin): void {
             DB::table('classroom_doors')->where('closes_at', '<=', now())->delete();
+            // Dos aulas abiertas a la vez no muestran los mismos números
+            do {
+                $pin = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            } while (DB::table('classroom_doors')->where('pin_hash', self::hash($pin))->exists());
             $zone = DB::table('tenant_settings')->value('timezone');
             DB::table('classroom_doors')->upsert([
                 'id' => (string) Str::uuid7(), 'tenant_id' => $this->context->tenantId(), 'group_id' => $groupId, 'opened_by' => $openedBy,
-                'token_hash' => self::hash($code), 'token_expires_at' => now()->addMinutes(self::CODE_MINUTES), 'closes_at' => now(is_string($zone) ? $zone : 'America/Lima')->endOfDay()->utc(),
-            ], ['tenant_id', 'group_id'], ['token_hash', 'token_expires_at']);
+                'token_hash' => self::hash($code), 'pin_hash' => self::hash($pin), 'token_expires_at' => now()->addMinutes(self::CODE_MINUTES), 'closes_at' => now(is_string($zone) ? $zone : 'America/Lima')->endOfDay()->utc(),
+            ], ['tenant_id', 'group_id'], ['token_hash', 'pin_hash', 'token_expires_at']);
         });
 
-        return $code;
+        return ['code' => $code, 'pin' => $pin];
     }
 
     /** Los niños que estaban dentro salen, y los equipos dejan de servir. */
@@ -114,7 +123,7 @@ final readonly class ClassroomDoors
     {
         /** @var stdClass|null */
         return $this->context->elevate(fn (): ?object => DB::selectOne(
-            'update classroom_doors set devices = devices + 1 where token_hash = ? and token_expires_at > ? and closes_at > ? returning id, closes_at', [self::hash($code), now(), now()],
+            'update classroom_doors set devices = devices + 1 where (token_hash = ? or pin_hash = ?) and token_expires_at > ? and closes_at > ? returning id, closes_at', [self::hash($code), self::hash($code), now(), now()],
         ));
     }
 
@@ -138,6 +147,46 @@ final readonly class ClassroomDoors
                 'name' => $c->first_name.($repeated[$c->first_name] > 1 ? ' '.mb_substr($c->last_name, 0, 1).'.' : ''), 'drawing' => $c->drawing,
             ])->all())];
         });
+    }
+
+    /**
+     * Las tarjetas de ingreso de una sección: el código de cada una se arma con la llave del servidor, no se guarda.
+     *
+     * @return list<array{id: string, name: string, drawing: string|null, code: string}>
+     */
+    public function cards(string $groupId): array
+    {
+        $children = $this->children($groupId);
+        $numbers = $this->context->elevate(fn (): array => DB::table('group_members')->where('group_id', $groupId)->pluck('card_number', 'user_id')->all());
+
+        return array_map(fn (array $c): array => ['id' => $c['id'], 'name' => $c['name'], 'drawing' => $c['drawing'], 'code' => $this->card($groupId, $c['id'], (int) ($numbers[$c['id']] ?? 1))], $children);
+    }
+
+    /** La tarjeta de ese niño deja de servir: hay que imprimir otra. */
+    public function newCard(string $groupId, string $studentId): void
+    {
+        abort_if($this->context->elevate(fn (): int => DB::table('group_members')->where('group_id', $groupId)->where('user_id', $studentId)->update(['card_number' => DB::raw('card_number % 30000 + 1')])) === 0, 404);
+    }
+
+    /** De quién es la tarjeta, si es de la sección de esa puerta y sigue sirviendo. */
+    public function childWithCard(string $doorId, string $code): ?string
+    {
+        $student = substr($code, 0, 36);
+        if (! Str::isUuid($student)) {
+            return null;
+        }
+
+        return $this->context->elevate(function () use ($doorId, $student, $code): ?string {
+            $group = $this->door($doorId)->group_id ?? null;
+            $number = $group === null ? null : DB::table('group_members')->where('group_id', $group)->where('user_id', $student)->value('card_number');
+
+            return is_int($number) && hash_equals($this->card((string) $group, $student, $number), $code) ? $student : null;
+        });
+    }
+
+    private function card(string $groupId, string $studentId, int $number): string
+    {
+        return $studentId.substr(hash_hmac('sha256', "card|{$this->context->tenantId()}|$groupId|$studentId|$number", config()->string('app.key')), 0, 32);
     }
 
     /** Quién es el del dibujo en esa puerta. */

@@ -7,6 +7,7 @@ namespace App\Modules\Sales\Http;
 use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseSeats;
+use App\Modules\Courses\Application\Contracts\Waiting;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Sales\Application\Offers;
 use App\Modules\Sales\Application\OnlinePayments;
@@ -28,14 +29,14 @@ final readonly class CatalogController
     /** Con estos se puede avisar un pago; en efectivo o con tarjeta lo registra la institución. */
     private const array REMOTE = ['YAPE', 'PLIN', 'TRANSFER', 'DEPOSIT'];
 
-    public function __construct(private Offers $offers, private Orders $orders, private Features $features, private CourseDirectory $courses, private CurrentPerson $person, private OnlinePayments $online, private CourseSeats $seats, ChildClassrooms $classrooms, private Plans $plans, private Subscriptions $subscriptions, private TenantContext $context)
+    public function __construct(private Offers $offers, private Orders $orders, private Features $features, private CourseDirectory $courses, private CurrentPerson $person, private OnlinePayments $online, private CourseSeats $seats, ChildClassrooms $classrooms, private Plans $plans, private Subscriptions $subscriptions, private TenantContext $context, private Waiting $waiting)
     {
         abort_if($classrooms->isKeptFromPrices($person->id()), 404);
     }
 
     public function index(): JsonResponse
     {
-        return new JsonResponse([...($this->features->sells() ? $this->offers->catalog($this->courses->attended($this->person->id()), $this->orders->openByProduct(), $this->seats->tried($this->person->id())) : ['data' => [], 'bundles' => []]), 'plans' => $this->plans->listed(), 'subscription' => $this->subscription()]);
+        return new JsonResponse([...($this->features->sells() ? $this->offers->catalog($this->courses->attended($this->person->id()), $this->orders->openByProduct(), $this->seats->tried($this->person->id()), waiting: $this->waiting->of($this->person->id())) : ['data' => [], 'bundles' => []]), 'plans' => $this->plans->listed(), 'subscription' => $this->subscription()]);
     }
 
     public function buy(Request $request, string $course): JsonResponse
@@ -58,6 +59,15 @@ final readonly class CatalogController
         $this->offers->startTrial($course, $this->person->id());
 
         return new Response(status: 204);
+    }
+
+    /** El curso está lleno: se le avisa cuando haya un cupo. */
+    public function wait(string $course): JsonResponse
+    {
+        abort_unless($this->features->sells() && $this->offers->listed($course, false) !== null, 404);
+        $this->waiting->enter($course, $this->person->id());
+
+        return $this->index();
     }
 
     /** Cuánto queda con un cupón, antes de pedir nada. */

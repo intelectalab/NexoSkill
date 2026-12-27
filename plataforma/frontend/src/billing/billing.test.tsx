@@ -78,11 +78,14 @@ it('pedir otro plan manda el elegido y lo confirma', async () => {
   answers['POST /institution/plan/request'] = () => [202, {}];
   render(<PlanPage />);
   fireEvent.click(await screen.findByRole('button', { name: 'Quiero cambiar de plan' }));
+  fireEvent.change(screen.getByLabelText('Código de descuento (opcional)'), {
+    target: { value: 'marzo20' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
   await screen.findByText(/Recibimos tu pedido/);
   expect(calls.at(-1)).toEqual([
     'POST /institution/plan/request',
-    { plan: 'Business', message: '' },
+    { plan: 'Business', message: '', coupon: 'marzo20' },
   ]);
 });
 

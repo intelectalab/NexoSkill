@@ -17,6 +17,7 @@ use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Domain\Events\ItemMoved;
 use App\Modules\Courses\Domain\Events\MaterialShared;
+use App\Modules\Courses\Domain\Events\SeatOffered;
 use App\Modules\Courses\Domain\Events\StudentsEnrolled;
 use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -70,10 +71,16 @@ final readonly class WhenToNotify
     /** Por una compra, un plan o una asignación ya le llega otro aviso. */
     public function enrolled(StudentsEnrolled $event): void
     {
-        if (in_array($event->how, ['person', 'list', 'group', 'company'], true)) {
-            $this->notifier->send($event->studentIds, 'COURSE', "Ya estás en «{$event->courseTitle}»", 'Empieza cuando quieras.', "/cursos/{$event->courseId}", "enrolled:{$event->courseId}:".now()->toDateString(),
+        if (in_array($event->how, ['person', 'list', 'group', 'company', 'wait'], true)) {
+            $this->notifier->send($event->studentIds, 'COURSE', "Ya estás en «{$event->courseTitle}»", $event->how === 'wait' ? 'Se liberó un cupo y te tocaba. Empieza cuando quieras.' : 'Empieza cuando quieras.', "/cursos/{$event->courseId}", "enrolled:{$event->courseId}:".now()->toDateString(),
                 mail: AutomaticMail::Enrolled, values: ['curso' => $event->courseTitle]);
         }
+    }
+
+    /** Uno por turno: si vuelve a esperar otro día, se le avisa otra vez. */
+    public function seat(SeatOffered $event): void
+    {
+        $this->notifier->send([$event->studentId], 'COURSE', "Hay un cupo en «{$event->courseTitle}»", 'Lo estabas esperando. No queda reservado: tómalo antes de que lo haga otra persona.', '/catalogo', "seat:{$event->courseId}:".now()->toDateString());
     }
 
     /** Uno por publicación, no uno por archivo. */

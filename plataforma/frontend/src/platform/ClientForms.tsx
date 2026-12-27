@@ -20,6 +20,7 @@ import {
   plansApi,
   type Subscription,
 } from './plansApi';
+import { offersTexts } from './offersTexts';
 import { readLimit } from './Plans';
 import { plansTexts } from './plansTexts';
 
@@ -127,6 +128,7 @@ function Pay({
       paid_on: dayOf(),
       period,
       covers_to: null,
+      coupon: '',
     };
   });
   const form = useSubmit(async () => onSaved(await plansApi.pay(client.id, draft)));
@@ -187,6 +189,15 @@ function Pay({
           onChange={(e) => put({ covers_to: e.target.value || null })}
         />
       )}
+      <Field
+        label={offersTexts.coupons.field}
+        hint={offersTexts.coupons.fieldHint}
+        maxLength={20}
+        autoComplete="off"
+        value={draft.coupon}
+        error={form.fields.coupon}
+        onChange={(e) => put({ coupon: e.target.value })}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label={t.amount}

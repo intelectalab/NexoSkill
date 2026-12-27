@@ -65,6 +65,8 @@ export const texts = {
     plan: 'Plan',
     other: 'Otro, quiero conversarlo',
     message: 'Cuéntanos qué necesitas',
+    coupon: 'Código de descuento (opcional)',
+    couponHint: 'La rebaja se aplica al primer pago del plan.',
     send: 'Enviar',
     cancel: 'Cancelar',
     sent: 'Recibimos tu pedido. Te escribiremos al correo de tu cuenta.',

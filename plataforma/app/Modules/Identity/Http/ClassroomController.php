@@ -46,13 +46,12 @@ final readonly class ClassroomController
     public function open(Request $request, string $classroom): JsonResponse
     {
         $this->authorize($classroom);
-        $code = $this->doors->show($classroom, Authenticate::person($request)->id);
+        ['code' => $code, 'pin' => $pin] = $this->doors->show($classroom, Authenticate::person($request)->id);
         $this->audit($request, $classroom, 'classroom.opened');
-        $slug = DB::table('tenants')->where('id', $this->context->tenantId())->value('slug');
         // Tras el «#»: el navegador no lo manda al servidor, así que no queda en ningún registro
-        $link = str_replace('{slug}', is_string($slug) ? $slug : '', config()->string('tenancy.institution_url'))."/aula#$code";
+        $link = $this->place()."/aula#$code";
 
-        return new JsonResponse(['data' => ['link' => $link, 'qr' => Qr::svg($link), 'minutes' => ClassroomDoors::CODE_MINUTES, 'open' => $this->doors->open()[$classroom] ?? null]]);
+        return new JsonResponse(['data' => ['link' => $link, 'qr' => Qr::svg($link), 'pin' => $pin, 'minutes' => ClassroomDoors::CODE_MINUTES, 'open' => $this->doors->open()[$classroom] ?? null]]);
     }
 
     public function close(Request $request, string $classroom): JsonResponse
@@ -62,6 +61,31 @@ final readonly class ClassroomController
         $this->audit($request, $classroom, 'classroom.closed');
 
         return new JsonResponse(null, 204);
+    }
+
+    /** Una tarjeta por niño, para imprimir. Solo abre su espacio en un equipo que ya está autorizado. */
+    public function cards(string $classroom): JsonResponse
+    {
+        $this->authorize($classroom);
+        $place = $this->place();
+
+        return new JsonResponse(['data' => array_map(fn (array $c): array => ['id' => $c['id'], 'name' => $c['name'], 'drawing' => $c['drawing'], 'qr' => Qr::svg("$place/aula#tarjeta-{$c['code']}")], $this->doors->cards($classroom))]);
+    }
+
+    public function newCard(Request $request, string $classroom, string $student): JsonResponse
+    {
+        $this->authorize($classroom);
+        $this->doors->newCard($classroom, $student);
+        $this->audit($request, $classroom, 'classroom.card_changed');
+
+        return $this->cards($classroom);
+    }
+
+    private function place(): string
+    {
+        $slug = DB::table('tenants')->where('id', $this->context->tenantId())->value('slug');
+
+        return str_replace('{slug}', is_string($slug) ? $slug : '', config()->string('tenancy.institution_url'));
     }
 
     private function respond(string $classroom): JsonResponse

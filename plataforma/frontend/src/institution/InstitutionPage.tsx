@@ -11,6 +11,7 @@ import { ChooseForMoodle } from '../moodle/ChooseForMoodle';
 import { landingUrl } from '../place';
 import { currentPath, hrefOf, navigate, usePath } from '../router';
 import { fileToInstitution } from '../support/api';
+import { CompanyDoorPage } from '../sales/CompanyDoor';
 import { DOOR_PATH, WEB_PATH } from '../sales/texts';
 import { Visit } from '../web/Visit';
 import { BookPage } from '../support/Book';
@@ -51,7 +52,7 @@ type View =
   | { kind: 'code'; setup: PhoneSetup | null }
   /** Un equipo del aula: los dibujos de los niños, o su código ya vencido. */
   | { kind: 'faces'; faces: Faces }
-  | { kind: 'expired'; message: string }
+  | { kind: 'expired'; message: string; card?: boolean }
   | { kind: 'home'; me: Me };
 
 const problems: Record<string, State> = {
@@ -134,6 +135,14 @@ const knownGuest = () =>
 /** Los dibujos, si este equipo está autorizado. /aula#… lo autoriza. Cualquier otro sigue en el ingreso de siempre. */
 async function classroom(): Promise<View | null> {
   const code = currentPath() === '/aula' ? location.hash.slice(1) : '';
+  // La tarjeta de un niño, leída con la cámara de la tablet del aula
+  if (code.startsWith('tarjeta-')) {
+    try {
+      return { kind: 'home', me: await kids.withCard(code.slice('tarjeta-'.length)) };
+    } catch (e) {
+      return { kind: 'expired', message: asApiError(e).message, card: true };
+    }
+  }
   try {
     const faces = await (code ? kids.authorize(code) : kids.faces());
     return faces && { kind: 'faces', faces };
@@ -151,6 +160,7 @@ export function InstitutionPage() {
   const [entry] = useState(() => secretAt('/entrar'));
   const [visit] = useState(() => secretAt('/ver-aula'));
   const [shown] = useState(() => secretAt('/presentacion'));
+  const [company] = useState(() => secretAt('/empresa'));
   const [fromMoodle] = useState(() => secretAt('/moodle'));
   const [picking, setPicking] = useState(() => secretAt('/elegir-para-moodle'));
   const answered = useRef<Promise<View> | null>(null);
@@ -316,6 +326,8 @@ export function InstitutionPage() {
 
   if (path === '/presentacion' && shown !== null) return <PresentationPage link={shown} />;
 
+  if (path === '/empresa' && company !== null) return <CompanyDoorPage link={company} />;
+
   // La dirección principal es la página pública para quien no ingresó; un enlace a otra pantalla sigue pidiendo ingresar
   const outside = view.kind === 'garden' || (view.kind === 'sign-in' && !view.problem);
   if (institution.web && (path === WEB_PATH || (path === '/' && outside)))
@@ -427,6 +439,7 @@ export function InstitutionPage() {
           institution={{ name: institution.name, logo: institution.logo ?? null }}
           faces={view.faces}
           onEnter={(me) => setView({ kind: 'home', me })}
+          onRoom={(faces) => setView({ kind: 'faces', faces })}
           onHome={toFamily}
           onAdult={toSignIn}
         />
@@ -435,15 +448,25 @@ export function InstitutionPage() {
       return (
         <GardenDoor
           institution={{ name: institution.name, logo: institution.logo ?? null }}
+          onRoom={(faces) => setView({ kind: 'faces', faces })}
           onHome={toFamily}
           onAdult={toSignIn}
         />
       );
     case 'expired':
       return (
-        <Card owner={institution} title={kidsTexts.expired.title}>
+        <Card
+          owner={institution}
+          title={view.card ? kidsTexts.expired.card : kidsTexts.expired.title}
+        >
           <p className="text-lg">{view.message}</p>
-          <Button onClick={toSignIn}>{kidsTexts.expired.button}</Button>
+          {view.card ? (
+            <Button onClick={() => location.assign(hrefOf('/'))}>
+              {kidsTexts.expired.cardBack}
+            </Button>
+          ) : (
+            <Button onClick={toSignIn}>{kidsTexts.expired.button}</Button>
+          )}
         </Card>
       );
     case 'forgot':

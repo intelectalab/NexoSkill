@@ -152,13 +152,16 @@ final readonly class SessionController
     {
         $request->validate(['code' => ['required', 'string', 'max:100']]);
         $limit = 'door:'.$this->context->tenantId()."|{$request->ip()}";
-        self::stopIfLimited([$limit => [30, 600]], 'code');
+        // Seis números se adivinan probando: el límite también cuenta a toda la institución
+        $all = 'door:'.$this->context->tenantId();
+        self::stopIfLimited([$limit => [30, 600], $all => [300, 600]], 'code');
         $door = $this->doors->authorize($request->string('code')->value());
 
         if ($door === null) {
             RateLimiter::hit($limit, 600);
+            RateLimiter::hit($all, 600);
 
-            return new JsonResponse(['code' => 'DOOR_EXPIRED', 'message' => 'Ese código ya venció. Pide a tu docente que muestre otro.'], 410);
+            return new JsonResponse(['code' => 'DOOR_EXPIRED', 'message' => 'Ese código no sirve o ya venció. Pide a tu docente que muestre otro.'], 410);
         }
 
         // Quien estuviera dentro en este equipo sale
@@ -180,6 +183,19 @@ final readonly class SessionController
         return $person?->canEnterByDrawing()
             ? $this->enter($request, $person, $door)
             : new JsonResponse(['code' => 'DOOR_EXPIRED', 'message' => 'El ingreso con dibujos se cerró. Avisa a tu docente.'], 410);
+    }
+
+    /** Un niño muestra su tarjeta a la cámara de un equipo autorizado. */
+    public function showCard(Request $request): JsonResponse
+    {
+        $request->validate(['card' => ['required', 'string', 'max:80']]);
+        $door = $this->deviceDoor($request);
+        $id = $door === null ? null : $this->doors->childWithCard($door, $request->string('card')->value());
+        $person = $id === null ? null : $this->people->byId($id);
+
+        return $person?->canEnterByDrawing()
+            ? $this->enter($request, $person, $door)
+            : new JsonResponse($door === null ? ['code' => 'DOOR_CLOSED', 'message' => 'Primero abre esta tablet.'] : ['code' => 'CARD_UNKNOWN', 'message' => 'Esta tarjeta no es de esta aula o ya no sirve.'], 410);
     }
 
     /** La familia abre en casa el espacio de su hijo. Para volver a la cuenta de la familia hay que ingresar otra vez. */

@@ -12,6 +12,7 @@ import { Groups } from '../courses/Groups';
 import { CourseView, ItemView, MyCourses } from '../courses/Learn';
 import { isTab } from '../courses/tabs';
 import { FamilyPages } from '../family/FamilyPages';
+import { CardsPage } from '../kids/CardsPage';
 import { RoomsPage } from '../kids/Classrooms';
 import { CourseGrades, MyGradesList } from '../grades/MyGrades';
 import { ScalesPage } from '../grades/ScalesPage';
@@ -127,12 +128,18 @@ export function Home({
     path === '/pregunta-para-moodle' &&
     !visiting &&
     (me.role === 'TEACHER' || me.role === 'COORDINATOR');
+  // Se abre desde «Mis aulas» y desde «Aulas»: quien administra no tiene la primera en su menú
+  const cards =
+    visiting || (me.role !== 'TEACHER' && me.role !== 'COORDINATOR')
+      ? undefined
+      : /^\/aulas\/([^/]+)$/.exec(path)?.[1];
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
   // «Ayuda» está arriba, junto a los avisos.
   const inside =
     (!outsider && !visiting && /^\/ayuda(\/|$)/.test(path)) ||
     (!visiting && path.startsWith('/banco/nueva/')) ||
     forMoodle ||
+    cards !== undefined ||
     (path.startsWith(`${item.path}/`) &&
       [
         '/cursos',
@@ -163,6 +170,14 @@ export function Home({
   const page = (() => {
     if (moved !== null) return null;
     if (oldMocks) return <OldMocks attempt={itemId} />;
+    if (cards !== undefined)
+      return (
+        <CardsPage
+          key={cards}
+          classroom={cards}
+          back={me.role === 'TEACHER' ? '/aulas' : '/secciones'}
+        />
+      );
     if (!outsider && !visiting && path.startsWith('/ayuda'))
       return <Help role={me.role} ticketId={courseId} />;
     if (forMoodle) return <PickForMoodle />;

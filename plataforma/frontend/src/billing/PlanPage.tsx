@@ -5,6 +5,7 @@ import { soles } from '../leads/look';
 import { Tag } from '../participation/common';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
@@ -167,8 +168,9 @@ function Ask({
   const others = plan.plans.filter((p) => p.name !== plan.name && p.trial_days === null);
   const [chosen, setChosen] = useState(others[0]?.name ?? t.ask.other);
   const [message, setMessage] = useState('');
+  const [coupon, setCoupon] = useState('');
   const form = useSubmit(async () => {
-    await ask(chosen, message);
+    await ask(chosen, message, coupon);
     onSent();
   });
   return (
@@ -198,6 +200,16 @@ function Ask({
           rows={3}
           error={form.fields.message}
           onChange={(e) => setMessage(e.target.value)}
+        />
+        <Field
+          label={t.ask.coupon}
+          hint={t.ask.couponHint}
+          maxLength={20}
+          autoComplete="off"
+          autoCapitalize="characters"
+          value={coupon}
+          error={form.fields.coupon}
+          onChange={(e) => setCoupon(e.target.value)}
         />
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={form.busy}>

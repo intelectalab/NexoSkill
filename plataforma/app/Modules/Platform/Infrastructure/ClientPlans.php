@@ -18,7 +18,7 @@ final readonly class ClientPlans
     /** Lo que vale cada periodo en meses, para sumar ingresos. Un ciclo se cuenta por sus días. */
     private const array MONTHS = ['MONTH' => 1, 'YEAR' => 12];
 
-    public function __construct(private PlanStore $plans) {}
+    public function __construct(private PlanStore $plans, private PlanCouponStore $coupons) {}
 
     /** @return array<string, mixed> */
     public function show(string $tenant): array
@@ -76,7 +76,7 @@ final readonly class ClientPlans
     /**
      * Registra un pago. Al renovar corre la fecha; al subir de plan a mitad del periodo, no.
      *
-     * @param  array{kind: string, plan_id: string, amount: float, method: string, reference: string, paid_on: string, period: string, covers_to: string|null}  $data
+     * @param  array{kind: string, plan_id: string, amount: float, method: string, reference: string, paid_on: string, period: string, covers_to: string|null, coupon: string}  $data  coupon: vacío si no usó; el monto ya viene con el descuento
      */
     public function pay(string $tenant, array $data, string $adminId): void
     {
@@ -89,6 +89,7 @@ final readonly class ClientPlans
                 if ($plan->trial_days !== null) {
                     throw ValidationException::withMessages(['plan_id' => 'Una prueba no se paga. Elige el plan que contrató.']);
                 }
+                $coupon = $data['coupon'] === '' ? null : $this->coupons->usable($data['coupon'], $tenant);
                 if ($data['kind'] === 'UPGRADE') {
                     if ($was === null || $was->is_trial || $was->ends_on === null || $was->ends_on < $today->toDateString()) {
                         throw ValidationException::withMessages(['kind' => 'Solo se sube de plan dentro de un periodo pagado. Registra una renovación.']);
@@ -108,10 +109,12 @@ final readonly class ClientPlans
                     if ($end->lt($start) || $end->lt($today)) {
                         throw ValidationException::withMessages(['covers_to' => 'Ese periodo ya pasó. Elige una fecha que esté por venir.']);
                     }
-                    [$from, $to, $price, $period] = [$start->toDateString(), $end->toDateString(), $data['amount'], $data['period']];
+                    // El cupón rebaja este pago, no los que vienen: la suscripción guarda el precio entero
+                    [$from, $to, $price, $period] = [$start->toDateString(), $end->toDateString(), $coupon === null ? $data['amount'] : round($data['amount'] * 100 / (100 - $coupon['percent']), 2), $data['period']];
                 }
                 $this->db()->table('tenant_payments')->insert(['tenant_id' => $tenant, 'plan_name' => $plan->name, 'kind' => $data['kind'], 'amount' => $data['amount'], 'method' => $data['method'], 'reference' => $data['reference'],
-                    'paid_on' => $data['paid_on'], 'covers_from' => $from, 'covers_to' => $to, 'before_json' => json_encode($was === null ? new stdClass : array_diff_key((array) $was, ['state' => 1]), JSON_THROW_ON_ERROR), 'created_by' => $adminId]);
+                    'paid_on' => $data['paid_on'], 'covers_from' => $from, 'covers_to' => $to, 'before_json' => json_encode($was === null ? new stdClass : array_diff_key((array) $was, ['state' => 1]), JSON_THROW_ON_ERROR), 'created_by' => $adminId,
+                    'coupon_id' => $coupon['id'] ?? null, 'coupon_code' => $coupon['code'] ?? null, 'percent_off' => $coupon['percent'] ?? null]);
                 $this->write($tenant, ['plan_id' => $plan->id, 'plan_name' => $plan->name, 'is_trial' => false, 'price' => $price, 'period' => $period,
                     'started_on' => $was !== null && $was->plan_id === $plan->id ? $was->started_on : $from, 'ends_on' => $to, ...$this->photo($was, $plan->id)]);
                 self::audit($tenant, $adminId, 'institution.plan_paid', ['plan' => $plan->name, 'amount' => $data['amount'], 'until' => $to]);
@@ -246,7 +249,7 @@ final readonly class ClientPlans
     private function payments(): Builder
     {
         return $this->db()->table('tenant_payments as p')->join('tenants as t', 't.id', '=', 'p.tenant_id')->join('platform_admins as a', 'a.id', '=', 'p.created_by')->orderByDesc('p.created_at')
-            ->select(['p.id', 'p.tenant_id', 't.name as client', 'p.plan_name', 'p.kind', 'p.amount', 'p.method', 'p.reference', 'p.paid_on', 'p.covers_from', 'p.covers_to', 'p.voided_at', 'p.void_reason', 'a.full_name as by']);
+            ->select(['p.id', 'p.tenant_id', 't.name as client', 'p.plan_name', 'p.kind', 'p.amount', 'p.method', 'p.reference', 'p.paid_on', 'p.covers_from', 'p.covers_to', 'p.voided_at', 'p.void_reason', 'p.coupon_code', 'p.percent_off', 'a.full_name as by']);
     }
 
     /** @return array<string, mixed> */

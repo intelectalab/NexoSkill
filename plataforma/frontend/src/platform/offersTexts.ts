@@ -1,0 +1,53 @@
+/** Los cupones de los planes y las novedades que el equipo cuenta a las instituciones. */
+export const offersTexts = {
+  coupons: {
+    title: 'Cupones de planes',
+    about:
+      'Rebajan un solo pago de una institución. Lo escribe ella al pedir su plan, o el equipo al registrar el pago. La renovación vuelve al precio completo.',
+    empty: 'Todavía no hay cupones.',
+    add: 'Crear un cupón',
+    edit: 'Cambiar',
+    editTitle: 'Cambiar el cupón',
+    code: 'Código',
+    codeHint: 'De 3 a 20 letras y números, sin espacios.',
+    percent: 'Descuento, en porcentaje',
+    off: (n: number) => `${String(n)} % menos`,
+    maxUses: 'Cuántas instituciones lo pueden usar',
+    startsOn: 'Desde',
+    endsOn: 'Hasta',
+    uses: (used: number, max: number) => `Usado ${String(used)} de ${String(max)} veces`,
+    dates: (from: string, to: string) => `Del ${from} al ${to}`,
+    active: 'Se puede usar',
+    states: {
+      OFF: 'Apagado',
+      EXPIRED: 'Vencido',
+      USED_UP: 'Agotado',
+      WAITING: 'Todavía no empieza',
+      LIVE: 'Vigente',
+    },
+    save: 'Guardar',
+    cancel: 'Cancelar',
+    /** Al registrar un pago. */
+    field: 'Código del cupón (opcional)',
+    fieldHint: 'Escribe abajo lo que pagó, ya con la rebaja.',
+    used: (code: string, percent: number) => `Cupón ${code}, ${String(percent)} % menos`,
+  },
+  news: {
+    title: 'Novedades',
+    about:
+      'Las lee el personal de las instituciones al entrar y en su Ayuda, durante 90 días. Los alumnos y las familias no las ven.',
+    empty: 'Todavía no hay novedades.',
+    add: 'Escribir una novedad',
+    edit: 'Cambiar',
+    editTitle: 'Cambiar la novedad',
+    heading: 'Título',
+    body: 'Qué cambió y para qué sirve',
+    visible: 'Mostrarla',
+    hidden: 'No se muestra',
+    save: 'Guardar',
+    cancel: 'Cancelar',
+    remove: 'Eliminar',
+    removeAsk: (title: string) => `¿Eliminar «${title}»?`,
+    removeDetail: 'Dejará de verse y no se podrá recuperar.',
+  },
+};

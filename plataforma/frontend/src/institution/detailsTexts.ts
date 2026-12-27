@@ -33,6 +33,10 @@ export const texts = {
   save: 'Guardar datos',
   saved: 'Listo. Los datos quedaron guardados.',
   grades: 'Calificaciones',
+  export: 'Tus datos',
+  exportDetail:
+    'Un Excel con las personas, los cursos, el avance y las notas de toda la institución. Trae datos personales: guárdalo donde solo lo vean quienes deben.',
+  exportButton: 'Descargar los datos',
 };
 
 /** Las del idioma de la plataforma, con el nombre de su país. */

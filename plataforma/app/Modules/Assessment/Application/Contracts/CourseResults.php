@@ -28,6 +28,14 @@ interface CourseResults
      */
     public function marks(string $courseId, string $studentId): array;
 
+    /**
+     * El promedio de cada alumno y su nota en cada cosa que se califica, como se muestran.
+     *
+     * @param  list<string>  $studentIds
+     * @return array<string, array{final: string|null, passes: bool, marks: list<array{title: string, shown: string|null}>}> por alumno
+     */
+    public function table(string $courseId, array $studentIds): array;
+
     /** Con qué nota se aprueba, como se muestra. Null si el curso no tiene nada calificado. */
     public function passMark(string $courseId): ?string;
 

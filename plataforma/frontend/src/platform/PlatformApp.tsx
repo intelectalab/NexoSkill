@@ -30,6 +30,8 @@ import { pageAt, pagesOf } from './menu';
 import { Money } from './Money';
 import { OneClient } from './OneClient';
 import { Plans } from './Plans';
+import { News } from './News';
+import { PlanCoupons } from './PlanCoupons';
 import { Posts } from './Posts';
 import { Renewals } from './Renewals';
 import { Shell } from './Shell';
@@ -160,6 +162,8 @@ export function PlatformApp() {
     }
     if (path === '/portada') return <LandingEditor onLeave={leave} />;
     if (path === '/blog') return <Posts />;
+    if (path === '/novedades') return <News />;
+    if (path === '/cupones') return <PlanCoupons edits={me.permissions.includes('plans')} />;
     if (/^\/prospectos(\/|$)/.test(path))
       return (
         <main className="mx-auto max-w-7xl px-4 py-8">

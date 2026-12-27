@@ -85,9 +85,9 @@ final readonly class PlanController
     {
         $clean = $request->validate([
             'kind' => ['required', Rule::in(['RENEW', 'UPGRADE'])], 'plan_id' => ['required', 'uuid'], 'amount' => ['required', 'numeric', 'between:0.01,999999'], 'method' => ['required', Rule::in(['YAPE', 'TRANSFER', 'DEPOSIT'])],
-            'reference' => ['required', 'string', 'max:60'], 'paid_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now('America/Lima')->toDateString()], 'period' => ['required', Rule::in(['MONTH', 'CYCLE', 'YEAR'])], 'covers_to' => ['nullable', 'date_format:Y-m-d'],
+            'reference' => ['required', 'string', 'max:60'], 'paid_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now('America/Lima')->toDateString()], 'period' => ['required', Rule::in(['MONTH', 'CYCLE', 'YEAR'])], 'covers_to' => ['nullable', 'date_format:Y-m-d'], 'coupon' => ['nullable', 'string', 'max:20'],
         ], ['plan_id.*' => 'Elige un plan.', 'amount.*' => 'Escribe cuánto pagó.', 'method.*' => 'Elige cómo pagó.', 'reference.*' => 'Escribe el número de operación.', 'paid_on.*' => 'Elige el día en que pagó.', 'period.*' => 'Elige qué periodo cubre.', 'covers_to.*' => 'Elige hasta qué día cubre.']);
-        $this->clients->pay($client, ['kind' => $clean['kind'], 'plan_id' => $clean['plan_id'], 'amount' => (float) $clean['amount'], 'method' => $clean['method'], 'reference' => trim($clean['reference']), 'paid_on' => $clean['paid_on'], 'period' => $clean['period'], 'covers_to' => $clean['covers_to'] ?? null], self::admin($request));
+        $this->clients->pay($client, ['kind' => $clean['kind'], 'plan_id' => $clean['plan_id'], 'amount' => (float) $clean['amount'], 'method' => $clean['method'], 'reference' => trim($clean['reference']), 'paid_on' => $clean['paid_on'], 'period' => $clean['period'], 'covers_to' => $clean['covers_to'] ?? null, 'coupon' => $request->string('coupon')->trim()->value()], self::admin($request));
 
         return $this->client($client);
     }

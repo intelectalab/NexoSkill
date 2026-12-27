@@ -13,6 +13,7 @@ import { useLoad } from '../ui/useLoad';
 import type { Admin } from './api';
 import { GrantForm, PayForm, PutPlan, VoidForm } from './ClientForms';
 import { type OneClient as ClientData, type PlanKey, plansApi } from './plansApi';
+import { offersTexts } from './offersTexts';
 import { plansTexts } from './plansTexts';
 
 const t = plansTexts.client;
@@ -183,6 +184,11 @@ export function OneClient({
                             {plainDay(p.paid_on)}. {methods[p.method]}.{' '}
                             {billing.operation(p.reference)}. {t.by(p.by)}
                           </span>
+                          {p.coupon_code && (
+                            <span className="text-muted">
+                              {offersTexts.coupons.used(p.coupon_code, p.percent_off ?? 0)}
+                            </span>
+                          )}
                           {p.voided_at && (
                             <span className="text-bad font-semibold break-words">
                               {t.voided(p.void_reason ?? '')}
