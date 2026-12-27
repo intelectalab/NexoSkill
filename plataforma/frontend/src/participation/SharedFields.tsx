@@ -20,6 +20,7 @@ import type {
   PauseSettings,
   SharedSettings,
   SharedType,
+  WallAccepts,
   Word,
 } from './api';
 import { readList } from './api';
@@ -270,6 +271,14 @@ function WallFields({ value, onChange, errors, kinder }: Props<'WALL'> & { kinde
         )}
       </Rows>
       {!kinder && (
+        <Select
+          label={t.accepts}
+          options={t.acceptsKinds}
+          value={value.accepts ?? 'ALL'}
+          onChange={(e) => onChange({ ...value, accepts: e.target.value as WallAccepts })}
+        />
+      )}
+      {!kinder && (
         <Check
           checked={value.social ?? true}
           onChange={(e) => onChange({ ...value, social: e.target.checked })}
@@ -299,6 +308,8 @@ function GlossaryFields({
 }: Props<'GLOSSARY'> & { courseId: string }) {
   const say = useSay();
   const words = value.words ?? [];
+  const categories = value.categories ?? [];
+  const setCategories = (next: string[]) => onChange({ ...value, categories: next });
   const setWords = (next: Word[]) => onChange({ ...value, words: next });
   const [read, setRead] = useState<{ busy: boolean; problem: string | null; note: string | null }>({
     busy: false,
@@ -325,6 +336,37 @@ function GlossaryFields({
         onChange={(text) => onChange({ ...value, text })}
         error={errors['shared.text']}
       />
+      <Rows
+        label={t.categories}
+        hint={t.categoriesHint}
+        error={errors['shared.categories']}
+        count={categories.length}
+        min={0}
+        max={12}
+        add={t.addCategory}
+        onAdd={() => setCategories([...categories, ''])}
+        onRemove={(i) => setCategories(removeAt(categories, i))}
+      >
+        {(i) => (
+          <Field
+            label={t.category(i + 1)}
+            maxLength={60}
+            value={categories[i] ?? ''}
+            onChange={(e) => {
+              const name = e.target.value;
+              onChange({
+                ...value,
+                categories: replaceAt(categories, i, name),
+                // Las palabras que la tenían siguen en ella
+                words: words.map((w) =>
+                  w.category && w.category === categories[i] ? { ...w, category: name } : w,
+                ),
+              });
+            }}
+            error={errors[`shared.categories.${String(i)}`]}
+          />
+        )}
+      </Rows>
       <Rows
         label={t.words}
         hint={t.wordsHint}
@@ -356,6 +398,19 @@ function GlossaryFields({
                 }
                 error={errors[`shared.words.${String(i)}.meaning`]}
               />
+              {categories.some((c) => c.trim() !== '') && (
+                <Select
+                  label={t.wordCategory}
+                  options={{
+                    '': t.noCategory,
+                    ...Object.fromEntries(categories.filter((c) => c.trim()).map((c) => [c, c])),
+                  }}
+                  value={word.category ?? ''}
+                  onChange={(e) =>
+                    setWords(replaceAt(words, i, { ...word, category: e.target.value || null }))
+                  }
+                />
+              )}
             </div>
           );
         }}

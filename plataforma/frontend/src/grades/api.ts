@@ -525,6 +525,10 @@ export const taskBoard = {
     send<Board>('PUT', `${boardOf(course, item)}/teams`, { teams }),
 };
 
+/** Les escribe a quienes todavía no entregan. */
+export const writeToMissing = (course: string, item: string, text: string) =>
+  send<{ sent: number }>('POST', `/courses/${course}/items/${item}/missing`, { text });
+
 export const mine = {
   list: (signal: AbortSignal) => get<MyCourse[]>('/learn/grades', signal),
   course: (id: string, signal: AbortSignal) => get<MyGrades>(`/learn/courses/${id}/grades`, signal),

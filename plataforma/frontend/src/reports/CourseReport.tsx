@@ -4,6 +4,7 @@ import { courses } from '../courses/api';
 import { Tag } from '../participation/common';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
+import { csv, download } from '../ui/csv';
 import { Dialog } from '../ui/Dialog';
 import { Loaded } from '../ui/Loaded';
 import { Select } from '../ui/Select';
@@ -68,13 +69,33 @@ export function CoursesReport() {
   );
 }
 
+const sheet = (report: Data) =>
+  csv([
+    t.head,
+    ...report.items.map((i) => [
+      i.section,
+      i.title,
+      i.required ? t.yes : t.no,
+      String(i.done),
+      String(i.some ?? report.students),
+      String(i.percent),
+    ]),
+  ]);
+
 function Reach({ courseId, report }: { courseId: string; report: Data }) {
   const [open, setOpen] = useState<{ id: string; title: string } | null>(null);
   return (
     <section className="grid gap-4">
-      <header className="grid gap-1">
-        <h2 className="text-2xl font-bold">{t.title}</h2>
-        <p className="text-muted">{t.detail}</p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="grid gap-1">
+          <h2 className="text-2xl font-bold">{t.title}</h2>
+          <p className="text-muted">{t.detail}</p>
+        </div>
+        {report.items.length > 0 && (
+          <Button look="plain" onClick={() => download(t.file, sheet(report))}>
+            {t.download}
+          </Button>
+        )}
       </header>
       {report.items.length === 0 ? (
         <p className="text-muted">{t.noItems}</p>
@@ -90,7 +111,7 @@ function Reach({ courseId, report }: { courseId: string; report: Data }) {
                 <span className="flex flex-wrap items-baseline justify-between gap-x-4">
                   <span className="font-semibold break-words">{item.title}</span>
                   <span className="text-muted tabular-nums">
-                    {t.done(item.done, report.students)} · {item.percent} %
+                    {t.done(item.done, item.some ?? report.students)} · {item.percent} %
                   </span>
                 </span>
                 <span className="bg-soft block h-3 overflow-hidden rounded-full">

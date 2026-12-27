@@ -68,10 +68,12 @@ final readonly class Attendance implements StudentAttendance
         $class = $itemId === null ? null : (array_column($this->classes->of([$courseId]), null, 'item_id')[$itemId] ?? abort(404));
         $joined = $itemId === null ? [] : $this->classes->joined($itemId);
         $title = $itemId === null ? null : $this->courses->items([$itemId])[$itemId]['title'] ?? null;
+        $seen = $itemId === null ? [] : array_column($this->standing->items([$courseId]), null, 'id');
         $zone = (string) (DB::table('tenant_settings')->value('timezone') ?? 'America/Lima');
 
         return ['id' => null, 'date' => ($class === null ? now() : Carbon::parse($class['starts_at']))->setTimezone($zone)->toDateString(), 'title' => $title, 'item_id' => $itemId,
-            'students' => $this->named($this->courses->students($courseId), function (string $id) use ($class, $joined): array {
+            // Una clase que es solo de una sección no se le pide a los demás
+            'students' => $this->named($this->standing->among($seen[$itemId ?? '']['groups'] ?? null, $this->courses->students($courseId)), function (string $id) use ($class, $joined): array {
                 $at = $joined[$id] ?? null;
 
                 return ['status' => match (true) {

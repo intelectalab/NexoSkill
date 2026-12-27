@@ -1,5 +1,7 @@
 import type { ForumMode, SharedSettings } from '../../participation/api';
 import { surveyStarters } from '../../participation/surveyStarters';
+import type { QuizSettings } from '../../grades/api';
+import { exampleRubrics } from '../../grades/rubrics';
 import type { ItemType } from '../api';
 import type { Values } from './values';
 
@@ -53,6 +55,43 @@ const choice = (
       change: true,
       options: options.map((label) => ({ label, capacity })),
     },
+  }),
+});
+/** El plazo, el peso y los archivos que ya se pusieron se quedan. */
+const task = (name: string, title: string, body: string, rubric: string): Starter => ({
+  name,
+  values: (now) => ({
+    title,
+    task: {
+      ...now.task,
+      text: body,
+      criteria: exampleRubrics.find((r) => r.name === rubric)?.criteria ?? [],
+    },
+  }),
+});
+/** Cambia cómo se rinde. Las preguntas ya elegidas se quedan. */
+const quiz = (
+  name: string,
+  title: string,
+  detail: string,
+  how: Partial<QuizSettings>,
+): Starter => ({
+  name,
+  detail,
+  values: (now) => ({ title, quiz: { ...now.quiz, ...how } }),
+});
+const glossary = (name: string, title: string, body: string, categories: string[]): Starter => ({
+  name,
+  values: (now) => ({
+    title,
+    shared: { ...(now.shared as SharedSettings['GLOSSARY']), text: body, categories },
+  }),
+});
+const live = (name: string, title: string, body: string, minutes: number): Starter => ({
+  name,
+  values: (now) => ({
+    title,
+    shared: { ...(now.shared as SharedSettings['LIVE']), text: body, minutes },
   }),
 });
 const book = (name: string, titles: string[]): Starter => ({
@@ -145,6 +184,97 @@ export const starters: Partial<Record<ItemType, Starter[]>> = {
       'Antes',
       'Después',
     ]),
+  ],
+  TASK: [
+    task(
+      'Trabajo escrito',
+      'Trabajo escrito',
+      'Escribe sobre **el tema de esta semana** en una o dos páginas.\n\n- Di cuál es tu idea principal.\n- Apóyala con dos ejemplos.\n- Al final, anota de dónde tomaste la información.',
+      'Trabajo escrito',
+    ),
+    task(
+      'Exposición',
+      'Exposición del tema',
+      'Prepara una exposición de **5 minutos**.\n\n- Sube aquí tus diapositivas antes de exponer.\n- Explica con tus palabras, sin leer.\n- Deja un minuto para preguntas.',
+      'Exposición',
+    ),
+    task(
+      'Informe de laboratorio',
+      'Informe de laboratorio',
+      'Entrega el informe de la práctica con estas partes:\n\n1. Qué queríamos averiguar\n2. Qué hicimos, paso a paso\n3. Datos y cálculos, con unidades\n4. Conclusiones',
+      'Informe de laboratorio',
+    ),
+  ],
+  QUIZ: [
+    quiz(
+      'Práctica corta',
+      'Práctica corta',
+      'Tres intentos y sin tiempo. Cada respuesta se corrige al momento.',
+      {
+        attempts: 3,
+        policy: 'BEST',
+        minutes: '',
+        behaviour: 'IMMEDIATE',
+        answers: 'END',
+        wrong_penalty: 0,
+      },
+    ),
+    quiz(
+      'Examen',
+      'Examen',
+      'Un intento de 60 minutos. Las respuestas se ven cuando cierra para todos.',
+      {
+        attempts: 1,
+        policy: 'BEST',
+        minutes: 60,
+        behaviour: 'DEFERRED',
+        answers: 'CLOSE',
+        shuffle: true,
+        wrong_penalty: 0,
+      },
+    ),
+    quiz(
+      'Simulacro',
+      'Simulacro',
+      'Dos intentos de 90 minutos, con puntos en contra como en el examen real.',
+      {
+        attempts: 2,
+        policy: 'BEST',
+        minutes: 90,
+        behaviour: 'DEFERRED',
+        answers: 'END',
+        shuffle: true,
+        wrong_penalty: 25,
+      },
+    ),
+  ],
+  GLOSSARY: [
+    glossary(
+      'Palabras del curso',
+      'Palabras del curso',
+      'Cuando encuentres una palabra que no conoces, búscala aquí. Si no está, agrégala con tus propias palabras.',
+      [],
+    ),
+    glossary(
+      'Por categorías',
+      'Glosario por temas',
+      'Agrega una palabra, elige su categoría y, si ayuda, ponle una imagen.',
+      ['Conceptos', 'Herramientas', 'Personas y lugares'],
+    ),
+  ],
+  LIVE: [
+    live(
+      'Clase',
+      'Clase en vivo',
+      'Ten a la mano tu cuaderno. Dejamos los últimos minutos para preguntas.',
+      60,
+    ),
+    live(
+      'Clase de dudas',
+      'Clase de dudas',
+      'Trae las preguntas que te quedaron de la semana. No hay tema nuevo.',
+      30,
+    ),
   ],
   CHOICE: [
     choice('Votación', 'Votación', '¿Con cuál estás de acuerdo?', ['Sí', 'No', 'No estoy seguro']),

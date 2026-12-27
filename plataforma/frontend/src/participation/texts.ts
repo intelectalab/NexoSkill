@@ -19,6 +19,11 @@ export const texts = {
   files: {
     add: 'Agregar fotos o archivos (opcional)',
     hint: (max: number) => `Imagen, PDF, Word o Excel, de hasta 25 MB. Hasta ${String(max)}.`,
+    addPhotos: 'Agregar fotos (opcional)',
+    photosHint: (max: number) =>
+      max === 1
+        ? 'JPG, PNG o WebP, de hasta 25 MB.'
+        : `Fotos de hasta 25 MB. Hasta ${String(max)}.`,
     uploading: 'Subiendo…',
     scanning: 'Revisando que no tenga virus…',
     infected: 'Ese archivo tenía un virus y se eliminó.',
@@ -68,6 +73,7 @@ export const texts = {
     from: (name: string) => `Aporte de ${name}`,
   },
   wall: {
+    labelText: 'Escribe algo',
     label: 'Escribe algo o comparte una foto',
     column: 'En qué columna',
     post: 'Publicar',
@@ -93,6 +99,10 @@ export const texts = {
     meaning: 'Qué significa',
     empty: 'Todavía no hay palabras.',
     noResults: 'Ninguna palabra coincide.',
+    category: 'Categoría',
+    noCategory: 'Sin categoría',
+    all: 'Todas',
+    image: 'Una imagen (opcional)',
     by: (name: string) => `Agregada por ${name}`,
     deleteTitle: (term: string) => `¿Quitar «${term}»?`,
     deleteDetail: 'Se borra del glosario y no se puede recuperar.',
@@ -229,6 +239,18 @@ export const texts = {
     column: (n: number) => `Columna ${String(n)}`,
     addColumn: 'Añadir columna',
     social: 'Permitir comentarios y me gusta',
+    accepts: 'Qué se puede publicar',
+    acceptsKinds: {
+      ALL: 'Texto, fotos y documentos',
+      PHOTOS: 'Texto y fotos',
+      TEXT: 'Solo texto',
+    },
+    categories: 'Categorías (opcional)',
+    categoriesHint: 'Para agrupar las palabras. Cada una puede ir en una.',
+    category: (n: number) => `Categoría ${String(n)}`,
+    addCategory: 'Añadir categoría',
+    wordCategory: 'Categoría',
+    noCategory: 'Sin categoría',
     words: 'Primeras palabras',
     wordsHint: 'Entran al glosario al publicar. Después se cambian en el mismo glosario.',
     word: (n: number) => `Palabra ${String(n)}`,

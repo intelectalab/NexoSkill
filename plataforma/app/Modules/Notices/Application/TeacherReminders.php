@@ -46,7 +46,7 @@ final readonly class TeacherReminders
             $it = $item['kind'] === 'TASK' ? 'la' : 'lo';
             $this->tell($item, DeadlineMessage::quote($item['title']).' '.DeadlineMessage::when($due, $now),
                 "Es de {$item['course']}. ".($all - $left === 0 ? 'Todavía nadie entregó.' : self::delivered($all - $left, $all)).($none === 0 || $none === $all ? '' : ($none === 1 ? ' 1 no '.$it.' ha empezado.' : " $none no $it han empezado.")),
-                'Dar más plazo', RemindDeadlines::key('teacher', $item['id'], 24, $due));
+                'Escribirles o dar más plazo', RemindDeadlines::key('teacher', $item['id'], 24, $due));
         }
     }
 

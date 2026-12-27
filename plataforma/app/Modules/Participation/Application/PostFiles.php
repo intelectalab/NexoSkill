@@ -22,23 +22,30 @@ final readonly class PostFiles
 
     public function __construct(private TenantContext $context, private WorkStore $works, private FileCatalog $files) {}
 
-    /** @return array{id: string, name: string, size: int, mime: string, status: string} */
-    public function receive(Room $room, Request $request): array
+    /**
+     * @param  bool  $onlyPhotos  lo demás se rechaza
+     * @return array{id: string, name: string, size: int, mime: string, status: string}
+     */
+    public function receive(Room $room, Request $request, bool $onlyPhotos = false): array
     {
         $room->requireOpen();
         $request->validate(['file' => ['required', 'file']], ['file.*' => 'No se pudo subir el archivo. Revisa que no pese demasiado y prueba otra vez.']);
         $file = $request->file('file');
         assert($file instanceof UploadedFile);
 
-        return $this->works->storeWork($file, self::TYPES, 25);
+        return $this->works->storeWork($file, $onlyPhotos ? ['IMAGE'] : self::TYPES, 25);
     }
 
     /**
-     * @param  'topic_id'|'wall_post_id'  $owner
+     * @param  'topic_id'|'wall_post_id'|'glossary_entry_id'  $owner
      * @param  list<string>  $fileIds
      */
-    public function attach(Room $room, string $owner, string $ownerId, array $fileIds): void
+    public function attach(Room $room, string $owner, string $ownerId, array $fileIds, bool $onlyPhotos = false): void
     {
+        // Pudo subirlo en otra parte del curso, donde sí se aceptan documentos
+        if ($onlyPhotos && array_filter($this->files->describe($fileIds), fn (array $f): bool => ! str_starts_with($f['mime'], 'image/')) !== []) {
+            throw ValidationException::withMessages(['file_ids' => 'Aquí solo se aceptan fotos.']);
+        }
         // Un archivo sirve para una sola publicación; los de una petición repetida ya están en la suya
         $free = array_diff($fileIds, DB::table('post_files')->whereIn('file_id', $fileIds)->pluck('file_id')->all());
         if (count($free) !== count($fileIds) || count($this->works->ownWork($fileIds, $room->personId)) !== count($fileIds)) {
@@ -50,7 +57,7 @@ final readonly class PostFiles
     }
 
     /**
-     * @param  'topic_id'|'wall_post_id'  $owner
+     * @param  'topic_id'|'wall_post_id'|'glossary_entry_id'  $owner
      * @param  array<array-key, mixed>  $ownerIds
      * @return array<string, list<array<string, mixed>>> por publicación, con un enlace para quien mira
      */

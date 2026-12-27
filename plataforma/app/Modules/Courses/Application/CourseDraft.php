@@ -74,6 +74,8 @@ final readonly class CourseDraft
             'version' => $course->number,
             'published_at' => $course->published_at,
             'has_changes' => $course->published_at === null || $course->draft_changed_at > $course->published_at,
+            // Las secciones que puede tener cada elemento
+            'groups' => DB::table('course_groups')->join('groups', 'groups.id', '=', 'course_groups.group_id')->where('course_groups.course_id', $courseId)->orderBy('groups.name')->get(['groups.id', 'groups.name'])->all(),
             'offers_scorm' => $this->scorm->offered(),
             'offers_external' => $this->external->offered(),
             'sections' => $sections->map(fn (object $s): array => [
@@ -92,7 +94,7 @@ final readonly class CourseDraft
         $rows = DB::table('course_items as i')->leftJoin('course_resources as r', 'r.id', '=', 'i.id')
             ->leftJoin('course_item_rules as x', fn (JoinClause $j) => $j->whereRaw('coalesce(x.resource_id, x.activity_id) = i.id'))
             ->where('i.course_id', $courseId)->whereIn('i.type', array_column(ItemType::cases(), 'value'))->orderBy('i.position')->orderBy('i.id')
-            ->get(['i.id', 'i.section_id', 'i.type', 'i.title', 'r.content_json', 'r.url', 'r.file_id', 'x.id as rule_id', 'x.is_hidden', 'x.is_required', 'x.allows_comments', 'x.completion_rule', 'x.available_from', 'x.available_until']);
+            ->get(['i.id', 'i.section_id', 'i.type', 'i.title', 'r.content_json', 'r.url', 'r.file_id', 'x.id as rule_id', 'x.is_hidden', 'x.is_required', 'x.allows_comments', 'x.completion_rule', 'x.available_from', 'x.available_until', DB::raw('array_to_json(x.only_groups) as only_groups')]);
         $ids = $rows->pluck('id')->all();
 
         $folders = DB::table('resource_files')->whereIn('resource_id', $ids)->orderBy('position')->get(['resource_id', 'file_id'])->groupBy('resource_id');
@@ -140,6 +142,7 @@ final readonly class CourseDraft
                     'opens_at' => $r->available_from,
                     'closes_at' => $r->available_until,
                     'after' => $r->rule_id === null ? null : ($after[$r->rule_id] ?? null),
+                    'groups' => $r->only_groups === null ? null : json_decode((string) $r->only_groups, true),
                 ],
             ];
         })->values()->all();
@@ -283,8 +286,8 @@ final readonly class CourseDraft
                 ItemType::Slides => json_encode(['slides' => $clean['slides']], JSON_THROW_ON_ERROR),
                 ItemType::Practice => json_encode(['practice' => $clean['practice'], 'text' => $clean['text']], JSON_THROW_ON_ERROR),
                 ItemType::Link => json_encode(['text' => $clean['text'], 'new_tab' => $clean['new_tab']], JSON_THROW_ON_ERROR),
-                ItemType::File => json_encode(['text' => $clean['text'], 'download' => $clean['download']], JSON_THROW_ON_ERROR),
-                ItemType::Folder, ItemType::Audio => json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR),
+                ItemType::File, ItemType::Folder => json_encode(['text' => $clean['text'], 'download' => $clean['download']], JSON_THROW_ON_ERROR),
+                ItemType::Audio => json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR),
                 default => null,
             },
             'url' => $type === ItemType::Link ? $clean['url'] : null,
@@ -375,14 +378,16 @@ final readonly class CourseDraft
         DB::table('course_activities')->whereIn('id', $ids)->update(['section_id' => null, 'grade_group_id' => null]);
     }
 
-    /** @param array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null} $rule */
+    /** @param array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null} $rule */
     private function saveRule(string $courseId, string $itemId, ItemType $type, array $rule): void
     {
         $owner = $type->isActivity() ? 'activity_id' : 'resource_id';
         $ruleId = DB::table('course_item_rules')->where($owner, $itemId)->value('id');
         $values = [
             'is_hidden' => ! $rule['visible'],
-            'is_required' => $type->counts() && $rule['required'],
+            // Lo que ven solo algunos no se le puede pedir a todos: queda optativo
+            'is_required' => $type->counts() && $rule['required'] && $rule['groups'] === null,
+            'only_groups' => $rule['groups'] === null ? null : '{'.implode(',', $rule['groups']).'}',
             'allows_comments' => $type !== ItemType::Text && $rule['comments'],
             'completion_rule' => $rule['completion'],
             'available_from' => $rule['opens_at'],
@@ -414,7 +419,7 @@ final readonly class CourseDraft
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{section_id: string, type: string, title: string, text: string|null, new_tab: bool, download: bool, url: string|null, file_id: string|null, file_ids: list<string>, question_ids: list<string>, pages: list<array{title: string, body: string}>, slides: list<array<string, mixed>>, practice: array{topic_id: string, topic: string, level: int}|null, rule: array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null}}
+     * @return array{section_id: string, type: string, title: string, text: string|null, new_tab: bool, download: bool, url: string|null, file_id: string|null, file_ids: list<string>, question_ids: list<string>, pages: list<array{title: string, body: string}>, slides: list<array<string, mixed>>, practice: array{topic_id: string, topic: string, level: int}|null, rule: array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null}}
      */
     private function validateItem(string $courseId, ?string $itemId, array $data): array
     {
@@ -452,6 +457,8 @@ final readonly class CourseDraft
             'rule.completion' => $type?->completion() !== null ? [] : [Rule::enum(Completion::class)->only([Completion::View, Completion::Manual, ...($type === ItemType::Book ? [Completion::Read] : [])])],
             'rule.opens_at' => ['nullable', 'date'],
             'rule.closes_at' => ['nullable', 'date', 'after:rule.opens_at'],
+            'rule.groups' => ['nullable', 'array', 'min:1', 'max:50', ...(self::isForEveryone($type, $data) ? ['prohibited'] : [])],
+            'rule.groups.*' => ['uuid', 'distinct', Rule::exists('course_groups', 'group_id')->where('course_id', $courseId)],
             'rule.after' => ['nullable', 'uuid', Rule::exists('course_items', 'id')->where('course_id', $courseId), ...($itemId === null ? [] : [Rule::notIn([$itemId])])],
         ], [
             'title.*' => 'Escribe un título, de hasta 160 letras.',
@@ -472,6 +479,10 @@ final readonly class CourseDraft
             'topic_id.*' => 'Elige un tema.',
             'level.*' => 'Elige un nivel.',
             'rule.closes_at.after' => 'El cierre tiene que ser después de la apertura.',
+            'rule.groups.min' => 'Elige al menos una sección.',
+            'rule.groups.prohibited' => 'Lo que lleva nota lo ven todos los del curso.',
+            'rule.groups.*' => 'Elige secciones de este curso.',
+            'rule.groups.*.*' => 'Elige secciones de este curso.',
             'rule.after.*' => 'Elige otro elemento de este curso.',
             'section_id.*' => 'Elige una sección de este curso.',
         ]);
@@ -540,8 +551,20 @@ final readonly class CourseDraft
                 // Una tarea tiene su propio plazo, que puede aceptar entregas tardías
                 'closes_at' => isset($rule['closes_at']) && $type !== ItemType::Task ? (string) $rule['closes_at'] : null,
                 'after' => isset($rule['after']) ? (string) $rule['after'] : null,
+                'groups' => isset($rule['groups']) ? array_values($rule['groups']) : null,
             ],
         ];
+    }
+
+    /**
+     * Lo que lleva o puede llevar nota no se reparte por secciones: el promedio y el certificado son los mismos para todos.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private static function isForEveryone(?ItemType $type, array $data): bool
+    {
+        return $type === null || $type->isGraded() || in_array($type, [ItemType::Scorm, ItemType::External, ItemType::Certificate], true)
+            || ($type === ItemType::Forum && ($data['shared']['weight'] ?? null) !== null);
     }
 
     private function touch(string $courseId): void

@@ -21,9 +21,28 @@ interface CourseStanding
      * Lo que ven los alumnos, en su orden. Las etiquetas no son un elemento que se abra.
      *
      * @param  list<string>  $courseIds
-     * @return list<array{course_id: string, id: string, title: string, type: string, section: string, required: bool, opens_at: string|null, closes_at: string|null, due_at: string|null}>
+     * @return list<array{course_id: string, id: string, title: string, type: string, section: string, required: bool, opens_at: string|null, closes_at: string|null, due_at: string|null, groups: list<string>|null}> «groups»: solo lo ven esas secciones
      */
     public function items(array $courseIds): array;
+
+    /**
+     * De esos elementos, los que ve ese alumno.
+     *
+     * @template T of array{groups: list<string>|null}
+     *
+     * @param  list<T>  $items  como los da `items`
+     * @return list<T>
+     */
+    public function seenBy(string $studentId, array $items): array;
+
+    /**
+     * De esos alumnos, los que ven un elemento.
+     *
+     * @param  list<string>|null  $groups
+     * @param  list<string>  $studentIds
+     * @return list<string>
+     */
+    public function among(?array $groups, array $studentIds): array;
 
     /**
      * Los alumnos que hoy están en el curso.

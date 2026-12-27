@@ -18,6 +18,7 @@ use App\Modules\Assessment\Http\ForumGradeController;
 use App\Modules\Assessment\Http\GradingController;
 use App\Modules\Assessment\Http\HomePhotoController;
 use App\Modules\Assessment\Http\LearnerController;
+use App\Modules\Assessment\Http\MissingController;
 use App\Modules\Assessment\Http\ScaleController;
 use App\Modules\Assessment\Http\TaskController;
 use Illuminate\Support\Facades\Route;
@@ -82,6 +83,7 @@ final class AssessmentServiceProvider extends ServiceProvider
                     Route::put('weights', [GradingController::class, 'saveWeights'])->middleware('may:grades.change');
                     Route::post('weights/preview', [GradingController::class, 'previewWeights'])->middleware('may:grades.change');
                 });
+                Route::post('courses/{course}/items/{item}/missing', MissingController::class)->whereUuid(['course', 'item'])->middleware(['may:announcements.send', 'throttle:announcements']);
                 Route::get('grade-scales', [ScaleController::class, 'index']);
             });
 

@@ -34,6 +34,18 @@ export const texts = {
     write: 'Escribirle',
     remind: 'Recordarle',
     reminded: 'Avisado',
+    remindAll: 'Recordarles a todos',
+    remindAllTitle: (n: number) =>
+      n === 1 ? '¿Recordarle a 1 alumno?' : `¿Recordarles a ${String(n)} alumnos?`,
+    remindAllDetail:
+      'A cada quien le llega un aviso y un correo para que siga con su curso. A quien ya se le avisó esta semana no se le repite.',
+    remindAllAction: 'Recordarles',
+    remindedAll: (n: number) =>
+      n === 0
+        ? 'A todos ya se les avisó esta semana.'
+        : n === 1
+          ? 'Se le avisó a 1 alumno.'
+          : `Se les avisó a ${String(n)} alumnos.`,
     remindIn: (name: string, course: string) => `Recordarle a ${name} que siga con «${course}»`,
     download: 'Descargar para Excel',
     downloading: 'Preparando…',
@@ -60,6 +72,11 @@ export const texts = {
   },
   report: {
     title: 'Hasta dónde llega el grupo',
+    download: 'Descargar para Excel',
+    file: 'avance-del-curso.csv',
+    head: ['Módulo', 'Elemento', 'Obligatorio', 'Lo terminaron', 'De cuántos', 'Avance (%)'],
+    yes: 'Sí',
+    no: 'No',
     detail: 'Cuántos terminaron cada cosa, en el orden del curso. Toca una para ver quiénes.',
     unpublished: 'Publica el curso para ver su informe.',
     noStudents: 'Este curso todavía no tiene alumnos.',

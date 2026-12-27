@@ -153,6 +153,32 @@ final readonly class FollowUp implements NeedsAttention
         }
     }
 
+    /**
+     * A todos los de una lista, cada quien por el curso donde tiene más motivos. A quien ya se le avisó esta semana no se le repite.
+     *
+     * @return int a cuántos les llega
+     */
+    public function remindAll(?string $courseId, string $filter): int
+    {
+        $followed = $this->standing->followed();
+        abort_if($courseId !== null && ! isset($followed[$courseId]), 404);
+        $sent = 0;
+        foreach (self::only($this->rows($courseId === null ? $followed : [$courseId => $followed[$courseId]]), $filter) as $row) {
+            $lines = array_filter($row['courses'], fn (array $c): bool => $filter === 'CALL' ? $c['reasons'] !== [] : in_array($filter, $c['reasons'], true));
+            usort($lines, fn (array $a, array $b): int => count($b['reasons']) <=> count($a['reasons']));
+            // Quien ya recibió el de otro de sus cursos esta semana tampoco recibe este
+            if ($lines === [] || array_filter($lines, fn (array $c): bool => Cache::has(self::reminder($c['id'], $row['id']))) !== []) {
+                continue;
+            }
+            if (Cache::add(self::reminder($lines[0]['id'], $row['id']), true, now()->addWeek())) {
+                event(new StudentReminded($row['id'], $lines[0]['id'], $followed[$lines[0]['id']]));
+                $sent++;
+            }
+        }
+
+        return $sent;
+    }
+
     public function of(array $courses): array
     {
         $found = [];

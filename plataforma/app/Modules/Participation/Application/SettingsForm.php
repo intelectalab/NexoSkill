@@ -65,6 +65,7 @@ final readonly class SettingsForm
             ...self::TEXT,
             'review' => ['required', 'boolean'],
             'social' => ['boolean'],
+            'accepts' => ['nullable', 'in:ALL,PHOTOS,TEXT'],
             'columns' => ['nullable', 'array', 'max:6'],
             'columns.*.id' => ['nullable', 'string'],
             'columns.*.label' => ['required', 'string', 'max:60', 'distinct:ignore_case'],
@@ -72,7 +73,7 @@ final readonly class SettingsForm
         $columns = array_values($clean['columns'] ?? []);
         $known = FormRows::known(array_merge([], ...array_column($before, 'columns')), 'label', $columns);
 
-        return ['text' => FormRows::text($clean), 'review' => (bool) $clean['review'], 'social' => (bool) ($clean['social'] ?? true),
+        return ['text' => FormRows::text($clean), 'review' => (bool) $clean['review'], 'social' => (bool) ($clean['social'] ?? true), 'accepts' => $clean['accepts'] ?? 'ALL',
             'columns' => array_map(function (array $c) use (&$known): array {
                 return ['id' => FormRows::id($c, $known, 'label'), 'label' => trim($c['label'])];
             }, $columns)];
@@ -88,14 +89,20 @@ final readonly class SettingsForm
             ...self::TEXT,
             'learners_add' => ['required', 'boolean'],
             'review' => ['required', 'boolean'],
+            'categories' => ['nullable', 'array', 'max:12'],
+            'categories.*' => ['required', 'string', 'max:60', 'distinct:ignore_case'],
             // Las primeras palabras: entran al glosario al publicar
             'words' => ['nullable', 'array', 'max:300'],
             'words.*.term' => ['required', 'string', 'max:120', 'distinct:ignore_case'],
             'words.*.meaning' => ['required', 'string', 'max:2000'],
-        ], ['words.*.term.distinct' => 'Esta palabra está repetida.', 'words.*.term.*' => 'Escribe la palabra, de hasta 120 letras.', 'words.*.meaning.*' => 'Escribe qué significa, en hasta 2000 letras.', 'words.*' => 'Hasta 300 palabras a la vez.']);
+            'words.*.category' => ['nullable', 'string', 'max:60'],
+        ], ['categories.*.distinct' => 'Esta categoría está repetida.', 'categories.*.*' => 'Escribe el nombre de la categoría, de hasta 60 letras.', 'categories.*' => 'Hasta 12 categorías.', 'words.*.term.distinct' => 'Esta palabra está repetida.', 'words.*.term.*' => 'Escribe la palabra, de hasta 120 letras.', 'words.*.meaning.*' => 'Escribe qué significa, en hasta 2000 letras.', 'words.*' => 'Hasta 300 palabras a la vez.']);
 
-        return ['text' => FormRows::text($clean), 'learners_add' => (bool) $clean['learners_add'], 'review' => (bool) $clean['review'],
-            'words' => array_map(fn (array $w): array => ['term' => trim($w['term']), 'meaning' => trim($w['meaning'])], array_values($clean['words'] ?? []))];
+        $categories = array_map(trim(...), array_values($clean['categories'] ?? []));
+
+        return ['text' => FormRows::text($clean), 'learners_add' => (bool) $clean['learners_add'], 'review' => (bool) $clean['review'], 'categories' => $categories,
+            // Una categoría que se quitó del formulario no se queda en sus palabras
+            'words' => array_map(fn (array $w): array => ['term' => trim($w['term']), 'meaning' => trim($w['meaning']), 'category' => in_array($w['category'] ?? null, $categories, true) ? $w['category'] : null], array_values($clean['words'] ?? []))];
     }
 
     /**

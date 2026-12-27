@@ -132,6 +132,7 @@ function Shown({
               ...people,
               text: wall.text,
               review: wall.review,
+              accepts: wall.accepts ?? 'ALL',
               likes: wall.social ?? true,
               comments: wall.social ?? true,
               columns: (wall.columns ?? []).map((c, i) => ({ id: String(i), label: c.label })),
@@ -152,6 +153,7 @@ function Shown({
               review: glossary.review,
               staff: false,
               can_add: glossary.learners_add,
+              categories: glossary.categories ?? [],
               entries: (glossary.words ?? [])
                 .filter((w) => w.term.trim() !== '')
                 .map((w, i) => ({

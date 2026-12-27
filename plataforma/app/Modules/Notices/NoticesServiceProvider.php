@@ -11,6 +11,7 @@ use App\Modules\Ai\Domain\Events\CourseWritten;
 use App\Modules\Ai\Domain\Events\CreditNews;
 use App\Modules\Assessment\Domain\Events\DeadlineExtended;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
+use App\Modules\Assessment\Domain\Events\MissingWritten;
 use App\Modules\Billing\Domain\Events\PlanNews;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
@@ -105,6 +106,7 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(CourseAssigned::class, [WhenToNotify::class, 'assigned']);
         Event::listen(TrainingDue::class, [WhenToNotify::class, 'training']);
         Event::listen(AreaBehind::class, [WhenToNotify::class, 'areaBehind']);
+        Event::listen(MissingWritten::class, [WhenToNotify::class, 'missing']);
         Event::listen(StudentReminded::class, [WhenToNotify::class, 'reminded']);
         Event::listen(MessageSent::class, [WhenToNotify::class, 'message']);
 

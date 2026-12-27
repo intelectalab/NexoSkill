@@ -15,6 +15,7 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Board, taskBoard, type Team } from './api';
 import { texts } from './texts';
+import { WriteMissing } from './WriteMissing';
 
 const t = texts.board;
 
@@ -66,21 +67,24 @@ function Shown({ board, onChange, at }: { board: Board; onChange: (next: Board) 
           </p>
           <p>{say(t.handed(handed, board.students.length))}</p>
         </div>
-        {may && (
-          <div className="flex flex-wrap gap-2.5">
-            {extends_ && (
-              <Button
-                look="plain"
-                disabled={chosen.length === 0}
-                aria-describedby="prorroga"
-                onClick={() => setOpen('more')}
-              >
-                {t.more(chosen.length)}
-              </Button>
-            )}
-            {board.by_team && <Button onClick={() => setOpen('teams')}>{t.makeTeams}</Button>}
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2.5">
+          <WriteMissing {...at} left={board.students.length - handed} />
+          {may && (
+            <>
+              {extends_ && (
+                <Button
+                  look="plain"
+                  disabled={chosen.length === 0}
+                  aria-describedby="prorroga"
+                  onClick={() => setOpen('more')}
+                >
+                  {t.more(chosen.length)}
+                </Button>
+              )}
+              {board.by_team && <Button onClick={() => setOpen('teams')}>{t.makeTeams}</Button>}
+            </>
+          )}
+        </div>
       </div>
       {extends_ && (
         <p id="prorroga" className="text-muted">

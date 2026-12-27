@@ -69,7 +69,7 @@ final readonly class ChildOverview
 
             return ['grades' => $grades, 'work' => array_map(fn (array $i): array => [
                 'id' => $i['id'], 'title' => $i['title'], 'type' => $i['type'], 'section' => $i['section'], 'required' => $i['required'], 'done' => isset($done[$i['id']]),
-            ], $this->standing->items([$courseId]))];
+            ], $this->standing->seenBy($studentId, $this->standing->items([$courseId])))];
         });
     }
 
@@ -85,7 +85,7 @@ final readonly class ChildOverview
         $now = Carbon::now();
         $past = fn (?string $at): bool => $at !== null && $now->gte(Carbon::parse($at));
         $list = [];
-        $items = $this->standing->items(array_keys($titles));
+        $items = $this->standing->seenBy($studentId, $this->standing->items(array_keys($titles)));
         $dues = $this->dates->dues($items, $studentId);
         $closes = $this->dates->closes($items, $studentId);
         foreach ($items as $item) {

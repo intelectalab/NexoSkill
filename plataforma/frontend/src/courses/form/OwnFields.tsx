@@ -146,6 +146,10 @@ export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, 
             />
           </div>
           {details(t.about, t.folderAbout)}
+          <Check checked={v.download} onChange={(e) => set({ download: e.target.checked })}>
+            {t.downloads}
+          </Check>
+          <p className="text-muted">{t.downloadsHint}</p>
         </>
       );
     case 'BOOK':

@@ -15,6 +15,8 @@ const addresses = {
   report: 'informes',
   settings: 'ajustes',
   marks: 'mis-notas',
+  classes: 'clases',
+  mates: 'companeros',
 } as const;
 
 const tabAt = (address: string | undefined) =>

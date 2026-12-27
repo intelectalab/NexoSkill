@@ -33,7 +33,10 @@ final readonly class WallController
 
     public function upload(Request $request, string $course, string $item): JsonResponse
     {
-        return new JsonResponse(['data' => $this->files->receive($this->rooms->enter($course, $item, 'WALL'), $request)], 201);
+        $room = $this->rooms->enter($course, $item, 'WALL');
+        abort_if(Wall::accepts($room) === 'TEXT', 404);
+
+        return new JsonResponse(['data' => $this->files->receive($room, $request, Wall::accepts($room) === 'PHOTOS')], 201);
     }
 
     public function destroy(string $course, string $item, string $post): Response

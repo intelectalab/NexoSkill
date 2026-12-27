@@ -359,3 +359,70 @@ it('las preguntas de una encuesta llegan de un Excel', function (): void {
     ($this->upload)('survey', 'x.csv', "Pregunta;Tipo\n¿Cuál?;Rara")->assertJsonValidationErrorFor('file');
     ($this->upload)('survey', 'x.csv', "Otra\n1")->assertJsonValidationErrorFor('file');
 });
+
+it('una palabra del glosario lleva su categoría y una imagen, y solo la ve quien ve la palabra', function (): void {
+    ($this->add)('GLOSSARY', ['text' => '', 'learners_add' => true, 'review' => true, 'categories' => ['Química', 'química']])->assertJsonValidationErrorFor('shared.categories.0');
+    ($this->publish)('GLOSSARY', ['text' => '', 'learners_add' => true, 'review' => true, 'categories' => ['Química', 'Física'],
+        'words' => [['term' => 'Mol', 'meaning' => 'Una cantidad', 'category' => 'Química'], ['term' => 'Fuerza', 'meaning' => 'Mueve', 'category' => 'Inventada']]]);
+    $photo = fn (): string => ($this->at)('glossary', 'POST', '/files', ['file' => UploadedFile::fake()->image('foto.jpg', 300, 200)])->assertCreated()->json('data.id');
+    $word = fn (array $more) => ($this->at)('glossary', 'POST', '', ['key' => (string) Str::uuid(), 'term' => 'Átomo', 'meaning' => 'Lo más pequeño', ...$more]);
+
+    ($this->as)('ana');
+    ($this->at)('glossary', 'GET')->assertJsonPath('data.categories', ['Química', 'Física'])->assertJsonPath('data.entries.0.category', null)->assertJsonPath('data.entries.1.category', 'Química');
+    ($this->at)('glossary', 'POST', '/files', ['file' => UploadedFile::fake()->createWithContent('a.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n")])->assertUnprocessable();
+    $word(['category' => 'Arte'])->assertJsonValidationErrorFor('category');
+    $file = $photo();
+    $word(['category' => 'Química', 'image_id' => $file])->assertNoContent();
+    $mine = fn () => collect(($this->at)('glossary', 'GET')->json('data.entries'))->firstWhere('term', 'Átomo');
+    expect($mine()['image']['id'])->toBe($file)->and($mine()['pending'])->toBeTrue();
+    // Lo que otro subió no sirve como imagen propia, y la palabra tampoco queda a medias
+    ($this->as)('beto');
+    expect($mine())->toBeNull();
+    $word(['term' => 'Robada', 'image_id' => $file])->assertJsonValidationErrorFor('file_ids');
+    ($this->as)('docente');
+    expect(collect(($this->at)('glossary', 'GET')->json('data.entries'))->pluck('term')->all())->not->toContain('Robada');
+    ($this->at)('glossary', 'POST', "/{$mine()['id']}/approve")->assertNoContent();
+    ($this->as)('beto');
+    expect($mine()['image']['id'])->toBe($file);
+});
+
+it('el docente decide qué se publica en un muro: de todo, solo fotos o solo texto', function (): void {
+    $pdf = fn () => ($this->at)('wall', 'POST', '/files', ['file' => UploadedFile::fake()->createWithContent('a.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n")]);
+    $photo = fn () => ($this->at)('wall', 'POST', '/files', ['file' => UploadedFile::fake()->image('foto.jpg', 300, 200)]);
+    $post = fn (array $files) => ($this->at)('wall', 'POST', '', ['key' => (string) Str::uuid(), 'body' => 'Miren', 'file_ids' => $files]);
+    $wall = fn (string $accepts): array => ['text' => '', 'review' => false, 'social' => true, 'accepts' => $accepts, 'columns' => []];
+
+    ($this->publish)('WALL', $wall('ALL'));
+    $all = $this->item;
+    ($this->publish)('WALL', $wall('PHOTOS'));
+    $photos = $this->item;
+    ($this->publish)('WALL', $wall('TEXT'));
+    $text = $this->item;
+    ($this->as)('ana');
+    [$this->item, $document] = [$all, null];
+    $document = $pdf()->assertCreated()->json('data.id');
+
+    $this->item = $photos;
+    ($this->at)('wall', 'GET')->assertJsonPath('data.accepts', 'PHOTOS');
+    $pdf()->assertUnprocessable();
+    // El documento que subió en el otro muro tampoco entra aquí
+    $post([$document])->assertJsonValidationErrorFor('file_ids');
+    $post([$photo()->assertCreated()->json('data.id')])->assertNoContent();
+
+    $this->item = $text;
+    $photo()->assertNotFound();
+    $post([$document])->assertJsonValidationErrorFor('file_ids');
+    $post([])->assertNoContent();
+});
+
+it('una carpeta puede dejar mirar sus archivos sin descargarlos', function (): void {
+    $file = $this->school->call('POST', '/files', ['kind' => 'document', 'file' => UploadedFile::fake()->createWithContent('a.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n")])->assertCreated()->json('data.id');
+    $this->school->asSystem(fn ($db) => $db->table('files')->where('id', $file)->update(['scan_status' => 'CLEAN']));
+    $folder = fn (bool $download): string => collect($this->school->call('POST', "/courses/{$this->course}/items", ['section_id' => $this->section, 'type' => 'FOLDER', 'title' => 'Guías', 'file_ids' => [$file], 'download' => $download])->assertCreated()->json('data.sections.0.items'))->last()['id'];
+    [$free, $shut] = [$folder(true), $folder(false)];
+    $this->school->call('POST', "/courses/{$this->course}/participants", ['student_ids' => [$this->ana]]);
+    $this->school->call('POST', "/courses/{$this->course}/publish")->assertOk();
+    ($this->as)('ana');
+    $first = fn (string $id): array => $this->school->call('GET', "/learn/courses/{$this->course}/items/$id")->assertOk()->json('data.content.files.0');
+    expect($first($free)['url'])->toBeString()->and($first($shut)['url'])->toBeNull()->and($first($shut)['view'])->toBeString();
+});

@@ -45,6 +45,8 @@ export interface CourseReport {
     required: boolean;
     done: number;
     percent: number;
+    /** Solo lo ven algunas secciones: cuántos son. */
+    some?: number | null;
   }[];
   /** Dónde se queda más gente. */
   drop: { id: string; lost: number } | null;
@@ -60,6 +62,10 @@ export const reports = {
       `/follow-up?${new URLSearchParams({ ...(course && { course }), ...(student && { student }), filter, page: String(page) }).toString()}`,
       { signal },
     ).then(data),
+  remindAll: (course: string, filter: Filter) =>
+    request<Data<{ sent: number }>>('POST', '/follow-up/remind', {
+      body: { course: course || null, filter },
+    }).then(data),
   people: (q: string, signal: AbortSignal) =>
     request<Data<{ id: string; name: string; detail: string | null }[]>>(
       'GET',

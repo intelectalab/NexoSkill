@@ -21,6 +21,9 @@ interface Deadlines
      */
     public function between(DateTimeInterface $from, DateTimeInterface $to): array;
 
+    /** @return Deadline|null uno solo, tenga fecha o no. Null: no está publicado */
+    public function of(string $courseId, string $itemId): ?array;
+
     /** @return list<Deadline> los exámenes que se abrieron en ese tramo */
     public function opened(DateTimeInterface $from, DateTimeInterface $to): array;
 

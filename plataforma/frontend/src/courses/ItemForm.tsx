@@ -85,12 +85,15 @@ export function ItemForm({
   const [name, detail] = texts.types[type];
   const blank: Starter = {
     name: t.blank,
-    values: () => {
-      const { title, text, pages, shared } = startValues(type, sectionId, null);
-      return { title, text, pages, shared };
+    values: (now) => {
+      const { title, text, pages, shared, quiz, task } = startValues(type, sectionId, null);
+      // Las preguntas que ya eligió no son de la plantilla
+      const { questions, picks } = now.quiz;
+      return { title, text, pages, shared, quiz: { ...quiz, questions, picks }, task };
     },
   };
-  const choices = item === null ? starters[type] : undefined;
+  // A un niño pequeño no se le pide un informe ni se le puntúa con niveles
+  const choices = item === null && !(kinder && type === 'TASK') ? starters[type] : undefined;
   const begin = [...(choices ?? []), blank];
   const written = JSON.stringify(v) !== JSON.stringify(begun);
   const [used, setUsed] = useState<string | null>(null);

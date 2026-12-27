@@ -135,7 +135,7 @@ it('el docente sabe cuántos faltan antes del cierre, y cómo salió después', 
     ($this->clean)();
     ($this->run)('2026-12-21 17:05:00');
     ($this->run)('2026-12-21 17:20:00');
-    expect(($this->new)('docente'))->toEqual([['title' => '«Parcial» se cierra mañana a las 12:00', 'body' => 'Es de Física I. 1 de 2 ya entregó. 1 no lo ha empezado.', 'action' => 'Dar más plazo', 'severity' => 'INFO', 'path' => "/cursos/{$at[0]}/{$at[1]}"]]);
+    expect(($this->new)('docente'))->toEqual([['title' => '«Parcial» se cierra mañana a las 12:00', 'body' => 'Es de Física I. 1 de 2 ya entregó. 1 no lo ha empezado.', 'action' => 'Escribirles o dar más plazo', 'severity' => 'INFO', 'path' => "/cursos/{$at[0]}/{$at[1]}"]]);
     ($this->run)('2026-12-22 17:10:00');
     ($this->run)('2026-12-22 17:25:00');
     expect(($this->new)('docente'))->toHaveCount(1)->sequence(fn ($n) => $n->toMatchArray(['title' => 'Cerró «Parcial»', 'body' => 'Es de Física I. 1 de 2 ya entregó. Promedio: 20 de 20.', 'action' => 'Ver resultados']))

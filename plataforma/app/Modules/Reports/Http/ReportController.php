@@ -37,6 +37,13 @@ final readonly class ReportController
         return new JsonResponse(['data' => $this->followUp->find($request->string('q')->trim()->value())]);
     }
 
+    public function remindAll(Request $request): JsonResponse
+    {
+        $request->validate(['course' => ['nullable', 'uuid'], 'filter' => ['required', 'in:CALL,AWAY,BEHIND,FAILING']]);
+
+        return new JsonResponse(['data' => ['sent' => $this->followUp->remindAll($request->string('course')->value() ?: null, $request->string('filter')->value())]]);
+    }
+
     public function remind(Request $request, string $student): JsonResponse
     {
         $request->validate(['course_id' => ['required', 'uuid']]);

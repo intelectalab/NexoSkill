@@ -178,7 +178,7 @@ final readonly class PublishCourse
      */
     private static function itemForStudents(array $item, array $shared): array
     {
-        /** @var array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null} $rule */
+        /** @var array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null} $rule */
         $rule = $item['rule'];
         $type = ItemType::from($item['type']);
         $file = fn (?array $f): ?array => $f === null ? null : ['id' => $f['id'], 'name' => $f['name'], 'size' => $f['size'], 'mime' => $f['mime']];
@@ -194,12 +194,13 @@ final readonly class PublishCourse
             'opens_at' => $rule['opens_at'],
             'closes_at' => $rule['closes_at'],
             'after' => $rule['after'],
+            'groups' => $rule['groups'],
             'content' => match ($type) {
                 ItemType::Text, ItemType::Page => ['text' => $item['text']],
                 ItemType::Link => ['url' => $item['url'], 'text' => $item['text'], 'new_tab' => $item['new_tab']],
                 ItemType::File => ['file' => $file($item['file']), 'text' => $item['text'], 'download' => $item['download']],
                 ItemType::Audio => ['file' => $file($item['file']), 'text' => $item['text']],
-                ItemType::Folder => ['files' => array_map($file, $item['files']), 'text' => $item['text']],
+                ItemType::Folder => ['files' => array_map($file, $item['files']), 'text' => $item['text'], 'download' => $item['download']],
                 ItemType::Book => ['pages' => $item['pages']],
                 ItemType::Slides => ['slides' => $item['slides']],
                 // Solo cuáles: su contenido lo entrega el motor, sin la respuesta

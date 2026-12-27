@@ -31,12 +31,25 @@ final readonly class Standings implements CourseStanding
             foreach (self::visible($snapshot) as $item) {
                 if ($item['type'] !== ItemType::Text->value) {
                     $items[] = ['course_id' => $courseId, 'id' => $item['id'], 'title' => $item['title'], 'type' => $item['type'], 'section' => $item['section'], 'required' => $item['required'],
-                        'opens_at' => $item['opens_at'], 'closes_at' => $item['closes_at'], 'due_at' => $item['type'] === ItemType::Task->value ? $item['content']['due_at'] ?? null : null];
+                        'opens_at' => $item['opens_at'], 'closes_at' => $item['closes_at'], 'due_at' => $item['type'] === ItemType::Task->value ? $item['content']['due_at'] ?? null : null, 'groups' => $item['groups'] ?? null];
                 }
             }
         }
 
         return $items;
+    }
+
+    public function seenBy(string $studentId, array $items): array
+    {
+        $mine = array_filter(array_column($items, 'groups')) === [] ? [] : Audience::groupsOf($studentId);
+
+        return array_values(array_filter($items, fn (array $i): bool => Audience::sees($i['groups'], $mine)));
+    }
+
+    public function among(?array $groups, array $studentIds): array
+    {
+        /** @var list<string> */
+        return $groups === null ? $studentIds : DB::table('group_members')->whereIn('group_id', $groups)->whereIn('user_id', $studentIds)->distinct()->pluck('user_id')->all();
     }
 
     public function of(string $courseId, ?string $studentId = null): array

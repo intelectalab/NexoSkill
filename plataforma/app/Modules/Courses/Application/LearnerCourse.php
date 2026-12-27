@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Agenda\Application\Contracts\WeeklySchedule;
 use App\Modules\Certificates\Application\Contracts\IssuedCertificates;
 use App\Modules\Courses\Application\Contracts\CourseItems;
 use App\Modules\Courses\Application\Contracts\CourseProgress;
@@ -16,6 +17,7 @@ use App\Modules\Courses\Domain\Stars;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\MockExams\Application\Contracts\CourseMocks;
+use App\Modules\Participation\Application\Contracts\LiveClasses;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Modules\Questions\Application\Contracts\QuizResults;
@@ -39,7 +41,7 @@ final readonly class LearnerCourse implements CourseItems
     private const array COLUMNS = ['c.id', 'c.starts_on', 'c.ends_on', 'c.access_days', 'c.after_end', 'c.after_days', 'c.mode',
         'e.id as enrollment_id', 'e.student_id', 'e.status', 'e.free_sections', 'e.enrolled_at', 'e.restarted_at', 'v.snapshot'];
 
-    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates, private Clock $clock, private PracticeBank $practice, private CourseMocks $mocks, private PaidModules $modules, private SectionPasses $passes) {}
+    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates, private Clock $clock, private PracticeBank $practice, private CourseMocks $mocks, private PaidModules $modules, private SectionPasses $passes, private LiveClasses $live, private WeeklySchedule $week, private Classmates $mates) {}
 
     /** @return array<int, array<string, mixed>> */
     public function list(string $studentId): array
@@ -123,7 +125,7 @@ final readonly class LearnerCourse implements CourseItems
      */
     private function seen(stdClass $enrollment): array
     {
-        $snapshot = $this->withOwnClosings($this->forStudent($enrollment->snapshot), $enrollment->student_id);
+        $snapshot = $this->withOwnClosings(Audience::cut($this->forStudent($enrollment->snapshot), $enrollment->student_id), $enrollment->student_id);
 
         return $enrollment->status === 'TRIAL' ? self::sample($snapshot, (int) $enrollment->free_sections) : $snapshot;
     }
@@ -361,7 +363,7 @@ final readonly class LearnerCourse implements CourseItems
             'summary' => $snapshot['course']['summary'],
             'level' => self::level($snapshot),
             'progress' => self::progress($snapshot, $done),
-            ...$this->extras($studentId, $courseId, $onTrial || $shut !== null),
+            ...$this->extras($studentId, $courseId, $onTrial || $shut !== null, $snapshot),
             'on_hold' => $hold !== null,
             'hold_month' => $hold === SeatHolds::MONTH,
             'on_trial' => $onTrial,
@@ -393,18 +395,72 @@ final readonly class LearnerCourse implements CourseItems
     /**
      * Qué más tiene el curso aparte de su contenido. Una pestaña sin nada no se muestra.
      *
-     * @return array{mode: string, practice: bool, mocks: bool}
+     * @param  array<string, mixed>  $snapshot
+     * @return array{mode: string, practice: bool, mocks: bool, classes: bool, timetable: bool, people: bool}
      */
-    private function extras(string $studentId, string $courseId, bool $closed): array
+    private function extras(string $studentId, string $courseId, bool $closed, array $snapshot): array
     {
         $course = DB::table('courses')->where('id', $courseId)->sole(['mode', 'has_practice', 'has_mocks']);
+        // Un niño no lee listas: ni clases ni compañeros
+        $together = ! $closed && ! $this->levels->isKinder(self::level($snapshot));
         $own = fn (array $t): bool => $t['course_id'] === $courseId || in_array($courseId, $t['brought_by'], true);
 
         return [
             'mode' => $course->mode,
             'practice' => ! $closed && $course->has_practice && array_filter($this->practice->topics([$courseId]), $own) !== [],
             'mocks' => ! $closed && $course->has_mocks && $this->mocks->has($studentId, $courseId),
+            'classes' => $together && self::lives($snapshot) !== [],
+            'timetable' => $together && $this->weekly($studentId, $courseId) !== [],
+            'people' => $together && $this->mates->has($courseId, $course->mode),
         ];
+    }
+
+    /**
+     * Sus clases en vivo y su horario de la semana.
+     *
+     * @return array{live: list<array<string, mixed>>, week: list<array<string, mixed>>}
+     */
+    public function classes(string $studentId, string $courseId): array
+    {
+        [$enrollmentId, $snapshot, $onTrial, $dates] = $this->enrolled($studentId, $courseId);
+        abort_if($onTrial || $dates->lock() !== null, 404);
+        $items = self::lives($snapshot);
+        $done = $this->completed($enrollmentId);
+        $titles = self::titles($snapshot);
+        $hold = $this->holds->of($studentId)[$courseId] ?? null;
+        $live = [];
+        foreach ($this->live->of([$courseId]) as $class) {
+            $item = $items[$class['item_id']] ?? null;
+            if ($item !== null) {
+                $live[] = ['id' => $item['id'], 'title' => $item['title'], 'starts_at' => $class['starts_at'], 'minutes' => $class['minutes'], 'cancelled' => $class['cancelled'], 'recording' => $class['recorded'],
+                    'locked' => self::lock($snapshot, $item, $done, $titles, $hold) !== null];
+            }
+        }
+
+        return ['live' => $live, 'week' => $this->weekly($studentId, $courseId)];
+    }
+
+    /** @return array{teachers: list<string>, students: list<array{name: string, me: bool}>} */
+    public function classmates(string $studentId, string $courseId): array
+    {
+        abort_unless($this->show($studentId, $courseId)['people'], 404);
+
+        return $this->mates->of($courseId, $studentId);
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     * @return array<string, array<string, mixed>> las clases en vivo que ve
+     */
+    private static function lives(array $snapshot): array
+    {
+        return array_column(array_filter(array_merge([], ...array_column($snapshot['sections'], 'items')), fn (array $i): bool => $i['type'] === ItemType::Live->value && ! $i['hidden']), null, 'id');
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function weekly(string $studentId, string $courseId): array
+    {
+        return array_values(array_filter($this->week->ofStudent($studentId), fn (array $b): bool => $b['course_id'] === $courseId));
     }
 
     /**

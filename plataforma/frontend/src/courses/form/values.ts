@@ -2,7 +2,7 @@ import type { FileInfo } from '../../files';
 import type { QuizSettings, TaskSettings } from '../../grades/api';
 import { emptyQuiz } from '../../grades/QuizFields';
 import { emptyTask } from '../../grades/TaskFields';
-import { type AnySettings, isShared } from '../../participation/api';
+import { type AnySettings, isShared, type SharedSettings } from '../../participation/api';
 import { startShared, toSend } from '../../participation/SharedFields';
 import type { Picked } from '../../questions/QuestionPicker';
 import { toScene } from '../../questions/board/lookOnly';
@@ -91,6 +91,7 @@ export function toInput(type: ItemType, v: Values): ItemInput {
       break;
     case 'FOLDER':
       input.file_ids = v.folder.map((f) => f.id);
+      input.download = v.download;
       break;
     case 'BOOK':
       input.pages = v.pages;
@@ -129,6 +130,9 @@ export function toInput(type: ItemType, v: Values): ItemInput {
     }
     default:
       if (isShared(type) && v.shared) input.shared = toSend(type, v.shared);
+      // Con nota lo ven todos, aunque antes se haya elegido una sección
+      if (type === 'FORUM' && ((v.shared as SharedSettings['FORUM']).weight ?? null) !== null)
+        input.rule = { ...v.rule, groups: null };
       if (type === 'LIVE' && v.repeat.every !== '')
         input.repeat = {
           every: v.repeat.every,

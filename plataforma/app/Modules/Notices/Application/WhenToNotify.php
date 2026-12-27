@@ -11,10 +11,12 @@ use App\Modules\Ai\Domain\Events\CourseWritten;
 use App\Modules\Ai\Domain\Events\CreditNews;
 use App\Modules\Assessment\Domain\Events\DeadlineExtended;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
+use App\Modules\Assessment\Domain\Events\MissingWritten;
 use App\Modules\Billing\Domain\Events\PlanNews;
 use App\Modules\Certificates\Domain\Events\CertificateIssued;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Courses\Domain\Events\ItemMoved;
 use App\Modules\Courses\Domain\Events\MaterialShared;
 use App\Modules\Courses\Domain\Events\SeatOffered;
@@ -53,7 +55,7 @@ use Illuminate\Support\Str;
 /** Lo que le pasa a un alumno y vale la pena que sepa. El correo no lleva la nota: se ve al entrar. */
 final readonly class WhenToNotify
 {
-    public function __construct(private Notifier $notifier, private CourseDirectory $courses, private StudentDirectory $people, private Guardianship $families, private TenantContext $context) {}
+    public function __construct(private Notifier $notifier, private CourseDirectory $courses, private StudentDirectory $people, private Guardianship $families, private TenantContext $context, private CourseStanding $standing) {}
 
     public function graded(GradeChanged|AnswersGraded $event): void
     {
@@ -100,6 +102,12 @@ final readonly class WhenToNotify
     public function reminded(StudentReminded $event): void
     {
         $this->notifier->send([$event->studentId], 'REMINDER', "Tu docente te espera en «{$event->courseTitle}»", 'Entra y sigue desde donde lo dejaste. Si algo te detiene, pregúntale.', "/cursos/{$event->courseId}", 'reminded:'.Str::uuid());
+    }
+
+    /** Lo escribe el docente: se manda tal cual. */
+    public function missing(MissingWritten $event): void
+    {
+        $this->notifier->send($event->studentIds, 'DATE', "Te falta entregar «{$event->title}»", $event->text, "/cursos/{$event->courseId}/{$event->itemId}", 'missing:'.Str::uuid(), action: 'Continuar');
     }
 
     public function badge(BadgeEarned $event): void
@@ -344,7 +352,8 @@ final readonly class WhenToNotify
         $verb = ['OPENS' => 'Se abre', 'CLOSES' => 'Se cierra', 'DUE' => 'Se entrega', 'CLASS' => 'Será'][$event->kind];
         $body = ($event->from === null ? '' : 'Antes: '.$this->moment($event->from).'. ')."$verb el ".$this->moment($event->to).'.';
         $path = $event instanceof MockMoved ? "/cursos/{$event->courseId}/simulacros" : "/cursos/{$event->courseId}/{$event->itemId}";
-        $this->notifier->send($this->courses->students($event->courseId), 'DATE', ($isClass ? 'Cambió la hora de la clase' : 'Cambió la fecha de')." «{$event->title}»", $body, $path, 'moved:'.Str::uuid());
+        $item = $event instanceof MockMoved ? null : array_column($this->standing->items([$event->courseId]), null, 'id')[$event->itemId] ?? null;
+        $this->notifier->send($this->standing->among($item['groups'] ?? null, $this->courses->students($event->courseId)), 'DATE', ($isClass ? 'Cambió la hora de la clase' : 'Cambió la fecha de')." «{$event->title}»", $body, $path, 'moved:'.Str::uuid());
     }
 
     /** Solo la fecha: el motivo puede ser de salud y en un grupo lo leerían los demás. */

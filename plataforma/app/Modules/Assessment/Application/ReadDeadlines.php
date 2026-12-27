@@ -37,6 +37,13 @@ final readonly class ReadDeadlines implements Deadlines
         return $this->describe($items, $this->dates->extended(array_column($items, 'id')));
     }
 
+    public function of(string $courseId, string $itemId): ?array
+    {
+        $items = array_values(array_filter($this->standing->items([$courseId]), fn (array $i): bool => $i['id'] === $itemId));
+
+        return $this->describe($items, $this->dates->extended([$itemId]))[0] ?? null;
+    }
+
     public function outcome(string $courseId, string $itemId): array
     {
         $item = $this->published($courseId)[$itemId] ?? null;

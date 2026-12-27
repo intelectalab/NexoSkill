@@ -30,7 +30,7 @@ final readonly class Wall
         $comments = $talk ? DB::table('item_comments')->whereIn('wall_post_id', $ids)->groupBy('wall_post_id')->selectRaw('wall_post_id, count(*) as n')->pluck('n', 'wall_post_id') : [];
         $likes = DB::table('wall_likes')->whereIn('post_id', $ids)->get(['post_id', 'author_id'])->groupBy('post_id');
 
-        return ['text' => $room->content['text'], 'review' => $room->content['review'], 'columns' => $room->content['columns'] ?? [], 'likes' => $room->content['social'] ?? true, 'comments' => $talk, 'open' => $room->staff || ! $room->closed, 'staff' => $room->staff, 'more' => $rows->count() > self::PAGE,
+        return ['text' => $room->content['text'], 'review' => $room->content['review'], 'accepts' => self::accepts($room), 'columns' => $room->content['columns'] ?? [], 'likes' => $room->content['social'] ?? true, 'comments' => $talk, 'open' => $room->staff || ! $room->closed, 'staff' => $room->staff, 'more' => $rows->count() > self::PAGE,
             'posts' => $shown->map(fn (stdClass $p): array => [
                 'id' => $p->id, 'body' => $p->body, 'author' => $authors[$p->author_id] ?? null, 'at' => $p->created_at, 'pending' => $p->status === 'PENDING', 'files' => $files[$p->id] ?? [], 'column' => $p->column_id, 'comments' => (int) ($comments[$p->id] ?? 0),
                 'likes' => $likes->get($p->id)?->count() ?? 0, 'liked' => $likes->get($p->id)?->contains('author_id', $room->personId) ?? false, 'can_delete' => $room->staff || $p->author_id === $room->personId,
@@ -41,6 +41,9 @@ final readonly class Wall
     public function post(Room $room, string $id, string $body, array $fileIds, ?string $columnId): void
     {
         $room->requireOpen();
+        if ($fileIds !== [] && self::accepts($room) === 'TEXT') {
+            throw ValidationException::withMessages(['file_ids' => 'En este muro solo se escribe.']);
+        }
         $columns = array_column($room->content['columns'] ?? [], 'id');
         // Sin decir cuál, la primera
         $columnId ??= $columns[0] ?? null;
@@ -51,12 +54,18 @@ final readonly class Wall
         DB::transaction(function () use ($room, $id, $body, $fileIds, $columnId): void {
             $created = DB::table('wall_posts')->insertOrIgnore(['id' => $id, 'body' => $body, 'column_id' => $columnId, 'activity_id' => $room->itemId, 'tenant_id' => $this->context->tenantId(), 'course_id' => $room->courseId, 'author_id' => $room->personId]);
             if ($created === 1) {
-                $this->files->attach($room, 'wall_post_id', $id, $fileIds);
+                $this->files->attach($room, 'wall_post_id', $id, $fileIds, self::accepts($room) === 'PHOTOS');
             } else {
                 abort_unless(DB::table('wall_posts')->where('id', $id)->where('author_id', $room->personId)->exists(), 409);
             }
         });
         $this->rooms->done($room);
+    }
+
+    /** @return 'ALL'|'PHOTOS'|'TEXT' qué se puede publicar */
+    public static function accepts(Room $room): string
+    {
+        return $room->content['accepts'] ?? 'ALL';
     }
 
     public function approve(Room $room, string $postId): void

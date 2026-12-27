@@ -66,7 +66,10 @@ export type ForumMode = 'OPEN' | 'ONE' | 'QA';
 export interface Word {
   term: string;
   meaning: string;
+  category?: string | null;
 }
+
+export type WallAccepts = 'ALL' | 'PHOTOS' | 'TEXT';
 
 /** Lo que arma el docente. */
 export interface SharedSettings {
@@ -85,12 +88,15 @@ export interface SharedSettings {
     text: string;
     review: boolean;
     social?: boolean;
+    /** Qué se puede publicar. */
+    accepts?: WallAccepts;
     columns?: { id?: string; label: string }[];
   };
   GLOSSARY: {
     text: string;
     learners_add: boolean;
     review: boolean;
+    categories?: string[];
     /** Entran al glosario al publicar. */
     words?: Word[];
   };
@@ -205,6 +211,7 @@ export interface WallPost {
 export interface WallState {
   text: string;
   review: boolean;
+  accepts?: WallAccepts;
   columns?: { id: string; label: string }[];
   likes?: boolean;
   comments?: boolean;
@@ -218,10 +225,13 @@ export interface GlossaryState {
   review: boolean;
   staff: boolean;
   can_add: boolean;
+  categories?: string[];
   entries: {
     id: string;
     term: string;
     meaning: string;
+    category?: string | null;
+    image?: FileInfo | null;
     author: Author | null;
     pending: boolean;
     can_delete: boolean;

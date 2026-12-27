@@ -17,6 +17,7 @@ import { sales } from '../sales/api';
 import { institutionBook, institutionDesk } from '../support/api';
 import { texts as support } from '../support/texts';
 import type { Level } from '../theme/level';
+import { initials } from '../ui/initials';
 import { Link } from '../ui/Link';
 import { learnerTools, staffTools, TextToolsContext } from '../ui/text/upload';
 import { useLoad } from '../ui/useLoad';
@@ -30,15 +31,6 @@ import { texts } from './texts';
 
 const t = texts.shell;
 const SMALL = 'nexo.menu';
-
-/** Las iniciales de alguien o de una institución. */
-export const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join('');
 
 const TOP =
   'flex min-h-11 w-full items-center gap-3 rounded-lg px-2.5 text-left leading-tight lg:min-h-9.5';

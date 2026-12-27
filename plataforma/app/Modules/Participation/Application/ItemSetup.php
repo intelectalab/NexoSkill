@@ -170,14 +170,14 @@ final readonly class ItemSetup implements SharedItems
     /**
      * Las palabras que puso el docente en el formulario entran al publicar, una sola vez: después se cambian en el glosario.
      *
-     * @param  list<array{term: string, meaning: string}>  $words
+     * @param  list<array{term: string, meaning: string, category?: string|null}>  $words
      */
     private function firstWords(string $courseId, string $itemId, array $words): void
     {
         if ($words === []) {
             return;
         }
-        DB::table('glossary_entries')->insertOrIgnore(array_map(fn (array $w): array => [...$w, 'tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'activity_id' => $itemId, 'author_id' => $this->context->userId()], $words));
+        DB::table('glossary_entries')->insertOrIgnore(array_map(fn (array $w): array => ['category' => null, ...$w, 'tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'activity_id' => $itemId, 'author_id' => $this->context->userId()], $words));
         DB::table('course_activities')->where('id', $itemId)->update(['settings_json' => DB::raw("jsonb_set(settings_json, '{words}', '[]')")]);
     }
 

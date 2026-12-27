@@ -147,8 +147,10 @@ export function Attach({
   onBusy,
   error,
   max = 10,
-  label = t.files.add,
+  onlyPhotos = false,
+  label = onlyPhotos ? t.files.addPhotos : t.files.add,
 }: {
+  onlyPhotos?: boolean;
   room: Room;
   files: FileInfo[];
   onChange: (change: (now: FileInfo[]) => FileInfo[]) => void;
@@ -195,10 +197,14 @@ export function Attach({
       {files.length < max && (
         <Field
           label={label}
-          hint={state === 'idle' ? t.files.hint(max) : t.files[state]}
+          hint={
+            state === 'idle'
+              ? (onlyPhotos ? t.files.photosHint : t.files.hint)(max)
+              : t.files[state]
+          }
           type="file"
-          multiple
-          accept="image/jpeg,image/png,image/webp,.pdf,.docx,.xlsx"
+          multiple={max > 1}
+          accept={`image/jpeg,image/png,image/webp${onlyPhotos ? '' : ',.pdf,.docx,.xlsx'}`}
           disabled={state !== 'idle'}
           className="py-2.5"
           onChange={(e) => {

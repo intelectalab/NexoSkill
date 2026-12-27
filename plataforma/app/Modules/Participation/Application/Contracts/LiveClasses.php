@@ -9,7 +9,7 @@ interface LiveClasses
 {
     /**
      * @param  list<string>  $courseIds
-     * @return list<array{course_id: string, item_id: string, starts_at: string, minutes: int, cancelled: bool}> por hora
+     * @return list<array{course_id: string, item_id: string, starts_at: string, minutes: int, cancelled: bool, recorded: bool}> por hora
      */
     public function of(array $courseIds): array;
 

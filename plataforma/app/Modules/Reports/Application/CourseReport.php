@@ -22,9 +22,11 @@ final readonly class CourseReport
         $drop = null;
         $before = count($students);
         foreach ($this->standing->items([$courseId]) as $item) {
-            $done = count($this->split($students, $item['id'])[0]);
+            [$finished, $missing] = $this->split($students, $item);
+            $done = count($finished);
+            $all = $done + count($missing);
             $items[] = ['id' => $item['id'], 'title' => $item['title'], 'type' => $item['type'], 'section' => $item['section'], 'required' => $item['required'], 'done' => $done,
-                'percent' => $students === [] ? 0 : intdiv(100 * $done, count($students))];
+                'percent' => $all === 0 ? 0 : intdiv(100 * $done, $all), 'some' => $item['groups'] === null ? null : $all];
             // Lo optativo no corta el camino: la caída se mide de un obligatorio al siguiente
             if ($item['required']) {
                 if ($before - $done > ($drop['lost'] ?? 0)) {
@@ -41,21 +43,23 @@ final readonly class CourseReport
     public function item(string $courseId, string $itemId): array
     {
         $this->courses->authorize($courseId);
-        abort_unless(in_array($itemId, array_column($this->standing->items([$courseId]), 'id'), true), 404);
-        [$done, $missing] = $this->split($this->standing->of($courseId), $itemId);
+        $item = array_column($this->standing->items([$courseId]), null, 'id')[$itemId] ?? abort(404);
+        [$done, $missing] = $this->split($this->standing->of($courseId), $item);
 
         return ['done' => $this->names($done), 'missing' => $this->names($missing)];
     }
 
     /**
      * @param  list<array{student_id: string, enrolled_at: string, done: list<string>, finished: int, required: int, percent: int}>  $students
-     * @return array{list<string>, list<string>} quién lo terminó y quién no
+     * @param  array{id: string, groups: list<string>|null}  $item
+     * @return array{list<string>, list<string>} de quienes lo ven, quién lo terminó y quién no
      */
-    private function split(array $students, string $itemId): array
+    private function split(array $students, array $item): array
     {
         $done = $missing = [];
-        foreach ($students as $s) {
-            in_array($itemId, $s['done'], true) ? $done[] = $s['student_id'] : $missing[] = $s['student_id'];
+        $asked = array_flip($this->standing->among($item['groups'], array_column($students, 'student_id')));
+        foreach (array_filter($students, fn (array $s): bool => isset($asked[$s['student_id']])) as $s) {
+            in_array($item['id'], $s['done'], true) ? $done[] = $s['student_id'] : $missing[] = $s['student_id'];
         }
 
         return [$done, $missing];

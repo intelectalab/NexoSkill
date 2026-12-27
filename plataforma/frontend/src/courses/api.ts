@@ -1,3 +1,4 @@
+import type { Block } from '../agenda/schedule';
 import type { FileInfo } from '../files';
 import type { QuizSettings, TaskSettings } from '../grades/api';
 import { request } from '../http';
@@ -45,6 +46,8 @@ export interface Rule {
   opens_at: string | null;
   closes_at: string | null;
   after: string | null;
+  /** Solo lo ven estas secciones. Sin nada, todos los del curso. */
+  groups?: string[] | null;
 }
 
 /** Lo que pide una «Práctica por niveles». */
@@ -134,6 +137,8 @@ export type SetupInput = Partial<
 
 export interface Draft {
   id: string;
+  /** Las secciones que puede tener cada elemento. */
+  groups?: { id: string; name: string }[];
   /** Esta instalación tiene dónde abrir paquetes SCORM. */
   offers_scorm?: boolean;
   /** La institución registró alguna herramienta externa. */
@@ -316,6 +321,10 @@ export interface LearnCourse extends WorldLook {
   /** Tiene temas para practicar, y simulacros. */
   practice?: boolean;
   mocks?: boolean;
+  /** Tiene clases en vivo, horario de la semana, y con quién estudiar. */
+  classes?: boolean;
+  timetable?: boolean;
+  people?: boolean;
   category?: string | null;
   starts_on?: string | null;
   ends_on?: string | null;
@@ -336,6 +345,17 @@ export interface LearnCourse extends WorldLook {
     /** Lo está probando: se abre gratis si aprueba este otro. */
     earn?: { item: string; percent: number | null } | null;
   }[];
+}
+
+/** Una clase en vivo del curso. El enlace de la sala se pide al entrar. */
+export interface CourseClass {
+  id: string;
+  title: string;
+  starts_at: string;
+  minutes: number;
+  cancelled: boolean;
+  recording: boolean;
+  locked: boolean;
 }
 
 /** Un curso del alumno, en su lista. */
@@ -582,6 +602,16 @@ export const learn = {
   leaveWait: (course: string) => request<undefined>('DELETE', `/learn/courses/${course}/wait`),
   course: (id: string, signal?: AbortSignal) =>
     request<Data<LearnCourse>>('GET', `/learn/courses/${id}`, signal ? { signal } : {}).then(data),
+  classes: (id: string, signal: AbortSignal) =>
+    request<Data<{ live: CourseClass[]; week: Block[] }>>('GET', `/learn/courses/${id}/classes`, {
+      signal,
+    }).then(data),
+  people: (id: string, signal: AbortSignal) =>
+    request<Data<{ teachers: string[]; students: { name: string; me: boolean }[] }>>(
+      'GET',
+      `/learn/courses/${id}/people`,
+      { signal },
+    ).then(data),
   item: (course: string, item: string, signal?: AbortSignal) =>
     request<Data<OpenItem>>(
       'GET',

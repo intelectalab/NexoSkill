@@ -58,11 +58,26 @@ final readonly class CopyItems
                 'question_ids' => array_map($question, array_column($item['questions'], 'id')),
                 'topic_id' => $practice === null ? null : ($map['topics'][$practice['topic_id']] ?? $practice['topic_id']), 'level' => $practice['level'] ?? null,
                 'graded' => $graded, 'shared' => $shared, 'scorm' => $item['scorm'], 'external' => $item['external'],
-                'rule' => [...$item['rule'], 'after' => null, 'opens_at' => $moment($item['rule']['opens_at']), 'closes_at' => $moment($item['rule']['closes_at'])],
+                // Las secciones son de cada curso
+                'rule' => [...$item['rule'], 'groups' => $this->groups($course, $item['rule']['groups']), 'visible' => $item['rule']['visible'] && ($item['rule']['groups'] === null || $this->groups($course, $item['rule']['groups']) !== null), 'after' => null, 'opens_at' => $moment($item['rule']['opens_at']), 'closes_at' => $moment($item['rule']['closes_at'])],
             ]);
         } catch (ValidationException $e) {
             throw ValidationException::withMessages(['copy' => "No se pudo copiar «{$item['title']}»: ".collect($e->errors())->flatten()->first().' Corrígelo en el original y vuelve a intentar.']);
         }
+    }
+
+    /**
+     * Las que también están en el curso de destino.
+     *
+     * @param  list<string>|null  $groups
+     * @return list<string>|null
+     */
+    private function groups(string $course, ?array $groups): ?array
+    {
+        /** @var list<string> $here */
+        $here = $groups === null ? [] : DB::table('course_groups')->where('course_id', $course)->whereIn('group_id', $groups)->pluck('group_id')->all();
+
+        return $here === [] ? null : $here;
     }
 
     /**

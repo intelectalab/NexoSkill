@@ -44,7 +44,8 @@ final readonly class Calendar implements StudentCalendar
         $student = $child ?? ($this->person->role() === 'STUDENT' ? $this->person->id() : null);
         $courses = $this->myCourses($student);
         $published = array_keys($courses);
-        $items = array_column($this->standing->items($published), null, 'id');
+        $items = $this->standing->items($published);
+        $items = array_column($student === null ? $items : $this->standing->seenBy($student, $items), null, 'id');
         // Quien enseña ve también lo que todavía no publicó: si no, crearlo aquí parecería no hacer nada
         $drafts = $student !== null ? [] : array_column($this->dated->drafts(), null, 'id');
         $courses += array_column($drafts, 'course', 'course_id');

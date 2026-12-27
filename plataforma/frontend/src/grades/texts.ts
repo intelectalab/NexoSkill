@@ -5,6 +5,18 @@ const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1
 export const nbsp = '\u00a0';
 
 export const texts = {
+  missing: {
+    open: (n: number) =>
+      n === 1 ? 'Escribirle a quien falta' : `Escribirles a los ${String(n)} que faltan`,
+    title: (n: number) =>
+      n === 1 ? 'Escribirle a 1 alumno' : `Escribirles a ${String(n)} alumnos`,
+    detail: 'Les llega como aviso y por correo. Quien ya entregó no lo recibe.',
+    text: 'Mensaje',
+    start: 'Todavía estás a tiempo de entregarlo. Si algo te detiene, pregúntame.',
+    send: 'Enviar',
+    cancel: 'Cancelar',
+    sent: (n: number) => (n === 1 ? 'Enviado a 1 persona' : `Enviado a ${String(n)} personas`),
+  },
   loading: 'Abriendo…',
   save: 'Guardar',
   cancel: 'Cancelar',
@@ -100,6 +112,7 @@ export const texts = {
     more: 'Más opciones',
     criterion: (n: number) => `Criterio ${String(n)}`,
     addCriterion: 'Agregar criterio',
+    exampleRubrics: 'Empezar con una rúbrica de ejemplo',
   },
   workTypes: {
     PDF: 'PDF',

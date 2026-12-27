@@ -3,9 +3,12 @@ import { useState } from 'react';
 
 import { day } from '../dates';
 import { panel } from '../panel/api';
+import { useMay } from '../permissions';
+import { useSay } from '../template';
 import { Tag } from '../participation/common';
 import { Button } from '../ui/Button';
 import { csv, download } from '../ui/csv';
+import { Confirm } from '../ui/Confirm';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
@@ -133,7 +136,7 @@ function Person({ person: p, single }: { person: FollowedPerson; single: boolean
             >
               {c.final === null ? t.noFinal : t.final(c.final.shown)}
             </span>
-            {c.reasons.length > 0 && <Remind person={p} course={c} />}
+            {c.reasons.length > 0 && <Remind key={String(c.reminded)} person={p} course={c} />}
           </li>
         ))}
       </ul>
@@ -159,12 +162,16 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
   const [filter, setFilter] = useState<Filter>('CALL');
   const [page, setPage] = useState(1);
   const key = `${course}|${filter}|${String(page)}`;
-  const [data, error] = useLoad(
+  const [data, error, setData] = useLoad(
     async (signal) => ({ key, ...(await reports.followUp(course, filter, page, signal)) }),
     key,
   );
   const [showCourses, setShowCourses] = useState(true);
   const save = useSubmit(async () => download(t.file, await sheet(course, filter)));
+  const say = useSay();
+  const sends = useMay('announcements.send');
+  const [asking, setAsking] = useState(false);
+  const [told, setTold] = useState<{ key: string; sent: number } | null>(null);
   const pick = (next: string) => {
     setCourse(next);
     setPage(1);
@@ -216,10 +223,36 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                     <p role="status" className="font-semibold">
                       {texts.students(shown.total)}
                     </p>
-                    <Button look="plain" disabled={save.busy} onClick={save.run}>
-                      {save.busy ? t.downloading : t.download}
-                    </Button>
+                    <div className="flex flex-wrap gap-2.5">
+                      {sends && filter !== 'ALL' && (
+                        <Button look="plain" onClick={() => setAsking(true)}>
+                          {t.remindAll}
+                        </Button>
+                      )}
+                      <Button look="plain" disabled={save.busy} onClick={save.run}>
+                        {save.busy ? t.downloading : t.download}
+                      </Button>
+                    </div>
                   </div>
+                  {told?.key === `${course}|${filter}` && (
+                    <p role="status" className="text-ok font-semibold">
+                      {say(t.remindedAll(told.sent))}
+                    </p>
+                  )}
+                  {asking && (
+                    <Confirm
+                      title={say(t.remindAllTitle(shown.total))}
+                      detail={t.remindAllDetail}
+                      action={t.remindAllAction}
+                      onConfirm={async () => {
+                        const { sent } = await reports.remindAll(course, filter);
+                        const { signal } = new AbortController();
+                        setData({ key, ...(await reports.followUp(course, filter, page, signal)) });
+                        setTold({ key: `${course}|${filter}`, sent });
+                      }}
+                      onClose={() => setAsking(false)}
+                    />
+                  )}
                   {save.message && <Notice>{save.message}</Notice>}
                   <ul className="divide-line border-line divide-y border-y">
                     {shown.people.map((p) => (

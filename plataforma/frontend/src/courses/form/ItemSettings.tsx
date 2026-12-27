@@ -37,6 +37,14 @@ export function ItemSettings({
   const { rule } = v;
   const set = (next: Partial<Rule>) => onChange({ rule: { ...rule, ...next } });
   const counts = type !== 'LABEL' && type !== 'CERTIFICATE';
+  const groups = course.groups ?? [];
+  // Lo que lleva o puede llevar nota lo ven todos: el promedio es el mismo para el curso
+  const forSome =
+    !kinder &&
+    !['QUIZ', 'TASK', 'SCORM', 'EXTERNAL', 'CERTIFICATE'].includes(type) &&
+    !(type === 'FORUM' && ((v.shared as SharedSettings['FORUM']).weight ?? null) !== null);
+  const groupError = Object.entries(errors).find(([key]) => key.startsWith('rule.groups'))?.[1];
+  const only = forSome ? (rule.groups ?? null) : null;
   const others = course.sections
     .flatMap((s) => s.items)
     .filter((i) => i.id !== item?.id && i.type !== 'LABEL' && i.type !== 'CERTIFICATE');
@@ -83,7 +91,7 @@ export function ItemSettings({
         error={errors['rule.after']}
       />
       <div>
-        {counts && (
+        {counts && only === null && (
           <Check checked={rule.required} onChange={(e) => set({ required: e.target.checked })}>
             {t.required}
           </Check>
@@ -100,6 +108,44 @@ export function ItemSettings({
           {say(t.visible)}
         </Check>
       </div>
+      {forSome && rule.visible && (groups.length > 0 || only !== null) && (
+        <div className="grid gap-2">
+          <Select
+            label={t.whoSees}
+            options={t.audience}
+            value={only === null ? 'ALL' : 'SOME'}
+            onChange={(e) =>
+              set(
+                e.target.value === 'ALL'
+                  ? { groups: null, required: counts && type !== 'LIVE' }
+                  : { groups: [], required: false },
+              )
+            }
+          />
+          {only !== null && (
+            <fieldset>
+              <legend className="sr-only">{t.whichGroups}</legend>
+              {groups.map((g) => (
+                <Check
+                  key={g.id}
+                  checked={only.includes(g.id)}
+                  onChange={(e) =>
+                    set({
+                      groups: groups
+                        .map((x) => x.id)
+                        .filter((id) => (id === g.id ? e.target.checked : only.includes(id))),
+                    })
+                  }
+                >
+                  {g.name}
+                </Check>
+              ))}
+              {counts && <p className="text-muted">{t.someNote}</p>}
+            </fieldset>
+          )}
+          {groupError && <p className="text-bad font-semibold">{groupError}</p>}
+        </div>
+      )}
     </aside>
   );
 }

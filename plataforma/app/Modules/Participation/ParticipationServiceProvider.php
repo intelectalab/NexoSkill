@@ -70,6 +70,7 @@ final class ParticipationServiceProvider extends ServiceProvider
             $course('glossary', function (): void {
                 Route::get('/', [GlossaryController::class, 'index']);
                 Route::post('/', [GlossaryController::class, 'store']);
+                Route::post('files', [GlossaryController::class, 'upload'])->middleware('throttle:uploads');
                 Route::delete('{entry}', [GlossaryController::class, 'destroy'])->whereUuid('entry');
                 Route::post('{entry}/approve', [GlossaryController::class, 'approve'])->whereUuid('entry');
             });

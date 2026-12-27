@@ -45,6 +45,7 @@ import { StepNav, StepsBar } from './StepNav';
 import { openItem, SectionItems } from './SectionItems';
 import { SelfModules } from './SelfModules';
 import { countOf, placeOf, resumeAt, started } from './steps';
+import { MyClasses, MyClassmates } from './LearnGroup';
 import { useCourseTab } from './tabs';
 import { texts } from './texts';
 
@@ -266,6 +267,7 @@ export function CourseView({ id }: { id: string }) {
     practice: useFeature('practice'),
     mocks: useFeature('mocks'),
     certificate: useFeature('certificates'),
+    timetable: useFeature('timetable'),
   };
   const [pick, setTab] = useCourseTab<Tab>(id);
   const [shown, error] = useLoad((signal) => learn.course(id, signal), id);
@@ -281,6 +283,8 @@ export function CourseView({ id }: { id: string }) {
     practice: on.practice && shown.practice === true,
     mocks: only || (on.mocks && shown.mocks === true),
     marks: !only,
+    classes: !only && (shown.classes === true || (on.timetable && shown.timetable === true)),
+    mates: !only && shown.people === true,
     certificate: on.certificate && !only,
   };
   const tabs = (Object.keys(t.tabs) as Tab[])
@@ -308,6 +312,8 @@ export function CourseView({ id }: { id: string }) {
         </div>
       )}
       {tab === 'marks' && <MyMarks courseId={id} />}
+      {tab === 'classes' && <MyClasses courseId={id} />}
+      {tab === 'mates' && <MyClassmates courseId={id} />}
       {tab === 'certificate' && <MyCertificate courseId={id} />}
     </section>
   );

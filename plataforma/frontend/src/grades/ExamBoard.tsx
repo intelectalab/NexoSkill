@@ -16,6 +16,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { exam, type ExamPerson, type ExamState } from './api';
 import { examTexts } from './examTexts';
 import { texts } from './texts';
+import { WriteMissing } from './WriteMissing';
 
 const t = examTexts.board;
 const cell = 'border-line border-b px-3 py-3 align-middle';
@@ -109,6 +110,7 @@ function People({
           {running > 0 && <p>{t.running(running)}</p>}
         </div>
         <div className="flex flex-wrap gap-2.5">
+          <WriteMissing {...at} left={students.length - done} />
           {may && (
             <Button
               look="plain"

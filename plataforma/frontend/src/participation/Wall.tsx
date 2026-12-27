@@ -13,7 +13,15 @@ import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { act, read, type Room, roomOf, type WallPost, type WallState } from './api';
+import {
+  act,
+  read,
+  type Room,
+  roomOf,
+  type WallAccepts,
+  type WallPost,
+  type WallState,
+} from './api';
 import { Comments } from './Comments';
 import { Attach, By, card, joined, Like, More, PlainText, PostFiles, Quiet, Tag } from './common';
 import { texts } from './texts';
@@ -69,6 +77,7 @@ export function Wall({
         <NewPost
           room={room}
           columns={columns}
+          accepts={shown.accepts ?? 'ALL'}
           review={shown.review && !shown.staff}
           onDone={async () => {
             setShown(await read<WallState>(room));
@@ -186,10 +195,12 @@ export function Wall({
 function NewPost({
   room,
   columns,
+  accepts,
   review,
   onDone,
 }: {
   room: Room;
+  accepts: WallAccepts;
   columns: { id: string; label: string }[];
   review: boolean;
   onDone: () => Promise<void>;
@@ -220,7 +231,7 @@ function NewPost({
     >
       {form.message && <Notice>{form.message}</Notice>}
       <TextArea
-        label={t.label}
+        label={accepts === 'TEXT' ? t.labelText : t.label}
         rows={3}
         maxLength={5000}
         value={body}
@@ -236,13 +247,16 @@ function NewPost({
           error={form.fields.column_id}
         />
       )}
-      <Attach
-        room={room}
-        files={files}
-        onChange={setFiles}
-        onBusy={setUploading}
-        error={form.fields.file_ids}
-      />
+      {accepts !== 'TEXT' && (
+        <Attach
+          room={room}
+          files={files}
+          onChange={setFiles}
+          onBusy={setUploading}
+          error={form.fields.file_ids}
+          onlyPhotos={accepts === 'PHOTOS'}
+        />
+      )}
       {review && <p className="text-muted">{texts.reviewNote}</p>}
       <Button type="submit" className="justify-self-start" disabled={form.busy || uploading}>
         {t.post}

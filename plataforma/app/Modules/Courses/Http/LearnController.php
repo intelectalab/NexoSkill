@@ -73,6 +73,16 @@ final readonly class LearnController
         return new JsonResponse(['data' => $this->courses->show($this->person->id(), $course)]);
     }
 
+    public function classes(string $course): JsonResponse
+    {
+        return new JsonResponse(['data' => $this->courses->classes($this->person->id(), $course)]);
+    }
+
+    public function people(string $course): JsonResponse
+    {
+        return new JsonResponse(['data' => $this->courses->classmates($this->person->id(), $course)]);
+    }
+
     public function item(string $course, string $item): JsonResponse
     {
         return new JsonResponse(['data' => $this->courses->item($this->person->id(), $course, $item)]);

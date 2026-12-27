@@ -26,6 +26,7 @@ final class ReportsServiceProvider extends ServiceProvider
         Route::prefix('api/v1')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
             Route::get('follow-up', [ReportController::class, 'followUp'])->middleware('may:reports.view');
             Route::get('follow-up/people', [ReportController::class, 'find'])->middleware('may:reports.view');
+            Route::post('follow-up/remind', [ReportController::class, 'remindAll'])->middleware(['may:reports.view', 'may:announcements.send', 'throttle:announcements']);
             Route::post('follow-up/{student}/remind', [ReportController::class, 'remind'])->whereUuid('student')->middleware(['may:reports.view', 'may:announcements.send']);
             Route::get('panel', [PanelController::class, 'show'])->middleware('may:reports.view');
             Route::get('panel/visits', [PanelController::class, 'visits'])->middleware('may:reports.view');
