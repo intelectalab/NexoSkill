@@ -112,7 +112,7 @@ final readonly class WebPages
 
     public function ownBrand(): bool
     {
-        return (bool) DB::table('tenant_settings')->value('own_brand');
+        return $this->features->ownBrand();
     }
 
     private function author(): ?string

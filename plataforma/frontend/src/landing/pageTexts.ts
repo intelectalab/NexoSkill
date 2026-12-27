@@ -28,8 +28,8 @@ export const pageTexts = {
         'La inscripción la cobras como ya lo haces: en caja, por transferencia o en línea. Tú registras el pago y das el acceso.',
       ],
       [
-        'Cada mes, si lo activas',
-        'El aula prepara el cobro de cada mes y le avisa a quien le toca pagar. El dinero entra a tu cuenta.',
+        'Cada mes, si vendes por planes',
+        'El alumno toma un plan mensual y el aula le avisa cuando toca renovar. El dinero entra a tu cuenta.',
       ],
     ],
   },
@@ -89,7 +89,7 @@ export const pageTexts = {
           'Cobros',
           [
             'Inscripciones y cuotas',
-            'Mensualidades',
+            'Planes por mes',
             'Cupones',
             ...(has('invoices') ? ['Boletas y facturas'] : []),
           ],

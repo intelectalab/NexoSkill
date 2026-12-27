@@ -249,3 +249,14 @@ it('la página de precios muestra los planes publicados y vuelve a los escritos 
     School::db()->table('plans')->where('code', 'BUSINESS')->update(['is_public' => false]);
     expect($plan)->toMatchArray(['title' => 'Business', 'price' => 'S/ 1,190 al mes'])->and($plan['text'])->toContain('Hasta 1,000 alumnos')->toContain('Certificados')->toContain('Conexión con Moodle')->not->toContain('Dominio')->not->toContain('IA');
 });
+
+it('sin marca propia en su plan se guarda el logo, y los colores quedan como estaban', function (): void {
+    ($this->give)(['OWN_BRAND' => 0]);
+    ($this->as)('admin');
+    // Aunque el equipo la haya dejado encendida, manda el plan: la pantalla y el servidor dicen lo mismo
+    $this->school->call('GET', '/institution')->assertOk()->assertJsonPath('data.own_brand', false);
+    $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#123456'])->assertOk()->assertJsonPath('data.brand_color', '#b0124a');
+    $this->school->call('POST', '/institution/logo', ['logo' => UploadedFile::fake()->image('logo.png', 300, 100)])->assertOk();
+    ($this->give)(['OWN_BRAND' => 1]);
+    $this->school->call('GET', '/institution')->assertJsonPath('data.own_brand', true);
+});

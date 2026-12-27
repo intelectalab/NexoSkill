@@ -18,6 +18,11 @@ final readonly class UsedFeatures implements Features
         return DB::table('tenants')->where('kind', 'TEACHER')->exists();
     }
 
+    public function ownBrand(): bool
+    {
+        return (bool) DB::table('tenant_settings')->value('own_brand') && $this->plan->allows('OWN_BRAND');
+    }
+
     public function sells(): bool
     {
         return $this->uses('sales') && $this->plan->allows('SALES');

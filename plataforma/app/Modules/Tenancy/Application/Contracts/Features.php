@@ -10,6 +10,9 @@ interface Features
     /** Es la cuenta personal de un docente, no una institución. */
     public function isPersonal(): bool;
 
+    /** Cambia sus colores, su letra y el diseño de su página: lo traen su plan y el equipo de NexoSkill. El logo se cambia siempre. */
+    public function ownBrand(): bool;
+
     /** Las demás solo dejan de mostrarse; vender, además, se cierra. */
     public function sells(): bool;
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Tenancy\Http;
 
 use App\Modules\Files\Application\Contracts\ImageStore;
+use App\Modules\Tenancy\Application\Contracts\Features;
 use App\Modules\Tenancy\Application\Look;
 use App\Modules\Tenancy\Application\Template;
 use App\Shared\Tenancy\Level;
@@ -19,7 +20,7 @@ use Illuminate\Validation\Rule;
 /** El administrador de la institución elige sus colores, su letra, su nivel y su diseño. La interfaz ajusta el color para que se lea en cada tema. */
 final class AppearanceController
 {
-    public function __invoke(Request $request, TenantContext $context): JsonResponse
+    public function __invoke(Request $request, TenantContext $context, Features $features): JsonResponse
     {
         $request->merge(['brand_color' => mb_strtolower($request->string('brand_color')->value())]);
         $look = $request->input('look');
@@ -51,7 +52,7 @@ final class AppearanceController
             $wanted['look_json'] = Look::toJson($request->array('look'));
         }
 
-        if (! DB::table('tenant_settings')->value('own_brand')) {
+        if (! $features->ownBrand()) {
             // Su plan no la trae: solo puede cambiar de tipo. El logo va aparte y siempre se puede
             $wanted = array_intersect_key($wanted, ['level' => 0]);
         }
