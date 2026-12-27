@@ -62,6 +62,15 @@ final readonly class UsedFeatures implements Features
         return in_array(DB::table('tenant_settings')->value('level'), [Level::Higher->value, Level::Academy->value, Level::Center->value, Level::Company->value], true);
     }
 
+    public function monthlyPayer(): ?string
+    {
+        return $this->isPersonal() ? null : match (DB::table('tenant_settings')->value('level')) {
+            Level::Kinder->value, Level::Primary->value, Level::School->value => 'FAMILY',
+            Level::Higher->value, Level::Center->value => 'STUDENT',
+            default => null,
+        };
+    }
+
     public function showsWeb(): bool
     {
         return (bool) DB::table('tenant_settings')->value('web_open');

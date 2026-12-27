@@ -25,15 +25,22 @@ type Saving = { price: string; parts: number; free: number } & ModuleInput & {
 /** Cuánto cuesta y en cuántas veces se paga. El mismo precio que se ve en «Ventas». */
 export function Sale({
   offer,
+  free,
+  onFree,
   onChange,
 }: {
   offer: CourseOffer;
+  /** Cualquiera se inscribe sin pagar. */
+  free: boolean;
+  onFree: (free: boolean) => void;
   onChange: (offer: CourseOffer) => void;
 }) {
   const say = useSay();
   const [kind, setKind] = useState<Kind>(
     offer.price === null || !offer.listed
-      ? 'none'
+      ? free
+        ? 'free'
+        : 'none'
       : offer.mode === 'MODULES'
         ? 'modules'
         : offer.parts > 1
@@ -80,15 +87,16 @@ export function Sale({
         value={kind}
         onPick={(next: Kind) => {
           setKind(next);
+          if (free !== (next === 'free')) onFree(next === 'free');
           if (next === 'modules') {
             const saved = inputOf(offer);
             if (saved) sell(saved);
             return;
           }
           set({
-            listed: next !== 'none',
+            listed: next === 'one' || next === 'parts',
             parts: next === 'parts' ? Math.max(2, offer.parts) : 1,
-            ...(next === 'none' ? { featured: false } : {}),
+            ...(next === 'none' || next === 'free' ? { featured: false } : {}),
           });
         }}
       />

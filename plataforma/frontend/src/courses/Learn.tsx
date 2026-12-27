@@ -38,6 +38,7 @@ import { CourseBand } from './CourseBand';
 import { CourseCard } from './CourseCard';
 import { cardGrid } from './facts';
 import { PathsLink } from './MyPaths';
+import { OpenCourses } from './OpenCourses';
 import { PracticeItem } from './PracticeItem';
 import { columns, CourseIndex, SectionBox } from './sections';
 import { StepNav, StepsBar } from './StepNav';
@@ -89,6 +90,13 @@ export function MyCourses() {
             </li>
           ))}
         </ul>
+      )}
+      {shown && !guest && (
+        <OpenCourses
+          courses={(shown.open ?? []).filter((c) => mocks || c.mode !== 'MOCKS')}
+          waiting={shown.waiting ?? []}
+          onWait={(waiting) => setShown({ ...shown, waiting })}
+        />
       )}
       {(shown?.waiting ?? []).length > 0 && (
         <section className="grid gap-3">
@@ -155,7 +163,11 @@ function Mine({ course: c }: { course: MyCourse }) {
           )}
         </span>
       </span>
-      {c.on_hold && <span className="text-warn font-semibold">{t.onHoldShort}</span>}
+      {c.on_hold && (
+        <span className="text-warn font-semibold">
+          {c.hold_month ? t.pausedShort : t.onHoldShort}
+        </span>
+      )}
       {c.on_trial && <span className="font-semibold">{say(t.onTrialShort)}</span>}
       {locked && <span className="font-semibold">{locked}</span>}
       {over && <span className="font-semibold">{texts.list.over}</span>}
@@ -345,15 +357,19 @@ export function LearnerContent({
         <Dates course={course} />
         {course.on_hold && (
           <div className="bg-warn-soft text-warn grid justify-items-start gap-1 rounded-2xl p-5">
-            <p>{say(t.onHold)}</p>
-            {sells && (
+            <p>{say(course.hold_month ? t.paused : t.onHold)}</p>
+            {course.hold_month ? (
+              <Link to="/pagos" className="inline-flex min-h-11 items-center font-semibold">
+                {t.payments}
+              </Link>
+            ) : sells ? (
               <Link
                 to="/catalogo/compras"
                 className="inline-flex min-h-11 items-center font-semibold"
               >
                 {t.pay}
               </Link>
-            )}
+            ) : null}
           </div>
         )}
         {course.on_trial && (

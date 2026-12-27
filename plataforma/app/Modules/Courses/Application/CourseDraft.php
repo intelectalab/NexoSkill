@@ -68,7 +68,7 @@ final readonly class CourseDraft
             'world' => $course->world,
             'category' => $course->category, 'difficulty' => $course->difficulty, 'goals' => $course->goals, 'mode' => $course->mode, 'has_practice' => $course->has_practice, 'has_ranking' => $course->has_ranking, 'has_mocks' => $course->has_mocks, 'hours' => $course->hours,
             'starts_on' => $course->starts_on, 'ends_on' => $course->ends_on, 'enroll_from' => $course->enroll_from, 'enroll_until' => $course->enroll_until,
-            'access_days' => $course->access_days, 'after_end' => $course->after_end, 'after_days' => $course->after_days, 'seats' => $course->seats, 'enroll_key' => $course->enroll_key,
+            'access_days' => $course->access_days, 'after_end' => $course->after_end, 'after_days' => $course->after_days, 'seats' => $course->seats, 'enroll_key' => $course->enroll_key, 'self_enroll' => $course->self_enroll,
             'publish_at' => $course->publish_at, 'publish_problem' => $course->publish_problem, 'archived' => $course->status === 'ARCHIVED',
             'cover' => $course->cover === null ? null : json_decode($course->cover, true),
             'version' => $course->number,

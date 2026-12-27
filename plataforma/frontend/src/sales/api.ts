@@ -138,6 +138,8 @@ export interface CatalogCourse extends ForSale, AboutCourse {
   /** No le quedan cupos, y en qué puesto espera uno quien mira. */
   full?: boolean;
   waiting?: number | null;
+  /** Gratuito: se entra sin pagar, con o sin clave. Null: se vende. */
+  with_key?: boolean | null;
 }
 export interface CatalogBundle extends ForSale {
   courses: string[];

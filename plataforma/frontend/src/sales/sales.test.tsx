@@ -426,7 +426,7 @@ it('el curso en espera dice por qué y lleva a pagar', async () => {
   };
   open('STUDENT', '/cursos/c1');
   expect(await screen.findByText(/Tienes una cuota vencida/)).toBeVisible();
-  expect(screen.getByText('Se abre cuando pagues la cuota vencida')).toBeVisible();
+  expect(screen.getByText('Se abre cuando se confirme tu pago vencido')).toBeVisible();
   expect(screen.getByRole('link', { name: 'Ver mis compras' })).toHaveAttribute(
     'href',
     '/catalogo/compras',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Agenda\Application;
 
+use App\Modules\Agenda\Application\Contracts\StudentCalendar;
 use App\Modules\Assessment\Application\Contracts\PersonalDates;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
@@ -22,43 +23,52 @@ use Illuminate\Support\Str;
  * Junta al momento lo que tiene fecha: cierres, plazos, clases y lo escrito a mano. No guarda copias,
  * así que cambiar una fecha en el curso la cambia aquí.
  */
-final readonly class Calendar
+final readonly class Calendar implements StudentCalendar
 {
     /** Con qué casilla se muestra u oculta cada cosa. */
     private const array GROUPS = ['OPENS' => 'DUE', 'CLOSES' => 'DUE', 'DUE' => 'DUE', 'CLASS' => 'CLASS', 'STARTS' => 'COURSE', 'ENDS' => 'COURSE', 'PAYMENT' => 'PAYMENT', 'EVENT' => 'EVENT', 'REMINDER' => 'EVENT'];
 
     public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private CourseStanding $standing, private LiveClasses $classes, private MockDates $mocks, private DatedItems $dated, private PaymentDates $payments, private PersonalDates $dates) {}
 
-    /** @return list<array<string, mixed>> por hora */
-    public function between(CarbonImmutable $from, CarbonImmutable $to): array
+    public function ofStudent(string $studentId, CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $courses = $this->myCourses();
+        return $this->context->elevate(fn (): array => $this->between($from, $to, $studentId));
+    }
+
+    /**
+     * @param  string|null  $child  de quién, cuando lo mira su familia
+     * @return list<array<string, mixed>> por hora
+     */
+    public function between(CarbonImmutable $from, CarbonImmutable $to, ?string $child = null): array
+    {
+        $student = $child ?? ($this->person->role() === 'STUDENT' ? $this->person->id() : null);
+        $courses = $this->myCourses($student);
         $published = array_keys($courses);
         $items = array_column($this->standing->items($published), null, 'id');
         // Quien enseña ve también lo que todavía no publicó: si no, crearlo aquí parecería no hacer nada
-        $drafts = $this->person->role() === 'STUDENT' ? [] : array_column($this->dated->drafts(), null, 'id');
+        $drafts = $student !== null ? [] : array_column($this->dated->drafts(), null, 'id');
         $courses += array_column($drafts, 'course', 'course_id');
-        if ($this->person->role() === 'STUDENT') {
-            $dues = $this->dates->dues(array_values($items), $this->person->id());
-            $closes = $this->dates->closes(array_values($items), $this->person->id());
+        if ($student !== null) {
+            $dues = $this->dates->dues(array_values($items), $student);
+            $closes = $this->dates->closes(array_values($items), $student);
             $items = array_map(fn (array $i): array => [...$i, 'due_at' => $dues[$i['id']], 'closes_at' => $closes[$i['id']]], $items);
         }
         $items += $drafts;
         $ids = array_keys($courses);
-        $done = $this->done($published);
+        $done = $this->done($published, $student);
         $zone = $this->zone();
         $entries = [];
-        $add = function (string $kind, string $at, string $id, string $title, ?string $course, array $more = []) use (&$entries, $from, $to, $courses): void {
+        $add = function (string $kind, string $at, string $id, string $title, ?string $course, array $more = []) use (&$entries, $from, $to, $courses, $child): void {
             $when = CarbonImmutable::parse($at);
             if ($when >= $from && $when < $to) {
                 $entries[] = ['id' => "$kind:$id", 'kind' => $kind, 'at' => $when->toIso8601String(), 'title' => $title, 'course' => $course === null ? null : ['id' => $course, 'title' => $courses[$course] ?? ''],
-                    'group' => self::GROUPS[$kind], 'type' => null, 'minutes' => null, 'all_day' => false, 'path' => null, 'url' => null, 'note' => null, 'done' => false, 'cancelled' => false, 'draft' => false, 'movable' => false, 'tells' => false, 'event' => null, ...$more];
+                    'group' => self::GROUPS[$kind], 'type' => null, 'minutes' => null, 'all_day' => false, 'path' => null, 'url' => null, 'note' => null, 'done' => false, 'cancelled' => false, 'draft' => false, 'movable' => false, 'tells' => false, 'event' => null, ...$more, ...($child !== null && $kind !== 'PAYMENT' ? ['path' => null] : [])];
             }
         };
         // Lo que dura un día entero va al mediodía de la institución, para que ninguna hora lo mueva al día de al lado
         $whole = fn (string $day): string => CarbonImmutable::parse("$day 12:00", $zone)->toIso8601String();
-        $edits = $this->person->role() !== 'STUDENT' && $this->person->may('calendar.edit') && $this->person->may('courses.edit');
-        $exams = $this->person->role() !== 'STUDENT' && $this->person->may('calendar.edit') && $this->person->may('exams.manage');
+        $edits = $student === null && $this->person->may('calendar.edit') && $this->person->may('courses.edit');
+        $exams = $student === null && $this->person->may('calendar.edit') && $this->person->may('exams.manage');
 
         foreach ($items as $id => $item) {
             if ($item['type'] === 'LIVE') {
@@ -80,7 +90,7 @@ final readonly class Calendar
                     ['minutes' => $class['minutes'], 'cancelled' => $class['cancelled'], 'path' => $this->path($class['course_id'], $class['item_id']), 'type' => 'LIVE', 'done' => isset($done[$class['item_id']]), 'draft' => isset($drafts[$class['item_id']]), 'movable' => $edits && ! $class['cancelled'], 'tells' => ! isset($drafts[$class['item_id']])]);
             }
         }
-        foreach ($this->mocks->dated() as $mock) {
+        foreach ($this->mocks->dated($child) as $mock) {
             foreach (['OPENS' => $mock['opens_at'], 'CLOSES' => $mock['closes_at']] as $kind => $at) {
                 if ($at !== null) {
                     $add($kind, $at, $mock['id'], $mock['title'], isset($courses[$mock['course_id']]) ? $mock['course_id'] : null, ['path' => "/cursos/{$mock['course_id']}/".($this->person->role() === 'STUDENT' ? 'simulacros' : 'evaluaciones'), 'type' => 'MOCK', 'group' => 'EXAM', 'done' => $mock['done'], 'draft' => $mock['draft'], 'movable' => $exams, 'tells' => ! $mock['draft']]);
@@ -94,18 +104,20 @@ final readonly class Calendar
                 }
             }
         }
-        foreach ($this->payments->due($from->setTimezone($zone)->toDateString(), $to->setTimezone($zone)->addDay()->toDateString()) as $due) {
-            $add('PAYMENT', $whole($due['day']), $due['id'], $due['title'], null, ['all_day' => true, 'path' => $this->person->role() === 'STUDENT' ? '/catalogo/compras' : '/ventas']);
+        foreach ($this->payments->due($from->setTimezone($zone)->toDateString(), $to->setTimezone($zone)->addDay()->toDateString(), $child) as $due) {
+            $add('PAYMENT', $whole($due['day']), $due['id'], $due['title'], null, ['all_day' => true, 'path' => $due['path']]);
         }
         $me = $this->person->id();
-        $mayEdit = $this->person->may('calendar.edit');
+        $mayEdit = $child === null && $this->person->may('calendar.edit');
         $events = DB::table('calendar_events')->where('starts_at', '>=', $from)->where('starts_at', '<', $to)
+            // Lo que el niño anotó para sí mismo es suyo
+            ->when($child !== null, fn (Builder $q) => $q->whereIn('audience', ['ALL', 'COURSE']))
             // La base deja al personal ver los eventos de todos los cursos; aquí, solo los suyos
             ->when(! $this->person->isAdministrator(), fn (Builder $q) => $q->where(fn (Builder $w) => $w->whereNull('course_id')->orWhereIn('course_id', $ids)))->get();
         foreach ($events as $e) {
             $mine = $e->created_by === $me || ($this->person->isAdministrator() && $e->audience !== 'PERSONAL');
             $add($e->kind, $e->starts_at, $e->id, $e->title, $e->course_id, ['minutes' => $e->kind === 'EVENT' ? $e->duration_minutes : null, 'url' => $e->url, 'note' => $e->note, 'movable' => $mine && $mayEdit,
-                'event' => ['id' => $e->id, 'audience' => $e->audience, 'editable' => $mine, 'series' => $e->series_id !== null]]);
+                'event' => ['id' => $e->id, 'audience' => $e->audience, 'editable' => $mine && $child === null, 'series' => $e->series_id !== null]]);
         }
         usort($entries, fn (array $a, array $b): int => [CarbonImmutable::parse($a['at'])->getTimestamp(), $a['title']] <=> [CarbonImmutable::parse($b['at'])->getTimestamp(), $b['title']]);
 
@@ -186,9 +198,9 @@ final readonly class Calendar
     }
 
     /** @return array<string, string> */
-    private function myCourses(): array
+    private function myCourses(?string $student): array
     {
-        return $this->person->role() === 'STUDENT' ? $this->courses->attended($this->person->id()) : $this->standing->followed();
+        return $student !== null ? $this->courses->attended($student) : $this->standing->followed();
     }
 
     /** Un alumno abre la actividad; quien enseña, su curso: en el editor está la fecha. */
@@ -201,14 +213,14 @@ final readonly class Calendar
      * @param  list<string>  $courses
      * @return array<string, true>
      */
-    private function done(array $courses): array
+    private function done(array $courses, ?string $student): array
     {
-        if ($this->person->role() !== 'STUDENT') {
+        if ($student === null) {
             return [];
         }
         $done = [];
         foreach ($courses as $course) {
-            $done += array_fill_keys($this->standing->of($course, $this->person->id())[0]['done'] ?? [], true);
+            $done += array_fill_keys($this->standing->of($course, $student)[0]['done'] ?? [], true);
         }
 
         return $done;

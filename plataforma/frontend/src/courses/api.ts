@@ -122,6 +122,7 @@ export type SetupInput = Partial<
     | 'after_days'
     | 'seats'
     | 'enroll_key'
+    | 'self_enroll'
   > & {
     modules: number;
     /** Cuándo se abre cada módulo; el que falta, desde el inicio. */
@@ -169,6 +170,8 @@ export interface Draft {
   after_days?: number;
   seats?: number | null;
   enroll_key?: string | null;
+  /** Gratuito: cualquiera de la institución se inscribe por su cuenta. */
+  self_enroll?: boolean;
   /** Se publica solo en ese momento. */
   publish_at?: string | null;
   /** Por qué no pudo. */
@@ -297,6 +300,8 @@ export interface LearnItem {
 export interface LearnCourse extends WorldLook {
   /** Hay una cuota vencida: algo espera hasta que la pague. */
   on_hold?: boolean;
+  /** Está en espera por lo que se paga cada mes. */
+  hold_month?: boolean;
   /** Lo está probando: solo se abre el comienzo. */
   on_trial?: boolean;
   id: string;
@@ -351,6 +356,8 @@ export interface MyCourse extends WorldLook {
   shut?: Lock | null;
   /** Hay una cuota vencida. */
   on_hold?: boolean;
+  /** Está en espera por lo que se paga cada mes. */
+  hold_month?: boolean;
   on_trial?: boolean;
   /** Lo primero que le falta y ya se abre. */
   next: { id: string; title: string; type: ItemType } | null;
@@ -535,6 +542,20 @@ export interface Waiting {
   alone: boolean;
 }
 
+/** Un curso gratuito que todavía no toma. */
+export interface OpenCourse extends WorldLook {
+  id: string;
+  title: string;
+  cover?: Scene | null;
+  category?: string | null;
+  mode?: CourseMode;
+  summary: string | null;
+  with_key: boolean;
+  /** Por qué hoy no se puede entrar. */
+  closed: string | null;
+  full: boolean;
+}
+
 export const learn = {
   /** Avisos cortos para los niños de kinder, que se les leen en voz alta. */
   spoken: (signal: AbortSignal) =>
@@ -545,7 +566,7 @@ export const learn = {
     request<Data<MyCourse[]>>('GET', '/learn/courses', { signal }).then(data),
   /** Con `can_join`, algún curso recibe a quien tenga su clave. */
   mine: (signal: AbortSignal) =>
-    request<Data<MyCourse[]> & { can_join?: boolean; waiting?: Waiting[] }>(
+    request<Data<MyCourse[]> & { can_join?: boolean; waiting?: Waiting[]; open?: OpenCourse[] }>(
       'GET',
       '/learn/courses',
       { signal },
@@ -554,6 +575,10 @@ export const learn = {
     request<Data<{ id: string }>>('POST', '/learn/courses/join', { body: { key } }).then(data),
   wait: (key: string) =>
     request<Data<Waiting[]>>('POST', '/learn/courses/wait', { body: { key } }).then(data),
+  enter: (course: string, key: string) =>
+    request<unknown>('POST', `/learn/courses/${course}/enter`, { body: { key } }),
+  waitOpen: (course: string) =>
+    request<Data<Waiting[]>>('POST', `/learn/courses/${course}/wait`).then(data),
   leaveWait: (course: string) => request<undefined>('DELETE', `/learn/courses/${course}/wait`),
   course: (id: string, signal?: AbortSignal) =>
     request<Data<LearnCourse>>('GET', `/learn/courses/${id}`, signal ? { signal } : {}).then(data),

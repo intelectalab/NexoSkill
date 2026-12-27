@@ -85,6 +85,11 @@ it('un curso en espera por una deuda no interrumpe el examen que ya empezó', fu
         {
             return $this->courses;
         }
+
+        public function sold(array $courseIds): array
+        {
+            return [];
+        }
     };
     app()->instance(SeatHolds::class, $holds);
     ($this->as)('ana');

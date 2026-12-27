@@ -1,12 +1,12 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useContext, useState } from 'react';
 
 import { plainDay, when } from '../dates';
 import { asApiError } from '../http';
 import type { Role } from '../institution/api';
 import { useMay } from '../permissions';
 import { useOpening } from '../router';
-import { useFeature, useSay } from '../template';
+import { monthlyPayer, TemplateContext, useFeature, useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Link } from '../ui/Link';
@@ -32,7 +32,8 @@ type Doing =
   | { is: 'move'; entry: Entry; to: string }
   | { is: 'connect' };
 
-export function Calendar({ role }: { role: Role }) {
+/** Con `child`, el de ese alumno, para su familia: se mira y no se cambia. */
+export function Calendar({ role, child = null }: { role: Role; child?: string | null }) {
   const say = useSay();
   const today = dayKey(new Date());
   const [view, setView] = useState<View>('month');
@@ -50,8 +51,8 @@ export function Calendar({ role }: { role: Role }) {
   end.setDate(from.getDate() + cells.length);
   const key = `${dayKey(from)}|${String(cells.length)}`;
   const [loaded, error] = useLoad(
-    async (signal) => ({ key, list: await agenda.between(from, end, signal) }),
-    `${key}|${String(version)}`,
+    async (signal) => ({ key, list: await agenda.between(from, end, signal, child) }),
+    `${key}|${String(version)}|${child ?? ''}`,
   );
   // Mientras llega otro mes no se muestra el anterior como si fuera ese
   const all = loaded?.key === key ? loaded.list : null;
@@ -64,14 +65,20 @@ export function Calendar({ role }: { role: Role }) {
     (all ?? []).flatMap((e) => (e.course ? [[e.course.id, e.course.title]] : [])),
   ) as Record<string, string>;
 
-  const edits = useMay('calendar.edit');
+  const edits = useMay('calendar.edit') && child === null;
   const sales = useFeature('sales');
+  const payer = monthlyPayer(useContext(TemplateContext).level ?? 'SCHOOL');
+  // Lo que se compra, o lo que se paga cada mes si le toca a quien mira
+  const pays =
+    role === 'PARENT'
+      ? payer === 'FAMILY'
+      : role === 'STUDENT'
+        ? sales || payer === 'STUDENT'
+        : role === 'COORDINATOR' && (sales || payer !== null);
   const timetable = useFeature('timetable');
   const mocks = useFeature('mocks');
   useOpening(edits, () => setDoing({ is: 'create', day: today }));
-  const groups = (Object.keys(t.groups) as EntryGroup[]).filter(
-    (g) => g !== 'PAYMENT' || (sales && role !== 'TEACHER'),
-  );
+  const groups = (Object.keys(t.groups) as EntryGroup[]).filter((g) => g !== 'PAYMENT' || pays);
 
   const step = (n: number) => {
     setDay(null);
@@ -172,9 +179,15 @@ export function Calendar({ role }: { role: Role }) {
               </button>
             ))}
           </div>
-          <Button look="plain" className="max-sm:px-3" onClick={() => setDoing({ is: 'connect' })}>
-            {t.connect}
-          </Button>
+          {child === null && (
+            <Button
+              look="plain"
+              className="max-sm:px-3"
+              onClick={() => setDoing({ is: 'connect' })}
+            >
+              {t.connect}
+            </Button>
+          )}
           {edits && (
             <Button
               className="max-sm:px-3"

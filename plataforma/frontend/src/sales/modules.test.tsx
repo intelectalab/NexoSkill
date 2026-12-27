@@ -149,7 +149,7 @@ const answered = () => {
 };
 function Page() {
   const [now, setNow] = useState(offer);
-  return <Sale offer={now} onChange={setNow} />;
+  return <Sale free={false} onFree={() => undefined} offer={now} onChange={setNow} />;
 }
 
 it('se configura por módulos: propone una cuota por módulo, guarda solo y avisa lo que conviene mirar', async () => {
@@ -194,7 +194,14 @@ it('se configura por módulos: propone una cuota por módulo, guarda solo y avis
 });
 
 it('en un colegio no se ofrece', () => {
-  render(<Sale offer={{ ...offer, may_modules: false }} onChange={() => undefined} />);
+  render(
+    <Sale
+      free={false}
+      onFree={() => undefined}
+      offer={{ ...offer, may_modules: false }}
+      onChange={() => undefined}
+    />,
+  );
   expect(screen.queryByRole('button', { name: /^Por módulos/ })).toBeNull();
 });
 

@@ -19,6 +19,7 @@ final class FamilyServiceProvider extends ServiceProvider
                 Route::get('/', [FamilyController::class, 'show']);
                 Route::get('attendance', [FamilyController::class, 'attendance']);
                 Route::get('schedule', [FamilyController::class, 'schedule']);
+                Route::get('calendar', [FamilyController::class, 'calendar']);
                 Route::post('attendance/{sheet}/excuse', [FamilyController::class, 'excuse'])->whereUuid('sheet');
                 Route::get('courses/{course}', [FamilyController::class, 'course'])->whereUuid('course');
             });

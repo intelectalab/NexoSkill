@@ -62,6 +62,12 @@ final readonly class Enrollments implements CourseSeats
         });
     }
 
+    public function studying(): array
+    {
+        /** @var list<string> */
+        return DB::table('enrollments')->where('status', 'ACTIVE')->distinct()->pluck('student_id')->all();
+    }
+
     /**
      * Pegar una lista de correos o códigos, uno por línea, copiada de Excel.
      *

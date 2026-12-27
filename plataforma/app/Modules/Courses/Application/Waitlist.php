@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Courses\Application\Contracts\Waiting;
 use App\Modules\Courses\Domain\Events\SeatFreed;
 use App\Modules\Courses\Domain\Events\SeatOffered;
@@ -22,7 +23,7 @@ final readonly class Waitlist implements Waiting
 {
     private const int TURN_HOURS = 48;
 
-    public function __construct(private TenantContext $context, private Enrollments $enrollments, private StudentDirectory $people) {}
+    public function __construct(private TenantContext $context, private Enrollments $enrollments, private StudentDirectory $people, private SeatHolds $holds) {}
 
     public function of(string $studentId): array
     {
@@ -38,6 +39,12 @@ final readonly class Waitlist implements Waiting
     public function enter(string $courseId, string $studentId): void
     {
         $this->add($courseId, $studentId, alone: false, field: 'course');
+    }
+
+    /** A un curso gratuito: cuando haya lugar entra solo. */
+    public function enterAlone(string $courseId, string $studentId): void
+    {
+        $this->add($courseId, $studentId, alone: true, field: 'course');
     }
 
     /** Con la clave del curso: cuando haya lugar entra solo. */
@@ -83,7 +90,7 @@ final readonly class Waitlist implements Waiting
     private function advance(string $courseId): void
     {
         DB::transaction(function () use ($courseId): void {
-            $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->first(['seats', 'enroll_key', 'status', 'published_version_id']);
+            $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->first(['seats', 'enroll_key', 'self_enroll', 'status', 'published_version_id']);
             if ($course === null || $course->status !== 'PUBLISHED' || isset($this->enrollments->closed([$courseId])[$courseId])) {
                 return;
             }
@@ -95,8 +102,8 @@ final readonly class Waitlist implements Waiting
                     break;
                 }
                 if ($w->enters_alone) {
-                    // Sin clave, su docente dejó de admitir a quien llega solo
-                    if ($course->enroll_key !== null) {
+                    // Sin clave ni inscripción libre, o ya a la venta, no se admite a quien llega solo
+                    if ($course->enroll_key !== null || ($course->self_enroll && $this->holds->sold([$courseId]) === [])) {
                         $enter[] = (string) $w->student_id;
                         $free--;
                     }

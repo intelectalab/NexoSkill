@@ -253,11 +253,11 @@ it('sin un hijo confirmado explica qué falta y no pide nada de ningún alumno',
 });
 
 it('una dirección de otro rol lleva a la familia a su inicio', async () => {
-  history.replaceState(null, '', '/calendario');
+  history.replaceState(null, '', '/certificados');
   render(<InstitutionPage />);
   await screen.findByRole('heading', { level: 1, name: 'Luis Rojas' });
   expect(location.pathname).toBe('/');
-  expect(asked).not.toContain('GET /calendar');
+  expect(asked).not.toContain('GET /certificates');
 });
 
 it('el administrador confirma a un alumno mayor de edad con la advertencia a la vista', async () => {

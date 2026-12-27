@@ -21,7 +21,11 @@ export function ShopBlock() {
     })),
     ...[...catalog.data.filter(({ trial }) => !trial), ...catalog.bundles]
       .filter(({ enrolled, order }) => !enrolled && order === null)
-      .map((item) => ({ ...item, cost: money(item.price) })),
+      .map((item) => ({
+        ...item,
+        cost:
+          'with_key' in item && item.with_key != null ? texts.catalog.gratis : money(item.price),
+      })),
   ];
   if (items.length === 0) return null;
   return (

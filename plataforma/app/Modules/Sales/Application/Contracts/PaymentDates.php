@@ -12,7 +12,8 @@ interface PaymentDates
      *
      * @param  string  $from  un día, como 2026-12-21
      * @param  string  $until  el siguiente al último
-     * @return list<array{id: string, title: string, day: string}>
+     * @param  string|null  $child  lo que le toca pagar a la familia de ese alumno
+     * @return list<array{id: string, title: string, day: string, path: string}> path: dónde se paga o se ve
      */
-    public function due(string $from, string $until): array;
+    public function due(string $from, string $until, ?string $child = null): array;
 }

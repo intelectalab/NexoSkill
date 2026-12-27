@@ -6,6 +6,7 @@ import type { Role } from './api';
 import { groupName, itemFor, menuOf, screensOf } from './menus';
 
 const LEVELS: Level[] = ['KINDER', 'PRIMARY', 'SCHOOL', 'HIGHER', 'ACADEMY', 'CENTER', 'COMPANY'];
+const MONTHLY = ['/pagos', '/ventas/mensualidades'];
 const all = (level: Level) => ({ ...PLAIN, off: [], level });
 const labels = (role: Role, level: Level, off: typeof PLAIN.off = []) =>
   menuOf({ role, permissions: null }, { ...all(level), off }).map((i) => i.label);
@@ -26,12 +27,12 @@ it.each([
   [
     'STUDENT',
     'CENTER',
-    'Mi ruta · Mis cursos · Explorar cursos · Calendario · Mis avances · Mis certificados · Mis compras',
+    'Mi ruta · Mis cursos · Explorar cursos · Calendario · Mis avances · Mis certificados · Mis compras · Mis pagos',
   ],
   [
     'STUDENT',
     'HIGHER',
-    'Inicio · Mis cursos · Calendario · Calificaciones · Mis certificados · Anuncios · Mis pagos',
+    'Inicio · Mis cursos · Calendario · Calificaciones · Mis certificados · Anuncios · Mis pagos · Mis compras',
   ],
   [
     'STUDENT',
@@ -56,12 +57,12 @@ it.each([
   [
     'PARENT',
     'KINDER',
-    'Inicio · Cómo avanza · Agenda del día · Asistencia · Jugar en casa · Horario · Comunicados · Mensajes',
+    'Inicio · Cómo avanza · Agenda del día · Asistencia · Jugar en casa · Calendario · Horario · Pagos · Comunicados · Mensajes',
   ],
   [
     'PARENT',
     'SCHOOL',
-    'Inicio · Notas y avances · Tareas · Asistencia · Horario · Comunicados · Mensajes',
+    'Inicio · Notas y avances · Tareas · Asistencia · Calendario · Horario · Pagos · Comunicados · Mensajes',
   ],
 ] as const)('el menú de %s en %s es el aprobado', (role, level, approved) => {
   expect(labels(role, level)).toEqual(approved.split(' · '));
@@ -78,6 +79,7 @@ it('la administración ve sus pantallas por grupos, según lo que es la instituc
     'Comunicados',
     'Académico',
     'Personas',
+    'Cobros',
     'Análisis',
     'Atención',
     'Configuración',
@@ -103,11 +105,9 @@ it.each(LEVELS)('en %s ninguna pantalla se pierde ni se repite', (level) => {
     const who = { role, permissions: null };
     const paths = screensOf(who, all(level)).map((i) => i.path);
     expect(new Set(paths).size).toBe(paths.length);
-    expect([...paths].sort()).toEqual(
-      screensOf(who, all('SCHOOL'))
-        .map((i) => i.path)
-        .sort(),
-    );
+    // Lo que se cobra cada mes solo está donde se cobra así: lo revisa sales/monthly.test.tsx
+    const same = (list: string[]) => list.filter((p) => !MONTHLY.includes(p)).sort();
+    expect(same(paths)).toEqual(same(screensOf(who, all('SCHOOL')).map((i) => i.path)));
     // Lo que no está en el menú se sigue abriendo
     for (const path of paths) expect(itemFor(who, path, all(level)).path).toBe(path);
   }

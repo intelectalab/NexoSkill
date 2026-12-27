@@ -277,6 +277,7 @@ export function solutionFor(kind: SolutionKind, ready: Pending[]): Solution {
         'Tareas con archivos y fotos',
         'Asistencia',
         'Mensajes con las familias',
+        'Pensiones mensuales',
       ],
       arrival: [
         'Matricula',
@@ -287,6 +288,10 @@ export function solutionFor(kind: SolutionKind, ready: Pending[]): Solution {
         {
           title: '¿Los alumnos necesitan correo?',
           text: 'No. Pueden entrar con su código de alumno.',
+        },
+        {
+          title: '¿Puedo cobrar la pensión aquí?',
+          text: 'Sí, es opcional. Se cobra cada mes a la familia y el dinero entra a la cuenta del colegio.',
         },
       ],
       numbers: [

@@ -6,6 +6,7 @@ namespace App\Modules\Sales\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseSeats;
+use App\Modules\Courses\Application\Contracts\OpenCourses;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Sales\Domain\ModulePlan;
 use App\Modules\Sales\Domain\Money;
@@ -20,7 +21,7 @@ use stdClass;
 /** Lo que se vende: cursos y paquetes, a cuánto y cómo se paga. */
 final readonly class Offers
 {
-    public function __construct(private TenantContext $context, private CourseSeats $seats, private Features $features, private AuditTrail $audit, private CourseDirectory $courses, private ModuleOffers $modules, private Calendar $calendar) {}
+    public function __construct(private TenantContext $context, private CourseSeats $seats, private Features $features, private AuditTrail $audit, private CourseDirectory $courses, private ModuleOffers $modules, private Calendar $calendar, private OpenCourses $openCourses) {}
 
     /**
      * Lo que ve quien puede comprar.
@@ -35,6 +36,11 @@ final readonly class Offers
     public function catalog(array $inside, array $orders, array $tried = [], bool $open = false, array $waiting = []): array
     {
         $offers = DB::table('course_offers')->where('listed', true)->where('sells_to', '<>', 'COMPANIES')->get(['course_id', 'price', 'max_parts', 'free_sections', 'featured', 'mode'])->keyBy('course_id');
+        // Los gratuitos se exploran junto a los que se venden: cuestan cero y se entra sin pedir nada
+        $gratis = $this->openCourses->open();
+        foreach (array_keys($gratis) as $id) {
+            $offers[$id] = (object) ['price' => '0.00', 'max_parts' => 1, 'free_sections' => 0, 'featured' => false, 'mode' => 'WHOLE'];
+        }
         $bundles = array_values(array_filter($this->bundles(), fn (array $b): bool => $b['listed'] && $b['ready']));
         /** @var list<string> $ids */
         $ids = $offers->keys()->all();
@@ -53,7 +59,7 @@ final readonly class Offers
         $closed = $this->context->elevate(fn (): array => $this->seats->closed(array_keys($brochure)));
 
         return [
-            'data' => array_values(array_map(fn (array $c): array => [...array_diff_key($c, ['over' => true]), 'closed' => $closed[$c['id']] ?? null, 'full' => ($closed[$c['id']] ?? null) === CourseSeats::FULL, 'waiting' => $waiting[$c['id']]['place'] ?? null, 'featured' => (bool) $offers[$c['id']]->featured, 'price' => $offers[$c['id']]->price, 'parts' => $offers[$c['id']]->max_parts, 'modules' => $plans[$c['id']] ?? null, 'free' => self::free((int) $offers[$c['id']]->free_sections, $c['sections']), 'trial' => in_array($c['id'], $tried, true), 'enrolled' => isset($inside[$c['id']]), 'order' => $orders[$c['id']] ?? null], $brochure)),
+            'data' => array_values(array_map(fn (array $c): array => [...array_diff_key($c, ['over' => true]), 'closed' => $closed[$c['id']] ?? null, 'full' => ($closed[$c['id']] ?? null) === CourseSeats::FULL, 'waiting' => $waiting[$c['id']]['place'] ?? null, 'featured' => (bool) $offers[$c['id']]->featured, 'price' => $offers[$c['id']]->price, 'parts' => $offers[$c['id']]->max_parts, 'modules' => $plans[$c['id']] ?? null, 'free' => self::free((int) $offers[$c['id']]->free_sections, $c['sections']), 'trial' => in_array($c['id'], $tried, true), 'enrolled' => isset($inside[$c['id']]), 'order' => $orders[$c['id']] ?? null, 'with_key' => $gratis[$c['id']] ?? null], $brochure)),
             'bundles' => array_map(fn (array $b): array => ['id' => $b['id'], 'title' => $b['title'], 'summary' => $b['summary'], 'price' => $b['price'], 'parts' => $b['parts'], 'courses' => array_column($b['courses'], 'title'),
                 'enrolled' => array_diff_key(array_column($b['courses'], 'title', 'id'), $inside) === [], 'order' => $orders[$b['id']] ?? null], $bundles),
         ];

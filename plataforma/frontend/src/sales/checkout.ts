@@ -1,5 +1,10 @@
 import type { PayForm } from './api';
 
+type Form = Pick<
+  PayForm,
+  'public_key' | 'cents' | 'title' | 'email' | 'first_name' | 'last_name' | 'total'
+>;
+
 /** Los dos programas de Culqi: el formulario de pago y la comprobación del banco (3DS). */
 const FORM = 'https://js.culqi.com/checkout-js';
 const CHALLENGE = 'https://3ds.culqi.com';
@@ -52,7 +57,7 @@ export type Token = { source: string; email: string };
 
 /** Abre el formulario. Quien paga puede cerrarlo sin hacer nada: entonces no avisa. */
 export async function openForm(
-  form: PayForm,
+  form: Form,
   on: { token: (token: Token) => void; error: (message: string | null) => void },
 ): Promise<void> {
   await Promise.all([load(FORM), load(CHALLENGE)]);
@@ -97,10 +102,7 @@ export async function device(publicKey: string): Promise<string | null> {
 }
 
 /** El banco comprueba quién paga. Devuelve su respuesta, o null si no se pudo. */
-export function challenge(
-  form: PayForm,
-  token: Token,
-): Promise<Record<string, string | null> | null> {
+export function challenge(form: Form, token: Token): Promise<Record<string, string | null> | null> {
   const bank = window.Culqi3DS;
   if (!bank) return Promise.resolve(null);
   return new Promise((resolve) => {

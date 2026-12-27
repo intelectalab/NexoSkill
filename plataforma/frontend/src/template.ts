@@ -60,6 +60,14 @@ export const PLAIN: Template = {
   custom: false,
 };
 
+/** A quién se le cobra cada mes según el tipo de institución; null, a nadie. Igual que en el servidor. */
+export const monthlyPayer = (level: Level): 'FAMILY' | 'STUDENT' | null =>
+  ['KINDER', 'PRIMARY', 'SCHOOL'].includes(level)
+    ? 'FAMILY'
+    : ['HIGHER', 'CENTER'].includes(level)
+      ? 'STUDENT'
+      : null;
+
 const upper = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** Cambia «alumno», «docente» y «curso» por las palabras de la institución. Solo para menús y títulos. */

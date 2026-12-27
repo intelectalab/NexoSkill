@@ -209,9 +209,9 @@ http://127.0.0.1:8081 {
 		file_server
 	}
 
-	# Pagar en línea: las únicas dos páginas donde corre el programa de Culqi, y se abren cargándolas enteras.
+	# Pagar en línea: las únicas tres páginas donde corre el programa de Culqi, y se abren cargándolas enteras.
 	# Pone estilos propios, y la comprobación abre la página del banco de cada tarjeta, que puede ser cualquiera
-	@pagar path_regexp ^(/[a-z0-9-]+)?/(catalogo/pagar/[0-9a-f-]{36}|ventas/prueba-de-pago)$
+	@pagar path_regexp ^(/[a-z0-9-]+)?/(catalogo/pagar/[0-9a-f-]{36}|pagos/pagar/[0-9a-f-]{36}|ventas/prueba-de-pago)$
 	handle @pagar {
 		root * /srv
 		rewrite * /index.html

@@ -15,7 +15,7 @@ import { texts } from './texts';
 const t = texts.pay;
 
 /** Un enlace que carga la página entera: al salir de aquí, el programa de Culqi deja de estar. */
-function Out({ to, children }: { to: string; children: ReactNode }) {
+export function Out({ to, children }: { to: string; children: ReactNode }) {
   return (
     <a
       href={hrefOf(to)}
@@ -91,9 +91,6 @@ export function TestPay() {
                 cents: 300,
                 total: '3.00',
                 title: t.testTitle,
-                number: 0,
-                course_id: null,
-                plan: false,
                 email: '',
                 first_name: '',
                 last_name: '',
@@ -121,14 +118,15 @@ export function TestPay() {
 
 type Step = 'ready' | 'opening' | 'charging' | 'asking' | 'paid' | 'unknown';
 
-function Checkout({
+/** El monto, el botón y lo que pasó. Sirve para una orden, un mes o una prueba. */
+export function Checkout({
   form,
   send,
   paid,
   unknown,
   children,
 }: {
-  form: PayForm;
+  form: Omit<PayForm, 'number' | 'course_id' | 'plan'>;
   send: (source: PaySource) => Promise<PayResult>;
   paid: ReactNode;
   unknown: ReactNode;

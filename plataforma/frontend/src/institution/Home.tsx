@@ -39,6 +39,7 @@ import { LevelTest } from '../sales/LevelTest';
 import { Pay, TestPay } from '../sales/Pay';
 import { Purchases } from '../sales/Purchases';
 import { Sales } from '../sales/Sales';
+import { MyMonths, PayMonth } from '../sales/MyMonths';
 import { TEST_PAY_PATH } from '../sales/texts';
 import { allows, Office, Permissions, PersonId } from '../permissions';
 import { hrefOf, navigate, usePath } from '../router';
@@ -152,6 +153,7 @@ export function Home({
         '/catalogo',
         '/soporte',
         '/ventas',
+        '/pagos',
         me.role === 'TEACHER' ? '/alumnos' : '/avance',
       ].includes(at));
   const moved = movedTo(path, me.role);
@@ -183,6 +185,8 @@ export function Home({
     if (forMoodle) return <PickForMoodle />;
     if (at === '/anuncios') return <Announcements role={me.role} />;
     if (at === '/mensajes') return <Messages role={me.role} threadId={courseId} />;
+    if (at === '/pagos' && courseId === 'pagar' && itemId) return <PayMonth id={itemId} />;
+    if (at === '/pagos' && me.role === 'STUDENT') return <MyMonths />;
     if (me.role === 'PARENT')
       return <FamilyPages name={me.first_name} page={item.path} courseId={courseId} />;
     if (at === '/soporte')

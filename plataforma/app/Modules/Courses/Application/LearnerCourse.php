@@ -60,7 +60,7 @@ final readonly class LearnerCourse implements CourseItems
 
             return [...self::world($snapshot, $this->stars($studentId, $snapshot, $done)), 'id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'level' => self::level($snapshot), 'cover' => $snapshot['course']['cover'] ?? null, 'progress' => self::progress($snapshot, $done), 'activities' => self::tally($snapshot, $done),
                 'category' => $snapshot['course']['category'] ?? null, 'mode' => $row->mode, 'teachers' => $teachers[$row->id] ?? [], ...$dates->toArray(), 'shut' => $shut,
-                'next' => $shut === null ? self::next($snapshot, $done, $holds[$row->id] ?? null) : null, 'on_hold' => isset($holds[$row->id]), 'on_trial' => $row->status === 'TRIAL'];
+                'next' => $shut === null ? self::next($snapshot, $done, $holds[$row->id] ?? null) : null, 'on_hold' => isset($holds[$row->id]), 'hold_month' => ($holds[$row->id] ?? null) === SeatHolds::MONTH, 'on_trial' => $row->status === 'TRIAL'];
         })->values()->all();
 
         /** @var array<int, array<string, mixed>> */
@@ -363,6 +363,7 @@ final readonly class LearnerCourse implements CourseItems
             'progress' => self::progress($snapshot, $done),
             ...$this->extras($studentId, $courseId, $onTrial || $shut !== null),
             'on_hold' => $hold !== null,
+            'hold_month' => $hold === SeatHolds::MONTH,
             'on_trial' => $onTrial,
             'by_modules' => $byModules,
             ...$dates->toArray(),
@@ -695,7 +696,7 @@ final readonly class LearnerCourse implements CourseItems
         if (isset($item['module'])) {
             return $item['module'];
         }
-        if ($hold === SeatHolds::ALL || ($hold === SeatHolds::NEW && ! isset($done[$item['id']]))) {
+        if ($hold === SeatHolds::ALL || $hold === SeatHolds::MONTH || ($hold === SeatHolds::NEW && ! isset($done[$item['id']]))) {
             return ['reason' => 'PAYMENT'];
         }
         $now = Carbon::now();

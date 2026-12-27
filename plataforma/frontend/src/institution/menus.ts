@@ -51,6 +51,7 @@ import {
   UserRound,
   Users,
   UsersRound,
+  Wallet,
 } from 'lucide-react';
 
 import { allows, type Permission } from '../permissions';
@@ -60,7 +61,7 @@ import type { Level } from '../theme/level';
 import type { Me, Role } from './api';
 
 /** Los grupos del menú de la administración. Los demás roles ven una lista corta, sin grupos. */
-export type Group = 'sell' | 'academic' | 'people' | 'analysis' | 'support' | 'settings';
+export type Group = 'sell' | 'academic' | 'people' | 'fees' | 'analysis' | 'support' | 'settings';
 
 interface Screen {
   icon: LucideIcon;
@@ -73,6 +74,8 @@ interface Screen {
   feature?: Feature;
   /** Solo en la cuenta personal de un docente, o solo fuera de ella. */
   only?: 'personal' | 'institution';
+  /** En qué tipos de institución existe; sin escribirlo, en todos. */
+  levels?: Level[];
   /** Solo donde se puede crear con IA. */
   ai?: true;
 }
@@ -89,6 +92,9 @@ const calendar: Screen = {
   label: 'Calendario',
   about: 'Clases, entregas y evaluaciones del mes.',
 };
+/** Donde se cobra cada mes: lo paga la familia, o el estudiante. */
+const FAMILY_PAYS: Level[] = ['KINDER', 'PRIMARY', 'SCHOOL'];
+const STUDENT_PAYS: Level[] = ['HIGHER', 'CENTER'];
 const announcements: Screen = {
   icon: Megaphone,
   label: 'Anuncios',
@@ -138,6 +144,12 @@ const screens: Record<Role, Record<string, Screen>> = {
       label: 'Mis compras',
       about: 'Lo que compraste y tus pagos.',
       feature: 'sales',
+    },
+    '/pagos': {
+      icon: Wallet,
+      label: 'Mis pagos',
+      about: 'Lo que pagas cada mes.',
+      levels: STUDENT_PAYS,
     },
     '/mi-ruta': {
       icon: Map,
@@ -229,7 +241,14 @@ const screens: Record<Role, Record<string, Screen>> = {
     '/agenda': { icon: Notebook, label: 'Agenda del día', about: 'Cómo le fue hoy.' },
     '/tareas': { icon: ClipboardList, label: 'Tareas', about: 'Lo que tiene por entregar.' },
     '/asistencia': { icon: CalendarCheck, label: 'Asistencia', about: 'Día por día.' },
+    '/calendario': { ...calendar, about: 'Sus tareas, clases y fechas.' },
     '/horario': { ...timetable, about: 'Sus clases de la semana.' },
+    '/pagos': {
+      icon: Wallet,
+      label: 'Pagos',
+      about: 'Lo que se paga cada mes, y lo que ya pagaste.',
+      levels: FAMILY_PAYS,
+    },
     '/anuncios': announcements,
     '/mensajes': {
       icon: MessageCircle,
@@ -281,6 +300,13 @@ const screens: Record<Role, Record<string, Screen>> = {
       about: 'Las vencidas, las que vienen y las pagadas.',
       need: 'sales.manage',
       feature: 'sales',
+    },
+    '/ventas/mensualidades': {
+      icon: Wallet,
+      label: 'Mensualidades',
+      about: 'El cobro que se repite cada mes: quién pagó y quién falta.',
+      need: 'sales.manage',
+      levels: [...FAMILY_PAYS, ...STUDENT_PAYS],
     },
     '/ventas/empresas': {
       icon: Building2,
@@ -512,6 +538,7 @@ const student: Record<Level, Entry[]> = {
     ['/mi-ruta', 'Mis avances'],
     '/certificados',
     '/catalogo/compras',
+    '/pagos',
   ],
   HIGHER: [
     '/',
@@ -520,7 +547,8 @@ const student: Record<Level, Entry[]> = {
     '/notas',
     '/certificados',
     '/anuncios',
-    ['/catalogo/compras', 'Mis pagos'],
+    '/pagos',
+    '/catalogo/compras',
   ],
   COMPANY: [['/', 'Mi capacitación'], '/cursos', '/calendario', '/certificados', COMMUNIQUES],
 };
@@ -580,7 +608,9 @@ const parentAtSchool: Entry[] = [
   '/avances',
   '/tareas',
   '/asistencia',
+  '/calendario',
   '/horario',
+  '/pagos',
   COMMUNIQUES,
   '/mensajes',
 ];
@@ -592,7 +622,9 @@ const parent = (level: Level): Entry[] =>
         '/agenda',
         '/asistencia',
         ['/tareas', 'Jugar en casa'],
+        '/calendario',
         '/horario',
+        '/pagos',
         COMMUNIQUES,
         '/mensajes',
       ]
@@ -649,6 +681,7 @@ const withPaths: Entry[] = [
   '/retos/insignias',
 ];
 const assigning: Entry[] = ['/capacitacion', '/capacitacion/areas'];
+const fees: Entry[] = ['/ventas/mensualidades'];
 type Office = Partial<Record<Group, Entry[]>>;
 
 const school: Office = {
@@ -663,6 +696,7 @@ const school: Office = {
     '/retos/insignias',
   ],
   people: everyone,
+  fees,
   analysis,
 };
 const offices: Record<Level, Office> = {
@@ -675,6 +709,7 @@ const offices: Record<Level, Office> = {
       '/retos/insignias',
     ],
     people: ['/mensajes', '/familias', '/docentes', ...accounts],
+    fees,
     support: [...attends, '/auditoria'],
   },
   PRIMARY: school,
@@ -685,7 +720,7 @@ const offices: Record<Level, Office> = {
     people: everyone,
     analysis: [['/avance', 'Avance por curso'], '/auditoria'],
   },
-  CENTER: { sell: sell.courses, academic: withPaths, people: everyone, analysis },
+  CENTER: { sell: [...sell.courses, ...fees], academic: withPaths, people: everyone, analysis },
   HIGHER: {
     sell: sell.courses,
     academic: [
@@ -698,6 +733,7 @@ const offices: Record<Level, Office> = {
       '/retos/insignias',
     ],
     people: everyone,
+    fees,
     analysis,
   },
   COMPANY: {
@@ -714,12 +750,13 @@ const offices: Record<Level, Office> = {
     analysis,
   },
 };
-const GROUPS: Group[] = ['sell', 'academic', 'people', 'analysis', 'support', 'settings'];
+const GROUPS: Group[] = ['sell', 'academic', 'people', 'fees', 'analysis', 'support', 'settings'];
 
 export const groupIcons: Record<Group, LucideIcon> = {
   sell: ShoppingCart,
   academic: BookOpen,
   people: GraduationCap,
+  fees: Wallet,
   analysis: ChartColumn,
   support: MessageCircle,
   settings: Settings2,
@@ -731,6 +768,7 @@ export function groupName(group: Group, level: Level): string {
   return {
     sell: 'Lo que vendes',
     people: 'Personas',
+    fees: 'Cobros',
     analysis: 'Análisis',
     support: 'Atención',
     settings: 'Configuración',
@@ -793,12 +831,13 @@ export function screensOf({ role, permissions }: Who, template: Template = PLAIN
   const { personal = false, guest = false, visiting = false } = template;
   return menuFor(role, template.level ?? 'SCHOOL', personal)
     .filter(
-      ({ path, need, feature, only, ai }) =>
+      ({ path, need, feature, only, ai, levels }) =>
         (only === undefined || (only === 'personal') === personal) &&
         // Con un apodo se entra a un curso, y nada más
         (!guest || path === '/cursos') &&
         (!visiting || VISIT_SCREENS.includes(path)) &&
         (!ai || template.ai === true) &&
+        (levels === undefined || levels.includes(template.level ?? 'SCHOOL')) &&
         (need === undefined || allows(permissions, need)) &&
         (feature === undefined || uses(template, feature)),
     )

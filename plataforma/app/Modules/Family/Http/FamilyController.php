@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Family\Http;
 
 use App\Modules\Agenda\Application\Contracts\StudentAttendance;
+use App\Modules\Agenda\Application\Contracts\StudentCalendar;
 use App\Modules\Agenda\Application\Contracts\WeeklySchedule;
 use App\Modules\Family\Application\ChildOverview;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\Guardianship;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -43,6 +45,16 @@ final readonly class FamilyController
     public function schedule(string $student, WeeklySchedule $schedule): JsonResponse
     {
         return new JsonResponse(['data' => $schedule->ofStudent($this->family->child($student)['id'])]);
+    }
+
+    public function calendar(Request $request, string $student, StudentCalendar $calendar): JsonResponse
+    {
+        $request->validate(['from' => ['required', 'date'], 'to' => ['required', 'date', 'after:from']], ['*.*' => 'Elige las fechas.']);
+        [$from, $to] = [CarbonImmutable::parse($request->string('from')->value()), CarbonImmutable::parse($request->string('to')->value())];
+        // Un mes con sus semanas completas
+        abort_if($from->diffInDays($to) > 62, 422);
+
+        return new JsonResponse(['data' => $calendar->ofStudent($this->family->child($student)['id'], $from, $to)]);
     }
 
     public function course(string $student, string $course): JsonResponse

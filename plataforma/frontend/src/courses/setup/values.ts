@@ -34,6 +34,7 @@ export interface Values {
   after_days: string;
   seats: string;
   enroll_key: string;
+  self_enroll: boolean;
 }
 
 /** Con cuánto se aprueba un módulo si no se dice otra cosa. */
@@ -73,6 +74,7 @@ export const valuesOf = (c: Draft): Values => ({
   after_days: String(c.after_days ?? 90),
   seats: String(c.seats ?? ''),
   enroll_key: c.enroll_key ?? '',
+  self_enroll: c.self_enroll ?? false,
 });
 
 const numbers = ['hours', 'access_days', 'after_days', 'seats', 'modules'];

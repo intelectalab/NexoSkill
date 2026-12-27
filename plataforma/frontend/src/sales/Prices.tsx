@@ -63,7 +63,7 @@ function Saved({ on }: { on: boolean }) {
   );
 }
 
-function HowToPay({ instructions }: { instructions: string | null }) {
+export function HowToPay({ instructions }: { instructions: string | null }) {
   const [text, setText] = useState(instructions ?? '');
   const [saved, setSaved] = useState(false);
   const form = useSubmit(async () => {

@@ -6,6 +6,7 @@ namespace App\Modules\Courses\Http;
 
 use App\Modules\Courses\Application\Enrollments;
 use App\Modules\Courses\Application\LearnerCourse;
+use App\Modules\Courses\Application\SelfEnrollment;
 use App\Modules\Courses\Application\Waitlist;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use Illuminate\Http\JsonResponse;
@@ -17,9 +18,30 @@ final readonly class LearnController
 {
     public function __construct(private LearnerCourse $courses, private CurrentPerson $person) {}
 
-    public function index(Enrollments $seats, Waitlist $waitlist): JsonResponse
+    public function index(Enrollments $seats, Waitlist $waitlist, SelfEnrollment $open): JsonResponse
     {
-        return new JsonResponse(['data' => $this->courses->list($this->person->id()), 'can_join' => $seats->joinable(), 'waiting' => array_values($waitlist->of($this->person->id()))]);
+        $mine = $this->courses->list($this->person->id());
+
+        return new JsonResponse(['data' => $mine, 'open' => $open->shown(array_column($mine, null, 'id')), 'can_join' => $seats->joinable(), 'waiting' => array_values($waitlist->of($this->person->id()))]);
+    }
+
+    /** Un curso gratuito: entra por su cuenta. */
+    public function enter(Request $request, string $course, SelfEnrollment $open): JsonResponse
+    {
+        $request->validate(['key' => ['nullable', 'string', 'max:40']], ['key.*' => 'Escribe la clave del curso.']);
+        $open->enter($course, $this->person->id(), $request->string('key')->squish()->value());
+
+        return new JsonResponse(['data' => ['id' => $course]], 201);
+    }
+
+    /** El curso gratuito está lleno: queda en su lista de espera. */
+    public function waitOpen(string $course, SelfEnrollment $open, Waitlist $waitlist): JsonResponse
+    {
+        // Con clave se espera dando la clave
+        abort_unless(($open->open()[$course] ?? true) === false, 404);
+        $waitlist->enterAlone($course, $this->person->id());
+
+        return new JsonResponse(['data' => array_values($waitlist->of($this->person->id()))], 201);
     }
 
     /** El curso de esa clave está lleno: queda en su lista de espera. */

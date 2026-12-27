@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 
 import { Cover } from '../courses/Cover';
 import { PathsLink } from '../courses/MyPaths';
+import { Enroll } from '../courses/OpenCourses';
 import { Tag } from '../participation/common';
 import { navigate } from '../router';
 import { useSay } from '../template';
@@ -243,6 +244,22 @@ function Wait({ course, says }: { course: CatalogCourse; says: string | null }) 
   );
 }
 
+function Free({ course, withKey }: { course: CatalogCourse; withKey: boolean }) {
+  const [waits, setWaits] = useState((course.waiting ?? null) !== null);
+  return (
+    <div className="grid gap-2">
+      <span className="text-2xl font-bold">{t.gratis}</span>
+      <Enroll
+        course={{ ...course, with_key: withKey }}
+        closed={course.closed ?? null}
+        full={course.full ?? false}
+        waits={waits}
+        onWait={() => setWaits(true)}
+      />
+    </div>
+  );
+}
+
 function Offer({
   item,
   bundle,
@@ -265,6 +282,8 @@ function Offer({
         </Link>
       </div>
     );
+  if ('with_key' in item && item.with_key != null)
+    return <Free course={item} withKey={item.with_key} />;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="grid">

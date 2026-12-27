@@ -18,6 +18,7 @@ use App\Modules\Courses\Application\Contracts\CourseProgress;
 use App\Modules\Courses\Application\Contracts\CourseSeats;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Courses\Application\Contracts\DatedItems;
+use App\Modules\Courses\Application\Contracts\OpenCourses;
 use App\Modules\Courses\Application\Contracts\Waiting;
 use App\Modules\Courses\Application\CourseLookup;
 use App\Modules\Courses\Application\Enrollments;
@@ -26,6 +27,7 @@ use App\Modules\Courses\Application\LearnerCourse;
 use App\Modules\Courses\Application\Levels;
 use App\Modules\Courses\Application\Progress;
 use App\Modules\Courses\Application\PublishScheduled;
+use App\Modules\Courses\Application\SelfEnrollment;
 use App\Modules\Courses\Application\Standings;
 use App\Modules\Courses\Application\Waitlist;
 use App\Modules\Courses\Application\WriteCourse;
@@ -60,6 +62,7 @@ final class CoursesServiceProvider extends ServiceProvider
         $this->app->bind(CourseStanding::class, Standings::class);
         $this->app->bind(DatedItems::class, ItemDates::class);
         $this->app->bind(Waiting::class, Waitlist::class);
+        $this->app->bind(OpenCourses::class, SelfEnrollment::class);
     }
 
     public function boot(): void
@@ -76,6 +79,8 @@ final class CoursesServiceProvider extends ServiceProvider
                 Route::get('/', [LearnController::class, 'index']);
                 Route::post('join', [LearnController::class, 'join'])->middleware('throttle:join-course');
                 Route::post('wait', [LearnController::class, 'wait'])->middleware('throttle:join-course');
+                Route::post('{course}/enter', [LearnController::class, 'enter'])->whereUuid('course')->middleware('throttle:join-course');
+                Route::post('{course}/wait', [LearnController::class, 'waitOpen'])->whereUuid('course')->middleware('throttle:join-course');
                 Route::delete('{course}/wait', [LearnController::class, 'stopWaiting'])->whereUuid('course');
                 Route::get('{course}', [LearnController::class, 'show'])->whereUuid('course');
                 Route::get('{course}/items/{item}', [LearnController::class, 'item'])->whereUuid(['course', 'item']);

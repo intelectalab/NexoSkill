@@ -45,6 +45,11 @@ export function Entry({
             </Link>
           </span>
         </div>
+        {!onSale && (
+          <Check checked={v.self_enroll} onChange={(e) => set({ self_enroll: e.target.checked })}>
+            {say(t.free)}
+          </Check>
+        )}
         <Check
           checked={withKey}
           onChange={(e) => {
@@ -77,7 +82,8 @@ export function Entry({
       {onSale !== null && (
         <p>
           <span className="block font-semibold">{t.seen}</span>
-          {onSale ? t.catalog : t.inside}. <span className="text-muted">{t.seenHint}</span>
+          {onSale ? t.catalog : say(v.self_enroll ? t.open : t.inside)}.{' '}
+          <span className="text-muted">{t.seenHint}</span>
         </p>
       )}
     </>

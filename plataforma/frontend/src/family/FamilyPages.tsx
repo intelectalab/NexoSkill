@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
+import { Calendar } from '../agenda/Calendar';
 import { timetable } from '../agenda/schedule';
 import { texts as weekTexts } from '../agenda/scheduleTexts';
 import { texts as agendaTexts } from '../agenda/texts';
@@ -44,6 +45,8 @@ import {
   type Overview,
   type PendingWork,
 } from './api';
+import { monthlyTexts } from '../sales/monthlyTexts';
+import { Payments } from '../sales/MyMonths';
 import { HomeGames } from './HomeGames';
 import { HomePhotos } from './HomePhotos';
 import { texts } from './texts';
@@ -159,6 +162,14 @@ function Screen({
   const who = `${child.first_name} ${child.last_name}`;
   if (page === '/asistencia') return <AttendancePage id={child.id} who={who} />;
   if (page === '/horario') return <TimetablePage id={child.id} who={who} />;
+  if (page === '/calendario') return <Calendar role="PARENT" child={child.id} />;
+  if (page === '/pagos')
+    return (
+      <section className="grid max-w-3xl gap-6">
+        <Title who={who}>{monthlyTexts.mine.family}</Title>
+        <Payments child={child.id} />
+      </section>
+    );
   if (page === '/avances' && courseId)
     return <CoursePage key={courseId} id={child.id} who={who} courseId={courseId} />;
   return <WithOverview name={name} child={child} who={who} page={page} />;

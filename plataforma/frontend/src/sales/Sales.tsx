@@ -19,6 +19,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { type Filter, money, nameOf, type SaleOrder, sales } from './api';
 import { Companies } from './Companies';
 import { Dues } from './Dues';
+import { Monthly } from './Monthly';
 import { texts as moduleTexts } from './moduleTexts';
 import { Plans } from './Plans';
 import { Prices } from './Prices';
@@ -29,6 +30,7 @@ import { byHand, methods, texts as t } from './texts';
 /** `people`: dónde está la ficha de cada persona. */
 const parts: Record<string, (props: { people: string }) => ReactNode> = {
   cuotas: Dues,
+  mensualidades: Monthly,
   precios: Prices,
   paquetes: Bundles,
   planes: Plans,

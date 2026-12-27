@@ -27,7 +27,7 @@ final readonly class OnlinePayments
 
     private const int MOST = 999900;
 
-    public function __construct(private TenantContext $context, private OnlineGateway $gateway, private Orders $orders, private StudentDirectory $people, private AuditTrail $audit) {}
+    public function __construct(private TenantContext $context, private OnlineGateway $gateway, private Orders $orders, private MonthlyFees $monthly, private StudentDirectory $people, private AuditTrail $audit) {}
 
     /** @return array{public_key: string, secret_last: string, live: bool, connected_at: string}|null lo que ve la institución: nunca la llave privada */
     public function connection(): ?array
@@ -85,29 +85,32 @@ final readonly class OnlinePayments
     public function form(string $orderId, int $parts = 1): array
     {
         $order = $this->orders->payable($orderId, $parts);
-        $account = $this->account();
-        abort_unless($account !== null && $account->is_live && self::covers($order['total']), 404);
-        $who = $this->context->elevate(fn (): array => $this->people->describe([$order['student_id']]))[$order['student_id']] ?? null;
 
-        return ['public_key' => $account->public_key, 'cents' => Money::cents($order['total']), 'total' => $order['total'], 'title' => $order['title'], 'number' => $order['number'], 'course_id' => $order['course_id'], 'plan' => $order['plan'],
-            'email' => $who['email'] ?? '', 'first_name' => $who['first_name'] ?? '', 'last_name' => $who['last_name'] ?? ''];
+        return [...$this->start($order['total'], $order['title'], $order['student_id']), 'number' => $order['number'], 'course_id' => $order['course_id'], 'plan' => $order['plan']];
+    }
+
+    /** @return array{public_key: string, cents: int, total: string, title: string, email: string, first_name: string, last_name: string} lo mismo, para un mes de ese alumno */
+    public function monthlyForm(string $chargeId, string $studentId, string $payerId): array
+    {
+        $charge = $this->monthly->payable($chargeId, $studentId);
+
+        return $this->start($charge['total'], $charge['title'], $payerId);
     }
 
     /** @param array<string, string> $challenge */
     public function pay(string $orderId, string $sourceId, string $email, ?string $deviceId, array $challenge, int $parts = 1): ChargeResult
     {
         $form = $this->form($orderId, $parts);
-        $account = $this->account() ?? abort(404);
-        $id = (string) Str::uuid();
-        // Queda escrito y confirmado en la base antes de pedir el cobro
-        $this->context->elevate(fn () => DB::transaction(function () use ($id, $orderId, $form, $account, $sourceId, $email, $parts): void {
-            $this->orders->hold($orderId);
-            DB::table('online_payments')->insert(['id' => $id, 'tenant_id' => $this->context->tenantId(), 'order_id' => $orderId, 'amount' => $form['total'], 'public_key' => $account->public_key, 'source_id' => $sourceId, 'email' => $email, 'parts' => $parts]);
-        }));
-        $result = $this->gateway->charge($this->secret($account), new Charge($id, $form['cents'], $email, $sourceId, "Orden {$form['number']}: {$form['title']}", $form['first_name'], $form['last_name'], $deviceId, $challenge));
-        $this->settle($id, $result);
 
-        return $result;
+        return $this->charge($form, "Orden {$form['number']}: {$form['title']}", ['order_id' => $orderId, 'parts' => $parts], fn () => $this->orders->hold($orderId), $sourceId, $email, $deviceId, $challenge);
+    }
+
+    /** @param array<string, string> $challenge */
+    public function payMonthly(string $chargeId, string $studentId, string $payerId, string $sourceId, string $email, ?string $deviceId, array $challenge): ChargeResult
+    {
+        $form = $this->monthlyForm($chargeId, $studentId, $payerId);
+
+        return $this->charge($form, $form['title'], ['monthly_id' => $chargeId], fn () => $this->monthly->hold($chargeId), $sourceId, $email, $deviceId, $challenge);
     }
 
     /**
@@ -142,18 +145,52 @@ final readonly class OnlinePayments
         }
     }
 
+    /** @return array{public_key: string, cents: int, total: string, title: string, email: string, first_name: string, last_name: string} */
+    private function start(string $total, string $title, string $payerId): array
+    {
+        $account = $this->account();
+        abort_unless($account !== null && $account->is_live && self::covers($total), 404);
+        $who = $this->context->elevate(fn (): array => $this->people->describe([$payerId]))[$payerId] ?? null;
+
+        return ['public_key' => $account->public_key, 'cents' => Money::cents($total), 'total' => $total, 'title' => $title, 'email' => $who['email'] ?? '', 'first_name' => $who['first_name'] ?? '', 'last_name' => $who['last_name'] ?? ''];
+    }
+
+    /**
+     * @param  array{cents: int, total: string, first_name: string, last_name: string, ...}  $form
+     * @param  array{order_id: string, parts: int}|array{monthly_id: string}  $of
+     * @param  \Closure(): void  $hold
+     * @param  array<string, string>  $challenge
+     */
+    private function charge(array $form, string $about, array $of, \Closure $hold, string $sourceId, string $email, ?string $deviceId, array $challenge): ChargeResult
+    {
+        $account = $this->account() ?? abort(404);
+        $id = (string) Str::uuid();
+        // Queda escrito y confirmado en la base antes de pedir el cobro
+        $this->context->elevate(fn () => DB::transaction(function () use ($id, $of, $hold, $form, $account, $sourceId, $email): void {
+            $hold();
+            DB::table('online_payments')->insert(['id' => $id, 'tenant_id' => $this->context->tenantId(), ...$of, 'amount' => $form['total'], 'public_key' => $account->public_key, 'source_id' => $sourceId, 'email' => $email]);
+        }));
+        $result = $this->gateway->charge($this->secret($account), new Charge($id, $form['cents'], $email, $sourceId, $about, $form['first_name'], $form['last_name'], $deviceId, $challenge));
+        $this->settle($id, $result);
+
+        return $result;
+    }
+
     private function settle(string $id, ChargeResult $result): void
     {
         if ($result->status === 'UNKNOWN') {
             return;
         }
         $this->context->elevate(fn () => DB::transaction(function () use ($id, $result): void {
-            $payment = DB::table('online_payments')->where('id', $id)->where('status', 'SENT')->lockForUpdate()->first(['order_id', 'parts']);
+            $payment = DB::table('online_payments')->where('id', $id)->where('status', 'SENT')->lockForUpdate()->first(['order_id', 'monthly_id', 'parts']);
             if ($payment === null) {
                 return;
             }
             DB::table('online_payments')->where('id', $id)->update(['status' => $result->status, 'charge_id' => $result->chargeId, 'detail' => $result->message, 'settled_at' => now()]);
-            $result->status === 'PAID' && $this->orders->paidOnline((string) $payment->order_id, (string) $result->chargeId, (int) $payment->parts);
+            if ($result->status !== 'PAID') {
+                return;
+            }
+            $payment->monthly_id === null ? $this->orders->paidOnline((string) $payment->order_id, (string) $result->chargeId, (int) $payment->parts) : $this->monthly->paidOnline((string) $payment->monthly_id, (string) $result->chargeId);
         }));
     }
 

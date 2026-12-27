@@ -536,6 +536,9 @@ export const texts = {
         : `Este curso ya terminó. Puedes ver su contenido hasta el ${plainDay(day)}, pero ya no recibe respuestas.`,
     until: (day: string) => `Lo tienes hasta el ${plainDay(day)}.`,
     join: 'Entrar con una clave',
+    others: 'Otros cursos que puedes tomar',
+    enroll: 'Inscribirme',
+    waits: 'Estás en su lista de espera.',
     joinDetail: 'Tu docente te da la clave del curso.',
     key: 'Clave',
     joinAction: 'Entrar al curso',
@@ -557,6 +560,10 @@ export const texts = {
       'Tienes una cuota vencida. Lo que falta de este curso se abre cuando se confirme tu pago. Tu avance está guardado.',
     onHoldShort: 'En espera por una cuota vencida',
     pay: 'Ver mis compras',
+    pausedShort: 'En pausa por un pago mensual',
+    paused:
+      'Tu acceso a los cursos está en pausa: falta un pago mensual. Tu avance y tus notas se conservan, y vuelves a entrar apenas se confirme.',
+    payments: 'Ver mis pagos',
     onTrialShort: 'Lo estás probando',
     onTrial: 'Estás probando este curso gratis. Al comprarlo se abre todo y tu avance se conserva.',
     buy: 'Comprar el curso',
@@ -614,7 +621,7 @@ export const texts = {
         return lock.percent
           ? `Se abre al aprobar «${lock.item}» con ${String(lock.percent)}\u00a0% o más`
           : `Primero termina «${lock.item}»`;
-      if (lock.reason === 'PAYMENT') return 'Se abre cuando pagues la cuota vencida';
+      if (lock.reason === 'PAYMENT') return 'Se abre cuando se confirme tu pago vencido';
       if (lock.reason === 'STARTS') return `Empieza el ${plainDay(lock.at)}`;
       if (lock.reason === 'ENDED') return `Terminó el ${plainDay(lock.at)}`;
       return lock.reason === 'OPENS' ? `Se abre el ${when(lock.at)}` : `Cerró el ${when(lock.at)}`;

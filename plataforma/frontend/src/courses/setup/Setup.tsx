@@ -82,7 +82,15 @@ export function Setup({
       <Study {...props} byPay={offer?.may_modules ? byModules : null} onByPay={() => go('sale')} />
     ),
     dates: () => <Dates {...props} />,
-    sale: () => offer && <Sale offer={offer} onChange={setOffer} />,
+    sale: () =>
+      offer && (
+        <Sale
+          offer={offer}
+          free={v.self_enroll}
+          onFree={(self_enroll) => set({ self_enroll })}
+          onChange={setOffer}
+        />
+      ),
     entry: () => <Entry {...props} onSale={offer && offer.listed && offer.price !== null} />,
     grades: () => (
       <>

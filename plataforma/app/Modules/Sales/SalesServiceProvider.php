@@ -14,6 +14,7 @@ use App\Modules\Sales\Application\DuePayments;
 use App\Modules\Sales\Application\LeadMail;
 use App\Modules\Sales\Application\ModuleAccess;
 use App\Modules\Sales\Application\OverduePayments;
+use App\Modules\Sales\Application\RaiseMonthly;
 use App\Modules\Sales\Application\RemindInstallments;
 use App\Modules\Sales\Application\RenewPlans;
 use App\Modules\Sales\Domain\OnlineGateway;
@@ -22,6 +23,7 @@ use App\Modules\Sales\Http\CompanyController;
 use App\Modules\Sales\Http\CompanyDoorController;
 use App\Modules\Sales\Http\LeadController;
 use App\Modules\Sales\Http\LevelController;
+use App\Modules\Sales\Http\MonthlyController;
 use App\Modules\Sales\Http\OnlineController;
 use App\Modules\Sales\Http\PlanController;
 use App\Modules\Sales\Http\SalesController;
@@ -53,6 +55,7 @@ final class SalesServiceProvider extends ServiceProvider
     {
         Event::listen(CourseCopied::class, [CopyOffer::class, 'handle']);
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RemindInstallments)->dailyAt('09:00')->timezone('America/Lima'));
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RaiseMonthly)->dailyAt('08:30')->timezone('America/Lima'));
         // De madrugada: al terminar un plan se cierran cursos, y a esa hora casi nadie está rindiendo algo
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RenewPlans)->dailyAt('03:30')->timezone('America/Lima'));
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new CheckOnlinePayments)->everyFiveMinutes());
@@ -94,6 +97,18 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::post('purchases/{order}/cancel', [CatalogController::class, 'cancel'])->whereUuid('order');
             });
 
+            // Lo que se paga cada mes: lo ve quien lo paga, venda cursos la institución o no
+            Route::middleware('person:STUDENT')->prefix('monthly')->group(function (): void {
+                Route::get('/', [MonthlyController::class, 'mine']);
+                Route::get('{charge}/online', [MonthlyController::class, 'form'])->whereUuid('charge');
+                Route::post('{charge}/online', [MonthlyController::class, 'pay'])->whereUuid('charge');
+            });
+            Route::middleware('person:PARENT')->prefix('family/{student}/monthly')->whereUuid(['student', 'charge'])->group(function (): void {
+                Route::get('/', [MonthlyController::class, 'ofChild']);
+                Route::get('{charge}/online', [MonthlyController::class, 'childForm']);
+                Route::post('{charge}/online', [MonthlyController::class, 'payChild']);
+            });
+
             // Es de toda la institución, venda cursos o no
             Route::prefix('institution/web')->middleware(['person:COORDINATOR', 'may:institution.manage'])->group(function (): void {
                 Route::get('/', [WebPageController::class, 'show']);
@@ -118,6 +133,13 @@ final class SalesServiceProvider extends ServiceProvider
                     Route::post('remind', [SalesController::class, 'remind']);
                     Route::post('move', [SalesController::class, 'move']);
                     Route::post('drop', [SalesController::class, 'drop']);
+                });
+                Route::prefix('monthly')->whereUuid('charge')->group(function (): void {
+                    Route::get('/', [MonthlyController::class, 'index']);
+                    Route::put('/', [MonthlyController::class, 'save']);
+                    Route::post('{charge}/pay', [MonthlyController::class, 'collect']);
+                    Route::post('{charge}/undo', [MonthlyController::class, 'undo']);
+                    Route::post('{charge}/extend', [MonthlyController::class, 'extend']);
                 });
                 Route::put('instructions', [SalesController::class, 'explain']);
                 Route::get('online', [OnlineController::class, 'show']);

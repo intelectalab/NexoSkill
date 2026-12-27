@@ -19,6 +19,13 @@ interface Features
     /** Un curso puede quedar en espera por una deuda. En kínder, primaria y colegio, nunca. */
     public function mayPause(): bool;
 
+    /**
+     * Quién paga lo que se cobra cada mes: la familia donde estudian menores, o el estudiante.
+     *
+     * @return 'FAMILY'|'STUDENT'|null null: no cobra por mes. Una academia lo hace con sus planes
+     */
+    public function monthlyPayer(): ?string;
+
     /** Quien llega sin ingresar ve su página pública. */
     public function showsWeb(): bool;
 

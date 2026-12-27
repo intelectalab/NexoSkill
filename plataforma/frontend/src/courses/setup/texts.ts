@@ -118,6 +118,7 @@ export const texts = {
   sale: {
     kinds: {
       none: ['No se vende', 'Entra con lista o con clave'],
+      free: ['Gratis', 'Cualquiera de la institución se inscribe'],
       one: ['Un solo pago', 'Paga y entra'],
       parts: ['En cuotas', 'Entra al curso completo'],
       modules: ['Por módulos', 'Cada pago abre un módulo'],
@@ -133,6 +134,7 @@ export const texts = {
     buys: 'Al comprar, cuando se confirma su pago',
     list: 'Lo inscribes tú, uno por uno o con una lista de Excel',
     toList: 'Ir a Participantes',
+    free: 'Libre: cualquiera de la institución se inscribe por su cuenta',
     withKey: 'Con una clave de inscripción',
     key: 'Clave',
     keyHint: 'De 4 a 40 letras. Tus alumnos la escriben en «Mis cursos».',
@@ -141,6 +143,7 @@ export const texts = {
     seen: 'Se ve en',
     catalog: 'La página pública y el catálogo',
     inside: 'Solo para sus inscritos',
+    open: '«Mis cursos», entre los que se pueden tomar, y el catálogo',
     seenHint: 'Depende de si se vende.',
   },
   grades: {

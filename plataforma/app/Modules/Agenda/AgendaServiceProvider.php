@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Agenda;
 
 use App\Modules\Agenda\Application\Attendance;
+use App\Modules\Agenda\Application\Calendar;
 use App\Modules\Agenda\Application\Campuses;
 use App\Modules\Agenda\Application\Contracts\OpenCampuses;
 use App\Modules\Agenda\Application\Contracts\StudentAttendance;
+use App\Modules\Agenda\Application\Contracts\StudentCalendar;
 use App\Modules\Agenda\Application\Contracts\WeeklySchedule;
 use App\Modules\Agenda\Application\SendReminders;
 use App\Modules\Agenda\Application\Timetable;
@@ -28,6 +30,7 @@ final class AgendaServiceProvider extends ServiceProvider
         $this->app->bind(StudentAttendance::class, Attendance::class);
         $this->app->bind(OpenCampuses::class, Campuses::class);
         $this->app->bind(WeeklySchedule::class, Timetable::class);
+        $this->app->bind(StudentCalendar::class, Calendar::class);
     }
 
     public function boot(): void

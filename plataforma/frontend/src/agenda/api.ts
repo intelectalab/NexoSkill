@@ -106,10 +106,11 @@ type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
 
 export const agenda = {
-  between: (from: Date, to: Date, signal: AbortSignal) =>
+  /** Con `child`, el de ese alumno, para su familia. */
+  between: (from: Date, to: Date, signal: AbortSignal, child: string | null = null) =>
     request<Data<Entry[]>>(
       'GET',
-      `/calendar?${new URLSearchParams({ from: from.toISOString(), to: to.toISOString() }).toString()}`,
+      `${child === null ? '' : `/family/${child}`}/calendar?${new URLSearchParams({ from: from.toISOString(), to: to.toISOString() }).toString()}`,
       { signal },
     ).then(data),
   save: (id: string | null, body: EventInput) =>

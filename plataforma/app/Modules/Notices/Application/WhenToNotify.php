@@ -34,6 +34,7 @@ use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use App\Modules\Sales\Domain\Events\InstallmentDue;
 use App\Modules\Sales\Domain\Events\LeadArrived;
 use App\Modules\Sales\Domain\Events\LeadNeedsStaff;
+use App\Modules\Sales\Domain\Events\MonthlyMoved;
 use App\Modules\Sales\Domain\Events\OrderMoved;
 use App\Modules\Sales\Domain\Events\PlanEnded;
 use App\Modules\Support\Domain\Events\ComplaintFiled;
@@ -260,6 +261,21 @@ final readonly class WhenToNotify
         $what = $event->parts === 1 ? "el pago de este mes de «{$event->title}»" : "la cuota {$event->part} de {$event->parts} de «{$event->title}»";
         $this->notifier->send([$event->studentId], 'SALE', $event->late ? "Venció $what" : "Pronto vence $what", $event->late ? "Venció el $day. Si ya pagaste, avísalo en «Mis compras»." : "Vence el $day. En «Mis compras» ves cómo pagar.", '/catalogo/compras', "installment:{$event->orderId}:".($event->late ? 'late' : 'soon'),
             mail: $event->late ? null : AutomaticMail::Installment, values: ['curso' => $event->title, 'fecha' => $day]);
+    }
+
+    /** Lo que se paga cada mes. Va solo a quien paga: en un colegio, a la familia. */
+    public function monthly(MonthlyMoved $event): void
+    {
+        $what = $event->name.($event->child === null ? '' : ", de {$event->child}");
+        $day = self::date($event->dueOn);
+        $stops = $event->stops === null ? '' : ' Si no se paga, tu acceso a los cursos queda en pausa desde el '.self::date($event->stops).'. Tus notas y tu avance se conservan.';
+        [$title, $body] = match ($event->what) {
+            'SOON' => ["Pronto vence: $what", "Son S/ {$event->amount}. Vence el $day."],
+            'TODAY' => ["Hoy vence: $what", "Son S/ {$event->amount}.$stops"],
+            'LATE' => ["Venció: $what", "Son S/ {$event->amount}. Venció el $day.$stops"],
+            'PAID' => ["Pago recibido: $what", "Tu institución recibió S/ {$event->amount}. Queda en tu historial."],
+        };
+        $this->notifier->send($event->to, 'SALE', $title, $body, '/pagos', "monthly:{$event->chargeId}:".mb_strtolower($event->what), severity: $event->what === 'LATE' ? 'WARNING' : 'INFO');
     }
 
     public function planEnded(PlanEnded $event): void

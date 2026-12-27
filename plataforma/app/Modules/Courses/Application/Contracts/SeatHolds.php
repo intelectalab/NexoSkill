@@ -13,6 +13,15 @@ interface SeatHolds
     /** Todo espera. */
     public const string ALL = 'ALL';
 
-    /** @return array<string, self::NEW|self::ALL> por curso */
+    /** Todo espera, por lo que se paga cada mes. */
+    public const string MONTH = 'MONTH';
+
+    /** @return array<string, self::NEW|self::ALL|self::MONTH> por curso */
     public function of(string $studentId): array;
+
+    /**
+     * @param  list<string>  $courseIds
+     * @return list<string> los que están a la venta: a esos se entra pagando
+     */
+    public function sold(array $courseIds): array;
 }

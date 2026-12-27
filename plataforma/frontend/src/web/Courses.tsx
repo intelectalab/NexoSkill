@@ -152,7 +152,11 @@ function Price({
   return (
     <div className="grid justify-items-start gap-2 self-end">
       <span className="text-2xl font-bold">
-        {plan ? moduleTexts.from(money(plan.start)) : money(item.price)}
+        {'with_key' in item && item.with_key != null
+          ? sale.catalog.gratis
+          : plan
+            ? moduleTexts.from(money(plan.start))
+            : money(item.price)}
       </span>
       {plan && (
         <>

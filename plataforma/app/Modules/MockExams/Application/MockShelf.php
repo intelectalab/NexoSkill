@@ -104,12 +104,12 @@ final readonly class MockShelf implements CourseMocks, MockDates
             || DB::table('mock_exams')->where('course_id', $courseId)->whereIn('id', array_keys($this->bank->attempts($studentId)))->exists();
     }
 
-    public function dated(): array
+    public function dated(?string $studentId = null): array
     {
-        $student = $this->person->role() === 'STUDENT';
-        $mocks = $student ? $this->forStudent($this->person->id())
+        $student = $studentId ?? ($this->person->role() === 'STUDENT' ? $this->person->id() : null);
+        $mocks = $student !== null ? $this->forStudent($student)
             : $this->all()->filter(fn (stdClass $m): bool => $this->canManage($m))->all();
-        $done = $student ? $this->bank->attempts($this->person->id()) : [];
+        $done = $student !== null ? $this->bank->attempts($student) : [];
 
         return array_values(array_map(fn (stdClass $m): array => [
             'id' => $m->id, 'title' => $m->title, 'course_id' => $m->course_id, 'opens_at' => $m->opens_at, 'closes_at' => $m->closes_at,

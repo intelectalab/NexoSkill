@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Application;
 
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Tenancy\Application\Contracts\Features;
 use App\Shared\Tenancy\TenantContext;
@@ -19,11 +20,20 @@ final readonly class OverduePayments implements SeatHolds
     /** Días que se esperan después del vencimiento. */
     public const int GRACE = 3;
 
-    public function __construct(private TenantContext $context, private Features $features, private Calendar $calendar) {}
+    public function __construct(private TenantContext $context, private Features $features, private Calendar $calendar, private MonthlyFees $monthly, private CourseDirectory $courses) {}
+
+    public function sold(array $courseIds): array
+    {
+        /** @var list<string> */
+        return $courseIds === [] || ! $this->features->sells() ? [] : DB::table('course_offers')->whereIn('course_id', $courseIds)->where('listed', true)->pluck('course_id')->all();
+    }
 
     public function of(string $studentId): array
     {
         return $this->context->elevate(function () use ($studentId): array {
+            if ($this->monthly->pauses($studentId)) {
+                return array_fill_keys(array_map(strval(...), array_keys($this->courses->attended($studentId))), self::MONTH);
+            }
             $policy = DB::table('sales_settings')->value('overdue');
             if (! in_array($policy, ['KEEP_DONE', 'CLOSE_COURSE'], true) || ! $this->features->mayPause()) {
                 return [];

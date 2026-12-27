@@ -29,6 +29,9 @@ interface CourseSeats
     /** Abre solo las primeras secciones, sin contarlo como alumno. A quien ya está dentro o ya prueba no le cambia nada. */
     public function letTry(string $courseId, string $studentId, int $freeSections): void;
 
+    /** @return list<string> las personas que hoy están en algún curso */
+    public function studying(): array;
+
     /** @return list<string> los cursos que esa persona está probando */
     public function tried(string $studentId): array;
 

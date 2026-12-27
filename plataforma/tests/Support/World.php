@@ -20,6 +20,7 @@ final class World
     {
         $this->platform()->transaction($this->build(...));
         $this->leads();
+        $this->sales();
     }
 
     private function build(): void
@@ -229,6 +230,46 @@ final class World
             $add('sales_leads_proposals', null, ['lead_id' => $this->id['interesado'], 'title' => 'Plan', 'sent_on' => '2026-12-21']);
             $add('sales_leads_moves', null, ['lead_id' => $this->id['interesado'], 'stage_id' => $this->id['etapa']]);
             $add('sales_leads_views', null, ['owner_id' => $this->id['admin'], 'name' => 'x', 'filters_json' => '{}']);
+        });
+    }
+
+    /** Lo que vende y cobra: el equipo de NexoSkill no llega a esas tablas, así que lo escribe el servidor de la institución. */
+    private function sales(): void
+    {
+        DB::transaction(function (): void {
+            DB::select("select set_config('app.tenant_id', ?, true), set_config('app.user_id', ?, true), set_config('app.user_role', 'SYSTEM', true)", [$this->id['tenant'], $this->id['admin']]);
+            $add = function (string $table, ?string $name, array $row): void {
+                if ($name !== null) {
+                    $row['id'] = $this->id[$name] = (string) Str::uuid();
+                }
+                DB::table($table)->insert(['tenant_id' => $this->id['tenant'], ...$row]);
+            };
+            [$ana, $course, $section] = [$this->id['ana'], $this->id['curso'], $this->id['unidad']];
+            $add('sales_settings', null, ['instructions' => 'Yape']);
+            $add('course_offers', null, ['course_id' => $course, 'price' => 90]);
+            $add('course_offer_parts', null, ['course_id' => $course, 'part' => 1, 'amount' => 40]);
+            $add('course_offer_modules', null, ['course_id' => $course, 'section_id' => $section, 'part' => 0]);
+            $add('course_bundles', 'paquete_venta', ['title' => 'Dos cursos', 'price' => 150]);
+            $add('course_bundle_items', null, ['bundle_id' => $this->id['paquete_venta'], 'course_id' => $course]);
+            $add('sales_coupons', null, ['code' => 'VERANO', 'percent_off' => 10, 'max_uses' => 5, 'starts_on' => '2026-12-01', 'ends_on' => '2027-01-01']);
+            $add('sales_plans', 'plan_mes', ['title' => 'Mensual', 'price' => 30]);
+            $add('sales_plan_courses', null, ['plan_id' => $this->id['plan_mes'], 'course_id' => $course]);
+            $add('sales_subscriptions', 'suscripcion', ['student_id' => $ana, 'plan_id' => $this->id['plan_mes'], 'title' => 'Mensual', 'price' => 30]);
+            $add('sales_subscription_courses', null, ['subscription_id' => $this->id['suscripcion'], 'course_id' => $course, 'chosen_on' => '2026-12-21']);
+            $add('sales_orders', 'orden', ['number' => 1, 'student_id' => $ana, 'total' => 90, 'created_by' => $ana]);
+            $add('sales_order_items', null, ['order_id' => $this->id['orden'], 'course_id' => $course, 'title' => 'Matemática', 'price' => 90]);
+            $add('sales_order_modules', null, ['order_id' => $this->id['orden'], 'section_id' => $section, 'title' => 'Unidad 1']);
+            $add('sales_companies', 'empresa', ['name' => 'Constructora']);
+            $add('sales_company_deals', 'convenio', ['company_id' => $this->id['empresa'], 'title' => 'Seguridad', 'total' => 500]);
+            $add('sales_company_items', null, ['deal_id' => $this->id['convenio'], 'course_id' => $course, 'title' => 'Matemática']);
+            $add('sales_company_seats', null, ['deal_id' => $this->id['convenio'], 'course_id' => $course, 'student_id' => $ana]);
+            $add('sales_company_charges', 'cuota_empresa', ['deal_id' => $this->id['convenio'], 'part' => 1, 'parts' => 2, 'each_price' => 50, 'due_on' => '2027-01-10']);
+            $add('sales_company_charge_people', null, ['charge_id' => $this->id['cuota_empresa'], 'student_id' => $ana, 'amount' => 50]);
+            $add('sales_company_charge_modules', null, ['charge_id' => $this->id['cuota_empresa'], 'section_id' => $section, 'title' => 'Unidad 1']);
+            $add('monthly_fees', null, ['is_on' => true, 'name' => 'Pensión', 'amount' => 350, 'due_day' => 5, 'grace_days' => 7]);
+            $add('monthly_charges', 'mes', ['student_id' => $ana, 'month' => '2027-03-01', 'name' => 'Pensión', 'amount' => 350, 'due_on' => '2027-03-05']);
+            $add('online_gateways', null, ['public_key' => 'pk_test_x', 'secret_enc' => 'x', 'secret_last' => 'x', 'is_live' => false]);
+            $add('online_payments', null, ['order_id' => $this->id['orden'], 'amount' => 90, 'public_key' => 'pk_test_x', 'source_id' => 'tkn_x', 'email' => 'ana@ejemplo.test']);
         });
     }
 

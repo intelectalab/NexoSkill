@@ -9,7 +9,7 @@ export const remote = {
 export const byHand: Record<ByHand, string> = { ...remote, CASH: 'Efectivo', CARD: 'Tarjeta' };
 export const methods: Record<Method, string> = { ...byHand, ONLINE: 'Pago en línea' };
 
-/** Estas dos se abren cargando la página entera: solo ellas dejan entrar al formulario de Culqi (docker/prod/Caddyfile). */
+/** Estas, y la de un mes (monthlyTexts), se abren cargando la página entera: solo ellas dejan entrar al formulario de Culqi (docker/prod/Caddyfile). */
 export const payPath = (order: string, parts = 1) =>
   `/catalogo/pagar/${order}${parts > 1 ? `?cuotas=${String(parts)}` : ''}`;
 export const TEST_PAY_PATH = '/ventas/prueba-de-pago';
@@ -411,6 +411,7 @@ export const texts = {
     enter: 'Entrar',
     buy: 'Comprar',
     tryOut: 'Probar gratis',
+    gratis: 'Gratis',
     tellMe: 'Avisarme cuando haya un cupo',
     leaveWait: 'Ya no esperar',
     waiting: (place: number) =>

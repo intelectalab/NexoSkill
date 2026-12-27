@@ -42,7 +42,7 @@ final readonly class CourseSetup
             'difficulty' => ['nullable', 'in:BASIC,MIDDLE,ADVANCED'],
             'goals' => ['nullable', 'string', 'max:2000'],
             'mode' => ['in:GUIDED,SELF,MOCKS'],
-            'has_practice' => ['boolean'], 'has_ranking' => ['boolean'], 'has_mocks' => ['boolean'],
+            'self_enroll' => ['boolean'], 'has_practice' => ['boolean'], 'has_ranking' => ['boolean'], 'has_mocks' => ['boolean'],
             'hours' => ['nullable', 'integer', 'between:1,2000'],
             'starts_on' => $day, 'ends_on' => $day, 'enroll_from' => $day, 'enroll_until' => $day,
             'access_days' => ['nullable', 'integer', 'between:1,3650'],
@@ -71,7 +71,7 @@ final readonly class CourseSetup
         if (array_key_exists('title', $clean) && $clean['title'] === null) {
             throw ValidationException::withMessages(['title' => 'Escribe el nombre del curso, de hasta 160 letras.']);
         }
-        foreach (['sequential', 'has_practice', 'has_ranking', 'has_mocks'] as $field) {
+        foreach (['sequential', 'self_enroll', 'has_practice', 'has_ranking', 'has_mocks'] as $field) {
             if (isset($clean[$field])) {
                 $clean[$field] = (bool) $clean[$field];
             }
