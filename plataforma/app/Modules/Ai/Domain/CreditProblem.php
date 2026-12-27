@@ -22,6 +22,16 @@ final class CreditProblem extends RuntimeException
         return new self('AI_UNAVAILABLE', 'La creación con IA no está disponible por ahora. Intenta más tarde.', 503);
     }
 
+    public static function short(int $need, int $have): self
+    {
+        return new self('AI_CREDITS_REQUIRED', 'Esto cuesta '.self::credits($need).' y '.($have === 1 ? 'queda 1.' : 'quedan '.number_format($have).'.'), 402, ['need' => $need, 'have' => $have]);
+    }
+
+    public static function overLimit(int $need, int $used, int $limit): self
+    {
+        return new self('AI_TEACHER_LIMIT', 'Puedes gastar '.self::credits($limit).' al mes y ya usaste '.number_format($used).'.', 403, ['need' => $need, 'used' => $used, 'limit' => $limit]);
+    }
+
     public static function from(QueryException $e): ?self
     {
         $figures = [];
@@ -32,8 +42,8 @@ final class CreditProblem extends RuntimeException
         }
 
         return match ($e->getCode()) {
-            'NX412' => new self('AI_CREDITS_REQUIRED', 'Esto cuesta '.self::credits($figures['need'] ?? 0).' y '.(($figures['have'] ?? 0) === 1 ? 'queda 1.' : 'quedan '.number_format($figures['have'] ?? 0).'.'), 402, $figures),
-            'NX403' => new self('AI_TEACHER_LIMIT', 'Puedes gastar '.self::credits($figures['limit'] ?? 0).' al mes y ya usaste '.number_format($figures['used'] ?? 0).'.', 403, $figures),
+            'NX412' => self::short($figures['need'] ?? 0, $figures['have'] ?? 0),
+            'NX403' => self::overLimit($figures['need'] ?? 0, $figures['used'] ?? 0, $figures['limit'] ?? 0),
             'NX503' => self::closed(),
             default => null,
         };

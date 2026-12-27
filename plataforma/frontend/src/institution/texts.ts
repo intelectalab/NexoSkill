@@ -94,6 +94,7 @@ export const texts = {
     create: 'Crear',
     creates: {
       course: 'Curso',
+      aiCourse: 'Curso con IA',
       mock: 'Simulacro',
       question: 'Pregunta',
       exam: 'Evaluación en un curso',

@@ -10,6 +10,7 @@ use App\Modules\Courses\Application\CourseCards;
 use App\Modules\Courses\Application\CourseDraft;
 use App\Modules\Courses\Application\CourseSetup;
 use App\Modules\Courses\Application\PublishCourse;
+use App\Modules\Courses\Application\WriteCourse;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -17,7 +18,6 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /** Para docentes y administradores. */
 final readonly class CourseController
@@ -33,22 +33,9 @@ final readonly class CourseController
         return new JsonResponse(['data' => $cards->of($request->string('q')->squish()->value(), $person->isAdministrator() ? null : $person->id()), 'categories' => $setup->categories()]);
     }
 
-    public function store(Request $request, CourseSetup $setup): JsonResponse
+    public function store(Request $request, WriteCourse $write): JsonResponse
     {
-        $data = $setup->read($request->all(), isNew: true);
-        $id = (string) Str::uuid7();
-
-        DB::transaction(function () use ($id, $data): void {
-            $tenant = DB::table('tenants')->value('id');
-            DB::table('courses')->insert([...$data, 'id' => $id, 'tenant_id' => $tenant, 'created_by' => $this->access->person()->id()]);
-            // Quien lo crea lo dicta, salvo que sea el administrador: él elige a los docentes después
-            if (! $this->access->person()->isAdministrator()) {
-                DB::table('course_teachers')->insert(['tenant_id' => $tenant, 'course_id' => $id, 'user_id' => $this->access->person()->id()]);
-            }
-            $this->draft->addSection($id, 'Unidad 1');
-        });
-
-        return new JsonResponse(['data' => $this->draft->show($id)], 201);
+        return new JsonResponse(['data' => $this->draft->show($write->create($request->all(), ['Unidad 1'])['id'])], 201);
     }
 
     /** Empezar desde otro curso. */

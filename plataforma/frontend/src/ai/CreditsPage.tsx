@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 
 import { day } from '../dates';
 import { useMay } from '../permissions';
+import { navigate } from '../router';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
@@ -9,6 +10,7 @@ import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { ai, type Credits, type MaybeCredits } from './api';
+import { courseTexts } from './courseTexts';
 import { goBuy, useBuys } from './Short';
 import { credits, many, texts as t } from './texts';
 
@@ -43,6 +45,7 @@ const Box = ({ title, children }: { title: string; children: ReactNode }) => (
 
 function Shown({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => void }) {
   const buys = useBuys();
+  const edits = useMay('courses.edit');
   const manages = useMay('institution.manage') && now.people !== undefined;
   const [asked, setAsked] = useState(now.asked);
   const ask = useSubmit(async () => {
@@ -63,16 +66,23 @@ function Shown({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => vo
             {t.about} {now.monthly !== null && t.monthly(now.monthly)}
           </p>
         </div>
-        {buys ? (
-          <Button onClick={goBuy}>{t.buy}</Button>
-        ) : (
-          now.people === undefined &&
-          !asked && (
-            <Button disabled={ask.busy} onClick={ask.run}>
-              {t.askMore}
+        <div className="flex flex-wrap gap-3">
+          {buys ? (
+            <Button onClick={goBuy}>{t.buy}</Button>
+          ) : (
+            now.people === undefined &&
+            !asked && (
+              <Button disabled={ask.busy} onClick={ask.run}>
+                {t.askMore}
+              </Button>
+            )
+          )}
+          {edits && (
+            <Button look="plain" onClick={() => navigate('/cursos/crear-con-ia')}>
+              {courseTexts.open}
             </Button>
-          )
-        )}
+          )}
+        </div>
       </header>
       {ask.message && <Notice>{ask.message}</Notice>}
       {asked && !buys && (

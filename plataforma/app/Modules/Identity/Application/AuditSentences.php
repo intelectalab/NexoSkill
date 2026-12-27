@@ -89,6 +89,8 @@ final class AuditSentences
         'question.archived' => ['questions', 'archivó una pregunta'],
         'image.withdrawn' => ['questions', 'retiró por un reclamo la imagen «{name}»'],
         'question.written_ai' => ['questions', 'revisó y agregó al banco preguntas creadas con IA (cantidad: {count})'],
+        'course.ai_created' => ['courses', 'creó con IA el curso «{course}»'],
+        'course.ai_approved' => ['courses', 'revisó y agregó a «{course}» lo creado con IA: «{name}»'],
         'question.imported' => ['questions', 'importó preguntas al banco (cantidad: {count})'],
         'mock.published' => ['questions', 'publicó el simulacro «{name}»'],
         'mock.withdrawn' => ['questions', 'retiró el simulacro «{name}»'],

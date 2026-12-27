@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Ai\Http;
 
+use App\Modules\Ai\Application\CourseBrief;
 use App\Modules\Ai\Application\Credits;
+use App\Modules\Ai\Application\MaterialOrder;
 use App\Modules\Ai\Application\QuestionOrder;
 use App\Modules\Ai\Application\QuestionShapes;
+use App\Modules\Ai\Application\WriteMaterial;
 use App\Modules\Ai\Application\WriteQuestions;
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Application\Contracts\WrittenQuestions;
 use App\Shared\Tenancy\TenantContext;
@@ -57,6 +61,28 @@ final readonly class WriterController
         return new JsonResponse(['data' => ['id' => $job['id']]], 201);
     }
 
+    /** Un material para un curso. El borrador vuelve con el pedido: agregarlo es cosa de quien lo lee. */
+    public function material(Request $request, TenantContext $context, CourseDirectory $courses): JsonResponse
+    {
+        $request->validate([
+            'key' => ['required', 'uuid'], 'course_id' => ['required', 'uuid'], 'kind' => ['required', Rule::in(array_keys(MaterialOrder::KINDS))], 'topic' => ['required', 'string', 'min:3', 'max:140'],
+            'audience' => ['required', 'string', 'max:60'], 'length' => ['required', Rule::in(array_keys(CourseBrief::LENGTHS))], 'material' => ['nullable', 'string', 'max:'.self::MATERIAL],
+        ], ['kind.*' => 'Elige qué necesitas.', 'topic.*' => 'Escribe el tema, de hasta 140 letras.', 'audience.*' => 'Elige para quién es.', 'length.*' => 'Elige una extensión.', 'material.*' => 'El material admite hasta '.number_format(self::MATERIAL).' letras.']);
+        $course = $request->string('course_id')->value();
+        $courses->authorize($course);
+        /** @var key-of<MaterialOrder::KINDS> $kind */
+        $kind = $request->string('kind')->value();
+        /** @var 'SHORT'|'MEDIUM'|'LONG' $length */
+        $length = $request->string('length')->value();
+        $order = new MaterialOrder($kind, $request->string('topic')->squish()->value(), $request->string('audience')->squish()->value(), $length, $request->string('material')->value());
+        $job = $this->credits->reserve($request->string('key')->value(), 'LESSON', [$length => 1], Str::limit("Material: {$order->topic}", 137), $course);
+        if ($job['is_new']) {
+            dispatch(new WriteMaterial((string) $context->tenantId(), $job['id'], $order));
+        }
+
+        return new JsonResponse(['data' => ['id' => $job['id']]], 201);
+    }
+
     public function show(string $job): JsonResponse
     {
         return new JsonResponse(['data' => $this->shown($this->job($job))]);
@@ -67,7 +93,8 @@ final readonly class WriterController
     {
         $request->validate(['numbers' => ['required', 'array', 'list', 'min:1', 'max:20'], 'numbers.*' => ['integer', 'distinct']], ['numbers.*' => 'Marca al menos una pregunta.']);
         $row = $this->job($job);
-        $result = $this->result($row) ?? abort(409, 'Ese pedido ya no está guardado. Haz uno nuevo.');
+        $result = $this->result($row);
+        isset($result['bank_id']) || abort(409, 'Ese pedido ya no está guardado. Haz uno nuevo.');
         $chosen = array_values(array_filter($result['questions'], fn (array $q): bool => in_array($q['ready']['number'], $request->input('numbers'), false)));
         if ($chosen === []) {
             throw ValidationException::withMessages(['numbers' => 'Marca al menos una pregunta.']);
@@ -97,7 +124,7 @@ final readonly class WriterController
         return [
             'id' => $job->id, 'done' => $job->status === 'SETTLED', 'charged' => $job->charged, 'problem' => $job->problem,
             'questions' => array_map(fn (array $q): array => [...$q['ready'], 'doubt' => $q['doubt']], $result['questions'] ?? []),
-            'discarded' => $result['discarded'] ?? [], 'checked' => $result['checked'] ?? true,
+            'discarded' => $result['discarded'] ?? [], 'checked' => $result['checked'] ?? true, 'material' => $result['material'] ?? null,
         ];
     }
 }

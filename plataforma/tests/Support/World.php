@@ -124,6 +124,9 @@ final class World
         $this->add('ai_credit_purchases', null, ['credits' => 100, 'amount' => 29, 'valid_months' => 12]);
         $this->add('ai_credit_lots', 'lote', ['source' => 'GIFT', 'credits' => 100, 'remaining' => 95, 'reason' => 'x', 'expires_at' => now()->addYear()]);
         $this->add('ai_jobs', 'pedido_ia', ['user_id' => $this->id['docente'], 'request_key' => (string) Str::uuid(), 'purpose' => 'QUESTIONS', 'description' => 'x', 'items_json' => '{"QUESTION":5}', 'tariff_json' => '{"QUESTION":1}', 'is_free' => true, 'reserved' => 5]);
+        $this->add('ai_course_drafts', 'curso_ia', ['user_id' => $this->id['docente'], 'title' => 'x', 'brief_json' => '{}']);
+        $this->add('ai_course_draft_topics', null, ['draft_id' => $this->id['curso_ia'], 'position' => 1, 'title' => 'x']);
+        $this->add('ai_review_items', null, ['course_id' => $this->id['curso'], 'section_id' => $this->id['unidad'], 'kind' => 'LESSON', 'title' => 'x', 'content_json' => '{"text":"x"}', 'position' => 1]);
         $this->add('ai_credit_entries', null, ['lot_id' => $this->id['lote'], 'job_id' => $this->id['pedido_ia'], 'delta' => -5]);
         $this->add('ai_usage', null, ['job_id' => $this->id['pedido_ia'], 'task' => 'WRITE', 'model' => 'x', 'prompt_version' => 1, 'input_tokens' => 1, 'output_tokens' => 1, 'cost_usd' => 0.01]);
         $this->add('ai_credit_settings', null, ['low_balance' => 20]);

@@ -15,6 +15,9 @@ use Illuminate\Validation\ValidationException;
 /** @phpstan-import-type Written from WrittenQuestions */
 final readonly class ReceiveWritten implements WrittenQuestions
 {
+    /** Ninguno: no hay temas ni preguntas repetidas que mirar. */
+    private const string NO_BANK = '00000000-0000-0000-0000-000000000000';
+
     public function __construct(private Banks $banks, private ImportQuestions $import, private QuestionStore $questions) {}
 
     public function place(string $bankId, ?string $topicId): array
@@ -37,6 +40,16 @@ final readonly class ReceiveWritten implements WrittenQuestions
         }
 
         return ['ready' => $seen['ready'], 'discarded' => $discarded];
+    }
+
+    public function check(array $list): array
+    {
+        return $this->look(self::NO_BANK, $list);
+    }
+
+    public function bankOf(string $courseId): string
+    {
+        return $this->banks->idFor($courseId);
     }
 
     public function worked(array $question): array

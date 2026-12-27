@@ -221,7 +221,7 @@ it('en kinder solo se ofrece lo que un niño puede usar', () => {
     expect(screen.queryByRole('button', { name })).toBeNull();
 });
 
-it('«Crear con IA» no sale todavía', async () => {
+it('«Crear con IA» no sale si la institución no lo tiene', async () => {
   render(<CourseEditor id="c1" />);
   await userEvent.click(await screen.findByRole('switch', { name: 'Modo edición' }));
   expect(screen.queryByText(/IA/)).toBeNull();
@@ -246,7 +246,7 @@ it('el material con IA se pide con un tema, se revisa y recién ahí se agrega',
   expect(write).toHaveBeenCalledWith(expect.objectContaining({ kind: 'CASE', topic: 'El agua' }));
   await userEvent.type(await screen.findByLabelText('Título'), ' dulce');
   await userEvent.click(button('Ya lo revisé, agregar al curso'));
-  expect(onAdd).toHaveBeenCalledWith({ title: 'El agua dulce', text: 'Sube y baja.' });
+  expect(onAdd).toHaveBeenCalledWith({ title: 'El agua dulce', text: 'Sube y baja.' }, 'CASE');
 });
 
 it('las evaluaciones dicen cuándo cierran, qué falta calificar y cuánto pesan', async () => {

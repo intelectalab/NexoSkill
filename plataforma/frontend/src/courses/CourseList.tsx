@@ -1,5 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 
+import { courseTexts } from '../ai/courseTexts';
+import { CreateCourse } from '../ai/CreateCourse';
 import { asApiError } from '../http';
 import { Tag } from '../participation/common';
 import { useMay } from '../permissions';
@@ -29,7 +31,14 @@ const t = texts.list;
 
 type State = keyof typeof t.states;
 
-export function CourseList({ admin }: { admin: boolean }) {
+export function CourseList({
+  admin,
+  creating = false,
+}: {
+  admin: boolean;
+  /** Con la ventana de crear un curso con IA abierta. */
+  creating?: boolean;
+}) {
   const [query, setQuery] = useState('');
   const [list, setList] = useState<CourseSummary[] | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
@@ -41,7 +50,7 @@ export function CourseList({ admin }: { admin: boolean }) {
   const [attempt, setAttempt] = useState(0);
   const edits = useMay('courses.edit');
   const say = useSay();
-  const { personal = false, visiting = false } = useContext(TemplateContext);
+  const { personal = false, visiting = false, ai = false } = useContext(TemplateContext);
   // Quien enseña aquí y tiene además su cuenta personal puede traer lo que armó en ella
   const [own] = useLoad(
     (signal) => (admin || personal ? Promise.resolve({ url: null }) : teacher.personal(signal)),
@@ -82,6 +91,7 @@ export function CourseList({ admin }: { admin: boolean }) {
 
   return (
     <section className="grid gap-6">
+      {creating && <CreateCourse onClose={() => navigate('/cursos')} />}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid gap-1">
           <h1 className="text-4xl font-bold">{say(admin ? t.title : t.mine)}</h1>
@@ -103,6 +113,11 @@ export function CourseList({ admin }: { admin: boolean }) {
             >
               {teacherTexts.carry.bring}
             </a>
+          )}
+          {edits && ai && !visiting && (
+            <Button look="plain" onClick={() => navigate('/cursos/crear-con-ia')}>
+              {courseTexts.open}
+            </Button>
           )}
           {edits && !visiting && (
             <Button onClick={() => navigate('/cursos/nuevo')}>{say(t.create)}</Button>

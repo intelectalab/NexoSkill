@@ -9,12 +9,13 @@ import {
   Plus,
   X,
 } from 'lucide-react';
-import { type DragEvent, type ReactNode, useState } from 'react';
+import { type DragEvent, type ReactNode, useContext, useState } from 'react';
 
+import { WriteMaterial } from '../ai/WriteMaterial';
 import { asApiError } from '../http';
 import { isShared } from '../participation/api';
 import { isPackage } from '../scorm/api';
-import { useSay } from '../template';
+import { TemplateContext, useSay } from '../template';
 import type { Level } from '../theme/palette';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
@@ -24,8 +25,6 @@ import { AddDialog } from './AddDialog';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
 import { BringDialog } from './BringDialog';
 import { isMaterial } from './Content';
-import { MaterialDialog } from './MaterialDialog';
-import { materialsReady } from './materials';
 import { columns, CourseIndex, EditBox, ItemLine, SectionBox } from './sections';
 import { readShare } from './share';
 import { ShareBox } from './ShareBox';
@@ -88,6 +87,7 @@ export function CourseContent({
   onChange: (draft: Draft) => void;
 }) {
   const say = useSay();
+  const { ai = false } = useContext(TemplateContext);
   const [open, setOpen] = useState<Open | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
@@ -372,7 +372,7 @@ export function CourseContent({
         >
           <Plus aria-hidden="true" className="size-5" /> {t.addItem}
         </Button>
-        {materialsReady() && (
+        {ai && (
           <button
             type="button"
             aria-label={`${t.write}: ${section.title}`}
@@ -471,15 +471,13 @@ export function CourseContent({
         />
       )}
       {open?.kind === 'write' && (
-        <MaterialDialog
+        <WriteMaterial
+          courseId={course.id}
           level={level}
-          // Lo conecta el paquete M3, con los créditos de la institución
-          write={() => Promise.reject(new Error('M3'))}
-          credits={{ cost: { SHORT: 0, MEDIUM: 0, LONG: 0 }, left: 0 }}
-          onQuestions={() => setOpen(null)}
-          onAdd={async ({ title, text }) => {
+          onAdd={async ({ title, text }, kind) => {
             const rule = {
-              visible: true,
+              // La sesión de clase es para quien dicta, no para los alumnos
+              visible: kind !== 'PLAN',
               required: true,
               completion: 'VIEW' as const,
               opens_at: null,

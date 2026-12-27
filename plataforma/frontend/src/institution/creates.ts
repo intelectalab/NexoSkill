@@ -6,6 +6,7 @@ import {
   type LucideIcon,
   Megaphone,
   ShoppingCart,
+  Sparkles,
   TicketPercent,
   Timer,
   Upload,
@@ -39,9 +40,18 @@ const all: {
   need: Permission;
   open?: boolean | string;
   feature?: Feature;
+  /** Solo si se puede crear con IA. */
+  ai?: true;
   only?: Role;
 }[] = [
   { kind: 'course', icon: BookOpen, path: '/cursos/nuevo', need: 'courses.edit' },
+  {
+    kind: 'aiCourse',
+    icon: Sparkles,
+    path: '/cursos/crear-con-ia',
+    need: 'courses.edit',
+    ai: true,
+  },
   {
     kind: 'mock',
     icon: Timer,
@@ -110,6 +120,7 @@ export function createsOf(
       (c) =>
         allows(permissions, c.need) &&
         (c.only === undefined || c.only === role) &&
+        (!c.ai || template.ai === true) &&
         (c.feature === undefined || uses(template, c.feature)),
     )
     .map(({ kind, icon, path, tail = '', open = false }) => ({

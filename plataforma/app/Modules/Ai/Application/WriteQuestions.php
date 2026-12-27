@@ -33,12 +33,12 @@ final class WriteQuestions implements ShouldBeEncrypted, ShouldQueue
         $this->onQueue('ai');
     }
 
-    public function handle(TenantContext $context, OnBehalfOf $people, AiProvider $provider, Credits $credits, WrittenQuestions $bank, SecondOpinion $second): void
+    public function handle(TenantContext $context, OnBehalfOf $people, AiProvider $provider, Credits $credits, WrittenQuestions $bank, CheckQuestions $check): void
     {
-        $context->runForTenant($this->tenantId, function () use ($context, $people, $provider, $credits, $bank, $second): void {
+        $context->runForTenant($this->tenantId, function () use ($context, $people, $provider, $credits, $bank, $check): void {
             // Con el permiso de quien lo pidió. Si ya no tiene cuenta, no se escribe nada
-            $done = $people->run($this->userId, function () use ($context, $provider, $credits, $bank, $second): bool {
-                $this->write($context, $provider, $credits, $bank, $second);
+            $done = $people->run($this->userId, function () use ($context, $provider, $credits, $bank, $check): bool {
+                $this->write($context, $provider, $credits, $bank, $check);
 
                 return true;
             });
@@ -48,7 +48,7 @@ final class WriteQuestions implements ShouldBeEncrypted, ShouldQueue
         });
     }
 
-    private function write(TenantContext $context, AiProvider $provider, Credits $credits, WrittenQuestions $bank, SecondOpinion $second): void
+    private function write(TenantContext $context, AiProvider $provider, Credits $credits, WrittenQuestions $bank, CheckQuestions $check): void
     {
         $public = $context->elevate(fn (): string => (string) DB::table('tenant_settings')->value('level'));
         try {
@@ -73,33 +73,12 @@ final class WriteQuestions implements ShouldBeEncrypted, ShouldQueue
         foreach ($seen['ready'] as $ready) {
             $good[(int) $ready['number']] = $written[(int) $ready['number'] - 1];
         }
-        $doubts = $this->doubts($good, $provider, $credits, $second);
+        $doubts = $check($this->jobId, $good);
         $credits->settle($this->jobId, ['QUESTION' => count($good)], [
             'bank_id' => $this->order->bankId, 'topic_id' => $this->order->topicId, 'topic' => $this->order->topic, 'level' => $this->order->level,
             'questions' => array_map(fn (array $ready): array => ['ready' => $ready, 'data' => $good[(int) $ready['number']], 'doubt' => $doubts[(int) $ready['number']] ?? null], $seen['ready']),
             'discarded' => $seen['discarded'], 'checked' => $doubts !== null,
         ]);
-    }
-
-    /**
-     * @param  array<int, array{kind: string, stem: string, hint: string, explanation: string, content: array<string, mixed>}>  $good
-     * @return array<int, string>|null nulo si no se pudo comprobar
-     */
-    private function doubts(array $good, AiProvider $provider, Credits $credits, SecondOpinion $second): ?array
-    {
-        try {
-            [$ask, $keys] = $second->ask($good);
-            $answer = $provider->ask($ask);
-        } catch (AiFailed $e) {
-            // Las preguntas ya están: se entregan, y se dice que nadie más las resolvió
-            $e->spent && $credits->note($this->jobId, 'CHECK', $e->spent, Prompts::VERSION);
-            report($e);
-
-            return null;
-        }
-        $credits->note($this->jobId, 'CHECK', $answer->spent, Prompts::VERSION);
-
-        return SecondOpinion::doubts($keys, $answer->data);
     }
 
     /** Si algo se rompe, lo apartado vuelve. */

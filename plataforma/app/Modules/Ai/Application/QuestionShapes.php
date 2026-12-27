@@ -38,7 +38,16 @@ final class QuestionShapes
      */
     public static function schema(array $kinds): array
     {
-        return self::object(['questions' => ['type' => 'array', 'items' => ['anyOf' => array_map(self::shape(...), $kinds)]]]);
+        return self::object(['questions' => self::list($kinds)]);
+    }
+
+    /**
+     * @param  list<string>  $kinds
+     * @return array<string, mixed>
+     */
+    public static function list(array $kinds): array
+    {
+        return ['type' => 'array', 'items' => ['anyOf' => array_map(self::shape(...), $kinds)]];
     }
 
     /** @return array<string, mixed> */
@@ -76,14 +85,21 @@ final class QuestionShapes
      */
     public static function read(array $data, array $kinds, int $most): array
     {
-        $out = [];
-        foreach (is_array($data['questions'] ?? null) ? $data['questions'] : [] as $q) {
-            if (count($out) < $most && is_array($q) && in_array($q['kind'] ?? null, $kinds, true)) {
-                $out[] = self::question($q);
-            }
-        }
+        return array_map(self::question(...), self::raw($data, $kinds, $most));
+    }
 
-        return $out;
+    /**
+     * Las mismas, como las escribió la IA: así se corrigen.
+     *
+     * @param  array<array-key, mixed>  $data
+     * @param  list<string>  $kinds
+     * @return list<array<array-key, mixed>>
+     */
+    public static function raw(array $data, array $kinds, int $most): array
+    {
+        $asked = array_filter(is_array($data['questions'] ?? null) ? $data['questions'] : [], fn (mixed $q): bool => is_array($q) && in_array($q['kind'] ?? null, $kinds, true));
+
+        return array_slice(array_values($asked), 0, $most);
     }
 
     /**

@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 
 import { Attendance } from '../agenda/Attendance';
+import { CourseReview } from '../ai/CourseReview';
 import { CourseCertificate } from '../certificates/CourseCertificate';
 import { grading } from '../grades/api';
 import { Evaluations } from '../grades/Evaluations';
@@ -67,9 +68,11 @@ export function CourseEditor({ id }: { id: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   /** Llegó desde «Crear» para armar un simulacro. */
   const [creating, setCreating] = useState<boolean | string>(false);
+  /** Leyendo lo que creó la IA. */
+  const [reviewing, setReviewing] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const permissions = useContext(Permissions);
-  const { personal = false, visiting = false } = useContext(TemplateContext);
+  const { personal = false, visiting = false, ai = false } = useContext(TemplateContext);
   const edits = allows(permissions, 'courses.edit');
   const grades = allows(permissions, 'grades.change');
   const mocks = [useFeature('mocks'), allows(permissions, 'exams.manage')].every(Boolean);
@@ -88,6 +91,7 @@ export function CourseEditor({ id }: { id: string }) {
   // Desde el panel se llega directo a la asistencia o a la agenda
   useOpening(course !== null, (what) => {
     if (what === 'mock') return setCreating(true);
+    if (what === 'ai-review') return setReviewing(true);
     // Desde el calendario: «Crear y completar»
     if (typeof what === 'string' && what.startsWith('mock:')) return setCreating(what.slice(5));
     if (typeof what === 'string' && what.startsWith('item:')) {
@@ -235,6 +239,16 @@ export function CourseEditor({ id }: { id: string }) {
 
         {tab === 'content' && seeing && (
           <CoursePreview course={course} onClose={() => setSeeing(false)} />
+        )}
+        {tab === 'content' && !seeing && edits && ai && (
+          <CourseReview
+            courseId={id}
+            published={course.version !== null}
+            open={reviewing}
+            onOpen={setReviewing}
+            onAdded={() => void courses.get(id).then(setCourse, () => undefined)}
+            onPublish={publish.run}
+          />
         )}
         {tab === 'content' && !seeing && (
           <CourseContent

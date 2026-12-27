@@ -237,6 +237,8 @@ export function Home({
       if (courseId === 'rutas' && may('courses.edit')) return <Paths />;
       if (courseId === 'nuevo' && allows(me.permissions, 'courses.edit'))
         return <NewCourse key={itemId ?? 'nuevo'} id={itemId ?? null} />;
+      if (courseId === 'crear-con-ia' && allows(me.permissions, 'courses.edit') && template.ai)
+        return <CourseList admin={me.role === 'COORDINATOR'} creating />;
       if (courseId === 'escala' && may('institution.manage')) return <ScalesPage />;
       if (courseId && itemId && !isTab(itemId))
         return <StaffItem key={itemId} courseId={courseId} itemId={itemId} />;

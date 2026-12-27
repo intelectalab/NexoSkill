@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { Short } from '../ai/Short';
 import type { Level } from '../theme/palette';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -24,6 +25,8 @@ const t = texts.material;
 /** «Crear material con IA»: el pedido y su borrador, que el docente siempre revisa antes de agregarlo. */
 export function MaterialDialog({
   level,
+  initial = null,
+  failed = null,
   write,
   credits,
   onQuestions,
@@ -31,27 +34,31 @@ export function MaterialDialog({
   onClose,
 }: {
   level: Level;
+  /** Un borrador que ya estaba pedido. */
+  initial?: (MaterialDraft & { kind: MaterialKind }) | null;
+  /** Por qué no salió el que estaba pedido. */
+  failed?: string | null;
   write: (order: MaterialOrder) => Promise<MaterialDraft>;
   /** Lo que cuesta cada extensión y lo que le queda a la institución. */
   credits: { cost: Record<MaterialOrder['length'], number>; left: number };
   onQuestions: () => void;
-  onAdd: (material: MaterialDraft) => Promise<void>;
+  onAdd: (material: MaterialDraft, kind: MaterialKind) => Promise<void>;
   onClose: () => void;
 }) {
   const kinds = materialsOf[level];
   const readers = readersOf[level];
   const [order, setOrder] = useState<MaterialOrder>({
-    kind: kinds[0] ?? 'LESSON',
+    kind: initial?.kind ?? kinds[0] ?? 'LESSON',
     topic: '',
     reader: readers[0] ?? '',
     length: 'SHORT',
     source: '',
   });
-  const [draft, setDraft] = useState<MaterialDraft | null>(null);
+  const [draft, setDraft] = useState<MaterialDraft | null>(initial);
   const [noTopic, setNoTopic] = useState(false);
   const ask = useSubmit(async () => setDraft(await write(order)));
   const add = useSubmit(async () => {
-    if (draft) await onAdd(draft);
+    if (draft) await onAdd({ title: draft.title, text: draft.text }, order.kind);
   });
   const change = (next: Partial<MaterialOrder>) => setOrder({ ...order, ...next });
   const pick = (kind: MaterialKind) => (kind === 'QUESTIONS' ? onQuestions() : change({ kind }));
@@ -149,12 +156,19 @@ export function MaterialDialog({
           hint={t.privacy}
           placeholder={t.sourcePlaceholder}
           rows={3}
+          maxLength={12000}
           value={order.source}
           onChange={(e) => change({ source: e.target.value })}
         />
-        <p className="font-semibold">
-          {credits.left >= cost ? t.cost(cost, credits.left - cost) : t.short(cost, credits.left)}
-        </p>
+        {credits.left >= cost ? (
+          <p className="font-semibold">{t.cost(cost, credits.left - cost)}</p>
+        ) : (
+          <Short
+            problem={{ limit: false, message: t.short(cost, credits.left), need: cost }}
+            onClose={onClose}
+          />
+        )}
+        {failed && !ask.busy && !ask.message && <Notice>{failed}</Notice>}
         {ask.message && <Notice>{ask.message}</Notice>}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={ask.busy || credits.left < cost}>

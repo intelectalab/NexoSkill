@@ -6,6 +6,7 @@ namespace App\Modules\Ai;
 
 use App\Modules\Ai\Application\AiProvider;
 use App\Modules\Ai\Application\TendCredits;
+use App\Modules\Ai\Http\CourseWriterController;
 use App\Modules\Ai\Http\CreditController;
 use App\Modules\Ai\Http\WriterController;
 use App\Modules\Ai\Infrastructure\AnthropicProvider;
@@ -37,6 +38,20 @@ final class AiServiceProvider extends ServiceProvider
             Route::post('questions', [WriterController::class, 'questions'])->middleware(['may:bank.edit', 'throttle:40,1']);
             Route::get('jobs/{job}', [WriterController::class, 'show'])->whereUuid('job');
             Route::post('jobs/{job}/questions', [WriterController::class, 'keep'])->whereUuid('job')->middleware('may:bank.edit');
+
+            Route::middleware('may:courses.edit')->group(function (): void {
+                Route::post('materials', [WriterController::class, 'material'])->middleware('throttle:40,1');
+                Route::get('course', [CourseWriterController::class, 'show']);
+                Route::post('course', [CourseWriterController::class, 'start'])->middleware('throttle:20,1');
+                Route::post('course/example', [CourseWriterController::class, 'example'])->middleware('throttle:20,1');
+                Route::post('course/write', [CourseWriterController::class, 'write'])->middleware('throttle:20,1');
+                Route::post('course/retry', [CourseWriterController::class, 'retry'])->middleware('throttle:20,1');
+                Route::post('course/finish', [CourseWriterController::class, 'finish']);
+                Route::delete('course', [CourseWriterController::class, 'discard']);
+                Route::get('courses/{course}/review', [CourseWriterController::class, 'review'])->whereUuid('course');
+                Route::post('review/{item}', [CourseWriterController::class, 'approve'])->whereUuid('item');
+                Route::delete('review/{item}', [CourseWriterController::class, 'reject'])->whereUuid('item');
+            });
         });
         Route::prefix('api/v1/institution/credits')->middleware(['institution', 'person:COORDINATOR', 'may:institution.manage'])->group(function (): void {
             Route::get('/', [CreditController::class, 'shop']);

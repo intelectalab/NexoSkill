@@ -18,11 +18,70 @@ final class Prompts
 
     private const string STYLE = 'Escribe en español neutro y claro, tratando de tú y sin voseo, con decimales con punto y dinero en soles (S/). No inventes normas, cifras ni citas.';
 
+    private const string RULES = 'Reglas:
+- Una sola respuesta defendible, salvo en las de varias respuestas.
+- Las opciones equivocadas salen de errores reales de los alumnos, y tienen un largo parecido al de la correcta.
+- No uses «todas las anteriores» ni «ninguna de las anteriores».
+- Cambia de lugar la opción correcta entre una pregunta y otra.
+- «explanation» dice en una o dos oraciones por qué es esa la respuesta.
+- Las fórmulas se escriben en LaTeX entre \\( y \\). El texto va sin HTML ni enlaces.
+- No repitas la misma idea en dos preguntas.';
+
+    private const string FORMAT = 'Formato: párrafos separados por una línea en blanco; «## » al inicio para un subtítulo; «- » para una lista; las fórmulas en LaTeX entre \\( y \\). Sin HTML, imágenes ni enlaces.';
+
+    private const array DEPTHS = [1 => 'básico', 2 => 'intermedio', 3 => 'avanzado'];
+
+    public static function outline(bool $story): string
+    {
+        return 'Eres diseñador de '.($story ? 'cuentos para niños que todavía no leen: un adulto se los lee' : 'cursos')." en el Perú. Propones los temas de un curso, en orden, del más simple al más complejo. Una persona los corregirá.\n".self::DATA."\n".self::STYLE
+            ."\n\n«summary» dice qué logrará quien lo termine, en 25 palabras como máximo. Cada tema lleva un «title» de 3 a 7 palabras y un «aim» de 14 palabras como máximo que dice qué se aprende ahí. No repitas ideas entre temas.";
+    }
+
+    public static function outlineOrder(string $title, CourseBrief $brief): string
+    {
+        return "<pedido>\n".self::inside("Curso: $title\nCantidad de temas: {$brief->count}\n".self::audience($brief))."\n</pedido>".self::material($brief->material);
+    }
+
+    public static function topic(CourseBrief $brief): string
+    {
+        $words = CourseBrief::LENGTHS[$brief->length];
+        $format = self::FORMAT;
+        $what = $brief->story
+            ? "«text» es un cuento para escuchar, de $words palabras como máximo, con frases de menos de 10 palabras y sin nada que asuste."
+            : "«text» es la lección, de $words palabras como máximo: explica con un ejemplo real y cierra con una idea para aplicar.";
+
+        return 'Eres '.($brief->story ? 'autor de cuentos para niños que todavía no leen' : 'docente experto')." en el Perú y escribes un tema de un curso. Una persona lo revisará antes de usarlo.\n".self::DATA."\n".self::STYLE
+            ."\n\n$what {$format} No repitas el título del tema ni lo que toca en los otros."
+            .($brief->questions === 0 ? '' : "\n\n«questions» son {$brief->questions} preguntas que se responden con lo que dice la lección, repartidas entre estos formatos:\n".QuestionShapes::guide(CourseBrief::KINDS)."\n\n".self::RULES);
+    }
+
+    /** @param array{title: string, aim: string, number: int, others: list<string>} $topic */
+    public static function topicOrder(string $title, array $topic, CourseBrief $brief): string
+    {
+        return "<pedido>\n".self::inside("Curso: $title\nTema {$topic['number']}: {$topic['title']}\n".($topic['aim'] === '' ? '' : "Qué se aprende: {$topic['aim']}\n").'Los otros temas: '.(implode('; ', $topic['others']) ?: 'ninguno')."\n".self::audience($brief))."\n</pedido>".self::material($brief->material);
+    }
+
+    public static function document(MaterialOrder $order): string
+    {
+        return "Eres docente experto en el Perú y escribes material para tus clases. Una persona lo revisará antes de usarlo.\n".self::DATA."\n".self::STYLE
+            ."\n\n«title» tiene de 3 a 8 palabras. «text» es ".MaterialOrder::KINDS[$order->kind].'. Tiene '.CourseBrief::LENGTHS[$order->length].' palabras como máximo y no repite el título. '.self::FORMAT;
+    }
+
+    public static function materialOrder(MaterialOrder $order): string
+    {
+        return "<pedido>\n".self::inside("Tema: {$order->topic}\nPara: {$order->audience}")."\n</pedido>".self::material($order->material);
+    }
+
+    private static function audience(CourseBrief $brief): string
+    {
+        return "Para: {$brief->audience}".($brief->story ? '' : "\nNivel: ".self::DEPTHS[$brief->level]);
+    }
+
     /** @param list<string> $kinds */
     public static function questions(array $kinds): string
     {
         return "Eres especialista en evaluación educativa en el Perú y escribes preguntas para un banco. Un docente las revisará antes de usarlas.\n".self::DATA."\n".self::STYLE."\n\nFormatos permitidos. Reparte las preguntas entre todos ellos:\n".QuestionShapes::guide($kinds)
-            ."\n\nReglas:\n- Una sola respuesta defendible, salvo en las de varias respuestas.\n- Las opciones equivocadas salen de errores reales de los alumnos, y tienen un largo parecido al de la correcta.\n- No uses «todas las anteriores» ni «ninguna de las anteriores».\n- Cambia de lugar la opción correcta entre una pregunta y otra.\n- «explanation» dice en una o dos oraciones por qué es esa la respuesta.\n- Las fórmulas se escriben en LaTeX entre \\( y \\). El texto va sin HTML ni enlaces.\n- No repitas la misma idea en dos preguntas.";
+            ."\n\n".self::RULES;
     }
 
     public static function questionOrder(QuestionOrder $order, string $public): string

@@ -60,6 +60,7 @@ final class TendCredits implements ShouldBeUnique, ShouldQueue
     private function daily(string $tenant): void
     {
         DB::scalar('select app.ai_grant()');
+        DB::table('ai_course_drafts')->where('created_at', '<', now()->subDays(self::KEEP_DAYS))->delete();
         // Lo que no se guardó en el banco no se conserva
         DB::table('ai_jobs')->where('created_at', '<', now()->subDays(self::KEEP_DAYS))->whereNotNull('result_json')->update(['result_json' => null]);
 

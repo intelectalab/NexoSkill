@@ -16,6 +16,7 @@ import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { ai, type Credits, type Job, type QuestionOrder, type SavedQuestion } from './api';
+import { memory } from './memory';
 import { type Problem, problemOf, Short } from './Short';
 import { texts } from './texts';
 
@@ -26,25 +27,7 @@ const MATERIAL = 12000;
 const EVERY = 2500;
 const OTHER = '';
 
-/** El pedido que quedó a medias o sin guardar en este banco: cerrar la ventana no lo pierde. */
-const memory = {
-  key: (bank: string) => `ai-questions:${bank}`,
-  get: (bank: string) => {
-    try {
-      return sessionStorage.getItem(memory.key(bank));
-    } catch {
-      return null;
-    }
-  },
-  set: (bank: string, id: string | null) => {
-    try {
-      if (id === null) sessionStorage.removeItem(memory.key(bank));
-      else sessionStorage.setItem(memory.key(bank), id);
-    } catch {
-      // Sin almacenamiento solo se pierde el poder volver
-    }
-  },
-};
+const placeOf = (bank: string) => `ai-questions:${bank}`;
 
 /** Pide preguntas, espera, y agrega al banco las que la persona marque después de leerlas. */
 export function WriteQuestions({
@@ -63,7 +46,7 @@ export function WriteQuestions({
 }) {
   const [turn, setTurn] = useState(0);
   const [credits, error] = useLoad(ai.credits, String(turn));
-  const [jobId, setJobId] = useState(() => memory.get(bank.id));
+  const [jobId, setJobId] = useState(() => memory.get(placeOf(bank.id)));
   const [order, setOrder] = useState<QuestionOrder>({
     bank_id: bank.id,
     topic_id: topicId ?? bank.topics[0]?.id ?? null,
@@ -75,12 +58,12 @@ export function WriteQuestions({
   });
   const [failed, setFailed] = useState<string | null>(null);
   const start = (id: string) => {
-    memory.set(bank.id, id);
+    memory.set(placeOf(bank.id), id);
     setFailed(null);
     setJobId(id);
   };
   const back = (why: string | null = null) => {
-    memory.set(bank.id, null);
+    memory.set(placeOf(bank.id), null);
     setFailed(why);
     setJobId(null);
     setTurn((n) => n + 1);
@@ -93,7 +76,7 @@ export function WriteQuestions({
           onBack={back}
           onClose={onClose}
           onSaved={(saved) => {
-            memory.set(bank.id, null);
+            memory.set(placeOf(bank.id), null);
             onSaved(saved);
           }}
         />

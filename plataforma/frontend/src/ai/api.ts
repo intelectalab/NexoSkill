@@ -1,4 +1,5 @@
 import { request } from '../http';
+import type { MaterialDraft, MaterialOrder } from '../courses/materials';
 import type { ReadyQuestion } from '../questions/api';
 
 export type Tariff = Record<'QUESTION' | 'SHORT' | 'MEDIUM' | 'LONG' | 'OUTLINE', number>;
@@ -51,6 +52,8 @@ export interface Job {
   discarded: { number: number; name: string; message: string }[];
   /** Una segunda llamada las resolvió sin ver la respuesta. */
   checked: boolean;
+  /** El borrador, si lo pedido era un material. */
+  material?: MaterialDraft | null;
 }
 export interface SavedQuestion {
   id: string;
@@ -77,6 +80,18 @@ export const ai = {
   /** La misma `key` dos veces es el mismo pedido: no se cobra otra vez. */
   write: (key: string, order: QuestionOrder) =>
     request<Data<{ id: string }>>('POST', '/ai/questions', { body: { key, ...order } }).then(only),
+  material: (key: string, course_id: string, order: MaterialOrder) =>
+    request<Data<{ id: string }>>('POST', '/ai/materials', {
+      body: {
+        key,
+        course_id,
+        kind: order.kind,
+        topic: order.topic,
+        audience: order.reader,
+        length: order.length,
+        material: order.source,
+      },
+    }).then(only),
   job: (id: string, signal: AbortSignal) =>
     request<Data<Job>>('GET', `/ai/jobs/${id}`, { signal }).then(only),
   keep: (id: string, numbers: number[]) =>

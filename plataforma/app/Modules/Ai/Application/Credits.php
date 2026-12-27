@@ -40,6 +40,26 @@ final readonly class Credits
     }
 
     /**
+     * Varios pedidos que van juntos: o alcanza para todos, o no se empieza ninguno.
+     *
+     * @param  array<string, int>  $items  el total de cada cosa
+     */
+    public function demand(CurrentPerson $me, array $items): void
+    {
+        $this->provider->isOpen() || throw CreditProblem::closed();
+        DB::scalar('select app.ai_grant()');
+        $tariff = json_decode((string) DB::scalar('select app.ai_tariff()'), true);
+        $need = array_sum(array_map(fn (string $code, int $n): int => $tariff[$code] * $n, array_keys($items), $items));
+        $limit = $me->isAdministrator() ? 0 : (int) DB::table('ai_credit_settings')->value('teacher_limit');
+        $used = $limit > 0 ? $this->used($me->id()) : 0;
+        if ($limit > 0 && $used + $need > $limit) {
+            throw CreditProblem::overLimit($need, $used, $limit);
+        }
+        $have = (int) DB::scalar('select app.ai_balance()');
+        $have >= $need || throw CreditProblem::short($need, $have);
+    }
+
+    /**
      * Cobra solo lo entregado; lo demás vuelve a su lote. Corre en la cola, con permiso del servidor.
      *
      * @param  array<string, int>  $delivered

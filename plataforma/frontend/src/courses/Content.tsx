@@ -54,6 +54,21 @@ export function Content({
     case 'CERTIFICATE':
       return null;
     case 'TEXT':
+      return (
+        <div className="grid gap-3">
+          {/* Una ficha o una guía también se llevan en papel o en PDF */}
+          <Button
+            look="plain"
+            className="flex items-center gap-2 justify-self-end print:hidden"
+            onClick={() => window.print()}
+          >
+            <Printer aria-hidden="true" className="size-5" /> {t.print}
+          </Button>
+          <div className={card}>
+            <RichText text={content.text ?? ''} />
+          </div>
+        </div>
+      );
     case 'LABEL':
       return (
         <div className={card}>

@@ -1,8 +1,5 @@
 import type { Level } from '../theme/palette';
 
-/** Falta el paquete M3: hasta entonces nadie ve «Crear con IA». */
-export const materialsReady = (): boolean => false;
-
 export type MaterialKind =
   'LESSON' | 'STORY' | 'WORKSHEET' | 'GUIDE' | 'CASE' | 'PLAN' | 'QUESTIONS';
 

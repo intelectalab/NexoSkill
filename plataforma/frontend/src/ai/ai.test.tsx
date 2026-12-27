@@ -8,6 +8,7 @@ import type { Bank } from '../questions/api';
 import { PLAIN, TemplateContext } from '../template';
 import { type Credits } from './api';
 import { CreditsPage } from './CreditsPage';
+import { WriteMaterial } from './WriteMaterial';
 import { WriteQuestions } from './WriteQuestions';
 
 const bank: Bank = {
@@ -235,4 +236,39 @@ it('se compra en la página del plan, y avisa que falta confirmar el pago', asyn
   fireEvent.click(screen.getByText('Hacer el pedido'));
   expect(await screen.findByText(/Se suman apenas NexoSkill confirme tu pago/)).toBeTruthy();
   expect(sent.at(-1)?.body).toEqual({ pack_id: 'p1' });
+});
+
+it('el material se retoma aunque se cierre la ventana, y solo entra al curso al agregarlo', async () => {
+  let done = false;
+  replies['POST /ai/materials'] = () => [201, { data: { id: 'j9' } }];
+  replies['GET /ai/jobs/j9'] = () => [
+    200,
+    {
+      data: {
+        id: 'j9',
+        done,
+        charged: 2,
+        problem: null,
+        questions: [],
+        discarded: [],
+        checked: true,
+        material: done ? { title: 'Sesión', text: 'Inicio.' } : null,
+      },
+    },
+  ];
+  const onAdd = vi.fn(() => Promise.resolve());
+  const view = () => <WriteMaterial courseId="c1" level="SCHOOL" onAdd={onAdd} onClose={vi.fn()} />;
+  const first = render(view());
+  fireEvent.click(await screen.findByRole('button', { name: /^Sesión de clase/ }));
+  fireEvent.change(screen.getByLabelText('Tema'), { target: { value: 'El agua' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Crear borrador' }));
+  await waitFor(() => expect(sent.some((s) => s.at === 'GET /ai/jobs/j9')).toBe(true));
+  first.unmount();
+  done = true;
+  render(view());
+  fireEvent.click(await screen.findByRole('button', { name: 'Ya lo revisé, agregar al curso' }));
+  await waitFor(() =>
+    expect(onAdd).toHaveBeenCalledWith({ title: 'Sesión', text: 'Inicio.' }, 'PLAN'),
+  );
+  await waitFor(() => expect(sessionStorage.length).toBe(0));
 });

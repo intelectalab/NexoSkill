@@ -7,6 +7,7 @@ namespace App\Modules\Notices\Application;
 use App\Modules\Agenda\Domain\Events\ExcuseDecided;
 use App\Modules\Agenda\Domain\Events\ExcuseSent;
 use App\Modules\Agenda\Domain\Events\ReminderCame;
+use App\Modules\Ai\Domain\Events\CourseWritten;
 use App\Modules\Ai\Domain\Events\CreditNews;
 use App\Modules\Assessment\Domain\Events\DeadlineExtended;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
@@ -163,6 +164,13 @@ final readonly class WhenToNotify
     {
         $to = $this->context->elevate(fn (): array => $this->people->administratorsWho('institution.manage') ?: $this->people->withRole('TEACHER'));
         $this->notifier->send($to, 'CREDITS', $event->title, $event->body, '/creditos-ia', $event->key, severity: $event->severity, action: 'Ver los créditos');
+    }
+
+    /** A quien pidió un curso con IA: ya puede volver por él. */
+    public function written(CourseWritten $event): void
+    {
+        $this->notifier->send([$event->userId], 'CREDITS', $event->ready === $event->total ? "Tu curso «{$event->title}» está escrito" : "Tu curso «{$event->title}» quedó a medias",
+            $event->ready === $event->total ? 'Ábrelo para revisarlo. Tus alumnos no ven nada hasta que lo apruebes.' : "Se escribieron {$event->ready} de {$event->total} temas. Los demás no se cobraron.", '/cursos/crear-con-ia', 'ai-course:'.$event->key, email: false, severity: $event->ready === $event->total ? 'SUCCESS' : 'WARNING');
     }
 
     /** A la administración, que un docente quiere traer sus cursos; al docente, en qué quedó. */

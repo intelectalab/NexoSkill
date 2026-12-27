@@ -15,7 +15,8 @@ const sources: Record<Lot['source'], [one: string, several: string]> = {
 
 export const texts = {
   title: 'Créditos de IA',
-  about: 'Para crear preguntas con inteligencia artificial. Tus alumnos no los ven.',
+  about:
+    'Para crear cursos, contenidos y preguntas con inteligencia artificial. Tus alumnos no los ven.',
   monthly: (n: number) => `Tu plan trae ${credits(n)} cada mes.`,
   closed: 'La creación con IA no está disponible por ahora.',
   left: 'Créditos disponibles',
@@ -40,7 +41,11 @@ export const texts = {
   spent: 'En qué se gastan',
   tariff: {
     QUESTION: ['Una pregunta comprobada', 'Con sus respuestas, errores típicos y explicación'],
-  } satisfies Partial<Record<keyof Tariff, [string, string]>>,
+    SHORT: ['Un contenido corto', 'Hasta 120 palabras'],
+    MEDIUM: ['Un contenido medio', 'Hasta 250 palabras'],
+    LONG: ['Un contenido largo', 'Hasta 450 palabras'],
+    OUTLINE: ['Proponer los temas de un curso', 'Títulos y objetivo de cada tema'],
+  } satisfies Record<keyof Tariff, [string, string]>,
   notCharged: 'Si la IA falla o una pregunta no pasa la revisión, no se cobra.',
   control: 'Control',
   low: 'Avisarme cuando queden menos de',
@@ -90,9 +95,17 @@ export const texts = {
       n === 1 ? 'Se agregó 1 pregunta al banco.' : `Se agregaron ${String(n)} preguntas al banco.`,
   },
 
+  material: {
+    title: 'Crear material con IA',
+    working: 'Escribiendo el borrador. Tarda menos de un minuto.',
+    opening: 'Abriendo el banco…',
+    failed: 'La IA no respondió bien. No se gastaron créditos. Intenta otra vez.',
+  },
+
   shop: {
     title: 'Créditos de IA',
-    about: 'Se gastan al crear preguntas con inteligencia artificial. Se pagan aparte de tu plan.',
+    about:
+      'Se gastan al crear cursos, contenidos y preguntas con inteligencia artificial. Se pagan aparte de tu plan.',
     have: (n: number) => `Tienes ${credits(n)}.`,
     each: (price: string, questions: number) =>
       `${price} cada uno, alcanza para unas ${many(questions)} preguntas`,

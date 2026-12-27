@@ -28,6 +28,17 @@ interface WrittenQuestions
     public function look(string $bankId, array $list): array;
 
     /**
+     * Lo mismo, para un curso que todavía no existe: no hay banco con qué compararlas.
+     *
+     * @param  list<Written>  $list
+     * @return array{ready: list<array<string, mixed>>, discarded: list<array{number: int, name: string, message: string}>}
+     */
+    public function check(array $list): array;
+
+    /** El banco de ese curso. Se detiene si no puede entrar. */
+    public function bankOf(string $courseId): string;
+
+    /**
      * Un problema de números, con unos valores ya puestos y su resultado aparte.
      *
      * @param  Written  $question
