@@ -186,7 +186,9 @@ services:
     networks: [datos, salida]
     # Un paquete SCORM llega a 200 MB: con menos, no lo revisaría entero
     environment: { CLAMD_CONF_StreamMaxLength: 210M, CLAMD_CONF_MaxFileSize: 210M, CLAMD_CONF_MaxScanSize: 520M }
-    volumes: ['antivirus:/var/lib/clamav']
+    # Si el sistema lo cierra por falta de memoria, vuelve solo
+    entrypoint: ['/sbin/tini', '--', 'sh', '/antivirus.sh']
+    volumes: ['antivirus:/var/lib/clamav', './docker/prod/antivirus.sh:/antivirus.sh:ro']
     healthcheck:
       test: ['CMD', 'clamdcheck.sh']
       interval: 15s
