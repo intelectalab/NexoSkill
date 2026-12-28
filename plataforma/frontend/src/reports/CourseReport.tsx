@@ -1,5 +1,7 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { courses } from '../courses/api';
 import { Tag } from '../participation/common';
 import { useSay } from '../template';
@@ -45,11 +47,11 @@ export function CoursesReport() {
   const [chosen, setChosen] = useState('');
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold">{useSay()(texts.reports.title)}</h1>
+      <PageTitle>{useSay()(texts.reports.title)}</PageTitle>
       <Loaded value={list} error={error}>
         {(all) => {
           const id = chosen || (all.find((c) => c.published) ?? all[0])?.id;
-          if (id === undefined) return <p className="text-muted text-lg">{texts.reports.empty}</p>;
+          if (id === undefined) return <Empty>{texts.reports.empty}</Empty>;
           return (
             <>
               <div className="max-w-md">
@@ -100,7 +102,7 @@ function Reach({ courseId, report }: { courseId: string; report: Data }) {
       {report.items.length === 0 ? (
         <p className="text-muted">{t.noItems}</p>
       ) : (
-        <ol className="divide-line border-line divide-y border-y">
+        <ol className="sheet divide-line divide-y">
           {report.items.map((item) => (
             <li key={item.id}>
               <button

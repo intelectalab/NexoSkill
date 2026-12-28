@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { ArrowLeft, ChevronRight, Volume2 } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { when } from '../dates';
@@ -56,12 +58,12 @@ export function ToGrade() {
   return (
     <section className="grid gap-6">
       <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{q.title}</h1>
+        <PageTitle>{q.title}</PageTitle>
         <p className="text-muted">{q.detail}</p>
       </header>
       {error && <Notice>{error}</Notice>}
       {list === null && !error && <p role="status">{texts.loading}</p>}
-      {list?.length === 0 && <p className="text-lg">{q.empty}</p>}
+      {list?.length === 0 && <Empty>{q.empty}</Empty>}
       {list !== null && list.length > 0 && (
         <>
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -75,7 +77,7 @@ export function ToGrade() {
               />
             )}
           </div>
-          <ul className="border-line divide-line divide-y border-y">
+          <ul className="sheet divide-line divide-y">
             {shown.map((p) => {
               return (
                 <li key={p.id}>
@@ -132,7 +134,7 @@ export function TaskWork({ id }: { id: string }) {
         ? !error && <p role="status">{texts.loading}</p>
         : [
             <header key="h">
-              <h1 className="text-4xl font-bold break-words">{nameOf(work.student)}</h1>
+              <PageTitle>{nameOf(work.student)}</PageTitle>
               <p className="text-lg">{work.title}</p>
               <p className="text-muted">{t.handed(when(work.submitted_at))}</p>
               {work.team && (
@@ -161,7 +163,7 @@ export function TaskWork({ id }: { id: string }) {
                 {work.text ? (
                   <p className="text-lg break-words whitespace-pre-wrap">{work.text}</p>
                 ) : (
-                  work.files.length === 0 && <p className="text-muted">{t.empty}</p>
+                  work.files.length === 0 && <Empty>{t.empty}</Empty>
                 )}
                 {work.files.length > 0 && (
                   <ul className="grid gap-3">
@@ -384,7 +386,7 @@ function AnswersForm({ review }: { review: AnswerReview }) {
   return (
     <form className="grid gap-6" onSubmit={save.onSubmit} noValidate>
       <header>
-        <h1 className="text-4xl font-bold break-words">{nameOf(review.student)}</h1>
+        <PageTitle>{nameOf(review.student)}</PageTitle>
         <p className="text-lg">{review.title}</p>
         <p className="text-muted">
           {t.attempt(review.attempt)} · {t.handed(when(review.at))}

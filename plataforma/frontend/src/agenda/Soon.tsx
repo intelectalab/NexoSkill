@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { plainDay, shortDay } from '../dates';
@@ -30,7 +31,7 @@ export function ComingUp() {
       <Loaded value={entries} error={error}>
         {(all) => {
           const days = [...byDay(all.filter((e) => !e.done && !e.cancelled))];
-          if (days.length === 0) return <p className="text-muted">{t.empty}</p>;
+          if (days.length === 0) return <Empty>{t.empty}</Empty>;
           return (
             <div className="divide-line border-line divide-y border-t">
               {days.map(([key, list]) => (

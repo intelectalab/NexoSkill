@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { Download } from 'lucide-react';
 
 import { card, Tag } from '../participation/common';
@@ -33,7 +34,7 @@ export function Results({ course, id }: { course: string; id: string }) {
                 </Button>
               )}
             </header>
-            {r.students.length === 0 ? <p className="text-lg">{t.empty}</p> : <Report data={r} />}
+            {r.students.length === 0 ? <Empty>{t.empty}</Empty> : <Report data={r} />}
           </>
         )}
       </Loaded>
@@ -130,7 +131,9 @@ function Report({ data: r }: { data: Data }) {
                     <b>{score(s.points)}</b>
                     {pass !== null && (
                       <span className="mt-1 block whitespace-nowrap">
-                        <Tag warn={s.points < pass}>{s.points >= pass ? t.yes : t.no}</Tag>
+                        <Tag ok warn={s.points < pass}>
+                          {s.points >= pass ? t.yes : t.no}
+                        </Tag>
                       </span>
                     )}
                   </td>

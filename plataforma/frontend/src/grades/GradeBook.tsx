@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { type ReactNode, useState } from 'react';
 
 import { when } from '../dates';
@@ -31,7 +32,7 @@ export function GradeBook({ courseId }: { courseId: string }) {
       : book.students.length === 0
         ? t.noStudents
         : null;
-  if (empty) return <p className="text-muted text-lg">{say(empty)}</p>;
+  if (empty) return <Empty>{say(empty)}</Empty>;
 
   const student = book.students.find((s) => s.id === open?.student);
   const item = book.items.find((i) => i.id === open?.item);

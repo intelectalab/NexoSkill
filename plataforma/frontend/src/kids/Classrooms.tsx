@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { drawing } from '../questions/board/catalog';
@@ -30,7 +31,7 @@ const state = (door: Door | null) =>
 export function RoomsPage() {
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold">{t.rooms}</h1>
+      <PageTitle>{t.rooms}</PageTitle>
       <Classrooms />
     </section>
   );

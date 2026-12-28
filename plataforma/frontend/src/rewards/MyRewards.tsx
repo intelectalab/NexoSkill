@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { CircleCheck, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 
@@ -53,7 +54,7 @@ export function MyRewards({ tab }: { tab: Tab }) {
         {({ challenges, badges }) =>
           tab === 'challenges' ? (
             challenges.length === 0 ? (
-              <p className="text-muted text-lg">{texts.challenges.empty}</p>
+              <Empty>{texts.challenges.empty}</Empty>
             ) : (
               <ul className="grid gap-4 lg:grid-cols-2">
                 {challenges.map((c) => (
@@ -62,7 +63,7 @@ export function MyRewards({ tab }: { tab: Tab }) {
               </ul>
             )
           ) : badges.length === 0 ? (
-            <p className="text-muted text-lg">{texts.badges.empty}</p>
+            <Empty>{texts.badges.empty}</Empty>
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {badges.map((b) => (

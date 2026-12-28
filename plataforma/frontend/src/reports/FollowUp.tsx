@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { ChevronRight, Mail } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { day } from '../dates';
@@ -35,19 +37,25 @@ function Counters({
 }) {
   const labels = t.filters(data.limits.days, data.limits.progress);
   return (
-    <ul className="border-line grid grid-cols-2 border-y sm:grid-cols-5">
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {(Object.keys(labels) as Filter[]).map((key) => (
-        <li key={key} className="last:col-span-2 sm:last:col-span-1">
+        <li key={key} className="max-sm:last:col-span-2">
           <button
             type="button"
             aria-pressed={filter === key}
             onClick={() => onFilter(key)}
-            className={`hover:bg-soft grid h-full w-full content-start gap-1 border-b-4 px-3 py-4 text-left ${
-              filter === key ? 'border-brand-ink bg-surface' : 'border-transparent'
+            className={`bg-surface hover:border-brand-ink grid h-full w-full content-start gap-1.5 rounded-2xl border p-4 text-left ${
+              filter === key ? 'border-brand-ink ring-brand-ink ring-1' : 'border-line'
             }`}
           >
-            <span className="text-3xl leading-none font-bold tabular-nums">{data.counts[key]}</span>{' '}
-            <span className={filter === key ? 'font-semibold' : 'text-muted'}>{labels[key]}</span>
+            <span className="text-[1.8125rem] leading-tight font-bold tabular-nums">
+              {data.counts[key]}
+            </span>{' '}
+            <span
+              className={`text-[15px] leading-tight ${filter === key ? 'font-semibold' : 'text-muted'}`}
+            >
+              {labels[key]}
+            </span>
           </button>
         </li>
       ))}
@@ -182,14 +190,14 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
     <section className="grid gap-6">
       {title && (
         <header className="grid gap-2">
-          <h1 className="text-4xl font-bold">{title}</h1>
+          <PageTitle>{title}</PageTitle>
           <p className="text-muted">{t.detail}</p>
         </header>
       )}
       <Loaded value={data} error={error}>
         {(shown) =>
           Object.keys(shown.titles).length === 0 ? (
-            <p className="text-muted text-lg">{t.noCourses}</p>
+            <Empty>{t.noCourses}</Empty>
           ) : (
             <>
               {courseId === undefined && Object.keys(shown.titles).length > 1 && (
@@ -214,9 +222,9 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                 // La lista de otra cifra no se muestra debajo de esta
                 error === null && <p role="status">Abriendo…</p>
               ) : shown.people.length === 0 ? (
-                <p className="text-lg" role="status">
-                  {shown.counts.ALL === 0 ? t.empty : t.emptyFilter}
-                </p>
+                <div role="status">
+                  <Empty>{shown.counts.ALL === 0 ? t.empty : t.emptyFilter}</Empty>
+                </div>
               ) : (
                 <div className="grid gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -254,7 +262,7 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                     />
                   )}
                   {save.message && <Notice>{save.message}</Notice>}
-                  <ul className="divide-line border-line divide-y border-y">
+                  <ul className="sheet divide-line divide-y">
                     {shown.people.map((p) => (
                       <Person key={p.id} person={p} single={course !== ''} />
                     ))}
@@ -284,7 +292,7 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
               {showCourses && courseId === undefined && shown.courses.length > 1 && (
                 <section className="grid gap-3">
                   <h2 className="text-2xl font-bold">{t.byCourse}</h2>
-                  <ul className="divide-line border-line divide-y border-y">
+                  <ul className="sheet divide-line divide-y">
                     {shown.courses.map((c) => (
                       <li key={c.id}>
                         <button
@@ -330,7 +338,7 @@ export function OnePerson({ id, back, title }: { id: string; back: string; title
         <Link to={back} className="text-brand-ink inline-flex min-h-11 items-center font-semibold">
           {title}
         </Link>
-        <h1 className="text-4xl font-bold break-words">{data?.people[0]?.name ?? t.person}</h1>
+        <PageTitle>{data?.people[0]?.name ?? t.person}</PageTitle>
       </header>
       <Loaded value={data} error={error}>
         {(shown) => (

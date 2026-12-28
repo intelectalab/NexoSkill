@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { X } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { PersonPicker } from '../courses/PersonPicker';
@@ -63,7 +65,7 @@ export function Areas() {
     <section className="grid gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-1">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted text-lg">{t.detail}</p>
         </div>
         <Button onClick={() => setOpen({ kind: 'add' })}>{t.add}</Button>
@@ -99,7 +101,7 @@ export function Areas() {
                 <Figure name={t.missing} value={t.people(missing)} />
               </dl>
               {rows.length === 0 ? (
-                <p className="text-lg">{t.empty}</p>
+                <Empty>{t.empty}</Empty>
               ) : (
                 <>
                   <div className="flex flex-wrap items-end gap-3">
@@ -130,7 +132,7 @@ export function Areas() {
                   </div>
                   {excel.message && <Notice>{excel.message}</Notice>}
                   {shown.length === 0 ? (
-                    <p>{t.noMatch}</p>
+                    <Empty>{t.noMatch}</Empty>
                   ) : (
                     <Table rows={shown} onOpen={setOpen} />
                   )}
@@ -179,7 +181,7 @@ const Figure = ({ name, value }: { name: string; value: string }) => (
 function Table({ rows, onOpen }: { rows: Row[]; onOpen: (open: Open) => void }) {
   const say = useSay();
   return (
-    <ul className="divide-line border-line divide-y border-y">
+    <ul className="sheet divide-line divide-y">
       {rows.map(({ name, people, courses, area }) => (
         <li key={area?.id ?? 'rest'} className="grid gap-x-8 gap-y-3 py-5 lg:grid-cols-[18rem_1fr]">
           <div className="grid content-start gap-1">
@@ -391,7 +393,7 @@ function Members({ area, onClose }: { area: Area; onClose: () => void }) {
             shown.length === 0 ? (
               <p>{t.noOne}</p>
             ) : (
-              <ul className="divide-line border-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {shown.map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-3 py-2">
                     <span className="min-w-0">

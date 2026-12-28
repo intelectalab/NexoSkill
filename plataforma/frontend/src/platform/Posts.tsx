@@ -1,3 +1,5 @@
+import { PageTitle } from '../ui/PageTitle';
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { fromLocal, toLocal, when } from '../dates';
@@ -31,7 +33,7 @@ export function Posts() {
     <main className="mx-auto grid max-w-7xl gap-6 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted">{t.detail}</p>
         </div>
         {editing === null && <Button onClick={() => setEditing('new')}>{t.write}</Button>}
@@ -50,7 +52,7 @@ export function Posts() {
         <Loaded value={posts} error={error}>
           {(list) =>
             list.length === 0 ? (
-              <p className="text-lg">{t.empty}</p>
+              <Empty>{t.empty}</Empty>
             ) : (
               <ul className="grid gap-4">
                 {list.map((item) => (
@@ -63,7 +65,9 @@ export function Posts() {
                           {item.published_at && ` · ${when(item.published_at)}`}
                         </p>
                       </div>
-                      <Tag warn={stateOf(item) !== 'live'}>{t.states[stateOf(item)]}</Tag>
+                      <Tag ok={stateOf(item) === 'live'} warn={stateOf(item) !== 'live'}>
+                        {t.states[stateOf(item)]}
+                      </Tag>
                     </div>
                     <div className="flex flex-wrap items-center gap-4">
                       <Button

@@ -134,7 +134,10 @@ it('crea un rol de administrador con todo marcado, y elimina uno que nadie usa',
       name: 'Eliminar rol',
     }),
   );
-  await vi.waitFor(() => expect(screen.queryByText('Auxiliar')).toBeNull());
+  // Arriba sigue el rol de quien mira
+  await vi.waitFor(() =>
+    expect(within(screen.getByRole('main')).queryByText('Auxiliar')).toBeNull(),
+  );
 });
 
 it('un docente con pocos permisos no ve los botones ni las opciones que no le servirían', async () => {

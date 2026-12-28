@@ -173,7 +173,7 @@ function Gates({
   return (
     <div className="grid gap-4">
       <p className="text-muted -mt-2">{t.passHint}</p>
-      <ol className="border-line divide-line divide-y border-y">
+      <ol className="sheet divide-line divide-y">
         {course.sections.map((s, i) => {
           const gate = v.gates[s.id] ?? { with: '', percent: String(PASS) };
           const change = (next: Partial<Gate>) =>

@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useContext, useState } from 'react';
 
 import { day } from '../dates';
@@ -42,9 +43,9 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
           <section className="grid gap-3">
             <h2 className="text-2xl font-bold">{t.issued(shown.issued.length)}</h2>
             {shown.issued.length === 0 ? (
-              <p className="text-muted">{t.noneIssued}</p>
+              <Empty>{t.noneIssued}</Empty>
             ) : (
-              <ul className="divide-line border-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {shown.issued.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center gap-3 px-2 py-3">
                     <div className="min-w-0 flex-1 basis-60">
@@ -78,9 +79,9 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
             <section className="grid gap-3">
               <h2 className="text-2xl font-bold">{t.waiting(shown.waiting.length)}</h2>
               {shown.waiting.length === 0 ? (
-                <p className="text-muted">{t.noneWaiting}</p>
+                <Empty>{t.noneWaiting}</Empty>
               ) : (
-                <ul className="divide-line border-line divide-y border-y">
+                <ul className="sheet divide-line divide-y">
                   {shown.waiting.map((w) => {
                     const last = shown.issued.find((c) => c.student_id === w.student_id);
                     return (

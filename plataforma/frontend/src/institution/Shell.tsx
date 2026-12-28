@@ -30,6 +30,7 @@ import { guideFor } from './guides';
 import { FirstTime, HowToButton } from './HowTo';
 import { type Group, groupIcons, groupName, type MenuItem, menuOf, screensOf } from './menus';
 import { texts } from './texts';
+import { ScreenIcon } from '../ui/PageTitle';
 
 const t = texts.shell;
 const SMALL = 'nexo.menu';
@@ -224,6 +225,8 @@ export function Shell({
   onAccount: () => void;
   children: ReactNode;
 }) {
+  // A los más pequeños no se les llena de recuadros
+  const child = institution.level === 'KINDER' && me.role === 'STUDENT';
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<'find' | 'create' | null>(null);
   const [small, setSmall] = useState(() => localStorage.getItem(SMALL) === '1');
@@ -237,8 +240,13 @@ export function Shell({
   const waiting = useWaiting(me, items);
   // Solo en la pantalla de la herramienta, no en lo que se abre dentro
   const guide = staff && path === current ? guideFor(me.role, current) : null;
-  const name =
-    screensOf(me, institution.template).find((item) => item.path === current)?.label ?? '';
+  // «Ayuda» y la cuenta no están en el menú: no son el panel
+  const here: Pick<MenuItem, 'label' | 'icon' | 'group'> | undefined = path.startsWith('/ayuda')
+    ? { label: support.help.title, icon: CircleHelp }
+    : current === '/' && path !== '/'
+      ? undefined
+      : screensOf(me, institution.template).find((item) => item.path === current);
+  const name = here?.label ?? '';
 
   useEffect(() => {
     if (open) drawer.current?.showModal();
@@ -330,7 +338,7 @@ export function Shell({
       </dialog>
 
       <div className="grid min-h-dvh grid-rows-[auto_1fr]">
-        <header className="border-line bg-page print:hidden sticky top-0 z-20 flex min-h-15 items-center gap-1 border-b px-3 py-2 sm:gap-2.5 lg:px-7">
+        <header className="border-line bg-surface print:hidden sticky top-0 z-20 flex min-h-15 items-center gap-1 border-b px-3 py-2 sm:gap-2.5 lg:px-7">
           <button
             type="button"
             onClick={() => setOpen(true)}
@@ -340,21 +348,30 @@ export function Shell({
           >
             <Menu aria-hidden="true" />
           </button>
+          {here && (
+            <p className="min-w-0 shrink truncate max-lg:hidden xl:mr-2">
+              {here.group && (
+                <span className="text-muted">{groupName(here.group, institution.level)} / </span>
+              )}
+              <span className="font-semibold">{here.label}</span>
+            </p>
+          )}
+          <span className="flex-1 max-lg:hidden" />
           {!guest && (
             <button
               type="button"
               onClick={() => setDialog('find')}
               aria-keyshortcuts="Control+K"
-              className="text-muted hover:bg-soft sm:border-line sm:bg-surface flex size-11 shrink-0 items-center justify-center gap-2.5 rounded-full sm:w-auto sm:flex-1 sm:justify-start sm:border-2 sm:px-3.5 sm:max-w-[27rem]"
+              className="text-muted hover:bg-soft sm:border-line sm:bg-surface flex size-11 shrink-0 items-center justify-center gap-2.5 rounded-full sm:w-auto sm:flex-1 sm:justify-start sm:border-2 sm:px-3.5 sm:max-w-[27rem] lg:max-w-64 lg:min-w-44"
             >
               <Search aria-hidden="true" className="max-sm:text-ink size-5 shrink-0" />
               <span className="flex-1 truncate text-left max-sm:sr-only">{t.search}</span>
-              <kbd className="font-sans border-line rounded-md border px-1.5 text-[13px] max-lg:hidden">
+              <kbd className="font-sans border-line rounded-md border px-1.5 text-[13px] max-2xl:hidden">
                 Ctrl K
               </kbd>
             </button>
           )}
-          <span className="flex-1" />
+          <span className="flex-1 lg:hidden" />
           {guide && <HowToButton key={current} guide={guide} name={name} />}
           {staff && (
             <button
@@ -383,8 +400,16 @@ export function Shell({
             type="button"
             onClick={onAccount}
             title={me.first_name}
-            className="grid size-11 shrink-0 place-items-center"
+            className="hover:bg-soft flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl xl:px-2"
           >
+            <span aria-hidden="true" className="grid text-right leading-tight max-xl:hidden">
+              <span className="max-w-40 truncate text-[15px] font-semibold">
+                {me.first_name} {me.last_name}
+              </span>
+              <span className="text-muted max-w-40 truncate text-sm">
+                {me.role_name ?? texts.roleNames[me.role]}
+              </span>
+            </span>
             <span
               aria-hidden="true"
               className="bg-spark text-label-ink rounded-xl grid size-9 place-items-center text-sm font-bold"
@@ -398,18 +423,20 @@ export function Shell({
           <div ref={setBand} />
           <div className="mx-auto w-full max-w-7xl px-4 pt-7 pb-16 lg:px-[5%]">
             <TextToolsContext value={staff ? staffTools : learnerTools}>
-              <BandSlot value={band}>
-                {guide && (
-                  <FirstTime
-                    key={current}
-                    guide={guide}
-                    name={name}
-                    person={me.id}
-                    path={current}
-                  />
-                )}
-                {children}
-              </BandSlot>
+              <ScreenIcon value={child || !here ? null : <here.icon />}>
+                <BandSlot value={band}>
+                  {guide && (
+                    <FirstTime
+                      key={current}
+                      guide={guide}
+                      name={name}
+                      person={me.id}
+                      path={current}
+                    />
+                  )}
+                  {children}
+                </BandSlot>
+              </ScreenIcon>
             </TextToolsContext>
           </div>
         </main>

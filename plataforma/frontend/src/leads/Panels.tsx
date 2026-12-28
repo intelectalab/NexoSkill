@@ -233,7 +233,7 @@ export function Stages({
     <Form title={s.title} form={form} wide onClose={onClose}>
       <p>{s.about}</p>
       {problem && <Notice>{problem}</Notice>}
-      <ol className="divide-line border-line divide-y border-y">
+      <ol className="sheet divide-line divide-y">
         {list.map((stage, i) => {
           const closed = stage.kind === 'WON' || stage.kind === 'LOST';
           return (

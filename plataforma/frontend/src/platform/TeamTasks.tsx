@@ -1,5 +1,7 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { dayOf } from '../dates';
 import { asApiError } from '../http';
 import { platformLeads } from '../leads/api';
@@ -66,7 +68,7 @@ export function TeamTasks() {
     <section className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid gap-1">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted text-lg">{t.about}</p>
         </div>
         <Button disabled={clients === null} onClick={() => setAdding(true)}>
@@ -101,7 +103,7 @@ export function TeamTasks() {
           ];
           return (
             <>
-              {open.length === 0 && <p className="text-lg">{t.none}</p>}
+              {open.length === 0 && <Empty>{t.none}</Empty>}
               {groups
                 .filter(([, tasks]) => tasks.length > 0)
                 .map(([name, tasks]) => (

@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { isNear, Usage } from '../billing/Usage';
@@ -467,7 +468,7 @@ function Activity({ client, onSaved }: Part) {
       </form>
       <section className={box}>
         <h2 className="text-2xl font-bold">{a.history}</h2>
-        {client.notes.length === 0 && <p>{a.none}</p>}
+        {client.notes.length === 0 && <Empty>{a.none}</Empty>}
         <ul className="divide-line divide-y">
           {client.notes.map((n) => (
             <li key={n.id} className="grid gap-0.5 py-3 first:pt-0">

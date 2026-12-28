@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { asApiError, request } from '../http';
 import { useMay } from '../permissions';
 import { money, sales } from '../sales/api';
@@ -44,11 +45,11 @@ export function ModulesPage({
   return (
     <section className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
       <header className="grid gap-1">
-        <h1 className="text-4xl font-bold">{m.title}</h1>
+        <PageTitle>{m.title}</PageTitle>
         <p className="text-muted text-lg">{m.about}</p>
       </header>
       {error && <Notice>{error}</Notice>}
-      <ul className="divide-line border-line divide-y border-y">
+      <ul className="sheet divide-line divide-y">
         {FEATURES.map((feature) => {
           const [name, detail] = t.feature[feature];
           const on = uses(now, feature);

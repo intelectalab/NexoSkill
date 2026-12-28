@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useEffect, useState } from 'react';
 
 import { fromLocal, toLocal, when } from '../dates';
@@ -101,7 +102,7 @@ function People({
     setChosen([]);
     close();
   };
-  if (students.length === 0) return <p className="text-muted text-lg">{say(t.empty)}</p>;
+  if (students.length === 0) return <Empty>{say(t.empty)}</Empty>;
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -137,7 +138,7 @@ function People({
         role="region"
         aria-label={say(t.title)}
         tabIndex={0}
-        className="relative overflow-x-auto"
+        className="sheeted relative overflow-x-auto"
       >
         <table className="w-full min-w-3xl border-separate border-spacing-0 text-left">
           <thead className="text-muted text-[15px]">
@@ -506,7 +507,7 @@ function Analysis({ at }: { at: At }) {
     <Loaded value={data} error={error}>
       {({ enough, questions }) =>
         questions.length === 0 ? (
-          <p className="text-muted text-lg">{a.none}</p>
+          <Empty>{a.none}</Empty>
         ) : (
           <>
             <p>{say(a.first)}</p>
@@ -514,7 +515,7 @@ function Analysis({ at }: { at: At }) {
               role="region"
               aria-label={t.tabs.questions}
               tabIndex={0}
-              className="relative overflow-x-auto"
+              className="sheeted relative overflow-x-auto"
             >
               <table className="w-full min-w-3xl border-separate border-spacing-0 text-left">
                 <thead className="text-muted text-[15px]">

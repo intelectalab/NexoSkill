@@ -134,7 +134,7 @@ export function Content({
       return (
         <div className="grid gap-4">
           {about}
-          <ul className="divide-line border-line divide-y border-y">
+          <ul className="sheet divide-line divide-y">
             {list.map((file) => (
               <li key={file.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-3">
                 <FileText aria-hidden="true" className="text-brand-ink size-6 shrink-0" />

@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
@@ -46,9 +47,9 @@ export function Rows<T extends { id: string }>({
   const [removing, setRemoving] = useState<T | null>(null);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      {items.length === 0 && <p>{none}</p>}
+      {items.length === 0 && <Empty>{none}</Empty>}
       {items.length > 0 && (
-        <ul className="divide-line border-line divide-y border-y">
+        <ul className="sheet divide-line divide-y">
           {items.map((item) => (
             <li key={item.id} className="flex items-start justify-between gap-2 py-2">
               <div className="min-w-0 flex-1 py-2">{show(item)}</div>
@@ -309,7 +310,7 @@ export function FileList({ lead }: { lead: OpenLead }) {
       ...note.body.matchAll(/!\[[^\]\n]*\]\(imagen:[^)\n]+\)|\[\[(?:archivo|audio):[^\]\n]+\]\]/g),
     ].map(([mark], i) => ({ key: `${note.id}-${String(i)}`, mark, note })),
   );
-  if (found.length === 0) return <p>{t.files.none}</p>;
+  if (found.length === 0) return <Empty>{t.files.none}</Empty>;
   return (
     <ul className="grid gap-3">
       {found.map(({ key, mark, note }) => (
@@ -340,7 +341,9 @@ export function Proposals({ lead, api, onSaved }: Part) {
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 break-words">
             <strong>{x.title}</strong>
             {x.amount && <span>{soles(x.amount)}</span>}
-            <Tag warn={x.status === 'REJECTED'}>{t.statuses[x.status]}</Tag>
+            <Tag ok={x.status === 'ACCEPTED'} bad={x.status === 'REJECTED'}>
+              {t.statuses[x.status]}
+            </Tag>
           </p>
           <p className="text-muted text-[15px]">
             {p.line(plainDay(x.sent_on), x.valid_until && plainDay(x.valid_until))}

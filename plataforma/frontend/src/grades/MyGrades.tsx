@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import type { ReactNode } from 'react';
 
 import { Link } from '../ui/Link';
@@ -14,12 +16,12 @@ export function MyGradesList() {
   const [list, error] = useLoad((signal) => mine.list(signal), 'mine');
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold">{t.title}</h1>
+      <PageTitle>{t.title}</PageTitle>
       {error && <Notice>{error}</Notice>}
       {list === null && !error && <p role="status">{texts.loading}</p>}
-      {list?.length === 0 && <p className="text-muted text-lg">{t.empty}</p>}
+      {list?.length === 0 && <Empty>{t.empty}</Empty>}
       {list !== null && list.length > 0 && (
-        <ul className="border-line divide-line divide-y border-y">
+        <ul className="sheet divide-line divide-y">
           {list.map((c) => (
             <li key={c.id}>
               <Link
@@ -62,7 +64,7 @@ export function CourseGrades({ id }: { id: string }) {
         !error && <p role="status">{texts.loading}</p>
       ) : (
         <>
-          <h1 className="text-4xl font-bold break-words">{shown.title}</h1>
+          <PageTitle>{shown.title}</PageTitle>
           <CourseMarks shown={shown} />
         </>
       )}
@@ -77,7 +79,7 @@ export function CourseMarks({ shown, theirs = false }: { shown: MyGrades; theirs
   return (
     <>
       {shown.items.length === 0 ? (
-        <p className="text-muted text-lg">{v.none}</p>
+        <Empty>{v.none}</Empty>
       ) : (
         <>
           <section className="grid gap-2">
@@ -99,7 +101,7 @@ export function CourseMarks({ shown, theirs = false }: { shown: MyGrades; theirs
             {needed.state === 'SURE' && <p>{v.sure}</p>}
             {needed.state === 'IMPOSSIBLE' && <p>{v.impossible}</p>}
           </section>
-          <ul className="border-line divide-line divide-y border-y">
+          <ul className="sheet divide-line divide-y">
             {shown.items.map((item) => (
               <li key={item.id}>
                 <Row

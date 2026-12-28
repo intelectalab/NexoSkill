@@ -19,5 +19,14 @@ export function Loaded<T>({
         {children(value)}
       </>
     );
-  return error ? <Notice>{error}</Notice> : <p role="status">Abriendo…</p>;
+  return error ? (
+    <Notice>{error}</Notice>
+  ) : (
+    <div role="status" className="grid gap-2.5 py-1">
+      <span className="sr-only">Abriendo…</span>
+      <span aria-hidden="true" className="waiting h-4 w-3/5" />
+      <span aria-hidden="true" className="waiting h-4 w-full" />
+      <span aria-hidden="true" className="waiting h-4 w-4/5" />
+    </div>
+  );
 }

@@ -1,5 +1,6 @@
 import { useDeferredValue, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { isNear } from '../billing/Usage';
 import { briefDay, dayOf } from '../dates';
 import { soles } from '../leads/look';
@@ -7,6 +8,7 @@ import { Button } from '../ui/Button';
 import { csv, download } from '../ui/csv';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
+import { Status, type Tone } from '../ui/Status';
 import { useLoad } from '../ui/useLoad';
 import { Figures, Filters } from './Clients';
 import { clientsApi, type Health, type KeptClient } from './clientsApi';
@@ -37,17 +39,9 @@ export const renewsSoon = (c: KeptClient) =>
   daysTo(c.plan.ends_on) < 30;
 export const why = (c: KeptClient) => c.reasons.map((r) => clientsTexts.reasons[r](c));
 
-const tones: Record<Health, string> = {
-  GOOD: 'bg-ok-soft text-ok',
-  WATCH: 'bg-warn-soft text-warn',
-  RISK: 'bg-bad-soft text-bad',
-};
+const tones: Record<Health, Tone> = { GOOD: 'ok', WATCH: 'warn', RISK: 'bad' };
 export function HealthTag({ health }: { health: Health }) {
-  return (
-    <span className={`rounded-full px-2.5 py-0.5 text-[15px] font-semibold ${tones[health]}`}>
-      {clientsTexts.health[health]}
-    </span>
-  );
+  return <Status tone={tones[health]}>{clientsTexts.health[health]}</Status>;
 }
 
 /** Las instituciones que ya son clientes: cómo está cada una y qué sigue con ella. */
@@ -63,7 +57,7 @@ export function ClientList({ creates }: { creates: boolean }) {
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid gap-1">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted text-lg">{t.about}</p>
         </div>
         {creates && <Button onClick={() => setAdding(true)}>{t.add}</Button>}
@@ -122,7 +116,7 @@ export function ClientList({ creates }: { creates: boolean }) {
                 }
               />
               {found.length === 0 && <p className="text-muted">{plansTexts.noOne}</p>}
-              <ul className="divide-line border-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {found.map((c) => (
                   <li
                     key={c.id}

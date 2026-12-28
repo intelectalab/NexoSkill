@@ -38,7 +38,9 @@ export function Online() {
           ) : (
             <>
               <div className="grid justify-items-start gap-2">
-                <Tag warn={!data.live}>{data.live ? t.live : t.trial}</Tag>
+                <Tag ok warn={!data.live}>
+                  {data.live ? t.live : t.trial}
+                </Tag>
                 <p>{say(data.live ? t.liveNow : t.trialNow)}</p>
                 <p className="text-muted break-all">
                   {data.public_key}

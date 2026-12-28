@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { asApiError } from '../http';
@@ -77,7 +78,7 @@ export function FreeBank({
       <p className="text-muted -mt-2">{t.hint}</p>
       {problem && <Notice>{problem}</Notice>}
       {busy && <p role="status">{t.searching}</p>}
-      {found !== null && !busy && found.list.length === 0 && <p>{t.none}</p>}
+      {found !== null && !busy && found.list.length === 0 && <Empty>{t.none}</Empty>}
       {found !== null && found.list.length > 0 && (
         <>
           <ul className="grid max-h-96 grid-cols-2 gap-3 overflow-y-auto p-1 sm:grid-cols-3">

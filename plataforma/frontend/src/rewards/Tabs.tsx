@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { Link } from '../ui/Link';
 import { texts } from './texts';
 
@@ -10,7 +11,7 @@ const paths: Record<Tab, string> = { challenges: '', badges: '/insignias' };
 export function Tabs({
   tab,
   base = '/retos',
-  title = <h1 className="text-4xl font-bold">{texts.title}</h1>,
+  title = <PageTitle>{texts.title}</PageTitle>,
   children,
 }: {
   tab: Tab;

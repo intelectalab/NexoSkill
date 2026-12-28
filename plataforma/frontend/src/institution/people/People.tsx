@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { PageTitle } from '../../ui/PageTitle';
 import { asApiError } from '../../http';
 import { useMay } from '../../permissions';
 import { useOpening } from '../../router';
@@ -7,7 +8,9 @@ import { useFeature, useSay } from '../../template';
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
+import { Avatar } from '../../ui/Avatar';
 import { Notice } from '../../ui/Notice';
+import { Status, type Tone } from '../../ui/Status';
 import { tabLook, tabRow } from '../../ui/tab';
 import { type AccessKey, api, type Me, type Person, type PersonPage, type Role } from '../api';
 import { texts } from '../texts';
@@ -89,9 +92,7 @@ export function People({
 
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold">
-        {start === null ? t.users : say(texts.roles[start][0])}
-      </h1>
+      <PageTitle>{start === null ? t.users : say(texts.roles[start][0])}</PageTitle>
       {roles.length > 1 && (
         <div role="group" aria-label={t.tabs} className={tabRow}>
           {roles.map((value) => (
@@ -168,12 +169,13 @@ export function People({
       </p>
 
       {list !== null && list.data.length > 0 && (
-        <ul className="divide-line border-line divide-y border-y">
+        <ul className="sheet divide-line divide-y">
           {list.data.map((person) => (
             <li
               key={person.id}
-              className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-2 py-3"
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3"
             >
+              <Avatar first={person.first_name} last={person.last_name} />
               <div className="min-w-0 flex-1 basis-56">
                 <h2 className="text-lg font-semibold break-words">
                   {person.last_name}, {person.first_name}
@@ -256,15 +258,15 @@ export function People({
 }
 
 function StatusBadge({ person }: { person: Person }) {
-  const [text, look] =
+  const [text, tone]: [string, Tone] =
     person.status === 'SUSPENDED'
-      ? [t.status.SUSPENDED, 'bg-bad-soft text-bad font-semibold']
+      ? [t.status.SUSPENDED, 'bad']
       : person.needs_authorization
-        ? [t.needsAuthorization, 'bg-bad-soft text-bad font-semibold']
+        ? [t.needsAuthorization, 'bad']
         : person.children.some((c) => !c.confirmed)
-          ? [t.toConfirm, 'bg-warn-soft text-warn font-semibold']
+          ? [t.toConfirm, 'warn']
           : person.status === 'ACTIVE'
-            ? [t.status.ACTIVE, 'text-muted font-normal']
-            : [t.status.INVITED, 'bg-soft text-ink font-semibold'];
-  return <span className={`rounded-full px-3 py-1 ${look}`}>{text}</span>;
+            ? [t.status.ACTIVE, 'ok']
+            : [t.status.INVITED, 'plain'];
+  return <Status tone={tone}>{text}</Status>;
 }

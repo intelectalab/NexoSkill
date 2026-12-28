@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { ArrowLeft, Check } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useRef, useState } from 'react';
 
 import { MyAttendance } from '../agenda/Attendance';
@@ -68,7 +70,7 @@ export function MyCourses() {
   return (
     <section className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-4xl font-bold">{say(t.title)}</h1>
+        <PageTitle>{say(t.title)}</PageTitle>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <PathsLink />
           {shown?.can_join && !guest && (
@@ -82,7 +84,7 @@ export function MyCourses() {
       {list === null ? (
         !error && <p role="status">{texts.loading}</p>
       ) : list.length === 0 ? (
-        <p className="text-muted text-lg">{t.empty}</p>
+        <Empty>{t.empty}</Empty>
       ) : (
         <ul className={cardGrid}>
           {list.map((c) => (
@@ -102,7 +104,7 @@ export function MyCourses() {
       {(shown?.waiting ?? []).length > 0 && (
         <section className="grid gap-3">
           <h2 className="text-2xl font-bold">{t.waiting}</h2>
-          <ul className="divide-line border-line divide-y border-y">
+          <ul className="sheet divide-line divide-y">
             {shown?.waiting?.map((w) => (
               <li key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <span className="grid min-w-0">
@@ -547,7 +549,7 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
     <section className="grid gap-6">
       {back}
       {place && <StepsBar place={place} />}
-      <h1 className="text-4xl font-bold break-words">{item.title}</h1>
+      <PageTitle>{item.title}</PageTitle>
       {item.type === 'QUIZ' ? (
         <Quiz courseId={courseId} itemId={itemId} />
       ) : item.type === 'TASK' ? (

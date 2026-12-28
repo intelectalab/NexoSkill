@@ -1,5 +1,7 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { plainDay, when } from '../dates';
 import { card, Tag } from '../participation/common';
 import { Button } from '../ui/Button';
@@ -32,7 +34,7 @@ export function Complaints({ api, about, link }: { api: BookApi; about: string; 
   return (
     <section className="grid gap-6">
       <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <PageTitle>{t.title}</PageTitle>
         <p className="text-muted text-lg">{about}</p>
         <p className="break-words">
           {t.address}{' '}
@@ -59,7 +61,7 @@ export function Complaints({ api, about, link }: { api: BookApi; about: string; 
       <Loaded value={shown} error={error}>
         {({ data, meta, tab: of }) => (
           <>
-            {data.length === 0 && <p className="text-lg">{t.empty[of]}</p>}
+            {data.length === 0 && <Empty>{t.empty[of]}</Empty>}
             <ul className="grid gap-4">
               {data.map((c) => (
                 <li key={c.id} className={card}>
@@ -67,7 +69,7 @@ export function Complaints({ api, about, link }: { api: BookApi; about: string; 
                     <h2 className="text-2xl font-bold tabular-nums">{c.code}</h2>
                     <Tag>{texts.book.kinds[c.kind]}</Tag>
                     {c.answer === null && (
-                      <Tag warn={late(c)}>{(late(c) ? t.late : t.due)(plainDay(c.due_on))}</Tag>
+                      <Tag bad={late(c)}>{(late(c) ? t.late : t.due)(plainDay(c.due_on))}</Tag>
                     )}
                   </header>
                   <Sheet complaint={c} />

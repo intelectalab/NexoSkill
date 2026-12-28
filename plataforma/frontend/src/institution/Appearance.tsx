@@ -1,4 +1,5 @@
 import { Check as CheckIcon } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { request } from '../http';
@@ -49,7 +50,7 @@ export function Appearance(props: {
   if (props.institution.own_brand !== false) return <Brand {...props} />;
   return (
     <section className="grid max-w-3xl gap-6">
-      <h1 className="text-4xl font-bold">{t.title}</h1>
+      <PageTitle>{t.title}</PageTitle>
       <p className="text-lg">{t.locked}</p>
       <div className={box}>
         <LogoField
@@ -145,7 +146,7 @@ function Brand({
     >
       <header className="grid gap-1 lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <Link to="/crear-sitio" className="text-brand-ink font-semibold">
             {texts.appearance.wizard}
           </Link>

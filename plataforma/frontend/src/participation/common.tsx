@@ -1,3 +1,4 @@
+import { Status } from '../ui/Status';
 import { ArrowDown, Heart } from 'lucide-react';
 import { type ButtonHTMLAttributes, type ReactNode, useState } from 'react';
 
@@ -58,14 +59,19 @@ export function By({
   );
 }
 
-export function Tag({ children, warn = false }: { children: ReactNode; warn?: boolean }) {
-  return (
-    <span
-      className={`rounded-full px-2.5 py-0.5 text-[15px] font-semibold ${warn ? 'bg-warn-soft text-warn' : 'bg-soft text-ink'}`}
-    >
-      {children}
-    </span>
-  );
+/** Una etiqueta. Con `ok`, `warn` o `bad` dice además cómo está algo; si valen varias, manda la más seria. */
+export function Tag({
+  children,
+  ok = false,
+  warn = false,
+  bad = false,
+}: {
+  children: ReactNode;
+  ok?: boolean;
+  warn?: boolean;
+  bad?: boolean;
+}) {
+  return <Status tone={bad ? 'bad' : warn ? 'warn' : ok ? 'ok' : 'plain'}>{children}</Status>;
 }
 
 /** Un botón discreto, para lo que va al pie de una publicación. */

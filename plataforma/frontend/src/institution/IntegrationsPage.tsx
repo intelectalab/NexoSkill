@@ -1,5 +1,6 @@
 import { CreditCard, FlaskConical, KeyRound, Link2, type LucideIcon } from 'lucide-react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { request } from '../http';
 import { moodle } from '../moodle/api';
 import { Tag } from '../participation/common';
@@ -38,7 +39,7 @@ export function IntegrationsPage() {
   return (
     <section className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
       <header className="grid gap-1">
-        <h1 className="text-4xl font-bold">{i.title}</h1>
+        <PageTitle>{i.title}</PageTitle>
         <p className="text-muted text-lg">{i.about}</p>
       </header>
       <ul className="grid gap-4 sm:grid-cols-2">

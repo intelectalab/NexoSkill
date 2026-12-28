@@ -73,7 +73,7 @@ export function OneClient({
               <header className="grid gap-1" hidden={inside}>
                 <h1 className="flex flex-wrap items-center gap-3 text-4xl font-bold break-words">
                   {client.name}
-                  {client.status === 'SUSPENDED' && <Tag warn>{plansTexts.suspended}</Tag>}
+                  {client.status === 'SUSPENDED' && <Tag bad>{plansTexts.suspended}</Tag>}
                 </h1>
                 <p className="text-muted">{t.since(day(client.created_at))}</p>
               </header>
@@ -82,7 +82,11 @@ export function OneClient({
                   <div className="grid gap-1">
                     <p className="flex flex-wrap items-center gap-3">
                       <strong className="text-2xl">{billing.plan(client.plan.name)}</strong>
-                      <Tag warn={['LATE', 'READ_ONLY', 'ENDED'].includes(client.plan.state)}>
+                      <Tag
+                        ok={client.plan.state === 'ACTIVE'}
+                        warn={client.plan.state === 'LATE'}
+                        bad={['READ_ONLY', 'ENDED'].includes(client.plan.state)}
+                      >
                         {states[client.plan.state]}
                       </Tag>
                     </p>
@@ -96,7 +100,7 @@ export function OneClient({
                     )}
                   </div>
                 ) : (
-                  <p>{t.none}</p>
+                  <p className="text-muted">{t.none}</p>
                 )}
                 <div className="flex flex-wrap gap-3">
                   {bills && <Button onClick={() => setOpen({ what: 'pay' })}>{t.register}</Button>}
@@ -133,7 +137,7 @@ export function OneClient({
                   {client.overrides.length === 0 ? (
                     <p className="text-muted">{t.noGrants}</p>
                   ) : (
-                    <ul className="divide-line border-line divide-y border-y">
+                    <ul className="sheet divide-line divide-y">
                       {client.overrides.map((o) => (
                         <li
                           key={o.id}
@@ -168,7 +172,7 @@ export function OneClient({
                 {client.payments.length === 0 ? (
                   <p className="text-muted">{t.noPayments}</p>
                 ) : (
-                  <ul className="divide-line border-line divide-y border-y">
+                  <ul className="sheet divide-line divide-y">
                     {client.payments.map((p) => (
                       <li
                         key={p.id}

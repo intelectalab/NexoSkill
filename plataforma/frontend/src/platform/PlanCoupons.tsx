@@ -1,3 +1,5 @@
+import { PageTitle } from '../ui/PageTitle';
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { dayOf, plainDay } from '../dates';
@@ -25,7 +27,7 @@ export function PlanCoupons({ edits }: { edits: boolean }) {
     <main className="mx-auto grid max-w-7xl gap-6 px-4 py-8">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-[70ch]">
-          <h1 className="text-3xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted">{t.about}</p>
         </div>
         {edits && <Button onClick={() => setEditing('new')}>{t.add}</Button>}
@@ -33,7 +35,7 @@ export function PlanCoupons({ edits }: { edits: boolean }) {
       <Loaded value={list} error={error}>
         {(coupons) =>
           coupons.length === 0 ? (
-            <p className="text-lg">{t.empty}</p>
+            <Empty>{t.empty}</Empty>
           ) : (
             <ul className="grid gap-4 md:grid-cols-2">
               {coupons.map((c) => (
@@ -47,7 +49,9 @@ export function PlanCoupons({ edits }: { edits: boolean }) {
                       </p>
                       <p>{t.uses(c.used, c.max_uses)}</p>
                     </div>
-                    <Tag warn={c.state !== 'LIVE'}>{t.states[c.state]}</Tag>
+                    <Tag ok={c.state === 'LIVE'} warn={c.state === 'WAITING'}>
+                      {t.states[c.state]}
+                    </Tag>
                   </div>
                   {edits && (
                     <Button

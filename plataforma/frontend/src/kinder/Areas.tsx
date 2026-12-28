@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { Button } from '../ui/Button';
@@ -27,9 +28,9 @@ export function Areas({ courseId }: { courseId: string }) {
       <Loaded value={children} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <p className="text-muted text-lg">{t.empty}</p>
+            <Empty>{t.empty}</Empty>
           ) : (
-            <ul className="divide-line border-line divide-y border-y">
+            <ul className="sheet divide-line divide-y">
               {all.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center gap-3 px-2 py-3">
                   <div className="min-w-0 flex-1 basis-48">
@@ -118,7 +119,7 @@ function Assess({
 /** Los niveles de un niño, para su familia. */
 export function AreaList({ levels }: { levels: AreaLevels }) {
   return (
-    <ul className="divide-line border-line divide-y border-y">
+    <ul className="sheet divide-line divide-y">
       {areas.map((area) => {
         const level = levels[area];
         const step = level === undefined ? 0 : level === 'START' ? 1 : level === 'PROCESS' ? 2 : 3;

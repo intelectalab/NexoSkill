@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { when } from '../dates';
+import { PageTitle } from '../ui/PageTitle';
 import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
@@ -18,14 +20,14 @@ export function History() {
   return (
     <section className="grid gap-6">
       <Parts part="history" />
-      <h1 className="text-4xl font-bold">{t.title}</h1>
+      <PageTitle>{t.title}</PageTitle>
       {message && <Notice>{message}</Notice>}
       <Loaded value={list} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <p className="text-muted text-lg">{t.empty}</p>
+            <Empty>{t.empty}</Empty>
           ) : (
-            <ul className="divide-line border-line divide-y border-y">
+            <ul className="sheet divide-line divide-y">
               {all.map((p) => (
                 <li
                   key={p.id}

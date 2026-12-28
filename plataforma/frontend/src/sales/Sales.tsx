@@ -1,5 +1,8 @@
+import { Empty } from '../ui/Empty';
+import { CalendarClock, type LucideIcon, Wallet } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { plainDay, when } from '../dates';
 import { institutionLeads } from '../leads/api';
 import { Leads } from '../leads/Leads';
@@ -52,7 +55,7 @@ export function Sales({
   const Page = parts[part ?? ''] ?? Orders;
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold break-words">{title}</h1>
+      <PageTitle>{title}</PageTitle>
       <Page people={people} />
     </section>
   );
@@ -92,12 +95,12 @@ function Orders() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         {shown && (
-          <div className="flex flex-wrap gap-x-12 gap-y-4">
-            <Total label={t.month} amount={shown.month.total}>
+          <div className="flex flex-wrap gap-3 max-sm:w-full">
+            <Total icon={Wallet} label={t.month} amount={shown.month.total}>
               {t.monthCount(shown.month.count)}
             </Total>
             {shown.late.count > 0 && (
-              <Total label={t.late} amount={shown.late.total}>
+              <Total icon={CalendarClock} label={t.late} amount={shown.late.total}>
                 {t.lateCount(shown.late.count)}
               </Total>
             )}
@@ -131,7 +134,7 @@ function Orders() {
         {({ data, meta, status: of, query: searched }) => (
           <>
             {data.length === 0 ? (
-              <p className="text-lg">{searched ? t.noMatch : t.empty[of]}</p>
+              <Empty>{searched ? t.noMatch : t.empty[of]}</Empty>
             ) : (
               <ul className="grid gap-4">
                 {data.map((order) => (
@@ -170,12 +173,30 @@ function Orders() {
   );
 }
 
-function Total({ label, amount, children }: { label: string; amount: string; children: string }) {
+function Total({
+  icon: Icon,
+  label,
+  amount,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  amount: string;
+  children: string;
+}) {
   return (
-    <p className="grid gap-1">
-      <span className="text-muted">{label}</span>
-      <span className="text-3xl font-bold">{money(amount)}</span>
-      <span>{children}</span>
+    <p className="border-line bg-surface grid flex-1 grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 rounded-2xl border p-4 sm:min-w-60 sm:flex-none">
+      <span className="text-muted text-[15px] font-medium">{label}</span>
+      <span
+        aria-hidden="true"
+        className="bg-soft text-brand-ink row-span-2 grid size-9 place-items-center rounded-lg"
+      >
+        <Icon className="size-5" strokeWidth={1.9} />
+      </span>
+      <span className="text-[1.8125rem] leading-tight font-bold whitespace-nowrap tabular-nums">
+        {money(amount)}
+      </span>
+      <span className="text-muted text-[15px]">{children}</span>
     </p>
   );
 }
@@ -224,7 +245,11 @@ function Row({ order, onAsk }: { order: SaleOrder; onAsk: (action: Action) => vo
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
           <span className="text-xl font-bold">{money(totalOf(order))}</span>
-          <Tag warn={status === 'REVIEW' || order.late || order.checking}>
+          <Tag
+            ok={status === 'PAID'}
+            warn={status === 'REVIEW' || order.checking}
+            bad={order.late && !order.checking}
+          >
             {order.checking ? t.checking : order.late ? t.expired : t.status[status]}
           </Tag>
         </div>

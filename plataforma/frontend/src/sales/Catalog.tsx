@@ -1,5 +1,7 @@
+import { Empty } from '../ui/Empty';
 import { type ReactNode, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { Cover } from '../courses/Cover';
 import { PathsLink } from '../courses/MyPaths';
 import { Enroll } from '../courses/OpenCourses';
@@ -43,7 +45,7 @@ export function Catalog({ area = null }: { area?: string | null }) {
       {area === null && (
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="grid min-w-0 flex-1 basis-72 gap-2">
-            <h1 className="text-4xl font-bold">{say(t.title)}</h1>
+            <PageTitle>{say(t.title)}</PageTitle>
             <p className="text-muted max-w-prose text-lg">{say(t.about)}</p>
           </div>
           <div className="flex flex-wrap gap-x-6">
@@ -57,9 +59,7 @@ export function Catalog({ area = null }: { area?: string | null }) {
       <Loaded value={shown} error={error}>
         {({ data, bundles, plans, subscription }) => (
           <>
-            {data.length + bundles.length + plans.length === 0 && (
-              <p className="text-lg">{say(t.empty)}</p>
-            )}
+            {data.length + bundles.length + plans.length === 0 && <Empty>{say(t.empty)}</Empty>}
             {area === null && plans.length > 0 && (
               <Group title={t.plans}>
                 {plans.map((plan) => (

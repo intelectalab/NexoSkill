@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { when } from '../dates';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
@@ -26,11 +27,16 @@ export function ToolResults({ courseId, itemId }: { courseId: string; itemId: st
       <Loaded value={people} error={error}>
         {(list) =>
           list.length === 0 ? (
-            <p className="text-muted text-lg">{say(t.empty)}</p>
+            <Empty>{say(t.empty)}</Empty>
           ) : (
             <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
               <h2 className="text-2xl font-bold">{say(t.title)}</h2>
-              <div role="region" aria-label={say(t.title)} tabIndex={0} className="overflow-x-auto">
+              <div
+                role="region"
+                aria-label={say(t.title)}
+                tabIndex={0}
+                className="sheeted overflow-x-auto"
+              >
                 <table className="w-full min-w-xl border-separate border-spacing-0 text-left">
                   <thead className="text-muted text-[15px]">
                     <tr>

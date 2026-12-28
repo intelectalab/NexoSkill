@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useEffect, useState } from 'react';
 
 import { briefDay, day, dayOf } from '../dates';
@@ -54,7 +55,7 @@ export function Dues({ people }: { people: string }) {
   return (
     <>
       {shown && (
-        <dl className="grid gap-x-12 gap-y-4 sm:flex sm:flex-wrap">
+        <dl className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
           <Figure name={t.late} value={money(shown.numbers.late)} />
           <Figure name={t.due} value={money(shown.numbers.due)} />
           <Figure name={t.owing} value={String(shown.numbers.owing)} />
@@ -86,27 +87,35 @@ export function Dues({ people }: { people: string }) {
         {({ data, meta, rule, show: of, query: searched }) => (
           <>
             {data.length === 0 ? (
-              <p className="text-lg">{searched ? t.noMatch : t.empty[of]}</p>
+              <Empty>{searched ? t.noMatch : t.empty[of]}</Empty>
             ) : (
-              <table className="w-full text-left max-md:block">
-                <thead className="text-muted text-[15px] max-md:sr-only">
-                  <tr>
-                    {t.columns.map((name) => (
-                      <th key={name} scope="col" className={`${cell} font-semibold`}>
-                        {name}
+              <div className="sheeted max-md:py-2">
+                <table className="w-full text-left max-md:block">
+                  <thead className="text-muted text-[15px] max-md:sr-only">
+                    <tr>
+                      {t.columns.map((name) => (
+                        <th key={name} scope="col" className={`${cell} font-semibold`}>
+                          {name}
+                        </th>
+                      ))}
+                      <th className={cell}>
+                        <span className="sr-only">{t.what}</span>
                       </th>
+                    </tr>
+                  </thead>
+                  <tbody className="max-md:divide-line max-md:grid max-md:divide-y">
+                    {data.map((due) => (
+                      <Row
+                        key={due.id}
+                        due={due}
+                        people={people}
+                        onAsk={setAsking}
+                        onDone={again}
+                      />
                     ))}
-                    <th className={cell}>
-                      <span className="sr-only">{t.what}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="max-md:divide-line max-md:grid max-md:divide-y">
-                  {data.map((due) => (
-                    <Row key={due.id} due={due} people={people} onAsk={setAsking} onDone={again} />
-                  ))}
-                </tbody>
-              </table>
+                  </tbody>
+                </table>
+              </div>
             )}
             <Pager page={page} pages={meta.pages} onChange={setPage} />
             <p className="text-muted max-w-prose">
@@ -132,9 +141,9 @@ export function Dues({ people }: { people: string }) {
 
 function Figure({ name, value }: { name: string; value: string }) {
   return (
-    <div className="grid gap-1">
-      <dt className="text-muted">{name}</dt>
-      <dd className="text-3xl font-bold tabular-nums">{value}</dd>
+    <div className="border-line bg-surface grid gap-1.5 rounded-2xl border p-4 max-sm:last:col-span-2 sm:min-w-48">
+      <dt className="text-muted text-[15px] font-medium">{name}</dt>
+      <dd className="text-2xl leading-tight font-bold tabular-nums sm:text-[1.8125rem]">{value}</dd>
     </div>
   );
 }
@@ -182,7 +191,7 @@ function Row({
         <span className="whitespace-nowrap">{briefDay(due.due_on)}</span>
       </td>
       <td className={`${cell} whitespace-nowrap`}>
-        <Tag warn={due.late_days > 0}>
+        <Tag ok={status === 'PAID'} warn={status === 'REVIEW'} bad={due.late_days > 0}>
           {due.late_days > 0
             ? t.lateDays(due.late_days)
             : status === 'PAID' && due.paid_at

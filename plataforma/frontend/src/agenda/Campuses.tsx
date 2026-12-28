@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { Plus } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { Button } from '../ui/Button';
@@ -7,6 +9,7 @@ import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
+import { Status } from '../ui/Status';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
@@ -24,7 +27,7 @@ export function Campuses() {
     <section className="grid gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-2">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted text-lg">{t.detail}</p>
         </div>
         <Button onClick={() => setOpen('new')}>
@@ -34,9 +37,9 @@ export function Campuses() {
       <Loaded value={list} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <p className="text-muted text-lg">{t.empty}</p>
+            <Empty>{t.empty}</Empty>
           ) : (
-            <ul className="divide-line border-line divide-y border-y">
+            <ul className="sheet divide-line divide-y">
               {all.map((c) => (
                 <li
                   key={c.id}
@@ -45,11 +48,7 @@ export function Campuses() {
                   <div className="grid gap-1">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <h2 className="text-xl font-bold break-words">{c.name}</h2>
-                      {!c.open && (
-                        <span className="bg-warn-soft text-warn rounded-full px-3 py-0.5 text-[15px] font-semibold">
-                          {t.closed}
-                        </span>
-                      )}
+                      {!c.open && <Status tone="warn">{t.closed}</Status>}
                     </div>
                     {c.address && <p className="break-words">{c.address}</p>}
                   </div>

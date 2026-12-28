@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { plainDay } from '../dates';
 import { useOpening } from '../router';
 import { useSay } from '../template';
@@ -33,7 +34,7 @@ export function Assignments() {
     <section className="grid gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-1">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted max-w-prose text-lg">{t.detail}</p>
         </div>
         <Button onClick={() => setAdding(true)} disabled={!ready}>

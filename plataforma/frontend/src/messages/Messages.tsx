@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { ArrowLeft, ChevronRight, PenLine } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useDeferredValue, useState } from 'react';
 
 import { when } from '../dates';
@@ -35,7 +37,7 @@ function All({ role }: { role: Role }) {
     <section className="grid gap-6">
       <header className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           {writes && (
             <Button onClick={() => setWriting(true)}>
               <PenLine aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
@@ -47,9 +49,9 @@ function All({ role }: { role: Role }) {
       <Loaded value={list} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <p className="text-lg">{t.empty}</p>
+            <Empty>{t.empty}</Empty>
           ) : (
-            <ul className="divide-line border-line divide-y border-y">
+            <ul className="sheet divide-line divide-y">
               {all.map((m) => (
                 <li key={m.id}>
                   <Link

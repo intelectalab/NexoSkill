@@ -1,3 +1,4 @@
+import { Empty } from '../../ui/Empty';
 import { type ReactNode, useState } from 'react';
 
 import { Button } from '../../ui/Button';
@@ -73,7 +74,7 @@ export function Review({
   onClear: () => void;
 }) {
   const [seeing, setSeeing] = useState<Seeing | null>(null);
-  if (sources.length === 0) return <p className="text-muted">{t.empty}</p>;
+  if (sources.length === 0) return <Empty>{t.empty}</Empty>;
 
   const { ready, repeated } = gather(sources, settings.repeated === 'keep');
   const open = sources.filter((s) => s.state !== 'saved');

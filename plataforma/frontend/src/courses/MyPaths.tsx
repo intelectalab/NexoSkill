@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { ArrowLeft, Check, Signpost } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { type Catalog, shop } from '../sales/api';
@@ -34,13 +36,13 @@ export function MyPaths() {
         <ArrowLeft aria-hidden="true" className="size-5" /> {say(t.back)}
       </Link>
       <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{texts.title}</h1>
+        <PageTitle>{texts.title}</PageTitle>
         <p className="text-muted max-w-prose text-lg">{say(t.about)}</p>
       </header>
       <Loaded value={list} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <p className="text-lg">{t.empty}</p>
+            <Empty>{t.empty}</Empty>
           ) : (
             <div className="grid gap-10">
               {[...all]
@@ -107,7 +109,7 @@ function One({
         </Button>
       </div>
       {form.message && <Notice>{form.message}</Notice>}
-      <ol className="border-line divide-line divide-y border-y">
+      <ol className="sheet divide-line divide-y">
         {path.courses.map((course, i) => (
           <Step
             key={course.id}

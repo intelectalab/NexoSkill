@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { scales } from '../grades/api';
 import { SubstituteRule } from '../grades/SubstituteRule';
 import { request } from '../http';
@@ -53,7 +54,7 @@ export function DetailsPage({ onSaved }: { onSaved: (changes: Partial<Institutio
   return (
     <section className="grid gap-6">
       <header className="grid gap-1">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <PageTitle>{t.title}</PageTitle>
         <p className="text-muted max-w-prose text-lg">{t.detail}</p>
       </header>
       <Loaded value={details} error={error}>

@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { ChevronRight } from 'lucide-react';
 
 import { Player } from '../questions/Player';
@@ -30,13 +31,13 @@ export function Errors() {
       </header>
       {(error ?? message) && <Notice>{error ?? message}</Notice>}
       {list === null && !error && <p role="status">{texts.loading}</p>}
-      {list?.length === 0 && <p className="text-muted text-lg">{t.empty}</p>}
+      {list?.length === 0 && <Empty>{t.empty}</Empty>}
       {list !== null && list.length > 0 && (
         <>
           <Button className="justify-self-start" disabled={busy} onClick={drill}>
             {t.start(Math.min(list.length, SIZE))}
           </Button>
-          <ul className="divide-line border-line divide-y border-y">
+          <ul className="sheet divide-line divide-y">
             {list.map((e) => (
               <li key={e.id}>
                 <Link

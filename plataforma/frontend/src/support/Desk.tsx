@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { ChartNoAxesColumn, Search, SlidersHorizontal, X } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { type SelectHTMLAttributes, useDeferredValue, useState } from 'react';
 
 import { dayOf } from '../dates';
@@ -59,7 +61,7 @@ export function Desk({
         className={`flex flex-wrap items-center justify-between gap-3 ${ticketId ? 'max-lg:hidden' : ''}`}
       >
         <div className="grid gap-1">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted text-lg">{about}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -124,7 +126,7 @@ export function Desk({
             {({ data, meta, tray: of }) => (
               <>
                 {data.length === 0 ? (
-                  <p className="text-lg">{filtering ? t.nothing : t.empty[of]}</p>
+                  <Empty>{filtering ? t.nothing : t.empty[of]}</Empty>
                 ) : (
                   <ul className="grid gap-2">
                     {data.map((ticket) => (

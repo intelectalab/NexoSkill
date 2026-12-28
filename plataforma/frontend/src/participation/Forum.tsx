@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { ArrowLeft, Lock, MessageCircle, Pin } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
@@ -135,9 +136,9 @@ function Topics({
           </Button>
         ))}
       {must ? null : shown.topics.length === 0 ? (
-        <p className="text-muted text-lg">{shown.open ? t.modes[mode].empty : t.emptyClosed}</p>
+        <Empty>{shown.open ? t.modes[mode].empty : t.emptyClosed}</Empty>
       ) : (
-        <ul className="divide-line border-line divide-y border-y">
+        <ul className="sheet divide-line divide-y">
           {shown.topics.map((x) => (
             <li key={x.id}>
               {x.body !== undefined && (

@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { day } from '../dates';
 import { useMay } from '../permissions';
 import { navigate } from '../router';
@@ -26,7 +27,7 @@ export function CreditsPage() {
             <Shown now={value} onNow={setNow} />
           ) : (
             <>
-              <h1 className="text-4xl font-bold">{t.title}</h1>
+              <PageTitle>{t.title}</PageTitle>
               <p>{t.closed}</p>
             </>
           )
@@ -61,7 +62,7 @@ function Shown({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => vo
     <>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-2">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted">
             {t.about} {now.monthly !== null && t.monthly(now.monthly)}
           </p>
@@ -190,7 +191,7 @@ function Shown({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => vo
         {now.movements.length === 0 ? (
           <p className="text-muted">{t.noMovements}</p>
         ) : (
-          <ul className="divide-line border-line divide-y border-y">
+          <ul className="sheet divide-line divide-y">
             {now.movements.map((m, i) => (
               <li key={i} className="flex justify-between gap-4 py-3">
                 <span className="grid min-w-0">

@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useRef, useState } from 'react';
 
 import { Button } from '../ui/Button';
@@ -54,10 +55,10 @@ export function DayAgenda({ courseId }: { courseId: string }) {
           )}
           {s.absent > 0 && <p className="text-muted">{t.absent(s.absent)}</p>}
           {s.students.length === 0 ? (
-            <p className="text-lg">{t.empty}</p>
+            <Empty>{t.empty}</Empty>
           ) : (
             <>
-              <ul className="divide-line border-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {s.students.map((c) => (
                   <li key={c.id} className="grid gap-3 px-2 py-4">
                     <h3 className="text-lg font-bold break-words">{c.name}</h3>

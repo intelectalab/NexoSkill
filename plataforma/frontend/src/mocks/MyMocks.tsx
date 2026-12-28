@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { day, when } from '../dates';
@@ -25,7 +26,7 @@ export function MyMocks({ course }: { course: string }) {
       <Loaded value={list} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <p className="text-lg">{texts.empty}</p>
+            <Empty>{texts.empty}</Empty>
           ) : (
             <>
               <Table

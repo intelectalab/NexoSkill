@@ -1,5 +1,7 @@
+import { Empty } from '../ui/Empty';
 import { useDeferredValue, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { soon } from '../dates';
 import { soles } from '../leads/look';
 import { Pager } from '../support/Tabs';
@@ -33,7 +35,7 @@ export function TeamAudit() {
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="grid gap-1">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <PageTitle>{t.title}</PageTitle>
         <p className="text-muted text-lg">{t.about}</p>
       </header>
       <div className="sm:max-w-sm">
@@ -51,8 +53,8 @@ export function TeamAudit() {
       <Loaded value={data} error={error}>
         {({ data: actions, meta }) => (
           <>
-            {actions.length === 0 && <p>{t.none}</p>}
-            <ul className="divide-line border-line divide-y border-y">
+            {actions.length === 0 && <Empty>{t.none}</Empty>}
+            <ul className="sheet divide-line divide-y">
               {actions.map((a) => (
                 <li
                   key={a.id}

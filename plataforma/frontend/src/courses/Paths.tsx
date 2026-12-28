@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { ArrowDown, ArrowLeft, ArrowUp, X } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { Tag } from '../participation/common';
@@ -37,7 +39,7 @@ export function Paths() {
       </Link>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid min-w-0 flex-1 basis-72 gap-2">
-          <h1 className="text-4xl font-bold">{texts.title}</h1>
+          <PageTitle>{texts.title}</PageTitle>
           <p className="text-muted max-w-prose text-lg">{say(t.about)}</p>
         </div>
         <Button onClick={() => setEditing('new')}>{t.create}</Button>
@@ -45,9 +47,9 @@ export function Paths() {
       <Loaded value={saved ?? first} error={error}>
         {(list) =>
           list.length === 0 ? (
-            <p className="text-lg">{say(t.empty)}</p>
+            <Empty>{say(t.empty)}</Empty>
           ) : (
-            <ul className="border-line divide-line divide-y border-y">
+            <ul className="sheet divide-line divide-y">
               {list.map((path) => (
                 <li key={path.id} className="flex flex-wrap items-start justify-between gap-4 py-5">
                   <div className="grid min-w-0 flex-1 basis-64 gap-2">
@@ -171,7 +173,7 @@ function Edit({
           {draft.courses.length === 0 ? (
             <p className="text-muted">{say(all?.length === 0 ? t.noCourses : t.noneYet)}</p>
           ) : (
-            <ol className="border-line divide-line divide-y border-y">
+            <ol className="sheet divide-line divide-y">
               {draft.courses.map((id, i) => {
                 const course = known.get(id);
                 const title = course?.title ?? '';

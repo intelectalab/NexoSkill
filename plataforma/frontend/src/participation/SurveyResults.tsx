@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { FileLine } from '../grades/Task';
@@ -83,7 +84,7 @@ function Compare({ room, onBefore }: { room: Room; onBefore: (before: Before) =>
   const [problem, setProblem] = useState<string | null>(null);
   if (others === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
-  if (others.length === 0) return <p className="text-muted">{t.nothingToCompare}</p>;
+  if (others.length === 0) return <Empty>{t.nothingToCompare}</Empty>;
   const pick = (key: string) => {
     setPicked(key);
     setShown(null);
@@ -175,7 +176,7 @@ function Result({
         </h2>
         <span className="text-muted">{t.count(r.answers)}</span>
       </div>
-      {r.answers === 0 && <p className="text-muted">{t.none}</p>}
+      {r.answers === 0 && <Empty>{t.none}</Empty>}
       {typeof r.average === 'number' && (
         <p className="font-semibold">
           {t.averageOf(r.average, most)}

@@ -213,7 +213,7 @@ export function Change({ trend }: { trend: Trend }) {
   const change = before === 0 ? 0 : Math.round((100 * (now - before)) / before);
   const top = Math.max(1, ...series.map((p) => p.now));
   return (
-    <span className="flex items-center justify-between gap-3 text-[15px] leading-tight">
+    <span className="grid min-w-0 flex-1 gap-2 text-[15px] leading-tight">
       {before === 0 && now > 0 ? (
         <span className="text-muted">{t.noBefore}</span>
       ) : change === 0 ? (
@@ -228,7 +228,7 @@ export function Change({ trend }: { trend: Trend }) {
         aria-hidden="true"
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
-        className="stroke-brand-ink h-5 w-16 shrink-0 overflow-visible"
+        className="stroke-brand-ink h-5 w-full max-w-32 overflow-visible"
         fill="none"
         strokeWidth="1.5"
         strokeLinejoin="round"

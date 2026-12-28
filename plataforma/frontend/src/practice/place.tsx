@@ -1,4 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { createContext, type ReactNode, useContext } from 'react';
 
 import { useFeature } from '../template';
@@ -34,7 +35,7 @@ export function Back({ to, children }: { to: string; children: string }) {
 export function Title({ children }: { children: ReactNode }) {
   const { course } = usePlace();
   return course === null ? (
-    <h1 className="text-4xl font-bold">{children}</h1>
+    <PageTitle>{children}</PageTitle>
   ) : (
     <h2 className="text-2xl font-bold">{children}</h2>
   );

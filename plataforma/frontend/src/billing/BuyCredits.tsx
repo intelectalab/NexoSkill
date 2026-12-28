@@ -65,13 +65,15 @@ export function BuyCredits({ personal }: { personal: boolean }) {
       {closed.length > 0 && (
         <>
           <h3 className="text-xl font-bold">{t.history}</h3>
-          <ul className="divide-line border-line divide-y border-y">
+          <ul className="sheet divide-line divide-y">
             {closed.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-x-6 gap-y-1 py-3">
                 <strong>{credits(p.credits)}</strong>
                 <span className="tabular-nums">{price(p.amount)}</span>
                 <span className="text-muted">{day(p.paid_at ?? p.created_at)}</span>
-                <Tag warn={p.status !== 'PAID'}>{t.status[p.status]}</Tag>
+                <Tag ok={p.status === 'PAID'} warn={p.status === 'PENDING'}>
+                  {t.status[p.status]}
+                </Tag>
               </li>
             ))}
           </ul>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { PageTitle } from '../../ui/PageTitle';
 import { useMay } from '../../permissions';
 import { navigate } from '../../router';
 import { useFeature, useSay } from '../../template';
@@ -33,7 +34,7 @@ export function NewCourse({ id }: { id: string | null }) {
           >
             {say(common.editor.back)}
           </Link>
-          <h1 className="text-4xl font-bold">{say(texts.title)}</h1>
+          <PageTitle>{say(texts.title)}</PageTitle>
         </div>
         <p className="text-muted max-w-prose text-[15px]">{say(texts.autosave)}</p>
       </div>

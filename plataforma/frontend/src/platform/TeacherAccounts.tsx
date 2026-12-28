@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { day } from '../dates';
+import { PageTitle } from '../ui/PageTitle';
 import { Tag } from '../participation/common';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
@@ -17,13 +19,13 @@ export function TeacherAccounts() {
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-7">
       <header className="grid gap-1">
-        <h1 className="text-4xl font-bold">{t.heading}</h1>
+        <PageTitle>{t.heading}</PageTitle>
         <p className="text-muted">{t.about}</p>
       </header>
       <Loaded value={data} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <p className="text-muted text-lg">{t.none}</p>
+            <Empty>{t.none}</Empty>
           ) : (
             <>
               <section className="grid max-w-3xl gap-3">
@@ -51,7 +53,7 @@ export function TeacherAccounts() {
                   })}
                 </ol>
               </section>
-              <ul className="divide-line border-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {all.map((one) => (
                   <li key={one.id} className="grid gap-1.5 py-4">
                     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">

@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { day, plainDay } from '../dates';
@@ -75,9 +76,9 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
         {({ data, meta }) => (
           <>
             {data.length === 0 ? (
-              <p className="text-lg">{query.trim() === '' ? t.empty : t.noMatch}</p>
+              <Empty>{query.trim() === '' ? t.empty : t.noMatch}</Empty>
             ) : (
-              <ul className="border-line divide-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {data.map((company) => (
                   <Row key={company.id} company={company} onOpen={() => onOpen(company.id)} />
                 ))}
@@ -108,7 +109,7 @@ function Row({ company, onOpen }: { company: CompanyRow; onOpen: () => void }) {
       {company.owed !== null && (
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-semibold">{t.owes(money(company.owed))}</span>
-          {company.late && <Tag warn>{t.late}</Tag>}
+          {company.late && <Tag bad>{t.late}</Tag>}
         </span>
       )}
       <Button look="plain" aria-label={`${t.see}: ${company.name}`} onClick={onOpen}>
@@ -168,7 +169,7 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
               </div>
             </header>
             <Access company={shown} onChange={setCompany} />
-            {shown.deals.length === 0 && <p className="text-lg">{t.none}</p>}
+            {shown.deals.length === 0 && <Empty>{t.none}</Empty>}
             {shown.deals.map((deal) => (
               <DealBlock key={deal.id} deal={deal} onAsk={setAsking} />
             ))}
@@ -324,7 +325,9 @@ function DealBlock({ deal, onAsk }: { deal: Deal; onAsk: (asking: Asking) => voi
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
           <span className="text-xl font-bold">{money(deal.total)}</span>
-          <Tag warn={status === 'OPEN'}>{deal.late ? t.late : t.status[status]}</Tag>
+          <Tag ok={status === 'PAID'} warn={status === 'OPEN'} bad={deal.late}>
+            {deal.late ? t.late : t.status[status]}
+          </Tag>
         </div>
       </div>
       {live && (
@@ -429,7 +432,7 @@ function Charges({ charges, onPay }: { charges: Charge[]; onPay: (charge: Charge
   return (
     <section className="grid gap-2">
       <h4 className="text-lg font-bold">{m.charges}</h4>
-      <ul className="divide-line border-line divide-y border-y">
+      <ul className="sheet divide-line divide-y">
         {charges.map((charge) => {
           const name = m.charge(charge.part, charge.parts);
           return (
@@ -456,7 +459,13 @@ function Charges({ charges, onPay }: { charges: Charge[]; onPay: (charge: Charge
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="font-bold tabular-nums">{money(charge.total)}</span>
-                  <Tag warn={charge.late}>{charge.late ? t.late : m.status[charge.status]}</Tag>
+                  <Tag
+                    ok={charge.status === 'PAID'}
+                    warn={charge.status === 'PENDING'}
+                    bad={charge.late}
+                  >
+                    {charge.late ? t.late : m.status[charge.status]}
+                  </Tag>
                   {charge.status === 'PENDING' && Number(charge.total) > 0 && (
                     <Button
                       look="plain"

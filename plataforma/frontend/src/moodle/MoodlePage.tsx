@@ -1,5 +1,7 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { when } from '../dates';
 import { Tag } from '../participation/common';
 import { CopyLink } from '../teachers/CopyLink';
@@ -23,7 +25,7 @@ export function MoodlePage() {
   return (
     <section className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-8">
       <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <PageTitle>{t.title}</PageTitle>
         <p className="text-muted max-w-[66ch]">{t.about}</p>
       </header>
       <Steps />
@@ -32,16 +34,18 @@ export function MoodlePage() {
         <Loaded value={all} error={error}>
           {(list) =>
             list.length === 0 ? (
-              <p className="text-muted">{t.none}</p>
+              <Empty>{t.none}</Empty>
             ) : (
               <>
-                <ul className="divide-line border-line divide-y border-y">
+                <ul className="sheet divide-line divide-y">
                   {list.map((m) => (
                     <li key={m.id} className="grid gap-3 py-4 sm:flex sm:items-center">
                       <div className="grid min-w-0 flex-1 gap-1">
                         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
                           <span className="font-bold break-words">{m.name}</span>
-                          <Tag warn={!m.open}>{m.open ? t.open : t.closed}</Tag>
+                          <Tag ok warn={!m.open}>
+                            {m.open ? t.open : t.closed}
+                          </Tag>
                         </p>
                         <p className="text-muted break-all">{m.address}</p>
                         <p className="text-muted">
@@ -199,7 +203,7 @@ function Scores({ of, onClose }: { of: Moodle; onClose: () => void }) {
         <Loaded value={list} error={error}>
           {(all) =>
             all.length === 0 ? (
-              <p className="text-muted">{t.sent.none}</p>
+              <Empty>{t.sent.none}</Empty>
             ) : (
               <ul className="divide-line divide-y">
                 {all.map((s) => (

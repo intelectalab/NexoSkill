@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { useSay } from '../template';
@@ -47,7 +48,7 @@ export function BringDialog({
         <Loaded value={others} error={listError}>
           {(shown) =>
             shown.length === 0 ? (
-              <p>{t.none}</p>
+              <Empty>{t.none}</Empty>
             ) : (
               <Select
                 label={t.course}
@@ -101,7 +102,7 @@ function Choices({
             items: s.items.filter((i) => i.type !== 'CERTIFICATE' && allowedIn(level, i.type)),
           }))
           .filter((s) => s.items.length > 0);
-        if (sections.length === 0) return <p>{t.empty}</p>;
+        if (sections.length === 0) return <Empty>{t.empty}</Empty>;
         return (
           <div className="grid gap-4">
             {sections.map((s) => {

@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { fromLocal, toLocal, when } from '../dates';
@@ -9,6 +10,7 @@ import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
+import { Status, type Tone } from '../ui/Status';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
@@ -18,6 +20,13 @@ import { texts } from './texts';
 import { WriteMissing } from './WriteMissing';
 
 const t = texts.board;
+const workTone: Record<keyof typeof t.states, Tone> = {
+  NONE: 'plain',
+  DRAFT: 'plain',
+  SUBMITTED: 'warn',
+  RETURNED: 'bad',
+  GRADED: 'ok',
+};
 
 /** Una tarea para su docente: quién entregó, quién tiene más plazo y con quién trabaja cada uno. */
 export function TaskBoard({ courseId, itemId }: { courseId: string; itemId: string }) {
@@ -57,7 +66,7 @@ function Shown({ board, onChange, at }: { board: Board; onChange: (next: Board) 
     setChosen([]);
   };
 
-  if (board.students.length === 0) return <p className="text-muted text-lg">{say(t.empty)}</p>;
+  if (board.students.length === 0) return <Empty>{say(t.empty)}</Empty>;
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -98,7 +107,7 @@ function Shown({ board, onChange, at }: { board: Board; onChange: (next: Board) 
         role="region"
         aria-label={say(t.title)}
         tabIndex={0}
-        className="relative overflow-x-auto"
+        className="sheeted relative overflow-x-auto"
       >
         <table className="w-full min-w-2xl border-separate border-spacing-0 text-left">
           <thead className="text-muted text-[15px]">
@@ -158,7 +167,9 @@ function Shown({ board, onChange, at }: { board: Board; onChange: (next: Board) 
                 </th>
                 {board.by_team && <td className={cell}>{teamOf[s.id] ?? '—'}</td>}
                 <td className={cell}>
-                  {t.states[s.status ?? 'NONE']}
+                  <Status tone={workTone[s.status ?? 'NONE']}>
+                    {t.states[s.status ?? 'NONE']}
+                  </Status>
                   {s.work_id !== null && s.late_days > 0 && (
                     <span className="text-warn block font-semibold">
                       {texts.queue.late(s.late_days)}
@@ -368,7 +379,7 @@ function Teams({ board, at, onClose, onDone }: DialogProps) {
             ))}
           </div>
         )}
-        <ul className="divide-line border-line divide-y border-y">
+        <ul className="sheet divide-line divide-y">
           {board.students.map((s) => {
             const now = teams.findIndex((team) => team.members.includes(s.id));
             return (

@@ -31,7 +31,7 @@ export function ShopBlock() {
   return (
     <section className="grid gap-3">
       <h2 className="text-2xl font-bold">{say(t.title)}</h2>
-      <ul className="divide-line border-line divide-y border-y">
+      <ul className="sheet divide-line divide-y">
         {items.slice(0, SHOWN).map((item) => (
           <li
             key={item.id}

@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useContext, useEffect, useState } from 'react';
 
 import { texts as aiTexts } from '../ai/texts';
@@ -118,7 +120,7 @@ export function BankView({
   return (
     <section className="grid gap-6">
       <header className="grid gap-2">
-        {courseId === null && <h1 className="text-4xl font-bold">{t.title}</h1>}
+        {courseId === null && <PageTitle>{t.title}</PageTitle>}
         <p className="text-muted">{courseId === null ? t.general : t.course}</p>
       </header>
       {waiting > 0 && (
@@ -309,15 +311,15 @@ function Questions({
           </Button>
         </div>
       )}
-      <p role="status" className="text-muted">
-        {page === null
-          ? !error && texts.loading
-          : page.meta.total === 0
-            ? filtering
-              ? t.noResults
-              : t.empty
-            : t.count(page.meta.total)}
-      </p>
+      <div role="status" className="text-muted">
+        {page === null ? (
+          !error && texts.loading
+        ) : page.meta.total === 0 ? (
+          <Empty>{filtering ? t.noResults : t.empty}</Empty>
+        ) : (
+          t.count(page.meta.total)
+        )}
+      </div>
       {drafts.length > 0 && (
         <div className="border-brand-ink bg-surface grid gap-3 border-l-6 p-4 sm:px-5">
           <p>{texts.drafts.detail}</p>
@@ -336,7 +338,7 @@ function Questions({
         </div>
       )}
       {page !== null && page.data.length > 0 && (
-        <ul className="divide-line border-line divide-y border-y">
+        <ul className="sheet divide-line divide-y">
           {page.data.map((q) => (
             <Row
               key={q.id}
@@ -691,7 +693,7 @@ function Topics({ bank, onBank }: { bank: Bank; onBank: (bank: Bank) => void }) 
       <Button className="justify-self-start" onClick={() => setOpen({ topic: null })}>
         <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {texts.topics.create}
       </Button>
-      {units.length === 0 && <p className="text-muted">{texts.topics.empty}</p>}
+      {units.length === 0 && <Empty>{texts.topics.empty}</Empty>}
       {units.map((unit) => (
         <section
           key={unit}

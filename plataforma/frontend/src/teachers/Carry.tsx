@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { CircleAlert, CircleCheck } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { day } from '../dates';
@@ -25,7 +27,7 @@ export function Carry() {
   return (
     <section className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-7">
       <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <PageTitle>{t.title}</PageTitle>
         <p>{t.about}</p>
       </header>
       {sent && (
@@ -37,14 +39,17 @@ export function Carry() {
         {(shown) => (
           <>
             {shown.institutions.length === 0 ? (
-              <div className="bg-soft grid justify-items-start gap-3 rounded-2xl p-6">
-                <p className="text-lg">{t.none}</p>
-                <Link to="/presentar" className="text-brand-ink min-h-11 font-semibold">
-                  {t.present}
-                </Link>
-              </div>
+              <Empty
+                action={
+                  <Link to="/presentar" className="text-brand-ink min-h-11 font-semibold">
+                    {t.present}
+                  </Link>
+                }
+              >
+                {t.none}
+              </Empty>
             ) : shown.courses.length === 0 && shown.bank === 0 ? (
-              <p className="bg-soft rounded-2xl p-6 text-lg">{t.nothing}</p>
+              <Empty>{t.nothing}</Empty>
             ) : (
               <Ask
                 data={shown}
@@ -57,14 +62,14 @@ export function Carry() {
             {shown.sent.length > 0 && (
               <section className="grid gap-2">
                 <h2 className="text-2xl font-bold">{t.sent}</h2>
-                <ul className="divide-line border-line divide-y border-y">
+                <ul className="sheet divide-line divide-y">
                   {shown.sent.map((x) => (
                     <li key={x.id} className="grid gap-3 py-4">
                       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
                         <strong className="break-words">
                           {t.toPlace(x.to, day(x.created_at))}
                         </strong>
-                        <Tag warn={x.status === 'FAILED'}>{t.states[x.status]}</Tag>
+                        <Tag bad={x.status === 'FAILED'}>{t.states[x.status]}</Tag>
                       </div>
                       <What of={x} />
                     </li>
@@ -197,15 +202,15 @@ export function Received() {
   return (
     <section className="grid max-w-4xl gap-6">
       <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{r.title}</h1>
+        <PageTitle>{r.title}</PageTitle>
         <p>{r.about}</p>
       </header>
       <Loaded value={list} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <p className="text-muted text-lg">{r.none}</p>
+            <Empty>{r.none}</Empty>
           ) : (
-            <ul className="divide-line border-line divide-y border-y">
+            <ul className="sheet divide-line divide-y">
               {all.map((x) => (
                 <Row key={x.id} of={x} onList={setList} />
               ))}
@@ -226,7 +231,7 @@ function Row({ of: x, onList }: { of: Transfer; onList: (next: Transfer[]) => vo
         <h2 className="text-xl font-bold break-words">
           {(x.status === 'ASKED' ? r.wants : r.brought)(x.teacher)}
         </h2>
-        {x.status !== 'ASKED' && <Tag warn={x.status === 'FAILED'}>{t.states[x.status]}</Tag>}
+        {x.status !== 'ASKED' && <Tag bad={x.status === 'FAILED'}>{t.states[x.status]}</Tag>}
       </div>
       <What of={x} />
       <p className="text-muted">{r.on(day(x.created_at))}</p>

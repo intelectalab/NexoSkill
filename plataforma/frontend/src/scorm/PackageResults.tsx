@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { when } from '../dates';
@@ -47,12 +48,17 @@ export function PackageResults({
         {(list) => {
           const over = list.filter((p) => p.status === 'COMPLETED' || p.status === 'PASSED').length;
           return list.length === 0 ? (
-            <p className="text-muted text-lg">{say(t.empty)}</p>
+            <Empty>{say(t.empty)}</Empty>
           ) : (
             <section className="grid gap-3">
               <h2 className="text-2xl font-bold">{say(t.title)}</h2>
               <p>{say(t.count(over, list.length))}</p>
-              <div role="region" aria-label={say(t.title)} tabIndex={0} className="overflow-x-auto">
+              <div
+                role="region"
+                aria-label={say(t.title)}
+                tabIndex={0}
+                className="sheeted overflow-x-auto"
+              >
                 <table className="w-full min-w-2xl border-separate border-spacing-0 text-left">
                   <thead className="text-muted text-[15px]">
                     <tr>

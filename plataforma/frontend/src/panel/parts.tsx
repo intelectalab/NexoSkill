@@ -1,4 +1,5 @@
 import {
+  ArrowUpRight,
   ArrowDown,
   ArrowUp,
   Check as CheckIcon,
@@ -197,17 +198,22 @@ export function Figures({ items }: { items: Figure[] }) {
   return (
     <ul
       aria-label={t.figures.label}
-      className="border-line bg-line grid auto-cols-fr grid-cols-2 gap-px overflow-hidden rounded-2xl border md:grid-cols-3 xl:grid-flow-col xl:grid-cols-none"
+      className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none"
     >
       {items.map(({ to, icon: Icon, text: [name, detail], value, of, trend }) => (
-        <li key={name} className="bg-page grid">
+        <li key={name} className="grid max-md:last:odd:col-span-2">
           <Link
             to={to}
-            className="hover:bg-soft grid content-start gap-1 p-3 no-underline sm:px-4 sm:py-3.5"
+            className="border-line bg-surface hover:border-brand-ink group grid grid-rows-[auto_auto_1fr] gap-1.5 rounded-2xl border p-4 no-underline"
           >
-            <span className="text-muted flex items-center gap-2 text-[15px] leading-tight font-medium">
-              <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.8} />
-              {say(name)}
+            <span className="flex min-h-10 items-start justify-between gap-2">
+              <span className="text-muted text-[15px] leading-tight font-medium">{say(name)}</span>
+              <span
+                aria-hidden="true"
+                className="bg-soft text-brand-ink grid size-9 shrink-0 place-items-center rounded-lg"
+              >
+                <Icon className="size-5" strokeWidth={1.9} />
+              </span>
             </span>
             <b className="text-2xl leading-tight font-bold tabular-nums sm:text-[1.8125rem]">
               {value ?? '—'}
@@ -215,16 +221,20 @@ export function Figures({ items }: { items: Figure[] }) {
                 <span className="text-muted text-base font-normal"> {t.of(of)}</span>
               )}
             </b>
-            {trend ? (
-              <Change trend={trend} />
-            ) : (
-              <span className="text-muted text-[15px] leading-tight">{say(detail)}</span>
-            )}
+            <span className="flex items-end justify-between gap-2">
+              {trend ? (
+                <Change trend={trend} />
+              ) : (
+                <span className="text-muted text-[15px] leading-tight">{say(detail)}</span>
+              )}
+              <ArrowUpRight
+                aria-hidden="true"
+                className="text-muted group-hover:text-brand-ink size-4 shrink-0"
+              />
+            </span>
           </Link>
         </li>
       ))}
-      {/* Con un número impar, la última casilla del teléfono no queda del color de la línea */}
-      {items.length % 2 === 1 && <li aria-hidden="true" className="bg-page xl:hidden" />}
     </ul>
   );
 }

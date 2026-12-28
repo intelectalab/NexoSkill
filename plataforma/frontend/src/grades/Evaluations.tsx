@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { ArrowLeft } from 'lucide-react';
 
 import type { Draft, DraftItem } from '../courses/api';
@@ -114,13 +115,10 @@ function Graded({
         )}
       </div>
       {rows.length === 0 ? (
-        <div className="bg-soft rounded-2xl p-5">
-          <p className="text-lg font-bold">{t.empty}</p>
-          <p>{t.emptyDetail}</p>
-        </div>
+        <Empty title={t.empty}>{t.emptyDetail}</Empty>
       ) : (
         <>
-          <div role="region" aria-label={t.title} tabIndex={0} className="overflow-x-auto">
+          <div role="region" aria-label={t.title} tabIndex={0} className="sheeted overflow-x-auto">
             <table className="w-full min-w-3xl border-separate border-spacing-0 text-left">
               <thead className="text-muted text-[15px]">
                 <tr>

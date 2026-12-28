@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import type { Forecast } from './api';
 import { monthName, soles } from './look';
 import { texts } from './texts';
@@ -14,7 +15,7 @@ export function Outlook({ forecast }: { forecast: Forecast }) {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <div className={box}>
         {months.length === 0 ? (
-          <p className="text-lg">{t.empty}</p>
+          <Empty>{t.empty}</Empty>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left">

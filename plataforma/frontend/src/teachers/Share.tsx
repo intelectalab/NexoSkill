@@ -50,7 +50,7 @@ export function Share({ courseId, published }: { courseId: string; published: bo
               {closed.length > 0 && (
                 <section className="grid gap-2">
                   <h3 className="text-xl font-bold">{t.before}</h3>
-                  <ul className="divide-line border-line divide-y border-y">
+                  <ul className="sheet divide-line divide-y">
                     {closed.map((l) => (
                       <Closed key={l.id} link={l} />
                     ))}

@@ -8,6 +8,7 @@ import {
   type LucideIcon,
   TrendingUp,
 } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { type ReactNode, useState } from 'react';
 
 import { Calendar } from '../agenda/Calendar';
@@ -114,7 +115,7 @@ export function FamilyPages({
 function Nobody({ name, waiting }: { name: string; waiting: number }) {
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold break-words">{texts.hello(name)}</h1>
+      <PageTitle>{texts.hello(name)}</PageTitle>
       <div className="border-line bg-surface grid gap-2 rounded-2xl border p-5 sm:p-8">
         <h2 className="text-2xl font-bold">{texts.waitingTitle}</h2>
         <p className="text-lg">{waiting > 0 ? texts.waiting : texts.nobody}</p>
@@ -190,7 +191,7 @@ function TimetablePage({ id, who }: { id: string; who: string }) {
 function Title({ who, children }: { who: string; children: string }) {
   return (
     <header className="grid gap-1">
-      <h1 className="text-4xl font-bold break-words">{children}</h1>
+      <PageTitle>{children}</PageTitle>
       <p className="text-muted text-lg break-words">{who}</p>
     </header>
   );

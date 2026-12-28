@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { numberOrEmpty, removeAt, replaceAt } from '../questions/kinds/define';
@@ -24,7 +25,7 @@ export function ScalesPage() {
   return (
     <section className="grid gap-6">
       <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <PageTitle>{t.title}</PageTitle>
         <p className="text-muted">{t.detail}</p>
       </header>
       {error && <Notice>{error}</Notice>}
@@ -32,7 +33,7 @@ export function ScalesPage() {
         !error && <p role="status">{texts.loading}</p>
       ) : (
         <>
-          <ul className="divide-line border-line divide-y border-y">
+          <ul className="sheet divide-line divide-y">
             {data.scales.map((s) => (
               <Row key={s.id} scale={s} onChange={setData} onArchive={() => setOpen(s)} />
             ))}

@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 
@@ -144,7 +145,7 @@ function Editor({
     <section className="grid gap-5">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="grid min-w-0 gap-1">
-          <h1 className="text-4xl font-bold break-words">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted">{t.about}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, ClipboardCheck, ShoppingCart, UserPlus } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { type ReactNode, useState } from 'react';
 
 import { request } from '../http';
@@ -134,7 +135,7 @@ export function TemplatePage({
   return (
     <section className="grid gap-6">
       <header className="grid gap-1">
-        <h1 className="text-4xl font-bold">{t.type(typeName)}</h1>
+        <PageTitle>{t.type(typeName)}</PageTitle>
         <p className="text-muted max-w-prose text-lg">
           {t.about[institution.level]} {t.detail}
         </p>
@@ -213,7 +214,7 @@ export function TemplatePage({
           ) : (
             <>
               <p className="text-muted">{t.homeHint}</p>
-              <ul className="divide-line border-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {rows.map(({ block, on }, i) => {
                   const name = t.block[block];
                   const needs = needed[block];

@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { useFinderKey } from '../ui/FinderBox';
 import { Link } from '../ui/Link';
+import { ScreenIcon } from '../ui/PageTitle';
 import { type Admin, api } from './api';
 import { type Group, groups, type Page, pagesOf } from './menu';
 import { teamCreates } from './create';
@@ -98,6 +99,8 @@ export function Shell({
   const brand = (
     <p className="text-frame-ink font-display px-4.5 pt-4 pb-3 text-xl font-bold">{texts.brand}</p>
   );
+  const here = pages.find((p) => p.path === current);
+
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15.75rem_minmax(0,1fr)]">
       <a
@@ -135,7 +138,7 @@ export function Shell({
         {open && <Nav pages={pages} current={current} onGo={() => setOpen(false)} />}
       </dialog>
       <div className="min-w-0">
-        <header className="border-line bg-page sticky top-0 z-20 flex min-h-15 items-center gap-2 border-b px-3 py-2 lg:px-7 print:hidden">
+        <header className="border-line bg-surface sticky top-0 z-20 flex min-h-15 items-center gap-2 border-b px-3 py-2 lg:px-7 print:hidden">
           <button
             type="button"
             onClick={() => setOpen(true)}
@@ -145,19 +148,26 @@ export function Shell({
           >
             <Menu aria-hidden="true" />
           </button>
+          {here && (
+            <p className="min-w-0 shrink truncate max-lg:hidden">
+              {here.group && <span className="text-muted">{groups[here.group][0]} / </span>}
+              <span className="font-semibold">{here.name}</span>
+            </p>
+          )}
+          <span className="flex-1 max-lg:hidden" />
           <button
             type="button"
             onClick={() => setDialog('find')}
             aria-keyshortcuts="Control+K"
-            className="text-muted hover:bg-soft sm:border-line sm:bg-surface flex size-11 shrink-0 items-center justify-center gap-2.5 rounded-full sm:w-auto sm:max-w-[27rem] sm:flex-1 sm:justify-start sm:border-2 sm:px-3.5"
+            className="text-muted hover:bg-soft sm:border-line sm:bg-surface flex size-11 shrink-0 items-center justify-center gap-2.5 rounded-full sm:w-auto sm:max-w-[27rem] sm:flex-1 sm:justify-start sm:border-2 sm:px-3.5 lg:max-w-64 lg:min-w-44"
           >
             <Search aria-hidden="true" className="max-sm:text-ink size-5 shrink-0" />
             <span className="flex-1 truncate text-left max-sm:sr-only">{finderTexts.search}</span>
-            <kbd className="border-line rounded-md border px-1.5 font-sans text-[13px] max-lg:hidden">
+            <kbd className="border-line rounded-md border px-1.5 font-sans text-[13px] max-2xl:hidden">
               Ctrl K
             </kbd>
           </button>
-          <span className="flex-1" />
+          <span className="flex-1 lg:hidden" />
           {teamCreates(admin).length > 0 && (
             <button
               type="button"
@@ -177,7 +187,9 @@ export function Shell({
             {texts.list.logout}
           </button>
         </header>
-        <div id="contenido">{children}</div>
+        <div id="contenido">
+          <ScreenIcon value={here ? <here.icon /> : null}>{children}</ScreenIcon>
+        </div>
       </div>
       {dialog === 'find' && <TeamFinder admin={admin} onClose={() => setDialog(null)} />}
       {dialog === 'create' && <TeamCreate admin={admin} onClose={() => setDialog(null)} />}

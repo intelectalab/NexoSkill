@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -69,9 +70,9 @@ export function Participants({ courseId }: { courseId: string }) {
           </div>
         )}
         {data.students.length === 0 ? (
-          <p className="text-muted">{t.empty}</p>
+          <Empty>{t.empty}</Empty>
         ) : (
-          <ul className="divide-line border-line divide-y border-y">
+          <ul className="sheet divide-line divide-y">
             {data.students.map((s) => (
               <li
                 key={s.id}
@@ -83,7 +84,9 @@ export function Participants({ courseId }: { courseId: string }) {
                   </span>
                   <span className="text-muted block break-all">{s.code ?? s.email}</span>
                   {s.up_to_date != null && (
-                    <Tag warn={!s.up_to_date}>{s.up_to_date ? t.upToDate : t.behind}</Tag>
+                    <Tag ok warn={!s.up_to_date}>
+                      {s.up_to_date ? t.upToDate : t.behind}
+                    </Tag>
                   )}
                 </span>
                 <span className="flex items-center gap-3">
@@ -120,7 +123,7 @@ export function Participants({ courseId }: { courseId: string }) {
           <section className="mt-6 grid gap-3">
             <h3 className="text-xl font-bold">{t.waiting}</h3>
             <p className="text-muted">{t.waitingHint}</p>
-            <ol className="divide-line border-line divide-y border-y">
+            <ol className="sheet divide-line divide-y">
               {data.waiting?.map((w) => (
                 <li key={w.id} className="flex items-center justify-between gap-3 px-2 py-3">
                   <span className="grid min-w-0">

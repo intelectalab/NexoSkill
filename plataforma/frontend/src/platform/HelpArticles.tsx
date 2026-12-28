@@ -1,5 +1,7 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import type { Role } from '../institution/api';
 import { Tag } from '../participation/common';
 import { Button } from '../ui/Button';
@@ -36,7 +38,7 @@ export function HelpArticles() {
     <main className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-8">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid max-w-[60ch] gap-1">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted text-lg">{t.about}</p>
         </div>
         <Button onClick={() => setOpen({ ...blank, roles: [who || 'STUDENT'] })}>{t.add}</Button>
@@ -53,9 +55,9 @@ export function HelpArticles() {
         {(all) => {
           const list = all.filter((a) => who === '' || a.roles.includes(who));
           return list.length === 0 ? (
-            <p>{t.none}</p>
+            <Empty>{t.none}</Empty>
           ) : (
-            <ul className="divide-line border-line divide-y border-y">
+            <ul className="sheet divide-line divide-y">
               {list.map((a) => (
                 <li key={a.id}>
                   <button

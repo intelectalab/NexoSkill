@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
@@ -46,11 +47,11 @@ export function ChooseForMoodle({ code, onLeave }: { code: string; onLeave: () =
             {({ moodle: name, courses }) => (
               <>
                 <p className="text-muted max-w-[66ch]">{t.about(name)}</p>
-                {courses.length === 0 && <p className="text-lg">{t.none}</p>}
+                {courses.length === 0 && <Empty>{t.none}</Empty>}
                 {courses.map((course) => (
                   <section key={course.id} className="grid gap-2">
                     <h2 className="text-xl font-bold">{course.title}</h2>
-                    <ul className="divide-line border-line divide-y border-y">
+                    <ul className="sheet divide-line divide-y">
                       {course.items.map((item) => (
                         <li
                           key={item.id}

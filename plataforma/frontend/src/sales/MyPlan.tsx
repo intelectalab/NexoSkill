@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { plainDay } from '../dates';
@@ -44,9 +45,9 @@ export function MyPlan({ plan, onChange }: { plan: Plan; onChange: (next: Mine) 
         <span>{say(t.chosen(plan.courses.length, plan.included))}</span>
       </div>
       {plan.courses.length === 0 ? (
-        <p>{t.none}</p>
+        <Empty>{t.none}</Empty>
       ) : (
-        <ul className="border-line divide-line divide-y border-y">
+        <ul className="sheet divide-line divide-y">
           {plan.courses.map((course) => (
             <li key={course.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
               <span className="min-w-0 flex-1 basis-48 font-semibold break-words">

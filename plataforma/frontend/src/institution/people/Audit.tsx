@@ -1,5 +1,6 @@
 import { useDeferredValue, useState } from 'react';
 
+import { PageTitle } from '../../ui/PageTitle';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { Loaded } from '../../ui/Loaded';
@@ -29,7 +30,7 @@ export function Audit() {
   return (
     <section className="grid gap-6">
       <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <PageTitle>{t.title}</PageTitle>
         <p className="text-muted max-w-[60ch] text-lg">{t.detail}</p>
       </header>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -60,7 +61,7 @@ export function Audit() {
               {meta.total > 0 ? t.count(meta.total) : filtering ? t.noResults : t.empty}
             </p>
             {data.length > 0 && (
-              <ul className="divide-line border-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {data.map((e) => (
                   <li key={e.id} className="grid gap-x-6 px-2 py-3 sm:grid-cols-[13rem_1fr]">
                     <time dateTime={e.at} className="text-muted tabular-nums">

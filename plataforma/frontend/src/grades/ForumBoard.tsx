@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
@@ -79,7 +80,7 @@ export function ForumBoard({
               <h2 className="text-2xl font-bold">{t.title}</h2>
               <p>{waiting === 0 ? t.upToDate : t.waiting(waiting)}</p>
               {shown.people.length === 0 && <p className="text-muted">{say(t.empty)}</p>}
-              <ul className="divide-line border-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {ordered.map((p) => (
                   <li key={p.id}>
                     <Link
@@ -184,7 +185,7 @@ function Grade({
     return (
       <section className={card}>
         <h2 className="text-2xl font-bold">{t.grade}</h2>
-        {person.grade === null ? <p>{t.none}</p> : <PenScore>{person.grade}</PenScore>}
+        {person.grade === null ? <Empty>{t.none}</Empty> : <PenScore>{person.grade}</PenScore>}
         {work.feedback && <TeacherNote text={work.feedback} />}
         {person.changed && <p className="text-muted">{t.changed}</p>}
       </section>

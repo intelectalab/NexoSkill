@@ -54,7 +54,7 @@ export function Services() {
       </p>
 
       {state.kind === 'ready' && (
-        <ul className="divide-line border-line divide-y border-y">
+        <ul className="sheet divide-line divide-y">
           {state.status.services.map((service) => {
             const [name, detail] = texts.services[service.code] ?? [service.code, ''];
             return (

@@ -1,9 +1,11 @@
+import { Empty } from '../../ui/Empty';
 import { type ClipboardEvent, Fragment, useEffect, useState } from 'react';
 
 import { asApiError } from '../../http';
 import { Button } from '../../ui/Button';
 import { Notice } from '../../ui/Notice';
 import { Select } from '../../ui/Select';
+import { Status } from '../../ui/Status';
 import { useSubmit } from '../../ui/useSubmit';
 import { type Imported, questions } from '../api';
 import { texts } from '../texts';
@@ -13,7 +15,6 @@ import { fromWord } from './fromWord';
 import { Saved } from './Saved';
 
 const t = texts.import.write;
-const tag = 'rounded-full px-2.5 py-0.5 text-[15px] font-semibold';
 
 /** Se escribe a un lado y al otro se ve cómo queda: lo lee el mismo lector de los archivos. */
 export function Write({
@@ -148,13 +149,13 @@ export function Write({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-bold">{t.result}</h2>
           <p role="status" className="flex flex-wrap gap-2">
-            {result && <span className={`${tag} bg-ok-soft text-ok`}>{t.ready(count)}</span>}
-            {wrong > 0 && <span className={`${tag} bg-warn-soft text-warn`}>{t.wrong(wrong)}</span>}
-            {repeated > 0 && <span className={`${tag} bg-soft`}>{t.repeated(repeated)}</span>}
+            {result && <Status tone="ok">{t.ready(count)}</Status>}
+            {wrong > 0 && <Status tone="warn">{t.wrong(wrong)}</Status>}
+            {repeated > 0 && <Status>{t.repeated(repeated)}</Status>}
           </p>
         </div>
         {saved > 0 && <Saved count={saved} onDrafts={onDrafts} />}
-        {blank && <p className="text-muted">{t.empty}</p>}
+        {blank && <Empty>{t.empty}</Empty>}
         {!blank && read.problem && read.of === text && <Notice>{read.problem}</Notice>}
         {all.map((q, i) => {
           // El caso se muestra una vez, donde empieza

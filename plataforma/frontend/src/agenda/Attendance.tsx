@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 
@@ -39,7 +40,7 @@ export function Attendance({ courseId }: { courseId: string }) {
     <Loaded value={data} error={error}>
       {({ sheets, students, classes, excuses }) =>
         students.length === 0 && sheets.length === 0 ? (
-          <p className="text-muted text-lg">{t.noStudents}</p>
+          <Empty>{t.noStudents}</Empty>
         ) : (
           <div className="grid gap-8">
             <Button className="justify-self-start" onClick={() => setOpen({ class: null })}>
@@ -71,7 +72,7 @@ export function Attendance({ courseId }: { courseId: string }) {
             <section className="grid gap-3">
               <h2 className="text-2xl font-bold">{t.sheets}</h2>
               {sheets.length === 0 ? (
-                <p className="text-muted">{t.noSheets}</p>
+                <Empty>{t.noSheets}</Empty>
               ) : (
                 <ul className={list}>
                   {sheets.map((s) => (

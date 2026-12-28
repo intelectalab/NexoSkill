@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { day, plainDay } from '../dates';
+import { PageTitle } from '../ui/PageTitle';
 import { card, PlainText, Tag } from '../participation/common';
 import { hrefOf } from '../router';
 import { useFeature } from '../template';
@@ -15,7 +17,7 @@ import { methods, texts } from './texts';
 export function MyMonths() {
   return (
     <section className="grid max-w-3xl gap-6">
-      <h1 className="text-4xl font-bold">{t.mine.title}</h1>
+      <PageTitle>{t.mine.title}</PageTitle>
       <Payments child={null} />
     </section>
   );
@@ -54,7 +56,7 @@ function Months({ mine, child }: { mine: Months; child: string | null }) {
   return (
     <>
       {mine.due.length === 0 ? (
-        <p className="text-lg">{t.mine.nothing}</p>
+        <Empty>{t.mine.nothing}</Empty>
       ) : (
         <ul className="grid gap-4">
           {mine.due.map((c) => (
@@ -111,7 +113,9 @@ function Due({ charge: c, child }: { charge: MyCharge; child: string | null }) {
         <p className="text-muted">{t.mine.of(c.name, c.month)}</p>
         <p className="text-3xl font-bold tabular-nums">{money(c.amount)}</p>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Tag warn={late}>{t.states[c.state]}</Tag>
+          <Tag ok={c.state === 'PAID'} bad={late}>
+            {t.states[c.state]}
+          </Tag>
           <span>
             {c.state === 'EXTENDED' && c.extended_to
               ? t.until(plainDay(c.extended_to))
@@ -143,7 +147,7 @@ export function PayMonth({ id }: { id: string }) {
   const [form, error] = useLoad((signal) => monthly.form(id, child, signal), id);
   return (
     <section className="grid max-w-2xl gap-6">
-      <h1 className="text-4xl font-bold">{t.payPage.title}</h1>
+      <PageTitle>{t.payPage.title}</PageTitle>
       <Loaded value={form} error={error}>
         {(form) => (
           <Checkout

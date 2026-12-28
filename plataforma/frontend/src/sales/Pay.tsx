@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { ApiError } from '../http';
 import { card } from '../participation/common';
 import { hrefOf } from '../router';
@@ -34,7 +35,7 @@ export function Pay({ id }: { id: string }) {
   const [form, error] = useLoad((signal) => shop.payForm(id, parts, signal), id);
   return (
     <section className="grid max-w-2xl gap-6">
-      <h1 className="text-4xl font-bold">{t.title}</h1>
+      <PageTitle>{t.title}</PageTitle>
       <Loaded value={form} error={error}>
         {(form) => (
           <Checkout
@@ -81,7 +82,7 @@ export function TestPay() {
   const account = loaded?.data;
   return (
     <section className="grid max-w-2xl gap-6">
-      <h1 className="text-4xl font-bold">{t.testTitle}</h1>
+      <PageTitle>{t.testTitle}</PageTitle>
       <Loaded value={loaded} error={error}>
         {() =>
           account && !account.live ? (

@@ -1,3 +1,4 @@
+import { Empty } from '../../ui/Empty';
 import { useState } from 'react';
 
 import { PersonPicker } from '../../courses/PersonPicker';
@@ -39,7 +40,7 @@ export function Children({
         <p className="text-muted">{t.detail}</p>
       </div>
       {person.children.length === 0 ? (
-        <p>{t.empty}</p>
+        <Empty>{t.empty}</Empty>
       ) : (
         <ul className="border-line divide-line divide-y rounded-xl border">
           {person.children.map((child) => (

@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import type { Person } from '../courses/api';
@@ -54,7 +55,7 @@ export function Plans() {
                 {t.create}
               </Button>
               {data.length === 0 ? (
-                <p className="text-lg">{t.empty}</p>
+                <Empty>{t.empty}</Empty>
               ) : (
                 <ul className="grid gap-4">
                   {data.map((plan) => (
@@ -171,9 +172,9 @@ function Subscribers() {
         {({ data, meta, of }) => (
           <>
             {data.length === 0 ? (
-              <p className="text-lg">{query.trim() === '' ? t.none[of] : t.noMatch}</p>
+              <Empty>{query.trim() === '' ? t.none[of] : t.noMatch}</Empty>
             ) : (
-              <ul className="border-line divide-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {data.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-start justify-between gap-3 py-4">
                     <div className="grid min-w-0 flex-1 basis-56 gap-1">

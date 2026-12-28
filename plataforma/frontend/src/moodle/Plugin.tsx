@@ -85,7 +85,9 @@ export function Plugin() {
               <div className="grid min-w-0 flex-1 gap-1">
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="font-bold break-all">{s.address}</span>
-                  <Tag warn={!s.open}>{s.open ? texts.open : texts.closed}</Tag>
+                  <Tag ok warn={!s.open}>
+                    {s.open ? texts.open : texts.closed}
+                  </Tag>
                 </p>
                 <p className="text-muted">
                   {s.last_used_at ? t.lastUse(when(s.last_used_at)) : t.never}

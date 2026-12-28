@@ -1,5 +1,6 @@
 import { useDeferredValue, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { many } from '../ai/texts';
 import type { Method } from '../billing/api';
 import { methods } from '../billing/texts';
@@ -35,7 +36,7 @@ export function Credits({ sets, charges }: { sets: boolean; charges: boolean }) 
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <PageTitle>{t.title}</PageTitle>
         <p className="text-muted">{t.about}</p>
       </header>
       <Loaded value={desk} error={error}>
@@ -63,7 +64,7 @@ export function Credits({ sets, charges }: { sets: boolean; charges: boolean }) 
               <section className="grid gap-2">
                 <h2 className="text-2xl font-bold">{t.pending}</h2>
                 {pending.length === 0 && <p className="text-muted">{t.noPending}</p>}
-                <ul className="divide-line border-line divide-y border-y empty:hidden">
+                <ul className="sheet divide-line divide-y empty:hidden">
                   {pending.map((p) => (
                     <li key={p.id} className={row}>
                       <span className="grid min-w-0 flex-1 basis-60">
@@ -109,7 +110,7 @@ export function Credits({ sets, charges }: { sets: boolean; charges: boolean }) 
                     onChange={(e) => setQ(e.target.value)}
                   />
                 </div>
-                <ul className="divide-line border-line divide-y border-y">
+                <ul className="sheet divide-line divide-y">
                   {now.clients
                     .filter((c) => c.name.toLowerCase().includes(search))
                     .map((c) => (
@@ -135,7 +136,7 @@ export function Credits({ sets, charges }: { sets: boolean; charges: boolean }) 
               <section className="grid gap-2">
                 <h2 className="text-2xl font-bold">{t.sales}</h2>
                 {closed.length === 0 && <p className="text-muted">{t.noSales}</p>}
-                <ul className="divide-line border-line divide-y border-y empty:hidden">
+                <ul className="sheet divide-line divide-y empty:hidden">
                   {closed.map((p) => (
                     <li key={p.id} className={row}>
                       <span className="grid min-w-0 flex-1 basis-60">
@@ -146,7 +147,9 @@ export function Credits({ sets, charges }: { sets: boolean; charges: boolean }) 
                           {p.note && `. ${p.note}`}
                         </span>
                       </span>
-                      <Tag warn={p.status !== 'PAID'}>{t.status[p.status]}</Tag>
+                      <Tag ok={p.status === 'PAID'} warn={p.status === 'PENDING'}>
+                        {t.status[p.status]}
+                      </Tag>
                       {charges && p.status === 'PAID' && (
                         <Button
                           look="plain"

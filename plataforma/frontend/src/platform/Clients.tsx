@@ -1,5 +1,6 @@
 import { useDeferredValue, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { amount, states } from '../billing/texts';
 import { isNear, Usage } from '../billing/Usage';
 import { dayOf, plainDay } from '../dates';
@@ -30,7 +31,7 @@ export function Clients() {
   const search = useDeferredValue(q.trim().toLowerCase());
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <h1 className="text-4xl font-bold">{t.title}</h1>
+      <PageTitle>{t.title}</PageTitle>
       <Loaded value={data} error={error}>
         {(all) => {
           const groups = { all, near: all.filter(near), late: all.filter(isLate) };
@@ -83,7 +84,7 @@ export function Clients() {
                 }
               />
               {found.length === 0 && <p className="text-muted">{plansTexts.noOne}</p>}
-              <ul className="divide-line border-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {found.map((c) => (
                   <li
                     key={c.id}
@@ -99,10 +100,10 @@ export function Clients() {
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="text-muted">{c.plan?.name ?? plansTexts.noPlan}</span>
                         {c.suspended ? (
-                          <Tag warn>{plansTexts.suspended}</Tag>
+                          <Tag bad>{plansTexts.suspended}</Tag>
                         ) : (
                           c.plan && (
-                            <Tag warn={isLate(c)}>
+                            <Tag ok={c.plan.state === 'ACTIVE'} warn={isLate(c)}>
                               {states[c.plan.state]}
                               {c.plan.ends_on && `, ${plainDay(c.plan.ends_on)}`}
                             </Tag>

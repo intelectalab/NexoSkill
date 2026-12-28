@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useLoad } from '../ui/useLoad';
 import { rewards } from './api';
 import { texts } from './texts';
@@ -12,7 +13,7 @@ export function Ranking({ course }: { course: string }) {
     <section className="grid max-w-md gap-2">
       <h3 className="text-xl font-bold">{t.title(table.days)}</h3>
       {table.rows.length === 0 ? (
-        <p className="text-muted">{t.empty}</p>
+        <Empty>{t.empty}</Empty>
       ) : (
         <ol className="border-line divide-line divide-y rounded-xl border">
           {table.rows.map((row, i) => (

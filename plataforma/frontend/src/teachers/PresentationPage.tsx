@@ -64,7 +64,7 @@ export function PresentationPage({ link }: { link: string }) {
         {page.plans.length > 0 && (
           <section className="grid gap-4">
             <h2 className="text-2xl font-bold">{t.plans}</h2>
-            <ul className="divide-line border-line divide-y border-y">
+            <ul className="sheet divide-line divide-y">
               {page.plans.map((p) => (
                 <li
                   key={p.id}

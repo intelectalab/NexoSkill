@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { Pencil, Trash2, Users, X } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
@@ -34,7 +36,7 @@ export function Groups() {
 
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold">{t.title}</h1>
+      <PageTitle>{t.title}</PageTitle>
       <p className="text-muted text-lg">{t.detail}</p>
       <Button className="justify-self-start" onClick={() => setOpen({ kind: 'name', group: null })}>
         {t.create}
@@ -44,9 +46,9 @@ export function Groups() {
       {list === null ? (
         !error && <p role="status">{texts.loading}</p>
       ) : list.length === 0 ? (
-        <p className="text-muted">{t.empty}</p>
+        <Empty>{t.empty}</Empty>
       ) : (
-        <ul className="divide-line border-line divide-y border-y">
+        <ul className="sheet divide-line divide-y">
           {list.map((g) => (
             <li
               key={g.id}

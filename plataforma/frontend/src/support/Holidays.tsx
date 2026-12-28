@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -83,9 +84,9 @@ export function Holidays({
         </Button>
       </div>
       {list.length === 0 ? (
-        <p>{t.none}</p>
+        <Empty>{t.none}</Empty>
       ) : (
-        <ul className="divide-line border-line max-w-2xl divide-y border-y">
+        <ul className="sheet divide-line max-w-2xl divide-y">
           {list.map((h) => (
             <li key={h.day} className="flex items-center gap-3 py-1.5">
               <span className="min-w-0 flex-1 break-words">

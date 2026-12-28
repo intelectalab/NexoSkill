@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { numberOrEmpty, removeAt, replaceAt } from '../questions/kinds/define';
@@ -36,7 +37,7 @@ export function Weights({ courseId, onSaved }: { courseId: string; onSaved: () =
   if (loaded === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
   const [settings, { scales: list }] = loaded;
-  if (settings.items.length === 0) return <p className="text-muted text-lg">{t.empty}</p>;
+  if (settings.items.length === 0) return <Empty>{t.empty}</Empty>;
   return <WeightsForm courseId={courseId} initial={settings} scaleList={list} onSaved={onSaved} />;
 }
 
@@ -153,7 +154,7 @@ function WeightsForm({
 
       <fieldset className="grid gap-3">
         <legend className="mb-2 text-2xl font-bold">{t.items}</legend>
-        <ul className="divide-line border-line divide-y border-y">
+        <ul className="sheet divide-line divide-y">
           {value.items.map((item, i) => {
             const set = (next: Partial<typeof item>) =>
               change({ items: replaceAt(value.items, i, { ...item, ...next }) });

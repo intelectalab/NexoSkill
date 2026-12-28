@@ -1,21 +1,21 @@
 import { useState } from 'react';
 
 import { shortDay, toLocal } from '../dates';
+import { Status, type Tone } from '../ui/Status';
 import type { DeskTicket, Priority } from './api';
 import { texts } from './texts';
 
 const t = texts.desk;
 
-const looks: Record<Priority, string> = {
-  URGENT: 'bg-bad text-surface',
-  HIGH: 'bg-bad-soft text-bad',
-  MEDIUM: 'bg-warn-soft text-warn',
-  LOW: 'bg-soft text-ink',
+const looks: Record<Priority, Tone> = {
+  URGENT: 'urgent',
+  HIGH: 'bad',
+  MEDIUM: 'warn',
+  LOW: 'plain',
 };
-const pill = 'rounded-full px-2.5 py-0.5 text-[15px] font-semibold';
 
 export function PriorityTag({ of }: { of: Priority }) {
-  return <span className={`${pill} ${looks[of]}`}>{t.priorities[of]}</span>;
+  return <Status tone={looks[of]}>{t.priorities[of]}</Status>;
 }
 
 /** Cuánto falta para que se venza, o por qué el reloj no corre. */
@@ -32,13 +32,12 @@ export function dueText(ticket: Pick<DeskTicket, 'status' | 'due_at'>, now = new
 
 export function DueTag({ ticket }: { ticket: DeskTicket }) {
   const [now] = useState(() => new Date());
-  const soon =
-    ticket.due_at !== null &&
-    new Date(toLocal(ticket.due_at)).getTime() - now.getTime() < 4 * 60 * 60_000;
+  const left =
+    ticket.due_at === null ? Infinity : new Date(toLocal(ticket.due_at)).getTime() - now.getTime();
   return (
-    <span className={`${pill} ${soon ? 'bg-warn-soft text-warn' : 'bg-soft text-ink'}`}>
+    <Status tone={left < 0 ? 'bad' : left < 4 * 60 * 60_000 ? 'warn' : 'plain'}>
       {dueText(ticket, now)}
-    </span>
+    </Status>
   );
 }
 

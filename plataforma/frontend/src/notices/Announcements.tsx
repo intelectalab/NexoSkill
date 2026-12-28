@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { Check as CheckIcon, Plus } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { courses } from '../courses/api';
@@ -154,7 +156,7 @@ export function LatestAnnouncements() {
       <Loaded value={list} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <p className="text-muted">{t.empty}</p>
+            <Empty>{t.empty}</Empty>
           ) : (
             <>
               {[...waiting, ...all.filter((a) => a.acked !== false)].slice(0, 3).map((a) => (
@@ -190,7 +192,7 @@ export function Announcements({ role }: { role: Role }) {
   return (
     <section className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <PageTitle>{t.title}</PageTitle>
         {(role === 'TEACHER' || role === 'COORDINATOR') && sends && (
           <Button onClick={() => setWriting(true)}>
             <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
@@ -200,7 +202,7 @@ export function Announcements({ role }: { role: Role }) {
       <Loaded value={list} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <p className="text-muted text-lg">{t.empty}</p>
+            <Empty>{t.empty}</Empty>
           ) : (
             <>
               {[

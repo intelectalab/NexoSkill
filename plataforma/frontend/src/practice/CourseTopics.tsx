@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { Button } from '../ui/Button';
@@ -39,7 +40,7 @@ function Topics({ map }: { map: LearningMap }) {
   const going = shown.some((topic) => topic.levels.some((l) => l.state === 'STARTED'));
   const legend: State[] = ['MASTERED', 'REVIEW', ...(going ? (['STARTED'] as const) : []), 'NONE'];
 
-  if (map.topics.length === 0) return <p className="text-muted text-lg">{texts.practice.empty}</p>;
+  if (map.topics.length === 0) return <Empty>{texts.practice.empty}</Empty>;
   return (
     <>
       <div>

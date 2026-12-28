@@ -1,5 +1,7 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { Tag } from '../participation/common';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
@@ -25,7 +27,7 @@ export function ToolsPage() {
     <section className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-2">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted max-w-[66ch]">{t.about}</p>
         </div>
         <Button onClick={() => setOpen({ kind: 'new' })}>{t.add}</Button>
@@ -34,9 +36,9 @@ export function ToolsPage() {
         {({ ours, tools: list }) => (
           <>
             {list.length === 0 ? (
-              <p className="text-muted max-w-[66ch] text-lg">{t.none}</p>
+              <Empty>{t.none}</Empty>
             ) : (
-              <ul className="divide-line border-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {list.map((tool) => (
                   <Row key={tool.id} tool={tool} onOpen={setOpen} onSaved={setAll} />
                 ))}
@@ -84,7 +86,9 @@ function Row({
       <div className="grid min-w-0 flex-1 gap-1">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-bold break-words">{tool.name}</span>
-          <Tag warn={!tool.open}>{tool.open ? t.open : t.closed}</Tag>
+          <Tag ok warn={!tool.open}>
+            {tool.open ? t.open : t.closed}
+          </Tag>
         </p>
         <p className="text-muted break-all">{tool.launch_url}</p>
         <p className="text-muted">

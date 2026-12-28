@@ -1,5 +1,6 @@
 import { useDeferredValue, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { Tag } from '../participation/common';
 import { useOpening } from '../router';
 import { Button } from '../ui/Button';
@@ -39,7 +40,7 @@ export function Team({ admin }: { admin: Admin }) {
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid gap-1">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted text-lg">{t.about}</p>
         </div>
         <Button
@@ -95,7 +96,7 @@ export function Team({ admin }: { admin: Admin }) {
                   {t.excel}
                 </Button>
               </div>
-              <ul className="divide-line border-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {found.map((p) => (
                   <li
                     key={p.id}
@@ -112,7 +113,9 @@ export function Team({ admin }: { admin: Admin }) {
                       {names(p.role_ids) || t.noRole}
                     </span>
                     <span className="max-sm:col-span-2 max-sm:row-start-3">
-                      <Tag warn={!p.active || !p.secure}>{stateOf(p)}</Tag>
+                      <Tag ok warn={!p.active || !p.secure}>
+                        {stateOf(p)}
+                      </Tag>
                     </span>
                     <span className="col-start-2 row-start-1 flex items-center gap-1 sm:col-start-4">
                       <Button
@@ -170,7 +173,7 @@ export function Team({ admin }: { admin: Admin }) {
                     {t.newRole}
                   </Button>
                 </div>
-                <ul className="divide-line border-line divide-y border-y">
+                <ul className="sheet divide-line divide-y">
                   {roles.map((r) => (
                     <li key={r.id} className="flex items-center justify-between gap-3 py-3">
                       <span className="grid min-w-0">

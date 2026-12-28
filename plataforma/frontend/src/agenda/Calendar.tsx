@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { type ReactNode, useContext, useState } from 'react';
 
@@ -113,7 +114,7 @@ export function Calendar({ role, child = null }: { role: Role; child?: string | 
           {k === today && ` · ${t.today}`}
         </h2>
         {days.has(k) ? (
-          <ul className="divide-line border-line divide-y border-y">
+          <ul className="sheet divide-line divide-y">
             {days.get(k)?.map((e) => (
               <EntryRow
                 key={e.id}
@@ -125,7 +126,7 @@ export function Calendar({ role, child = null }: { role: Role; child?: string | 
             ))}
           </ul>
         ) : (
-          <p className="text-muted">{t.emptyDay}</p>
+          <Empty>{t.emptyDay}</Empty>
         )}
       </section>
     ));
@@ -276,7 +277,7 @@ export function Calendar({ role, child = null }: { role: Role; child?: string | 
                 )}
               </div>
             ) : withThings.length === 0 ? (
-              <p className="text-muted">{t.empty[view]}</p>
+              <Empty>{t.empty[view]}</Empty>
             ) : (
               <div className={`grid gap-5 ${view === 'agenda' ? '' : 'md:hidden'}`}>
                 {list(withThings)}

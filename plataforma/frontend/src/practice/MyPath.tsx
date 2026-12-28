@@ -1,5 +1,7 @@
+import { Empty } from '../ui/Empty';
 import type { CSSProperties } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
@@ -21,7 +23,7 @@ export function MyPath({ title }: { title: string }) {
   return (
     <section className="grid gap-8">
       <header className="grid gap-1">
-        <h1 className="text-4xl font-bold">{title}</h1>
+        <PageTitle>{title}</PageTitle>
         {mine.length > 0 && <p className="text-muted text-lg">{t.about}</p>}
       </header>
       <Parts part="topics" pending={map?.errors ?? 0} />
@@ -29,12 +31,7 @@ export function MyPath({ title }: { title: string }) {
       {message && <Notice>{message}</Notice>}
       {map === null && !error && <p role="status">{texts.loading}</p>}
 
-      {map !== null && mine.length === 0 && (
-        <div className="grid gap-2">
-          <p className="text-lg font-semibold">{t.empty}</p>
-          <p className="text-muted">{t.emptyDetail}</p>
-        </div>
-      )}
+      {map !== null && mine.length === 0 && <Empty title={t.empty}>{t.emptyDetail}</Empty>}
       {mine.length > 0 && !current && <p className="text-ok text-lg font-semibold">{t.done}</p>}
       {current && (
         <section

@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { ArrowDown, ArrowUp, Plus, Sparkles, X } from 'lucide-react';
 import { useContext, useEffect, useState } from 'react';
 
@@ -110,7 +111,7 @@ export function QuestionPicker({
         </p>
       )}
       {picked.length === 0 ? (
-        <p className="text-muted">{t.none}</p>
+        <Empty>{t.none}</Empty>
       ) : (
         <ol className="grid gap-2">
           {picked.map((q, i) => (

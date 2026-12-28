@@ -1,9 +1,9 @@
 import { useContext, useEffect, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { courseTexts } from '../ai/courseTexts';
 import { CreateCourse } from '../ai/CreateCourse';
 import { asApiError } from '../http';
-import { Tag } from '../participation/common';
 import { useMay } from '../permissions';
 import { navigate } from '../router';
 import { teacher } from '../teachers/api';
@@ -19,6 +19,7 @@ import { Link } from '../ui/Link';
 import { Menu } from '../ui/Menu';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
+import { Status } from '../ui/Status';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type CourseSummary, courses } from './api';
@@ -97,7 +98,7 @@ export function CourseList({
       {creating && <CreateCourse onClose={() => navigate('/cursos')} />}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid gap-1">
-          <h1 className="text-4xl font-bold">{say(admin ? t.title : t.mine)}</h1>
+          <PageTitle>{say(admin ? t.title : t.mine)}</PageTitle>
           <p className="text-muted">{t.howTo}</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -249,20 +250,20 @@ function StaffCard({
   actions: { label: string; run: () => void }[];
 }) {
   const say = useSay();
-  const [label, warn] = c.archived
-    ? [t.archived, false]
+  const [label, tone] = c.archived
+    ? [t.archived, 'plain' as const]
     : c.state === 'OVER'
-      ? [t.over, false]
+      ? [t.over, 'plain' as const]
       : !c.published
-        ? [t.draft, true]
+        ? [t.draft, 'warn' as const]
         : c.has_changes
-          ? [t.changes, true]
-          : [t.published, false];
+          ? [t.changes, 'warn' as const]
+          : [t.published, 'ok' as const];
   return (
     <CourseCard
       course={c}
       to={`/cursos/${c.id}`}
-      tag={<Tag warn={warn}>{label}</Tag>}
+      tag={<Status tone={tone}>{label}</Status>}
       menu={actions.length > 0 && <Menu label={t.actions(c.title)} actions={actions} />}
     >
       {(c.teachers ?? []).length > 0 && (

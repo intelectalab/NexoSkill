@@ -1,5 +1,7 @@
+import { Empty } from '../ui/Empty';
 import { useDeferredValue, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { methods } from '../billing/texts';
 import { briefDay } from '../dates';
 import { soles } from '../leads/look';
@@ -37,7 +39,7 @@ export function Money() {
   const search = useDeferredValue(q.trim().toLowerCase());
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <h1 className="text-4xl font-bold">{t.title}</h1>
+      <PageTitle>{t.title}</PageTitle>
       <Loaded value={data} error={error}>
         {(money) => {
           const late = money.late.map((c): Row => ({
@@ -106,11 +108,11 @@ export function Money() {
                 }
               />
               {groups.all.length === 0 ? (
-                <p className="text-muted">{t.none}</p>
+                <Empty>{t.none}</Empty>
               ) : (
                 found.length === 0 && <p className="text-muted">{plansTexts.noOne}</p>
               )}
-              <ul className="divide-line border-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {found.map((r) => (
                   <li
                     key={r.id}
@@ -131,7 +133,9 @@ export function Money() {
                       {r.method}
                     </span>
                     <span className="max-sm:col-start-2 max-sm:row-start-2 max-sm:text-right">
-                      <Tag warn={r.state !== 'paid'}>{said[r.state]}</Tag>
+                      <Tag ok={r.state === 'paid'} warn={r.state !== 'paid'}>
+                        {said[r.state]}
+                      </Tag>
                     </span>
                     {r.state === 'late' && (
                       <Button

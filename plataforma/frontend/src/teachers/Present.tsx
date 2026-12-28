@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { day } from '../dates';
 import { Tag } from '../participation/common';
 import { navigate } from '../router';
@@ -25,7 +26,7 @@ export function Present() {
   return (
     <section className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-7">
       <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <PageTitle>{t.title}</PageTitle>
         <p>{t.about}</p>
       </header>
       <Loaded value={data} error={error}>
@@ -35,7 +36,7 @@ export function Present() {
             {shown.sent.length > 0 && (
               <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
                 <h2 className="text-2xl font-bold">{t.sent}</h2>
-                <ul className="divide-line border-line divide-y border-y">
+                <ul className="sheet divide-line divide-y">
                   {shown.sent.map((p) => (
                     <Sent key={p.id} of={p} onSent={(sent) => setData({ ...shown, sent })} />
                   ))}

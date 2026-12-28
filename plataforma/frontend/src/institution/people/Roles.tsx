@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react';
+import { PageTitle } from '../../ui/PageTitle';
 import { useState } from 'react';
 
 import type { Permission } from '../../permissions';
@@ -34,7 +35,7 @@ export function Roles() {
     <section className="grid gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid flex-1 basis-72 gap-2">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted max-w-[60ch] text-lg">{t.detail}</p>
         </div>
         <Button onClick={() => setOpen('new')}>
@@ -46,7 +47,7 @@ export function Roles() {
       </p>
       <Loaded value={page} error={error}>
         {({ data, permissions }) => (
-          <ul className="divide-line border-line divide-y border-y">
+          <ul className="sheet divide-line divide-y">
             {data.map((role) => {
               const of = forKind(permissions, role.base_role).length;
               return (

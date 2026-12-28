@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { ChevronRight } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { Field } from '../ui/Field';
@@ -41,14 +43,14 @@ export function Practice() {
     <section className="grid gap-6">
       <Back to="/mi-ruta">{texts.session.toPath}</Back>
       <header className="grid gap-1">
-        <h1 className="text-4xl font-bold">{t.all}</h1>
+        <PageTitle>{t.all}</PageTitle>
         <p className="text-muted text-lg">{t.about}</p>
       </header>
       {error && <Notice>{error}</Notice>}
       {map === null && !error && <p role="status">{texts.loading}</p>}
       {map !== null && (
         <>
-          <div className="border-line divide-line divide-y border-y">
+          <div className="sheet divide-line divide-y">
             <p className="flex flex-wrap gap-x-8 gap-y-1 py-3 text-lg">
               <span className={map.streak.weeks + map.streak.days > 0 ? 'font-bold' : 'text-muted'}>
                 {t.streak(map.streak)}
@@ -70,7 +72,7 @@ export function Practice() {
               <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
             </Link>
           </div>
-          {all.length === 0 && <p className="text-muted text-lg">{t.empty}</p>}
+          {all.length === 0 && <Empty>{t.empty}</Empty>}
           {all.length > FEW && (
             <Field
               label={t.search}

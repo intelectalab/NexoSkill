@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 
@@ -135,7 +136,7 @@ function List({
       </header>
       {problem && <Notice>{problem}</Notice>}
       {data.mocks.length === 0 ? (
-        canCreate && <p className="text-lg">{t.empty}</p>
+        canCreate && <Empty>{t.empty}</Empty>
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {data.mocks.map((m) => {

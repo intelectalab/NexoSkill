@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import type { FileInfo } from '../files';
@@ -78,7 +79,7 @@ export function Glossary({
         ))}
       {problem && <Notice>{problem}</Notice>}
       {shown.entries.length === 0 ? (
-        <p className="text-muted text-lg">{t.empty}</p>
+        <Empty>{t.empty}</Empty>
       ) : (
         <>
           <Field
@@ -103,7 +104,7 @@ export function Glossary({
             </div>
           )}
           {found.length === 0 && <p className="text-muted">{t.noResults}</p>}
-          <dl className="divide-line border-line divide-y border-y empty:hidden">
+          <dl className="sheet divide-line divide-y empty:hidden">
             {found.map((e) => (
               <div key={e.id} className="grid gap-1 px-2 py-4">
                 <dt className="flex flex-wrap items-center gap-2 text-xl font-bold break-words">

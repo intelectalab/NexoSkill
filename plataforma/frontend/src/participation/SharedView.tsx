@@ -1,4 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { courses, type DraftItem } from '../courses/api';
@@ -111,7 +112,7 @@ export function StaffItem({ courseId, itemId }: { courseId: string; itemId: stri
       )}
       {item && (material || shared || scorm || external || task || exam) && (
         <>
-          <h1 className="text-4xl font-bold break-words">{item.title}</h1>
+          <PageTitle>{item.title}</PageTitle>
           {scorm ? (
             <PackageResults
               courseId={courseId}

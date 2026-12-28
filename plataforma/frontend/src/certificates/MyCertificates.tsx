@@ -1,5 +1,7 @@
+import { Empty } from '../ui/Empty';
 import { Award } from 'lucide-react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { Tag } from '../participation/common';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
@@ -23,11 +25,11 @@ export function MyCertificates() {
   const [mine, error] = useLoad((signal) => certificates.mine(signal), 'mine');
   return (
     <section className="grid gap-6">
-      <h1 className="text-4xl font-bold">{t.title}</h1>
+      <PageTitle>{t.title}</PageTitle>
       <Loaded value={mine} error={error}>
         {({ issued, pending }) => (
           <>
-            {issued.length === 0 && <p className="text-muted text-lg">{t.empty}</p>}
+            {issued.length === 0 && <Empty>{t.empty}</Empty>}
             {issued.length > 0 && (
               <ul className="grid gap-4 sm:grid-cols-2">
                 {issued.map((c) => (
@@ -64,7 +66,7 @@ export function MyCertificates() {
             {pending.length > 0 && (
               <section className="grid gap-3">
                 <h2 className="text-2xl font-bold">{t.pending}</h2>
-                <ul className="divide-line border-line divide-y border-y">
+                <ul className="sheet divide-line divide-y">
                   {pending.map((p) => (
                     <li key={p.course_id} className="grid gap-1 px-2 py-4">
                       <Link

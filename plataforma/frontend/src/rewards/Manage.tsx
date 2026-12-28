@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { Plus } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
@@ -112,7 +113,7 @@ function Challenges({ data, onChange }: Props) {
       />
       {problem && <Notice>{problem}</Notice>}
       {data.challenges.length === 0 ? (
-        <p className="text-lg">{t.noChallenges}</p>
+        <Empty>{t.noChallenges}</Empty>
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {data.challenges.map((c) => (
@@ -192,7 +193,7 @@ function Badges({ data, onChange }: Props) {
         onCreate={canCreate && edits ? () => setOpen('create') : undefined}
       />
       {data.badges.length === 0 ? (
-        <p className="text-lg">{t.noBadges}</p>
+        <Empty>{t.noBadges}</Empty>
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {data.badges.map((b) => (

@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { Check, X } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { soles } from '../leads/look';
@@ -27,7 +29,7 @@ export function PlanPage({ personal = false }: { personal?: boolean }) {
   return (
     <section className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-4xl font-bold">{personal ? t.mine : t.title}</h1>
+        <PageTitle>{personal ? t.mine : t.title}</PageTitle>
         {data?.plan && <Button onClick={() => setAsking(true)}>{t.want}</Button>}
       </header>
       {sent && (
@@ -54,10 +56,7 @@ export function PlanPage({ personal = false }: { personal?: boolean }) {
               )}
             </>
           ) : (
-            <div className="border-line bg-surface rounded-2xl border p-6">
-              <p className="text-xl font-bold">{t.none}</p>
-              <p className="text-muted">{t.noneAbout}</p>
-            </div>
+            <Empty title={t.none}>{t.noneAbout}</Empty>
           )
         }
       </Loaded>
@@ -72,7 +71,13 @@ function Shown({ plan }: { plan: MyPlan }) {
       <div className="border-line bg-surface grid gap-2 rounded-2xl border p-6">
         <p className="flex flex-wrap items-center gap-3">
           <strong className="text-2xl">{t.plan(plan.name)}</strong>
-          <Tag warn={plan.state === 'LATE' || plan.state === 'READ_ONLY'}>{states[plan.state]}</Tag>
+          <Tag
+            ok={plan.state === 'ACTIVE'}
+            warn={plan.state === 'LATE'}
+            bad={plan.state === 'READ_ONLY'}
+          >
+            {states[plan.state]}
+          </Tag>
         </p>
         <p>{when(plan)}</p>
       </div>
@@ -135,7 +140,7 @@ function Shown({ plan }: { plan: MyPlan }) {
         {plan.payments.length === 0 ? (
           <p className="text-muted">{t.noPayments}</p>
         ) : (
-          <ul className="divide-line border-line divide-y border-y">
+          <ul className="sheet divide-line divide-y">
             {plan.payments.map((p) => (
               <li key={p.id} className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-3">
                 <span className="grid">

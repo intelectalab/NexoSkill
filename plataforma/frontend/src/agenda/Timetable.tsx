@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { Plus } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import type { Role } from '../institution/api';
@@ -28,7 +30,7 @@ export function MyTimetable({ role }: { role: Role }) {
         <Link to="/calendario" className="text-brand-ink justify-self-start font-semibold">
           {t.calendar}
         </Link>
-        <h1 className="text-4xl font-bold">{t.mine}</h1>
+        <PageTitle>{t.mine}</PageTitle>
         {teacher && <p className="text-muted text-lg">{t.detail}</p>}
       </header>
       {teacher ? <Editable teacher={null} /> : <Mine />}
@@ -46,11 +48,7 @@ function Mine() {
 }
 
 export function ReadOnly({ blocks }: { blocks: Block[] }) {
-  return blocks.length === 0 ? (
-    <p className="text-muted text-lg">{t.empty}</p>
-  ) : (
-    <Week blocks={blocks} showTeacher />
-  );
+  return blocks.length === 0 ? <Empty>{t.empty}</Empty> : <Week blocks={blocks} showTeacher />;
 }
 
 /** El administrador elige de quién. */
@@ -60,7 +58,7 @@ export function Timetables() {
   return (
     <section className="grid gap-6">
       <header className="grid gap-2">
-        <h1 className="text-4xl font-bold">{t.all}</h1>
+        <PageTitle>{t.all}</PageTitle>
         <p className="text-muted text-lg">{t.adminDetail}</p>
       </header>
       <Loaded value={teachers} error={error}>
@@ -298,7 +296,7 @@ export function TodayBlocks({ student }: { student?: string }) {
           {t.today.more}
         </Link>
       </div>
-      <ul className="divide-line border-line divide-y border-y">
+      <ul className="sheet divide-line divide-y">
         {today.map((b) => (
           <li key={b.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-2 py-4">
             <span className="font-semibold tabular-nums">{t.range(b.starts, b.ends)}</span>

@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { ArrowLeft, BookText, ChevronRight, PenLine, Star } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { when } from '../dates';
@@ -39,7 +41,7 @@ function All({ role }: { role: Role }) {
     <section className="grid max-w-3xl gap-8">
       <header className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <Button onClick={() => setAsking(true)}>
             <PenLine aria-hidden="true" className="-ml-1 inline size-5" /> {t.ask}
           </Button>
@@ -53,7 +55,7 @@ function All({ role }: { role: Role }) {
           all.length > 0 && (
             <section className="grid gap-3">
               <h2 className="text-2xl font-bold">{t.mine}</h2>
-              <ul className="divide-line border-line divide-y border-y">
+              <ul className="sheet divide-line divide-y">
                 {all.map((q) => (
                   <li key={q.id}>
                     <Link
@@ -63,7 +65,7 @@ function All({ role }: { role: Role }) {
                       <span className="grid min-w-0 flex-1 gap-1">
                         <span className="text-lg font-bold break-words">{q.subject}</span>
                         <span className="text-muted flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <Tag warn={q.unread}>
+                          <Tag ok={q.status === 'SOLVED'} warn={q.unread}>
                             {q.unread ? texts.newAnswer : texts.status[q.status]}
                           </Tag>
                           {when(q.at)}
@@ -90,8 +92,8 @@ function All({ role }: { role: Role }) {
           />
         )}
         {helpError && <Notice>{helpError}</Notice>}
-        {help && found.length === 0 && <p className="text-muted">{t.nothing}</p>}
-        <div className="divide-line border-line divide-y border-y">
+        {help && found.length === 0 && <Empty>{t.nothing}</Empty>}
+        <div className="sheet divide-line divide-y">
           {found.map(({ id, title: question, body: answer }) => (
             <details key={id} className="group">
               <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-2 py-3 text-lg font-semibold [&::-webkit-details-marker]:hidden">
@@ -139,7 +141,7 @@ function Mine({ id }: { id: string }) {
             <header className="grid justify-items-start gap-2">
               <h1 className="text-3xl font-bold break-words">{open.subject}</h1>
               <p className="flex flex-wrap items-center gap-3">
-                <Tag>{texts.status[open.status]}</Tag>
+                <Tag ok={open.status === 'SOLVED'}>{texts.status[open.status]}</Tag>
                 <span className="text-muted">
                   {[open.code, open.area ?? topics[open.topic], open.course]
                     .filter(Boolean)

@@ -106,7 +106,7 @@ export function Setup({
         )}
         {tab === 'areas' && (
           <>
-            <ul className="divide-line border-line divide-y border-y">
+            <ul className="sheet divide-line divide-y">
               {setup.areas.map((a) => (
                 <li
                   key={a.id}

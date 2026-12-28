@@ -36,10 +36,11 @@ function forScheme(color: string, backgrounds: string[], darkScheme: boolean): B
 export function tints(color: string, chosen: string | null = null): Record<Scheme, Tints> {
   const frame = frameOf(color, chosen);
   const night = mix(frame, BLACK, 0.52);
-  const soft = mix(frame, WHITE, 0.94);
+  const soft = mix(frame, WHITE, 0.92);
   return {
     light: {
-      page: WHITE,
+      // Un tono apenas más oscuro que las cajas: así se ve qué va junto
+      page: mix(frame, WHITE, 0.965),
       surface: WHITE,
       soft,
       ink: adjust(mix(frame, BLACK, 0.25), [soft], 13, BLACK),

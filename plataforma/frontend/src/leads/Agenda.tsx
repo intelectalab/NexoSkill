@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { dayOf, plainDay, shortDay } from '../dates';
@@ -36,7 +37,7 @@ export function Agenda({
     }
     setDoing(null);
   };
-  if (todos.length === 0) return <p className="text-lg">{t.empty}</p>;
+  if (todos.length === 0) return <Empty>{t.empty}</Empty>;
   return (
     <div className="border-line bg-surface grid gap-2 rounded-2xl border p-4 sm:p-5">
       {problem && <Notice>{problem}</Notice>}

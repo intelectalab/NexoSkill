@@ -54,7 +54,7 @@ export function NewsList() {
   return (
     <section className="grid gap-3">
       <h2 className="text-2xl font-bold">{t.title}</h2>
-      <ul className="divide-line border-line divide-y border-y">
+      <ul className="sheet divide-line divide-y">
         {list.map((n) => (
           <li key={n.id} className="grid gap-1 px-2 py-4">
             <h3 className="text-lg font-bold break-words">{n.title}</h3>

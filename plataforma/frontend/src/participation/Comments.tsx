@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { asApiError } from '../http';
@@ -36,7 +37,7 @@ export function Comments({ path, onCount }: { path: string; onCount?: (total: nu
   return (
     <div className="grid gap-3">
       {problem && <Notice>{problem}</Notice>}
-      {shown.comments.length === 0 && <p className="text-muted">{t.empty}</p>}
+      {shown.comments.length === 0 && <Empty>{t.empty}</Empty>}
       <ul className="divide-line divide-y empty:hidden">
         {shown.comments.map((c) => (
           <li key={c.id} className="grid gap-1 py-3">

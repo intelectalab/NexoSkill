@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { platformLeads } from '../leads/api';
 import { Leads } from '../leads/Leads';
 import { texts as leads } from '../leads/texts';
@@ -116,7 +117,7 @@ export function PlatformApp() {
     if (path === '/estado')
       return (
         <main className="mx-auto grid max-w-4xl gap-6 px-4 py-8">
-          <h1 className="text-4xl font-bold">{clientsTexts.status}</h1>
+          <PageTitle>{clientsTexts.status}</PageTitle>
           <Services />
         </main>
       );

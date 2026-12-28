@@ -1,4 +1,6 @@
+import { Empty } from '../ui/Empty';
 import { ArrowLeft } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { plainDay, when } from '../dates';
@@ -34,19 +36,22 @@ export function Purchases() {
       >
         <ArrowLeft aria-hidden="true" className="size-5" /> {say(t.back)}
       </Link>
-      <h1 className="text-4xl font-bold">{t.title}</h1>
+      <PageTitle>{t.title}</PageTitle>
       <Loaded value={mine} error={error}>
         {({ data, instructions, plan }) =>
           data.length === 0 ? (
-            <div className="grid justify-items-start gap-2">
-              <p className="text-lg">{say(t.empty)}</p>
-              <Link
-                to="/catalogo"
-                className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
-              >
-                {say(t.see)}
-              </Link>
-            </div>
+            <Empty
+              action={
+                <Link
+                  to="/catalogo"
+                  className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
+                >
+                  {say(t.see)}
+                </Link>
+              }
+            >
+              {say(t.empty)}
+            </Empty>
           ) : (
             <>
               {plan?.status === 'ACTIVE' && <MyPlan plan={plan} onChange={setMine} />}
@@ -134,7 +139,11 @@ function Purchase({
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
           <span className="text-xl font-bold">{money(order.together?.total ?? order.total)}</span>
-          <Tag warn={status === 'PENDING'}>
+          <Tag
+            ok={status === 'PAID'}
+            warn={status === 'PENDING' || status === 'REVIEW'}
+            bad={order.late}
+          >
             {order.checking ? t.checking : order.late ? texts.expired : t.status[status]}
           </Tag>
         </div>

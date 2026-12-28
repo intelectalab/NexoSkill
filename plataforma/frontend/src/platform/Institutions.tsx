@@ -1,3 +1,5 @@
+import { Status } from '../ui/Status';
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
@@ -69,7 +71,7 @@ export function Institutions({
 
   return (
     <main className="mx-auto grid max-w-4xl gap-6 px-4 py-8">
-      <h1 className="text-3xl font-bold">{t.title}</h1>
+      <PageTitle>{t.title}</PageTitle>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1 basis-64">
@@ -111,7 +113,7 @@ export function Institutions({
       </p>
 
       {result !== null && result.data.length > 0 && (
-        <ul className="divide-line border-line divide-y border-y">
+        <ul className="sheet divide-line divide-y">
           {result.data.map((institution) => {
             const active = institution.status === 'ACTIVE';
             return (
@@ -154,11 +156,7 @@ export function Institutions({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-full px-3 py-1 font-semibold ${active ? 'bg-ok-soft text-ok' : 'bg-bad-soft text-bad'}`}
-                  >
-                    {active ? t.active : t.suspended}
-                  </span>
+                  <Status tone={active ? 'ok' : 'bad'}>{active ? t.active : t.suspended}</Status>
                   {edits && (
                     <>
                       <Button

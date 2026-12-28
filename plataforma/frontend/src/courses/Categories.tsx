@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { asApiError } from '../http';
@@ -66,7 +67,7 @@ export function Categories({ onClose }: { onClose: () => void }) {
         <Loaded value={list} error={error}>
           {(all) =>
             all.length === 0 ? (
-              <p>{t.none}</p>
+              <Empty>{t.none}</Empty>
             ) : (
               <ul className="border-line divide-line divide-y rounded-2xl border">
                 {all.map((c, i) => (

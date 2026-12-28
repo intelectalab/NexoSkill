@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useEffect, useState } from 'react';
 
 import { briefDay, day, plainDay } from '../dates';
@@ -241,36 +242,37 @@ function List({
 }) {
   const say = useSay();
   const [asking, setAsking] = useState<{ charge: PersonCharge; what: 'pay' | 'undo' } | null>(null);
-  if (page.data.length === 0)
-    return <p className="text-lg">{searched ? t.noMatch : say(t.empty[show])}</p>;
+  if (page.data.length === 0) return <Empty>{searched ? t.noMatch : say(t.empty[show])}</Empty>;
   return (
     <>
-      <table className="w-full text-left max-md:block">
-        <thead className="text-muted text-[15px] max-md:sr-only">
-          <tr>
-            {t.columns.map((name) => (
-              <th key={name} scope="col" className={`${cell} font-semibold`}>
-                {say(name)}
+      <div className="sheeted max-md:py-2">
+        <table className="w-full text-left max-md:block">
+          <thead className="text-muted text-[15px] max-md:sr-only">
+            <tr>
+              {t.columns.map((name) => (
+                <th key={name} scope="col" className={`${cell} font-semibold`}>
+                  {say(name)}
+                </th>
+              ))}
+              <th className={cell}>
+                <span className="sr-only">{t.what}</span>
               </th>
+            </tr>
+          </thead>
+          <tbody className="max-md:divide-line max-md:grid max-md:divide-y">
+            {page.data.map((charge) => (
+              <Row
+                key={charge.id}
+                charge={charge}
+                family={page.payer === 'FAMILY'}
+                people={people}
+                onAsk={(what) => setAsking({ charge, what })}
+                onDone={onDone}
+              />
             ))}
-            <th className={cell}>
-              <span className="sr-only">{t.what}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody className="max-md:divide-line max-md:grid max-md:divide-y">
-          {page.data.map((charge) => (
-            <Row
-              key={charge.id}
-              charge={charge}
-              family={page.payer === 'FAMILY'}
-              people={people}
-              onAsk={(what) => setAsking({ charge, what })}
-              onDone={onDone}
-            />
-          ))}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
       {asking?.what === 'pay' && (
         <Collect
           charge={asking.charge}
@@ -350,7 +352,9 @@ function Row({
         </span>
       </td>
       <td className={cell}>
-        <Tag warn={c.state === 'LATE' || c.state === 'PAUSED'}>{t.states[c.state]}</Tag>
+        <Tag ok={c.state === 'PAID'} bad={c.state === 'LATE' || c.state === 'PAUSED'}>
+          {t.states[c.state]}
+        </Tag>
         {c.state !== 'PAID' && (
           <span className="text-muted block text-[15px]">{c.checking ? t.checking : when(c)}</span>
         )}

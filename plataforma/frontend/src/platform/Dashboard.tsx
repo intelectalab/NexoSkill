@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import {
   Clock,
   CreditCard,
@@ -137,11 +138,7 @@ export function Dashboard({ admin, onLeave }: { admin: Admin; onLeave: () => voi
           ];
           const shown = figures.filter((f) => f !== null);
           if (shown.length === 0)
-            return (
-              <p className="text-lg">
-                {admin.permissions.length === 0 ? texts.nothing : t.nothing}
-              </p>
-            );
+            return <Empty>{admin.permissions.length === 0 ? texts.nothing : t.nothing}</Empty>;
           return (
             <>
               <Figures items={shown} />
@@ -168,7 +165,7 @@ export function Dashboard({ admin, onLeave }: { admin: Admin; onLeave: () => voi
                 {clients && (
                   <Box title={t.plans}>
                     {clients.plans.length === 0 ? (
-                      <p>{t.empty}</p>
+                      <p className="text-muted">{t.empty}</p>
                     ) : (
                       <Ranking
                         items={clients.plans.map((p) => ({

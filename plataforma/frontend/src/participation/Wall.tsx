@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 
@@ -88,9 +89,7 @@ export function Wall({
         <p className="font-semibold">{guest ? teacherTexts.guestNote : texts.closed}</p>
       )}
       {problem && <Notice>{problem}</Notice>}
-      {shown.posts.length === 0 && (
-        <p className="text-muted text-lg">{shown.open ? t.empty : t.emptyClosed}</p>
-      )}
+      {shown.posts.length === 0 && <Empty>{shown.open ? t.empty : t.emptyClosed}</Empty>}
       <div className={columns.length > 0 ? wide : 'grid gap-5'}>
         {(columns.length > 0 ? columns : [null]).map((column) => {
           const posts = shown.posts.filter(

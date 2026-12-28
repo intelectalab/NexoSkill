@@ -1,5 +1,6 @@
 import { useContext, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { asApiError } from '../http';
 import { small } from '../panel/parts';
 import { TemplateContext } from '../template';
@@ -42,7 +43,7 @@ export function Mails() {
   return (
     <section className="grid gap-6">
       <header className="grid gap-1">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <PageTitle>{t.title}</PageTitle>
         <p className="text-muted text-lg">{t.detail}</p>
       </header>
       <Loaded value={all} error={error}>

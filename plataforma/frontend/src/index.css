@@ -174,8 +174,8 @@
 
 /*
  * Las ediciones: la letra, las esquinas y el acento de cada tipo de institución. Los colores de fondo y de texto salen
- * del color que ella eligió (theme/brand.ts). En las escolares las cajas son de un tono suave y sin borde; en las de
- * adultos, blancas con una línea. Vale para la página entera (theme/level.ts) o para una parte, como la vista previa.
+ * del color que ella eligió (theme/brand.ts): cajas blancas con una línea sobre un fondo apenas teñido. En kínder, de un
+ * tono suave y sin borde. Vale para la página entera (theme/level.ts) o para una parte, como la vista previa.
  */
 @layer theme {
   /* El espacio del niño: siempre claro, y cada mundo con su color y su sombra */
@@ -274,9 +274,9 @@
     --radius-button: 9999px;
     --color-accent: #f2c230;
     --color-on-accent: #102a43;
-    --color-box: var(--color-soft);
-    --color-box-line: var(--color-soft);
-    --color-chip: var(--color-surface);
+    --color-box: var(--color-surface);
+    --color-box-line: var(--color-line);
+    --color-chip: var(--color-soft);
     --color-nav-on: #ffffff;
     --color-nav-on-ink: var(--color-frame);
     --nav-mark: transparent;
@@ -297,9 +297,9 @@
     --radius-button: 9999px;
     --color-accent: #f2c230;
     --color-on-accent: #102a43;
-    --color-box: var(--color-soft);
-    --color-box-line: var(--color-soft);
-    --color-chip: var(--color-surface);
+    --color-box: var(--color-surface);
+    --color-box-line: var(--color-line);
+    --color-chip: var(--color-soft);
     --color-nav-on: #ffffff;
     --color-nav-on-ink: var(--color-frame);
     --nav-mark: transparent;
@@ -343,9 +343,9 @@
     --radius-button: 9999px;
     --color-accent: #ffb703;
     --color-on-accent: #102a43;
-    --color-box: var(--color-soft);
-    --color-box-line: var(--color-soft);
-    --color-chip: var(--color-surface);
+    --color-box: var(--color-surface);
+    --color-box-line: var(--color-line);
+    --color-chip: var(--color-soft);
     --color-nav-on: #ffffff;
     --color-nav-on-ink: var(--color-frame);
     --nav-mark: transparent;
@@ -782,4 +782,62 @@
 dialog > .ML__keyboard {
   position: fixed;
   z-index: 10;
+}
+
+/* Una lista en su hoja: cada renglón con su aire, separados por una línea. */
+@utility sheet {
+  overflow: hidden;
+  border-width: 1px;
+  border-color: var(--color-line);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+
+  & > * {
+    padding-inline: 1rem;
+  }
+
+  /* El renglón entero se toca: el color al pasar llega cerca del borde */
+  & > :has(> :is(a, button, summary):only-child) {
+    padding-inline: 0.375rem;
+  }
+}
+
+/* Una tabla en su hoja: la última fila termina en el borde de la caja */
+@utility sheeted {
+  border-width: 1px;
+  border-color: var(--color-line);
+  border-radius: var(--radius-2xl);
+  background: var(--color-surface);
+  padding-inline: 0.75rem;
+
+  & tbody tr:last-child > * {
+    border-bottom-width: 0;
+  }
+}
+
+/* Mientras llega: el lugar que va a ocupar, sin letras que leer */
+@utility waiting {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+      90deg,
+      transparent 25%,
+      color-mix(in srgb, var(--color-surface) 60%, transparent) 50%,
+      transparent 75%
+    )
+    var(--color-soft);
+  background-size: 200% 100%;
+  animation: waiting 1.4s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes waiting {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
 }

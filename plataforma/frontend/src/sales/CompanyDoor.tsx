@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useEffect, useState } from 'react';
 
 import { day } from '../dates';
@@ -117,7 +118,7 @@ export function CompanyDoorPage({ link }: { link: string }) {
             </Button>
           )}
         </div>
-        {page.deals.length === 0 && <p className="text-lg">{t.none}</p>}
+        {page.deals.length === 0 && <Empty>{t.none}</Empty>}
         {page.deals.map((deal) => (
           <section
             key={deal.id}

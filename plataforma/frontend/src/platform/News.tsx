@@ -1,3 +1,5 @@
+import { PageTitle } from '../ui/PageTitle';
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { when } from '../dates';
@@ -28,7 +30,7 @@ export function News() {
     <main className="mx-auto grid max-w-7xl gap-6 px-4 py-8">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-[70ch]">
-          <h1 className="text-3xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted">{t.about}</p>
         </div>
         <Button onClick={() => setEditing('new')}>{t.add}</Button>
@@ -36,7 +38,7 @@ export function News() {
       <Loaded value={list} error={error}>
         {(items) =>
           items.length === 0 ? (
-            <p className="text-lg">{t.empty}</p>
+            <Empty>{t.empty}</Empty>
           ) : (
             <ul className="grid gap-4">
               {items.map((n) => (

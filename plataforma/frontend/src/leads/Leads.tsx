@@ -1,4 +1,5 @@
 import { Search, SlidersHorizontal } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useDeferredValue, useState } from 'react';
 
 import { hrefOf, navigate, useOpening, usePath } from '../router';
@@ -135,7 +136,7 @@ export function Leads({
       <section className="grid grid-cols-[minmax(0,1fr)] gap-5">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="grid flex-1 basis-72 gap-1">
-            {title && <h1 className="text-4xl font-bold">{title}</h1>}
+            {title && <PageTitle>{title}</PageTitle>}
             <p className="text-muted max-w-prose text-lg">{words.about}</p>
           </div>
           <div className="flex flex-wrap gap-2">

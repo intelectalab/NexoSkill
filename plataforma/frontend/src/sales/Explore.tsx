@@ -1,4 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { type ReactNode, useState } from 'react';
 
 import { learn } from '../courses/api';
@@ -68,7 +69,7 @@ export function Explore({
           >
             <ArrowLeft aria-hidden="true" className="size-5" /> {t.back}
           </Link>
-          <h1 className="text-4xl font-bold break-words">{area}</h1>
+          <PageTitle>{area}</PageTitle>
         </div>
       )}
       {courses.length > FEW && (

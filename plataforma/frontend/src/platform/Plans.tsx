@@ -1,4 +1,5 @@
 import { Check as CheckMark, Minus } from 'lucide-react';
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { amount } from '../billing/texts';
@@ -33,7 +34,7 @@ export function Plans({ edits }: { edits: boolean }) {
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid max-w-3xl gap-1">
-          <h1 className="text-4xl font-bold">{t.title}</h1>
+          <PageTitle>{t.title}</PageTitle>
           <p className="text-muted text-lg">{t.about}</p>
         </div>
         {edits && (
@@ -146,7 +147,7 @@ function Grid({
                       : t.trial(plan.trial_days)}
                   </span>
                   {plan.audience === 'TEACHER' && <span className="text-muted">{t.teacher}</span>}
-                  <Tag warn={!plan.active}>
+                  <Tag ok={plan.active && plan.public} warn={!plan.active}>
                     {!plan.active ? t.off : plan.public ? t.offered : t.hidden}
                   </Tag>
                   {edits && (

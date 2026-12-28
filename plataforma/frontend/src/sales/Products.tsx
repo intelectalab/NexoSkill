@@ -1,3 +1,4 @@
+import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
 import { plainDay } from '../dates';
@@ -44,7 +45,7 @@ export function Bundles() {
       <Loaded value={offers} error={error}>
         {({ bundles }) =>
           bundles.length === 0 ? (
-            <p className="text-lg">{t.noBundles}</p>
+            <Empty>{t.noBundles}</Empty>
           ) : (
             <ul className="grid gap-4">
               {bundles.map((bundle) => (
@@ -221,7 +222,7 @@ export function Coupons() {
       <Loaded value={list} error={error}>
         {(coupons) =>
           coupons.length === 0 ? (
-            <p className="text-lg">{t.noCoupons}</p>
+            <Empty>{t.noCoupons}</Empty>
           ) : (
             <ul className="grid gap-4">
               {coupons.map((coupon) => (

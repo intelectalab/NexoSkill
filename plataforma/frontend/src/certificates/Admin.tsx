@@ -1,5 +1,7 @@
+import { Empty } from '../ui/Empty';
 import { useContext, useDeferredValue, useState } from 'react';
 
+import { PageTitle } from '../ui/PageTitle';
 import { day } from '../dates';
 import { ApiError } from '../http';
 import { ColorField } from '../institution/ColorField';
@@ -32,7 +34,7 @@ export function Admin() {
   return (
     <section className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-4xl font-bold">{t.title}</h1>
+        <PageTitle>{t.title}</PageTitle>
         <Button look="plain" onClick={() => setChecking(true)}>
           {t.check}
         </Button>
@@ -262,7 +264,7 @@ function Issued() {
       <Loaded value={shown} error={error}>
         {({ data, meta }) =>
           meta.total === 0 && search === '' ? (
-            <p className="text-muted">{say(t.none)}</p>
+            <Empty>{say(t.none)}</Empty>
           ) : (
             <>
               <div className="max-w-md">
@@ -281,68 +283,70 @@ function Issued() {
                 {t.count(meta.total)}
               </p>
               {data.length > 0 && (
-                <table className="w-full max-md:block">
-                  <thead className="max-md:sr-only">
-                    <tr className="text-muted text-left text-[15px]">
-                      {[t.columns.code, t.columns.person, t.columns.course, t.columns.date].map(
-                        (name) => (
-                          <th key={name} scope="col" className="pr-4 pb-2 font-medium">
-                            {say(name)}
-                          </th>
-                        ),
-                      )}
-                      <th>
-                        <span className="sr-only">{t.columns.state}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="max-md:grid">
-                    {data.map((c) => (
-                      <tr
-                        key={c.id}
-                        className="max-md:border-line max-md:grid max-md:justify-items-start max-md:border-t max-md:py-3 max-md:[&>*]:border-0 max-md:[&>*]:py-0.5"
-                      >
-                        <td className={`${cell} whitespace-nowrap tabular-nums`}>
-                          <Link
-                            to={`/certificado/${c.code}`}
-                            className="text-brand-ink font-semibold underline"
-                          >
-                            {c.code}
-                          </Link>
-                        </td>
-                        <th scope="row" className={`${cell} font-bold break-words`}>
-                          {c.student}
+                <div className="sheeted pt-3 max-md:py-2">
+                  <table className="w-full max-md:block">
+                    <thead className="max-md:sr-only">
+                      <tr className="text-muted text-left text-[15px]">
+                        {[t.columns.code, t.columns.person, t.columns.course, t.columns.date].map(
+                          (name) => (
+                            <th key={name} scope="col" className="pr-4 pb-2 font-medium">
+                              {say(name)}
+                            </th>
+                          ),
+                        )}
+                        <th>
+                          <span className="sr-only">{t.columns.state}</span>
                         </th>
-                        <td className={`${cell} break-words`}>{c.title}</td>
-                        <td className={`${cell} whitespace-nowrap`}>{day(c.issued_at)}</td>
-                        <td className={`${cell} pr-0`}>
-                          {c.state === 'REVOKED' ? (
-                            <>
-                              <Tag warn>{texts.states.REVOKED}</Tag>
-                              {c.reason && (
-                                <span className="text-muted block text-[15px] break-words">
-                                  {c.reason}
-                                </span>
-                              )}
-                            </>
-                          ) : (
-                            <span className="flex flex-wrap items-center gap-3">
-                              <Button
-                                look="plain"
-                                className="min-h-11 px-4"
-                                aria-label={texts.course.revokeTitle(c.student)}
-                                onClick={() => setRevoking({ id: c.id, name: c.student })}
-                              >
-                                {texts.course.revoke}
-                              </Button>
-                              {c.state === 'EXPIRED' && <Tag>{texts.states.EXPIRED}</Tag>}
-                            </span>
-                          )}
-                        </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="max-md:grid">
+                      {data.map((c) => (
+                        <tr
+                          key={c.id}
+                          className="max-md:border-line max-md:grid max-md:justify-items-start max-md:border-t max-md:py-3 max-md:[&>*]:border-0 max-md:[&>*]:py-0.5"
+                        >
+                          <td className={`${cell} whitespace-nowrap tabular-nums`}>
+                            <Link
+                              to={`/certificado/${c.code}`}
+                              className="text-brand-ink font-semibold underline"
+                            >
+                              {c.code}
+                            </Link>
+                          </td>
+                          <th scope="row" className={`${cell} font-bold break-words`}>
+                            {c.student}
+                          </th>
+                          <td className={`${cell} break-words`}>{c.title}</td>
+                          <td className={`${cell} whitespace-nowrap`}>{day(c.issued_at)}</td>
+                          <td className={`${cell} pr-0`}>
+                            {c.state === 'REVOKED' ? (
+                              <>
+                                <Tag warn>{texts.states.REVOKED}</Tag>
+                                {c.reason && (
+                                  <span className="text-muted block text-[15px] break-words">
+                                    {c.reason}
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="flex flex-wrap items-center gap-3">
+                                <Button
+                                  look="plain"
+                                  className="min-h-11 px-4"
+                                  aria-label={texts.course.revokeTitle(c.student)}
+                                  onClick={() => setRevoking({ id: c.id, name: c.student })}
+                                >
+                                  {texts.course.revoke}
+                                </Button>
+                                {c.state === 'EXPIRED' && <Tag>{texts.states.EXPIRED}</Tag>}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
               {meta.pages > 1 && (
                 <nav aria-label={t.pages} className="flex flex-wrap items-center gap-3">
