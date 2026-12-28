@@ -64,7 +64,7 @@ final readonly class PersonFinder
         return new Person(
             $row->id, $row->first_name, $row->last_name, $row->email, Role::from($row->base_role), $row->status,
             $row->password_hash, hash('sha256', $row->id.'|'.$row->password_changed_at.$row->two_factor_secret_enc), $row->needs_authorization, $row->two_factor_secret_enc,
-            $row->role_name, $row->restricted ? $permissions : null, $row->id === config('auth.without_phone'),
+            $row->role_name, $row->restricted ? $permissions : null, in_array(config('auth.without_phone'), ['todas', $row->id], true),
         );
     }
 }

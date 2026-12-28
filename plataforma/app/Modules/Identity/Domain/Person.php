@@ -23,7 +23,7 @@ final readonly class Person
         public string $roleName = '',
         /** @var list<string>|null null: su rol no tiene límites */
         public ?array $permissions = null,
-        /** La única cuenta de prueba que el servidor deja entrar sin el código del teléfono. */
+        /** El servidor la deja entrar sin el código del teléfono: a ella sola o a todas. */
         public bool $withoutPhone = false,
     ) {}
 

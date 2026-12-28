@@ -268,6 +268,26 @@ it('una sola cuenta de prueba administra sin el código; las demás lo siguen pi
     $enter('prueba@ejemplo.test')->assertJsonPath('data.second_step', true);
 });
 
+it('el servidor puede dejar que todas las instituciones entren sin el código, y el equipo lo sigue usando', function (): void {
+    $this->school->person('COORDINATOR', 'admin@ejemplo.test');
+    $other = new School($this);
+    $other->person('COORDINATOR', 'admin@ejemplo.test');
+    config(['auth.without_phone' => 'todas']);
+    foreach ([$this->school, $other] as $school) {
+        $school->call('POST', '/session', ['identifier' => 'admin@ejemplo.test', 'password' => School::PASSWORD])->assertOk()->assertJsonPath('data.role', 'COORDINATOR');
+        $school->call('GET', '/people?role=STUDENT')->assertOk();
+        // La contraseña se sigue pidiendo
+        $school->call('DELETE', '/session');
+        $school->call('POST', '/session', ['identifier' => 'admin@ejemplo.test', 'password' => 'incorrecta'])->assertUnprocessable();
+    }
+    $team = platformAdmin();
+    $this->postJson('http://admin.nexoskill.test/api/v1/platform/session', ['email' => $team->email, 'password' => 'incorrecta'])->assertUnprocessable();
+    $this->getJson('http://admin.nexoskill.test/api/v1/platform/institutions')->assertUnauthorized();
+
+    config(['auth.without_phone' => '']);
+    $this->school->call('POST', '/session', ['identifier' => 'admin@ejemplo.test', 'password' => School::PASSWORD])->assertJsonPath('data.second_step', true);
+});
+
 it('el código del administrador se bloquea tras 5 fallos y vence a los 10 minutos', function (): void {
     $this->school->person('COORDINATOR', 'admin@ejemplo.test');
     $password = fn () => $this->school->call('POST', '/session', ['identifier' => 'admin@ejemplo.test', 'password' => School::PASSWORD])->assertOk();

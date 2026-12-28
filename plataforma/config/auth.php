@@ -19,7 +19,8 @@ return [
 
     'passwords' => [],
 
-    // La única cuenta de institución que administra y entra solo con su contraseña. Es para pruebas
+    // Quién administra una institución solo con su contraseña: el identificador de una cuenta, o «todas». Vacío, nadie.
+    // Al equipo de NexoSkill (/admin) no le toca: siempre confirma con su teléfono
     'without_phone' => env('SIN_AUTENTICADOR', ''),
 
 ];
