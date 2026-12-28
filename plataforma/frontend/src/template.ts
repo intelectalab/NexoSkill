@@ -42,6 +42,8 @@ export interface Template {
   guest?: boolean;
   /** Quien mira es de NexoSkill: ayuda a distancia y no cambia nada. */
   visiting?: boolean;
+  /** Lo que su plan no trae: a quien administra se le explica en cada pantalla. */
+  beyond?: Feature[];
   /** Se puede crear con IA. */
   ai?: boolean;
 }

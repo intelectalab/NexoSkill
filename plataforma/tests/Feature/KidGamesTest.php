@@ -80,7 +80,7 @@ it('ve los juegos que le dejó su maestra hasta el día señalado', function ():
 });
 
 it('con el álbum lleno ya no hay figurita nueva', function (): void {
-    expect(Game::nextSticker(Game::STICKERS))->toBeNull()->and(count(array_unique(Game::STICKERS)))->toBe(18);
+    expect(Game::nextSticker(Game::STICKERS))->toBeNull()->and(count(array_unique(Game::STICKERS)))->toBe(count(Game::WORLDS) * Game::STOPS);
     expect(array_map(Game::stars(...), [0, 1, 2, 4, 5, 99]))->toBe([3, 3, 2, 2, 1, 1]);
 });
 

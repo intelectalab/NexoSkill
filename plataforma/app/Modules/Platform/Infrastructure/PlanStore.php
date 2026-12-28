@@ -29,7 +29,7 @@ final readonly class PlanStore
                 'id' => $p->id, 'name' => $p->name, 'audience' => $p->audience, 'price_month' => (float) $p->price_month, 'price_year' => $p->price_year === null ? null : (float) $p->price_year,
                 'trial_days' => $p->trial_days, 'public' => $p->is_public, 'active' => $p->is_active,
                 'limits' => (object) ($limits[$p->id] ?? collect())->pluck('value', 'key')->all(),
-                'use' => $use[$p->id] ?? ['accounts' => 0, 'storage_mb' => 0, 'paid' => 0, 'near' => (object) [], 'full' => (object) []],
+                'use' => $use[$p->id] ?? ['accounts' => 0, 'storage_mb' => 0, 'paid' => 0, 'near' => (object) [], 'full' => (object) [], 'ai_usd' => 0.0, 'storage_usd' => null],
             ])->all(),
             'keys' => $this->catalog->keys(),
             'notice_days' => self::NOTICE_DAYS,
@@ -98,7 +98,7 @@ final readonly class PlanStore
             'title' => $p['name'],
             'price' => $p['trial_days'] !== null ? "Gratis {$p['trial_days']} días" : $soles($p['price_month']).' al mes',
             'yearly' => $p['price_year'] === null ? null : $soles($p['price_year']).' al año',
-            'text' => implode("\n", $this->catalog->lines($p['limits'])), 'featured' => false,
+            'text' => implode("\n", $this->catalog->lines($p['limits'], once: $p['trial_days'] !== null)), 'featured' => false,
         ], $plans);
     }
 
@@ -115,7 +115,7 @@ final readonly class PlanStore
     }
 
     /**
-     * Por plan: cuentas, espacio, cuántas de prueba pasaron a pagar y cuántas llegan al 80 y al 100 % de cada límite.
+     * Por plan: cuentas, espacio, cuánto cuestan, cuántas de prueba pasaron a pagar y cuántas llegan al 80 y al 100 % de cada límite.
      *
      * @return array<string, array<string, mixed>>
      */
@@ -123,10 +123,11 @@ final readonly class PlanStore
     {
         $found = [];
         $rows = $this->db()->select("select s.plan_id, k.key, app.plan_cap(s.tenant_id, k.key) as cap, app.plan_used(s.tenant_id, k.key) as used
-            from tenant_subscriptions s cross join unnest(array['STUDENTS','TEACHERS','COURSES','QUESTIONS','STORAGE_MB']) as k(key) where app.plan_state(s.tenant_id) <> 'ENDED'");
+            from tenant_subscriptions s cross join unnest(array['STUDENTS','TEACHERS','COURSES','QUESTIONS','STORAGE_MB','EXAM_AT_ONCE']) as k(key) where app.plan_state(s.tenant_id) <> 'ENDED'");
         $paid = $this->db()->table('tenant_payments')->whereNull('voided_at')->whereRaw("(before_json ->> 'is_trial')::boolean")->selectRaw("before_json ->> 'plan_id' as plan, count(distinct tenant_id) as n")->groupByRaw('1')->pluck('n', 'plan');
+        $ai = $this->db()->table('ai_usage as u')->join('tenant_subscriptions as s', 's.tenant_id', '=', 'u.tenant_id')->whereRaw("u.created_at >= date_trunc('month', now() at time zone 'America/Lima') at time zone 'America/Lima'")->groupBy('s.plan_id')->selectRaw('s.plan_id, sum(u.cost_usd) as usd')->pluck('usd', 'plan_id');
         foreach ($rows as $r) {
-            $use = $found[$r->plan_id] ?? ['accounts' => 0, 'storage_mb' => 0, 'paid' => (int) ($paid[$r->plan_id] ?? 0), 'near' => [], 'full' => []];
+            $use = $found[$r->plan_id] ?? ['accounts' => 0, 'storage_mb' => 0, 'paid' => (int) ($paid[$r->plan_id] ?? 0), 'near' => [], 'full' => [], 'ai_usd' => (float) ($ai[$r->plan_id] ?? 0), 'storage_usd' => null];
             if ($r->key === 'STORAGE_MB') {
                 $use['accounts']++;
                 $use['storage_mb'] += $r->used;
@@ -138,10 +139,13 @@ final readonly class PlanStore
             $found[$r->plan_id] = $use;
         }
         foreach ($paid as $plan => $n) {
-            $found[$plan] ??= ['accounts' => 0, 'storage_mb' => 0, 'paid' => (int) $n, 'near' => [], 'full' => []];
+            $found[$plan] ??= ['accounts' => 0, 'storage_mb' => 0, 'paid' => (int) $n, 'near' => [], 'full' => [], 'ai_usd' => (float) ($ai[$plan] ?? 0), 'storage_usd' => null];
         }
 
-        return array_map(fn (array $u): array => [...$u, 'near' => (object) $u['near'], 'full' => (object) $u['full']], $found);
+        // Lo que se guarda es de hoy; lo de la IA, de este mes
+        $gb = $this->db()->table('ai_credit_config')->value('storage_gb_usd');
+
+        return array_map(fn (array $u): array => [...$u, 'ai_usd' => round($u['ai_usd'], 2), 'storage_usd' => $gb === null ? null : round((float) $gb * $u['storage_mb'] / 1024, 2), 'near' => (object) $u['near'], 'full' => (object) $u['full']], $found);
     }
 
     private function db(): Connection

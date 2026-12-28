@@ -5,6 +5,7 @@ import { ImportStudents } from '../institution/people/ImportStudents';
 import { Clients } from '../platform/Clients';
 import { Money } from '../platform/Money';
 import { Plans } from '../platform/Plans';
+import { PlanBox } from './PlanBox';
 import { PlanPage } from './PlanPage';
 import type { MyPlan } from './api';
 
@@ -21,6 +22,7 @@ const mine: MyPlan = {
     { key: 'STORAGE_MB', name: 'Espacio', used: 512, limit: 2048 },
     { key: 'COURSES', name: 'Cursos', used: 3, limit: null },
   ],
+  thanks: [{ key: 'STORAGE_MB', name: 'Espacio', limit: 2048, until: null }],
   amounts: [],
   features: [
     { key: 'MOCKS', name: 'Simulacros', on: true },
@@ -71,6 +73,7 @@ it('dice cuánto se usa, avisa cerca del límite y muestra el cambio que viene',
   expect(screen.getByText('512 MB de 2 GB')).toBeTruthy();
   expect(screen.getByText('3, sin límite')).toBeTruthy();
   expect(screen.getByText('Alumnos: de 400 a 300')).toBeTruthy();
+  expect(screen.getByText('Espacio: 2 GB.')).toBeTruthy();
 });
 
 it('pedir otro plan manda el elegido y lo confirma', async () => {
@@ -87,6 +90,24 @@ it('pedir otro plan manda el elegido y lo confirma', async () => {
     'POST /institution/plan/request',
     { plan: 'Business', message: '', coupon: 'marzo20' },
   ]);
+});
+
+it('en el panel salen las tres cosas de las que queda menos, y cómo ver el resto', () => {
+  render(
+    <PlanBox
+      plan={{
+        ...mine,
+        next: null,
+        usage: [...mine.usage, { key: 'TEACHERS', name: 'Docentes', used: 1, limit: 40 }],
+      }}
+    />,
+  );
+  expect(
+    screen
+      .getAllByRole('listitem')
+      .map((li) => /Alumnos|Espacio|Cursos|Docentes/.exec(li.textContent)?.[0]),
+  ).toEqual(['Alumnos', 'Espacio', 'Docentes']);
+  expect(screen.getByRole('link', { name: 'Ver plan y consumo' })).toBeTruthy();
 });
 
 it('una institución sin plan no ve límites', async () => {
@@ -123,7 +144,15 @@ const plan = {
   public: false,
   active: true,
   limits: { STUDENTS: 150, STORAGE_MB: 5120, MOCKS: 0 },
-  use: { accounts: 2, storage_mb: 100, paid: 0, near: { STUDENTS: 1 }, full: {} },
+  use: {
+    accounts: 2,
+    storage_mb: 100,
+    ai_usd: 1.5,
+    storage_usd: null,
+    paid: 0,
+    near: { STUDENTS: 1 },
+    full: {},
+  },
 };
 const keys = [
   { key: 'STUDENTS', name: 'Alumnos', kind: 'COUNT' },

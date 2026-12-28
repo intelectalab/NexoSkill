@@ -39,6 +39,9 @@ export function FirstSteps() {
                 {!start[key] && (
                   <span className="text-muted">
                     {detail}
+                    {key === 'questions' &&
+                      start.credits !== null &&
+                      ` ${t.credits(start.credits)}`}
                     {key === 'enough' &&
                       start.answers > 0 &&
                       ` ${t.count(start.answers, start.least)}`}

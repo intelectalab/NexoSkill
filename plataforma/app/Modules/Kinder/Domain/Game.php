@@ -11,8 +11,9 @@ final readonly class Game
 
     public const int STOPS = 5;
 
-    /** Las figuritas, en el orden en que se ganan: una por cada juego nuevo. */
-    public const array STICKERS = ['cat', 'fish', 'duck', 'bear', 'bee', 'llama', 'apple', 'grapes', 'banana', 'sun', 'moon', 'star', 'flower', 'house', 'boat', 'tree', 'igloo', 'butterfly'];
+    /** Las figuritas, en el orden en que se ganan: una por cada juego nuevo, así que hay tantas como paradas. */
+    public const array STICKERS = ['cat', 'fish', 'duck', 'bear', 'bee', 'llama', 'apple', 'grapes', 'banana', 'sun', 'moon', 'star', 'flower', 'house', 'boat', 'tree', 'igloo', 'butterfly',
+        'rabbit', 'turtle', 'snail', 'whale', 'carrot', 'umbrella', 'balloon'];
 
     /** Equivocarse no resta: quien termina siempre gana al menos una estrella. */
     public static function stars(int $slips): int

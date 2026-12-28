@@ -27,6 +27,8 @@ export const plansTexts = {
     off: 'Ya no se ofrece',
     accounts: 'Instituciones',
     storage: 'Espacio que usan',
+    costStorage: 'Costo del espacio al mes (US$)',
+    costAi: 'Costo de la IA este mes (US$)',
     paid: 'De prueba a pago',
     near: 'Cerca de un límite',
     full: 'En el límite',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Support\Http;
 
+use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Support\Application\Tickets;
 use App\Modules\Support\Application\Visits;
 use App\Shared\Desk\Browser;
@@ -11,6 +12,7 @@ use App\Shared\Desk\DeskHttp;
 use App\Shared\Desk\TicketFlow;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /** Lo que hace quien pregunta. */
@@ -23,6 +25,12 @@ final readonly class TicketController
     public function index(): JsonResponse
     {
         return new JsonResponse(['data' => $this->tickets->mine()]);
+    }
+
+    /** Lo que más se pregunta, según quién es. Lo escribe el equipo de NexoSkill. */
+    public function help(CurrentPerson $person): JsonResponse
+    {
+        return new JsonResponse(['data' => DB::table('platform_help')->where('is_published', true)->whereRaw('? = any(roles)', [$person->role()])->orderBy('position')->orderBy('title')->get(['id', 'title', 'body'])]);
     }
 
     public function choices(): JsonResponse

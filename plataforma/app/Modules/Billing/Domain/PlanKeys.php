@@ -14,10 +14,12 @@ final class PlanKeys
         'COURSES' => 'Cursos',
         'QUESTIONS' => 'Preguntas',
         'STORAGE_MB' => 'Espacio',
+        // Lo más que hubo este mes. Pasarse no deja a nadie fuera de un examen: se avisa a la administración
+        'EXAM_AT_ONCE' => 'Rinden un examen a la vez',
     ];
 
     /** Cantidades que se informan; no hay nada que contar todavía. */
-    public const array AMOUNTS = ['AI_CREDITS' => 'Créditos de IA al mes', 'EXAM_AT_ONCE' => 'Rinden un examen a la vez'];
+    public const array AMOUNTS = ['AI_CREDITS' => 'Créditos de IA al mes'];
 
     /** Se tienen o no se tienen. */
     public const array FEATURES = [
@@ -34,7 +36,7 @@ final class PlanKeys
     ];
 
     /** Todavía no funcionan. */
-    private const array NOT_YET = ['EXAM_AT_ONCE', 'OWN_DOMAIN'];
+    private const array NOT_YET = ['OWN_DOMAIN'];
 
     /**
      * Lo que no se le ofrece ni se le cuenta a nadie. La IA, mientras el servidor no tenga su llave.

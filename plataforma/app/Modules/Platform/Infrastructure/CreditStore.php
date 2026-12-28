@@ -31,7 +31,7 @@ final class CreditStore
             'ready' => config()->string('services.ai.key') !== '',
             'packs' => $this->db()->table('ai_credit_packs')->where('is_active', true)->orderBy('credits')->get(['id', 'credits', 'price', 'valid_months'])->map(fn (stdClass $p): array => [...(array) $p, 'price' => (float) $p->price])->all(),
             'tariffs' => (object) $this->db()->table('ai_credit_tariffs')->pluck('credits', 'code')->all(),
-            'config' => ['plan_valid_months' => $config->plan_valid_months, 'daily_usd' => (float) $config->daily_usd, 'daily_free_usd' => (float) $config->daily_free_usd],
+            'config' => ['plan_valid_months' => $config->plan_valid_months, 'daily_usd' => (float) $config->daily_usd, 'daily_free_usd' => (float) $config->daily_free_usd, 'storage_gb_usd' => $config->storage_gb_usd === null ? null : (float) $config->storage_gb_usd],
             'today_usd' => round((float) $spent->clone()->whereRaw('u.created_at >= '.self::TODAY)->sum('u.cost_usd'), 2),
             'today_free_usd' => round((float) $spent->clone()->whereRaw('u.created_at >= '.self::TODAY)->where('j.is_free', true)->sum('u.cost_usd'), 2),
             'month_usd' => round((float) $spent->clone()->whereRaw('u.created_at >= '.self::MONTH)->sum('u.cost_usd'), 2),
@@ -47,9 +47,27 @@ final class CreditStore
     }
 
     /**
+     * Lo que cuestan, para la página de precios. Null: el servidor no tiene IA y no se promete.
+     *
+     * @return array{packs: list<array{credits: int, price: float, valid_months: int}>, tariffs: array<string, int>}|null
+     */
+    public function offered(): ?array
+    {
+        if (config()->string('services.ai.key') === '') {
+            return null;
+        }
+        $packs = $this->db()->table('ai_credit_packs')->where('is_active', true)->orderBy('credits')->get(['credits', 'price', 'valid_months'])
+            ->map(fn (stdClass $p): array => ['credits' => (int) $p->credits, 'price' => (float) $p->price, 'valid_months' => (int) $p->valid_months])->all();
+        /** @var array<string, int> $tariffs */
+        $tariffs = $this->db()->table('ai_credit_tariffs')->pluck('credits', 'code')->all();
+
+        return ['packs' => array_values($packs), 'tariffs' => $tariffs];
+    }
+
+    /**
      * Rige para lo que se pida desde ahora: lo ya vendido y lo ya apartado llevan su copia.
      *
-     * @param  array{packs: list<array{id: string|null, credits: int, price: float, valid_months: int}>, tariffs: array<string, int>, config: array{plan_valid_months: int, daily_usd: float, daily_free_usd: float}}  $data
+     * @param  array{packs: list<array{id: string|null, credits: int, price: float, valid_months: int}>, tariffs: array<string, int>, config: array{plan_valid_months: int, daily_usd: float, daily_free_usd: float, storage_gb_usd: float|null}}  $data
      */
     public function save(array $data): void
     {

@@ -29,6 +29,7 @@ final class PlanReport
             // Desde cuándo nadie podría entrar, si no se renueva
             'closes_on' => $s->closes_on,
             'usage' => array_map(fn (string $key): array => ['key' => $key, 'name' => PlanKeys::name($key), 'used' => self::used($key), 'limit' => $limits[$key]], array_keys(PlanKeys::COUNTED)),
+            'thanks' => self::extras($s, $limits),
             'amounts' => array_map(fn (string $key): array => ['key' => $key, 'name' => PlanKeys::name($key), 'limit' => $limits[$key]], self::ready(PlanKeys::AMOUNTS)),
             'features' => array_map(fn (string $key): array => ['key' => $key, 'name' => PlanKeys::name($key), 'on' => $limits[$key] !== 0], self::ready(PlanKeys::FEATURES)),
             'next' => $s->next_limits_on === null || $s->next_limits_on <= $s->today ? null : ['on' => $s->next_limits_on, 'note' => $s->next_limits_note, 'changes' => self::changes($limits, json_decode((string) $s->next_limits_json, true))],
@@ -36,6 +37,29 @@ final class PlanReport
                 ->map(fn (stdClass $p): array => [...(array) $p, 'amount' => (float) $p->amount])->all(),
             'plans' => json_decode((string) DB::scalar('select app.offered_plans(?)', [DB::table('tenants')->value('kind')]), true),
         ];
+    }
+
+    /**
+     * Lo que se le dio por encima de su plan: a un docente que presentó NexoSkill se le agradece así.
+     *
+     * @param  array<string, int|null>  $limits
+     * @return list<array{key: string, name: string, limit: int|null, until: string|null}>
+     */
+    private static function extras(stdClass $s, array $limits): array
+    {
+        /** @var array<string, int|null> $own */
+        $own = json_decode((string) ($s->next_limits_on !== null && $s->next_limits_on <= $s->today ? $s->next_limits_json : $s->limits_json), true);
+        $until = json_decode((string) DB::scalar('select app.limit_extras()'), true);
+        $found = [];
+        foreach ($until as $key => $day) {
+            $cap = array_key_exists($key, $own) ? $own[$key] : 0;
+            if (in_array($key, PlanKeys::notYet(), true) || $cap === null || ($limits[$key] !== null && $limits[$key] <= $cap)) {
+                continue;
+            }
+            $found[] = ['key' => $key, 'name' => PlanKeys::name($key), 'limit' => isset(PlanKeys::FEATURES[$key]) ? null : $limits[$key], 'until' => $day];
+        }
+
+        return $found;
     }
 
     /**

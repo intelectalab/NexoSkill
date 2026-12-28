@@ -16,6 +16,7 @@ import { type MyPlan, myPlan, teacherPlan } from './api';
 import { amount, methods, states, texts as t } from './texts';
 import { BuyCredits } from './BuyCredits';
 import { Usage } from './Usage';
+import { when } from './when';
 
 /** Lo que la institución tiene contratado con NexoSkill, y cuánto usa. */
 export function PlanPage({ personal = false }: { personal?: boolean }) {
@@ -43,6 +44,7 @@ export function PlanPage({ personal = false }: { personal?: boolean }) {
                 <Ask
                   plan={plan}
                   ask={from.ask}
+                  personal={personal}
                   onSent={() => {
                     setAsking(false);
                     setSent(true);
@@ -62,15 +64,6 @@ export function PlanPage({ personal = false }: { personal?: boolean }) {
       <BuyCredits personal={personal} />
     </section>
   );
-}
-
-function when(plan: MyPlan): string {
-  if (plan.ends_on === null) return t.open;
-  if (plan.state === 'READ_ONLY') return t.readOnly(plan.closes_on ?? plan.ends_on);
-  if (plan.state === 'LATE') return t.late(plan.ends_on);
-  return plan.trial
-    ? t.trialUntil(plan.ends_on)
-    : t.renews(plan.ends_on, soles(String(plan.price)));
 }
 
 function Shown({ plan }: { plan: MyPlan }) {
@@ -93,6 +86,16 @@ function Shown({ plan }: { plan: MyPlan }) {
           </ul>
           <p className="break-words whitespace-pre-line">{plan.next.note}</p>
           <p>{t.kept}</p>
+        </div>
+      )}
+      {plan.thanks.length > 0 && (
+        <div className="bg-ok-soft grid gap-1 rounded-2xl p-6">
+          <h2 className="text-xl font-bold">{t.thanks}</h2>
+          <ul className="list-disc pl-6">
+            {plan.thanks.map((g) => (
+              <li key={g.name}>{t.thanksOf(g.name, amount(g.key, g.limit), g.until)}</li>
+            ))}
+          </ul>
         </div>
       )}
       <section className="grid gap-4">
@@ -157,11 +160,13 @@ function Shown({ plan }: { plan: MyPlan }) {
 function Ask({
   plan,
   ask,
+  personal,
   onSent,
   onClose,
 }: {
   plan: MyPlan;
   ask: typeof myPlan.ask;
+  personal: boolean;
   onSent: () => void;
   onClose: () => void;
 }) {
@@ -211,6 +216,7 @@ function Ask({
           error={form.fields.coupon}
           onChange={(e) => setCoupon(e.target.value)}
         />
+        {!personal && <p className="text-muted">{t.ask.teacher}</p>}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={form.busy}>
             {t.ask.send}

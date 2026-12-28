@@ -6,6 +6,9 @@ import {
   type Entry,
   type Landing,
   type LandingContent,
+  type License,
+  SHARED_PAGES,
+  type SharedPage,
   type SiteImage,
   withPlans,
 } from '../landing/api';
@@ -18,6 +21,7 @@ import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
@@ -425,20 +429,60 @@ function Images({ landing, onSaved }: { landing: Landing; onSaved: (landing: Lan
           // Con otra foto, su descripción y su encuadre empiezan de nuevo
           key={`${box}${landing.images[box]?.url ?? ''}`}
           box={box}
+          named={t.images.list[box]}
           landing={landing}
           onSaved={onSaved}
         />
       ))}
+      <ByPage landing={landing} onSaved={onSaved} />
+    </section>
+  );
+}
+
+/** La imagen con la que se comparte cada página. Se elige la página para no mostrar doce cajas. */
+function ByPage({ landing, onSaved }: { landing: Landing; onSaved: (landing: Landing) => void }) {
+  const [page, setPage] = useState<SharedPage>('precios');
+  const b = t.images.byPage;
+  const box: Box = `share-${page}`;
+  return (
+    <section aria-labelledby="por-pagina" className="border-line grid gap-4 border-t pt-5">
+      <div>
+        <h3 id="por-pagina" className="text-lg font-bold">
+          {b.title}
+        </h3>
+        <p className="text-muted">{b.about}</p>
+      </div>
+      <Select
+        label={b.pick}
+        value={page}
+        onChange={(e) => setPage(e.target.value as SharedPage)}
+        options={Object.fromEntries(
+          SHARED_PAGES.map((p) => [
+            p,
+            landing.images[`share-${p}`] ? `${b.list[p]}, ${b.own}` : b.list[p],
+          ]),
+        )}
+      />
+      <ImageBox
+        key={`${box}${landing.images[box]?.url ?? ''}`}
+        box={box}
+        named={[b.list[page], b.size]}
+        landing={landing}
+        onSaved={onSaved}
+      />
     </section>
   );
 }
 
 function ImageBox({
   box,
+  named: [name, size],
   landing,
   onSaved,
 }: {
   box: Box;
+  /** Cómo se llama y qué medida conviene. */
+  named: [name: string, size: string];
   landing: Landing;
   onSaved: (landing: Landing) => void;
 }) {
@@ -446,7 +490,6 @@ function ImageBox({
   const [draft, setDraft] = useState<SiteImage | undefined>(own);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [name, size] = t.images.list[box];
   const run = async (work: () => Promise<Landing>) => {
     setBusy(true);
     setError(null);
@@ -454,27 +497,45 @@ function ImageBox({
       onSaved(await work());
     } catch (e) {
       const failure = asApiError(e);
-      setError(failure.fields.image ?? failure.fields.alt ?? failure.message);
+      setError(
+        failure.fields.image ??
+          failure.fields.alt ??
+          failure.fields.author ??
+          failure.fields.source_url ??
+          failure.message,
+      );
     }
     setBusy(false);
   };
   const shown = draft ? { ...landing, images: { ...landing.images, [box]: draft } } : landing;
-  const changed = own && draft && (own.alt !== draft.alt || own.x !== draft.x || own.y !== draft.y);
+  const changed =
+    own &&
+    draft &&
+    (['alt', 'x', 'y', 'author', 'source_url', 'license'] as const).some(
+      (key) => own[key] !== draft[key],
+    );
+  const shares = box === 'share' || box.startsWith('share-');
   return (
     <section aria-label={name} className="border-line grid gap-3 rounded-2xl border p-4">
       <div>
         <h3 className="font-bold">{name}</h3>
         <p className="text-muted">{t.images.size(size)}</p>
       </div>
-      {hasPhoto(landing, box) ? (
+      {(shares ? own : hasPhoto(landing, box)) ? (
         <Photo
           landing={shown}
           box={box}
-          className={`w-full rounded-xl ${{ tour: 'aspect-2/1', share: 'aspect-[1200/630]' }[box as string] ?? 'aspect-3/2'}`}
+          className={`w-full rounded-xl ${box === 'tour' ? 'aspect-2/1' : shares ? 'aspect-[1200/630]' : 'aspect-3/2'}`}
         />
       ) : (
         <p className="bg-soft rounded-xl p-4">
-          {box === 'tour' ? t.images.drawn : box === 'share' ? t.images.shared : t.images.panel}
+          {box === 'tour'
+            ? t.images.drawn
+            : box === 'share'
+              ? t.images.shared
+              : shares
+                ? t.images.byPage.none
+                : t.images.panel}
         </p>
       )}
       <Field
@@ -500,6 +561,30 @@ function ImageBox({
             maxLength={200}
             onChange={(e) => setDraft({ ...draft, alt: e.target.value })}
           />
+          <Select
+            label={t.images.license}
+            value={draft.license}
+            onChange={(e) => setDraft({ ...draft, license: e.target.value as License | '' })}
+            options={t.images.licenses}
+          />
+          {!['', 'OWN'].includes(draft.license) && (
+            <>
+              <Field
+                label={t.images.author}
+                hint={t.images.authorHint}
+                value={draft.author}
+                maxLength={120}
+                onChange={(e) => setDraft({ ...draft, author: e.target.value })}
+              />
+              <Field
+                label={t.images.source}
+                type="url"
+                value={draft.source_url}
+                maxLength={300}
+                onChange={(e) => setDraft({ ...draft, source_url: e.target.value })}
+              />
+            </>
+          )}
           {(['x', 'y'] as const).map((side) => (
             <label key={side} className="grid gap-1">
               <span className="font-semibold">{t.images[side]}</span>

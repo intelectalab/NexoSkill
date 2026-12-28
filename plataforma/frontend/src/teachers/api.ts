@@ -30,6 +30,8 @@ export interface OpenGuestLink extends GuestLink {
 }
 export interface Start {
   questions: boolean;
+  /** Créditos de IA que recibe al traer las primeras. */
+  credits: number | null;
   published: boolean;
   shared: boolean;
   answers: number;

@@ -16,5 +16,5 @@ interface PlanCatalog
      * @param  array<string, int|null>  $limits
      * @return list<string>
      */
-    public function lines(array $limits): array;
+    public function lines(array $limits, bool $once = false): array;
 }

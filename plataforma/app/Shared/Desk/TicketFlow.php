@@ -99,7 +99,13 @@ final readonly class TicketFlow
 
     private function clock(stdClass $area): WorkingClock
     {
-        return new WorkingClock(self::numbers($area->days), $area->opens, $area->closes, $this->zone);
+        return new WorkingClock(self::numbers($area->days), $area->opens, $area->closes, $this->zone, $this->holidays());
+    }
+
+    /** @return array<string, mixed> los de hoy en adelante */
+    private function holidays(): array
+    {
+        return $this->db->table($this->prefix().'support_holidays')->where('day', '>=', Carbon::now($this->zone)->toDateString())->pluck('name', 'day')->all();
     }
 
     /** @return list<int> */

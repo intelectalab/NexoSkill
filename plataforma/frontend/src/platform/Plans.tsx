@@ -183,6 +183,10 @@ function Grid({
         <tbody className="bg-soft">
           {row(t.accounts, (p) => p.use.accounts)}
           {row(t.storage, (p) => amount('STORAGE_MB', p.use.storage_mb))}
+          {row(t.costStorage, (p) =>
+            p.use.storage_usd === null ? '—' : p.use.storage_usd.toFixed(2),
+          )}
+          {row(t.costAi, (p) => p.use.ai_usd.toFixed(2))}
           {row(t.paid, (p) => (p.trial_days === null ? '—' : p.use.paid))}
           {row(t.near, (p) => sum(p.use.near))}
           {row(t.full, (p) => sum(p.use.full))}

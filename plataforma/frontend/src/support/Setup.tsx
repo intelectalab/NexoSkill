@@ -10,6 +10,7 @@ import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { TextEditor } from '../ui/TextEditor';
 import { useSubmit } from '../ui/useSubmit';
+import { Holidays } from './Holidays';
 import type { Area, DeskApi, DeskSetup, Priority, Reply } from './api';
 import { topics } from './api';
 import { span } from './look';
@@ -169,6 +170,7 @@ export function Setup({
             </Button>
           </>
         )}
+        {tab === 'holidays' && <Holidays api={api} list={setup.holidays} onChange={onChange} />}
         {tab === 'away' && (
           <>
             <p className="text-muted">{attending.length === 0 ? t.noStaff : t.awayAbout}</p>

@@ -144,6 +144,7 @@ final class World
         $this->add('calendar_links', null, ['user_id' => $this->id['ana'], 'token_hash' => hash('sha256', 'ana'.$this->id['tenant']), 'token_encrypted' => 'x']);
         $this->add('support_areas', 'area', ['name' => 'Técnica']);
         $this->add('support_area_people', null, ['area_id' => $this->id['area'], 'person_id' => $this->id['docente']]);
+        $this->add('support_holidays', null, ['day' => '2027-07-28', 'name' => 'Fiestas Patrias']);
         $this->add('support_replies', null, ['title' => 'Saludo', 'body' => 'Hola']);
         $this->add('support_tickets', 'consulta', ['scope' => 'PLATFORM', 'author_id' => $this->id['admin'], 'subject' => 'x', 'topic' => 'OTHER', 'number' => random_int(100000, 2000000000)]);
         $this->add('support_visits', null, ['ticket_id' => $this->id['consulta'], 'asked_by' => $team, 'asked_name' => 'Diego', 'reason' => 'x']);

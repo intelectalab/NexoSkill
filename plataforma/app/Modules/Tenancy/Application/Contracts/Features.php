@@ -13,6 +13,20 @@ interface Features
     /** Cambia sus colores, su letra y el diseño de su página: lo traen su plan y el equipo de NexoSkill. El logo se cambia siempre. */
     public function ownBrand(): bool;
 
+    /**
+     * De la plantilla, lo que su plan no trae.
+     *
+     * @return list<string>
+     */
+    public function beyondPlan(): array;
+
+    /**
+     * De eso, lo que ni el alumno ni la familia ven. Un certificado ya entregado sigue siendo suyo.
+     *
+     * @return list<string>
+     */
+    public function hiddenByPlan(): array;
+
     /** Las demás solo dejan de mostrarse; vender, además, se cierra. */
     public function sells(): bool;
 

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 
-import type { Role } from '../institution/api';
 import { currentPath, navigate } from '../router';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
@@ -12,8 +11,8 @@ import { readBlocks } from '../ui/text/read';
 import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type Brief, type Impact, support, type Topic, topics } from './api';
-import { questions, texts } from './texts';
+import { type Brief, type HelpEntry, type Impact, support, type Topic, topics } from './api';
+import { texts } from './texts';
 
 const t = texts.help;
 
@@ -23,15 +22,24 @@ const plain = (text: string) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '');
 
+/** Todas las palabras buscadas están en el texto, con o sin tildes. */
+export const holds = (text: string, search: string) =>
+  plain(search)
+    .split(/\s+/)
+    .every((word) => plain(text).includes(word));
+
 /** Las preguntas frecuentes que hablan de lo mismo, para no tener que esperar una respuesta. */
-export function similar(role: Role, text: string): [string, string][] {
+export function similar(list: HelpEntry[], text: string): HelpEntry[] {
   const words = plain(text)
     .split(/[^a-z0-9ñ]+/)
     .filter((w) => w.length > 3)
     .map((w) => w.slice(0, 6));
   if (words.length === 0) return [];
-  return questions[role]
-    .map((q) => ({ q, hits: words.filter((w) => plain(q.join(' ')).includes(w)).length }))
+  return list
+    .map((q) => ({
+      q,
+      hits: words.filter((w) => plain(`${q.title} ${q.body}`).includes(w)).length,
+    }))
     .filter(({ hits }) => hits > 0)
     .sort((a, b) => b.hits - a.hits)
     .slice(0, 2)
@@ -50,7 +58,6 @@ export const wordsOf = (body: string) =>
 export function Ask({
   title = t.ask,
   about,
-  role = 'COORDINATOR',
   administrator,
   raisedFrom,
   said = [],
@@ -59,7 +66,6 @@ export function Ask({
 }: {
   title?: string;
   about?: string;
-  role?: Role;
   administrator: boolean;
   raisedFrom?: Brief;
   /** Lo que se dijo en el ticket que se eleva, para elegir qué se comparte. */
@@ -94,7 +100,9 @@ export function Ask({
     });
     navigate(`/ayuda/${made.id}`);
   });
-  const answers = raisedFrom ? [] : similar(role, subject);
+  // Sin ellas se pregunta igual
+  const [help] = useLoad(support.help, 'help');
+  const answers = raisedFrom ? [] : similar(help ?? [], subject);
   return (
     <Dialog title={title} onClose={onClose} wide>
       <form onSubmit={form.onSubmit} className="grid grid-cols-[minmax(0,1fr)] gap-5" noValidate>
@@ -111,10 +119,10 @@ export function Ask({
         {answers.length > 0 && (
           <div className="bg-soft grid gap-1 rounded-xl p-4">
             <p>{t.maybe}</p>
-            {answers.map(([question, answer]) => (
-              <details key={question}>
+            {answers.map(({ id, title: question, body: answer }) => (
+              <details key={id}>
                 <summary className="min-h-9 cursor-pointer font-semibold">{question}</summary>
-                <p className="pb-2">{answer}</p>
+                <p className="pb-2 break-words whitespace-pre-line">{answer}</p>
               </details>
             ))}
           </div>

@@ -41,6 +41,7 @@ final class SupportServiceProvider extends ServiceProvider
             Route::prefix('support')->middleware('person:STUDENT,TEACHER,COORDINATOR,PARENT')->group(function (): void {
                 Route::get('/', [TicketController::class, 'index']);
                 Route::post('/', [TicketController::class, 'store'])->middleware('throttle:support');
+                Route::get('help', [TicketController::class, 'help']);
                 Route::get('choices', [TicketController::class, 'choices']);
                 Route::get('{ticket}', [TicketController::class, 'show'])->whereUuid('ticket');
                 Route::post('{ticket}', [TicketController::class, 'add'])->whereUuid('ticket')->middleware('throttle:support');
@@ -66,6 +67,7 @@ final class SupportServiceProvider extends ServiceProvider
                     Route::put('setup/areas/{area}', [DeskController::class, 'saveArea'])->whereUuid('area');
                     Route::delete('setup/areas/{area}', [DeskController::class, 'removeArea'])->whereUuid('area');
                     Route::put('setup/people/{person}', [DeskController::class, 'away'])->whereUuid('person');
+                    Route::put('setup/holidays', [DeskController::class, 'saveHolidays']);
                     Route::post('setup/replies', [DeskController::class, 'saveReply']);
                     Route::put('setup/replies/{reply}', [DeskController::class, 'saveReply'])->whereUuid('reply');
                     Route::delete('setup/replies/{reply}', [DeskController::class, 'removeReply'])->whereUuid('reply');

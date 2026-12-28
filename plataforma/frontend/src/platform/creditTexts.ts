@@ -58,6 +58,8 @@ export const creditTexts = {
   dailyHint:
     'Al llegar, crear con IA se detiene en todas las instituciones hasta el día siguiente.',
   dailyFree: 'De ese tope, para pruebas y cuentas gratis (US$)',
+  storageGb: 'Lo que te cuesta guardar 1 GB al mes (US$)',
+  storageGbHint: 'Opcional. Con él, en Planes se ve cuánto cuesta el espacio de cada uno.',
   future: 'Los cambios rigen desde el próximo pedido. Lo ya vendido no cambia.',
   save: 'Guardar',
   saved: 'Guardado.',

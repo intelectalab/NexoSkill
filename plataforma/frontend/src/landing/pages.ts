@@ -63,6 +63,7 @@ export function headOf(path: string, landing: Landing): { title: string; descrip
 export const shows = (landing: Landing, section: Section) =>
   !landing.hidden.includes(section) &&
   (section !== 'plans' || landing.plans.length > 0) &&
+  (section !== 'credits' || (landing.credits !== null && landing.credits.packs.length > 0)) &&
   (section !== 'posts' || landing.posts.length > 0);
 
 /** No se ofrece una página que no tiene qué mostrar. El servidor usa la misma regla: SitePages::isOpen. */

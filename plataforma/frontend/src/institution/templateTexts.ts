@@ -48,6 +48,47 @@ export const texts = {
     course: 'Lo que llevan',
   } satisfies Partial<Record<Word, string>> as Partial<Record<Word, string>>,
   plural: (label: string) => `${label}, en plural`,
+  modules: {
+    title: 'Módulos',
+    about:
+      'Enciende solo lo que usas. Lo que apagas no se borra: deja de verse, y vuelve igual cuando lo enciendes.',
+    beyond: 'Tu plan no lo incluye.',
+    ask: (name: string) => `¿Apagar «${name}»?`,
+    kept: 'Deja de verse para todos. Nada se borra.',
+    selling: (waiting: number, late: number, amount: string) =>
+      [
+        waiting > 0 &&
+          (waiting === 1
+            ? 'Hay 1 pago por confirmar.'
+            : `Hay ${String(waiting)} pagos por confirmar.`),
+        late > 0 && `Hay cuotas vencidas por ${amount}.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    turnOff: 'Apagar',
+  },
+  integrations: {
+    title: 'Integraciones',
+    about: 'Con qué está conectada tu institución.',
+    on: 'Conectado',
+    trial: 'En modo de prueba',
+    off: 'Sin conectar',
+    connected: (n: number) => (n === 1 ? '1 conexión' : `${String(n)} conexiones`),
+    connect: 'Conectar',
+    manage: 'Administrar',
+    list: {
+      pay: [
+        'Cobro en línea',
+        'Tus alumnos pagan con tarjeta o Yape, y el dinero entra a tu cuenta de Culqi.',
+      ],
+      moodle: ['Moodle', 'El alumno entra desde su curso de siempre y la nota vuelve sola.'],
+      tools: ['Herramientas externas', 'Laboratorios y simuladores que se abren desde un curso.'],
+      google: [
+        'Ingreso con Google',
+        'Cada quien entra con su cuenta de Google, sin otra contraseña.',
+      ],
+    } satisfies Record<string, [string, string]>,
+  },
   features: 'Qué opciones usas',
   featuresHint:
     'Lo que apagas no se borra: solo deja de verse, y vuelve igual cuando lo enciendes.',

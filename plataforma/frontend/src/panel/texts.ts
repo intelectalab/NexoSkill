@@ -52,6 +52,7 @@ export const texts = {
     tickets: 'Últimas consultas',
     teachers: 'Docentes',
     activity: 'Movimientos recientes',
+    plan: 'Tu plan',
     rooms: 'Aulas',
     support: 'Necesitan acompañamiento',
   } satisfies Record<BlockId, string>,

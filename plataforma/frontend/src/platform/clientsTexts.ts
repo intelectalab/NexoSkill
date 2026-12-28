@@ -105,7 +105,7 @@ export const clientsTexts = {
     trialEnds: (on: string) => `Su prueba termina el ${plainDay(on)}.`,
     leave: 'Dar de baja',
     leaveAsk: (name: string) => `Dar de baja a ${name}`,
-    leaveAbout: 'Nadie podrá entrar a su aula. Sus datos se conservan por si vuelve.',
+    leaveAbout: 'Nadie podrá entrar a su aula. Sus datos se conservan 90 días por si vuelve.',
     why: 'Motivo',
     whys: [
       'Precio',

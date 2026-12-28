@@ -7,6 +7,7 @@ import {
   type Post,
   type SiteImage,
 } from '../landing/api';
+import type { Role } from '../institution/api';
 import type { Level } from '../theme/palette';
 import type { PhoneSetup } from '../ui/SecondStep';
 
@@ -19,9 +20,21 @@ export type Permission =
   | 'complaints'
   | 'leads'
   | 'site'
+  | 'trials'
+  | 'help'
   | 'plans'
   | 'billing'
   | 'team';
+
+/** Una pregunta de «Ayuda». Sin id, todavía no se guardó. */
+export interface HelpArticle {
+  id: string;
+  title: string;
+  body: string;
+  position: number;
+  is_published: boolean;
+  roles: Role[];
+}
 
 export interface TeamPerson {
   id: string;
@@ -134,14 +147,22 @@ export const api = {
       ({ data }) => data,
     );
   },
-  describeLandingImage: (box: Box, { alt, x, y }: SiteImage) =>
+  describeLandingImage: (box: Box, { alt, x, y, author, source_url, license }: SiteImage) =>
     request<{ data: Landing }>('PUT', `/platform/landing/images/${box}`, {
-      body: { alt, x, y },
+      body: { alt, x, y, author, source_url, license },
     }).then(({ data }) => data),
   resetLandingImage: (box: Box) =>
     request<{ data: Landing }>('DELETE', `/platform/landing/images/${box}`).then(
       ({ data }) => data,
     ),
+  help: (signal: AbortSignal) =>
+    request<{ data: HelpArticle[] }>('GET', '/platform/help', { signal }).then(({ data }) => data),
+  saveHelp: ({ id, ...body }: HelpArticle) =>
+    request<{ data: HelpArticle[] }>(id ? 'PUT' : 'POST', `/platform/help${id ? `/${id}` : ''}`, {
+      body,
+    }).then(({ data }) => data),
+  removeHelp: (id: string) =>
+    request<{ data: HelpArticle[] }>('DELETE', `/platform/help/${id}`).then(({ data }) => data),
   posts: (signal: AbortSignal) =>
     request<{ data: Post[] }>('GET', '/platform/posts', { signal }).then(({ data }) => data),
   savePost: (id: string | null, body: PostInput) =>

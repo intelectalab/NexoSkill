@@ -64,6 +64,68 @@ it('tener más de lo que permite un límite nuevo no quita ni bloquea nada de lo
     $this->school->call('POST', '/courses', ['title' => 'Tres'])->assertStatus(402);
 });
 
+it('cuenta lo más que rindieron a la vez en el mes, avisa y no deja a nadie fuera', function (): void {
+    ($this->give)(['EXAM_AT_ONCE' => 2]);
+    $sat = function (string $who, string $from, ?string $to, string $mode = 'QUIZ'): void {
+        School::db()->table('submissions')->insert(['id' => (string) Str::uuid(), 'tenant_id' => $this->school->tenant, 'user_id' => $who, 'mode' => $mode, 'level' => $mode === 'PRACTICE' ? 1 : null, 'attempt_number' => random_int(1, 30000),
+            'started_at' => now()->startOfMonth()->addDay()->setTimeFromTimeString($from), 'finished_at' => $to === null ? null : now()->startOfMonth()->addDay()->setTimeFromTimeString($to), 'status' => $to === null ? 'IN_PROGRESS' : 'FINISHED']);
+    };
+    $most = fn (): int => (int) School::db()->scalar("select app.plan_used(?, 'EXAM_AT_ONCE')", [$this->school->tenant]);
+    $people = array_map(fn (int $n): string => $this->school->person('STUDENT', "p$n@ejemplo.test"), range(1, 3));
+    $sat($people[0], '09:00', '10:00');
+    $sat($people[1], '10:00', '11:00');
+    $sat($people[2], '09:30', '09:40', 'PRACTICE');
+    expect($most())->toBe(1);
+    $sat($people[1], '09:30', '09:50');
+    expect($most())->toBe(2);
+    // Uno que quedó abierto cuenta sus primeras cuatro horas, no toda la semana
+    $sat($people[2], '06:30', null);
+    expect($most())->toBe(3);
+
+    app()->call([new WatchPlans, 'handle']);
+    app()->call([new WatchPlans, 'handle']);
+    expect(array_filter(($this->told)('admin'), fn (string $t): bool => str_contains($t, 'a la vez')))->toHaveCount(1);
+    ($this->as)('admin');
+    $usage = collect($this->school->call('GET', '/institution/plan')->json('data.usage'))->firstWhere('key', 'EXAM_AT_ONCE');
+    expect($usage)->toMatchArray(['used' => 3, 'limit' => 2]);
+});
+
+it('lo que el plan no trae sale del menú del alumno, pero no un certificado que ya recibió', function (): void {
+    ($this->give)(['SALES' => 0, 'CERTIFICATES' => 0, 'MOCKS' => 1, 'FAMILIES' => 1]);
+    $seen = fn (): array => $this->school->call('GET', '/institution')->assertOk()->json('data');
+    expect($seen()['beyond_plan'])->toEqualCanonicalizing(['sales', 'certificates'])->and($seen()['hidden_by_plan'])->toEqualCanonicalizing(['sales', 'certificates']);
+    School::db()->table('tenant_subscriptions')->where('tenant_id', $this->school->tenant)->delete();
+    expect($seen()['beyond_plan'])->toBe([])->and($seen()['hidden_by_plan'])->toBe([]);
+});
+
+it('de una institución dada de baja se avisa a los 60, 85 y 90 días, y volver borra la cuenta', function (): void {
+    $set = fn (int $days) => School::db()->table('tenants')->where('id', $this->school->tenant)->update(['closed_on' => ($this->day)(-$days)]);
+    $name = School::db()->table('tenants')->where('id', $this->school->tenant)->value('name');
+    School::db()->table('tenants')->where('id', $this->school->tenant)->update(['status' => 'SUSPENDED']);
+    expect(School::db()->table('tenants')->where('id', $this->school->tenant)->value('closed_on'))->toBe(($this->day)(0));
+    $said = function (int $days) use ($set): string {
+        Mail::fake();
+        $set($days);
+        app()->call([new MorningReport, 'handle']);
+
+        return Mail::queued(TeamLetter::class)->map(fn (TeamLetter $m): string => $m->body)->implode("\n");
+    };
+    expect($said(59))->not->toContain($name)->and($said(60))->toContain("$name: quedan 30 días")->and($said(85))->toContain("$name: quedan 5 días")->and($said(90))->toContain('toca decidir si se eliminan');
+    School::db()->table('tenants')->where('id', $this->school->tenant)->update(['status' => 'ACTIVE']);
+    expect(School::db()->table('tenants')->where('id', $this->school->tenant)->value('closed_on'))->toBeNull();
+});
+
+it('lo concedido por encima del plan se cuenta, sin el motivo del equipo', function (): void {
+    ($this->give)(['COURSES' => 3]);
+    ($this->as)('admin');
+    $this->school->call('GET', '/institution/plan')->assertJsonPath('data.thanks', []);
+    foreach (['COURSES' => 8, 'STUDENTS' => 1] as $key => $value) {
+        School::db()->table('tenant_limit_overrides')->insert(['tenant_id' => $this->school->tenant, 'key' => $key, 'value' => $value, 'reason' => 'Trajo a su colegio', 'created_by' => $this->owner->id]);
+    }
+    $answer = $this->school->call('GET', '/institution/plan')->assertJsonPath('data.thanks', [['key' => 'COURSES', 'name' => 'Cursos', 'limit' => 8, 'until' => null]]);
+    expect($answer->content())->not->toContain('Trajo a su colegio');
+});
+
 it('no caben más alumnos: ni uno por uno, ni al reactivar, ni al crear su cuenta', function (): void {
     ($this->give)(['STUDENTS' => 2]);
     ($this->as)('admin');
@@ -236,7 +298,12 @@ it('cobros suma lo que entra al mes y lo vencido, y cada mañana llega el resume
     ($this->give)([], -3);
     $money = ($this->team)('GET', '/money')->assertOk()->json('data');
     expect(array_column($money['late'], 'id'))->toContain($this->school->tenant)->and($money['monthly'])->toBeGreaterThanOrEqual(590);
-    ($this->team)('GET', '/plans')->assertOk()->assertJsonPath('data.notice_days', 30);
+    School::db()->table('ai_credit_config')->update(['storage_gb_usd' => 0.5]);
+    $plans = collect(($this->team)('GET', '/plans')->assertOk()->assertJsonPath('data.notice_days', 30)->json('data.plans'));
+    School::db()->table('ai_credit_config')->update(['storage_gb_usd' => null]);
+    // Con clientes o sin ellos, cada plan dice lo que cuesta
+    expect($plans->every(fn (array $p): bool => array_key_exists('ai_usd', $p['use']) && array_key_exists('storage_usd', $p['use'])))->toBeTrue()
+        ->and($plans->firstWhere('code', 'PROFESIONAL')['use']['storage_usd'] ?? $plans->firstWhere('name', 'Profesional')['use']['storage_usd'])->not->toBeNull();
     (new MorningReport)->handle(app(ClientPlans::class));
     Mail::assertQueued(TeamLetter::class, fn (TeamLetter $m): bool => $m->hasTo($this->owner->email) && str_contains($m->body, "Pagos vencidos\n") && str_contains($m->body, 'Colegio de Prueba: S/ 590.00, hace 3 días'));
 });

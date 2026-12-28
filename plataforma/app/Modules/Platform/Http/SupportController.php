@@ -125,6 +125,11 @@ final readonly class SupportController
         return $this->http($request)->away($request, $person);
     }
 
+    public function saveHolidays(Request $request): JsonResponse
+    {
+        return $this->http($request)->saveHolidays($request);
+    }
+
     public function saveReply(Request $request, ?string $reply = null): JsonResponse
     {
         return $this->http($request)->saveReply($request, $reply);

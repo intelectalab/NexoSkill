@@ -188,10 +188,15 @@ it('al ganar, NexoSkill crea el aula con lo que ya sabe y su historia queda unid
     $this->postJson(CRM."/$id/client", [...$form, 'slug' => "$slug-2"])->assertJsonValidationErrorFor('name');
 });
 
-it('quien solo atiende ventas no crea aulas, y quien no atiende ventas no entra', function (): void {
+it('ventas crea solo aulas de prueba, y quien no atiende ventas no entra', function (): void {
     asTeam($this, platformAdmin(role: 'Ventas'));
     $id = $this->postJson(CRM, ['name' => 'Julia', 'phone' => '911222333'])->assertCreated()->json('data.id');
-    $this->postJson(CRM."/$id/client", [])->assertForbidden();
+    $slug = 'julia-'.Str::lower(Str::random(6));
+    $form = ['name' => 'Aula de Julia', 'slug' => $slug, 'listed' => false, 'own_brand' => false, 'brand_color' => '#114488', 'level' => 'ACADEMY', 'contact_email' => '', 'contact_phone' => '', 'trial' => false, 'invite' => false];
+    $this->postJson(CRM."/$id/client", $form)->assertJsonValidationErrorFor('trial');
+    $this->postJson(CRM."/$id/client", [...$form, 'trial' => true])->assertOk()->assertJsonPath('data.trial_until', '2027-01-20');
+    // Suspender o cambiar instituciones sigue siendo de otros
+    $this->postJson('http://admin.nexoskill.test/api/v1/platform/institutions', $form)->assertForbidden();
     $boss = platformAdmin();
     $this->putJson(CRM."/$id", ['owner_id' => $boss->id])->assertOk();
     Mail::assertQueued(TeamLetter::class, fn (TeamLetter $m): bool => $m->hasTo($boss->email) && $m->path === "/prospectos/$id");

@@ -157,6 +157,7 @@ const setup = {
     { id: 'yo', name: 'Luis Díaz', away_until: null },
     { id: 'ana', name: 'Ana Paz', away_until: null },
   ],
+  holidays: [{ day: '2027-07-28', name: 'Fiestas Patrias' }],
   replies: [{ id: 'r1', title: 'Borrar el caché', body: 'Prueba en otra ventana.' }],
 };
 const counts = { UNASSIGNED: 1, MINE: 0, DUE: 1, ALL: 1 };
@@ -166,6 +167,13 @@ it('un alumno encuentra la ayuda arriba, pregunta, la da por resuelta y la calif
   const user = userEvent.setup();
   routes = {
     'GET /support': () => json({ data: [] }),
+    'GET /support/help': () =>
+      json({
+        data: [
+          { id: 'h1', title: 'No puedo abrir una actividad', body: 'Puede que haya vencido.' },
+          { id: 'h2', title: '¿Dónde veo mis notas?', body: 'En «Mis notas».' },
+        ],
+      }),
     'GET /support/choices': () => json({ data: { areas: [], courses: [] } }),
     'POST /support': () => json({ data: mine() }, 201),
     'GET /support/q1': () =>
@@ -185,7 +193,7 @@ it('un alumno encuentra la ayuda arriba, pregunta, la da por resuelta y la calif
   const dialog = within(screen.getByRole('dialog', { name: 'Hacer una consulta' }));
   await user.type(dialog.getByLabelText('¿Qué necesitas?'), 'No puedo abrir una actividad');
   // Lo que ya está respondido aparece antes de enviar
-  expect(dialog.getByText('Quizá te sirva:')).toBeTruthy();
+  expect(await dialog.findByText('Quizá te sirva:')).toBeTruthy();
   await user.selectOptions(dialog.getByLabelText('De qué trata'), 'Mi cuenta');
   await user.selectOptions(dialog.getByLabelText('Cómo te afecta'), 'No puedo trabajar');
   await user.type(dialog.getByLabelText('Cuéntanos'), 'Se queda en blanco');

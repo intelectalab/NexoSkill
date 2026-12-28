@@ -25,6 +25,13 @@ export const stickers = {
   tree: 'árbol',
   igloo: 'iglú',
   butterfly: 'mariposa',
+  rabbit: 'conejo',
+  turtle: 'tortuga',
+  snail: 'caracol',
+  whale: 'ballena',
+  carrot: 'zanahoria',
+  umbrella: 'paraguas',
+  balloon: 'globo',
 } as const;
 export type Sticker = keyof typeof stickers;
 export const isSticker = (code: string): code is Sticker => code in stickers;

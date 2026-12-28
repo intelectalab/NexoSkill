@@ -220,7 +220,7 @@ it('el administrador general cambia la portada y ve cómo queda', async () => {
   );
   const again = within(screen.getByRole('region', { name: 'Colegios' }));
   await userEvent.type(await again.findByLabelText('Qué se ve en la foto'), 'Un aula');
-  await userEvent.click(again.getByRole('button', { name: 'Guardar encuadre' }));
+  await userEvent.click(again.getByRole('button', { name: 'Guardar datos de la imagen' }));
   expect(calls.at(-1)).toMatchObject({
     key: 'PUT /landing/images/school',
     body: { alt: 'Un aula', x: 50, y: 50 },

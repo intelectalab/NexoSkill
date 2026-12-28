@@ -77,6 +77,7 @@ export const texts = {
         'Presentar',
       ],
     },
+    credits: (n: number) => `Al traerlas recibes ${String(n)} créditos de IA.`,
     count: (n: number, least: number) => `Llevas ${String(n)} de ${String(least)}.`,
   },
   present: {

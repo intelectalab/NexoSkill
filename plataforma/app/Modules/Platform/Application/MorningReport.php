@@ -28,10 +28,17 @@ final class MorningReport implements ShouldBeUnique, ShouldQueue
     public function handle(ClientPlans $clients): void
     {
         $today = now('America/Lima')->startOfDay();
-        $lines = ['Pruebas que terminan esta semana' => [], 'Pagos vencidos' => [], 'Sin actividad hace más de '.self::QUIET_DAYS.' días' => [], 'Cerradas hace 90 días: toca decidir si se eliminan' => []];
-        [$trials, $late, $quiet, $gone] = array_keys($lines);
+        $lines = ['Pruebas que terminan esta semana' => [], 'Pagos vencidos' => [], 'Sin actividad hace más de '.self::QUIET_DAYS.' días' => [], 'Cerradas hace 90 días: toca decidir si se eliminan' => [], 'De baja: ofréceles volver o llevarse sus datos' => []];
+        [$trials, $late, $quiet, $gone, $soon] = array_keys($lines);
         foreach ($clients->clients() as $c) {
             $plan = $c['plan'];
+            // Dada de baja a mano: se avisa a los 60, a los 85 y a los 90 días
+            $shut = $c['closed_on'] === null ? 0 : (int) Carbon::parse($c['closed_on'], 'America/Lima')->diffInDays($today);
+            if ($shut >= 90) {
+                $lines[$gone][] = $c['name'];
+            } elseif ($shut === 60 || $shut === 85) {
+                $lines[$soon][] = "{$c['name']}: quedan ".(90 - $shut).' días';
+            }
             if ($plan === null || $c['suspended']) {
                 continue;
             }

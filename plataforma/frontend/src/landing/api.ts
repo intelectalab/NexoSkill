@@ -1,3 +1,4 @@
+import type { Tariff } from '../ai/api';
 import { request } from '../http';
 import type { Level } from '../theme/palette';
 
@@ -23,7 +24,16 @@ export interface Plan extends Entry {
 }
 
 export type Section =
-  'tour' | 'steps' | 'course' | 'solutions' | 'try' | 'plans' | 'posts' | 'questions' | 'closing';
+  | 'tour'
+  | 'steps'
+  | 'course'
+  | 'solutions'
+  | 'try'
+  | 'plans'
+  | 'credits'
+  | 'posts'
+  | 'questions'
+  | 'closing';
 /** Lo que todavía no funciona: el sitio no lo menciona hasta que el equipo lo activa. */
 export type Pending =
   | 'scorm'
@@ -40,7 +50,23 @@ export type Pending =
   | 'trial'
   | 'teachers';
 /** Las imágenes que se cambian desde la administración. */
-export type Box = 'tour' | SolutionKind | 'about' | 'share';
+/** Las páginas que pueden llevar su propia imagen al compartirse. Igual que SiteImage::SHARED en el servidor. */
+export const SHARED_PAGES = [
+  'soluciones',
+  'como-funciona',
+  'plataforma',
+  'videos',
+  'actividades',
+  'precios',
+  'blog',
+  'marca',
+  'contacto',
+  'solicitar-demo',
+  'prueba',
+  'docentes',
+] as const;
+export type SharedPage = (typeof SHARED_PAGES)[number];
+export type Box = 'tour' | SolutionKind | 'about' | 'share' | `share-${SharedPage}`;
 export type SolutionKind = 'company' | 'higher' | 'academy' | 'center' | 'school' | 'kinder';
 
 /** Lo que escribe el equipo de NexoSkill. */
@@ -69,12 +95,18 @@ export interface LandingContent {
   ready: Pending[];
 }
 
+/** Con qué permiso se usa una foto. */
+export type License = 'OWN' | 'BOUGHT' | 'AI' | 'PD' | 'CC0' | 'CCBY' | 'CCBYSA';
 export interface SiteImage {
   url: string;
   alt: string;
   /** Qué parte se ve, de 0 a 100. */
   x: number;
   y: number;
+  /** De quién es y de dónde salió. */
+  author: string;
+  source_url: string;
+  license: License | '';
 }
 
 export interface PostCard {
@@ -94,6 +126,11 @@ export interface Post extends PostCard {
 export interface Landing extends LandingContent {
   /** Los publicados en Planes. Mientras haya alguno, reemplazan a los escritos a mano. */
   offered: Plan[];
+  /** Lo que cuesta crear con IA. Null: no se ofrece. */
+  credits: {
+    packs: { credits: number; price: number; valid_months: number }[];
+    tariffs: Tariff;
+  } | null;
   images: Partial<Record<Box, SiteImage>>;
   /** Cuántos tipos de actividad hay. */
   kinds: number;

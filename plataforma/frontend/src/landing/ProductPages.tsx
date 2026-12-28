@@ -1,5 +1,8 @@
 import { Check } from 'lucide-react';
 
+import type { Tariff } from '../ai/api';
+import { texts as aiTexts } from '../ai/texts';
+import { soles } from '../leads/look';
 import type { Landing } from './api';
 import {
   allQuestions,
@@ -14,7 +17,7 @@ import {
   Steps,
 } from './blocks';
 import { comparePlans } from './compare';
-import { opens, pages } from './pages';
+import { opens, pages, shows } from './pages';
 import { pageTexts } from './pageTexts';
 import { Panel } from './Panel';
 import { Go, GoButton, H2, Label, Ticks } from './parts';
@@ -137,6 +140,45 @@ export function VideosPage({ landing, ...head }: PageProps) {
   );
 }
 
+/** Lo que cuesta crear con IA: los paquetes y en qué se gastan. */
+function CreditsBand({
+  credits: { packs, tariffs },
+}: {
+  credits: NonNullable<Landing['credits']>;
+}) {
+  const t = pageTexts.plans.credits;
+  return (
+    <Band>
+      <h2 className={`${H2} mb-3`}>{t.title}</h2>
+      <p className="max-w-[62ch]">{t.about}</p>
+      <ul className="mt-6 grid gap-4 sm:grid-cols-3">
+        {packs.map((p) => (
+          <li
+            key={`${String(p.credits)}-${String(p.valid_months)}`}
+            className="border-line grid content-start gap-1 rounded-2xl border p-5"
+          >
+            <span className="font-semibold">{t.pack(p.credits)}</span>
+            <strong className="text-3xl font-bold tabular-nums">{soles(String(p.price))}</strong>
+            <span className="text-muted">
+              {t.each(`S/ ${(p.price / p.credits).toFixed(2)}`, p.valid_months)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <h3 className={`${H3} mt-8 mb-2`}>{t.spent}</h3>
+      <ul className="divide-line border-line max-w-2xl divide-y border-y">
+        {Object.entries(aiTexts.tariff).map(([code, [name]]) => (
+          <li key={code} className="flex justify-between gap-4 py-2.5">
+            <span>{name}</span>
+            <span className="shrink-0 tabular-nums">{t.cost(tariffs[code as keyof Tariff])}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted mt-3">{t.free}</p>
+    </Band>
+  );
+}
+
 export function PlansPage({ landing, ...head }: PageProps) {
   const t = pageTexts.plans;
   const { plans } = landing;
@@ -152,7 +194,12 @@ export function PlansPage({ landing, ...head }: PageProps) {
       {rows.length > 0 && (
         <Band tone="tint">
           <h2 className={`${H2} mb-6.5`}>{t.compare}</h2>
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t.compare}>
+          <div
+            className="relative overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label={t.compare}
+          >
             <table className="w-full min-w-150">
               <thead>
                 <tr className="text-muted text-left text-[0.94rem]">
@@ -203,6 +250,7 @@ export function PlansPage({ landing, ...head }: PageProps) {
           )}
         </Band>
       )}
+      {landing.credits && shows(landing, 'credits') && <CreditsBand credits={landing.credits} />}
       <Questions title={t.questions} list={landing.plan_questions} />
       <Closing landing={landing} />
     </>

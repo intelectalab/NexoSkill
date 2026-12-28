@@ -10,8 +10,11 @@ use DateTimeInterface;
 /** Cuenta solo las horas en que se atiende: un ticket de un viernes por la noche empieza a contar el lunes. */
 final readonly class WorkingClock
 {
-    /** @param list<int> $days de 1 (lunes) a 7 (domingo) */
-    public function __construct(private array $days, private string $opens, private string $closes, private string $zone) {}
+    /**
+     * @param  list<int>  $days  de 1 (lunes) a 7 (domingo)
+     * @param  array<string, mixed>  $holidays  los feriados, por fecha: ese día no se atiende
+     */
+    public function __construct(private array $days, private string $opens, private string $closes, private string $zone, private array $holidays = []) {}
 
     public function add(DateTimeInterface $from, int $minutes): CarbonImmutable
     {
@@ -20,7 +23,7 @@ final readonly class WorkingClock
         for ($day = $at->setTimezone($this->zone)->startOfDay(), $i = 0; $i < 5000; $day = $day->addDay(), $i++) {
             [$opens, $closes] = $this->hours($day);
             $start = $at->max($opens);
-            $free = in_array($day->isoWeekday(), $this->days, true) && $start < $closes ? (int) floor($start->diffInMinutes($closes)) : 0;
+            $free = $this->works($day) && $start < $closes ? (int) floor($start->diffInMinutes($closes)) : 0;
             if ($free > 0 && $minutes <= $free) {
                 return $start->addMinutes($minutes)->utc();
             }
@@ -38,12 +41,17 @@ final readonly class WorkingClock
         for ($day = $from->setTimezone($this->zone)->startOfDay(); $day < $to; $day = $day->addDay()) {
             [$opens, $closes] = $this->hours($day);
             [$start, $end] = [$from->max($opens), $to->min($closes)];
-            if ($start < $end && in_array($day->isoWeekday(), $this->days, true)) {
+            if ($start < $end && $this->works($day)) {
                 $minutes += (int) round($start->diffInMinutes($end));
             }
         }
 
         return $minutes;
+    }
+
+    private function works(CarbonImmutable $day): bool
+    {
+        return in_array($day->isoWeekday(), $this->days, true) && ! isset($this->holidays[$day->toDateString()]);
     }
 
     /** @return array{CarbonImmutable, CarbonImmutable} */

@@ -209,8 +209,8 @@ it('una parada se abre al terminar la anterior', async () => {
 
 it('el álbum enseña las ganadas y deja en sombra las que faltan', async () => {
   open('/album');
-  expect(await screen.findByText('1 de 18')).toBeInTheDocument();
+  expect(await screen.findByText('1 de 25')).toBeInTheDocument();
   await userEvent.click(await button('gato'));
   expect(spoken.at(-1)).toBe('gato');
-  expect(screen.getAllByRole('button', { name: 'Figurita por ganar' })).toHaveLength(17);
+  expect(screen.getAllByRole('button', { name: 'Figurita por ganar' })).toHaveLength(24);
 });

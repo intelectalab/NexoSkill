@@ -102,7 +102,7 @@ final readonly class AccessTokens
                 DB::table('auth_tokens')->whereIn('user_id', array_keys($chunk))->whereNull('used_at')->update(['used_at' => now()]);
                 DB::table('auth_tokens')->insert(array_map(fn (string $id, string $hash): array => [
                     'tenant_id' => $this->context->tenantId(), 'user_id' => $id, 'purpose' => $purpose,
-                    'token_hash' => $hash, 'expires_at' => now()->addMinutes($minutes),
+                    'token_hash' => $hash, 'created_at' => now(), 'expires_at' => now()->addMinutes($minutes),
                 ], array_keys($chunk), $chunk));
             }
         });

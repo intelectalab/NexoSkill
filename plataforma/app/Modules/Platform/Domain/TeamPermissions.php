@@ -17,6 +17,8 @@ final class TeamPermissions
         'support.setup' => 'Cambiar las áreas, los tiempos y las respuestas guardadas',
         'complaints' => 'Responder el Libro de Reclamaciones',
         'leads' => 'Ver y atender el CRM',
+        'trials' => 'Crear el aula de prueba de un prospecto',
+        'help' => 'Escribir las preguntas de Ayuda',
         'site' => 'Cambiar el sitio web y el blog',
         'team' => 'Invitar al equipo y dar roles',
     ];

@@ -26,6 +26,7 @@ use App\Modules\Platform\Http\CreditController;
 use App\Modules\Platform\Http\DashboardController;
 use App\Modules\Platform\Http\EnsurePlatformAdmin;
 use App\Modules\Platform\Http\EnsureTeamMay;
+use App\Modules\Platform\Http\HelpController;
 use App\Modules\Platform\Http\InstitutionController;
 use App\Modules\Platform\Http\LandingController;
 use App\Modules\Platform\Http\LeadController;
@@ -110,7 +111,7 @@ final class PlatformServiceProvider extends ServiceProvider
         // Un colegio entero sale a Internet con la misma dirección: el límite es más amplio
         Route::middleware('throttle:900,1')->prefix('api/v1/landing')->group(function (): void {
             Route::get('', [LandingController::class, 'show']);
-            Route::get('images/{box}', [LandingController::class, 'image'])->whereIn('box', SiteImage::BOXES);
+            Route::get('images/{box}', [LandingController::class, 'image'])->whereIn('box', SiteImage::boxes());
             Route::post('leads', [LeadController::class, 'ask'])->middleware('throttle:leads');
             Route::post('signup', [SignupController::class, 'ask']);
             Route::post('signup/check', [SignupController::class, 'check'])->middleware('throttle:60,1');
@@ -142,9 +143,9 @@ final class PlatformServiceProvider extends ServiceProvider
 
                     Route::middleware(EnsureTeamMay::class.':site')->group(function (): void {
                         Route::put('landing', [LandingController::class, 'update']);
-                        Route::post('landing/images/{box}', [LandingController::class, 'storeImage'])->whereIn('box', SiteImage::BOXES);
-                        Route::put('landing/images/{box}', [LandingController::class, 'describeImage'])->whereIn('box', SiteImage::BOXES);
-                        Route::delete('landing/images/{box}', [LandingController::class, 'removeImage'])->whereIn('box', SiteImage::BOXES);
+                        Route::post('landing/images/{box}', [LandingController::class, 'storeImage'])->whereIn('box', SiteImage::boxes());
+                        Route::put('landing/images/{box}', [LandingController::class, 'describeImage'])->whereIn('box', SiteImage::boxes());
+                        Route::delete('landing/images/{box}', [LandingController::class, 'removeImage'])->whereIn('box', SiteImage::boxes());
                         Route::get('news', [NewsController::class, 'index']);
                         Route::post('news', [NewsController::class, 'save']);
                         Route::put('news/{news}', [NewsController::class, 'save'])->whereUuid('news');
@@ -155,6 +156,13 @@ final class PlatformServiceProvider extends ServiceProvider
                         Route::delete('posts/{post}', [PostController::class, 'destroy'])->whereUuid('post');
                         Route::post('posts/{post}/image', [PostController::class, 'storeImage'])->whereUuid('post');
                         Route::delete('posts/{post}/image', [PostController::class, 'removeImage'])->whereUuid('post');
+                    });
+
+                    Route::prefix('help')->middleware(EnsureTeamMay::class.':help')->group(function (): void {
+                        Route::get('/', [HelpController::class, 'index']);
+                        Route::post('/', [HelpController::class, 'save']);
+                        Route::put('{article}', [HelpController::class, 'save'])->whereUuid('article');
+                        Route::delete('{article}', [HelpController::class, 'destroy'])->whereUuid('article');
                     });
 
                     Route::get('institutions', [InstitutionController::class, 'index'])->middleware(EnsureTeamMay::class.':institutions.view');
@@ -211,6 +219,7 @@ final class PlatformServiceProvider extends ServiceProvider
                             Route::put('setup/areas/{area}', [SupportController::class, 'saveArea'])->whereUuid('area');
                             Route::delete('setup/areas/{area}', [SupportController::class, 'removeArea'])->whereUuid('area');
                             Route::put('setup/people/{person}', [SupportController::class, 'away'])->whereUuid('person');
+                            Route::put('setup/holidays', [SupportController::class, 'saveHolidays']);
                             Route::post('setup/replies', [SupportController::class, 'saveReply']);
                             Route::put('setup/replies/{reply}', [SupportController::class, 'saveReply'])->whereUuid('reply');
                             Route::delete('setup/replies/{reply}', [SupportController::class, 'removeReply'])->whereUuid('reply');
@@ -226,7 +235,7 @@ final class PlatformServiceProvider extends ServiceProvider
                     });
 
                     Route::prefix('leads')->middleware(EnsureTeamMay::class.':leads')->group(function (): void {
-                        Route::post('{lead}/client', [LeadController::class, 'client'])->whereUuid('lead')->middleware(EnsureTeamMay::class.':institutions.edit');
+                        Route::post('{lead}/client', [LeadController::class, 'client'])->whereUuid('lead')->middleware(EnsureTeamMay::class.':institutions.edit,trials');
                         LeadController::routes();
                     });
 

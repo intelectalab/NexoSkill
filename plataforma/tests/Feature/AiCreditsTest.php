@@ -157,6 +157,20 @@ it('los del plan entran una vez al mes; los de una prueba, una sola vez; sin pla
     $this->school->call('GET', '/ai/credits')->assertJsonPath('data.balance', 0);
 });
 
+it('un docente con cuenta gratis recibe los suyos al traer sus preguntas, no por registrarse', function (): void {
+    ($this->plan)(50);
+    School::db()->table('tenant_subscriptions')->where('tenant_id', $this->school->tenant)->update(['price' => 0]);
+    School::db()->table('tenants')->where('id', $this->school->tenant)->update(['kind' => 'TEACHER', 'listed' => false]);
+    $this->school->call('GET', '/ai/credits')->assertJsonPath('data.balance', 0);
+    $this->school->call('GET', '/teacher/start')->assertOk()->assertJsonPath('data.credits', 50);
+    $topic = $this->school->call('POST', "/banks/{$this->bank}/topics", ['unit' => 'Aritmética', 'title' => 'Sumas'])->json('topic_id');
+    ($this->rows)('questions')->insert(['id' => (string) Str::uuid(), 'tenant_id' => $this->school->tenant, 'skill_id' => $topic, 'complexity_level' => 1]);
+    foreach ([1, 2] as $_) {
+        $this->school->call('GET', '/ai/credits')->assertJsonPath('data.balance', 50);
+    }
+    $this->school->call('GET', '/teacher/start')->assertJsonPath('data.credits', null);
+});
+
 it('la administración pone un máximo por docente, recibe sus pedidos y se entera cuando queda poco', function (): void {
     ($this->gift)(30);
     ($this->as)('admin');

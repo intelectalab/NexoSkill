@@ -123,6 +123,13 @@ final readonly class DeskHttp
         return $this->setup();
     }
 
+    public function saveHolidays(Request $request): JsonResponse
+    {
+        $this->setup->saveHolidays($request);
+
+        return $this->setup();
+    }
+
     public function saveReply(Request $request, ?string $reply = null): JsonResponse
     {
         $this->setup->saveReply($request, $reply);

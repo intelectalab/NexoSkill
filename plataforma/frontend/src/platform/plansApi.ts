@@ -23,6 +23,9 @@ export interface Plan extends PlanInput {
   use: {
     accounts: number;
     storage_mb: number;
+    /** Lo que cuestan, en dólares: la IA de este mes y el espacio de hoy. Null: falta cuánto cuesta un GB. */
+    ai_usd: number;
+    storage_usd: number | null;
     /** Cuántas empezaron con este plan de prueba y ya pagan. */
     paid: number;
     /** De cada límite, cuántas llegan al 80 % y cuántas al 100 %. */

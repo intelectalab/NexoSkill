@@ -64,6 +64,9 @@ import { itemFor } from './menus';
 import { movedTo, OldMocks } from './Moved';
 import { Audit } from './people/Audit';
 import { People } from './people/People';
+import { BeyondPlan } from './BeyondPlan';
+import { IntegrationsPage } from './IntegrationsPage';
+import { ModulesPage } from './ModulesPage';
 import { CreditsPage } from '../ai/CreditsPage';
 import { PlanPage } from '../billing/PlanPage';
 import { MoodlePage } from '../moodle/MoodlePage';
@@ -101,13 +104,16 @@ export function Home({
   const visiting = Boolean(me.visit);
   // En primaria compra la familia, no el niño: a él no se le muestran precios
   const hidesPrices = me.role === 'STUDENT' && institution.level === 'PRIMARY';
+  const learns = me.role === 'STUDENT' || me.role === 'PARENT';
   const template: Template = {
     ...given,
     off: [
       ...given.off,
       ...(outsider ? NOT_GUEST : personal ? NOT_PERSONAL : []),
       ...(hidesPrices ? (['sales'] as const) : []),
+      ...(learns ? (institution.hidden_by_plan ?? []) : []),
     ],
+    beyond: learns ? [] : (institution.beyond_plan ?? []),
     personal,
     guest,
     visiting,
@@ -214,6 +220,8 @@ export function Home({
       return <WebEditor institution={institution} onTurn={(web) => onLook({ web })} />;
     if (at === '/institucion') return <DetailsPage onSaved={onLook} />;
     if (at === '/capacitacion') return courseId === 'areas' ? <Areas /> : <Assignments />;
+    if (at === '/modulos') return <ModulesPage institution={institution} onSaved={onLook} />;
+    if (at === '/integraciones') return <IntegrationsPage />;
     if (at === '/sedes') return <Campuses />;
     if (at === '/plantilla') return <TemplatePage institution={institution} onSaved={onLook} />;
     if (at === '/roles') return <Roles />;
@@ -322,6 +330,9 @@ export function Home({
                   <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
                     {notice}
                   </p>
+                  {item.feature && template.beyond?.includes(item.feature) && (
+                    <BeyondPlan name={item.label} plan={may('institution.manage')} />
+                  )}
                   {page}
                   {dialog === 'account' && (
                     <Account

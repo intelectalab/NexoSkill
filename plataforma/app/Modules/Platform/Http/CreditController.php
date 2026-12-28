@@ -31,14 +31,15 @@ final readonly class CreditController
             'packs.*.price' => ['required', 'numeric', 'between:0.01,999999'], 'packs.*.valid_months' => ['required', Rule::in([1, 12])],
             'tariffs' => ['required', 'array:'.implode(',', self::TARIFFS), 'required_array_keys:'.implode(',', self::TARIFFS)], 'tariffs.*' => ['integer', 'between:1,1000'],
             'plan_valid_months' => ['required', Rule::in([1, 12])], 'daily_usd' => ['required', 'numeric', 'between:0,99999'], 'daily_free_usd' => ['required', 'numeric', 'between:0,99999'],
+            'storage_gb_usd' => ['nullable', 'numeric', 'between:0,999'],
         ], [
             'packs.max' => 'Hasta '.self::MOST_PACKS.' paquetes.', 'packs.*.credits.distinct' => 'Hay dos paquetes con la misma cantidad.', 'packs.*.credits.*' => 'Escribe cuántos créditos trae.', 'packs.*.price.*' => 'Escribe su precio.',
-            'packs.*.valid_months.*' => 'Elige cuánto dura.', 'tariffs.*' => 'Escribe un número de 1 a 1,000.', 'daily_usd.*' => 'Escribe el tope del día, en dólares.', 'daily_free_usd.*' => 'Escribe el tope del día, en dólares.',
+            'packs.*.valid_months.*' => 'Elige cuánto dura.', 'tariffs.*' => 'Escribe un número de 1 a 1,000.', 'daily_usd.*' => 'Escribe el tope del día, en dólares.', 'daily_free_usd.*' => 'Escribe el tope del día, en dólares.', 'storage_gb_usd.*' => 'Escribe cuánto cuesta, en dólares.',
         ]);
         $this->credits->save([
             'packs' => array_map(fn (array $p): array => ['id' => $p['id'] ?? null, 'credits' => (int) $p['credits'], 'price' => (float) $p['price'], 'valid_months' => (int) $p['valid_months']], array_values($clean['packs'])),
             'tariffs' => array_map(intval(...), $clean['tariffs']),
-            'config' => ['plan_valid_months' => (int) $clean['plan_valid_months'], 'daily_usd' => (float) $clean['daily_usd'], 'daily_free_usd' => (float) $clean['daily_free_usd']],
+            'config' => ['plan_valid_months' => (int) $clean['plan_valid_months'], 'daily_usd' => (float) $clean['daily_usd'], 'daily_free_usd' => (float) $clean['daily_free_usd'], 'storage_gb_usd' => isset($clean['storage_gb_usd']) ? (float) $clean['storage_gb_usd'] : null],
         ]);
 
         return $this->index();

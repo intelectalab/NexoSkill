@@ -29,7 +29,11 @@ export function comparePlans(plans: Plan[]): Row[] {
       if (/^todo lo del?\s/i.test(line)) continue;
       const [, upTo = '', amount, what] =
         /^(hasta\s+)?(\d[\d.,]*)\s+(.+)$/i.exec(line) ?? ([] as string[]);
-      if (amount && what)
+      // Los de una prueba se dan una vez y los de un plan, cada mes: es la misma fila
+      const ai = /^(créditos de IA)( al mes)?$/i.exec(what ?? '');
+      if (amount && ai)
+        put('créditos de ia', 'Créditos de IA', i, `${amount}${ai[2] ?? ', una vez'}`);
+      else if (amount && what)
         put(what.toLowerCase(), what.charAt(0).toUpperCase() + what.slice(1), i, upTo + amount);
       else put(line.toLowerCase(), line, i, true);
     }

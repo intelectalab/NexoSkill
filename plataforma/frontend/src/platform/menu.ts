@@ -11,6 +11,7 @@ import {
   GraduationCap,
   Landmark,
   LayoutDashboard,
+  LifeBuoy,
   type LucideIcon,
   MessageCircle,
   Newspaper,
@@ -126,6 +127,13 @@ const pages: Page[] = [
   },
   { path: '/portada', name: texts.landing.title, icon: Globe, group: 'site', needs: ['site'] },
   { path: '/blog', name: texts.blog.title, icon: Newspaper, group: 'site', needs: ['site'] },
+  {
+    path: '/ayuda',
+    name: texts.help.title,
+    icon: LifeBuoy,
+    group: 'site',
+    needs: ['help'],
+  },
   {
     path: '/novedades',
     name: offersTexts.news.title,

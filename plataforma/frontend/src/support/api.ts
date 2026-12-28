@@ -146,6 +146,18 @@ export interface DeskSetup {
   areas: Area[];
   people: { id: string; name: string; away_until: string | null }[];
   replies: Reply[];
+  /** Los días en que no se atiende, de este año en adelante. */
+  holidays: Holiday[];
+}
+export interface Holiday {
+  day: string;
+  name: string;
+}
+/** Una pregunta de «Ayuda» con su respuesta. */
+export interface HelpEntry {
+  id: string;
+  title: string;
+  body: string;
 }
 export interface ReportSums {
   total: number;
@@ -227,6 +239,9 @@ export const support = {
   list: (signal: AbortSignal) => request<Data<Ticket[]>>('GET', '/support', { signal }).then(data),
   open: (id: string, signal: AbortSignal) =>
     request<Data<OpenTicket>>('GET', `/support/${id}`, { signal }).then(data),
+  /** Lo que más se pregunta, según quién soy. */
+  help: (signal: AbortSignal) =>
+    request<Data<HelpEntry[]>>('GET', '/support/help', { signal }).then(data),
   /** Las áreas de NexoSkill, para la administración, y mis cursos. */
   choices: (signal: AbortSignal) =>
     request<Data<Choices>>('GET', '/support/choices', { signal }).then(data),
@@ -314,6 +329,8 @@ const deskAt = (base: string) => ({
     request<Data<DeskSetup>>('PUT', `${base}/setup/people/${person}`, {
       body: { away_until },
     }).then(data),
+  saveHolidays: (holidays: Holiday[]) =>
+    request<Data<DeskSetup>>('PUT', `${base}/setup/holidays`, { body: { holidays } }).then(data),
   saveReply: (id: string | null, body: { title: string; body: string }) =>
     request<Data<DeskSetup>>(id ? 'PUT' : 'POST', `${base}/setup/replies${id ? `/${id}` : ''}`, {
       body,

@@ -40,6 +40,8 @@ export interface MyPlan {
   ends_on: string | null;
   closes_on: string | null;
   usage: Used[];
+  /** Lo que se le dio por encima de su plan. */
+  thanks: { key: string; name: string; limit: Limit; until: string | null }[];
   amounts: { key: string; name: string; limit: Limit }[];
   features: { key: string; name: string; on: boolean }[];
   next: { on: string; note: string; changes: string[] } | null;

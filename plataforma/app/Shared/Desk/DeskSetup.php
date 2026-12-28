@@ -37,6 +37,7 @@ final readonly class DeskSetup
                 'lead_id' => $people->where('area_id', $a->id)->firstWhere('leads', true)?->person_id,
             ])->all()),
             'people' => array_map(fn (string $id, string $name): array => ['id' => $id, 'name' => $name, 'away_until' => $away[$id] ?? null], array_keys($staff), $staff),
+            'holidays' => array_values($this->table('holidays')->where('day', '>=', now('America/Lima')->startOfYear()->toDateString())->orderBy('day')->get(['day', 'name'])->all()),
             'replies' => array_values($this->table('replies')->orderBy('title')->get(['id', 'title', 'body'])->all()),
         ];
     }
@@ -89,6 +90,20 @@ final readonly class DeskSetup
     {
         $request->validate(['away_until' => ['nullable', 'date_format:Y-m-d']], self::TEXTS);
         $this->table('area_people')->where('person_id', $person)->update(['away_until' => $request->input('away_until')]);
+    }
+
+    /** Los de este año en adelante. Rige para lo que se pregunte desde ahora: un plazo ya dado no cambia. */
+    public function saveHolidays(Request $request): void
+    {
+        $from = now('America/Lima')->startOfYear()->toDateString();
+        $request->validate(['holidays' => ['present', 'array', 'max:200'], 'holidays.*.day' => ['required', 'date_format:Y-m-d', 'distinct', "after_or_equal:$from", 'before:'.now()->addYears(3)->toDateString()], 'holidays.*.name' => ['required', 'string', 'max:80']],
+            ['holidays.*.day.distinct' => 'Ese día ya está en la lista.', 'holidays.*.day.*' => 'Elige un día de este año en adelante.', 'holidays.*.name.*' => 'Escribe qué se celebra, en hasta 80 letras.']);
+        /** @var list<array{day: string, name: string}> $days */
+        $days = array_values($request->array('holidays'));
+        $this->side->db()->transaction(function () use ($days, $from): void {
+            $this->table('holidays')->where('day', '>=', $from)->delete();
+            $this->table('holidays')->insert(array_map(fn (array $d): array => [...$this->owner(), 'day' => $d['day'], 'name' => Str::squish($d['name'])], $days));
+        });
     }
 
     public function saveReply(Request $request, ?string $id): void

@@ -39,6 +39,7 @@ const landing = (more: Partial<Landing> = {}): Landing => ({
   ready: [],
   posts: [],
   images: {},
+  credits: null,
   kinds: 58,
   institutions: [door('Colegio San Martín'), door('Nido Sol')],
   ...more,
@@ -137,10 +138,24 @@ it('en la portada se elige la solución, y de ahí se va a su página', async ()
 
 it('la imagen que pone el equipo reemplaza a la inicial, con su encuadre', async () => {
   open('/soluciones/colegios', {
-    images: { school: { url: '/api/v1/landing/images/school?v=1', alt: 'Un aula', x: 20, y: 80 } },
+    images: {
+      school: {
+        url: '/api/v1/landing/images/school?v=1',
+        alt: 'Un aula',
+        x: 20,
+        y: 80,
+        author: 'Luz Rojas',
+        source_url: 'https://fotos.test/1',
+        license: 'CCBY',
+      },
+    },
   });
   const photo = await screen.findByRole('img', { name: 'Un aula' });
   expect(photo).toHaveAttribute('src', '/api/v1/landing/images/school?v=1');
+  expect(screen.getByRole('link', { name: 'Foto de Luz Rojas' })).toHaveAttribute(
+    'href',
+    'https://fotos.test/1',
+  );
   expect(photo).toHaveStyle({ objectPosition: '20% 80%' });
 });
 

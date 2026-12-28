@@ -32,6 +32,7 @@ import { OneClient } from './OneClient';
 import { Plans } from './Plans';
 import { News } from './News';
 import { PlanCoupons } from './PlanCoupons';
+import { HelpArticles } from './HelpArticles';
 import { Posts } from './Posts';
 import { Renewals } from './Renewals';
 import { Shell } from './Shell';
@@ -162,6 +163,7 @@ export function PlatformApp() {
     }
     if (path === '/portada') return <LandingEditor onLeave={leave} />;
     if (path === '/blog') return <Posts />;
+    if (path === '/ayuda') return <HelpArticles />;
     if (path === '/novedades') return <News />;
     if (path === '/cupones') return <PlanCoupons edits={me.permissions.includes('plans')} />;
     if (/^\/prospectos(\/|$)/.test(path))
@@ -172,9 +174,15 @@ export function PlatformApp() {
             whose="platform"
             title={leads.crm}
             makeClient={
-              me.permissions.includes('institutions.edit')
+              me.permissions.includes('institutions.edit') || me.permissions.includes('trials')
                 ? (lead, trial, onDone, onClose) => (
-                    <ClientForm lead={lead} trial={trial} onDone={onDone} onClose={onClose} />
+                    <ClientForm
+                      lead={lead}
+                      // Ventas solo da pruebas
+                      trial={trial || !me.permissions.includes('institutions.edit')}
+                      onDone={onDone}
+                      onClose={onClose}
+                    />
                   )
                 : null
             }

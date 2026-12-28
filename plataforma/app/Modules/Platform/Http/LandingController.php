@@ -131,8 +131,13 @@ final readonly class LandingController
             'alt' => ['nullable', 'string', 'max:200'],
             'x' => ['required', 'integer', 'between:0,100'],
             'y' => ['required', 'integer', 'between:0,100'],
-        ], ['alt.*' => 'Admite hasta 200 letras.']);
-        $this->store->describeImage($box, $request->string('alt')->toString(), $request->integer('x'), $request->integer('y'), self::adminId($request));
+            // Una foto de otra persona lleva su nombre: esos permisos lo piden
+            'author' => ['nullable', 'required_if:license,CCBY,CCBYSA', 'string', 'max:120'],
+            'source_url' => ['nullable', 'required_if:license,CCBY,CCBYSA', 'string', 'max:300', 'url:https'],
+            'license' => ['nullable', Rule::in(SiteImage::LICENSES)],
+        ], ['alt.*' => 'Admite hasta 200 letras.', 'author.*' => 'Escribe de quién es la foto, en hasta 120 letras.', 'source_url.*' => 'Pega el enlace de donde salió, que empiece con https://.', 'license.*' => 'Elige un permiso de la lista.']);
+        $text = fn (string $key): string => trim($request->string($key)->toString());
+        $this->store->describeImage($box, ['alt' => $text('alt'), 'x' => $request->integer('x'), 'y' => $request->integer('y'), 'author' => $text('author'), 'source_url' => $text('source_url'), 'license' => $text('license')], self::adminId($request));
 
         return $this->show();
     }

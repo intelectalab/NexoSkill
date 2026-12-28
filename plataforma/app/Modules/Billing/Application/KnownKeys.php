@@ -22,7 +22,7 @@ final class KnownKeys implements PlanCatalog
         return $found;
     }
 
-    public function lines(array $limits): array
+    public function lines(array $limits, bool $once = false): array
     {
         $lines = [];
         foreach ($limits === [] ? [] : PlanKeys::all() as $key) {
@@ -34,6 +34,9 @@ final class KnownKeys implements PlanCatalog
             $lines[] = match (true) {
                 isset(PlanKeys::FEATURES[$key]) => $name,
                 $key === 'STORAGE_MB' => $value === null ? 'Espacio sin límite' : PlanKeys::amount($key, $value).' de espacio',
+                $key === 'EXAM_AT_ONCE' => ($value === null ? 'Sin límite de' : 'Hasta '.number_format($value)).' personas rindiendo a la vez',
+                // En una prueba o en una cuenta gratis se entregan una sola vez
+                $key === 'AI_CREDITS' && $value !== null => number_format($value).' créditos de IA'.($once ? '' : ' al mes'),
                 $value === null => "$name sin límite",
                 default => 'Hasta '.PlanKeys::amount($key, $value).' '.mb_strtolower($value === 1 ? rtrim($name, 's') : $name),
             };

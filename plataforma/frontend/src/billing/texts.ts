@@ -46,6 +46,10 @@ export const texts = {
     `Todos pueden entrar, mirar y descargar, pero no se puede agregar ni publicar. Si no se renueva, se cierra el ${plainDay(date)}.`,
   open: 'No tiene fecha de renovación.',
   usage: 'Lo que usas',
+  seeUse: 'Ver plan y consumo',
+  thanks: 'Tienes más de lo que trae tu plan',
+  thanksOf: (name: string, limit: string, until: string | null) =>
+    `${name}: ${limit}${until === null ? '' : `, hasta el ${plainDay(until)}`}.`,
   of: (used: string, limit: string) => `${used} de ${limit}`,
   free: (used: string) => `${used}, sin límite`,
   full: 'Llegaste al límite',
@@ -66,6 +70,8 @@ export const texts = {
     other: 'Otro, quiero conversarlo',
     message: 'Cuéntanos qué necesitas',
     coupon: 'Código de descuento (opcional)',
+    teacher:
+      '¿Un docente les presentó NexoSkill? Cuéntalo en el mensaje: podemos agradecerle con más espacio o créditos en su cuenta. No se paga ninguna comisión.',
     couponHint: 'La rebaja se aplica al primer pago del plan.',
     send: 'Enviar',
     cancel: 'Cancelar',

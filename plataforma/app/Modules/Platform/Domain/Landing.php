@@ -16,7 +16,7 @@ final class Landing
     public const int MAX_LEGAL = 30000;
 
     /** Las partes que se pueden ocultar. */
-    public const array SECTIONS = ['tour', 'steps', 'course', 'solutions', 'try', 'plans', 'posts', 'questions', 'closing'];
+    public const array SECTIONS = ['tour', 'steps', 'course', 'solutions', 'try', 'plans', 'credits', 'posts', 'questions', 'closing'];
 
     /** Lo que todavía no funciona: no se menciona hasta que el equipo lo active aquí. */
     public const array PROMISES = ['scorm', 'moodle', 'domain', 'account', 'topics', 'levels', 'export', 'invoices', 'ai', 'playtime', 'proctor', 'trial', 'teachers'];

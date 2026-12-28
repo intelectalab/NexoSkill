@@ -39,10 +39,10 @@ final class LandingStore
      */
     public function images(): array
     {
-        return $this->db()->table('platform_images')->get(['box', 'path', 'alt', 'x', 'y'])->mapWithKeys(fn (object $row): array => [$row->box => [
+        return $this->db()->table('platform_images')->get()->mapWithKeys(fn (object $row): array => [$row->box => [
             // Cambia con cada imagen nueva: el navegador no muestra una guardada de antes
             'url' => "/api/v1/landing/images/{$row->box}?v=".basename($row->path, '.webp'),
-            'alt' => $row->alt, 'x' => $row->x, 'y' => $row->y,
+            'alt' => $row->alt, 'x' => $row->x, 'y' => $row->y, 'author' => $row->author, 'source_url' => $row->source_url, 'license' => $row->license,
         ]])->all();
     }
 
@@ -59,7 +59,7 @@ final class LandingStore
         $this->disk()->put($path, $webp);
         $before = $this->db()->transaction(function () use ($box, $path, $adminId): ?string {
             $before = $this->db()->table('platform_images')->where('box', $box)->lockForUpdate()->value('path');
-            $this->db()->table('platform_images')->updateOrInsert(['box' => $box], ['path' => $path, 'alt' => '', 'x' => 50, 'y' => 50, 'updated_by' => $adminId, 'updated_at' => now()]);
+            $this->db()->table('platform_images')->updateOrInsert(['box' => $box], ['path' => $path, 'alt' => '', 'x' => 50, 'y' => 50, 'author' => '', 'source_url' => '', 'license' => '', 'updated_by' => $adminId, 'updated_at' => now()]);
 
             return is_string($before) ? $before : null;
         });
@@ -68,9 +68,10 @@ final class LandingStore
         }
     }
 
-    public function describeImage(string $box, string $alt, int $x, int $y, string $adminId): void
+    /** @param array{alt: string, x: int, y: int, author: string, source_url: string, license: string} $data */
+    public function describeImage(string $box, array $data, string $adminId): void
     {
-        $found = $this->db()->table('platform_images')->where('box', $box)->update(['alt' => $alt, 'x' => $x, 'y' => $y, 'updated_by' => $adminId, 'updated_at' => now()]);
+        $found = $this->db()->table('platform_images')->where('box', $box)->update([...$data, 'updated_by' => $adminId, 'updated_at' => now()]);
         abort_if($found === 0, 404);
     }
 

@@ -7,6 +7,7 @@ import { Said } from '../messages/Said';
 import { card, Tag } from '../participation/common';
 import { cameFrom } from '../router';
 import { Button } from '../ui/Button';
+import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
@@ -15,9 +16,9 @@ import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type OpenTicket, support, topics } from './api';
-import { Ask } from './Ask';
+import { Ask, holds } from './Ask';
 import { NewsList } from './news';
-import { BOOK_PATH, questions, texts } from './texts';
+import { BOOK_PATH, texts } from './texts';
 import { VisitAnswer } from './VisitAsk';
 
 const t = texts.help;
@@ -31,6 +32,9 @@ export function Help({ role, ticketId }: { role: Role; ticketId: string | undefi
 function All({ role }: { role: Role }) {
   const [list, error] = useLoad((signal) => support.list(signal), 'mine');
   const [asking, setAsking] = useState(false);
+  const [help, helpError] = useLoad(support.help, 'help');
+  const [text, setText] = useState('');
+  const found = (help ?? []).filter((h) => holds(`${h.title} ${h.body}`, text));
   return (
     <section className="grid max-w-3xl gap-8">
       <header className="grid gap-3">
@@ -77,9 +81,19 @@ function All({ role }: { role: Role }) {
       {(role === 'COORDINATOR' || role === 'TEACHER') && <NewsList />}
       <section className="grid gap-3">
         <h2 className="text-2xl font-bold">{t.questions}</h2>
+        {help && help.length > 5 && (
+          <Field
+            label={t.search}
+            type="search"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        )}
+        {helpError && <Notice>{helpError}</Notice>}
+        {help && found.length === 0 && <p className="text-muted">{t.nothing}</p>}
         <div className="divide-line border-line divide-y border-y">
-          {questions[role].map(([question, answer]) => (
-            <details key={question} className="group">
+          {found.map(({ id, title: question, body: answer }) => (
+            <details key={id} className="group">
               <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-2 py-3 text-lg font-semibold [&::-webkit-details-marker]:hidden">
                 <span className="flex-1">{question}</span>
                 <ChevronRight
@@ -87,7 +101,7 @@ function All({ role }: { role: Role }) {
                   className="text-muted size-5 shrink-0 group-open:rotate-90"
                 />
               </summary>
-              <p className="max-w-[65ch] px-5 pb-5">{answer}</p>
+              <p className="max-w-[65ch] px-5 pb-5 break-words whitespace-pre-line">{answer}</p>
             </details>
           ))}
         </div>
@@ -100,7 +114,6 @@ function All({ role }: { role: Role }) {
       </Link>
       {asking && (
         <Ask
-          role={role}
           administrator={role === 'COORDINATOR'}
           from={cameFrom() ?? '/ayuda'}
           onClose={() => setAsking(false)}

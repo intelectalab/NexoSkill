@@ -8,7 +8,7 @@ const desk: CreditDesk = {
   ready: false,
   packs: [{ id: 'p1', credits: 100, price: 29, valid_months: 12 }],
   tariffs: { QUESTION: 1, SHORT: 2, MEDIUM: 3, LONG: 5, OUTLINE: 1 },
-  config: { plan_valid_months: 1, daily_usd: 20, daily_free_usd: 5 },
+  config: { plan_valid_months: 1, daily_usd: 20, daily_free_usd: 5, storage_gb_usd: null },
   today_usd: 0,
   today_free_usd: 0,
   month_usd: 0,

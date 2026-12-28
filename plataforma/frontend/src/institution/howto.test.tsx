@@ -66,6 +66,8 @@ it('cada herramienta de quien enseña o administra tiene su guía', () => {
       '/soporte',
       '/reclamaciones',
       '/plantilla',
+      '/modulos',
+      '/integraciones',
       '/institucion',
       '/apariencia',
       '/creditos-ia',

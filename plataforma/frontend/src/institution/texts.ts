@@ -407,6 +407,11 @@ export const texts = {
     code: 'Código',
     key: 'Clave',
   },
+  beyondPlan: {
+    says: (name: string) => `Tu plan no incluye «${name}». Lo que ya tienes sigue aquí.`,
+    see: 'Ver mi plan',
+    ask: 'Puede agregarlo quien administra tu institución.',
+  },
   import: {
     onlyFirst: (n: number) =>
       n === 1 ? 'Agregar solo el primero' : `Agregar los primeros ${String(n)}`,

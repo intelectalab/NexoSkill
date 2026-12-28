@@ -1,6 +1,7 @@
 import type { SolutionKind } from './api';
 
 export const texts = {
+  photoBy: (name: string) => `Foto de ${name}`,
   brand: 'NexoSkill',
   loading: 'Abriendo…',
   retry: 'Volver a intentar',

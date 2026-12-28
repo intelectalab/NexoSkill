@@ -60,6 +60,11 @@ final class WatchPlans implements ShouldBeUnique, ShouldQueue
             }
             $cap = (int) $cap;
             $used = PlanReport::used($key);
+            if ($key === 'EXAM_AT_ONCE') {
+                self::exams($used, $cap);
+
+                continue;
+            }
             $have = 'Tienes '.PlanKeys::amount($key, $used).' de '.PlanKeys::amount($key, $cap).($key === 'STORAGE_MB' ? ' de espacio' : ' '.mb_strtolower($name)).'.';
             if ($used >= $cap) {
                 event(new PlanNews("Llegaste al límite de tu plan: $name", "$have No se pueden agregar más; lo que ya tienes sigue igual.", "plan-full:$key:$cap", 'WARNING'));
@@ -67,6 +72,19 @@ final class WatchPlans implements ShouldBeUnique, ShouldQueue
                 event(new PlanNews("Te acercas al límite de tu plan: $name", $have.($key === 'STUDENTS' ? self::pace($cap - $used) : ''), "plan-near:$key:$cap"));
             }
         }
+    }
+
+    /** Nadie se queda sin rendir: el aviso sirve para prever el siguiente examen. */
+    private static function exams(int $most, int $cap): void
+    {
+        if ($most * 100 < $cap * 80) {
+            return;
+        }
+        $month = now('America/Lima')->format('Y-m');
+        $have = "Este mes llegaron a rendir $most a la vez y tu plan trae $cap.";
+        $most > $cap
+            ? event(new PlanNews('Rindieron más a la vez de lo que trae tu plan', "$have Todos pudieron terminar. Si va a repetirse, repártelos en dos horarios o cambia de plan.", "plan-exam-over:$month:$cap", 'WARNING'))
+            : event(new PlanNews('Te acercas a cuántos rinden a la vez en tu plan', "$have Si el próximo examen es más grande, repártelo en dos horarios o cambia de plan.", "plan-exam:$month:$cap"));
     }
 
     /** «A este ritmo llegas en unas 3 semanas», solo con cuatro semanas de datos. */

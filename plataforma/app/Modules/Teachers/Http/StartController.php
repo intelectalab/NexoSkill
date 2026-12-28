@@ -21,8 +21,12 @@ final readonly class StartController
             $answers = max($answers, $figures->of($id)['answers']);
         }
 
+        $questions = DB::table('questions')->where('status', '<>', 'ARCHIVED')->exists();
+
         return new JsonResponse(['data' => [
-            'questions' => DB::table('questions')->where('status', '<>', 'ARCHIVED')->exists(),
+            'questions' => $questions,
+            // Lo que recibe al traer las primeras; null: no hay IA o ya los tiene
+            'credits' => $questions || config()->string('services.ai.key') === '' ? null : ((int) DB::scalar("select app.limit_of('AI_CREDITS')") ?: null),
             'published' => array_filter($mine, fn (string $id): bool => $courses->published($id) !== null) !== [],
             'shared' => DB::table('guest_links')->exists(),
             'answers' => $answers, 'enough' => $answers >= Presentations::LEAST_ANSWERS, 'least' => Presentations::LEAST_ANSWERS,

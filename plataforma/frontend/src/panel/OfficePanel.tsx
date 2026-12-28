@@ -17,6 +17,8 @@ import {
 import { type ReactNode, useContext, useState } from 'react';
 
 import { agenda } from '../agenda/api';
+import { myPlan } from '../billing/api';
+import { PlanBox } from '../billing/PlanBox';
 import { courses } from '../courses/api';
 import { ago } from '../dates';
 import type { Me } from '../institution/api';
@@ -71,6 +73,7 @@ const TEACHES: BlockId[] = [
   'products',
   'subscribers',
   'methods',
+  'plan',
   'shortcuts',
 ];
 /** Donde se vive de vender: primero lo cobrado. */
@@ -89,6 +92,7 @@ const SELLS: BlockId[] = [
   'help',
   'visits',
   'teachers',
+  'plan',
   'shortcuts',
 ];
 /** En esas empiezan apagadas, para no llenar el panel. */
@@ -104,6 +108,7 @@ export function OfficePanel({ me }: { me: Me }) {
   const people = useMay('people.manage');
   const attends = useMay('support.manage');
   const audits = useMay('audit.view');
+  const manages = useMay('institution.manage');
   const selling = useFeature('sales');
   const sells = useMay('sales.manage') && selling;
   const business = level === 'ACADEMY' || level === 'CENTER';
@@ -144,6 +149,12 @@ export function OfficePanel({ me }: { me: Me }) {
   const [entries, entriesError] = useLoad(
     (signal) => agenda.between(now, new Date(now.getTime() + 7 * DAY), signal),
     'soon',
+  );
+
+  // Una institución anterior a los planes no tiene ninguno: el recuadro no sale
+  const [contract, contractError] = useLoad(
+    (signal) => (manages ? myPlan.show(signal) : Promise.resolve({ plan: null })),
+    'plan',
   );
 
   const known =
@@ -252,6 +263,7 @@ export function OfficePanel({ me }: { me: Me }) {
     if (id === 'subscribers') return sells && plans;
     if (id === 'tickets') return attends;
     if (id === 'activity') return audits;
+    if (id === 'plan') return contractError !== null || (contract?.plan ?? null) !== null;
     if (id === 'pending') return sees || sells || attends;
     return ['enrollments', 'help', 'visits', 'teachers'].includes(id) ? sees : true;
   };
@@ -413,6 +425,11 @@ export function OfficePanel({ me }: { me: Me }) {
             </ul>
           )
         }
+      </Loaded>
+    ),
+    plan: () => (
+      <Loaded value={contract?.plan ?? null} error={contractError}>
+        {(plan) => <PlanBox plan={plan} />}
       </Loaded>
     ),
     shortcuts: () => <Shortcuts me={me} />,

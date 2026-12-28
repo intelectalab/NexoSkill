@@ -30,7 +30,7 @@ final readonly class ClientPlans
             'id' => $client->id, 'name' => $client->name, 'slug' => $client->slug, 'status' => $client->status, 'created_at' => $client->created_at,
             'last_seen_at' => $this->db()->table('users')->where('tenant_id', $tenant)->max('last_seen_at'),
             'plan' => $s === null ? null : self::shown($s),
-            'usage' => array_map(fn (stdClass $u): array => (array) $u, $this->db()->select("select k.key, app.plan_used(?, k.key) as used, app.plan_cap(?, k.key) as \"limit\" from unnest(array['STUDENTS','TEACHERS','COURSES','QUESTIONS','STORAGE_MB']) with ordinality as k(key, n) order by k.n", [$tenant, $tenant])),
+            'usage' => array_map(fn (stdClass $u): array => (array) $u, $this->db()->select("select k.key, app.plan_used(?, k.key) as used, app.plan_cap(?, k.key) as \"limit\" from unnest(array['STUDENTS','TEACHERS','COURSES','QUESTIONS','STORAGE_MB','EXAM_AT_ONCE']) with ordinality as k(key, n) order by k.n", [$tenant, $tenant])),
             'overrides' => $this->db()->table('tenant_limit_overrides as o')->join('platform_admins as a', 'a.id', '=', 'o.created_by')->where('o.tenant_id', $tenant)->orderBy('o.created_at')->get(['o.id', 'o.key', 'o.value', 'o.until', 'o.reason', 'a.full_name as by'])->all(),
             'payments' => $this->payments()->where('p.tenant_id', $tenant)->limit(100)->get()->map(self::payment(...))->all(),
         ];
@@ -189,11 +189,11 @@ final readonly class ClientPlans
     {
         return array_values(array_map(function (stdClass $r): array {
             return [
-                'id' => $r->client, 'name' => $r->client_name, 'suspended' => $r->client_status !== 'ACTIVE', 'last_seen_at' => $r->last_seen_at,
+                'id' => $r->client, 'name' => $r->client_name, 'suspended' => $r->client_status !== 'ACTIVE', 'closed_on' => $r->closed_on, 'last_seen_at' => $r->last_seen_at,
                 'plan' => $r->plan_id === null ? null : self::shown($r),
                 'students' => ['used' => $r->students, 'limit' => $r->students_cap], 'storage_mb' => ['used' => $r->storage, 'limit' => $r->storage_cap],
             ];
-        }, $this->db()->select("select t.id as client, t.name as client_name, t.status as client_status, s.*, app.plan_state(t.id) as state, (select max(u.last_seen_at) from users u where u.tenant_id = t.id) as last_seen_at,
+        }, $this->db()->select("select t.id as client, t.name as client_name, t.status as client_status, t.closed_on, s.*, app.plan_state(t.id) as state, (select max(u.last_seen_at) from users u where u.tenant_id = t.id) as last_seen_at,
             app.plan_used(t.id, 'STUDENTS') as students, app.plan_cap(t.id, 'STUDENTS') as students_cap, app.plan_used(t.id, 'STORAGE_MB') as storage, app.plan_cap(t.id, 'STORAGE_MB') as storage_cap
             from tenants t left join tenant_subscriptions s on s.tenant_id = t.id where t.id = coalesce(?::uuid, t.id) order by t.name", [$only])));
     }

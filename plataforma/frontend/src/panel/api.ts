@@ -63,6 +63,7 @@ export type BlockId =
   | 'tickets'
   | 'teachers'
   | 'activity'
+  | 'plan'
   // Solo en un jardín
   | 'rooms'
   | 'support';

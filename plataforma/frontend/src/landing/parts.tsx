@@ -139,8 +139,8 @@ export function Photo({
   className?: string;
 }) {
   const own = landing.images[box];
-  if (own)
-    return (
+  if (own) {
+    const photo = (
       <img
         src={own.url}
         alt={own.alt}
@@ -149,6 +149,20 @@ export function Photo({
         className={`object-cover ${className}`}
       />
     );
+    // Esos permisos piden decir de quién es
+    if (own.license !== 'CCBY' && own.license !== 'CCBYSA') return photo;
+    return (
+      <figure className="grid gap-1.5">
+        {photo}
+        <figcaption className="text-muted text-sm">
+          <a href={own.source_url} target="_blank" rel="noreferrer" className="underline">
+            {texts.photoBy(own.author)}
+          </a>
+          , {own.license === 'CCBY' ? 'CC BY' : 'CC BY-SA'}
+        </figcaption>
+      </figure>
+    );
+  }
   return (
     <img
       src={middle}

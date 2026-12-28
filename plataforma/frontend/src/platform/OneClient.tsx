@@ -27,6 +27,7 @@ const COUNTED: PlanKey[] = (
     ['COURSES', 'Cursos'],
     ['QUESTIONS', 'Preguntas'],
     ['STORAGE_MB', 'Espacio'],
+    ['EXAM_AT_ONCE', 'Rinden un examen a la vez'],
   ] as const
 ).map(([key, name]) => ({ key, name, kind: 'COUNT' }));
 

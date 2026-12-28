@@ -44,6 +44,7 @@ final readonly class SitePages
             return null;
         }
         $page = $all[$path];
+        $share = self::image($landing, 'share-'.ltrim($path, '/'), $share);
         $kinds = is_int($landing['kinds']) ? (string) $landing['kinds'] : '';
         $fill = fn (string $text): string => str_replace('{tipos}', $kinds, $text);
 

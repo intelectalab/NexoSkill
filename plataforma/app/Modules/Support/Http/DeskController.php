@@ -116,6 +116,11 @@ final readonly class DeskController
         return $this->http->away($request, $person);
     }
 
+    public function saveHolidays(Request $request): JsonResponse
+    {
+        return $this->http->saveHolidays($request);
+    }
+
     public function saveReply(Request $request, ?string $reply = null): JsonResponse
     {
         return $this->http->saveReply($request, $reply);

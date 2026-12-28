@@ -1,4 +1,3 @@
-import type { Role } from '../institution/api';
 import type { Impact, Priority, Status, TicketEvent, Tray } from './api';
 
 import { ended } from '../dates';
@@ -28,6 +27,8 @@ export const texts = {
     ask: 'Hacer una consulta',
     mine: 'Mis consultas',
     questions: 'Preguntas frecuentes',
+    search: 'Buscar en las preguntas',
+    nothing: 'Ninguna habla de eso. Haz una consulta.',
     to: {
       COORDINATOR: 'Si no encuentras la respuesta, pregúntale al equipo de NexoSkill.',
       other: 'Si no encuentras la respuesta, pregúntale a tu institución.',
@@ -240,7 +241,23 @@ export const texts = {
     byTag: 'Por etiqueta',
     noReport: 'No llegó ningún ticket en esas fechas.',
     setup: 'Áreas y tiempos',
-    setupTabs: { areas: 'Áreas', replies: 'Respuestas guardadas', away: 'Vacaciones' },
+    setupTabs: {
+      areas: 'Áreas',
+      replies: 'Respuestas guardadas',
+      away: 'Vacaciones',
+      holidays: 'Feriados',
+    },
+    holidays: {
+      about:
+        'Ese día no se atiende y los plazos no corren. Rige para lo que se pregunte desde ahora.',
+      none: 'No hay feriados anotados.',
+      day: 'Día',
+      name: 'Qué se celebra',
+      add: 'Agregar',
+      peru: (year: number) => `Agregar los nacionales de ${String(year)}`,
+      remove: (name: string) => `Quitar ${name}`,
+      repeated: 'Ese día ya está en la lista.',
+    },
     attends: 'Atienden',
     nobodyYet: 'Nadie todavía',
     openHours: (days: string, opens: string, closes: string) => `${days}, de ${opens} a ${closes}`,
@@ -342,81 +359,4 @@ export const texts = {
   next: 'Siguiente',
   pages: 'Páginas',
   page: (page: number, pages: number) => `Página ${String(page)} de ${String(pages)}`,
-};
-
-/** Lo que más se pregunta, según quién es. */
-export const questions: Record<Role, [string, string][]> = {
-  STUDENT: [
-    [
-      '¿Dónde veo mis notas?',
-      'En «Mis notas». Entra a un curso para ver cada actividad y el comentario de tu docente.',
-    ],
-    [
-      'No puedo abrir una actividad',
-      'Puede que todavía no empiece, que ya haya vencido o que primero tengas que terminar otra. El curso lo dice al lado de la actividad. Si no es eso, haz una consulta.',
-    ],
-    [
-      '¿Cuándo recibo mi certificado?',
-      'Cuando terminas el curso y cumples lo que pide. Aparece en «Mis certificados», y desde ahí lo descargas.',
-    ],
-    [
-      'Olvidé mi contraseña',
-      'En el ingreso, elige «Olvidé mi contraseña» y te llega un correo. Si entras con un código en vez de un correo, pídele otra clave a tu institución.',
-    ],
-    [
-      'Me llegan muchos correos',
-      'Toca tu nombre, arriba a la derecha, y ahí apagas los avisos por correo.',
-    ],
-  ],
-  TEACHER: [
-    [
-      'Mis alumnos no ven el curso',
-      'Revisa que el curso esté publicado y que ellos estén inscritos: las dos cosas se ven dentro del curso.',
-    ],
-    [
-      '¿Puedo traer preguntas que ya tengo?',
-      'Sí. En «Banco de preguntas» puedes traerlas desde Moodle, Excel o CSV.',
-    ],
-    [
-      '¿Dónde está lo que me falta calificar?',
-      'En «Por calificar», con las tareas y las respuestas abiertas de todos tus cursos.',
-    ],
-    [
-      'No veo un botón que otros docentes sí tienen',
-      'Tu rol no lo permite. Un administrador de tu institución puede cambiarlo.',
-    ],
-  ],
-  PARENT: [
-    [
-      'No veo a mi hijo o hija',
-      'La institución tiene que confirmar que es de tu familia. Apenas lo hace, te llega un aviso.',
-    ],
-    [
-      '¿Cómo justifico una falta?',
-      'En «Asistencia», toca la falta y escribe el motivo. El docente la acepta o no, y te avisa.',
-    ],
-    [
-      '¿Cómo hablo con un docente?',
-      'En «Mensajes», con «Escribir». Puedes hablar con sus docentes y con la institución.',
-    ],
-    ['Olvidé mi contraseña', 'En el ingreso, elige «Olvidé mi contraseña» y te llega un correo.'],
-  ],
-  COORDINATOR: [
-    [
-      '¿Cómo agrego a muchos alumnos?',
-      'En «Alumnos», con «Cargar lista». Ahí mismo descargas la plantilla para llenarla en Excel.',
-    ],
-    [
-      'Un administrador perdió su teléfono',
-      'Abre su ficha y quita el teléfono: al ingresar vincula otro. Si es el único administrador, haz una consulta y lo quitamos nosotros.',
-    ],
-    [
-      'Quiero que un docente no pueda cambiar notas',
-      'En «Roles y permisos», desde el inicio, crea un rol sin ese permiso y dáselo en su ficha.',
-    ],
-    [
-      '¿Cómo cambio los colores y el logo?',
-      'En «Marca». Lo que cambias se ve en todas las pantallas de tu institución.',
-    ],
-  ],
 };

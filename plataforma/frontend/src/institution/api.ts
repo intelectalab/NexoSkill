@@ -2,7 +2,7 @@ import { request } from '../http';
 import type { KidWay } from '../kids/api';
 import type { Permission } from '../permissions';
 import { hrefOf } from '../router';
-import type { Template } from '../template';
+import type { Feature, Template } from '../template';
 import type { Look } from '../theme/look';
 import type { Level, SiteStyle } from '../theme/palette';
 import type { PhoneSetup } from '../ui/SecondStep';
@@ -45,6 +45,9 @@ export interface Institution {
   kid_doors?: KidWay[] | null;
   /** Se puede crear con IA. */
   ai?: boolean;
+  /** Lo que su plan no trae, y de eso, lo que no ven el alumno ni su familia. */
+  beyond_plan?: Feature[];
+  hidden_by_plan?: Feature[];
   /** Su plan trae marca propia: sin ella se ve con el aspecto de su tipo. */
   own_brand?: boolean;
   /** Es la cuenta personal de un docente: una sola persona, sin administración. */

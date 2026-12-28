@@ -5,7 +5,9 @@ declare(strict_types=1);
 use App\Modules\Platform\Domain\Landing;
 use App\Modules\Platform\Domain\SiteImage;
 use App\Modules\Platform\Http\SiteController;
+use App\Modules\Platform\Infrastructure\LandingData;
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
+use App\Modules\Platform\Infrastructure\SitePages;
 use App\Modules\Platform\Infrastructure\TeamStore;
 use App\Modules\Questions\Domain\KindCatalog;
 use Illuminate\Http\UploadedFile;
@@ -102,7 +104,11 @@ it('cada imagen se rehace, se reemplaza, se encuadra y vuelve a la inicial', fun
     $this->get('http://nexoskill.test'.$first)->assertOk()->assertHeader('Content-Type', 'image/webp');
     $this->putJson($box, ['alt' => 'Un taller', 'x' => 101, 'y' => 1])->assertJsonValidationErrorFor('x');
     $this->putJson($box, ['alt' => 'Un taller', 'x' => 20, 'y' => 80])->assertOk()
-        ->assertJsonPath('data.images.company', ['url' => $first, 'alt' => 'Un taller', 'x' => 20, 'y' => 80]);
+        ->assertJsonPath('data.images.company', ['url' => $first, 'alt' => 'Un taller', 'x' => 20, 'y' => 80, 'author' => '', 'source_url' => '', 'license' => '']);
+    // Una foto de otra persona lleva su nombre y de dónde salió
+    $this->putJson($box, ['alt' => 'x', 'x' => 1, 'y' => 1, 'license' => 'CCBY'])->assertJsonValidationErrors(['author', 'source_url']);
+    $this->putJson($box, ['alt' => 'x', 'x' => 1, 'y' => 1, 'license' => 'NC'])->assertJsonValidationErrorFor('license');
+    $this->putJson($box, ['alt' => 'x', 'x' => 1, 'y' => 1, 'license' => 'CCBY', 'author' => 'Luz', 'source_url' => 'https://fotos.test/1'])->assertOk()->assertJsonPath('data.images.company.author', 'Luz');
 
     // La nueva es otra foto: ni la descripción ni el encuadre de la anterior le sirven, y la anterior ya no ocupa sitio
     $second = $this->postJson($box, ['image' => UploadedFile::fake()->image('y.jpg', 20, 20)])->assertOk()->json('data.images.company');
@@ -110,6 +116,25 @@ it('cada imagen se rehace, se reemplaza, se encuadra y vuelve a la inicial', fun
     $this->putJson(LANDING_ADMIN, $this->content)->assertJsonPath('data.images.company.url', $second['url']);
     $this->deleteJson($box)->assertOk()->assertJsonMissingPath('data.images.company');
     expect($disk->allFiles())->toBe([])->and(SiteImage::BOXES)->toHaveCount(9);
+});
+
+it('una página se comparte con su imagen, y sin ella con la general', function (): void {
+    ($this->enter)();
+    $page = fn (): array => app(SitePages::class)->find('/como-funciona', app(LandingData::class)->all());
+    expect($page()['image'])->toBe(SitePages::SHARED);
+    $all = $this->postJson(LANDING_ADMIN.'/images/share', ['image' => UploadedFile::fake()->image('x.png', 1200, 630)])->assertOk()->json('data.images.share.url');
+    expect($page()['image'])->toBe($all);
+    $own = $this->postJson(LANDING_ADMIN.'/images/share-como-funciona', ['image' => UploadedFile::fake()->image('y.png', 1200, 630)])->assertOk()->json('data.images.share-como-funciona.url');
+    expect($page()['image'])->toBe($own);
+    $this->get('http://nexoskill.test'.$own)->assertOk();
+});
+
+it('los créditos de IA salen en Precios solo si el servidor tiene IA', function (): void {
+    config(['services.ai.key' => '']);
+    $this->getJson(LANDING)->assertOk()->assertJsonPath('data.credits', null);
+    config(['services.ai.key' => 'de-prueba']);
+    $credits = $this->getJson(LANDING)->json('data.credits');
+    expect($credits['packs'][0])->toHaveKeys(['credits', 'price', 'valid_months'])->and($credits['tariffs']['QUESTION'])->toBe(1);
 });
 
 it('cada página del sitio llega con su título, su descripción y sus datos', function (): void {

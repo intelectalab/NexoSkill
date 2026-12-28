@@ -116,6 +116,17 @@ export const pageTexts = {
     more: '¿Necesitas algo distinto?',
     talk: 'Conversemos',
     questions: 'Sobre los pagos',
+    credits: {
+      title: 'Crea cursos y preguntas con créditos',
+      about:
+        'Un crédito alcanza para una pregunta comprobada. Los planes con IA traen créditos cada mes; si necesitas más, se compran aparte. Tus alumnos no los ven.',
+      pack: (n: number) => `${new Intl.NumberFormat('es-PE').format(n)} créditos`,
+      each: (price: string, months: number) =>
+        `${price} por crédito. Vencen ${months === 1 ? 'al mes' : 'a los 12 meses'}.`,
+      spent: 'En qué se gastan',
+      cost: (n: number) => (n === 1 ? '1 crédito' : `${String(n)} créditos`),
+      free: 'Si la IA falla o una pregunta no pasa la revisión, no se cobra.',
+    },
   },
   about: {
     why: 'Por qué NexoSkill',

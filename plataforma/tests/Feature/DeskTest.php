@@ -7,9 +7,11 @@ use App\Modules\Platform\Application\WatchTeamTickets;
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
 use App\Modules\Platform\Infrastructure\TeamStore;
 use App\Modules\Support\Application\WatchTickets;
+use App\Shared\Desk\WorkingClock;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Routing\Route as RouteInfo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -45,7 +47,7 @@ it('el tema decide el área, el plazo corre en horas hábiles y se detiene al re
     ($this->as)('admin');
     $ticket = $this->school->call('GET', "/support/desk/$id")->assertOk()->assertJsonPath('data.priority', 'HIGH')->json('data');
     // Una hora el viernes y tres el lunes
-    expect(Carbon\Carbon::parse($ticket['due_at'])->toDateTimeString())->toBe('2026-12-21 16:00:00');
+    expect(Carbon::parse($ticket['due_at'])->toDateTimeString())->toBe('2026-12-21 16:00:00');
     $this->travelTo('2026-12-21 14:00:00');
     $this->school->call('POST', "/support/desk/$id", ['body' => '¿Qué navegador usas?'])->assertJsonPath('data.status', 'WAITING')->assertJsonPath('data.due_at', null)->assertJsonPath('data.assignee_id', $this->admin);
     $this->travelTo('2026-12-22 14:00:00');
@@ -53,7 +55,7 @@ it('el tema decide el área, el plazo corre en horas hábiles y se detiene al re
     $this->school->call('POST', "/support/$id", ['body' => 'Chrome'])->assertJsonPath('data.status', 'IN_PROGRESS');
     ($this->as)('admin');
     // Quedaban dos horas
-    expect(Carbon\Carbon::parse($this->school->call('GET', "/support/desk/$id")->json('data.due_at'))->toDateTimeString())->toBe('2026-12-22 16:00:00');
+    expect(Carbon::parse($this->school->call('GET', "/support/desk/$id")->json('data.due_at'))->toDateTimeString())->toBe('2026-12-22 16:00:00');
 });
 
 it('la nota interna no la ve quien preguntó, ni con una consulta directa', function (): void {
@@ -88,6 +90,45 @@ it('se asigna, se cambia de área y todo queda en el historial', function (): vo
     foreach (['tag=video' => 1, 'tag=otra' => 0, 'q=blanco' => 1, 'q=TK-0001' => 1, 'q=Luis' => 1, 'q=nada' => 0, "assignee={$this->segunda}" => 1, 'priority=LOW' => 0, "area={$areas['Pagos']}" => 1] as $query => $count) {
         $this->school->call('GET', "/support/desk?$query")->assertOk()->assertJsonCount($count, 'data');
     }
+});
+
+it('en un feriado el plazo no corre, y cada lado tiene los suyos', function (): void {
+    ($this->as)('admin');
+    $this->travelTo('2027-07-27 22:00:00');   // martes, 17:00 en Lima
+    $set = fn (array $days) => $this->school->call('PUT', '/support/desk/setup/holidays', ['holidays' => $days]);
+    $set([['day' => '2027-07-28', 'name' => 'Fiestas Patrias'], ['day' => '2027-07-28', 'name' => 'Otra vez']])->assertUnprocessable();
+    $set([['day' => '2020-07-28', 'name' => 'Vieja']])->assertUnprocessable();
+    $set([['day' => '2027-07-29', 'name' => 'Fiestas Patrias'], ['day' => '2027-07-28', 'name' => ' Fiestas  Patrias ']])->assertOk()->assertJsonPath('data.holidays', [['day' => '2027-07-28', 'name' => 'Fiestas Patrias'], ['day' => '2027-07-29', 'name' => 'Fiestas Patrias']]);
+    $clock = new WorkingClock([1, 2, 3, 4, 5], '08:00', '18:00', 'America/Lima', ['2027-07-28' => 'x', '2027-07-29' => 'x']);
+    // Queda una hora del martes; miércoles y jueves son feriados: lo demás es del viernes
+    expect($clock->add(now(), 180)->setTimezone('America/Lima')->format('D H:i'))->toBe('Fri 10:00')
+        ->and($clock->between(now(), now()->addDays(3)))->toBe(600);
+
+    ($this->as)('luis');
+    $id = ($this->ask)(['impact' => 'BLOCKED']);
+    ($this->as)('admin');
+    $due = $this->school->call('GET', "/support/desk/$id")->assertOk()->json('data.due_at');
+    expect($due)->not->toBeNull()->and(Carbon::parse($due)->setTimezone('America/Lima')->format('D H:i'))->toBe('Fri 11:00');
+});
+
+it('la ayuda la escribe el equipo y cada quien lee la suya', function (): void {
+    $before = School::db()->table('platform_help')->pluck('id')->all();
+    $team = asTeam($this, platformAdmin());
+    $ask = ['title' => '¿Cómo descargo mi avance?', 'body' => 'En «Avance».', 'position' => 9, 'is_published' => true, 'roles' => ['STUDENT', 'PARENT']];
+    $team->postJson(DESK.'/help', [...$ask, 'roles' => []])->assertJsonValidationErrorFor('roles');
+    $list = $team->postJson(DESK.'/help', $ask)->assertOk()->json('data');
+    $id = collect($list)->firstWhere('title', $ask['title'])['id'];
+    $seen = function (string $who) use ($ask): bool {
+        ($this->as)($who);
+
+        return collect($this->school->call('GET', '/support/help')->assertOk()->json('data'))->contains('title', $ask['title']);
+    };
+    expect($seen('luis'))->toBeTrue()->and($seen('admin'))->toBeFalse();
+    $team = asTeam($this, platformAdmin());
+    $team->putJson(DESK."/help/$id", [...$ask, 'is_published' => false])->assertOk();
+    expect($seen('luis'))->toBeFalse();
+    asTeam($this, platformAdmin())->deleteJson(DESK."/help/$id")->assertOk();
+    expect(School::db()->table('platform_help')->pluck('id')->all())->toEqualCanonicalizing($before)->and($before)->not->toBe([]);
 });
 
 it('el reparto automático elige a quien tiene menos, y no a quien está de vacaciones', function (): void {
@@ -219,7 +260,7 @@ it('toda dirección del equipo pide un permiso, y cada rol entra solo a lo suyo'
     foreach ($routes as $route) {
         expect(collect($route->gatherMiddleware())->contains(fn (mixed $m): bool => is_string($m) && str_contains($m, 'EnsureTeamMay:')))->toBeTrue($route->uri());
     }
-    $can = ['Soporte' => ['support', 'institutions'], 'Ventas' => ['leads'], 'Contenido' => ['posts']];
+    $can = ['Soporte' => ['support', 'institutions'], 'Ventas' => ['leads', 'support'], 'Contenido' => ['posts']];
     foreach ($can as $role => $allowed) {
         $team = asTeam($this, platformAdmin(role: $role));
         foreach (['support', 'institutions', 'leads', 'posts', 'complaints', 'team'] as $page) {

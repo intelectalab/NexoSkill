@@ -35,6 +35,8 @@ export interface CreditSetup {
   plan_valid_months: number;
   daily_usd: number | string;
   daily_free_usd: number | string;
+  /** Lo que cuesta guardar un GB al mes. Null: no se calcula. */
+  storage_gb_usd: number | string | null;
 }
 export interface CreditDesk {
   /** El servidor tiene la llave del proveedor. */

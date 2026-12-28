@@ -48,6 +48,10 @@ final readonly class LeadController
         $request->validate(['trial' => ['required', 'boolean'], 'invite' => ['required', 'boolean'], 'first_name' => ['required_if_accepted:invite', 'nullable', 'string', 'max:80'], 'last_name' => ['required_if_accepted:invite', 'nullable', 'string', 'max:80'], 'email' => ['required_if_accepted:invite', 'nullable', 'string', 'email', 'max:254']],
             ['first_name.*' => 'Escribe su nombre.', 'last_name.*' => 'Escribe su apellido.', 'email.*' => 'Escribe un correo válido.']);
         $admin = self::admin();
+        // Ventas da pruebas; un aula sin plazo la crea quien administra las instituciones
+        if (! $request->boolean('trial') && ! $admin->may('institutions.edit')) {
+            throw ValidationException::withMessages(['trial' => 'Tu rol solo crea aulas de prueba.']);
+        }
         $id = $this->side()->db()->transaction(function () use ($request, $store, $plans, $lead, $admin): string {
             if ($this->work()->locked($lead)->client_id !== null) {
                 throw ValidationException::withMessages(['name' => 'Ya tiene su aula.']);

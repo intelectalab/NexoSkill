@@ -295,6 +295,16 @@ function Setup({
             error={e.daily_free_usd}
             onChange={(x) => setConfig({ ...config, daily_free_usd: x.target.value })}
           />
+          <Field
+            label={t.storageGb}
+            hint={t.storageGbHint}
+            type="number"
+            min={0}
+            step="0.0001"
+            value={config.storage_gb_usd ?? ''}
+            error={e.storage_gb_usd}
+            onChange={(x) => setConfig({ ...config, storage_gb_usd: x.target.value || null })}
+          />
         </div>
         <p className="text-muted">{t.future}</p>
         {sets && (
