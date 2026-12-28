@@ -36,7 +36,8 @@ it('la empresa ve cómo va su gente, solo de quien fue informado', function (): 
     $this->school->call('DELETE', '/session');
     $page = ($this->look)($link)->assertOk()->assertJsonPath('data.company', 'Minera Sur')->assertJsonPath('data.deals.0.hidden', 1)->assertJsonCount(1, 'data.deals.0.workers')->json('data');
     expect($page['deals'][0]['workers'][0])->toMatchArray(['name' => 'Luis Prueba', 'percent' => 0])->toHaveKeys(['id', 'last_seen'])->toHaveCount(4)
-        ->and(json_encode($page))->not->toContain('ejemplo.test')->not->toContain('900');
+        // Sin los identificadores, que son al azar y a veces llevan un 900
+        ->and(preg_replace('/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/', '', (string) json_encode($page)))->not->toContain('ejemplo.test')->not->toContain('900');
     ($this->look)('otro')->assertStatus(410);
 
     $this->school->signIn('admin@ejemplo.test')->assertOk();

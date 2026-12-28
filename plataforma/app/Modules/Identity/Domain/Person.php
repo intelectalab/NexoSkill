@@ -23,6 +23,8 @@ final readonly class Person
         public string $roleName = '',
         /** @var list<string>|null null: su rol no tiene límites */
         public ?array $permissions = null,
+        /** La única cuenta de prueba que el servidor deja entrar sin el código del teléfono. */
+        public bool $withoutPhone = false,
     ) {}
 
     /** Un rol solo quita: lo que cada tipo de cuenta alcanza lo deciden las rutas. */
@@ -45,7 +47,7 @@ final readonly class Person
     /** Un administrador ve los datos de todos, también de menores: su contraseña sola no alcanza. */
     public function needsPhone(): bool
     {
-        return $this->role === Role::Administrator;
+        return $this->role === Role::Administrator && ! $this->withoutPhone;
     }
 
     public function canUseAccount(): bool

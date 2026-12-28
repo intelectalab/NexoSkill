@@ -251,6 +251,23 @@ it('un administrador vincula su teléfono la primera vez, y sin el código no ve
     $this->school->call('POST', '/session/code', ['code' => $code])->assertJsonValidationErrorFor('code');
 });
 
+it('una sola cuenta de prueba administra sin el código; las demás lo siguen pidiendo', function (): void {
+    $id = $this->school->person('COORDINATOR', 'prueba@ejemplo.test');
+    $this->school->person('COORDINATOR', 'admin@ejemplo.test');
+    School::asSystem(fn ($db) => $db->table('user_credentials')->where('user_id', $id)->update(['two_factor_secret_enc' => null]));
+    $enter = fn (string $email) => $this->school->call('POST', '/session', ['identifier' => $email, 'password' => School::PASSWORD]);
+
+    config(['auth.without_phone' => $id]);
+    $enter('admin@ejemplo.test')->assertOk()->assertJsonPath('data.second_step', true);
+    $enter('prueba@ejemplo.test')->assertOk()->assertJsonPath('data.id', $id);
+    $this->school->call('GET', '/people?role=STUDENT')->assertOk();
+
+    // Al retirar la excepción, su sesión abierta deja de servir
+    config(['auth.without_phone' => '']);
+    $this->school->call('GET', '/people?role=STUDENT')->assertUnauthorized();
+    $enter('prueba@ejemplo.test')->assertJsonPath('data.second_step', true);
+});
+
 it('el código del administrador se bloquea tras 5 fallos y vence a los 10 minutos', function (): void {
     $this->school->person('COORDINATOR', 'admin@ejemplo.test');
     $password = fn () => $this->school->call('POST', '/session', ['identifier' => 'admin@ejemplo.test', 'password' => School::PASSWORD])->assertOk();

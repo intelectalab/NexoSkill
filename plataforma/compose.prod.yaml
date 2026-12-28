@@ -25,6 +25,8 @@ x-app: &app
     CONTENT_URL: ${CONTENT_DOMAIN:+https://${CONTENT_DOMAIN}}
     APP_LOCALE: es
     HASH_DRIVER: argon2id
+    # Identificador de una sola cuenta de prueba que administra y entra sin el código del teléfono. Vacío, ninguna
+    SIN_AUTENTICADOR: ${SIN_AUTENTICADOR-}
     LOG_CHANNEL: stderr
     LOG_LEVEL: info
     LOG_STDERR_FORMATTER: Monolog\Formatter\JsonFormatter

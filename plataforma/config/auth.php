@@ -19,4 +19,7 @@ return [
 
     'passwords' => [],
 
+    // La única cuenta de institución que administra y entra solo con su contraseña. Es para pruebas
+    'without_phone' => env('SIN_AUTENTICADOR', ''),
+
 ];
