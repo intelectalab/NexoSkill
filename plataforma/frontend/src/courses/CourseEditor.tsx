@@ -47,7 +47,7 @@ const needs: Partial<Record<Tab, Permission>> = {
   settings: 'courses.edit',
 };
 
-export function CourseEditor({ id }: { id: string }) {
+export function CourseEditor({ id, admin = false }: { id: string; admin?: boolean }) {
   const say = useSay();
   const [course, setWhole] = useState<Draft | null>(null);
   // Al guardar no vuelven los docentes ni lo que más usa, que solo vienen al abrir el curso
@@ -77,7 +77,8 @@ export function CourseEditor({ id }: { id: string }) {
   const grades = allows(permissions, 'grades.change');
   const mocks = [useFeature('mocks'), allows(permissions, 'exams.manage')].every(Boolean);
   const [queue] = useLoad(
-    (signal) => (grades && !visiting ? grading.queue(signal) : Promise.resolve([])),
+    // La lista de lo que falta calificar es de quien enseña
+    (signal) => (grades && !admin && !visiting ? grading.queue(signal) : Promise.resolve([])),
     id,
   );
 

@@ -112,6 +112,26 @@ it('el equipo de NexoSkill abre lo que le mandan en una consulta y nada más, y 
     $this->get('http://nexoskill.test/api/v1/site/files/'.Str::uuid())->assertNotFound();
 });
 
+it('un archivo de un ticket no se abre desde otra institución, ni escribiendo su número en un ticket propio', function (): void {
+    ($this->as)('admin');
+    $sent = ($this->put)(UploadedFile::fake()->image('error.png', 40, 20), 'image')->json('data.id');
+    $this->school->call('POST', '/support', ['subject' => 'Error', 'topic' => 'OTHER', 'body' => "![Un error](imagen:$sent mediana centro)"])->assertCreated();
+    $this->school->call('GET', "/text-files/$sent")->assertOk();
+
+    $other = new School($this);
+    $other->person('COORDINATOR', 'director@ejemplo.test');
+    $this->school->call('DELETE', '/session');
+    $other->signIn('director@ejemplo.test')->assertOk();
+    $other->call('GET', "/text-files/$sent")->assertNotFound();
+    $other->call('POST', '/support', ['subject' => 'Copia', 'topic' => 'OTHER', 'body' => "![Ajena](imagen:$sent mediana centro)"]);
+    $other->call('GET', "/text-files/$sent")->assertNotFound();
+    $other->call('DELETE', '/session');
+
+    // Y el equipo sigue viendo la de quien la mandó
+    $seen = asTeam($this, platformAdmin())->get(PLATFORM."/support/files/$sent");
+    $seen->assertOk();
+});
+
 it('un aviso guarda sus marcas, y la notificación llega sin ellas y sin signos invisibles', function (): void {
     ($this->as)('admin');
     $this->school->call('POST', '/announcements', ['title' => 'Reunión', 'body' => "Es **mañana**\u{0007}\u{202E}", 'audience' => 'STUDENTS', 'course_id' => null, 'until' => null, 'email' => false])->assertSuccessful();

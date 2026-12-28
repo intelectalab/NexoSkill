@@ -36,8 +36,7 @@ final class InstitutionController
             'own_brand' => $ownBrand,
             'template' => Template::of($institution->level, $institution->template_json),
             // Al alumno no se le muestra; a quien enseña o administra se le explica
-            'beyond_plan' => $features->beyondPlan(),
-            'hidden_by_plan' => $features->hiddenByPlan(),
+            ...$features->plan(),
             'needs_setup' => $institution->setup_at === null,
             'logo' => AppearanceController::logoUrl($institution->logo_file_id),
             'login_title' => $institution->login_title,

@@ -161,3 +161,14 @@ export CLAVE=una-inventada-larga
 ensayo exec -T -e CLAVE app php docker/prod/carga-datos.php
 node docker/prod/carga.mjs
 ```
+
+Resultado del 28 de diciembre de 2026: los 300 terminan y no se pierde ninguna respuesta. Cuánto tarda en guardarse una respuesta, en milisegundos:
+
+| Procesador | Entran en | La mitad | El 95 % |
+|---|---|---|---|
+| 4 hilos (2 núcleos reales) | 2 minutos (`LLEGADA=120`) | 55 | 295 |
+| 4 núcleos reales | 2 minutos | 44 | 66 |
+| 4 hilos (2 núcleos reales) | 20 segundos | 1276 | 3913 |
+| 4 núcleos reales | 20 segundos | 98 | 2065 |
+
+Lo que más cuesta es ingresar: comprobar una contraseña ocupa el procesador a propósito. Para un examen grande conviene abrir el ingreso unos minutos antes.

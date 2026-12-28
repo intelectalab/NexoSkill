@@ -14,18 +14,12 @@ interface Features
     public function ownBrand(): bool;
 
     /**
-     * De la plantilla, lo que su plan no trae.
+     * De la plantilla, lo que su plan no trae, y de eso, lo que ni el alumno ni la familia ven: un certificado ya
+     * entregado sigue siendo suyo.
      *
-     * @return list<string>
+     * @return array{beyond_plan: list<string>, hidden_by_plan: list<string>}
      */
-    public function beyondPlan(): array;
-
-    /**
-     * De eso, lo que ni el alumno ni la familia ven. Un certificado ya entregado sigue siendo suyo.
-     *
-     * @return list<string>
-     */
-    public function hiddenByPlan(): array;
+    public function plan(): array;
 
     /** Las demás solo dejan de mostrarse; vender, además, se cierra. */
     public function sells(): bool;

@@ -277,7 +277,7 @@ export function Home({
       if (courseId && itemId && !isTab(itemId))
         return <StaffItem key={itemId} courseId={courseId} itemId={itemId} />;
       return courseId ? (
-        <CourseEditor key={courseId} id={courseId} />
+        <CourseEditor key={courseId} id={courseId} admin={me.role === 'COORDINATOR'} />
       ) : (
         <CourseList admin={me.role === 'COORDINATOR'} />
       );

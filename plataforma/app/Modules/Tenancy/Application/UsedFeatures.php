@@ -27,18 +27,13 @@ final readonly class UsedFeatures implements Features
         return (bool) DB::table('tenant_settings')->value('own_brand') && $this->plan->allows('OWN_BRAND');
     }
 
-    public function beyondPlan(): array
+    public function plan(): array
     {
-        return array_values(array_filter(array_keys(self::NEEDS), fn (string $feature): bool => ! $this->plan->allows(self::NEEDS[$feature])));
-    }
-
-    public function hiddenByPlan(): array
-    {
-        $beyond = $this->beyondPlan();
+        $beyond = array_values(array_filter(array_keys(self::NEEDS), fn (string $feature): bool => ! $this->plan->allows(self::NEEDS[$feature])));
         // Lo pregunta también quien todavía no ingresa
         $issued = in_array('certificates', $beyond, true) && $this->context->elevate(fn (): bool => DB::table('certificates')->exists());
 
-        return $issued ? array_values(array_diff($beyond, ['certificates'])) : $beyond;
+        return ['beyond_plan' => $beyond, 'hidden_by_plan' => $issued ? array_values(array_diff($beyond, ['certificates'])) : $beyond];
     }
 
     public function sells(): bool

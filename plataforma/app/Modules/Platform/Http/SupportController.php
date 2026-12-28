@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use stdClass;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** Lo que las administraciones de las instituciones le preguntan al equipo de NexoSkill. Cada persona del equipo ve lo que le toca. */
 final readonly class SupportController
@@ -143,10 +144,22 @@ final readonly class SupportController
     /** Un archivo que alguien puso en un ticket que esta persona ve. Ningún otro de su institución se abre desde aquí. */
     public function textFile(Request $request, string $file, TextFiles $files): Response
     {
-        $message = $this->side->db()->table('support_messages')->where('body', 'like', "%$file%")->get(['tenant_id', 'ticket_id', 'body'])->first(fn (stdClass $m): bool => Marks::shows($m->body, $file)) ?? abort(404);
-        $this->http($request)->desk->find($message->ticket_id);
+        $messages = $this->side->db()->table('support_messages')->where('body', 'like', "%$file%")->get(['tenant_id', 'ticket_id', 'body'])->filter(fn (stdClass $m): bool => Marks::shows($m->body, $file));
+        // Quien escribe el número de un archivo ajeno no tapa el de quien lo mandó: se busca donde de verdad está
+        foreach ($messages as $message) {
+            try {
+                $this->http($request)->desk->find($message->ticket_id);
+            } catch (NotFoundHttpException) {
+                // Un ticket que esta persona no ve no le abre nada
+                continue;
+            }
+            $sent = $this->context->runForTenant($message->tenant_id, fn (): ?Response => $files->open($file));
+            if ($sent !== null) {
+                return $sent;
+            }
+        }
 
-        return $this->context->runForTenant($message->tenant_id, fn (): ?Response => $files->open($file)) ?? abort(404);
+        return abort(404);
     }
 
     /** @return list<array{id: string, name: string}> */
