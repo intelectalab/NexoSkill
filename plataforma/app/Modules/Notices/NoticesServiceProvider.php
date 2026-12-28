@@ -35,6 +35,7 @@ use App\Modules\Notices\Http\NoticeController;
 use App\Modules\Notices\Http\ReminderController;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Questions\Domain\Events\ExamExcepted;
+use App\Modules\Questions\Domain\Events\FilesRead;
 use App\Modules\Reports\Domain\Events\StudentReminded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use App\Modules\Sales\Domain\Events\InstallmentDue;
@@ -91,6 +92,7 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(PlanNews::class, [WhenToNotify::class, 'plan']);
         Event::listen(CreditNews::class, [WhenToNotify::class, 'credits']);
         Event::listen(CourseWritten::class, [WhenToNotify::class, 'written']);
+        Event::listen(FilesRead::class, [WhenToNotify::class, 'filesRead']);
         Event::listen(ExcuseSent::class, [WhenToNotify::class, 'excuse']);
         Event::listen(ExcuseDecided::class, [WhenToNotify::class, 'excuseDecided']);
         Event::listen(DaySent::class, [WhenToNotify::class, 'day']);

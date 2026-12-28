@@ -4,17 +4,40 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application\Import;
 
+use App\Shared\Files\UnreadableFile;
+
 /** Preguntas en un texto, pegado o de un archivo .txt. Reconoce solo si es formato fácil, Aiken o GIFT. */
 final class QuestionText
 {
     public const string NO_REASON = 'No traía explicación. Si quieres, escribe por qué es esa la respuesta.';
 
-    /** @return list<Found> */
+    /**
+     * @return list<Found>
+     *
+     * @throws UnreadableFile
+     */
     public static function read(string $bytes): array
     {
-        $text = self::decoded($bytes);
+        $people = false;
+        $text = PeopleList::without(self::decoded($bytes), $people);
+        $found = Gift::looksLike($text) ? Gift::read($text) : EasyText::read($text);
 
-        return Gift::looksLike($text) ? Gift::read($text) : EasyText::read($text);
+        return $people ? self::warned($found) : $found;
+    }
+
+    /**
+     * @param  list<Found>  $found
+     * @return list<Found> con el aviso de que había datos de personas
+     *
+     * @throws UnreadableFile
+     */
+    public static function warned(array $found): array
+    {
+        if ($found === []) {
+            throw new UnreadableFile(PeopleList::ONLY);
+        }
+
+        return [$found[0]->with(['notes' => [...$found[0]->notes, PeopleList::NOTE]]), ...array_slice($found, 1)];
     }
 
     /** Un .txt de Windows puede venir en UTF-8, con o sin marca inicial, en UTF-16 o en Windows-1252. */

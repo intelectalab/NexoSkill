@@ -228,7 +228,8 @@ export const texts = {
         replace: 'Reemplazar la del banco',
         keep: 'Conservar las dos',
       },
-      privacy: 'No subas exámenes con nombres o notas de alumnos.',
+      privacy:
+        'No subas exámenes con nombres o notas de alumnos: si los traen, no se copian. Tus archivos se borran al guardar las preguntas, o a los 7 días.',
       tooMany: 'Son más de 50 archivos. Se tomaron los primeros 50.',
       kind: 'Ese archivo no se puede leer. Usa Word (.docx), Moodle XML, TXT, Excel (.xlsx) o CSV.',
       oldWord: 'Es un Word antiguo (.doc). Ábrelo y guárdalo como .docx.',
@@ -239,6 +240,14 @@ export const texts = {
       finished: (n: number) =>
         n === 1 ? 'Terminamos de leer tu archivo.' : `Terminamos de leer ${String(n)} archivos.`,
       goSee: 'Ver cómo llegaron',
+      sending: (at: number, of: number) => `Subiendo ${String(at)} de ${String(of)}…`,
+      away: 'Puedes salir de esta página: te avisaremos al terminar.',
+      back: 'Abriendo los archivos que subiste…',
+      waiting: (n: number) =>
+        n === 1
+          ? 'Tienes 1 archivo de preguntas por revisar.'
+          : `Tienes ${String(n)} archivos de preguntas por revisar.`,
+      open: 'Revisar',
       reading: (at: number, of: number) => `Leyendo ${String(at)} de ${String(of)}…`,
       savingFiles: (at: number, of: number) => `Guardando ${String(at)} de ${String(of)}…`,
       found: 'Encontradas',
@@ -288,7 +297,8 @@ export const texts = {
       license: 'Licencia',
       level: 'Nivel de las que no lo traen',
       chooseLevel: 'Elige un nivel',
-      topics: (names: string) => `Temas nuevos: ${names}.`,
+      topics: (names: string, more: number) =>
+        `Temas nuevos: ${names}${more === 0 ? '' : ` y ${String(more)} más`}.`,
       report: 'Descargar el informe',
       reportFile: 'informe-preguntas.csv',
       reportColumns: ['Archivo', 'Número', 'Línea', 'Pregunta', 'Qué pasa'],

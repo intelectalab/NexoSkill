@@ -103,10 +103,12 @@ final class MoodleXml
             };
 
             return new Found($number, Found::nameOf($stem), $topic, $unit, null, $data, array_values(array_unique($this->read->notes)),
-                before: mb_substr($before, 0, 600), kept: array_values(array_unique($this->read->kept)), pictures: $this->read->pictures());
+                before: in_array(PeopleList::NOTE, $this->read->notes, true) ? '' : mb_substr($before, 0, 600), kept: array_values(array_unique($this->read->kept)), pictures: $this->read->pictures());
         } catch (NotConverted $e) {
+            $people = in_array(PeopleList::NOTE, $this->read->notes, true);
+
             // Nunca el nombre que le puso Moodle: casi siempre viene cortado
-            return new Found($number, Found::nameOf(explode("\n", $before)[0]) ?: 'Sin enunciado', $topic, $unit, error: $e->getMessage(), before: mb_substr($before, 0, 4000));
+            return new Found($number, ($people ? '' : Found::nameOf(explode("\n", $before)[0])) ?: 'Sin enunciado', $topic, $unit, notes: $people ? [PeopleList::NOTE] : [], error: $e->getMessage(), before: $people ? '' : mb_substr($before, 0, 4000));
         }
     }
 

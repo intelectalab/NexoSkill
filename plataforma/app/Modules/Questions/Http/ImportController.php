@@ -9,6 +9,7 @@ use App\Modules\Questions\Application\Import\ExportQuestions;
 use App\Modules\Questions\Application\Import\ImportQuestions;
 use App\Modules\Questions\Application\Import\QuestionSheet;
 use App\Modules\Questions\Application\Import\QuestionText;
+use App\Modules\Questions\Application\Import\Readings;
 use App\Modules\Questions\Application\Import\Wanted;
 use App\Modules\Questions\Application\Import\WordTemplate;
 use App\Modules\Questions\Application\QuestionImages;
@@ -24,12 +25,19 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 /** Preguntas que vienen en un archivo de Moodle, de Word, de texto, Excel o CSV, o pegadas. */
 final readonly class ImportController
 {
+    /** Lo que admite un archivo de preguntas. */
+    public const array FILE = ['required', 'file', 'max:20480', 'extensions:xml,txt,docx,xlsx,csv'];
+
+    public const string WHICH = 'Sube un archivo de Moodle (.xml), Word (.docx), de texto (.txt), Excel (.xlsx) o CSV, de hasta 20 MB.';
+
     /** Sin «save» solo dice qué pasaría: el docente lo ve antes de aceptar. */
-    public function store(Request $request, string $bank, Banks $banks, ImportQuestions $import): JsonResponse
+    public function store(Request $request, string $bank, Banks $banks, ImportQuestions $import, Readings $readings): JsonResponse
     {
         $banks->authorize($bank);
         $request->validate([
-            'file' => ['required_without:text', 'file', 'max:20480', 'extensions:xml,txt,docx,xlsx,csv'],
+            'file' => ['required_without_all:text,reading', ...array_slice(self::FILE, 1)],
+            // Uno que ya se leyó en segundo plano: no se sube otra vez
+            'reading' => ['nullable', 'uuid'],
             'text' => ['nullable', 'string', 'max:300000'],
             'level' => [Rule::requiredIf($request->boolean('save')), 'nullable', 'integer', 'between:1,5'],
             'unit' => ['nullable', 'string', 'max:150'],
@@ -42,7 +50,7 @@ final readonly class ImportController
             'openings' => ['array', 'list', 'max:'.ImportQuestions::MAX], 'openings.*' => ['integer'],
             'save' => ['boolean'],
         ], [
-            'file.*' => 'Sube un archivo de Moodle (.xml), Word (.docx), de texto (.txt), Excel (.xlsx) o CSV, de hasta 20 MB.',
+            'file.*' => self::WHICH,
             'text.*' => 'Es demasiado texto junto. Tráelo en varias partes.',
             'level.*' => 'Elige un nivel del 1 al 5.',
             'unit.*' => 'La materia o unidad admite hasta 150 letras.',
@@ -53,7 +61,8 @@ final readonly class ImportController
         ]);
         set_time_limit(120);
         $file = $request->file('file');
-        $name = $file instanceof UploadedFile ? $file->getClientOriginalName() : '';
+        $waiting = $request->filled('reading') ? $readings->file($bank, $request->string('reading')->value()) : null;
+        $name = $waiting['name'] ?? ($file instanceof UploadedFile ? $file->getClientOriginalName() : '');
         $numbers = fn (string $field): array => array_values(array_map(intval(...), (array) $request->input($field, [])));
         $wanted = new Wanted(
             save: $request->boolean('save'),
@@ -61,7 +70,7 @@ final readonly class ImportController
             unit: $request->string('unit')->squish()->value() ?: 'Preguntas importadas',
             topicId: $request->input('topic'),
             // Sin tema, se propone el nombre del archivo
-            topic: Str::limit(Str::squish(strtr(pathinfo($name, PATHINFO_FILENAME), '_', ' ')), 150, '') ?: 'Importadas',
+            topic: Readings::topicOf($name),
             repeated: $request->input('repeated') ?? 'skip',
             source: Str::limit($name, 500, ''),
             imageAuthor: $request->string('image_author')->squish()->value(),
@@ -72,9 +81,17 @@ final readonly class ImportController
         );
 
         try {
-            $found = $file instanceof UploadedFile ? ImportQuestions::open($file->getPathname(), mb_strtolower($file->getClientOriginalExtension())) : QuestionText::read($request->string('text')->value());
+            $found = match (true) {
+                $waiting !== null => Readings::open($waiting['bytes'], $waiting['extension']),
+                $file instanceof UploadedFile => ImportQuestions::open($file->getPathname(), mb_strtolower($file->getClientOriginalExtension())),
+                default => QuestionText::read($request->string('text')->value()),
+            };
+            $result = $import($bank, $found, $wanted);
+            if ($waiting !== null && $wanted->save) {
+                $readings->forget($bank, [$request->string('reading')->value()]);
+            }
 
-            return new JsonResponse(['data' => $import($bank, $found, $wanted)]);
+            return new JsonResponse(['data' => $result]);
         } catch (UnreadableFile $e) {
             throw ValidationException::withMessages(['file' => $e->getMessage()]);
         }

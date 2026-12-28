@@ -34,6 +34,9 @@ export const noChoices: Choices = {
   openings: new Set(),
 };
 
+/** Con muchos archivos, la lista entera no se lee. */
+const NAMED = 6;
+
 type Seeing = { title: string; list: Listed[]; asks?: 'story' | 'openings' };
 
 /** Cómo llegó cada archivo, antes de guardar nada. */
@@ -285,7 +288,9 @@ export function Review({
         </div>
       )}
       {topics.length > 0 && settings.topic === '' && ready.length > 0 && (
-        <p className="text-muted">{t.topics(topics.join(', '))}</p>
+        <p className="text-muted">
+          {t.topics(topics.slice(0, NAMED).join(', '), Math.max(0, topics.length - NAMED))}
+        </p>
       )}
       <div className="flex flex-wrap gap-3">
         {toSave > 0 && (

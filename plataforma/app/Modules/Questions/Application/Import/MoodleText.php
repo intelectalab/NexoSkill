@@ -46,7 +46,13 @@ final class MoodleText
      */
     public function stem(string $html, array $files, bool $rich = true): string
     {
-        return $this->clean($html, $rich, $files);
+        $people = false;
+        $text = PeopleList::without($this->clean($html, $rich, $files), $people);
+        if ($people) {
+            $this->notes[] = PeopleList::NOTE;
+        }
+
+        return trim((string) preg_replace('/\n{3,}/', "\n\n", $text));
     }
 
     /** Una opción, una explicación u otro texto. Aquí no van imágenes. */
@@ -155,6 +161,10 @@ final class MoodleText
         }
         if ($lines === [] || (count($lines) === 1 && count($lines[0]) === 1)) {
             return null;
+        }
+        if (PeopleList::titles(...$lines[0])) {
+            $this->notes[] = PeopleList::NOTE;
+            throw new NotConverted('Trae una lista de alumnos con sus notas: no se guardó. Quítala en Moodle y expórtala otra vez.');
         }
         $this->kept[] = 'TABLE';
         $width = max(array_map(count(...), $lines));

@@ -6,6 +6,7 @@ export const texts = {
       n === 0 ? 'Avisos' : n === 1 ? 'Avisos: 1 sin leer' : `Avisos: ${String(n)} sin leer`,
     title: 'Avisos',
     empty: 'No tienes avisos.',
+    loading: 'Abriendo…',
     readAll: 'Marcar todos como leídos',
     unread: 'Sin leer',
     all: 'Ver los anuncios',

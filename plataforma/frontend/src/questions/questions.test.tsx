@@ -1474,6 +1474,57 @@ const found = (over: object = {}) => ({
 const imports = () =>
   calls.filter((c) => c.key === 'POST /banks/b/import').map((c) => c.body as FormData);
 
+/** Los que se subieron, con lo que se leyó de cada uno. El que no está aquí no se pudo leer. */
+const onServer = (results: Record<string, unknown>, waiting: string[] = []) => {
+  const names = [...waiting];
+  return {
+    'POST /banks/b/readings': (body?: unknown) => {
+      const { name } = (body as FormData).get('file') as File;
+      names.push(name);
+      return json({ data: { id: name } }, 201);
+    },
+    'GET /banks/b/readings': () =>
+      json({
+        data: names.map((name) =>
+          name in results
+            ? { id: name, name, state: 'READ', problem: null }
+            : { id: name, name, state: 'FAILED', problem: 'Está roto.' },
+        ),
+      }),
+    ...Object.fromEntries(
+      Object.entries(results).map(([name, data]) => [
+        `GET /banks/b/readings/${name}`,
+        () => json({ data }),
+      ]),
+    ),
+    'DELETE /banks/b/readings': () => new Response(null, { status: 204 }),
+  };
+};
+
+it('quien salió de la página encuentra sus archivos ya leídos al volver', async () => {
+  const user = userEvent.setup();
+  routes = {
+    'GET /bank': () => json({ data: { id: 'b', course_id: null, topics: [topic], readings: 2 } }),
+    'GET /banks/b/questions': () => page(),
+    ...onServer({ 'a.txt': found({ ready: [taken(1), taken(2)] }) }, ['a.txt', 'b.txt']),
+  };
+  render(<BankView />);
+  expect(
+    await screen.findByText('Tienes 2 archivos de preguntas por revisar.'),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Revisar' }));
+  await vi.waitFor(() =>
+    expect(screen.getByText('Listas', { selector: 'dt' }).nextSibling).toHaveTextContent('2'),
+  );
+  expect(screen.getByText('Está roto.')).toBeInTheDocument();
+  // Empezar de nuevo también los borra del servidor
+  await user.click(screen.getByRole('button', { name: 'Empezar de nuevo' }));
+  expect(calls.at(-1)).toMatchObject({
+    key: 'DELETE /banks/b/readings',
+    body: { ids: ['a.txt', 'b.txt'] },
+  });
+});
+
 it('sube varios archivos: uno que falla no detiene a los demás, y nada se guarda hasta aceptarlo', async () => {
   const user = userEvent.setup();
   localStorage.clear();
@@ -1509,13 +1560,13 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
     'GET /bank': () => json({ data: { id: 'b', course_id: null, topics: [topic] } }),
     'GET /banks/b/questions': () => page(),
     'POST /banks/b/import': (body) => {
-      const file = (body as FormData).get('file') as File | null;
-      if (file?.name === 'roto.xml') return json({ errors: { file: ['Está roto.'] } }, 422);
-      if (file?.name === 'otro.txt') return json({ data: found({ ready: [taken(1)] }) });
+      const sent = body as FormData;
+      if (sent.get('reading') === 'otro.txt') return json({ data: found({ ready: [taken(1)] }) });
       return json({
-        data: file === null ? found() : { ...first, saved: (body as FormData).get('save') === '1' },
+        data: sent.has('reading') ? { ...first, saved: sent.get('save') === '1' } : found(),
       });
     },
+    ...onServer({ 'banco.xml': first, 'otro.txt': found({ ready: [taken(1)], people: true }) }),
     'POST /questions/publish': () => new Response(null, { status: 204 }),
   };
   render(<BankView />);
@@ -1537,6 +1588,7 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
   expect(figure('Repetidas')).toHaveTextContent('2');
   expect(screen.getByText('Está roto.')).toBeInTheDocument();
   expect(screen.getByText('Temas nuevos: Mate · Geometría.')).toBeInTheDocument();
+  expect(screen.getByText(/Traía nombres o notas de personas/)).toHaveTextContent('otro.txt:');
   expect(imports().every((b) => b.get('save') === null)).toBe(true);
 
   // Cómo venía y cómo la verá el alumno, sin poder responderla
@@ -1576,8 +1628,12 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
   await user.click(save);
   expect(await screen.findByText('3 preguntas guardadas como borrador')).toBeInTheDocument();
   const sent = imports().at(-1);
-  expect(imports()).toHaveLength(4);
-  expect((sent?.get('file') as File).name).toBe('banco.xml');
+  // Ya está en el servidor: no se sube otra vez
+  expect(sent?.get('reading')).toBe('banco.xml');
+  expect(sent?.get('file')).toBeNull();
+  expect(calls.find((c) => c.key === 'DELETE /banks/b/readings')?.body).toEqual({
+    ids: ['roto.xml', 'otro.txt'],
+  });
   expect(sent?.get('level')).toBe('3');
   expect(sent?.get('repeated')).toBe('skip');
   expect(sent?.get('image_author')).toBe('Rosa');

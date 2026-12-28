@@ -99,6 +99,7 @@ export function BankView({
         setTab('questions');
       }
       setTaking(false);
+      void questions.bank(courseId).then(setBank, () => undefined);
       setVersion(version + 1);
       window.scrollTo(0, 0);
     };
@@ -113,12 +114,21 @@ export function BankView({
     );
   }
 
+  const waiting = bank.readings ?? 0;
   return (
     <section className="grid gap-6">
       <header className="grid gap-2">
         {courseId === null && <h1 className="text-4xl font-bold">{t.title}</h1>}
         <p className="text-muted">{courseId === null ? t.general : t.course}</p>
       </header>
+      {waiting > 0 && (
+        <div className="bg-soft flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3">
+          <p className="font-semibold">{texts.import.review.waiting(waiting)}</p>
+          <Button look="plain" onClick={() => setTaking(true)}>
+            {texts.import.review.open}
+          </Button>
+        </div>
+      )}
       <div role="tablist" aria-label={t.title} className={tabRow}>
         {(Object.keys(t.tabs) as (keyof typeof t.tabs)[]).map((key) => (
           <button

@@ -2,21 +2,8 @@ import { request } from '../http';
 
 export interface NoticeItem {
   id: string;
-  kind:
-    | 'ANNOUNCEMENT'
-    | 'TRAINING'
-    | 'GRADE'
-    | 'CERTIFICATE'
-    | 'BADGE'
-    | 'MOCK'
-    | 'DATE'
-    | 'FAMILY'
-    | 'MESSAGE'
-    | 'COURSE'
-    | 'REMINDER'
-    | 'SALE'
-    | 'SUPPORT'
-    | 'COMPLAINT';
+  /** De qué es. Un tipo sin dibujo propio lleva la campana. */
+  kind: string;
   title: string;
   body: string;
   path: string;

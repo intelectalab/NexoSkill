@@ -1,4 +1,5 @@
-import { request } from '../http';
+import { asApiError, request } from '../http';
+import { hrefOf } from '../router';
 import type { Image } from './images';
 
 export type Level = 1 | 2 | 3 | 4 | 5;
@@ -18,6 +19,8 @@ export interface Bank {
   id: string;
   course_id: string | null;
   topics: Topic[];
+  /** Los archivos que subió y todavía no guarda. */
+  readings?: number;
 }
 
 export interface QuestionRow {
@@ -203,6 +206,16 @@ export interface Imported {
   replaced: number;
   new_topics: string[];
   images: number;
+  /** Traía nombres o notas de personas, que no se copiaron. */
+  people?: boolean;
+}
+
+/** Un archivo que el servidor lee en segundo plano. */
+export interface Reading {
+  id: string;
+  name: string;
+  state: 'WAITING' | 'READ' | 'FAILED';
+  problem: string | null;
 }
 
 export type Repeated = 'skip' | 'replace' | 'keep';
@@ -263,10 +276,17 @@ export const questions = {
     request<Data<Question>>('PUT', `/questions/${id}`, { body }).then(data),
   publishMany: (question_ids: string[]) =>
     request<undefined>('POST', '/questions/publish', { body: { question_ids } }),
-  import: (bank: string, from: File | string, options: ImportOptions, signal?: AbortSignal) => {
+  /** `from`: el texto, un archivo, o uno que el servidor ya leyó. */
+  import: (
+    bank: string,
+    from: File | string | { reading: string },
+    options: ImportOptions,
+    signal?: AbortSignal,
+  ) => {
     const body = new FormData();
     if (typeof from === 'string') body.set('text', from);
-    else body.set('file', from);
+    else if (from instanceof File) body.set('file', from);
+    else body.set('reading', from.reading);
     for (const [key, value] of Object.entries(options)) {
       if (Array.isArray(value)) value.forEach((v) => body.append(`${key}[]`, String(v)));
       else if (value !== '' && value !== false) body.set(key, value === true ? '1' : String(value));
@@ -275,6 +295,33 @@ export const questions = {
       body,
       ...(signal ? { signal } : {}),
     }).then(data);
+  },
+  /** Se queda leyendo en el servidor. `batch` junta los que se subieron a la vez. */
+  upload: (bank: string, file: File, batch: string, size: number, signal?: AbortSignal) => {
+    const body = new FormData();
+    body.set('file', file);
+    body.set('batch', batch);
+    body.set('size', String(size));
+    return request<Data<{ id: string }>>('POST', `/banks/${bank}/readings`, {
+      body,
+      ...(signal ? { signal } : {}),
+    }).then(data);
+  },
+  readings: (bank: string, signal?: AbortSignal) =>
+    request<Data<Reading[]>>('GET', `/banks/${bank}/readings`, signal ? { signal } : {}).then(data),
+  reading: (bank: string, id: string, signal?: AbortSignal) =>
+    request<Data<Imported>>('GET', `/banks/${bank}/readings/${id}`, signal ? { signal } : {}).then(
+      data,
+    ),
+  forgetReadings: (bank: string, ids: string[]) =>
+    request<undefined>('DELETE', `/banks/${bank}/readings`, { body: { ids } }),
+  /** El archivo tal como se subió. */
+  readingFile: async (bank: string, id: string, name: string) => {
+    const response = await fetch(hrefOf(`/api/v1/banks/${bank}/readings/${id}/file`)).catch(
+      () => null,
+    );
+    if (!response?.ok) throw asApiError(null);
+    return new File([await response.blob()], name);
   },
   export: (bank: string, format: 'xml' | 'aiken') =>
     request<Data<Exported>>('GET', `/banks/${bank}/export?format=${format}`).then(data),

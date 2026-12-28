@@ -3,7 +3,10 @@ import type { Imported, ReadyQuestion, Repeated, Trait } from '../api';
 /** Un archivo elegido, y lo que se leyó de él. */
 export interface Source {
   id: number;
+  /** Vacío si se subió antes de salir de la página: entonces está en el servidor. */
   file: File;
+  /** Con qué se pide al servidor, si lo leyó él. */
+  reading?: string | undefined;
   /** asks: solo la IA puede leerlo, y falta que el docente acepte el costo. */
   state: 'waiting' | 'asks' | 'read' | 'failed' | 'saved';
   result: Imported | null;

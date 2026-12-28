@@ -26,7 +26,9 @@ import { BandSlot } from './band';
 import { Create } from './Create';
 import { useFinderKey } from '../ui/FinderBox';
 import { Finder } from './Finder';
-import { type Group, groupIcons, groupName, type MenuItem, menuOf } from './menus';
+import { guideFor } from './guides';
+import { FirstTime, HowToButton } from './HowTo';
+import { type Group, groupIcons, groupName, type MenuItem, menuOf, screensOf } from './menus';
 import { texts } from './texts';
 
 const t = texts.shell;
@@ -233,6 +235,10 @@ export function Shell({
   const guest = me.guest === true || me.moodle === true || Boolean(me.visit);
   const staff = !me.visit && (me.role === 'TEACHER' || me.role === 'COORDINATOR');
   const waiting = useWaiting(me, items);
+  // Solo en la pantalla de la herramienta, no en lo que se abre dentro
+  const guide = staff && path === current ? guideFor(me.role, current) : null;
+  const name =
+    screensOf(me, institution.template).find((item) => item.path === current)?.label ?? '';
 
   useEffect(() => {
     if (open) drawer.current?.showModal();
@@ -349,6 +355,7 @@ export function Shell({
             </button>
           )}
           <span className="flex-1" />
+          {guide && <HowToButton key={current} guide={guide} name={name} />}
           {staff && (
             <button
               type="button"
@@ -391,7 +398,18 @@ export function Shell({
           <div ref={setBand} />
           <div className="mx-auto w-full max-w-7xl px-4 pt-7 pb-16 lg:px-[5%]">
             <TextToolsContext value={staff ? staffTools : learnerTools}>
-              <BandSlot value={band}>{children}</BandSlot>
+              <BandSlot value={band}>
+                {guide && (
+                  <FirstTime
+                    key={current}
+                    guide={guide}
+                    name={name}
+                    person={me.id}
+                    path={current}
+                  />
+                )}
+                {children}
+              </BandSlot>
             </TextToolsContext>
           </div>
         </main>

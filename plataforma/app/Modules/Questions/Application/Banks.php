@@ -70,6 +70,8 @@ final readonly class Banks
         return [
             'id' => $bankId,
             'course_id' => $course,
+            // Los archivos que esta persona subió y todavía no guarda
+            'readings' => DB::table('question_readings')->where('bank_id', $bankId)->where('user_id', $this->context->userId())->count(),
             'topics' => $topics->map(fn (object $t): array => [
                 'id' => $t->id, 'unit' => $t->unit_title, 'title' => $t->title, 'concept' => $t->concept_text, 'questions' => (int) $t->questions,
                 'before' => $before->get($t->id)?->pluck('prerequisite_skill_id')->values()->all() ?? [],

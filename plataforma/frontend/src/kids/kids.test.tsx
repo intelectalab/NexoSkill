@@ -124,7 +124,7 @@ it('un niño toca su dibujo, elige una clase y al salir vuelven los dibujos', as
 
   expect(await screen.findByRole('heading', { name: '¡Hola, Mateo!' })).toBeInTheDocument();
   expect(document.documentElement.dataset.level).toBe('KINDER');
-  expect(spoken).toContain('¡Hola, Mateo! ¿A qué jugamos hoy?');
+  await waitFor(() => expect(spoken).toContain('¡Hola, Mateo! ¿A qué jugamos hoy?'));
   // Nada que lo saque de sus juegos
   expect(screen.queryByRole('link')).not.toBeInTheDocument();
 

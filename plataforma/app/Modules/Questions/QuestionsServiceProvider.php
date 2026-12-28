@@ -21,6 +21,7 @@ use App\Modules\Questions\Application\Contracts\RemoteQuestions;
 use App\Modules\Questions\Application\Contracts\Scenes;
 use App\Modules\Questions\Application\Contracts\WrittenQuestions;
 use App\Modules\Questions\Application\CopyBank;
+use App\Modules\Questions\Application\Import\TendReadings;
 use App\Modules\Questions\Application\LookOnlyScenes;
 use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\ReadGroupFigures;
@@ -41,6 +42,7 @@ use App\Modules\Questions\Http\ImageController;
 use App\Modules\Questions\Http\ImportController;
 use App\Modules\Questions\Http\QuestionController;
 use App\Modules\Questions\Http\QuizController;
+use App\Modules\Questions\Http\ReadingController;
 use App\Modules\Questions\Http\ReviewController;
 use App\Modules\Questions\Http\SampleController;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -77,6 +79,7 @@ final class QuestionsServiceProvider extends ServiceProvider
         }
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->job(new CloseQuizzes)->everyFifteenSeconds();
+            $schedule->job(new TendReadings)->everyTenMinutes();
         });
 
         // Hasta 50 archivos juntos, que se revisan y después se guardan; y mientras escribe, una por pausa
@@ -133,6 +136,13 @@ final class QuestionsServiceProvider extends ServiceProvider
                 Route::get('questions', [QuestionController::class, 'index']);
                 Route::post('questions', [QuestionController::class, 'store'])->middleware('may:bank.edit');
                 Route::post('import', [ImportController::class, 'store'])->middleware('throttle:imports')->middleware('may:bank.edit');
+                Route::prefix('readings')->middleware('may:bank.edit')->group(function (): void {
+                    Route::get('/', [ReadingController::class, 'index']);
+                    Route::post('/', [ReadingController::class, 'store'])->middleware('throttle:imports');
+                    Route::delete('/', [ReadingController::class, 'destroy']);
+                    Route::get('{reading}', [ReadingController::class, 'show'])->whereUuid('reading');
+                    Route::get('{reading}/file', [ReadingController::class, 'file'])->whereUuid('reading');
+                });
                 Route::get('export', [ImportController::class, 'export'])->middleware('plan:EXPORT');
             });
             Route::put('topics/{topic}', [BankController::class, 'updateTopic'])->whereUuid('topic')->middleware('may:bank.edit');

@@ -5,9 +5,14 @@ import {
   CalendarClock,
   CircleHelp,
   ClipboardCheck,
+  CreditCard,
+  Database,
   type LucideIcon,
   Medal,
+  PackageOpen,
+  Presentation,
   ShoppingCart,
+  Sparkles,
   Timer,
   Megaphone,
   MessageCircle,
@@ -20,11 +25,11 @@ import { navigate, usePath } from '../router';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { useLoad } from '../ui/useLoad';
-import { notices, type NoticeItem } from './api';
+import { notices } from './api';
 import { texts } from './texts';
 
 const t = texts.bell;
-const icons: Record<NoticeItem['kind'], LucideIcon> = {
+const icons: Record<string, LucideIcon> = {
   ANNOUNCEMENT: Megaphone,
   TRAINING: ClipboardCheck,
   GRADE: ClipboardCheck,
@@ -39,12 +44,17 @@ const icons: Record<NoticeItem['kind'], LucideIcon> = {
   SALE: ShoppingCart,
   SUPPORT: CircleHelp,
   COMPLAINT: CircleHelp,
+  CREDITS: Sparkles,
+  PLAN: CreditCard,
+  TRANSFER: PackageOpen,
+  PRESENTATION: Presentation,
+  QUESTIONS: Database,
 };
 
 /** Se actualiza al cambiar de pantalla: no hace falta tener la página preguntando todo el tiempo. */
 export function Bell() {
   const path = usePath();
-  const [inbox, , setInbox] = useLoad((signal) => notices.inbox(signal), path);
+  const [inbox, error, setInbox] = useLoad((signal) => notices.inbox(signal), path);
   const [open, setOpen] = useState(false);
   const unread = inbox?.unread ?? 0;
   const read = (id?: string) => void notices.read(id).then(setInbox, () => undefined);
@@ -71,11 +81,13 @@ export function Bell() {
         <Dialog title={t.title} onClose={() => setOpen(false)}>
           <div className="grid gap-4">
             {(inbox?.items.length ?? 0) === 0 ? (
-              <p className="text-muted">{t.empty}</p>
+              <p className="text-muted">
+                {inbox === null && !error ? t.loading : (error ?? t.empty)}
+              </p>
             ) : (
               <ul className="divide-line -mx-2 divide-y">
                 {inbox?.items.map((n) => {
-                  const Icon = icons[n.kind];
+                  const Icon = icons[n.kind] ?? BellIcon;
                   return (
                     <li key={n.id}>
                       <button

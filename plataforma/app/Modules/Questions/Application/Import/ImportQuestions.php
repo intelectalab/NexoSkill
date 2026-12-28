@@ -55,7 +55,7 @@ final readonly class ImportQuestions
 
     /**
      * @param  list<Found>  $found
-     * @return array{saved: bool, ready: list<array<string, mixed>>, errors: list<array{number: int, line: int|null, name: string, message: string, before: string}>, repeated: int, repeats: list<array{number: int, line: int|null, name: string}>, replaced: int, new_topics: list<string>, images: int}
+     * @return array{saved: bool, ready: list<array<string, mixed>>, errors: list<array{number: int, line: int|null, name: string, message: string, before: string}>, repeated: int, repeats: list<array{number: int, line: int|null, name: string}>, replaced: int, new_topics: list<string>, images: int, people: bool}
      *
      * @throws UnreadableFile
      */
@@ -84,7 +84,7 @@ final readonly class ImportQuestions
     /**
      * @param  list<Found>  $found
      * @param  array<string, array{id: string, ratio: float}>  $stored  las imágenes guardadas, por su huella
-     * @return array{saved: bool, ready: list<array<string, mixed>>, errors: list<array{number: int, line: int|null, name: string, message: string, before: string}>, repeated: int, repeats: list<array{number: int, line: int|null, name: string}>, replaced: int, new_topics: list<string>, images: int}
+     * @return array{saved: bool, ready: list<array<string, mixed>>, errors: list<array{number: int, line: int|null, name: string, message: string, before: string}>, repeated: int, repeats: list<array{number: int, line: int|null, name: string}>, replaced: int, new_topics: list<string>, images: int, people: bool}
      */
     private function run(string $bankId, array $found, Wanted $wanted, array &$stored): array
     {
@@ -133,16 +133,16 @@ final readonly class ImportQuestions
 
                 continue;
             }
-            if ($replaces && ! $before['mine']) {
+            if ($replaces && ! $this->banks->canChange($before['course'], $before['author'])) {
                 $wrong('Ya está en el banco y la escribió otra persona: no la puedes reemplazar.');
 
                 continue;
             }
-            $known[$print] ??= ['id' => '', 'mine' => true];
+            $known[$print] ??= ['id' => '', 'course' => null, 'author' => null];
             $replaced += (int) $replaces;
             $prints = [...$prints, ...array_fill_keys($pictures, true)];
 
-            $notes = $one->notes;
+            $notes = array_values(array_diff($one->notes, [PeopleList::NOTE]));
             foreach ($one->pictures as $picture) {
                 if ($picture['alt'] === '') {
                     $notes[] = 'Una imagen no traía descripción. Escríbela en la biblioteca: la oye quien no puede verla.';
@@ -185,7 +185,8 @@ final readonly class ImportQuestions
             ]);
         }
 
-        return ['saved' => $wanted->save, 'ready' => $ready, 'errors' => $errors, 'repeated' => count($repeats), 'repeats' => $repeats, 'replaced' => $replaced, 'new_topics' => $new, 'images' => count($prints)];
+        return ['saved' => $wanted->save, 'ready' => $ready, 'errors' => $errors, 'repeated' => count($repeats), 'repeats' => $repeats, 'replaced' => $replaced, 'new_topics' => $new, 'images' => count($prints),
+            'people' => array_any($found, fn (Found $f): bool => in_array(PeopleList::NOTE, $f->notes, true))];
     }
 
     /**
@@ -292,7 +293,7 @@ final readonly class ImportQuestions
      * Las del banco que tienen el mismo enunciado que alguna del archivo, por su huella.
      *
      * @param  list<Found>  $found
-     * @return array<string, array{id: string, mine: bool}>
+     * @return array<string, array{id: string, course: string|null, author: string|null}>
      */
     private function known(string $bankId, array $found): array
     {
@@ -308,7 +309,7 @@ final readonly class ImportQuestions
             foreach ($rows as $row) {
                 $version = QuestionStore::decode($row);
                 $print = self::print($version['kind'], $version['prompt']['stem'], KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback']), array_column($version['prompt']['figures'] ?? [], 'print'));
-                $known[$print] = ['id' => $row->id, 'mine' => $this->banks->canChange($row->course_id, $row->created_by)];
+                $known[$print] = ['id' => $row->id, 'course' => $row->course_id, 'author' => $row->created_by];
             }
         }
 

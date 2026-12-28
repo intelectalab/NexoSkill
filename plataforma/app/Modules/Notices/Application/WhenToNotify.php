@@ -31,6 +31,7 @@ use App\Modules\MockExams\Domain\Events\MockPublished;
 use App\Modules\Notices\Domain\AutomaticMail;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Questions\Domain\Events\ExamExcepted;
+use App\Modules\Questions\Domain\Events\FilesRead;
 use App\Modules\Reports\Domain\Events\StudentReminded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use App\Modules\Sales\Domain\Events\InstallmentDue;
@@ -187,6 +188,15 @@ final readonly class WhenToNotify
     {
         $this->notifier->send([$event->userId], 'CREDITS', $event->ready === $event->total ? "Tu curso «{$event->title}» está escrito" : "Tu curso «{$event->title}» quedó a medias",
             $event->ready === $event->total ? 'Ábrelo para revisarlo. Tus alumnos no ven nada hasta que lo apruebes.' : "Se escribieron {$event->ready} de {$event->total} temas. Los demás no se cobraron.", '/cursos/crear-con-ia', 'ai-course:'.$event->key, email: false, severity: $event->ready === $event->total ? 'SUCCESS' : 'WARNING');
+    }
+
+    /** A quien subió sus archivos de preguntas y se fue a otra cosa. */
+    public function filesRead(FilesRead $event): void
+    {
+        $all = $event->read + $event->failed;
+        $this->notifier->send([$event->userId], 'QUESTIONS', $all === 1 ? 'Terminamos de leer tu archivo de preguntas' : "Terminamos de leer tus $all archivos de preguntas",
+            ($event->failed === 0 ? '' : ($event->failed === 1 ? '1 no se pudo leer. ' : "$event->failed no se pudieron leer. ")).'Revisa cómo llegaron y guárdalas en tu banco.', $event->courseId === null ? '/banco' : "/cursos/{$event->courseId}/banco", 'files-read:'.$event->batchId,
+            email: false, severity: $event->failed === 0 ? 'SUCCESS' : 'WARNING', action: 'Ver cómo llegaron');
     }
 
     /** A la administración, que un docente quiere traer sus cursos; al docente, en qué quedó. */

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application\Import;
 
-use App\Shared\Files\SheetReader;
 use App\Shared\Files\UnreadableFile;
 use App\Shared\Files\WordReader;
 use DOMElement;
@@ -97,7 +96,10 @@ final class QuestionWord
             $rows = $this->rows($body);
         }
 
-        return array_map($this->finished(...), $this->numbered(EasyText::read($this->written($rows))));
+        $people = false;
+        $found = array_map($this->finished(...), $this->numbered(EasyText::read(PeopleList::without($this->written($rows), $people))));
+
+        return $people ? QuestionText::warned($found) : $found;
     }
 
     /** Los estilos, las numeraciones y los archivos que usa el documento. */
@@ -289,8 +291,7 @@ final class QuestionWord
         if ($wide < 2) {
             return array_merge(...array_merge([[]], ...$cells));
         }
-        $titles = array_map(fn (array $rows): string => SheetReader::plain(implode(' ', array_column($rows, 'text'))), $cells[0]);
-        if (array_any($titles, fn (string $t): bool => preg_match('/^(notas?|promedio|puntaje|calificacion)$/', $t) === 1) && array_any($titles, fn (string $t): bool => preg_match('/^(apellidos.*|nombres?( y apellidos)?|alumnos?|estudiantes?|participantes?)$/', $t) === 1)) {
+        if (PeopleList::titles(...array_map(fn (array $rows): string => implode(' ', array_column($rows, 'text')), $cells[0]))) {
             throw new UnreadableFile('Trae una lista de alumnos con sus notas: no se guardó nada. Quítala del Word y súbelo otra vez.');
         }
         $out = [];

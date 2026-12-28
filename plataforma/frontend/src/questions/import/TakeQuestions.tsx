@@ -48,6 +48,9 @@ function firstTab(): Tab {
   return 'guide';
 }
 
+const EVERY = 1500;
+const pause = () => new Promise((resolve) => setTimeout(resolve, EVERY));
+
 const unreadable = (file: File) =>
   !endsIn(file, ACCEPT)
     ? file.name.toLowerCase().endsWith('.doc')
@@ -82,18 +85,22 @@ export function TakeQuestions({
   onBack: () => void;
   onDrafts: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>(firstTab);
+  /** Lo que subió antes de irse a otra página. */
+  const left = (bank.readings ?? 0) > 0;
+  const [tab, setTab] = useState<Tab>(() => (left ? 'review' : firstTab()));
   const [text, setText] = useState(examples[0] ?? '');
   const [settings, setSettings] = useState<Settings>({ topic: '', level: '', repeated: 'ask' });
   const [sources, setSources] = useState<Source[]>([]);
   const [choices, setChoices] = useState(noChoices);
   const [fixed, setFixed] = useState<ReadonlySet<string>>(new Set());
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(left ? t.review.back : null);
   const [saved, setSaved] = useState(0);
   /** Cuántos archivos se terminaron de leer, para avisar a quien siguió en otra pestaña. */
   const [finished, setFinished] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const nextId = useRef(1);
+  /** Ya están en el servidor: puede irse. */
+  const [away, setAway] = useState(false);
   const keys = useRef<Record<number, string>>({});
   const alive = useRef<AbortController | null>(null);
   const { ai: offersAi = false } = useContext(TemplateContext);
@@ -120,6 +127,7 @@ export function TakeQuestions({
     put(source, {
       state: 'read',
       file,
+      reading: undefined,
       result,
       problem: null,
       notes: [
@@ -132,6 +140,48 @@ export function TakeQuestions({
     });
   };
 
+  /** Espera a que el servidor los lea y toma cada uno apenas está. */
+  const follow = async (list: Source[], signal: AbortSignal) => {
+    const pending = new Map(list.map((s) => [s.reading, s]));
+    let cuts = 0;
+    try {
+      while (pending.size > 0) {
+        try {
+          const all = await questions.readings(bank.id, signal);
+          setAway(all.some((r) => r.state === 'WAITING'));
+          for (const r of all) {
+            const source = pending.get(r.id);
+            if (!source || r.state === 'WAITING') continue;
+            const result =
+              r.state === 'READ' ? await questions.reading(bank.id, r.id, signal) : null;
+            pending.delete(r.id);
+            // Un Word escrito a su manera: ninguna se entendió
+            const loose =
+              (result?.ready.length ?? 0) + (result?.repeats.length ?? 0) === 0 &&
+              canAsk(source.file);
+            put(source.id, {
+              state: loose ? 'asks' : result ? 'read' : 'failed',
+              result,
+              problem: loose ? null : r.problem,
+              ...(result?.people ? { notes: [aiTexts.people] } : {}),
+            });
+          }
+          cuts = 0;
+        } catch (e) {
+          // Un corte de internet no pierde nada: siguen en el servidor
+          if (signal.aborted || ++cuts > 5) throw e;
+        }
+        if (pending.size > 0) {
+          setBusy(t.review.reading(list.length - pending.size + 1, list.length));
+          await pause();
+          if (signal.aborted) return;
+        }
+      }
+    } finally {
+      setAway(false);
+    }
+  };
+
   useEffect(() => {
     const controller = new AbortController();
     alive.current = controller;
@@ -139,7 +189,34 @@ export function TakeQuestions({
       const waiting = pendingAt(place);
       // Fuera del montaje: si se desmonta enseguida, no alcanza a empezar
       await Promise.resolve();
-      if (waiting.length === 0 || controller.signal.aborted) return;
+      if (controller.signal.aborted) return;
+      const before = await questions.readings(bank.id, controller.signal).catch((e: unknown) => {
+        if (left && !controller.signal.aborted) setProblem(asApiError(e).message);
+        return [];
+      });
+      if (controller.signal.aborted) return;
+      setBusy(null);
+      if (before.length > 0) {
+        const again = before.map((r): Source => ({
+          id: nextId.current++,
+          file: new File([], r.name),
+          reading: r.id,
+          state: 'waiting',
+          result: null,
+          problem: null,
+        }));
+        setSources((all) => [...all, ...again]);
+        setTab('review');
+        setBusy(t.review.back);
+        try {
+          await follow(again, controller.signal);
+        } catch (e) {
+          if (controller.signal.aborted) return;
+          setProblem(asApiError(e).message);
+        }
+        setBusy(null);
+      }
+      if (waiting.length === 0) return;
       setTab('review');
       setBusy(aiTexts.again);
       for (const job of waiting) {
@@ -164,6 +241,11 @@ export function TakeQuestions({
 
   const canAsk = (file: File) => offersAi && endsIn(file, '.docx') && fitsAi(file);
   const asking = sources.filter((s) => s.state === 'asks');
+  /** Se borran del servidor. Si no se pudo, se borran solos a los siete días. */
+  const drop = (ids: string[]) =>
+    ids.length === 0
+      ? Promise.resolve()
+      : questions.forgetReadings(bank.id, ids).catch(() => undefined);
   const readWithAi = async (most: number) => {
     const signal = alive.current?.signal;
     if (busy !== null || !signal) return;
@@ -174,16 +256,16 @@ export function TakeQuestions({
       try {
         // La misma clave si se reintenta: no se pide ni se cobra dos veces
         keys.current[source.id] ??= crypto.randomUUID();
-        const { id } = await ai.read(
-          keys.current[source.id] ?? '',
-          bank.id,
-          source.file,
-          most,
-          signal,
-        );
+        const file =
+          source.reading !== undefined && source.file.size === 0
+            ? await questions.readingFile(bank.id, source.reading, source.file.name)
+            : source.file;
+        const { id } = await ai.read(keys.current[source.id] ?? '', bank.id, file, most, signal);
         job = { id, name: source.file.name };
         keep([...pendingAt(place), job]);
         await receive(source.id, job, signal);
+        // De ahí en adelante vale lo que leyó la IA
+        if (source.reading !== undefined) await drop([source.reading]);
       } catch (e) {
         if (signal.aborted) return;
         const error = asApiError(e);
@@ -199,9 +281,10 @@ export function TakeQuestions({
     setBusy(null);
   };
 
-  /** Uno tras otro: el que falla queda dicho y siguen los demás. */
+  /** Se suben uno tras otro y el servidor los lee: el que falla queda dicho y siguen los demás. */
   const read = async (files: File[]) => {
-    if (busy !== null) return;
+    const signal = alive.current?.signal;
+    if (busy !== null || !signal) return;
     setProblem(files.length > MAX_FILES ? t.upload.tooMany : null);
     setSaved(0);
     setFinished(0);
@@ -219,24 +302,28 @@ export function TakeQuestions({
     });
     setSources((all) => [...all.filter((s) => s.state !== 'saved'), ...added]);
     const good = added.filter((s) => s.state === 'waiting');
+    const batch = crypto.randomUUID();
+    const sent: Source[] = [];
     for (const [i, source] of good.entries()) {
-      setBusy(t.review.reading(i + 1, good.length));
+      setBusy(t.review.sending(i + 1, good.length));
       try {
-        const result = await questions.import(bank.id, source.file, {}, alive.current?.signal);
-        // Un Word escrito a su manera: ninguna se entendió
-        const loose = result.ready.length + result.repeats.length === 0 && canAsk(source.file);
-        put(source.id, { state: loose ? 'asks' : 'read', result });
+        const { id } = await questions.upload(bank.id, source.file, batch, good.length, signal);
+        const reading = { ...source, reading: id };
+        put(source.id, reading);
+        sent.push(reading);
       } catch (e) {
-        if (alive.current?.signal.aborted) return;
+        if (signal.aborted) return;
         const error = asApiError(e);
-        put(
-          source.id,
-          error.status === 422 && canAsk(source.file)
-            ? { state: 'asks' }
-            : { state: 'failed', problem: error.fields.file ?? error.message },
-        );
+        put(source.id, { state: 'failed', problem: error.fields.file ?? error.message });
       }
     }
+    try {
+      await follow(sent, signal);
+    } catch (e) {
+      if (signal.aborted) return;
+      setProblem(asApiError(e).message);
+    }
+    if (signal.aborted) return;
     setBusy(null);
     setFinished(good.length);
   };
@@ -254,7 +341,8 @@ export function TakeQuestions({
     for (const [i, source] of list.entries()) {
       setBusy(t.review.savingFiles(i + 1, list.length));
       try {
-        const result = await questions.import(bank.id, source.file, {
+        const from = source.reading === undefined ? source.file : { reading: source.reading };
+        const result = await questions.import(bank.id, from, {
           save: true,
           level: settings.level,
           topic: settings.topic,
@@ -275,6 +363,12 @@ export function TakeQuestions({
     setBusy(null);
     setSaved(count);
     if (count > 0) {
+      // Los que no traían nada que guardar ya se vieron
+      void drop(
+        sources.flatMap((s) =>
+          s.reading !== undefined && s.state !== 'asks' && !list.includes(s) ? [s.reading] : [],
+        ),
+      );
       keep([]);
       onSaved();
     }
@@ -314,7 +408,10 @@ export function TakeQuestions({
           role="status"
           className="bg-soft flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3"
         >
-          <p className="font-semibold">{busy ?? t.review.finished(finished)}</p>
+          <p className="font-semibold">
+            {busy ?? t.review.finished(finished)}
+            {away && ` ${t.review.away}`}
+          </p>
           {busy === null && (
             <Button
               look="plain"
@@ -346,7 +443,7 @@ export function TakeQuestions({
       {tab === 'review' && (
         <Review
           sources={sources}
-          busy={busy}
+          busy={busy !== null && away ? `${busy} ${t.review.away}` : busy}
           saved={saved}
           settings={settings}
           onSettings={setSettings}
@@ -384,6 +481,7 @@ export function TakeQuestions({
           onSave={() => void save()}
           onDrafts={onDrafts}
           onClear={() => {
+            void drop(sources.flatMap((s) => (s.reading === undefined ? [] : [s.reading])));
             setSources([]);
             setShort(null);
             keep([]);
