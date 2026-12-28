@@ -51,6 +51,7 @@ final class World
 
         // Curso con Ana matriculada; Beto está en la institución, pero no en el curso
         $this->add('courses', 'curso', ['title' => 'Matemática', 'status' => 'PUBLISHED']);
+        $this->add('course_categories', null, ['name' => 'Matemática']);
         $this->add('course_sections', 'unidad', ['course_id' => $this->id['curso'], 'title' => 'Unidad 1']);
         $this->add('course_editions', 'seccion', ['course_id' => $this->id['curso'], 'name' => 'A', 'period' => '2027-I']);
         $this->add('enrollments', 'matricula', ['course_id' => $this->id['curso'], 'student_id' => $this->id['ana'], 'edition_id' => $this->id['seccion']]);

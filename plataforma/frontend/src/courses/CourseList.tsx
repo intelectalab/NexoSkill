@@ -22,6 +22,7 @@ import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type CourseSummary, courses } from './api';
+import { Categories } from './Categories';
 import { CourseCard } from './CourseCard';
 import { cardGrid, factsOf } from './facts';
 import { texts as pathTexts } from './pathTexts';
@@ -48,6 +49,7 @@ export function CourseList({
   const [copying, setCopying] = useState<CourseSummary | null>(null);
   const [archiving, setArchiving] = useState<CourseSummary | null>(null);
   const [destroying, setDestroying] = useState<CourseSummary | null>(null);
+  const [grouping, setGrouping] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const edits = useMay('courses.edit');
   const say = useSay();
@@ -106,6 +108,15 @@ export function CourseList({
             >
               {pathTexts.link}
             </Link>
+          )}
+          {admin && edits && !visiting && (
+            <button
+              type="button"
+              onClick={() => setGrouping(true)}
+              className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
+            >
+              {texts.categories.link}
+            </button>
           )}
           {own?.url && (
             <a
@@ -190,6 +201,16 @@ export function CourseList({
             </li>
           ))}
         </ul>
+      )}
+      {grouping && (
+        <Categories
+          onClose={() => {
+            setGrouping(false);
+            // Pudo cambiar el nombre de la que se está mirando
+            setCategory('');
+            reload();
+          }}
+        />
       )}
       {copying && <CopyCourse course={copying} onClose={() => setCopying(null)} />}
       {destroying && (

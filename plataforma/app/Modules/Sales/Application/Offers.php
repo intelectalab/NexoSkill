@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Application;
 
+use App\Modules\Courses\Application\Contracts\CourseCategories;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseSeats;
 use App\Modules\Courses\Application\Contracts\OpenCourses;
@@ -21,7 +22,7 @@ use stdClass;
 /** Lo que se vende: cursos y paquetes, a cuánto y cómo se paga. */
 final readonly class Offers
 {
-    public function __construct(private TenantContext $context, private CourseSeats $seats, private Features $features, private AuditTrail $audit, private CourseDirectory $courses, private ModuleOffers $modules, private Calendar $calendar, private OpenCourses $openCourses) {}
+    public function __construct(private TenantContext $context, private CourseSeats $seats, private Features $features, private AuditTrail $audit, private CourseDirectory $courses, private ModuleOffers $modules, private Calendar $calendar, private OpenCourses $openCourses, private CourseCategories $categories) {}
 
     /**
      * Lo que ve quien puede comprar.
@@ -31,7 +32,7 @@ final readonly class Offers
      * @param  list<string>  $tried  los cursos que está probando
      * @param  bool  $open  para la página que se ve sin cuenta
      * @param  array<string, array{id: string, title: string, place: int, alone: bool}>  $waiting  los cursos llenos que espera
-     * @return array{data: list<array<string, mixed>>, bundles: list<array<string, mixed>>}
+     * @return array{data: list<array<string, mixed>>, bundles: list<array<string, mixed>>, areas: list<array{name: string, drawing: string|null}>}
      */
     public function catalog(array $inside, array $orders, array $tried = [], bool $open = false, array $waiting = []): array
     {
@@ -59,6 +60,7 @@ final readonly class Offers
         $closed = $this->context->elevate(fn (): array => $this->seats->closed(array_keys($brochure)));
 
         return [
+            'areas' => $this->categories->shown(),
             'data' => array_values(array_map(fn (array $c): array => [...array_diff_key($c, ['over' => true]), 'closed' => $closed[$c['id']] ?? null, 'full' => ($closed[$c['id']] ?? null) === CourseSeats::FULL, 'waiting' => $waiting[$c['id']]['place'] ?? null, 'featured' => (bool) $offers[$c['id']]->featured, 'price' => $offers[$c['id']]->price, 'parts' => $offers[$c['id']]->max_parts, 'modules' => $plans[$c['id']] ?? null, 'free' => self::free((int) $offers[$c['id']]->free_sections, $c['sections']), 'trial' => in_array($c['id'], $tried, true), 'enrolled' => isset($inside[$c['id']]), 'order' => $orders[$c['id']] ?? null, 'with_key' => $gratis[$c['id']] ?? null], $brochure)),
             'bundles' => array_map(fn (array $b): array => ['id' => $b['id'], 'title' => $b['title'], 'summary' => $b['summary'], 'price' => $b['price'], 'parts' => $b['parts'], 'courses' => array_column($b['courses'], 'title'),
                 'enrolled' => array_diff_key(array_column($b['courses'], 'title', 'id'), $inside) === [], 'order' => $orders[$b['id']] ?? null], $bundles),

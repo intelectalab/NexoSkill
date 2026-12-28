@@ -154,6 +154,8 @@ export interface PlanOffer {
   courses: string[];
 }
 export interface Catalog {
+  /** Las categorías de la institución, en su orden. */
+  areas?: { name: string; drawing: string | null }[];
   data: CatalogCourse[];
   bundles: CatalogBundle[];
   plans: PlanOffer[];

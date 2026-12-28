@@ -28,6 +28,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use stdClass;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -38,7 +39,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final readonly class LearnerCourse implements CourseItems
 {
-    private const array COLUMNS = ['c.id', 'c.starts_on', 'c.ends_on', 'c.access_days', 'c.after_end', 'c.after_days', 'c.mode',
+    private const string WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+    private const array COLUMNS = ['c.id', 'c.starts_on', 'c.ends_on', 'c.access_days', 'c.after_end', 'c.after_days', 'c.mode', 'c.category',
         'e.id as enrollment_id', 'e.student_id', 'e.status', 'e.free_sections', 'e.enrolled_at', 'e.restarted_at', 'v.snapshot'];
 
     public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates, private Clock $clock, private PracticeBank $practice, private CourseMocks $mocks, private PaidModules $modules, private SectionPasses $passes, private LiveClasses $live, private WeeklySchedule $week, private Classmates $mates) {}
@@ -61,7 +64,7 @@ final readonly class LearnerCourse implements CourseItems
             $shut = $dates->lock();
 
             return [...self::world($snapshot, $this->stars($studentId, $snapshot, $done)), 'id' => $row->id, 'title' => $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'level' => self::level($snapshot), 'cover' => $snapshot['course']['cover'] ?? null, 'progress' => self::progress($snapshot, $done), 'activities' => self::tally($snapshot, $done),
-                'category' => $snapshot['course']['category'] ?? null, 'mode' => $row->mode, 'teachers' => $teachers[$row->id] ?? [], ...$dates->toArray(), 'shut' => $shut,
+                'category' => $row->category, 'mode' => $row->mode, 'teachers' => $teachers[$row->id] ?? [], ...$dates->toArray(), 'shut' => $shut,
                 'next' => $shut === null ? self::next($snapshot, $done, $holds[$row->id] ?? null) : null, 'on_hold' => isset($holds[$row->id]), 'hold_month' => ($holds[$row->id] ?? null) === SeatHolds::MONTH, 'on_trial' => $row->status === 'TRIAL'];
         })->values()->all();
 
@@ -449,6 +452,30 @@ final readonly class LearnerCourse implements CourseItems
     }
 
     /**
+     * Sus docentes y compañeros, para el buscador. Los mismos que ya ve dentro de cada curso.
+     *
+     * @return list<array{name: string, teacher: bool, course: string, course_id: string}>
+     */
+    public function findPeople(string $studentId, string $words): array
+    {
+        $plain = fn (string $text): string => mb_strtolower(Str::ascii($text));
+        $found = [];
+        foreach ($this->list($studentId) as $course) {
+            if ($course['shut'] !== null || $this->levels->isKinder($course['level']) || ! $this->mates->has($course['id'], $course['mode'])) {
+                continue;
+            }
+            $people = $this->mates->of($course['id'], $studentId);
+            foreach ([...array_map(fn (string $n): array => ['name' => $n, 'me' => false, 'teacher' => true], $people['teachers']), ...array_map(fn (array $p): array => [...$p, 'teacher' => false], $people['students'])] as $person) {
+                if (! $person['me'] && str_contains($plain($person['name']), $plain($words))) {
+                    $found[] = ['name' => $person['name'], 'teacher' => $person['teacher'], 'course' => (string) $course['title'], 'course_id' => (string) $course['id']];
+                }
+            }
+        }
+
+        return array_slice($found, 0, 8);
+    }
+
+    /**
      * @param  array<string, mixed>  $snapshot
      * @return array<string, array<string, mixed>> las clases en vivo que ve
      */
@@ -549,6 +576,8 @@ final readonly class LearnerCourse implements CourseItems
         }
         $seen = fn (array $file): bool => $file['mime'] === 'application/pdf' || str_starts_with($file['mime'], 'image/');
         $link = fn (array $file): array => [...$file,
+            // De un Word aquí solo se ve su texto: siempre se puede descargar
+            ...($file['mime'] === self::WORD ? ['read' => $this->files->textLink($file['id'], $studentId)] : []),
             // Uno que no se descarga solo se quita del todo si hay cómo verlo en la página
             'url' => ($content['download'] ?? true) || ! $seen($file) ? $this->files->temporaryLink($file['id'], $studentId) : null,
             ...($seen($file) ? ['view' => $this->files->viewLink($file['id'], $studentId)] : [])];

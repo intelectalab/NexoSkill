@@ -3,6 +3,7 @@ import { useId, useRef, useState } from 'react';
 
 import { type FileInfo, files, scanned, type UploadKind } from '../../files';
 import { asApiError } from '../../http';
+import { megabytes } from '../../limits';
 import { Button } from '../../ui/Button';
 import { size, texts } from '../texts';
 
@@ -13,6 +14,7 @@ const kinds = {
   audio: 'audio/*',
   video: '.mp4,.m4v,.webm',
 };
+const upTo = (hint: string, kind: UploadKind) => `${hint}. ${t.upTo(megabytes[kind])}`;
 
 /** Un lugar donde soltar archivos, o elegirlos con el botón. Qué se hace con ellos lo decide quien lo usa. */
 export function Drop({
@@ -136,7 +138,9 @@ export function Upload({
   return (
     <Drop
       label={label ?? (kind === 'audio' ? t.dropAudio : multiple ? t.dropAll : t.drop)}
-      hint={hint ?? (kind === 'audio' ? t.audioKinds : multiple ? t.dropAllHint : t.dropHint)}
+      hint={
+        hint ?? upTo(kind === 'audio' ? t.audioKinds : multiple ? t.dropAllHint : t.dropHint, kind)
+      }
       accept={kinds[kind]}
       multiple={multiple}
       busy={upload.busy}

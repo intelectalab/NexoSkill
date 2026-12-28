@@ -73,14 +73,35 @@ final readonly class WebController
         $title = $page['seo_title'] ?? $name;
         $description = $page['seo_text'] ?? Str::limit((string) preg_replace('/\s+/u', ' ', Marks::plain($hero['text'] ?? '')), 160);
         $image = $page['seo_image'] ?? $hero['image'] ?? null;
+        // Con el enlace de un curso, se presenta el curso
+        $course = $this->shared($request->query('curso'), array_column($page['sections'], 'kind'));
+        if ($course !== null) {
+            $title = "{$course['title']} · $name";
+            $description = Str::limit((string) preg_replace('/\s+/u', ' ', Marks::plain((string) $course['summary'])), 160) ?: $description;
+        }
+        $picture = $course['cover']['image']['id'] ?? null;
+        $picture = is_string($picture) ? "$url/api/v1/web/pictures/$picture" : ($image === null ? null : "$url/api/v1/web/files/$image");
+        $address = $course === null ? $url : "$url?curso={$course['id']}";
         $head = '<title>'.e($title).'</title>';
         foreach (array_filter(['name="description"' => $description, 'property="og:site_name"' => $name, 'property="og:locale"' => 'es_PE', 'property="og:type"' => 'website', 'property="og:title"' => $title, 'property="og:description"' => $description,
-            'property="og:url"' => $url, 'property="og:image"' => $image === null ? '' : "$url/api/v1/web/files/$image", 'name="twitter:card"' => $image === null ? 'summary' : 'summary_large_image']) as $of => $content) {
+            'property="og:url"' => $address, 'property="og:image"' => (string) $picture, 'name="twitter:card"' => $picture === null ? 'summary' : 'summary_large_image']) as $of => $content) {
             $head .= "\n    <meta $of content=\"".e($content).'" />';
         }
-        $head .= "\n    <link rel=\"canonical\" href=\"".e($url).'" />';
+        $head .= "\n    <link rel=\"canonical\" href=\"".e($address).'" />';
 
         return new HtmlResponse(str_replace('<title>NexoSkill</title>', $head, (string) file_get_contents($file)), 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-cache', 'X-Robots-Tag' => 'all']);
+    }
+
+    /**
+     * El curso de un enlace compartido, si la página lo muestra.
+     *
+     * @param  list<string>  $kinds  las partes de la página
+     * @return array<string, mixed>|null
+     */
+    private function shared(mixed $id, array $kinds): ?array
+    {
+        return ! is_string($id) || ! in_array('COURSES', $kinds, true) ? null
+            : $this->context->elevate(fn (): ?array => array_column($this->offers->catalog([], [], open: true)['data'], null, 'id')[$id] ?? null);
     }
 
     /** Las fotos de las portadas de lo que está en venta, y ninguna otra de la biblioteca. */

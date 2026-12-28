@@ -12,7 +12,7 @@ import { Field } from '../ui/Field';
 import { finds } from '../ui/finds';
 import { Link } from '../ui/Link';
 import { useLoad } from '../ui/useLoad';
-import { type CatalogCourse, type LevelState, levelTest } from './api';
+import { type Catalog, type CatalogCourse, type LevelState, levelTest } from './api';
 import { texts } from './texts';
 
 const t = texts.explore;
@@ -23,24 +23,34 @@ const FEW = 4;
 export const areaPath = (category: string) => `/catalogo/area/${encodeURIComponent(category)}`;
 export const testPath = (category: string) => `/catalogo/nivel/${encodeURIComponent(category)}`;
 
-const areasOf = (courses: CatalogCourse[]) => [
-  ...new Set(courses.map((c) => c.category).filter((c) => c != null)),
-];
+/** Las que tienen algún curso, en el orden que eligió la institución. */
+const areasOf = (courses: CatalogCourse[], order: Area[]) => {
+  const at = (name: string) => {
+    const i = order.findIndex((a) => a.name === name);
+    return i === -1 ? order.length : i;
+  };
+  return [...new Set(courses.map((c) => c.category).filter((c) => c != null))].sort(
+    (a, b) => at(a) - at(b),
+  );
+};
+type Area = NonNullable<Catalog['areas']>[number];
 
 /** Los cursos en venta: primero por categoría, con su dibujo; dentro, por nivel. */
 export function Explore({
   courses,
   area,
+  order,
   card,
 }: {
   courses: CatalogCourse[];
+  order: Area[];
   /** La categoría abierta. */
   area: string | null;
   card: (course: CatalogCourse) => ReactNode;
 }) {
   const say = useSay();
   const [search, setSearch] = useState('');
-  const areas = areasOf(courses);
+  const areas = areasOf(courses, order);
   // Con una sola categoría no hay nada que elegir
   const byArea = area === null && areas.length > 1 && search.trim() === '';
   const inside = area === null ? courses : courses.filter((c) => c.category === area);
@@ -73,7 +83,7 @@ export function Explore({
       )}
       {byArea ? (
         <>
-          <Areas courses={courses} areas={areas} />
+          <Areas courses={courses} areas={areas} order={order} />
           {loose.length > 0 && (
             <section className="grid gap-3">
               <h2 className="text-2xl font-bold">{say(t.loose)}</h2>
@@ -97,7 +107,15 @@ export function Explore({
   );
 }
 
-function Areas({ courses, areas }: { courses: CatalogCourse[]; areas: string[] }) {
+function Areas({
+  courses,
+  areas,
+  order,
+}: {
+  courses: CatalogCourse[];
+  areas: string[];
+  order: Area[];
+}) {
   const say = useSay();
   // Sin su avance las categorías igual se muestran
   const [mine] = useLoad(learn.list, 'mis-cursos');
@@ -108,6 +126,7 @@ function Areas({ courses, areas }: { courses: CatalogCourse[]; areas: string[] }
         {areas.map((name) => {
           const list = courses.filter((c) => c.category === name);
           const first = list[0];
+          const drawing = order.find((a) => a.name === name)?.drawing;
           const taking = (mine ?? []).filter((c: MyCourse) => list.some((x) => x.id === c.id));
           const progress = Math.round(
             taking.reduce((sum, c) => sum + c.progress, 0) / Math.max(1, taking.length),
@@ -118,7 +137,9 @@ function Areas({ courses, areas }: { courses: CatalogCourse[]; areas: string[] }
                 to={areaPath(name)}
                 className="border-line bg-surface hover:border-brand grid h-full content-start gap-2 overflow-hidden rounded-2xl border-2 no-underline"
               >
-                {first && <CourseArt course={first} />}
+                {first && (
+                  <CourseArt course={drawing ? { ...first, cover: null, drawing } : first} />
+                )}
                 <span className="grid gap-1.5 px-5 pt-2 pb-5">
                   <span className="text-xl font-bold break-words">{name}</span>
                   <span className="text-muted">{say(t.count(list.length))}</span>

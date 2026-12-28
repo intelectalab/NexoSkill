@@ -4,6 +4,7 @@ import { MaterialDialog } from '../courses/MaterialDialog';
 import type { MaterialDraft, MaterialKind, MaterialOrder } from '../courses/materials';
 import { asApiError } from '../http';
 import { questions } from '../questions/api';
+import { drawingNames } from '../questions/board/catalog';
 import type { Level } from '../theme/palette';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -25,15 +26,18 @@ const drafted = (id: string, signal: AbortSignal) =>
 export function WriteMaterial({
   courseId,
   level,
+  inText = false,
   onAdd,
   onClose,
 }: {
   courseId: string;
   level: Level;
+  /** Para un texto que se está escribiendo, y no como un material nuevo. */
+  inText?: boolean;
   onAdd: (draft: MaterialDraft, kind: MaterialKind) => Promise<void>;
   onClose: () => void;
 }) {
-  const place = `ai-material:${courseId}`;
+  const place = `ai-${inText ? 'text' : 'material'}:${courseId}`;
   const [credits, error] = useLoad(ai.credits, courseId);
   const [asking, setAsking] = useState(false);
   const [saved, setSaved] = useState<number | null>(null);
@@ -65,7 +69,12 @@ export function WriteMaterial({
   const write = async (order: MaterialOrder): Promise<MaterialDraft> => {
     const asked = JSON.stringify(order);
     if (last.current?.order !== asked) last.current = { order: asked, key: crypto.randomUUID() };
-    const { id } = await ai.material(last.current.key, courseId, order);
+    const { id } = await ai.material(
+      last.current.key,
+      courseId,
+      order,
+      level === 'KINDER' && order.kind !== 'PLAN' ? drawingNames : undefined,
+    );
     // Ya está pedido: si vuelve a tocar el botón, es otro
     last.current = { ...last.current, order: '' };
     memory.set(place, `${order.kind} ${id}`);
@@ -97,7 +106,7 @@ export function WriteMaterial({
         failed={failed}
         write={write}
         credits={{ cost: credits.tariff, left: credits.balance }}
-        onQuestions={() => setAsking(true)}
+        onQuestions={inText ? undefined : () => setAsking(true)}
         onAdd={async (draft, kind) => {
           await onAdd(draft, kind);
           memory.set(place, null);

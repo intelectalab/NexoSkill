@@ -105,11 +105,15 @@ export const drawingGroups: { name: string; drawings: Record<string, string> }[]
   },
 ];
 
-const names: Record<string, string> = Object.assign({}, ...drawingGroups.map((g) => g.drawings));
+/** El nombre de cada dibujo. */
+export const drawingNames: Record<string, string> = Object.assign(
+  {},
+  ...drawingGroups.map((g) => g.drawings),
+);
 
 export const drawing = (code: string): { url: string | undefined; name: string } => ({
   url: drawingFiles[code],
-  name: names[code] ?? code,
+  name: drawingNames[code] ?? code,
 });
 
 /** Un fondo es una escena o un color liso. */

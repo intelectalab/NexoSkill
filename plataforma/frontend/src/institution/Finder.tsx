@@ -1,12 +1,13 @@
 import { BookOpen, Plus, UserRound } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { courses } from '../courses/api';
+import { courses, learn, type MyCourse } from '../courses/api';
 import { allows } from '../permissions';
 import { reports } from '../reports/api';
 import { navigate } from '../router';
 import type { Template } from '../template';
 import { FinderBox, type Hit, matching } from '../ui/FinderBox';
+import { finds } from '../ui/finds';
 import type { Me } from './api';
 import { Create } from './Create';
 import { type Creation, createsOf } from './creates';
@@ -27,8 +28,11 @@ export function Finder({
 }) {
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<Hit[]>([]);
+  /** Sus cursos, que no cambian mientras escribe. */
+  const mine = useRef<Promise<MyCourse[]> | null>(null);
   const [choosing, setChoosing] = useState<Creation | null>(null);
   const words = query.trim();
+  const student = me.role === 'STUDENT';
   const staff = me.role === 'TEACHER' || me.role === 'COORDINATOR';
   const go = (path: string, open: boolean | string = false) => {
     onClose();
@@ -36,10 +40,42 @@ export function Finder({
   };
 
   useEffect(() => {
-    if (!staff || words.length < 2) return;
+    if ((!staff && !student) || words.length < 2) return;
     const controller = new AbortController();
     const people = allows(me.permissions, 'reports.view');
     const timer = setTimeout(() => {
+      if (student) {
+        void Promise.all([
+          mine.current ?? (mine.current = learn.list(controller.signal).catch(() => [])),
+          learn.find(words, controller.signal).catch(() => []),
+        ]).then(([list, people]) => {
+          // Lo que se dejó a medias no sirve para la próxima
+          if (controller.signal.aborted) {
+            if (list.length === 0) mine.current = null;
+            return;
+          }
+          setFound([
+            ...list
+              .filter((c) => finds(c.title, words))
+              .slice(0, 6)
+              .map((c) => ({
+                key: c.id,
+                title: c.title,
+                detail: t.kinds.course,
+                icon: BookOpen,
+                go: () => go(`/cursos/${c.id}`),
+              })),
+            ...people.map((p, i) => ({
+              key: `${p.course_id} ${String(i)}`,
+              title: p.name,
+              detail: (p.teacher ? t.kinds.teacher : t.kinds.mate)(p.course),
+              icon: UserRound,
+              go: () => go(`/cursos/${p.course_id}/companeros`),
+            })),
+          ]);
+        });
+        return;
+      }
       void Promise.all([
         courses.list(words, controller.signal).catch(() => []),
         people ? reports.people(words, controller.signal).catch(() => []) : [],

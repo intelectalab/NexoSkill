@@ -7,7 +7,7 @@ namespace App\Modules\Ai\Application;
 /** Las instrucciones para el modelo. Al cambiarlas sube el número, que queda junto al costo de cada llamada. */
 final class Prompts
 {
-    public const int VERSION = 1;
+    public const int VERSION = 2;
 
     private const array LEVELS = [1 => 'para empezar: reconocer y recordar', 2 => 'básico: aplicar en un caso directo', 3 => 'intermedio: aplicar en un caso con más de un paso', 4 => 'avanzado: analizar y decidir', 5 => 'reto: combinar varias ideas en una situación nueva'];
 
@@ -64,7 +64,8 @@ final class Prompts
     public static function document(MaterialOrder $order): string
     {
         return "Eres docente experto en el Perú y escribes material para tus clases. Una persona lo revisará antes de usarlo.\n".self::DATA."\n".self::STYLE
-            ."\n\n«title» tiene de 3 a 8 palabras. «text» es ".MaterialOrder::KINDS[$order->kind].'. Tiene '.CourseBrief::LENGTHS[$order->length].' palabras como máximo y no repite el título. '.self::FORMAT;
+            ."\n\n«title» tiene de 3 a 8 palabras. «text» es ".MaterialOrder::KINDS[$order->kind].'. Tiene '.CourseBrief::LENGTHS[$order->length].' palabras como máximo y no repite el título. '.self::FORMAT
+            .($order->drawings === [] ? '' : "\n\n«drawing» es el código del dibujo que mejor acompaña al texto. Los que hay: ".implode('; ', array_map(fn (string $code, string $name): string => "$code, $name", array_keys($order->drawings), $order->drawings)).'.');
     }
 
     public static function materialOrder(MaterialOrder $order): string

@@ -8,6 +8,8 @@ use App\Modules\Files\Application\StoreAudio;
 use App\Modules\Files\Application\StoreUpload;
 use App\Modules\Files\Domain\FileKind;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Shared\Files\UnreadableFile;
+use App\Shared\Files\WordReader;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,6 +17,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use stdClass;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -54,14 +57,9 @@ final readonly class FileController
      */
     public function download(Request $request, string $file, CurrentPerson $person, TenantContext $context): Response
     {
-        abort_unless($request->query('person') === $person->id(), 403, 'Este enlace es de otra persona.');
-
-        $row = $context->elevate(fn () => DB::table('files')->where('id', $file)->first(['disk', 'path', 'original_name', 'mime_type', 'scan_status']));
-        abort_if($row === null, 404);
-
-        if ($row->scan_status !== 'CLEAN') {
-            return new JsonResponse(['code' => 'FILE_NOT_READY', 'message' => $row->scan_status === 'INFECTED'
-                ? 'Este archivo tenía un virus y se eliminó.' : 'El archivo todavía se está revisando. Prueba en un minuto.'], 409);
+        $row = self::asked($request, $file, $person, $context);
+        if ($row instanceof JsonResponse) {
+            return $row;
         }
 
         // Audio, video e imágenes se abren en la página; un PDF, solo si se pidió verlo; lo demás se descarga.
@@ -82,6 +80,39 @@ final readonly class FileController
         }
 
         return $disk->response($row->path, $row->original_name, $headers, $inline ? 'inline' : 'attachment');
+    }
+
+    /** Un Word, para leerlo en la página: su texto con sus títulos, listas y tablas. */
+    public function text(Request $request, string $file, CurrentPerson $person, TenantContext $context): JsonResponse
+    {
+        $row = self::asked($request, $file, $person, $context);
+        if ($row instanceof JsonResponse) {
+            return $row;
+        }
+        abort_unless($row->mime_type === FileKind::WORD, 404);
+        $place = tempnam(sys_get_temp_dir(), 'doc');
+        assert($place !== false);
+        try {
+            // El lector abre un archivo del equipo, y el de la institución puede estar en otro disco
+            file_put_contents($place, Storage::disk($row->disk)->readStream($row->path));
+
+            return new JsonResponse(['data' => WordReader::chapters($place, '')], 200, ['Cache-Control' => 'private, max-age=600']);
+        } catch (UnreadableFile) {
+            return new JsonResponse(['code' => 'NO_TEXT', 'message' => 'Este Word no se puede mostrar aquí. Descárgalo para verlo.'], 422);
+        } finally {
+            unlink($place);
+        }
+    }
+
+    /** Lo que pidió con un enlace firmado para esa persona, si ya se puede entregar. */
+    private static function asked(Request $request, string $file, CurrentPerson $person, TenantContext $context): stdClass|JsonResponse
+    {
+        abort_unless($request->query('person') === $person->id(), 403, 'Este enlace es de otra persona.');
+        $row = $context->elevate(fn () => DB::table('files')->where('id', $file)->first(['disk', 'path', 'original_name', 'mime_type', 'scan_status']));
+        abort_if($row === null, 404);
+
+        return $row->scan_status === 'CLEAN' ? $row : new JsonResponse(['code' => 'FILE_NOT_READY', 'message' => $row->scan_status === 'INFECTED'
+            ? 'Este archivo tenía un virus y se eliminó.' : 'El archivo todavía se está revisando. Prueba en un minuto.'], 409);
     }
 
     /** El logo, para cualquiera que abra la dirección de la institución. */

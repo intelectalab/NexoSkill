@@ -1,4 +1,5 @@
-import { request } from './http';
+import { ApiError, request } from './http';
+import { megabytes, tooBig } from './limits';
 
 export interface FileInfo {
   id: string;
@@ -10,6 +11,8 @@ export interface FileInfo {
   url?: string | null;
   /** Para verlo en el navegador, si es un PDF o una imagen. */
   view?: string;
+  /** El texto de un Word, para leerlo en la página. */
+  read?: string;
 }
 
 type Data<T> = { data: T };
@@ -18,7 +21,9 @@ export type UploadKind = 'document' | 'audio' | 'video';
 
 export const files = {
   /** `use`: el audio de una pregunta o la guía de una tarea no son material del curso. */
-  upload: (file: File, kind: UploadKind, use?: 'question' | 'task') => {
+  upload: (file: File, kind: UploadKind, use?: 'question' | 'task'): Promise<FileInfo> => {
+    const problem = tooBig(file, megabytes[kind]);
+    if (problem) return Promise.reject(new ApiError(422, 'TOO_BIG', problem));
     const body = new FormData();
     body.set('file', file);
     body.set('kind', kind);

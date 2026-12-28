@@ -91,7 +91,13 @@ export const ai = {
   /** La misma `key` dos veces es el mismo pedido: no se cobra otra vez. */
   write: (key: string, order: QuestionOrder) =>
     request<Data<{ id: string }>>('POST', '/ai/questions', { body: { key, ...order } }).then(only),
-  material: (key: string, course_id: string, order: MaterialOrder) =>
+  /** `drawings`: los dibujos entre los que puede elegir uno. */
+  material: (
+    key: string,
+    course_id: string,
+    order: MaterialOrder,
+    drawings?: Record<string, string>,
+  ) =>
     request<Data<{ id: string }>>('POST', '/ai/materials', {
       body: {
         key,
@@ -101,6 +107,7 @@ export const ai = {
         audience: order.reader,
         length: order.length,
         material: order.source,
+        ...(drawings && { drawings }),
       },
     }).then(only),
   read: (key: string, bank_id: string, file: File, most: number, signal: AbortSignal) => {

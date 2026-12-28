@@ -9,12 +9,13 @@ import { asApiError } from '../../http';
 import { fromNode, toNode } from './doc';
 import { ImageDialog } from './ImageDialog';
 import { EditThis, fullNodes, questionNodes, shortNodes } from './nodes';
-import { clean, inlineImage } from './paste';
+import { clean, fromGoogle, inlineImage } from './paste';
 import { type Embed, type ImageBlock, readBlocks } from './read';
-import { FormulaDialog, LinkDialog, VideoDialog } from './SmallDialogs';
+import { FormulaDialog, LinkDialog, RecordDialog, VideoDialog } from './SmallDialogs';
 import { texts as t } from './texts';
 import { TextToolsContext, type UploadKind } from './upload';
 import { writeBlock, writeBlocks } from './write';
+import { TextWriterContext } from './writer';
 
 export interface EditorProps {
   value: string;
@@ -38,7 +39,9 @@ type Open =
   | { what: 'image'; editing: ImageBlock | null; at: number | null; dropped: File | null }
   | { what: 'video'; url: string; at: number | null }
   | { what: 'formula'; text: string; latex: boolean; at: number | null }
-  | { what: 'link'; href: string | null; text: string };
+  | { what: 'link'; href: string | null; text: string }
+  | { what: 'record' }
+  | { what: 'write' };
 
 /** Cómo estaba escrito cada bloque. Los que nadie toca siguen siendo el mismo nodo, y se guardan letra por letra. */
 type Sources = WeakMap<DocNode, string>;
@@ -79,6 +82,7 @@ function remember(editor: TipTap, text: string, sources: Sources): void {
 export default function Editor(props: EditorProps) {
   const { value, size, maxLength } = props;
   const tools = useContext(TextToolsContext);
+  const writer = useContext(TextWriterContext);
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -213,9 +217,18 @@ export default function Editor(props: EditorProps) {
 
   const putHtml = async (doc: Document) => {
     let lost = 0;
+    if (doc.body.querySelector('img')) setBusy(t.bringing);
     for (const img of doc.body.querySelectorAll('img')) {
-      const file = inlineImage(img.getAttribute('src') ?? '');
-      const stored = file && size !== 'question' && (await send(file, 'image'));
+      const src = img.getAttribute('src') ?? '';
+      const file = inlineImage(src);
+      const stored =
+        size === 'question'
+          ? null
+          : file
+            ? await send(file, 'image')
+            : fromGoogle(src) && tools.bring
+              ? await tools.bring(src).catch(() => null)
+              : null;
       if (!stored) {
         lost++;
         img.remove();
@@ -229,6 +242,7 @@ export default function Editor(props: EditorProps) {
       else img.before(box);
       img.remove();
     }
+    setBusy(null);
     editor
       .chain()
       .focus()
@@ -285,6 +299,7 @@ export default function Editor(props: EditorProps) {
           disabled={props.disabled || busy !== null}
           onOpen={setOpen}
           onLink={link}
+          writes={writer !== null}
           onFile={(file, kind) => {
             void send(file, kind).then((stored) => {
               if (stored) insert({ type: kind, id: stored.id, name: file.name });
@@ -354,6 +369,27 @@ export default function Editor(props: EditorProps) {
                     .run();
               }}
             />
+          ) : open.what === 'record' ? (
+            <RecordDialog
+              onClose={close}
+              onDone={(audio) => {
+                setOpen(null);
+                void send(audio, 'audio').then((stored) => {
+                  if (stored) insert({ type: 'audio', id: stored.id, name: t.recordings.name });
+                });
+              }}
+            />
+          ) : open.what === 'write' ? (
+            // Su formulario está dentro del que se edita: lo que se envía ahí no lo guarda
+            <div onSubmit={(e) => e.stopPropagation()}>
+              {writer?.({
+                onClose: close,
+                onDone: (text) => {
+                  setOpen(null);
+                  editor.chain().focus().insertContent(contentOf(text).doc.content).run();
+                },
+              })}
+            </div>
           ) : (
             <LinkDialog
               href={open.href}
@@ -477,6 +513,7 @@ function Toolbar({
   variables,
   onFigure,
   disabled,
+  writes,
   onOpen,
   onLink,
   onFile,
@@ -486,6 +523,8 @@ function Toolbar({
   variables: string[];
   onFigure: (() => void) | undefined;
   disabled: boolean;
+  /** Se puede pedir un texto a la IA. */
+  writes: boolean;
   onOpen: (open: Open) => void;
   onLink: () => void;
   onFile: (file: File, kind: 'file' | 'audio') => void;
@@ -687,6 +726,9 @@ function Toolbar({
               disabled={disabled}
               onFile={(f) => onFile(f, 'audio')}
             />
+            <Key disabled={disabled} onClick={() => onOpen({ what: 'record' })}>
+              {t.record}
+            </Key>
             <Key
               on={now.callout}
               disabled={disabled || (boxed && !now.callout)}
@@ -708,6 +750,11 @@ function Toolbar({
             >
               {t.code}
             </Key>
+            {writes && (
+              <Key disabled={disabled || boxed} onClick={() => onOpen({ what: 'write' })}>
+                {t.write}
+              </Key>
+            )}
           </>
         )}
         {line}

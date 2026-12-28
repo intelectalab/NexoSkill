@@ -29,6 +29,7 @@ import type { Control } from './players';
 import { SurveyFields, withIds } from './SurveyFields';
 import { blankQuestion } from './surveyStarters';
 import { texts } from './texts';
+import { Timeline } from './Timeline';
 import { useSource } from './useSource';
 import { VideoFrame } from './VideoFrame';
 
@@ -589,6 +590,24 @@ function VideoFields({ value, onChange, errors, courseId }: Props<'VIDEO'> & { c
           onTime={(at) => setSecond(Math.floor(at))}
         />
       )}
+      {source && (value.duration ?? 0) > 0 && (
+        <Timeline
+          duration={value.duration ?? 0}
+          second={second}
+          marks={value.pauses.map((p) => ({ at: toSeconds(p.at), kind: p.kind }))}
+          onSeek={(at) => {
+            setSecond(at);
+            player.current?.seek(at);
+          }}
+          onMove={(i, at) => set(i, { at: clock(at) })}
+          onOpen={(i) => {
+            player.current?.pause();
+            const at = document.getElementById(`pausa-${String(i)}`);
+            at?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            at?.focus({ preventScroll: true });
+          }}
+        />
+      )}
       <Instructions
         value={value.text}
         onChange={(text) => onChange({ ...value, text })}
@@ -628,7 +647,11 @@ function VideoFields({ value, onChange, errors, courseId }: Props<'VIDEO'> & { c
           const at = `shared.pauses.${String(i)}`;
           return (
             <>
-              <div className="grid items-start gap-3 sm:grid-cols-2">
+              <div
+                id={`pausa-${String(i)}`}
+                tabIndex={-1}
+                className="grid items-start gap-3 sm:grid-cols-2"
+              >
                 <Field
                   label={v.at}
                   hint={v.atHint}

@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+
 import { QuizFields } from '../../grades/QuizFields';
 import { TaskFields } from '../../grades/TaskFields';
 import { isShared } from '../../participation/api';
@@ -7,13 +9,15 @@ import { Recorder } from '../../questions/audio';
 import { QuestionPicker } from '../../questions/QuestionPicker';
 import { PackageFields } from '../../scorm/PackageFields';
 import { ToolFields } from '../../tools/ToolFields';
+import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Select } from '../../ui/Select';
 import { fromLocal, toLocal } from '../../dates';
 import { numberOrEmpty } from '../../questions/kinds/define';
 import { TextEditor } from '../../ui/TextEditor';
-import type { ItemType } from '../api';
+import { courses, type ItemType } from '../api';
+import { LinkCard } from '../LinkCard';
 import { PracticeFields } from '../PracticeFields';
 import { SlidesField } from '../SlidesField';
 import { texts } from '../texts';
@@ -66,16 +70,7 @@ export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, 
     case 'LINK':
       return (
         <>
-          <Field
-            label={t.url}
-            hint={t.urlHint}
-            type="url"
-            inputMode="url"
-            placeholder="https://www.gob.pe/sunafil"
-            value={v.url}
-            onChange={(e) => set({ url: e.target.value })}
-            error={errors.url}
-          />
+          <LinkAddress courseId={courseId} v={v} onChange={onChange} error={errors.url} />
           {details(t.about, t.linkAbout)}
           <Check checked={v.newTab} onChange={(e) => set({ newTab: e.target.checked })}>
             {t.newTab}
@@ -241,6 +236,87 @@ export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, 
         )
       );
   }
+}
+
+/** La dirección y, al terminar de escribirla, cómo se presenta ese sitio. */
+function LinkAddress({
+  courseId,
+  v,
+  onChange,
+  error,
+}: {
+  courseId: string;
+  v: Values;
+  onChange: Props['onChange'];
+  error: string | undefined;
+}) {
+  const [state, setState] = useState<'looking' | 'nothing' | null>(null);
+  const asked = useRef(v.url.trim());
+  const look = () => {
+    const url = v.url.trim();
+    if (url === asked.current || !/^https:\/\/[^\s/]+\.[^\s]+$/.test(url)) return;
+    asked.current = url;
+    setState('looking');
+    courses.linkPreview(courseId, url).then(
+      (preview) => {
+        if (asked.current !== url) return;
+        setState(preview ? null : 'nothing');
+        onChange((now) =>
+          now.url.trim() === url
+            ? { preview, title: now.title || (preview?.title.slice(0, 160) ?? '') }
+            : {},
+        );
+      },
+      // El enlace sirve igual sin su tarjeta
+      () => asked.current === url && setState('nothing'),
+    );
+  };
+  // Pegarla y guardar enseguida también la trae
+  const latest = useRef(look);
+  useEffect(() => {
+    latest.current = look;
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => latest.current(), 700);
+    return () => clearTimeout(timer);
+  }, [v.url]);
+  return (
+    <div className="grid gap-3">
+      <Field
+        label={t.url}
+        hint={t.urlHint}
+        type="url"
+        inputMode="url"
+        placeholder="https://www.gob.pe/sunafil"
+        value={v.url}
+        onChange={(e) => {
+          const url = e.target.value;
+          asked.current = '';
+          setState(null);
+          onChange(() => ({ url, preview: null }));
+        }}
+        onBlur={look}
+        error={error}
+      />
+      {state && (
+        <p role="status" className="text-muted">
+          {t.preview[state]}
+        </p>
+      )}
+      {v.preview && (
+        <>
+          <LinkCard preview={v.preview} url={v.url} />
+          <Button
+            look="plain"
+            className="justify-self-start"
+            onClick={() => onChange(() => ({ preview: null }))}
+          >
+            {t.preview.remove}
+          </Button>
+        </>
+      )}
+    </div>
+  );
 }
 
 /** Subirlo o grabarlo aquí mismo. */

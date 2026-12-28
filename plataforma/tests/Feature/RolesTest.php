@@ -36,7 +36,7 @@ it('el catálogo del código es el de la base', function (): void {
 
 it('cada ruta del personal que cambia algo pide un permiso', function (): void {
     // Lo que no cambia nada de la institución, o es de cada quien en su propio espacio
-    $free = ['POST api/v1/files', 'POST api/v1/text-files', 'POST api/v1/text-files/copy/{picture}', 'POST api/v1/questions/preview', 'POST api/v1/formulas/line', 'POST api/v1/notices/read', 'PUT api/v1/me/notices', 'PUT api/v1/me/password', 'POST api/v1/announcements/{announcement}/ack',
+    $free = ['POST api/v1/files', 'POST api/v1/text-files', 'POST api/v1/text-files/bring', 'POST api/v1/text-files/copy/{picture}', 'POST api/v1/questions/preview', 'POST api/v1/formulas/line', 'POST api/v1/notices/read', 'PUT api/v1/me/notices', 'PUT api/v1/me/password', 'POST api/v1/announcements/{announcement}/ack',
         'POST api/v1/support', 'POST api/v1/support/{ticket}', 'POST api/v1/support/{ticket}/solved', 'POST api/v1/support/{ticket}/rating', 'POST api/v1/support/{ticket}/visit', 'DELETE api/v1/support/{ticket}/visit', 'PUT api/v1/panel/layout', 'POST api/v1/calendar/link', 'DELETE api/v1/calendar/link',
         'POST api/v1/courses/{course}/scorm/{package}/open', 'POST api/v1/courses/{course}/items/{item}/tool', 'POST api/v1/ai/credits/requests'];
     $missing = [];

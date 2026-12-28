@@ -61,7 +61,7 @@ http://127.0.0.1:8081 {
 			read_timeout 60s
 			env REMOTE_ADDR {client_ip}
 			env HTTPS on
-			env REQUEST_URI {vars.puerta}/api/v1/web/page
+			env REQUEST_URI {vars.puerta}/api/v1/web/page?{query}
 		}
 		@sin_pagina status 4xx 5xx
 		handle_response @sin_pagina {

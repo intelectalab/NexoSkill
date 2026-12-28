@@ -54,9 +54,11 @@ final class FilesServiceProvider extends ServiceProvider
                 Route::post('text-files/copy/{picture}', [TextFileController::class, 'copy'])->whereUuid('picture')->middleware('throttle:uploads');
             });
             Route::post('text-files', [TextFileController::class, 'store'])->middleware(['person', 'throttle:uploads']);
+            Route::post('text-files/bring', [TextFileController::class, 'bring'])->middleware(['person', 'throttle:uploads']);
             Route::get('text-files/{file}', [TextFileController::class, 'show'])->whereUuid('file')->middleware('person');
             Route::get('files/{file}', [FileController::class, 'show'])->whereUuid('file')->middleware('person');
 
+            Route::get('files/{file}/text', [FileController::class, 'text'])->whereUuid('file')->middleware(['signed:relative', 'person', 'throttle:60,1'])->name('files.text');
             Route::get('files/{file}/download', [FileController::class, 'download'])->whereUuid('file')
                 ->middleware(['signed:relative', 'person'])->name('files.download');
         });

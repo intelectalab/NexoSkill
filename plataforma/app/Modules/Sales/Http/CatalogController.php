@@ -36,7 +36,7 @@ final readonly class CatalogController
 
     public function index(): JsonResponse
     {
-        return new JsonResponse([...($this->features->sells() ? $this->offers->catalog($this->courses->attended($this->person->id()), $this->orders->openByProduct(), $this->seats->tried($this->person->id()), waiting: $this->waiting->of($this->person->id())) : ['data' => [], 'bundles' => []]), 'plans' => $this->plans->listed(), 'subscription' => $this->subscription()]);
+        return new JsonResponse([...($this->features->sells() ? $this->offers->catalog($this->courses->attended($this->person->id()), $this->orders->openByProduct(), $this->seats->tried($this->person->id()), waiting: $this->waiting->of($this->person->id())) : ['data' => [], 'bundles' => [], 'areas' => []]), 'plans' => $this->plans->listed(), 'subscription' => $this->subscription()]);
     }
 
     public function buy(Request $request, string $course): JsonResponse

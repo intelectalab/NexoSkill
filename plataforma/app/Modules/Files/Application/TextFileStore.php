@@ -7,6 +7,7 @@ namespace App\Modules\Files\Application;
 use App\Modules\Files\Application\Contracts\TextFiles;
 use App\Modules\Files\Domain\FileKind;
 use App\Modules\Files\Infrastructure\VirusScanner;
+use App\Shared\Security\OutsideWeb;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -21,6 +22,8 @@ use Throwable;
 
 final readonly class TextFileStore implements TextFiles
 {
+    private const int MAX_BROUGHT = 10 * 1024 * 1024;
+
     public function __construct(private TenantContext $context, private StoreUpload $uploads, private StoreImage $images, private VirusScanner $scanner) {}
 
     /**
@@ -51,6 +54,33 @@ final readonly class TextFileStore implements TextFiles
 
             return ['id' => $id, 'name' => $from->original_name, 'status' => 'CLEAN'];
         });
+    }
+
+    public function has(string $fileId): bool
+    {
+        return $this->context->elevate(fn (): bool => DB::table('files')->where('id', $fileId)->where('purpose', self::PURPOSE)->where('scan_status', 'CLEAN')->exists());
+    }
+
+    public function bring(string $url): ?string
+    {
+        $place = tempnam(sys_get_temp_dir(), 'img');
+        if ($place === false) {
+            return null;
+        }
+        try {
+            $answer = OutsideWeb::to($url, self::MAX_BROUGHT)->accept('image/*')->withUserAgent(OutsideWeb::READER)->get($url);
+            if (! $answer->successful()) {
+                return null;
+            }
+            file_put_contents($place, $answer->body());
+
+            // Se rehace entera, como cualquier foto que se sube
+            return $this->images->storePhoto(new UploadedFile($place, 'imagen', test: true), self::PURPOSE, 1600)['id'];
+        } catch (Throwable) {
+            return null;
+        } finally {
+            unlink($place);
+        }
     }
 
     public function open(string $fileId): ?Response

@@ -205,7 +205,7 @@ final readonly class Enrollments implements CourseSeats
     public function brochure(?array $courseIds = null, bool $covers = false, bool $open = false): array
     {
         $courses = [];
-        $rows = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->when($courseIds !== null, fn ($q) => $q->whereIn('c.id', $courseIds ?? []), fn ($q) => $q->where('c.status', 'PUBLISHED'))->get(['c.id', 'c.status', 'c.starts_on', 'c.ends_on', 'v.snapshot']);
+        $rows = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->when($courseIds !== null, fn ($q) => $q->whereIn('c.id', $courseIds ?? []), fn ($q) => $q->where('c.status', 'PUBLISHED'))->get(['c.id', 'c.status', 'c.category', 'c.starts_on', 'c.ends_on', 'v.snapshot']);
         $today = $this->clock->today();
         foreach ($rows as $row) {
             $id = $row->id;
@@ -216,7 +216,7 @@ final readonly class Enrollments implements CourseSeats
                 $shown > 0 && $sections[] = ['title' => (string) $section['title'], 'items' => $shown];
             }
             $courses[(string) $id] = ['id' => (string) $id, 'title' => (string) $snapshot['course']['title'], 'summary' => $snapshot['course']['summary'], 'cover' => $covers ? $snapshot['course']['cover'] ?? null : null, 'drawing' => $snapshot['course']['drawing'] ?? null, 'world' => $snapshot['course']['world'] ?? null, 'sections' => $sections,
-                'category' => $snapshot['course']['category'] ?? null, 'difficulty' => $snapshot['course']['difficulty'] ?? null, 'goals' => $snapshot['course']['goals'] ?? null,
+                'category' => $row->category, 'difficulty' => $snapshot['course']['difficulty'] ?? null, 'goals' => $snapshot['course']['goals'] ?? null,
                 'mode' => $snapshot['course']['mode'] ?? null, 'hours' => $snapshot['course']['hours'] ?? null, 'starts_on' => $row->starts_on,
                 'over' => $row->status === 'ARCHIVED' || ($row->ends_on !== null && $today > $row->ends_on)];
         }

@@ -14,9 +14,12 @@ use RuntimeException;
  */
 final class OutsideWeb
 {
+    /** Con qué nombre se presenta al leer una página o una imagen: no dice de quién es. */
+    public const string READER = 'Mozilla/5.0 (compatible; LinkPreview/1.0)';
+
     private const int MAX_BYTES = 1024 * 1024;
 
-    public static function to(string $url): PendingRequest
+    public static function to(string $url, int $most = self::MAX_BYTES): PendingRequest
     {
         $parts = parse_url($url);
         $host = is_array($parts) ? strtolower(trim($parts['host'] ?? '', '[]')) : '';
@@ -25,8 +28,8 @@ final class OutsideWeb
         if (! is_array($parts) || $host === '' || isset($parts['user']) || (($parts['scheme'] ?? '') !== 'https' && ! ($open && ($parts['scheme'] ?? '') === 'http'))) {
             throw new RuntimeException('Esa dirección no empieza con https.');
         }
-        $options = ['allow_redirects' => false, 'progress' => function (int|float $size, int|float $got): void {
-            $got > self::MAX_BYTES && throw new RuntimeException('La respuesta es demasiado grande.');
+        $options = ['allow_redirects' => false, 'progress' => function (int|float $size, int|float $got) use ($most): void {
+            $got > $most && throw new RuntimeException('La respuesta es demasiado grande.');
         }];
         if (! $open) {
             $port = $parts['port'] ?? 443;

@@ -7,6 +7,8 @@ namespace App\Modules\Files\Domain;
 /** Lo que se puede subir. Se reconoce por el contenido, no por el nombre. Nunca SVG ni HTML. */
 enum FileKind: string
 {
+    public const string WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
     case Document = 'document';
     case Audio = 'audio';
     /** El video de una clase. Los largos van en YouTube, Vimeo o Bunny */

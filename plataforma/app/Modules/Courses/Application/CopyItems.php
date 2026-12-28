@@ -53,7 +53,7 @@ final readonly class CopyItems
         $practice = $item['practice'];
         try {
             return $this->draft->saveItem($course, null, [
-                'type' => $item['type'], 'section_id' => $section, 'title' => $title ?? $item['title'], 'text' => $item['text'], 'new_tab' => $item['new_tab'], 'download' => $item['download'], 'url' => $item['url'],
+                'type' => $item['type'], 'section_id' => $section, 'title' => $title ?? $item['title'], 'text' => $item['text'], 'new_tab' => $item['new_tab'], 'download' => $item['download'], 'url' => $item['url'], 'preview' => $item['preview'] ?? null,
                 'file_id' => $item['file']['id'] ?? null, 'file_ids' => array_column($item['files'], 'id'), 'pages' => $item['pages'], 'slides' => $item['slides'],
                 'question_ids' => array_map($question, array_column($item['questions'], 'id')),
                 'topic_id' => $practice === null ? null : ($map['topics'][$practice['topic_id']] ?? $practice['topic_id']), 'level' => $practice['level'] ?? null,

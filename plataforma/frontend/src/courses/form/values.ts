@@ -8,7 +8,7 @@ import type { Picked } from '../../questions/QuestionPicker';
 import { toScene } from '../../questions/board/lookOnly';
 import { emptyScorm, type ScormSettings } from '../../scorm/api';
 import { emptyExternal, type ExternalSettings } from '../../tools/api';
-import type { DraftItem, ItemInput, ItemType, Page, Rule } from '../api';
+import type { DraftItem, ItemInput, ItemType, LinkPreview, Page, Rule } from '../api';
 import type { PracticeChoice } from '../PracticeFields';
 import { type EditedSlide, startSlides } from '../SlidesField';
 import { texts } from '../texts';
@@ -20,6 +20,8 @@ export interface Values {
   text: string;
   url: string;
   newTab: boolean;
+  /** Cómo se presenta el sitio. Un borrador de antes no lo trae. */
+  preview?: LinkPreview | null;
   download: boolean;
   file: FileInfo | null;
   folder: FileInfo[];
@@ -52,6 +54,7 @@ export const startValues = (type: ItemType, section: string, item: DraftItem | n
   text: item?.text ?? '',
   url: item?.url ?? '',
   newTab: item?.new_tab ?? true,
+  preview: item?.preview ?? null,
   download: item?.download ?? true,
   file: item?.file ?? null,
   folder: item?.files ?? [],
@@ -83,6 +86,7 @@ export function toInput(type: ItemType, v: Values): ItemInput {
     case 'LINK':
       input.url = v.url.trim();
       input.new_tab = v.newTab;
+      input.preview = v.preview ?? null;
       break;
     case 'DOCUMENT':
     case 'AUDIO':

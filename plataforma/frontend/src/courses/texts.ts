@@ -149,7 +149,39 @@ export const texts = {
     name: 'Título',
     content: 'Contenido',
     add: 'Ya lo revisé, agregar al curso',
+    insert: 'Ya lo revisé, ponerlo en el texto',
+    drawing: 'Dibujo',
+    drawingHint: 'Va arriba del texto. Toca otra vez el elegido para no llevar ninguno.',
     change: 'Cambiar el pedido',
+  },
+  categories: {
+    link: 'Categorías',
+    title: 'Categorías',
+    detail: 'Con ellas se agrupan los cursos al explorarlos, en este orden.',
+    none: 'Todavía no hay ninguna. También se crean al escribirlas en un curso.',
+    courses: (n: number) =>
+      n === 0 ? 'Ningún curso' : n === 1 ? '1 curso' : `${String(n)} cursos`,
+    actions: (name: string) => `Opciones de ${name}`,
+    edit: 'Cambiar',
+    up: 'Subir',
+    down: 'Bajar',
+    remove: 'Eliminar',
+    add: 'Agregar categoría',
+    close: 'Cerrar',
+    addTitle: 'Agregar categoría',
+    editTitle: 'Cambiar categoría',
+    name: 'Nombre',
+    nameHint: (n: number) =>
+      n === 1 ? 'Cambia también en su curso.' : `Cambia también en sus ${String(n)} cursos.`,
+    drawing: 'Dibujo',
+    drawingHint: 'Sin elegir, sale la imagen de su primer curso.',
+    save: 'Guardar',
+    removeTitle: (name: string) => `¿Eliminar «${name}»?`,
+    removeDetail: (n: number) =>
+      n === 0
+        ? 'Ningún curso la usa.'
+        : `${n === 1 ? 'Su curso queda' : `Sus ${String(n)} cursos quedan`} sin categoría. No se elimina ningún curso.`,
+    removeAction: 'Eliminar categoría',
   },
   list: {
     title: 'Cursos',
@@ -352,6 +384,12 @@ export const texts = {
     files: 'Archivos',
     choose: 'Elegir archivo',
     drop: 'Arrastra tu archivo aquí',
+    upTo: (mb: number) => `Hasta ${String(mb)} MB`,
+    preview: {
+      looking: 'Mirando cómo se presenta ese sitio…',
+      nothing: 'Ese sitio no dice cómo presentarse. El enlace funciona igual.',
+      remove: 'Quitar la tarjeta del sitio',
+    },
     dropHint: 'PDF, Word, Excel, presentación, imagen o texto',
     dropAll: 'Arrastra tus archivos aquí',
     dropAllHint: 'Puedes soltar varios a la vez',
@@ -363,7 +401,7 @@ export const texts = {
       'Sin esto, un PDF o una imagen solo se mira en pantalla. No impide que alguien guarde una copia.',
     downloads: 'Permitir descargarlos',
     downloadsHint:
-      'Sin esto, los PDF y las imágenes solo se miran en pantalla. Un Word o un Excel sí se descarga, porque no hay cómo verlo aquí.',
+      'Sin esto, los PDF y las imágenes solo se miran en pantalla. Un Word o un Excel sí se descarga: aquí solo se ve el texto del Word.',
     up: (name: string) => `Subir: ${name}`,
     down: (name: string) => `Bajar: ${name}`,
     pages: 'Capítulos',
@@ -653,6 +691,10 @@ export const texts = {
     view: 'Ver',
     viewOne: (name: string) => `Ver ${name}`,
     openLink: 'Abrir enlace',
+    wordImages: (n: number) =>
+      n === 1
+        ? 'Su imagen no se ve aquí: descarga el archivo para verla.'
+        : `Sus ${String(n)} imágenes no se ven aquí: descarga el archivo para verlas.`,
     openHere: 'Ir al enlace',
     linkNote: 'Se abre en otra pestaña.',
     linkHere: 'Sales del curso: vuelve con el botón Atrás de tu navegador.',

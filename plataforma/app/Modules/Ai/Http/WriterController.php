@@ -67,6 +67,7 @@ final readonly class WriterController
         $request->validate([
             'key' => ['required', 'uuid'], 'course_id' => ['required', 'uuid'], 'kind' => ['required', Rule::in(array_keys(MaterialOrder::KINDS))], 'topic' => ['required', 'string', 'min:3', 'max:140'],
             'audience' => ['required', 'string', 'max:60'], 'length' => ['required', Rule::in(array_keys(CourseBrief::LENGTHS))], 'material' => ['nullable', 'string', 'max:'.self::MATERIAL],
+            'drawings' => ['nullable', 'array', 'max:120'], 'drawings.*' => ['string', 'max:60', 'regex:/^[\p{L}\p{N} ,.()-]+$/u'],
         ], ['kind.*' => 'Elige qué necesitas.', 'topic.*' => 'Escribe el tema, de hasta 140 letras.', 'audience.*' => 'Elige para quién es.', 'length.*' => 'Elige una extensión.', 'material.*' => 'El material admite hasta '.number_format(self::MATERIAL).' letras.']);
         $course = $request->string('course_id')->value();
         $courses->authorize($course);
@@ -74,7 +75,9 @@ final readonly class WriterController
         $kind = $request->string('kind')->value();
         /** @var 'SHORT'|'MEDIUM'|'LONG' $length */
         $length = $request->string('length')->value();
-        $order = new MaterialOrder($kind, $request->string('topic')->squish()->value(), $request->string('audience')->squish()->value(), $length, $request->string('material')->value());
+        /** @var array<string, string> $drawings */
+        $drawings = array_filter($request->array('drawings'), fn (int|string $code): bool => is_string($code) && preg_match('/^[a-z][a-z0-9-]{0,39}$/D', $code) === 1, ARRAY_FILTER_USE_KEY);
+        $order = new MaterialOrder($kind, $request->string('topic')->squish()->value(), $request->string('audience')->squish()->value(), $length, $request->string('material')->value(), $drawings);
         $job = $this->credits->reserve($request->string('key')->value(), 'LESSON', [$length => 1], Str::limit("Material: {$order->topic}", 137), $course);
         if ($job['is_new']) {
             dispatch(new WriteMaterial((string) $context->tenantId(), $job['id'], $order));

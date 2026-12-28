@@ -118,7 +118,11 @@ export function clean(html: string, rtf = ''): Document {
   return doc;
 }
 
-/** La imagen que viene dentro de lo pegado. Una dirección de otro sitio no se puede traer. */
+/** Google Docs no manda sus imágenes: manda sus direcciones, y el servidor las copia. */
+export const fromGoogle = (src: string): boolean =>
+  /^https:\/\/([a-z0-9-]+\.)+googleusercontent\.com\//i.test(src);
+
+/** La imagen que viene dentro de lo pegado. */
 export function inlineImage(src: string): File | null {
   const [, type, data] = /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/s.exec(src) ?? [];
   if (type === undefined || data === undefined) return null;

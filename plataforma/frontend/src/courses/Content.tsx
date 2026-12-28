@@ -1,10 +1,16 @@
 import { Download, ExternalLink, Eye, FileText, Printer } from 'lucide-react';
 
+import { useState } from 'react';
+
+import { ReadAloud } from '../questions/audio';
 import { SceneView } from '../questions/board/SceneView';
 import { Button } from '../ui/Button';
+import { plain } from '../ui/plain';
 import { RichText } from '../ui/RichText';
 import type { ItemType, OpenItem } from './api';
+import { hostOf, LinkCard } from './LinkCard';
 import { size, texts } from './texts';
+import { WordView } from './WordView';
 
 const t = texts.learn;
 
@@ -34,8 +40,13 @@ export function Content({
   setPage: (n: number) => void;
 }) {
   const { content } = item;
+  const [reading, setReading] = useState<{ name: string; read: string } | null>(null);
   const card = 'border-line bg-surface rounded-2xl border p-5 sm:p-8';
   const about = content.text ? <RichText text={content.text} /> : null;
+  // En el jardín todavía no se lee: cada material se escucha
+  const aloud = (text: string | undefined) =>
+    item.level === 'KINDER' &&
+    plain(text ?? '').trim() !== '' && <ReadAloud key={text} text={plain(text ?? '')} />;
 
   switch (item.type) {
     case 'ACTIVITY':
@@ -57,13 +68,16 @@ export function Content({
       return (
         <div className="grid gap-3">
           {/* Una ficha o una guía también se llevan en papel o en PDF */}
-          <Button
-            look="plain"
-            className="flex items-center gap-2 justify-self-end print:hidden"
-            onClick={() => window.print()}
-          >
-            <Printer aria-hidden="true" className="size-5" /> {t.print}
-          </Button>
+          <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+            {aloud(content.text)}
+            <Button
+              look="plain"
+              className="ml-auto flex items-center gap-2"
+              onClick={() => window.print()}
+            >
+              <Printer aria-hidden="true" className="size-5" /> {t.print}
+            </Button>
+          </div>
           <div className={card}>
             <RichText text={content.text ?? ''} />
           </div>
@@ -71,14 +85,19 @@ export function Content({
       );
     case 'LABEL':
       return (
-        <div className={card}>
+        <div className={`${card} grid gap-3`}>
+          {aloud(content.text)}
           <RichText text={content.text ?? ''} />
         </div>
       );
     case 'LINK':
       return (
         <div className={`${card} grid justify-items-start gap-3`}>
-          <p className="text-muted break-all">{content.url && new URL(content.url).hostname}</p>
+          {content.preview ? (
+            <LinkCard preview={content.preview} url={content.url ?? ''} />
+          ) : (
+            <p className="text-muted break-all">{hostOf(content.url ?? '')}</p>
+          )}
           {about}
           <a
             href={content.url}
@@ -123,6 +142,16 @@ export function Content({
                   <span className="block font-semibold break-all">{file.name}</span>
                   <span className="text-muted block text-[15px]">{size(file.size)}</span>
                 </span>
+                {file.read && (
+                  <button
+                    type="button"
+                    aria-label={t.viewOne(file.name)}
+                    onClick={() => setReading({ name: file.name, read: file.read ?? '' })}
+                    className={fileLink}
+                  >
+                    <Eye aria-hidden="true" className="size-5" /> {t.view}
+                  </button>
+                )}
                 {file.view && (
                   <a
                     href={file.view}
@@ -147,6 +176,9 @@ export function Content({
               </li>
             ))}
           </ul>
+          {reading && (
+            <WordView name={reading.name} link={reading.read} onClose={() => setReading(null)} />
+          )}
         </div>
       );
     }
@@ -193,6 +225,7 @@ export function Content({
           {current && (
             <article className={`${card} grid gap-4 print:hidden`}>
               <h2 className="text-2xl font-bold">{current.title}</h2>
+              {aloud(`${current.title}. ${current.body}`)}
               <RichText text={current.body} />
             </article>
           )}

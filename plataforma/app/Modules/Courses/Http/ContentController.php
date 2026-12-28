@@ -7,6 +7,7 @@ namespace App\Modules\Courses\Http;
 use App\Modules\Courses\Application\CopyContent;
 use App\Modules\Courses\Application\CourseAccess;
 use App\Modules\Courses\Application\CourseDraft;
+use App\Modules\Courses\Application\LinkPreview;
 use App\Modules\Courses\Application\RepeatClass;
 use App\Modules\Courses\Application\ShareMaterial;
 use App\Modules\Courses\Domain\ItemType;
@@ -162,6 +163,15 @@ final readonly class ContentController
         }
 
         return new JsonResponse(['data' => $read]);
+    }
+
+    /** Cómo se presenta el sitio de un enlace. Null si no lo dice: el enlace sirve igual. */
+    public function previewLink(Request $request, string $course, LinkPreview $preview): JsonResponse
+    {
+        $this->access->authorize($course);
+        $request->validate(['url' => ['required', 'string', 'max:500', 'url:https']], ['url.*' => 'Escribe una dirección completa que empiece con https://']);
+
+        return new JsonResponse(['data' => $preview->of($request->string('url')->value())]);
     }
 
     public function updateItem(Request $request, string $item): JsonResponse

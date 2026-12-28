@@ -14,15 +14,15 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Lo que se decide al crear un curso y después en sus ajustes. Llega por partes: lo que no viene, no cambia.
- * Lo que describe al curso se publica con él; las fechas, los cupos, la clave y sus pestañas rigen apenas se guardan.
+ * Lo que describe al curso se publica con él; su categoría, las fechas, los cupos, la clave y sus pestañas rigen apenas se guardan.
  */
 final readonly class CourseSetup
 {
-    private const array PUBLISHED = ['title', 'summary', 'sequential', 'level', 'drawing', 'world', 'category', 'difficulty', 'goals', 'mode', 'hours'];
+    private const array PUBLISHED = ['title', 'summary', 'sequential', 'level', 'drawing', 'world', 'difficulty', 'goals', 'mode', 'hours'];
 
     private const int MODULES = 40;
 
-    public function __construct(private TenantContext $context, private CourseDraft $draft) {}
+    public function __construct(private TenantContext $context, private CourseDraft $draft, private Categories $categories) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -182,10 +182,9 @@ final readonly class CourseSetup
         DB::table('courses')->where('id', $courseId)->update(['draft_changed_at' => DB::raw('clock_timestamp()')]);
     }
 
-    /** @return list<string> las categorías que ya se usan aquí */
+    /** @return list<string> las categorías de la institución, en su orden */
     public function categories(): array
     {
-        /** @var list<string> */
-        return DB::table('courses')->whereNotNull('category')->distinct()->orderBy('category')->pluck('category')->all();
+        return array_column($this->categories->shown(), 'name');
     }
 }

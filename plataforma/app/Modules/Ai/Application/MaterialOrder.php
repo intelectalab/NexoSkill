@@ -20,6 +20,7 @@ final readonly class MaterialOrder
     /**
      * @param  key-of<self::KINDS>  $kind
      * @param  'SHORT'|'MEDIUM'|'LONG'  $length
+     * @param  array<string, string>  $drawings  los dibujos entre los que puede elegir uno, con su nombre. Vacío: no lleva
      */
-    public function __construct(public string $kind, public string $topic, public string $audience, public string $length, public string $material) {}
+    public function __construct(public string $kind, public string $topic, public string $audience, public string $length, public string $material, public array $drawings = []) {}
 }

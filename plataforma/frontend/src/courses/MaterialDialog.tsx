@@ -1,12 +1,15 @@
 import { useState } from 'react';
 
 import { Short } from '../ai/Short';
+import { drawing } from '../questions/board/catalog';
+import { DrawingPicker } from '../questions/board/DrawingPicker';
 import type { Level } from '../theme/palette';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
+import { writeBlock } from '../ui/text/write';
 import { TextArea } from '../ui/TextArea';
 import { TextEditor } from '../ui/TextEditor';
 import { useSubmit } from '../ui/useSubmit';
@@ -41,11 +44,12 @@ export function MaterialDialog({
   write: (order: MaterialOrder) => Promise<MaterialDraft>;
   /** Lo que cuesta cada extensión y lo que le queda a la institución. */
   credits: { cost: Record<MaterialOrder['length'], number>; left: number };
-  onQuestions: () => void;
+  /** Sin esto, se escribe para un texto que ya está abierto: no hay preguntas ni curso adonde agregarlo. */
+  onQuestions?: (() => void) | undefined;
   onAdd: (material: MaterialDraft, kind: MaterialKind) => Promise<void>;
   onClose: () => void;
 }) {
-  const kinds = materialsOf[level];
+  const kinds = materialsOf[level].filter((k) => k !== 'QUESTIONS' || onQuestions);
   const readers = readersOf[level];
   const [order, setOrder] = useState<MaterialOrder>({
     kind: initial?.kind ?? kinds[0] ?? 'LESSON',
@@ -56,12 +60,27 @@ export function MaterialDialog({
   });
   const [draft, setDraft] = useState<MaterialDraft | null>(initial);
   const [noTopic, setNoTopic] = useState(false);
+  // En el jardín cada material lleva su dibujo; la sesión de clase es para quien dicta
+  const illustrated = level === 'KINDER' && order.kind !== 'PLAN';
+  const picture =
+    illustrated && draft?.drawing
+      ? writeBlock({
+          type: 'image',
+          ref: `dibujo:${draft.drawing}`,
+          alt: drawing(draft.drawing).name,
+          size: 'mediana',
+          place: 'centro',
+          credit: '',
+        })
+      : null;
   const ask = useSubmit(async () => setDraft(await write(order)));
   const add = useSubmit(async () => {
-    if (draft) await onAdd({ title: draft.title, text: draft.text }, order.kind);
+    if (!draft) return;
+    const { title, text } = draft;
+    await onAdd({ title, text: picture === null ? text : `${picture}\n\n${text}` }, order.kind);
   });
   const change = (next: Partial<MaterialOrder>) => setOrder({ ...order, ...next });
-  const pick = (kind: MaterialKind) => (kind === 'QUESTIONS' ? onQuestions() : change({ kind }));
+  const pick = (kind: MaterialKind) => (kind === 'QUESTIONS' ? onQuestions?.() : change({ kind }));
   const cost = credits.cost[order.length];
 
   if (draft)
@@ -71,13 +90,36 @@ export function MaterialDialog({
           <p className="bg-soft rounded-xl px-4 py-3">
             <strong>{t.draft}</strong> {t.review}
           </p>
-          <Field
-            label={t.name}
-            value={draft.title}
-            maxLength={90}
-            onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-            error={add.fields.title}
-          />
+          {onQuestions && (
+            <Field
+              label={t.name}
+              value={draft.title}
+              maxLength={90}
+              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+              error={add.fields.title}
+            />
+          )}
+          {illustrated && (
+            <details className="border-line rounded-xl border px-4 py-2">
+              <summary className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
+                {draft.drawing && (
+                  <img
+                    src={drawing(draft.drawing).url}
+                    alt={drawing(draft.drawing).name}
+                    className="border-line size-16 rounded-lg border bg-white p-1"
+                  />
+                )}
+                {t.drawing}
+              </summary>
+              <p className="text-muted py-2">{t.drawingHint}</p>
+              <DrawingPicker
+                value={draft.drawing ?? null}
+                onPick={(code) =>
+                  setDraft({ ...draft, drawing: code === draft.drawing ? null : code })
+                }
+              />
+            </details>
+          )}
           <TextEditor
             size="full"
             label={t.content}
@@ -90,7 +132,7 @@ export function MaterialDialog({
           {add.message && <Notice>{add.message}</Notice>}
           <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={add.busy}>
-              {t.add}
+              {onQuestions ? t.add : t.insert}
             </Button>
             <Button look="plain" onClick={() => setDraft(null)}>
               {t.change}

@@ -371,6 +371,11 @@ export const texts = {
       noSkipHint: 'Ayuda a verlo completo, pero no lo garantiza.',
       pauses: 'Pausas',
       pausesHint: 'El video se detiene solo en esos momentos.',
+      timeline: 'Línea de tiempo',
+      timelineHint:
+        'Mueve la barra para ir a un momento. Arrastra una marca para cambiar cuándo se detiene, o tócala para abrirla.',
+      position: 'Avance del video',
+      mark: (what: string, at: string) => `${what} en ${at}`,
       add: 'Agregar pausa',
       addHere: (at: string) => `Agregar pausa en ${at}`,
       at: 'Momento',

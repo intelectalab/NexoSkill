@@ -20,6 +20,12 @@ interface TextFiles
      */
     public function open(string $fileId): ?Response;
 
+    /** ¿Es de un texto de la institución de esta petición? */
+    public function has(string $fileId): bool;
+
+    /** Copia una imagen de otro sitio y devuelve su identificador. Null si no se pudo: nunca detiene lo que se estaba haciendo. */
+    public function bring(string $url): ?string;
+
     /**
      * Guarda uno del equipo de NexoSkill, que no es de ninguna institución: para su blog y sus respuestas.
      *

@@ -24,6 +24,9 @@ interface FileCatalog
     /** Enlace para ver un PDF o una imagen en el navegador, sin descargarlo. Vence en 10 minutos y solo le sirve a esa persona. */
     public function viewLink(string $fileId, string $personId): string;
 
+    /** Enlace al texto de un Word, para leerlo en la página sin descargarlo. Vence en 10 minutos y solo le sirve a esa persona. */
+    public function textLink(string $fileId, string $personId): string;
+
     /**
      * Enlace para ver una imagen o un video durante una clase larga. Solo le sirve a esa persona, y es el mismo durante
      * una hora: la página no la vuelve a pedir en cada jugada.

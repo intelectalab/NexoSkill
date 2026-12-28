@@ -83,6 +83,14 @@ final readonly class LearnController
         return new JsonResponse(['data' => $this->courses->classmates($this->person->id(), $course)]);
     }
 
+    /** Para el buscador general. */
+    public function find(Request $request): JsonResponse
+    {
+        $request->validate(['q' => ['required', 'string', 'min:2', 'max:100']]);
+
+        return new JsonResponse(['data' => $this->courses->findPeople($this->person->id(), $request->string('q')->squish()->value())]);
+    }
+
     public function item(string $course, string $item): JsonResponse
     {
         return new JsonResponse(['data' => $this->courses->item($this->person->id(), $course, $item)]);

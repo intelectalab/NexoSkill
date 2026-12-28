@@ -1,9 +1,13 @@
+import { Share2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
 import { Cover } from '../courses/Cover';
 import { eachPart, money, type WebBundle, type WebCourse } from '../sales/api';
 import { texts as moduleTexts } from '../sales/moduleTexts';
 import { PlanDetail } from '../sales/PlanDetail';
 import { PlanRules, PlanTable } from '../sales/PlanTable';
 import { texts as sale } from '../sales/texts';
+import { hrefOf } from '../router';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { plain } from '../ui/plain';
@@ -100,13 +104,21 @@ function CourseCards({
   courses: WebCourse[];
   onAsk: (wanted: Wanted) => void;
 }) {
+  const [asked] = useState(sharedCourse);
+  useEffect(() => {
+    if (asked) document.getElementById(`curso-${asked}`)?.scrollIntoView({ block: 'center' });
+  }, [asked]);
   if (courses.length === 0) return null;
   return (
     <section className="grid gap-3">
       {title && <h3 className="text-xl font-bold">{title}</h3>}
       <ul className={grid}>
         {courses.map((course) => (
-          <li key={course.id} className={box}>
+          <li
+            key={course.id}
+            id={`curso-${course.id}`}
+            className={`${box} scroll-mt-20 ${course.id === asked ? 'outline-brand-ink outline-3' : ''}`}
+          >
             <Cover course={course} />
             {course.summary && (
               <p className="text-muted line-clamp-6 break-words">{plain(course.summary)}</p>
@@ -131,10 +143,49 @@ function CourseCards({
               closed={course.closed}
               onAsk={() => onAsk({ ...course, bundle: false })}
             />
+            <Share id={course.id} title={course.title} />
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/** El curso del enlace con que llegó. */
+const sharedCourse = () => new URLSearchParams(window.location.search).get('curso');
+
+/** Su enlace lleva a este curso, y al compartirlo se ve su nombre y su imagen. */
+function Share({ id, title }: { id: string; title: string }) {
+  const [state, setState] = useState<'copied' | 'manual' | null>(null);
+  const url = `${window.location.origin}${hrefOf('/')}`.replace(/\/$/, '') + `?curso=${id}`;
+  const share = () => {
+    // En el celular se abre lo que tiene para compartir; en la computadora se copia
+    if ('share' in navigator && window.matchMedia('(pointer: coarse)').matches) {
+      void navigator.share({ title, url }).catch(() => undefined);
+      return;
+    }
+    if (!('clipboard' in navigator)) return setState('manual');
+    void navigator.clipboard.writeText(url).then(
+      () => setState('copied'),
+      () => setState('manual'),
+    );
+  };
+  return (
+    <div className="grid justify-items-start gap-1">
+      <button
+        type="button"
+        aria-label={t.shareOf(title)}
+        onClick={share}
+        className="text-brand-ink inline-flex min-h-11 items-center gap-2 font-semibold"
+      >
+        <Share2 aria-hidden="true" className="size-5" /> {t.share}
+      </button>
+      {state && (
+        <p role="status" className="text-[15px] break-all">
+          {state === 'copied' ? t.copied : `${t.copyIt} ${url}`}
+        </p>
+      )}
+    </div>
   );
 }
 

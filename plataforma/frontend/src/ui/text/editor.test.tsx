@@ -9,6 +9,7 @@ import { TextEditor } from '../TextEditor';
 import { clean, rtfImages } from './paste';
 import { TextCourse } from './place';
 import { type TextTools, TextToolsContext } from './upload';
+import { TextWriterContext } from './writer';
 
 vi.unmock('./Editor');
 // jsdom no mide el texto: el editor pregunta dónde está el cursor
@@ -36,6 +37,10 @@ afterEach(() => {
 const tools: TextTools = {
   upload: (file) => Promise.resolve({ id, name: file.name, status: 'CLEAN' }),
   library: null,
+  bring: (url) =>
+    url.includes('roto')
+      ? Promise.reject(new Error('x'))
+      : Promise.resolve({ id, name: 'x', status: 'CLEAN' }),
   copy: () => Promise.resolve({ id, name: 'x', status: 'CLEAN' }),
 };
 
@@ -117,6 +122,56 @@ test('al poner un aviso o columnas se sigue escribiendo adentro', async () => {
       'true',
     ),
   );
+});
+
+test('las imágenes de Google Docs se traen, y las de otro sitio se avisan', async () => {
+  render(<Box start="" />);
+  const box = await screen.findByRole('textbox', { name: 'Contenido' });
+  paste(box, {
+    'text/html':
+      '<b style="font-weight:normal"><p>Antes</p><p><img src="https://lh7-rt.googleusercontent.com/docsz/a" alt="Un mapa"></p><p><img src="https://otro.test/a.png"></p></b>',
+  });
+  await waitFor(() => expect(said).toHaveBeenCalled());
+  expect(said.mock.lastCall?.[0]).toContain(`![Un mapa](imagen:${id} mediana centro)`);
+  expect(screen.getByRole('alert')).toHaveTextContent('Una imagen de lo que pegaste');
+});
+
+test('escribir con IA pone el texto en el lugar, sin guardar el formulario donde está', async () => {
+  const save = vi.fn();
+  render(
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <TextWriterContext
+        value={({ onDone }) => (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onDone('## La idea\n\nEl agua sube.');
+            }}
+          >
+            <button type="submit">Listo</button>
+          </form>
+        )}
+      >
+        <Box start="" />
+      </TextWriterContext>
+    </form>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Escribir con IA' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
+  await waitFor(() => expect(said.mock.lastCall?.[0]).toContain('## La idea\n\nEl agua sube.'));
+  expect(save).not.toHaveBeenCalled();
+});
+
+test('fuera de un curso no ofrece la IA, y grabar abre su ventana', async () => {
+  render(<Box start="" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Grabar' }));
+  expect(screen.getByRole('dialog', { name: 'Grabar un audio' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Escribir con IA' })).toBeNull();
 });
 
 test('pegar desde Word conserva títulos, listas, tablas y negrita, y quita el resto', async () => {

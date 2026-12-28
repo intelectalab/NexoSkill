@@ -65,6 +65,8 @@ export interface DraftItem {
   text: string | null;
   /** Un enlace, en otra pestaña. */
   new_tab?: boolean;
+  /** Cómo se presenta el sitio de un enlace. */
+  preview?: LinkPreview | null;
   /** Un archivo, si se ofrece descargarlo. */
   download?: boolean;
   url: string | null;
@@ -227,6 +229,7 @@ export interface ItemInput {
   title: string;
   text?: string;
   new_tab?: boolean;
+  preview?: LinkPreview | null;
   download?: boolean;
   url?: string;
   file_id?: string;
@@ -248,9 +251,22 @@ export interface ItemInput {
 /** Lo que se comparte de una vez. Va con las reglas de siempre. */
 export interface ShareInput extends Pick<
   ItemInput,
-  'title' | 'text' | 'url' | 'file_id' | 'shared'
+  'title' | 'text' | 'url' | 'file_id' | 'shared' | 'preview'
 > {
   type: 'LABEL' | 'LINK' | 'VIDEO' | 'DOCUMENT' | 'AUDIO';
+}
+
+export interface LinkPreview {
+  title: string;
+  /** Una copia guardada en la institución. */
+  image: string | null;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  drawing: string | null;
+  courses: number;
 }
 
 export interface Group {
@@ -393,6 +409,7 @@ export interface OpenItem {
   comments?: boolean;
   content: {
     text?: string;
+    preview?: LinkPreview | null;
     new_tab?: boolean;
     download?: boolean;
     url?: string;
@@ -413,6 +430,19 @@ export interface AddResult {
 type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
 const draft = (r: Data<Draft>) => r.data;
+
+export const categories = {
+  list: (signal: AbortSignal) =>
+    request<Data<Category[]>>('GET', '/course-categories', { signal }).then(data),
+  save: (id: string | null, body: { name: string; drawing: string | null }) =>
+    request<Data<Category[]>>(id ? 'PUT' : 'POST', `/course-categories${id ? `/${id}` : ''}`, {
+      body,
+    }).then(data),
+  order: (ids: string[]) =>
+    request<Data<Category[]>>('PUT', '/course-categories/order', { body: { ids } }).then(data),
+  remove: (id: string) =>
+    request<Data<Category[]>>('DELETE', `/course-categories/${id}`).then(data),
+};
 
 export const courses = {
   /** Para elegir uno. Los archivados solo están en su lista. */
@@ -476,6 +506,11 @@ export const courses = {
       `/courses/${course}/practice-topics`,
       { signal },
     ).then(data),
+  /** Null: el sitio no responde o no dice cómo se llama. */
+  linkPreview: (course: string, url: string) =>
+    request<Data<LinkPreview | null>>('POST', `/courses/${course}/link-preview`, {
+      body: { url },
+    }).then(data),
   addItem: (course: string, input: ItemInput) =>
     request<Data<Draft>>('POST', `/courses/${course}/items`, { body: input }).then(draft),
   updateItem: (id: string, input: ItemInput) =>
@@ -610,6 +645,13 @@ export const learn = {
     request<Data<{ teachers: string[]; students: { name: string; me: boolean }[] }>>(
       'GET',
       `/learn/courses/${id}/people`,
+      { signal },
+    ).then(data),
+  /** Docentes y compañeros de todos sus cursos. */
+  find: (q: string, signal: AbortSignal) =>
+    request<Data<{ name: string; teacher: boolean; course: string; course_id: string }[]>>(
+      'GET',
+      `/learn/people?${new URLSearchParams({ q }).toString()}`,
       { signal },
     ).then(data),
   item: (course: string, item: string, signal?: AbortSignal) =>

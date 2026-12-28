@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react';
 
 import { readSource } from '../../participation/players';
+import { Recorder } from '../../questions/audio';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { Field } from '../Field';
@@ -35,6 +36,32 @@ const onEnter = (save: () => void) => (e: React.KeyboardEvent) => {
   e.preventDefault();
   save();
 };
+
+/** Graba con el micrófono y lo pone en el texto al terminar. */
+export function RecordDialog({
+  onDone,
+  onClose,
+}: {
+  onDone: (audio: File) => void;
+  onClose: () => void;
+}) {
+  const t = texts.recordings;
+  return (
+    <Dialog title={t.title} onClose={onClose}>
+      <div className="grid gap-5">
+        <p>{t.detail}</p>
+        <Recorder
+          maxSeconds={600}
+          again={false}
+          onRecorded={(audio) => onDone(new File([audio], t.name, { type: audio.type }))}
+        />
+        <Button look="plain" className="justify-self-start" onClick={onClose}>
+          {texts.cancel}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
 
 export function LinkDialog({
   href,

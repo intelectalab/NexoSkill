@@ -164,6 +164,20 @@ it('Google y quien comparte el enlace reciben su título y su imagen, sin poder 
         $page = $this->school->call('GET', '/web/page')->assertOk()->assertHeader('X-Robots-Tag', 'all');
         expect($page->getContent())->toContain('<title>Cursos &lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>')->toContain('content="Con &quot;certificado&quot;"')
             ->toContain("/api/v1/web/files/$image\"")->toContain('<div id="root"></div>')->not->toContain('<script>');
+
+        // El enlace de un curso se presenta con su nombre y su portada
+        ($this->as)('admin');
+        $made = $this->school->call('POST', '/courses', ['title' => 'Costura <b>', 'summary' => 'Aprende a **coser**.'])->json('data');
+        $this->school->call('POST', "/courses/{$made['id']}/items", ['section_id' => $made['sections'][0]['id'], 'type' => 'TEXT', 'title' => 'Uno', 'text' => 'x'])->assertCreated();
+        $photo = $this->school->picture(School::db()->table('users')->where('tenant_id', $this->school->tenant)->value('id'));
+        $this->school->call('PUT', "/courses/{$made['id']}/cover", ['cover' => ['background' => 'white', 'image' => ['id' => $photo, 'ratio' => 1.6], 'elements' => []]])->assertOk();
+        $this->school->call('POST', "/courses/{$made['id']}/publish")->assertOk();
+        $this->school->call('PUT', "/sales/offers/{$made['id']}", ['price' => '100', 'listed' => true])->assertOk();
+        ($this->out)();
+        $shared = $this->school->call('GET', "/web/page?curso={$made['id']}")->assertOk()->getContent();
+        expect($shared)->toContain('content="Costura &lt;b&gt; · ')->toContain('content="Aprende a coser."')->toContain("/api/v1/web/pictures/$photo\"")->toContain("?curso={$made['id']}\"");
+        // Uno que no se muestra no se nombra: es la página de siempre
+        expect($this->school->call('GET', '/web/page?curso='.Str::uuid())->assertOk()->getContent())->toContain("/api/v1/web/files/$image\"")->not->toContain('Costura');
     } finally {
         $before === null ? unlink($file) : file_put_contents($file, $before);
     }

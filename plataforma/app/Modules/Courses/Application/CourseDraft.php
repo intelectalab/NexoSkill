@@ -8,6 +8,7 @@ use App\Modules\Assessment\Application\Contracts\GradedItems;
 use App\Modules\Courses\Domain\Completion;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Files\Application\Contracts\FileCatalog;
+use App\Modules\Files\Application\Contracts\TextFiles;
 use App\Modules\Lti\Application\Contracts\ExternalItems;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
@@ -28,7 +29,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class CourseDraft
 {
-    public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded, private SharedItems $shared, private Scenes $scenes, private PracticeBank $practice, private ScormItems $scorm, private ExternalItems $external) {}
+    public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded, private SharedItems $shared, private Scenes $scenes, private PracticeBank $practice, private ScormItems $scorm, private ExternalItems $external, private TextFiles $texts) {}
 
     /** @return array<string, mixed> el borrador, con enlaces a las fotos para quien lo pide */
     public function show(string $courseId): array
@@ -112,7 +113,7 @@ final readonly class CourseDraft
         $described = $this->files->describe($fileIds);
 
         return $rows->map(function (object $r) use ($folders, $pages, $after, $described, $chosen, $questions, $graded, $shared, $scorm, $external): array {
-            /** @var array{text?: string, new_tab?: bool, download?: bool, slides?: list<array<string, mixed>>, practice?: array{topic_id: string, topic: string, level: int}} $content */
+            /** @var array{text?: string, new_tab?: bool, download?: bool, preview?: array{title: string, image: string|null}|null, slides?: list<array<string, mixed>>, practice?: array{topic_id: string, topic: string, level: int}} $content */
             $content = json_decode((string) ($r->content_json ?? '{}'), true) ?: [];
 
             return [
@@ -123,6 +124,7 @@ final readonly class CourseDraft
                 'text' => $content['text'] ?? null,
                 'new_tab' => $content['new_tab'] ?? true,
                 'download' => $content['download'] ?? true,
+                'preview' => $content['preview'] ?? null,
                 'slides' => $content['slides'] ?? [],
                 'practice' => $content['practice'] ?? null,
                 'url' => $r->url,
@@ -285,7 +287,7 @@ final readonly class CourseDraft
                 ItemType::Text, ItemType::Page => json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR),
                 ItemType::Slides => json_encode(['slides' => $clean['slides']], JSON_THROW_ON_ERROR),
                 ItemType::Practice => json_encode(['practice' => $clean['practice'], 'text' => $clean['text']], JSON_THROW_ON_ERROR),
-                ItemType::Link => json_encode(['text' => $clean['text'], 'new_tab' => $clean['new_tab']], JSON_THROW_ON_ERROR),
+                ItemType::Link => json_encode(['text' => $clean['text'], 'new_tab' => $clean['new_tab'], 'preview' => $clean['preview']], JSON_THROW_ON_ERROR),
                 ItemType::File, ItemType::Folder => json_encode(['text' => $clean['text'], 'download' => $clean['download']], JSON_THROW_ON_ERROR),
                 ItemType::Audio => json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR),
                 default => null,
@@ -419,7 +421,7 @@ final readonly class CourseDraft
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{section_id: string, type: string, title: string, text: string|null, new_tab: bool, download: bool, url: string|null, file_id: string|null, file_ids: list<string>, question_ids: list<string>, pages: list<array{title: string, body: string}>, slides: list<array<string, mixed>>, practice: array{topic_id: string, topic: string, level: int}|null, rule: array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null}}
+     * @return array{section_id: string, type: string, title: string, text: string|null, new_tab: bool, download: bool, preview: array{title: string, image: string|null}|null, url: string|null, file_id: string|null, file_ids: list<string>, question_ids: list<string>, pages: list<array{title: string, body: string}>, slides: list<array<string, mixed>>, practice: array{topic_id: string, topic: string, level: int}|null, rule: array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null}}
      */
     private function validateItem(string $courseId, ?string $itemId, array $data): array
     {
@@ -436,6 +438,9 @@ final readonly class CourseDraft
             'text' => [in_array($type, [ItemType::Text, ItemType::Page], true) ? 'required' : 'nullable', 'string', 'max:20000'],
             'new_tab' => ['boolean'],
             'download' => ['boolean'],
+            'preview' => ['nullable', 'array:title,image'],
+            'preview.title' => ['required_with:preview', 'string', 'max:200'],
+            'preview.image' => ['nullable', 'uuid'],
             'url' => [$type === ItemType::Link ? 'required' : 'nullable', 'string', 'max:500', 'url:https'],
             'file_id' => [in_array($type, [ItemType::File, ItemType::Audio], true) ? 'required' : 'nullable', 'uuid'],
             'file_ids' => [$type === ItemType::Folder ? 'required' : 'nullable', 'array', 'max:30'],
@@ -534,6 +539,8 @@ final readonly class CourseDraft
             'text' => $clean['text'] ?? null,
             'new_tab' => (bool) ($clean['new_tab'] ?? true),
             'download' => (bool) ($clean['download'] ?? true),
+            // La imagen es de esta institución; en la copia de otra no viene
+            'preview' => isset($clean['preview']) ? ['title' => trim($clean['preview']['title']), 'image' => isset($clean['preview']['image']) && $this->texts->has($clean['preview']['image']) ? (string) $clean['preview']['image'] : null] : null,
             'url' => $clean['url'] ?? null,
             'file_id' => $clean['file_id'] ?? null,
             'file_ids' => array_values($clean['file_ids'] ?? []),

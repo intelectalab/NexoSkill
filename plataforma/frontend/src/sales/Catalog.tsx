@@ -118,6 +118,7 @@ export function Catalog({ area = null }: { area?: string | null }) {
               <Explore
                 courses={data}
                 area={area}
+                order={shown?.areas ?? []}
                 card={(course) => <Course key={course.id} course={course} onBuy={setBuying} />}
               />
             )}

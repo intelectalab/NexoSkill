@@ -6,10 +6,12 @@ namespace App\Modules\Courses;
 
 use App\Modules\Courses\Application\AdvanceWaitlists;
 use App\Modules\Courses\Application\CarryCourse;
+use App\Modules\Courses\Application\Categories;
 use App\Modules\Courses\Application\CompletePractice;
 use App\Modules\Courses\Application\Completions;
 use App\Modules\Courses\Application\Contracts\AuthoredCourses;
 use App\Modules\Courses\Application\Contracts\ChildClassrooms;
+use App\Modules\Courses\Application\Contracts\CourseCategories;
 use App\Modules\Courses\Application\Contracts\CourseCompletion;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseItems;
@@ -32,6 +34,7 @@ use App\Modules\Courses\Application\Standings;
 use App\Modules\Courses\Application\Waitlist;
 use App\Modules\Courses\Application\WriteCourse;
 use App\Modules\Courses\Domain\Events\SeatFreed;
+use App\Modules\Courses\Http\CategoryController;
 use App\Modules\Courses\Http\ContentController;
 use App\Modules\Courses\Http\CourseController;
 use App\Modules\Courses\Http\GroupController;
@@ -62,6 +65,7 @@ final class CoursesServiceProvider extends ServiceProvider
         $this->app->bind(CourseStanding::class, Standings::class);
         $this->app->bind(DatedItems::class, ItemDates::class);
         $this->app->bind(Waiting::class, Waitlist::class);
+        $this->app->bind(CourseCategories::class, Categories::class);
         $this->app->bind(OpenCourses::class, SelfEnrollment::class);
     }
 
@@ -92,6 +96,8 @@ final class CoursesServiceProvider extends ServiceProvider
                 Route::post('{course}/items/{item}/questions/{question}/moves', [LearnController::class, 'move'])->whereUuid(['course', 'item', 'question']);
                 Route::post('{course}/items/{item}/questions/{question}/recording', [LearnController::class, 'record'])->whereUuid(['course', 'item', 'question'])->middleware('throttle:uploads');
             });
+
+            Route::get('learn/people', [LearnController::class, 'find'])->middleware('person:STUDENT');
 
             Route::middleware('person:STUDENT')->prefix('learn/paths')->group(function (): void {
                 Route::get('/', [PathController::class, 'mine']);
@@ -126,6 +132,7 @@ final class CoursesServiceProvider extends ServiceProvider
                     Route::post('sections', [ContentController::class, 'addSection'])->middleware('may:courses.edit');
                     Route::post('items', [ContentController::class, 'addItem'])->middleware('may:courses.edit');
                     Route::post('form-files/book', [ContentController::class, 'readWord'])->middleware('may:courses.edit');
+                    Route::post('link-preview', [ContentController::class, 'previewLink'])->middleware(['may:courses.edit', 'throttle:30,1']);
                     Route::post('share', [ContentController::class, 'share'])->middleware('may:courses.edit');
                     Route::post('bring', [ContentController::class, 'bring'])->middleware('may:courses.edit');
                     Route::get('practice-topics', [ContentController::class, 'practiceTopics'])->middleware('may:courses.edit');
@@ -151,6 +158,14 @@ final class CoursesServiceProvider extends ServiceProvider
                     Route::post('move', [ContentController::class, 'moveItem'])->middleware('may:courses.edit');
                     Route::post('copy', [ContentController::class, 'copyItem'])->middleware('may:courses.edit');
                 });
+            });
+
+            Route::middleware(['person:COORDINATOR', 'may:courses.edit'])->prefix('course-categories')->group(function (): void {
+                Route::get('/', [CategoryController::class, 'index']);
+                Route::post('/', [CategoryController::class, 'save']);
+                Route::put('order', [CategoryController::class, 'order']);
+                Route::put('{category}', [CategoryController::class, 'save'])->whereUuid('category');
+                Route::delete('{category}', [CategoryController::class, 'destroy'])->whereUuid('category');
             });
 
             Route::middleware('person:COORDINATOR')->prefix('groups')->group(function (): void {

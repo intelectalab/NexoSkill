@@ -90,7 +90,12 @@ export const texts = {
     searchShort: 'Buscar',
     searchHint: 'Busca una pantalla, un curso o una persona',
     nothing: 'No encontramos nada con ese nombre.',
-    kinds: { course: 'Curso', person: 'Persona' },
+    kinds: {
+      course: 'Curso',
+      person: 'Persona',
+      teacher: (course: string) => `Docente · ${course}`,
+      mate: (course: string) => `Estudia contigo · ${course}`,
+    },
     create: 'Crear',
     creates: {
       course: 'Curso',

@@ -44,6 +44,11 @@ final readonly class FileQueries implements FileCatalog
         return self::link($fileId, $personId, now()->addMinutes(10), ['view' => 1]);
     }
 
+    public function textLink(string $fileId, string $personId): string
+    {
+        return URL::temporarySignedRoute('files.text', now()->addMinutes(10), ['file' => $fileId, 'person' => $personId], absolute: false);
+    }
+
     public function pictureLink(string $fileId, string $personId): string
     {
         return self::link($fileId, $personId, now()->startOfHour()->addHours(5));

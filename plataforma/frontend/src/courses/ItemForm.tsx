@@ -1,14 +1,17 @@
 import { useContext, useEffect, useState } from 'react';
 
+import { WriteMaterial } from '../ai/WriteMaterial';
 import type { SharedSettings } from '../participation/api';
 import { Survey } from '../participation/Survey';
 import { SurveySettings } from '../participation/SurveyFields';
 import { PersonId } from '../permissions';
-import { useSay } from '../template';
+import { TemplateContext, useSay } from '../template';
+import { levelOfStudents } from '../theme/level';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { type TextWriter, TextWriterContext } from '../ui/text/writer';
 import { useSubmit } from '../ui/useSubmit';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
 import { ItemSettings } from './form/ItemSettings';
@@ -82,6 +85,22 @@ export function ItemForm({
     document.getElementById('elemento')?.scrollIntoView({ block: 'start' });
   }, []);
 
+  const { ai = false } = useContext(TemplateContext);
+  const writer: TextWriter = ({ onDone, onClose: closeWriter }) => (
+    // Dentro de su ventana no se vuelve a ofrecer
+    <TextWriterContext value={null}>
+      <WriteMaterial
+        inText
+        courseId={course.id}
+        level={kinder ? 'KINDER' : (course.level ?? levelOfStudents())}
+        onAdd={({ text }) => {
+          onDone(text);
+          return Promise.resolve();
+        }}
+        onClose={closeWriter}
+      />
+    </TextWriterContext>
+  );
   const [name, detail] = texts.types[type];
   const blank: Starter = {
     name: t.blank,
@@ -190,70 +209,75 @@ export function ItemForm({
           noValidate
           className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18.5rem]"
         >
-          <div className="grid min-w-0 gap-5">
-            {choices && type !== 'TEXT' && (
-              <Begin list={begin} used={used} big={survey !== null} onPick={pick} />
-            )}
-            <Field
-              label={t.title}
-              value={v.title}
-              maxLength={160}
-              placeholder={t.examples[type]}
-              onChange={(e) => {
-                const title = e.target.value;
-                change(() => ({ title }));
-              }}
-              error={form.fields.title}
-              autoFocus
-            />
-            <OwnFields
-              key={used}
-              courseId={course.id}
-              type={type}
-              kinder={kinder}
-              fresh={item === null}
-              values={v}
-              onChange={change}
-              errors={form.fields}
-            />
-          </div>
-          <div className="grid gap-5">
-            <ItemSettings
-              course={course}
-              type={type}
-              item={item}
-              kinder={kinder}
-              values={v}
-              onChange={(next) => change(() => next)}
-              errors={form.fields}
-            >
-              {survey && (
-                <SurveySettings value={survey} onChange={(shared) => change(() => ({ shared }))} />
+          <TextWriterContext value={ai ? writer : null}>
+            <div className="grid min-w-0 gap-5">
+              {choices && type !== 'TEXT' && (
+                <Begin list={begin} used={used} big={survey !== null} onPick={pick} />
               )}
-            </ItemSettings>
-            {choices && type === 'TEXT' && (
-              <section
-                aria-label={t.whereToBegin}
-                className="border-line bg-surface grid gap-3 rounded-2xl border p-5"
+              <Field
+                label={t.title}
+                value={v.title}
+                maxLength={160}
+                placeholder={t.examples[type]}
+                onChange={(e) => {
+                  const title = e.target.value;
+                  change(() => ({ title }));
+                }}
+                error={form.fields.title}
+                autoFocus
+              />
+              <OwnFields
+                key={used}
+                courseId={course.id}
+                type={type}
+                kinder={kinder}
+                fresh={item === null}
+                values={v}
+                onChange={change}
+                errors={form.fields}
+              />
+            </div>
+            <div className="grid gap-5">
+              <ItemSettings
+                course={course}
+                type={type}
+                item={item}
+                kinder={kinder}
+                values={v}
+                onChange={(next) => change(() => next)}
+                errors={form.fields}
               >
-                <h2 className="text-xl font-bold">{t.whereToBegin}</h2>
-                {begin.map((s) => (
-                  <Button
-                    key={s.name}
-                    look="plain"
-                    className="py-2 text-left"
-                    aria-pressed={used === s.name}
-                    onClick={() => pick(s)}
-                  >
-                    {s.name}
-                    {s.detail && (
-                      <span className="text-muted block text-[15px] font-normal">{s.detail}</span>
-                    )}
-                  </Button>
-                ))}
-              </section>
-            )}
-          </div>
+                {survey && (
+                  <SurveySettings
+                    value={survey}
+                    onChange={(shared) => change(() => ({ shared }))}
+                  />
+                )}
+              </ItemSettings>
+              {choices && type === 'TEXT' && (
+                <section
+                  aria-label={t.whereToBegin}
+                  className="border-line bg-surface grid gap-3 rounded-2xl border p-5"
+                >
+                  <h2 className="text-xl font-bold">{t.whereToBegin}</h2>
+                  {begin.map((s) => (
+                    <Button
+                      key={s.name}
+                      look="plain"
+                      className="py-2 text-left"
+                      aria-pressed={used === s.name}
+                      onClick={() => pick(s)}
+                    >
+                      {s.name}
+                      {s.detail && (
+                        <span className="text-muted block text-[15px] font-normal">{s.detail}</span>
+                      )}
+                    </Button>
+                  ))}
+                </section>
+              )}
+            </div>
+          </TextWriterContext>
         </form>
       )}
 

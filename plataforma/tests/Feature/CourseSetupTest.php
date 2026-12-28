@@ -53,7 +53,7 @@ it('las fechas rigen al guardarlas; lo que describe al curso espera a publicarse
     expect(($this->reason)($course))->toBe('STARTS');
 
     ($this->as)('docente');
-    $this->school->call('PUT', "/courses/$course", ['category' => 'Moda'])->assertJsonPath('data.has_changes', true);
+    $this->school->call('PUT', "/courses/$course", ['goals' => 'Coser'])->assertJsonPath('data.has_changes', true);
     ($this->as)('ana');
     $this->school->call('GET', '/learn/courses')->assertJsonPath('data.0.category', null);
 });

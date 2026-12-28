@@ -33,6 +33,8 @@ export const readersOf: Record<Level, string[]> = {
 export interface MaterialDraft {
   title: string;
   text: string;
+  /** El dibujo que lo acompaña, en el jardín. */
+  drawing?: string | null;
 }
 export interface MaterialOrder {
   kind: MaterialKind;
@@ -46,14 +48,17 @@ export interface MaterialOrder {
 /** Los ejemplos que se ven sin gastar créditos. */
 export const examples: Record<Exclude<MaterialKind, 'QUESTIONS'>, MaterialDraft> = {
   STORY: {
+    drawing: 'flower',
     title: 'La semilla que tenía sueño',
     text: 'Una semilla dormía bajo la tierra.\n\nCayó la lluvia. «Despierta», le dijo.\n\nSalió el sol. «Ven a jugar», le dijo.\n\nLa semilla estiró un brazo verde. ¡Ya era una planta!\n\n## Para conversar\n\n- ¿Quién despertó a la semilla?\n- ¿Qué necesita una planta para crecer?',
   },
   LESSON: {
+    drawing: 'rain',
     title: 'El ciclo del agua',
     text: '## Qué vas a aprender\n\nPor qué el agua que bebes hoy pudo ser nube la semana pasada.\n\n## La idea\n\nEl sol calienta el agua del mar y de los ríos. Una parte sube como vapor. Arriba hace frío y el vapor forma nubes. Cuando las gotas pesan mucho, caen como lluvia.\n\n## Un ejemplo\n\nTapa una taza con agua caliente. Al rato verás gotas debajo de la tapa: es lo mismo que pasa en una nube.\n\n## Para comprobar\n\n- ¿Qué hace que el agua suba?\n- ¿Por qué se forman las nubes?',
   },
   WORKSHEET: {
+    drawing: 'pencil',
     title: 'Ficha: sumas hasta 20',
     text: 'Resuelve y comprueba al final.\n\n- 7 + 5 =\n- 9 + 6 =\n- 8 + 8 =\n- Ana tiene 12 stickers y le regalan 4. ¿Cuántos tiene ahora?\n\n## Respuestas\n\n- 12\n- 15\n- 16\n- 16',
   },

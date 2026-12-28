@@ -6,7 +6,7 @@ import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
-import { courses, type Draft } from './api';
+import { courses, type Draft, type ShareInput } from './api';
 import { type ReadyFile, readShare, summaryOf } from './share';
 import { texts } from './texts';
 import { send } from './uploads';
@@ -21,6 +21,13 @@ interface Attached {
   ready: ReadyFile | null;
   problem: string | null;
 }
+
+/** Un enlace pegado se presenta con el título y la imagen de su sitio. Si no los da, va igual. */
+const presented = async (course: string, item: ShareInput): Promise<ShareInput> => {
+  if (item.type !== 'LINK' || !item.url) return item;
+  const preview = await courses.linkPreview(course, item.url).catch(() => null);
+  return preview ? { ...item, title: preview.title.slice(0, 160), preview } : item;
+};
 
 /** «Comparte con tus alumnos»: se escribe, se pega o se adjunta, y se publica todo junto. */
 export function ShareBox({
@@ -76,7 +83,8 @@ export function ShareBox({
   };
 
   const form = useSubmit(async () => {
-    const { draft, shown } = await courses.share(course.id, section, items, true);
+    const ready = await Promise.all(items.map((i) => presented(course.id, i)));
+    const { draft, shown } = await courses.share(course.id, section, ready, true);
     onShared(draft);
     setText('');
     setAttached([]);

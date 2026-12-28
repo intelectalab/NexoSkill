@@ -181,6 +181,12 @@ it('un material se pide para un curso propio, se cobra por su largo y vuelve com
     $draft = $this->school->call('GET', "/ai/jobs/$id")->assertOk()->assertJsonPath('data.charged', $tariff['LONG'])->assertJsonPath('data.material.title', 'El agua')->json('data.material.text');
     expect($draft)->not->toContain('malo.test')->and(($this->left)())->toBe(30 - $tariff['LONG'])->and($this->ai->asked[0]->system)->toContain('ficha de práctica')
         ->and($this->school->call('GET', "/courses/$course")->json('data.sections.0.items'))->toBe([]);
+    // En el jardín elige uno de los dibujos que se le ofrecen, y ningún otro
+    $this->ai->answers['WRITE'] = fn () => ['title' => 'La semilla', 'text' => 'Una semilla dormía bajo la tierra.', 'drawing' => 'flor'];
+    foreach ([['flor' => 'Una flor', '../malo' => 'X'], ['sol' => 'El sol']] as $n => $drawings) {
+        $story = $this->school->call('POST', '/ai/materials', [...$order, 'key' => (string) Str::uuid(), 'kind' => 'STORY', 'length' => 'SHORT', 'drawings' => $drawings])->assertCreated()->json('data.id');
+        expect($this->school->call('GET', "/ai/jobs/$story")->json('data.material.drawing'))->toBe($n === 0 ? 'flor' : null);
+    }
     // Un material no es un lote de preguntas
     $this->school->call('POST', "/ai/jobs/$id/questions", ['numbers' => [1]])->assertStatus(409);
     $this->school->call('POST', '/ai/materials', [...$order, 'kind' => 'QUESTIONS'])->assertStatus(422);
