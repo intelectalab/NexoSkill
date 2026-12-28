@@ -5,79 +5,150 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Application;
 
 use App\Modules\Billing\Application\Contracts\Plan;
+use App\Modules\Courses\Application\Contracts\Placement;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Application\Contracts\StudentIntake;
 use App\Modules\Identity\Domain\Permission;
 use App\Modules\Identity\Domain\Role;
 use App\Modules\Identity\Infrastructure\StudentSheet;
+use App\Shared\Files\SheetReader;
 use Illuminate\Support\Facades\DB;
 
 /** Carga una lista: las filas correctas entran juntas y de las demás se dice qué corregir. */
 final readonly class ImportStudents implements StudentIntake
 {
-    public function __construct(private StudentSheet $sheet, private People $people, private StudentDirectory $directory, private CurrentPerson $person, private Plan $plan) {}
+    public function __construct(private StudentSheet $sheet, private People $people, private StudentDirectory $directory, private CurrentPerson $person, private Plan $plan, private Placement $placement) {}
 
     /**
+     * Quien ya tiene cuenta y trae sección o curso no se repite: solo se le matricula.
+     *
      * @param  bool  $onlyFit  si no caben todos en el plan, los primeros que quepan
-     * @return array{created: int, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>}
+     * @return array{created: int, known: int, sections: list<array{name: string, added: int, created: bool}>, courses: list<array{title: string, added: int}>, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>}
      */
     public function __invoke(string $path, string $extension, bool $onlyFit = false): array
     {
-        $result = $this->load($this->sheet->read($path, $extension), $onlyFit);
+        $rows = $this->sheet->read($path, $extension);
 
-        return ['created' => count($result['ids']), 'errors' => $result['errors'], 'keys' => $result['keys']];
+        return DB::transaction(function () use ($rows, $onlyFit): array {
+            $asked = array_filter(array_map(fn (array $r): array => ['section' => self::tidy($r['section'] ?? ''), 'course' => trim($r['course'] ?? '')], $rows),
+                fn (array $a): bool => $a['section'] !== '' || $a['course'] !== '');
+            $problems = $this->refused($asked);
+            [$known, $others] = $this->known(array_intersect_key($rows, $asked), sameName: true);
+            foreach ($others as $row => $message) {
+                $problems[$row][] = $message;
+            }
+            // De quien ya tiene cuenta solo importa a dónde va: no se le piden otra vez sus datos
+            $bad = array_intersect_key($problems, $known + $others);
+            $known = array_diff_key($known, $problems);
+
+            [$good, $errors] = $this->check(array_diff_key($rows, $known, $bad), $problems);
+            foreach ($bad as $row => $messages) {
+                $errors[$row] = self::error($row, $rows[$row], implode(' ', $messages));
+            }
+
+            $who = array_intersect_key($known + array_fill_keys(array_keys($good), null), $asked);
+            ksort($who);
+            foreach ($this->placement->withoutSeat($asked, $who) as $row => $message) {
+                $errors[$row] = self::error($row, $rows[$row], $message);
+                unset($good[$row], $known[$row]);
+            }
+
+            $new = $this->create($good, $errors, $onlyFit);
+            $placed = $this->placement->place($asked, array_intersect_key($known + $new['ids'], $asked));
+
+            return ['created' => count($new['ids']), 'known' => count(array_unique($known)), ...$placed, 'errors' => $new['errors'], 'keys' => $new['keys']];
+        });
     }
 
     public function fromSheet(string $path, string $extension): array
     {
         $rows = $this->sheet->read($path, $extension);
+        $mayCreate = $this->person->may(Permission::People->value);
+        [$known, $others] = $this->known($rows);
+        $errors = [];
+
+        foreach ($rows as $number => $data) {
+            if (isset($others[$number])) {
+                $errors[$number] = self::error($number, $data, $others[$number]);
+            } elseif (! isset($known[$number]) && ! $mayCreate) {
+                $errors[$number] = self::error($number, $data, 'No tiene cuenta, y tu rol no permite agregar personas.');
+            }
+        }
+
+        [$good, $wrong] = $this->check(array_diff_key($rows, $known, $errors));
+        $new = $this->create($good, $errors + $wrong);
+
+        return ['ids' => array_values(array_unique([...$known, ...$new['ids']])), 'created' => count($new['ids']), 'errors' => $new['errors'], 'keys' => $new['keys']];
+    }
+
+    /**
+     * Lo que su lista pide y no se puede cumplir, por fila.
+     *
+     * @param  array<int, array{section: string, course: string}>  $asked
+     * @return array<int, list<string>>
+     */
+    private function refused(array $asked): array
+    {
+        $problems = $this->placement->problems($asked);
+        $mayGroup = $this->person->may(Permission::Groups->value);
+        $mayEnroll = $this->person->may(Permission::Enroll->value);
+        foreach ($asked as $row => $a) {
+            $a['section'] === '' || $mayGroup || $problems[$row][] = 'Tu rol no permite cambiar secciones.';
+            $a['course'] === '' || $mayEnroll || $problems[$row][] = 'Tu rol no permite inscribir en cursos.';
+        }
+
+        return $problems;
+    }
+
+    /**
+     * Quienes ya tienen cuenta, por su correo o su código.
+     *
+     * @param  array<int, array<string, string>>  $rows
+     * @param  bool  $sameName  quien solo coincide por código debe tener además los mismos apellidos
+     * @return array{array<int, string>, array<int, string>} por fila: la persona, y por qué no es ella
+     */
+    private function known(array $rows, bool $sameName = false): array
+    {
         $cleaned = array_map(fn (array $data): array => PersonRules::check($data, Role::Student)[0], $rows);
         $known = $this->directory->findStudents(array_values(array_unique(array_filter([...array_column($cleaned, 'email'), ...array_column($cleaned, 'code')]))));
         $people = $this->directory->describe(array_values(array_unique(array_filter($known))));
-        $mayCreate = $this->person->may(Permission::People->value);
-        $ids = $errors = [];
+        $ids = $others = [];
 
         foreach ($cleaned as $number => $clean) {
             $byEmail = $known[$clean['email'] ?? ''] ?? null;
             $byCode = $known[$clean['code'] ?? ''] ?? null;
             // Un código con otro correo es de otra persona: inscribirla por error le daría un curso que no es suyo
-            $isOther = $byCode !== null && $byCode !== $byEmail && ($byEmail !== null || ($clean['email'] !== null && $people[$byCode]['email'] !== null));
+            $isOther = $byCode !== null && $byCode !== $byEmail && ($byEmail !== null || ($clean['email'] !== null && $people[$byCode]['email'] !== null)
+                || ($sameName && SheetReader::plain((string) $clean['last_name']) !== SheetReader::plain($people[$byCode]['last_name'])));
 
             if ($isOther) {
-                $errors[] = self::error($number, $rows[$number], 'El código es de otra persona. Corrige el código o el correo.');
-            } elseif (($byEmail ?? $byCode) !== null) {
-                $ids[] = $byEmail ?? $byCode;
-            } elseif (! $mayCreate) {
-                $errors[] = self::error($number, $rows[$number], 'No tiene cuenta, y tu rol no permite agregar personas.');
-            } else {
-                continue;
+                $others[$number] = 'El código es de otra persona. Corrige el código o el correo.';
+            } elseif (($id = $byEmail ?? $byCode) !== null) {
+                $ids[$number] = $id;
             }
-            unset($rows[$number]);
         }
 
-        $new = $this->load($rows);
-        $errors = [...$errors, ...$new['errors']];
-        usort($errors, fn (array $a, array $b): int => $a['row'] <=> $b['row']);
-
-        return ['ids' => array_values(array_unique([...$ids, ...$new['ids']])), 'created' => count($new['ids']), 'errors' => $errors, 'keys' => $new['keys']];
+        return [$ids, $others];
     }
 
     /**
      * @param  array<int, array<string, string>>  $rows
-     * @return array{ids: list<string>, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>}
+     * @param  array<int, list<string>>  $problems  lo que ya se sabe que está mal en cada fila
+     * @return array{array<int, array<string, string|null>>, array<int, array{row: int, name: string, message: string}>} por fila: las correctas, limpias, y las que no
      */
-    private function load(array $rows, bool $onlyFit = false): array
+    private function check(array $rows, array $problems = []): array
     {
         $good = $errors = [];
 
         foreach ($rows as $number => $data) {
-            [$clean, $problems] = PersonRules::check($data, Role::Student);
+            [$clean, $wrong] = PersonRules::check($data, Role::Student);
+            $wrong = [...array_values($wrong), ...$problems[$number] ?? []];
 
-            if ($problems === []) {
+            if ($wrong === []) {
                 $good[$number] = $clean;
             } else {
-                $errors[$number] = self::error($number, $data, implode(' ', $problems));
+                $errors[$number] = self::error($number, $data, implode(' ', $wrong));
             }
         }
 
@@ -103,6 +174,16 @@ final readonly class ImportStudents implements StudentIntake
             }
         }
 
+        return [$good, $errors];
+    }
+
+    /**
+     * @param  array<int, array<string, string|null>>  $good
+     * @param  array<int, array{row: int, name: string, message: string}>  $errors
+     * @return array{ids: array<int, string>, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>} ids: por fila
+     */
+    private function create(array $good, array $errors, bool $onlyFit = false): array
+    {
         $left = $this->plan->left('STUDENTS');
         if ($left !== null && count($good) > $left) {
             $onlyFit && $left > 0 || throw new ListTooLong(count($good), $left);
@@ -112,18 +193,25 @@ final readonly class ImportStudents implements StudentIntake
             $good = array_slice($good, 0, $left, true);
         }
 
+        $numbers = array_keys($good);
         $good = array_values($good);
         $result = $this->people->create(array_map(PersonRules::toPerson(...), $good), Role::Student);
         ksort($errors);
 
-        $keys = [];
+        $ids = $keys = [];
         foreach ($result['ids'] as $index => $id) {
+            $ids[$numbers[$index]] = $id;
             if (isset($result['keys'][$id])) {
                 $keys[] = ['name' => "{$good[$index]['last_name']}, {$good[$index]['first_name']}", 'code' => $good[$index]['code'], 'key' => $result['keys'][$id]];
             }
         }
 
-        return ['ids' => $result['ids'], 'errors' => array_values($errors), 'keys' => $keys];
+        return ['ids' => $ids, 'errors' => array_values($errors), 'keys' => $keys];
+    }
+
+    private static function tidy(string $text): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', $text));
     }
 
     /**

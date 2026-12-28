@@ -337,7 +337,7 @@ it('la empresa paga un solo cobro por todo su grupo, con quien entra y quien se 
     $this->travelTo('2027-02-25 15:00:00');
     ($this->remind)();
     ($this->remind)();
-    expect(School::db()->table('outbox_events')->where('topic', 'mail.lead')->count())->toBe(1)->and(implode(' ', ($this->notices)('luis')))->not->toContain('vence');
+    expect(School::db()->table('outbox_events')->where('tenant_id', $this->school->tenant)->where('topic', 'mail.lead')->count())->toBe(1)->and(implode(' ', ($this->notices)('luis')))->not->toContain('vence');
 
     ($this->as)('admin');
     ($this->pay)($deal['charges'][1]['id'])->assertNoContent();

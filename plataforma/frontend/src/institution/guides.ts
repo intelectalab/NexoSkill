@@ -176,7 +176,7 @@ const administrator: Record<string, HowTo> = {
     steps: [
       'Agrega a uno, o carga la lista completa desde Excel con «Cargar lista».',
       'A quien tiene correo le llega su invitación. Quien no, entra con un código.',
-      'Agrégalos a una sección o a un curso.',
+      'Agrégalos a una sección o a un curso, o escríbelos ya en el Excel.',
     ],
     example: 'Cargas una lista de 120 alumnos en un solo archivo.',
   },

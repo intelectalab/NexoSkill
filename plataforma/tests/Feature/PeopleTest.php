@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Shared\Files\SheetReader;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -175,6 +176,75 @@ it('carga las filas correctas de una lista y dice qué falla en las demás', fun
     $this->school->signIn('B-20', $data['keys'][0]['key'])->assertOk()->assertJsonPath('data.choose_password', true);
     // Hugo es menor y no trae autorización: su invitación queda en espera
     expect(School::linkSentTo('ana@ejemplo.test'))->not->toBeNull()->and(School::linkSentTo('hugo@ejemplo.test'))->toBeNull();
+});
+
+it('con la misma lista entra cada quien a su sección y a sus cursos', function (): void {
+    $this->school->asAdmin();
+    $course = fn (string $title): string => $this->school->call('POST', '/courses', ['title' => $title])->assertCreated()->json('data.id');
+    [$math, $art] = [$course('Matemática 4.º'), $course('Arte; dibujo y color')];
+    $linked = $course('Tutoría');
+    $section = $this->school->call('POST', '/groups', ['name' => '4.º A'])->json('data.id');
+    $this->school->call('POST', "/courses/$linked/groups", ['group_id' => $section])->assertOk();
+    $this->school->call('POST', '/people', student(['code' => 'YA-1']))->assertCreated();
+
+    $csv = "Nombres,Apellidos,Fecha de nacimiento,Correo,Código,SECCION,Cursos\n"
+        ."Ana,Pérez,15/03/2005,ana@ejemplo.test,,4° a,matematica 4\n"
+        ."Beto,Ñahui,02/09/2005,beto@ejemplo.test,,5.º B,Matemática 4.º; Tutoría\n"
+        ."Carla,Cruz,01/02/2005,carla@ejemplo.test,,5 b,Arte; dibujo y color\n"
+        ."Luis,Rojas,,luis@ejemplo.test,,4.º A,Matemática 4.º\n"
+        ."Dina,Díaz,01/01/2005,dina@ejemplo.test,,4.º A,Química\n"
+        ."Eva,Otra,01/01/2005,,ya-1,4.º A,\n"
+        .'Fe,Flor,01/01/2005,fe@ejemplo.test,,,';
+    $load = fn () => $this->school->call('POST', '/people/import', upload($csv))->assertOk()->json('data');
+    $data = $load();
+
+    expect($data['created'])->toBe(4)->and($data['known'])->toBe(1)
+        ->and(array_column($data['errors'], 'row'))->toBe([6, 7])
+        ->and($data['errors'][0]['message'])->toBe('No hay un curso que se llame «Química».')
+        ->and($data['errors'][1]['message'])->toContain('otra persona')
+        ->and($data['sections'])->toEqualCanonicalizing([['name' => '4.º A', 'added' => 2, 'created' => false], ['name' => '5.º B', 'added' => 2, 'created' => true]])
+        ->and($data['courses'])->toEqualCanonicalizing([['title' => 'Matemática 4.º', 'added' => 3], ['title' => 'Tutoría', 'added' => 1], ['title' => 'Arte; dibujo y color', 'added' => 1]]);
+    $names = fn (string $id): array => array_column($this->school->call('GET', "/courses/$id/participants")->json('data.students'), 'first_name');
+    // La sección ya estaba en Tutoría: sus alumnos nuevos entran también ahí
+    expect($names($math))->toEqualCanonicalizing(['Ana', 'Beto', 'Luis'])->and($names($art))->toBe(['Carla'])->and($names($linked))->toEqualCanonicalizing(['Ana', 'Beto', 'Luis']);
+
+    // Subirla otra vez no repite a nadie. Fe no trae a dónde ir: para ella, su correo ya está usado
+    $again = $load();
+    expect($again['created'])->toBe(0)->and($again['known'])->toBe(4)
+        ->and(array_column($again['errors'], 'row'))->toBe([6, 7, 8])
+        ->and(array_sum(array_column($again['courses'], 'added')) + array_sum(array_column($again['sections'], 'added')))->toBe(0);
+});
+
+it('una lista no pasa de los cupos del curso ni de lo que permite el rol', function (): void {
+    $this->school->asAdmin();
+    $course = $this->school->call('POST', '/courses', ['title' => 'Taller'])->json('data.id');
+    School::asSystem(fn ($db) => $db->table('courses')->where('id', $course)->update(['seats' => 1]));
+    $csv = "Nombres,Apellidos,Fecha de nacimiento,Correo,Sección,Curso\nAna,Pérez,15/03/2005,ana@ejemplo.test,A,Taller\nBeto,Ruiz,15/03/2005,beto@ejemplo.test,A,Taller";
+    $data = $this->school->call('POST', '/people/import', upload($csv))->assertOk()->json('data');
+    expect($data['created'])->toBe(1)->and($data['errors'][0])->toMatchArray(['row' => 3, 'message' => 'El curso «Taller» ya no tiene cupos. Puedes subirlos en sus Ajustes.']);
+
+    $role = $this->school->call('POST', '/roles', ['name' => 'Secretaría', 'base_role' => 'COORDINATOR', 'permissions' => ['people.manage']])->assertCreated()->json('created');
+    $clerk = $this->school->person('COORDINATOR', 'secretaria@ejemplo.test');
+    School::asSystem(fn ($db) => $db->table('user_roles')->where('user_id', $clerk)->update(['role_id' => $role]));
+    $this->school->call('DELETE', '/session');
+    $this->school->signIn('secretaria@ejemplo.test')->assertOk();
+    $refused = $this->school->call('POST', '/people/import', upload(str_replace('beto', 'carla', $csv)))->assertOk()->json('data');
+    expect($refused['created'])->toBe(0)->and($refused['errors'])->toHaveCount(2)
+        ->and($refused['errors'][1]['message'])->toBe('Tu rol no permite cambiar secciones. Tu rol no permite inscribir en cursos.');
+});
+
+it('la plantilla para una empresa no lleva sección ni curso', function (): void {
+    $columns = function (string $path): array {
+        $file = $this->school->call('GET', $path)->assertOk()->baseResponse->getFile()->getPathname();
+        foreach (SheetReader::rows($file, 'xlsx') as $cells) {
+            return $cells;
+        }
+
+        return [];
+    };
+    $this->school->asAdmin();
+    expect($columns('/people/import/template'))->toContain('Sección', 'Curso')
+        ->and($columns('/people/import/template?places=0'))->not->toContain('Sección')->toContain('Correo');
 });
 
 it('lee un CSV de Excel en español y un archivo .xlsx', function (): void {

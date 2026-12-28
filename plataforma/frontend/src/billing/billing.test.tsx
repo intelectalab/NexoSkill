@@ -100,7 +100,7 @@ it('si la lista no cabe, ofrece agregar solo los que caben', async () => {
   answers['POST /people/import'] = (body) => {
     sent = body as FormData;
     return sent.get('only_fit') === '1'
-      ? [200, { data: { created: 2, keys: [], errors: [] } }]
+      ? [200, { data: { created: 2, known: 0, sections: [], courses: [], keys: [], errors: [] } }]
       : [402, { code: 'PLAN_LIMIT', message: 'La lista trae 3 alumnos.', people: 3, left: 2 }];
   };
   const loaded = vi.fn();

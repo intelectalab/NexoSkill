@@ -19,17 +19,23 @@ final class StudentSheet
     private const array COLUMNS = [
         'first_name' => 'Nombres', 'last_name' => 'Apellidos', 'birth_date' => 'Fecha de nacimiento', 'email' => 'Correo', 'code' => 'Código',
         'guardian_name' => 'Apoderado', 'guardian_relationship' => 'Parentesco', 'guardian_document' => 'Documento del apoderado',
+        'section' => 'Sección', 'course' => 'Curso',
     ];
+
+    /** Dónde estudia. No todas las listas lo usan. */
+    private const array PLACES = ['section', 'course'];
 
     private const array REQUIRED = ['first_name', 'last_name', 'birth_date'];
 
-    public function template(string $path): void
+    /** @param bool $places con las columnas de sección y curso */
+    public function template(string $path, bool $places = true): void
     {
+        $columns = $places ? self::COLUMNS : array_diff_key(self::COLUMNS, array_flip(self::PLACES));
         $writer = new Writer;
         $writer->openToFile($path);
-        $writer->addRow(Row::fromValues(array_values(self::COLUMNS)));
-        $writer->addRow(Row::fromValues(['Ana', 'Ejemplo Pérez', '15/03/2010', 'ana@ejemplo.com', '', '', '', '']));
-        $writer->addRow(Row::fromValues(['Luis', 'Ejemplo Rojas', '02/09/2015', '', 'A-1024', 'Rosa Rojas', 'Madre', '40123456']));
+        $writer->addRow(Row::fromValues(array_values($columns)));
+        $writer->addRow(Row::fromValues(['Ana', 'Ejemplo Pérez', '15/03/2010', 'ana@ejemplo.com', '', '', '', '', ...($places ? ['1.º A', ''] : [])]));
+        $writer->addRow(Row::fromValues(['Luis', 'Ejemplo Rojas', '02/09/2015', '', 'A-1024', 'Rosa Rojas', 'Madre', '40123456', ...($places ? ['1.º A', ''] : [])]));
         $writer->close();
     }
 
@@ -79,7 +85,8 @@ final class StudentSheet
         $columns = [];
 
         foreach ($titles as $index => $title) {
-            $field = $fields[SheetReader::plain($title)] ?? null;
+            $title = SheetReader::plain($title);
+            $field = $fields[$title === 'cursos' ? 'curso' : $title] ?? null;
             if ($field !== null && ! in_array($field, $columns, true)) {
                 $columns[$index] = $field;
             }

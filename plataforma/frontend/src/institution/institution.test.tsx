@@ -217,6 +217,9 @@ it('la carga de una lista muestra cuántos entraron y qué corregir', async () =
       json({
         data: {
           created: 2,
+          known: 1,
+          sections: [{ name: '4.º A', added: 3, created: true }],
+          courses: [{ title: 'Matemática', added: 0 }],
           errors: [{ row: 4, name: 'Eva Luna', message: 'El correo no es válido.' }],
           keys: [{ name: 'Rojas, Luis', code: 'A-10', key: 'ABCD-EFGH' }],
         },
@@ -229,7 +232,11 @@ it('la carga de una lista muestra cuántos entraron y qué corregir', async () =
   await userEvent.click(dialog.getByRole('checkbox'));
   await userEvent.click(dialog.getByRole('button', { name: 'Cargar' }));
 
-  expect(await dialog.findByText('Se agregaron 2 alumnos.')).toBeInTheDocument();
+  expect(
+    await dialog.findByText('Se agregaron 2 alumnos. 1 alumno ya tenía cuenta.'),
+  ).toBeInTheDocument();
+  expect(dialog.getByText('Sección 4.º A (nueva)').parentElement).toHaveTextContent('entraron 3');
+  expect(dialog.getByText('Curso Matemática').parentElement).toHaveTextContent('ya estaban todos');
   expect(dialog.getByText(/Fila 4 · Eva Luna/)).toBeInTheDocument();
   expect(dialog.getByRole('button', { name: 'Descargar claves' })).toBeInTheDocument();
   expect((sent('POST /people/import') as FormData).get('signed')).toBe('1');

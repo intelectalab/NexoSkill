@@ -165,7 +165,7 @@ export function EnrollWorkers({
         <p className="text-muted">{mayCreate ? t.fileHint : t.fileOnlyKnown}</p>
         {mayCreate && (
           <a
-            href={hrefOf('/api/v1/people/import/template')}
+            href={hrefOf('/api/v1/people/import/template?places=0')}
             download
             className="inline-flex min-h-11 items-center justify-self-start font-semibold underline"
           >

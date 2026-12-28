@@ -414,8 +414,24 @@ export const texts = {
     steps: [
       'Descarga la plantilla y ábrela en Excel.',
       'Reemplaza los ejemplos con tus alumnos, hasta 2000 por archivo.',
+      'Si quieres matricularlos a la vez, escribe su sección y su curso.',
       'Sube aquí el archivo.',
     ],
+    placesTitle: 'Cómo llenar «Sección» y «Curso»',
+    places: [
+      'Son opcionales: puedes dejar una o las dos en blanco.',
+      'Si la sección no existe, se crea.',
+      'El curso ya debe existir. Escribe su nombre como lo ves en Cursos.',
+      'Para varios cursos, sepáralos con punto y coma: Matemática; Arte.',
+      'Quien ya tiene cuenta no se repite: solo se matricula.',
+    ],
+    known: (n: number) =>
+      n === 1 ? '1 alumno ya tenía cuenta.' : `${String(n)} alumnos ya tenían cuenta.`,
+    placed: 'Matrículas nuevas',
+    section: (name: string, isNew: boolean) => `Sección ${name}${isNew ? ' (nueva)' : ''}`,
+    course: (title: string) => `Curso ${title}`,
+    entered: (n: number) =>
+      n === 1 ? 'entró 1' : n === 0 ? 'ya estaban todos' : `entraron ${String(n)}`,
     template: 'Descargar plantilla',
     file: 'Archivo de Excel o CSV',
     signed: 'Tengo firmadas las autorizaciones de los apoderados que aparecen en la lista.',

@@ -135,6 +135,10 @@ export interface AccessKey {
 
 export interface ImportResult {
   created: number;
+  /** Quienes ya tenían cuenta y solo se matricularon. */
+  known: number;
+  sections: { name: string; added: number; created: boolean }[];
+  courses: { title: string; added: number }[];
   errors: { row: number; name: string; message: string }[];
   keys: AccessKey[];
 }

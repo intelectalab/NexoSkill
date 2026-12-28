@@ -21,12 +21,14 @@ use App\Modules\Courses\Application\Contracts\CourseSeats;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Courses\Application\Contracts\DatedItems;
 use App\Modules\Courses\Application\Contracts\OpenCourses;
+use App\Modules\Courses\Application\Contracts\Placement;
 use App\Modules\Courses\Application\Contracts\Waiting;
 use App\Modules\Courses\Application\CourseLookup;
 use App\Modules\Courses\Application\Enrollments;
 use App\Modules\Courses\Application\ItemDates;
 use App\Modules\Courses\Application\LearnerCourse;
 use App\Modules\Courses\Application\Levels;
+use App\Modules\Courses\Application\PlaceStudents;
 use App\Modules\Courses\Application\Progress;
 use App\Modules\Courses\Application\PublishScheduled;
 use App\Modules\Courses\Application\SelfEnrollment;
@@ -66,6 +68,7 @@ final class CoursesServiceProvider extends ServiceProvider
         $this->app->bind(DatedItems::class, ItemDates::class);
         $this->app->bind(Waiting::class, Waitlist::class);
         $this->app->bind(CourseCategories::class, Categories::class);
+        $this->app->bind(Placement::class, PlaceStudents::class);
         $this->app->bind(OpenCourses::class, SelfEnrollment::class);
     }
 

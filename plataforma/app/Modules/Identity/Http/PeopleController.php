@@ -174,10 +174,10 @@ final readonly class PeopleController
         }
     }
 
-    public function template(StudentSheet $sheet): BinaryFileResponse
+    public function template(Request $request, StudentSheet $sheet): BinaryFileResponse
     {
         $path = (string) tempnam(sys_get_temp_dir(), 'plantilla');
-        $sheet->template($path);
+        $sheet->template($path, places: $request->query('places') !== '0');
 
         return response()->download($path, 'plantilla-alumnos.xlsx')->deleteFileAfterSend();
     }

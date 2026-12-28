@@ -54,6 +54,16 @@ export function ImportStudents({
           >
             {t.template}
           </a>
+          <details>
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+              {t.placesTitle}
+            </summary>
+            <ul className="list-disc space-y-1 pl-6">
+              {t.places.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          </details>
           {form.message && <Notice>{form.message}</Notice>}
           <Field
             label={t.file}
@@ -84,7 +94,15 @@ export function ImportStudents({
         </form>
       ) : (
         <ImportOutcome
-          said={t.created(result.created)}
+          said={
+            result.known > 0
+              ? `${result.created > 0 ? `${t.created(result.created)} ` : ''}${t.known(result.known)}`
+              : t.created(result.created)
+          }
+          placed={[
+            ...result.sections.map((s) => ({ what: t.section(s.name, s.created), added: s.added })),
+            ...result.courses.map((c) => ({ what: t.course(c.title), added: c.added })),
+          ]}
           keys={result.keys}
           errors={result.errors}
           onClose={onClose}
