@@ -88,7 +88,7 @@ final readonly class TicketDesk
 
         return $this->side->db()->transaction(function () use ($id, $body, $internal, $solve, $tell): stdClass {
             $ticket = $this->find($id, lock: true);
-            $ticket->merged_into === null || abort(409, 'Este ticket se unió a otro: responde en ese.');
+            $ticket->merged_into === null || abort(409, 'Esta consulta se unió a otra: responde en esa.');
             $this->write($ticket, $body, $internal);
             if ($internal) {
                 $to = array_values(array_diff($tell, [$this->side->me()]));
@@ -173,7 +173,7 @@ final readonly class TicketDesk
             $ticket = $this->find($id, lock: true);
             $target = $this->find($into, lock: true);
             if ($id === $into || $ticket->author_id !== $target->author_id || $ticket->tenant_id !== $target->tenant_id || $target->merged_into !== null || $ticket->merged_into !== null) {
-                throw ValidationException::withMessages(['into' => 'Solo se unen dos tickets de la misma persona.']);
+                throw ValidationException::withMessages(['into' => 'Solo se unen dos consultas de la misma persona.']);
             }
             // Lo que ya se había unido a este pasa también
             $this->side->db()->table('support_tickets')->where('merged_into', $id)->update(['merged_into' => $into]);

@@ -37,7 +37,7 @@ import { texts } from './texts';
 
 export type Group = 'crm' | 'money' | 'site' | 'product' | 'platform';
 export const groups: Record<Group, [name: string, icon: LucideIcon]> = {
-  crm: ['CRM', Users],
+  crm: ['Clientes y ventas', Users],
   money: ['Atención y cobros', CircleDollarSign],
   site: ['Sitio web', Globe],
   product: ['Producto', Package],

@@ -222,11 +222,11 @@ export const texts = {
   sitePreview: {
     menus: {
       student: ['Inicio', 'Mis cursos', 'Calendario'],
-      teacher: ['Panel', 'Mis cursos', 'Por calificar'],
+      teacher: ['Inicio', 'Mis cursos', 'Por calificar'],
       entrance: [],
     },
     hello: { student: 'Hola, Lucía', teacher: 'Hola, Iván', entrance: '' },
-    path: { student: 'Inicio', teacher: 'Panel', entrance: '' },
+    path: { student: 'Inicio', teacher: 'Inicio', entrance: '' },
     person: { student: 'Lucía', teacher: 'Iván', entrance: '' },
     enter: 'Ingresa a tu cuenta',
     go: 'Ingresar',
@@ -269,9 +269,9 @@ export const texts = {
     preview: 'Así se verá',
     readyTitle: 'Tu sitio está listo',
     readyDetail:
-      'Puedes cambiar todo cuando quieras, en Marca y en Plantilla. Lo que sigue es sumar a tu gente.',
+      'Puedes cambiar todo cuando quieras, en «Configuración». Lo que sigue es sumar a tu gente.',
     readyToSell:
-      'Puedes cambiar todo cuando quieras, en Marca y en Plantilla. Lo que sigue es preparar lo que vendes.',
+      'Puedes cambiar todo cuando quieras, en «Configuración». Lo que sigue es preparar lo que vendes.',
     addCourses: 'Crear tus cursos',
     setPrices: 'Ponerles precio',
     addTeachers: 'Agregar docentes',
@@ -340,7 +340,7 @@ export const texts = {
     PARENT: 'Apoderado',
   } as Record<string, string>,
   people: {
-    users: 'Usuarios',
+    users: 'Todas las cuentas',
     tabs: 'Tipo de persona',
     search: 'Buscar por nombre, correo o código',
     searchFamily: 'Buscar por nombre, correo o alumno',

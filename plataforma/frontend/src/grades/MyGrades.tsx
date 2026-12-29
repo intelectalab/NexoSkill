@@ -1,6 +1,6 @@
 import { Empty } from '../ui/Empty';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { MenuTitle, PageTitle } from '../ui/PageTitle';
 import type { ReactNode } from 'react';
 
 import { Link } from '../ui/Link';
@@ -16,7 +16,7 @@ export function MyGradesList() {
   const [list, error] = useLoad((signal) => mine.list(signal), 'mine');
   return (
     <section className="grid gap-6">
-      <PageTitle>{t.title}</PageTitle>
+      <MenuTitle>{t.title}</MenuTitle>
       {error && <Notice>{error}</Notice>}
       {list === null && !error && <p role="status">{texts.loading}</p>}
       {list?.length === 0 && <Empty>{t.empty}</Empty>}

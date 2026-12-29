@@ -92,7 +92,7 @@ it('una mención y un prospecto asignado le avisan a la otra persona', function 
     ($this->crm)('PUT', "/$id", ['owner_id' => $this->eva])->assertOk();
     ($this->crm)('POST', "/$id/notes", ['body' => 'Quiere pagar en partes', 'kind' => 'CALL', 'minutes' => 6, 'tell' => [$this->eva]])->assertJsonPath('data.notes.0.minutes', 6)->assertJsonPath('data.notes.0.kind', 'CALL');
     $titles = School::db()->table('notifications')->where('user_id', $this->eva)->orderBy('created_at')->pluck('payload')->map(fn (string $p): string => json_decode($p, true)['title'])->all();
-    expect($titles)->toBe(['Te asignaron un prospecto', 'Te mencionaron en un prospecto']);
+    expect($titles)->toBe(['Te asignaron un interesado', 'Te mencionaron en un interesado']);
     ($this->crm)('POST', "/$id/notes", ['body' => 'x', 'tell' => [$this->school->person(email: 'luis@ejemplo.test')]])->assertJsonValidationErrorFor('tell.0');
 });
 

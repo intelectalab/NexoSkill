@@ -36,7 +36,7 @@ export const texts = {
     title: '¿Qué quieres practicar?',
     about: 'Elige un tema y toca un nivel. Son pocas preguntas: unos diez minutos.',
     source: 'De dónde salen',
-    sources: { own: 'De este curso', general: 'Banco general' },
+    sources: { own: 'De este curso', general: 'Banco de preguntas' },
     legend: 'Qué dice cada nivel',
     sofar: (mastered: number, total: number) =>
       mastered === 0

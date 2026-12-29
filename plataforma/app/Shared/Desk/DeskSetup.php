@@ -81,7 +81,7 @@ final readonly class DeskSetup
     {
         $column = $this->side->isPlatform() ? 'platform_area_id' : 'area_id';
         if ($this->side->db()->table('support_tickets')->where($column, $id)->exists()) {
-            throw ValidationException::withMessages(['area' => 'Esta área ya tiene tickets. Puedes cambiarle el nombre.']);
+            throw ValidationException::withMessages(['area' => 'Esta área ya tiene consultas. Puedes cambiarle el nombre.']);
         }
         $this->table('areas')->where('id', $id)->delete() === 1 || abort(404);
     }

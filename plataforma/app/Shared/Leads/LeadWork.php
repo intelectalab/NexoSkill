@@ -27,7 +27,7 @@ final readonly class LeadWork
         'body.*' => 'Escribe el texto, en hasta 4000 letras.', 'minutes.*' => 'Escribe los minutos, entre 1 y 600.', 'subject.*' => 'Escribe el asunto, en hasta 150 letras.', 'tell.*' => 'Elige a quién avisar.',
         'title.*' => 'Escribe qué harás, en hasta 160 letras.', 'on.*' => 'Elige qué día.', 'time.*' => 'Elige una hora.', 'url.*' => 'Pega un enlace que empiece con https://', 'job.*' => 'Admite hasta 80 letras.',
         'sent_on.*' => 'Elige qué día se envió.', 'valid_until.*' => 'Tiene que ser después de enviarla.', 'status.*' => 'Elige un estado.', 'note.*' => 'Admite hasta 4000 letras.',
-        'ids.*' => 'Elige entre 1 y 200 prospectos.', 'filters.*' => 'Ese filtro no se puede guardar.',
+        'ids.*' => 'Elige entre 1 y 200 interesados.', 'filters.*' => 'Ese filtro no se puede guardar.',
     ];
 
     public function __construct(private LeadBook $book) {}

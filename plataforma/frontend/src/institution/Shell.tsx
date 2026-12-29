@@ -33,7 +33,7 @@ import { HowToButton } from './HowTo';
 import { type Group, groupIcons, groupName, type MenuItem, menuOf, screensOf } from './menus';
 import { ACCOUNT_PATH, isAccount } from './paths';
 import { texts } from './texts';
-import { Head, ScreenIcon } from '../ui/PageTitle';
+import { Head, ScreenIcon, ScreenName } from '../ui/PageTitle';
 
 const t = texts.shell;
 const SMALL = 'nexo.menu';
@@ -126,7 +126,8 @@ function Nav({
       <ul className="grid gap-0.5" onClick={(e) => (e.target as Element).closest('a') && onGo?.()}>
         {groups.map((group) => {
           const mine = items.filter((item) => item.group === group);
-          if (group === undefined || small) return list(mine);
+          // Un grupo de una sola pantalla no se abre: es ella
+          if (group === undefined || small || mine.length === 1) return list(mine);
           const Icon = groupIcons[group];
           const on = open === group;
           const n = mine.reduce((sum, item) => sum + (waiting[item.path] ?? 0), 0);
@@ -450,9 +451,11 @@ export function Shell({
           <div className="page-frame">
             <TextToolsContext value={staff ? staffTools : learnerTools}>
               <ScreenIcon value={child || !here ? null : <here.icon />}>
-                <Head>
-                  <BandSlot value={band}>{children}</BandSlot>
-                </Head>
+                <ScreenName value={here?.label ?? null}>
+                  <Head>
+                    <BandSlot value={band}>{children}</BandSlot>
+                  </Head>
+                </ScreenName>
               </ScreenIcon>
             </TextToolsContext>
           </div>

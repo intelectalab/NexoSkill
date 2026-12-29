@@ -150,7 +150,7 @@ export const texts = {
     present: 'Presentar a mi institución',
     to: 'Institución',
     what: 'Qué llevas',
-    bank: (n: number) => `Banco general, ${n === 1 ? '1 pregunta' : `${String(n)} preguntas`}`,
+    bank: (n: number) => `Banco de preguntas, ${n === 1 ? '1 pregunta' : `${String(n)} preguntas`}`,
     nothing: 'Todavía no tienes cursos ni preguntas para llevar.',
     declares: 'Puedo compartir este material: es mío o tengo permiso para usarlo.',
     ask: 'Pedir el traslado',

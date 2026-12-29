@@ -223,7 +223,7 @@ it('en la lista se eligen varios y se les escribe a la vez', async () => {
   routes[`GET ${at}`] = { data: [lead(), lead({ id: 'l2', interest: 'Nido Arcoíris' })], meta };
   team();
   await userEvent.click(await screen.findByRole('button', { name: 'Lista' }));
-  const table = await screen.findByRole('table', { name: 'Prospectos' });
+  const table = await screen.findByRole('table', { name: 'Interesados' });
   expect(within(table).getByRole('columnheader', { name: 'Al mes' })).toBeVisible();
   await userEvent.click(screen.getByRole('checkbox', { name: 'Elegir todos' }));
   expect(screen.getByText('2 elegidos')).toBeVisible();
@@ -231,7 +231,7 @@ it('en la lista se eligen varios y se les escribe a la vez', async () => {
   await userEvent.type(screen.getByRole('textbox', { name: 'Etiqueta' }), 'verano');
   routes[`POST ${at}/several`] = { data: { done: 1, skipped: 1 } };
   await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-  expect(await screen.findByText('Listo: 1 prospecto. 1 quedó igual.')).toBeInTheDocument();
+  expect(await screen.findByText('Listo: 1 interesado. 1 quedó igual.')).toBeInTheDocument();
   expect(body(`POST ${at}/several`)).toEqual({ ids: ['l1', 'l2'], do: 'tag', tag: 'verano' });
 
   await userEvent.click(screen.getByRole('button', { name: 'Columnas' }));
@@ -329,7 +329,7 @@ it('a quien pidió que no lo contacten no se le ofrece llamar ni escribir', asyn
 
 it('si ya hay alguien igual, lo muestra antes de repetirlo', async () => {
   team();
-  await userEvent.click(await screen.findByRole('button', { name: 'Nuevo prospecto' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Nuevo interesado' }));
   await userEvent.type(screen.getByRole('textbox', { name: 'Nombre' }), 'Andrés');
   await userEvent.type(screen.getByRole('textbox', { name: 'Teléfono o WhatsApp' }), '999888777');
   const twins = [{ id: 'l1', name: 'Andrés Pinto', interest: 'Academia Cumbre' }];

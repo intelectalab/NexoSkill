@@ -6,6 +6,14 @@ import { HeadContext } from './head';
 /** El dibujo de la pantalla abierta, el mismo que lleva en el menú. Null: en un espacio de niños no va. */
 export const ScreenIcon = createContext<ReactNode>(null);
 
+/** Cómo se llama en el menú la pantalla abierta. */
+export const ScreenName = createContext<string | null>(null);
+
+/** El título de una pantalla que en cada institución se llama distinto: el mismo nombre que se tocó en el menú. */
+export function MenuTitle({ children }: { children: string }) {
+  return <PageTitle>{useContext(ScreenName) ?? children}</PageTitle>;
+}
+
 /** Quien dibuja una pantalla lo pone alrededor: así una parte de adentro llena el encabezado de arriba. */
 export function Head({ children }: { children: ReactNode }) {
   const [note, setNote] = useState<HTMLElement | null>(null);

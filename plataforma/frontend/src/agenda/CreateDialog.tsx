@@ -10,6 +10,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
+import { More } from '../ui/More';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { TextEditor } from '../ui/TextEditor';
@@ -237,43 +238,62 @@ export function CreateDialog({
                       error={e.minutes}
                     />
                   )}
-                  {(kind === 'LIVE' || kind === 'EVENT') && (
+                  {kind === 'LIVE' && (
                     <Field
-                      label={kind === 'LIVE' ? t.url : t.eventUrl}
+                      label={t.url}
                       type="url"
                       value={url}
                       onChange={(ev) => setUrl(ev.target.value)}
                       error={e.url}
                     />
                   )}
-                  {!editing && kind !== 'MOCK' && (
-                    <Select
-                      label={t.repeats}
-                      options={t.repeat}
-                      value={weekly ? 'weekly' : 'no'}
-                      onChange={(ev) => setWeekly(ev.target.value === 'weekly')}
-                    />
-                  )}
-                  {!editing && kind !== 'MOCK' && weekly && (
-                    <Field
-                      label={t.times}
-                      type="number"
-                      min={2}
-                      max={40}
-                      value={times}
-                      onChange={(ev) => setTimes(ev.target.value)}
-                      error={e.times}
-                    />
-                  )}
                 </div>
-                {(kind === 'TASK' || kind === 'LIVE' || kind === 'EVENT') && (
-                  <TextEditor
-                    label={t.text}
-                    value={text}
-                    onChange={setText}
-                    maxLength={kind === 'EVENT' ? 4000 : 20000}
-                    error={e.text ?? e.note}
-                  />
+                {kind !== 'MOCK' && (
+                  <More
+                    key={kind}
+                    used={editing && (text !== '' || url !== '')}
+                    wrong={Boolean(e.times ?? e.text ?? e.note ?? (kind === 'EVENT' && e.url))}
+                  >
+                    <div className="grid items-start gap-4 sm:grid-cols-2">
+                      {kind === 'EVENT' && (
+                        <Field
+                          label={t.eventUrl}
+                          type="url"
+                          value={url}
+                          onChange={(ev) => setUrl(ev.target.value)}
+                          error={e.url}
+                        />
+                      )}
+                      {!editing && (
+                        <Select
+                          label={t.repeats}
+                          options={t.repeat}
+                          value={weekly ? 'weekly' : 'no'}
+                          onChange={(ev) => setWeekly(ev.target.value === 'weekly')}
+                        />
+                      )}
+                      {!editing && weekly && (
+                        <Field
+                          label={t.times}
+                          type="number"
+                          min={2}
+                          max={40}
+                          value={times}
+                          onChange={(ev) => setTimes(ev.target.value)}
+                          error={e.times}
+                        />
+                      )}
+                    </div>
+                    {(kind === 'TASK' || kind === 'LIVE' || kind === 'EVENT') && (
+                      <TextEditor
+                        label={t.text}
+                        value={text}
+                        onChange={setText}
+                        maxLength={kind === 'EVENT' ? 4000 : 20000}
+                        error={e.text ?? e.note}
+                      />
+                    )}
+                  </More>
                 )}
                 {item && <p className="text-muted">{say(t.draft)}</p>}
                 {kind === 'REMINDER' && <p className="text-muted">{t.remind}</p>}

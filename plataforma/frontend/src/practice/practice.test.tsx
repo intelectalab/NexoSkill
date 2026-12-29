@@ -289,7 +289,7 @@ it('en el curso se practican sus temas y los del banco general, con sus niveles 
     '/cursos/c/practicar/errores',
   );
   expect(screen.queryByText('Tema b')).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Banco general' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Banco de preguntas' }));
   expect(screen.getByRole('button', { name: 'Empezar: Tema b' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'De este curso' }));
   await userEvent.click(screen.getByRole('button', { name: 'Continuar: Tema a' }));

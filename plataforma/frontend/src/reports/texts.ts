@@ -5,7 +5,7 @@ const students = (n: number) => (n === 1 ? '1 alumno' : `${String(n)} alumnos`);
 export const texts = {
   students,
   followUp: {
-    title: 'Avance y riesgo',
+    title: 'Avance de los alumnos',
     mine: 'Mis alumnos',
     detail:
       'A quién llamar primero, según lo que ya pasó en la plataforma. No adivina cómo le irá a nadie.',

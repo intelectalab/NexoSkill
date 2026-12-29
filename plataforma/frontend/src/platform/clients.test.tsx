@@ -187,7 +187,7 @@ it('el panel muestra solo lo que ve su rol, y el menú se agrupa', async () => {
   expect(screen.getByText('tarea vencida')).toBeInTheDocument();
   expect(screen.queryByText('Ingreso mensual')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Sitio web' })).toBeNull();
-  await user.click(screen.getByRole('button', { name: 'CRM' }));
+  await user.click(screen.getByRole('button', { name: 'Clientes y ventas' }));
   expect(screen.getByRole('link', { name: 'Renovaciones' })).toBeInTheDocument();
 });
 

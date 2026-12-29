@@ -188,15 +188,13 @@ export const texts = {
     ofFamilies: 'De las familias',
     missing: 'Confirmaciones que faltan',
     inAnnouncements: (n: number) =>
-      n === 0
-        ? 'Ningún comunicado espera'
-        : `En ${String(n)} ${plural(n, 'comunicado', 'comunicados')}`,
+      n === 0 ? 'Ningún anuncio espera' : `En ${String(n)} ${plural(n, 'anuncio', 'anuncios')}`,
     games: 'Juegos terminados',
     assigned: (n: number) => `${String(n)} ${plural(n, 'asignado', 'asignados')}`,
     attendance: 'Registrar la asistencia',
     agenda: 'Enviar la agenda del día',
     answer: 'Responder a las familias',
-    remind: 'Recordar comunicados',
+    remind: 'Recordar anuncios',
     none: 'Todo listo por hoy.',
     came: (n: number, all: number) => `${String(n)} de ${String(all)} hoy`,
     noTeacher: 'Sin maestra todavía',

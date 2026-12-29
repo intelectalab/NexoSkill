@@ -1,6 +1,6 @@
 import { Empty } from '../ui/Empty';
 import { ChartNoAxesColumn, Search, SlidersHorizontal, X } from 'lucide-react';
-import { PageNote, PageTitle } from '../ui/PageTitle';
+import { MenuTitle, PageNote } from '../ui/PageTitle';
 import { type SelectHTMLAttributes, useDeferredValue, useState } from 'react';
 
 import { dayOf } from '../dates';
@@ -61,7 +61,7 @@ export function Desk({
         className={`flex flex-wrap items-center justify-between gap-3 ${ticketId ? 'max-lg:hidden' : ''}`}
       >
         <div className="grid gap-1">
-          <PageTitle>{t.title}</PageTitle>
+          <MenuTitle>{t.title}</MenuTitle>
           <PageNote>{about}</PageNote>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -209,7 +209,7 @@ it('la dirección de un jardín ve el día: niños, mensajes, confirmaciones y j
   expect(await screen.findByRole('link', { name: /Registrar la asistencia \(9\)/ })).toBeVisible();
   expect(figure('Niños hoy')).toHaveTextContent('5 de 149 sin registrar');
   expect(figure('Mensajes sin responder')).toHaveTextContent('1De las familias');
-  expect(figure('Confirmaciones que faltan')).toHaveTextContent('12En 1 comunicado');
+  expect(figure('Confirmaciones que faltan')).toHaveTextContent('12En 1 anuncio');
   expect(figure('Juegos terminados')).toHaveTextContent('27%4 asignados');
   expect(boxes().slice(0, 2)).toEqual(['Por hacer hoy', 'Aulas']);
   expect(boxes()).not.toContain('Cuándo entran');

@@ -7,7 +7,7 @@ export const texts = {
   address: 'Dirección web',
   addressHint: 'No cambia: los enlaces que ya compartiste dejarían de abrir.',
   logo: 'El logo y los colores se cambian en',
-  brand: 'Marca',
+  brand: 'Logo y colores',
   legalName: 'Razón social',
   taxId: 'RUC',
   street: 'Dirección',

@@ -12,7 +12,7 @@ import type {
 import type { Viewer } from './SitePreview';
 
 export const texts = {
-  title: 'Marca',
+  title: 'Logo y colores',
   detail:
     'El logo, los colores y la letra de tu aula. Mira cómo queda antes de guardar: nadie lo ve hasta entonces.',
   bring: 'Trae tus estilos',

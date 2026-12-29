@@ -3,6 +3,7 @@ import { FileRow, Upload } from '../courses/form/Uploads';
 import { numberOrEmpty } from '../questions/kinds/define';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
+import { More } from '../ui/More';
 import { Select } from '../ui/Select';
 import { TextEditor } from '../ui/TextEditor';
 import type { TaskSettings, WorkType } from './api';
@@ -35,7 +36,13 @@ interface Props<T> {
   errors: Record<string, string>;
 }
 
-const more = ['graded.types', 'graded.max_files', 'graded.max_mb', 'graded.weight'];
+const more = [
+  'graded.criteria',
+  'graded.types',
+  'graded.max_files',
+  'graded.max_mb',
+  'graded.weight',
+];
 
 export function TaskFields({
   value,
@@ -138,78 +145,75 @@ export function TaskFields({
           </Check>
         </fieldset>
       )}
-      <RubricForm
-        value={value.criteria}
-        onChange={(criteria) => onChange({ ...value, criteria })}
-        error={errors['graded.criteria']}
-      />
-      <details key={String(wrong)} open={wrong} className="border-line border-y py-2">
-        <summary className="min-h-11 cursor-pointer content-center font-semibold">{t.more}</summary>
-        <div className="grid gap-5 py-3">
-          {!kinder && (
-            <Check
-              checked={value.by_team}
-              onChange={(e) => onChange({ ...value, by_team: e.target.checked })}
-            >
-              {t.byTeam}
-            </Check>
-          )}
-          {!kinder && value.by_team && <p className="text-muted">{t.byTeamHint}</p>}
-          {!kinder && value.allow_file && (
-            <>
-              <fieldset className="grid gap-2">
-                <legend className="mb-2 font-semibold">{t.types}</legend>
-                <div className="grid sm:grid-cols-2">
-                  {(Object.keys(texts.workTypes) as WorkType[]).map((type) => (
-                    <Check
-                      key={type}
-                      checked={value.types.includes(type)}
-                      onChange={(e) =>
-                        onChange({
-                          ...value,
-                          types: e.target.checked
-                            ? [...value.types, type]
-                            : value.types.filter((x) => x !== type),
-                        })
-                      }
-                    >
-                      {texts.workTypes[type]}
-                    </Check>
-                  ))}
-                </div>
-                {errors['graded.types'] && (
-                  <p className="text-bad font-semibold">{errors['graded.types']}</p>
-                )}
-              </fieldset>
-              <div className="grid items-start gap-4 sm:grid-cols-2">
-                <Field
-                  label={t.maxFiles}
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={value.max_files}
-                  onChange={(e) => onChange({ ...value, max_files: numberOrEmpty(e.target.value) })}
-                  error={errors['graded.max_files']}
-                />
-                <Field
-                  label={t.maxMb}
-                  type="number"
-                  min={1}
-                  max={25}
-                  value={value.max_mb}
-                  onChange={(e) => onChange({ ...value, max_mb: numberOrEmpty(e.target.value) })}
-                  error={errors['graded.max_mb']}
-                />
+      <More used={value.criteria.length > 0 || value.by_team} wrong={wrong}>
+        <RubricForm
+          value={value.criteria}
+          onChange={(criteria) => onChange({ ...value, criteria })}
+          error={errors['graded.criteria']}
+        />
+        {!kinder && (
+          <Check
+            checked={value.by_team}
+            onChange={(e) => onChange({ ...value, by_team: e.target.checked })}
+          >
+            {t.byTeam}
+          </Check>
+        )}
+        {!kinder && value.by_team && <p className="text-muted">{t.byTeamHint}</p>}
+        {!kinder && value.allow_file && (
+          <>
+            <fieldset className="grid gap-2">
+              <legend className="mb-2 font-semibold">{t.types}</legend>
+              <div className="grid sm:grid-cols-2">
+                {(Object.keys(texts.workTypes) as WorkType[]).map((type) => (
+                  <Check
+                    key={type}
+                    checked={value.types.includes(type)}
+                    onChange={(e) =>
+                      onChange({
+                        ...value,
+                        types: e.target.checked
+                          ? [...value.types, type]
+                          : value.types.filter((x) => x !== type),
+                      })
+                    }
+                  >
+                    {texts.workTypes[type]}
+                  </Check>
+                ))}
               </div>
-            </>
-          )}
-          <Weight
-            value={value.weight}
-            onChange={(weight) => onChange({ ...value, weight })}
-            error={errors['graded.weight']}
-          />
-        </div>
-      </details>
+              {errors['graded.types'] && (
+                <p className="text-bad font-semibold">{errors['graded.types']}</p>
+              )}
+            </fieldset>
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <Field
+                label={t.maxFiles}
+                type="number"
+                min={1}
+                max={20}
+                value={value.max_files}
+                onChange={(e) => onChange({ ...value, max_files: numberOrEmpty(e.target.value) })}
+                error={errors['graded.max_files']}
+              />
+              <Field
+                label={t.maxMb}
+                type="number"
+                min={1}
+                max={25}
+                value={value.max_mb}
+                onChange={(e) => onChange({ ...value, max_mb: numberOrEmpty(e.target.value) })}
+                error={errors['graded.max_mb']}
+              />
+            </div>
+          </>
+        )}
+        <Weight
+          value={value.weight}
+          onChange={(weight) => onChange({ ...value, weight })}
+          error={errors['graded.weight']}
+        />
+      </More>
     </>
   );
 }

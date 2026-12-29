@@ -1,7 +1,7 @@
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { Check as CheckIcon, Plus } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { MenuTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { courses } from '../courses/api';
@@ -18,6 +18,7 @@ import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
+import { More } from '../ui/More';
 import { Notice } from '../ui/Notice';
 import { RichText } from '../ui/RichText';
 import { Select } from '../ui/Select';
@@ -190,7 +191,7 @@ export function Announcements({ role }: { role: Role }) {
   return (
     <section className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle>{t.title}</PageTitle>
+        <MenuTitle>{t.title}</MenuTitle>
         {(role === 'TEACHER' || role === 'COORDINATOR') && sends && (
           <Button onClick={() => setWriting(true)}>
             <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
@@ -337,20 +338,22 @@ function Write({
               error={form.fields.spoken}
             />
           )}
-          <Field
-            label={f.until}
-            hint={f.untilHint}
-            type="datetime-local"
-            value={until}
-            onChange={(e) => setUntil(e.target.value)}
-            error={form.fields.until}
-          />
-          <div>
-            <Check checked={email} onChange={(e) => setEmail(e.target.checked)}>
-              {f.email}
-            </Check>
-            <p className="text-muted">{f.emailHint}</p>
-          </div>
+          <More wrong={form.fields.until !== undefined}>
+            <Field
+              label={f.until}
+              hint={f.untilHint}
+              type="datetime-local"
+              value={until}
+              onChange={(e) => setUntil(e.target.value)}
+              error={form.fields.until}
+            />
+            <div>
+              <Check checked={email} onChange={(e) => setEmail(e.target.checked)}>
+                {f.email}
+              </Check>
+              <p className="text-muted">{f.emailHint}</p>
+            </div>
+          </More>
           <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={form.busy}>
               {f.submit}

@@ -19,7 +19,6 @@ export const examTexts = {
       admission: 'Simulacro de admisión',
     },
     places: { campus: 'Se rinde en la institución', home: 'Se rinde en casa' },
-    more: 'Más opciones',
     picks: 'Preguntas al azar',
     picksHint:
       'Cada alumno recibe las suyas, sacadas del banco al empezar. No se repiten las que elegiste arriba.',

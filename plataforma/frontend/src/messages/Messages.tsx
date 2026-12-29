@@ -1,7 +1,7 @@
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { ArrowLeft, ChevronRight, PenLine } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { MenuTitle } from '../ui/PageTitle';
 import { useDeferredValue, useState } from 'react';
 
 import { when } from '../dates';
@@ -38,7 +38,7 @@ function All({ role }: { role: Role }) {
     <section className="grid gap-6">
       <header className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <PageTitle>{t.title}</PageTitle>
+          <MenuTitle>{t.title}</MenuTitle>
           {writes && (
             <Button onClick={() => setWriting(true)}>
               <PenLine aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}

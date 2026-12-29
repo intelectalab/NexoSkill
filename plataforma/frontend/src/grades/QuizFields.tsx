@@ -7,6 +7,7 @@ import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
+import { More } from '../ui/More';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
@@ -86,21 +87,6 @@ export function QuizFields({ courseId, value, onChange, errors, window }: Props)
   const names = Object.keys(t.presetNames) as (keyof typeof t.presetNames)[];
   return (
     <>
-      <fieldset className="grid gap-3">
-        <legend className="mb-1 font-semibold">{t.presets}</legend>
-        <p className="text-muted">{t.presetsHint}</p>
-        <div className="flex flex-wrap gap-2.5">
-          {names.map((name) => (
-            <Button
-              key={name}
-              look="plain"
-              onClick={() => onChange(preset(value, name, window.closes_at !== null))}
-            >
-              {t.presetNames[name]}
-            </Button>
-          ))}
-        </div>
-      </fieldset>
       <QuestionPicker
         courseId={courseId}
         label={q.questions}
@@ -161,9 +147,6 @@ export function QuizFields({ courseId, value, onChange, errors, window }: Props)
           onChange={(e) => set({ policy: e.target.value as QuizSettings['policy'] })}
         />
       )}
-      <Check checked={value.shuffle} onChange={(e) => set({ shuffle: e.target.checked })}>
-        {say(q.shuffle)}
-      </Check>
       <Select
         label={q.answers}
         options={q.answersAre}
@@ -171,52 +154,67 @@ export function QuizFields({ courseId, value, onChange, errors, window }: Props)
         onChange={(e) => set({ answers: e.target.value as QuizSettings['answers'] })}
         error={errors['graded.answers']}
       />
-      <details key={String(wrong)} open={wrong} className="border-line border-y py-2">
-        <summary className="min-h-11 cursor-pointer content-center font-semibold">{t.more}</summary>
-        <div className="grid gap-5 py-3">
-          <Select
-            label={t.behaviour}
-            options={t.behaviours}
-            value={value.behaviour}
-            onChange={(e) => set({ behaviour: e.target.value as QuizSettings['behaviour'] })}
-          />
-          {value.behaviour === 'INTERACTIVE' && <p className="text-muted">{t.tries}</p>}
-          <div className="grid items-start gap-4 sm:grid-cols-2">
-            {number('per_page', t.perPage, 0, 50, t.perPageHint)}
-            {number('wrong_penalty', t.penalty, 0, 100, t.penaltyHint)}
+      <More wrong={wrong}>
+        <fieldset className="grid gap-3">
+          <legend className="mb-1 font-semibold">{t.presets}</legend>
+          <p className="text-muted">{t.presetsHint}</p>
+          <div className="flex flex-wrap gap-2.5">
+            {names.map((name) => (
+              <Button
+                key={name}
+                look="plain"
+                onClick={() => onChange(preset(value, name, window.closes_at !== null))}
+              >
+                {t.presetNames[name]}
+              </Button>
+            ))}
           </div>
-          <Check checked={value.sequential} onChange={(e) => set({ sequential: e.target.checked })}>
-            {t.sequential}
-          </Check>
-          <Check checked={value.partial} onChange={(e) => set({ partial: e.target.checked })}>
-            {t.partial}
-          </Check>
-          {timed && (
-            <Select
-              label={t.expired}
-              options={t.expireds}
-              value={value.expired}
-              onChange={(e) =>
-                set({
-                  expired: e.target.value as QuizSettings['expired'],
-                  grace: value.grace ?? 5,
-                })
-              }
-            />
-          )}
-          {timed && value.expired === 'GRACE' && number('grace', t.grace, 1, 60)}
-          {Number(value.attempts) > 1 && number('delay', t.delay, 0, 10080)}
-          <Bands value={value} set={set} errors={errors} />
-          <Access value={value} set={set} errors={errors}>
-            {number('max_exits', t.maxExits, 1, 20, t.maxExitsHint, null)}
-          </Access>
-          <Weight
-            value={value.weight}
-            onChange={(weight) => set({ weight })}
-            error={errors['graded.weight']}
-          />
+        </fieldset>
+        <Check checked={value.shuffle} onChange={(e) => set({ shuffle: e.target.checked })}>
+          {say(q.shuffle)}
+        </Check>
+        <Select
+          label={t.behaviour}
+          options={t.behaviours}
+          value={value.behaviour}
+          onChange={(e) => set({ behaviour: e.target.value as QuizSettings['behaviour'] })}
+        />
+        {value.behaviour === 'INTERACTIVE' && <p className="text-muted">{t.tries}</p>}
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          {number('per_page', t.perPage, 0, 50, t.perPageHint)}
+          {number('wrong_penalty', t.penalty, 0, 100, t.penaltyHint)}
         </div>
-      </details>
+        <Check checked={value.sequential} onChange={(e) => set({ sequential: e.target.checked })}>
+          {t.sequential}
+        </Check>
+        <Check checked={value.partial} onChange={(e) => set({ partial: e.target.checked })}>
+          {t.partial}
+        </Check>
+        {timed && (
+          <Select
+            label={t.expired}
+            options={t.expireds}
+            value={value.expired}
+            onChange={(e) =>
+              set({
+                expired: e.target.value as QuizSettings['expired'],
+                grace: value.grace ?? 5,
+              })
+            }
+          />
+        )}
+        {timed && value.expired === 'GRACE' && number('grace', t.grace, 1, 60)}
+        {Number(value.attempts) > 1 && number('delay', t.delay, 0, 10080)}
+        <Bands value={value} set={set} errors={errors} />
+        <Access value={value} set={set} errors={errors}>
+          {number('max_exits', t.maxExits, 1, 20, t.maxExitsHint, null)}
+        </Access>
+        <Weight
+          value={value.weight}
+          onChange={(weight) => set({ weight })}
+          error={errors['graded.weight']}
+        />
+      </More>
       <section className="bg-soft grid gap-2 rounded-2xl p-5" aria-label={t.summary}>
         <p className="font-semibold">{t.summary}</p>
         <p>{say(summary(value, window))}</p>

@@ -63,7 +63,7 @@ import type { Level } from '../theme/level';
 import type { Me, Role } from './api';
 
 /** Los grupos del menú de la administración. Los demás roles ven una lista corta, sin grupos. */
-export type Group = 'sell' | 'academic' | 'people' | 'fees' | 'analysis' | 'support' | 'settings';
+export type Group = 'sell' | 'academic' | 'people' | 'support' | 'settings';
 
 interface Screen {
   icon: LucideIcon;
@@ -130,7 +130,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     '/calendario': calendar,
     '/notas': {
       icon: BadgeCheck,
-      label: 'Calificaciones',
+      label: 'Mis notas',
       about: 'Tus notas de cada curso.',
       feature: 'grades',
     },
@@ -162,7 +162,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     '/horario': timetable,
   },
   TEACHER: {
-    '/': { icon: LayoutDashboard, label: 'Panel', about: 'Lo que espera por ti.' },
+    '/': { icon: LayoutDashboard, label: 'Inicio', about: 'Lo que espera por ti.' },
     '/cursos': { icon: BookOpen, label: 'Mis cursos', about: 'Los cursos que dictas.' },
     '/aulas': {
       icon: Users,
@@ -177,7 +177,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
     '/banco': {
       icon: Database,
-      label: 'Banco general',
+      label: 'Banco de preguntas',
       about: 'Tus preguntas, para usarlas en cualquier curso.',
     },
     '/alumnos': {
@@ -259,7 +259,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
   },
   COORDINATOR: {
-    '/': { icon: LayoutDashboard, label: 'Panel', about: 'Cómo va la institución.' },
+    '/': { icon: LayoutDashboard, label: 'Inicio', about: 'Cómo va la institución.' },
     '/calendario': { ...calendar, about: 'Feriados, reuniones y fechas de toda la institución.' },
     '/anuncios': { ...announcements, about: 'Escribe a toda la institución o a un curso.' },
     '/ventas/precios': {
@@ -271,7 +271,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
     '/cursos/rutas': {
       icon: Map,
-      label: 'Rutas',
+      label: 'Rutas de cursos',
       about: 'Cursos en orden, para quien no sabe por dónde empezar.',
       need: 'courses.edit',
     },
@@ -326,7 +326,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
     '/ventas/prospectos': {
       icon: Filter,
-      label: 'Prospectos',
+      label: 'Interesados',
       about: 'Quienes preguntaron y todavía no compran.',
       need: 'sales.manage',
       feature: 'sales',
@@ -334,7 +334,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     '/cursos': { icon: BookOpen, label: 'Cursos', about: 'Todos los cursos de la institución.' },
     '/banco': {
       icon: Database,
-      label: 'Banco general',
+      label: 'Banco de preguntas',
       about: 'Las preguntas que comparten los cursos.',
     },
     '/capacitacion': {
@@ -372,7 +372,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
     '/retos/insignias': {
       icon: Medal,
-      label: 'Insignias',
+      label: 'Retos e insignias',
       about: 'Lo que los alumnos ganan al aprender.',
       feature: 'rewards',
     },
@@ -409,7 +409,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
     '/usuarios': {
       icon: CircleUserRound,
-      label: 'Usuarios',
+      label: 'Todas las cuentas',
       about: 'Todas las cuentas, también las de la administración.',
       need: 'people.manage',
     },
@@ -427,19 +427,19 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
     '/avance': {
       icon: ChartColumn,
-      label: 'Avance y riesgo',
+      label: 'Avance de los alumnos',
       about: 'Quién avanza y quién necesita ayuda.',
       need: 'reports.view',
     },
     '/auditoria': {
       icon: ScrollText,
-      label: 'Auditoría',
+      label: 'Historial de cambios',
       about: 'Quién hizo qué, y cuándo.',
       need: 'audit.view',
     },
     '/soporte': {
       icon: MessageCircle,
-      label: 'Soporte',
+      label: 'Consultas',
       about: 'Las consultas de alumnos, familias y docentes.',
       need: 'support.manage',
     },
@@ -451,19 +451,19 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
     '/plantilla': {
       icon: SwatchBook,
-      label: 'Plantilla',
+      label: 'Tipo de institución',
       about: 'El tipo de institución, el ingreso, las palabras y el inicio de los alumnos.',
       need: 'institution.manage',
     },
     '/modulos': {
       icon: Blocks,
-      label: 'Módulos',
+      label: 'Funciones',
       about: 'Enciende solo lo que usa tu institución.',
       need: 'institution.manage',
     },
     '/integraciones': {
       icon: Plug,
-      label: 'Integraciones',
+      label: 'Conexiones',
       about: 'Con qué está conectada: cobros, Moodle y herramientas externas.',
       need: 'institution.manage',
     },
@@ -494,7 +494,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
     '/apariencia': {
       icon: Palette,
-      label: 'Marca',
+      label: 'Logo y colores',
       about: 'El logo, los colores, la letra y el diseño.',
       need: 'institution.manage',
     },
@@ -529,12 +529,10 @@ const screens: Record<Role, Record<string, Screen>> = {
 /** Una entrada: su dirección o, si en ese tipo de institución se llama distinto, también su nombre. */
 type Entry = string | readonly [path: string, label: string];
 
-const COMMUNIQUES: Entry = ['/anuncios', 'Comunicados'];
-
 const student: Record<Level, Entry[]> = {
-  KINDER: ['/', '/cursos', '/calendario', COMMUNIQUES],
-  PRIMARY: ['/', '/cursos', '/calendario', '/notas', '/certificados', COMMUNIQUES],
-  SCHOOL: ['/', '/cursos', '/calendario', '/notas', '/certificados', COMMUNIQUES],
+  KINDER: ['/', '/cursos', '/calendario', '/anuncios'],
+  PRIMARY: ['/', '/cursos', '/calendario', '/notas', '/certificados', '/anuncios'],
+  SCHOOL: ['/', '/cursos', '/calendario', '/notas', '/certificados', '/anuncios'],
   ACADEMY: [
     ['/', 'Mi ruta'],
     '/cursos',
@@ -564,7 +562,7 @@ const student: Record<Level, Entry[]> = {
     '/pagos',
     '/catalogo/compras',
   ],
-  COMPANY: [['/', 'Mi capacitación'], '/cursos', '/calendario', '/certificados', COMMUNIQUES],
+  COMPANY: [['/', 'Mi capacitación'], '/cursos', '/calendario', '/certificados', '/anuncios'],
 };
 
 const teaches = (list: Entry[]): Entry[] => [
@@ -582,7 +580,7 @@ const instructor = teaches([
   ['/mensajes', 'Mensajes'],
   '/avance',
 ]);
-const schoolTeacher = teaches(['/alumnos', '/calendario', COMMUNIQUES, '/mensajes', '/avance']);
+const schoolTeacher = teaches(['/alumnos', '/calendario', '/anuncios', '/mensajes', '/avance']);
 const teacher: Record<Level, Entry[]> = {
   KINDER: [
     ['/', 'Hoy en el aula'],
@@ -591,7 +589,7 @@ const teacher: Record<Level, Entry[]> = {
     '/por-calificar',
     '/banco',
     '/calendario',
-    COMMUNIQUES,
+    '/anuncios',
     ['/mensajes', 'Mensajes'],
     '/creditos-ia',
   ],
@@ -625,7 +623,7 @@ const parentAtSchool: Entry[] = [
   '/calendario',
   '/horario',
   '/pagos',
-  COMMUNIQUES,
+  '/anuncios',
   '/mensajes',
 ];
 const parent = (level: Level): Entry[] =>
@@ -639,82 +637,55 @@ const parent = (level: Level): Entry[] =>
         '/calendario',
         '/horario',
         '/pagos',
-        COMMUNIQUES,
+        '/anuncios',
         '/mensajes',
       ]
     : parentAtSchool;
 
-/** Con planes por mes delante o con cursos sueltos delante; ninguno pierde lo del otro. */
-const sell: Record<'plans' | 'courses', Entry[]> = {
-  plans: [
-    ['/ventas/precios', 'Cursos y precios'],
-    '/cursos/rutas',
-    '/ventas/planes',
-    '/ventas',
-    '/ventas/cuotas',
-    '/ventas/cupones',
-    '/ventas/prospectos',
-    '/ventas/paquetes',
-    '/ventas/empresas',
-  ],
-  courses: [
-    ['/ventas/precios', 'Cursos y precios'],
-    '/ventas/paquetes',
-    '/ventas',
-    '/ventas/cuotas',
-    '/ventas/cupones',
-    '/ventas/prospectos',
-    '/ventas/empresas',
-    '/ventas/planes',
-  ],
-};
-const accounts: Entry[] = ['/usuarios', '/roles'];
+/** Lo que se vende y lo que se cobra, juntos: primero lo de cada día. */
+const sells = (level: Level): Entry[] => [
+  '/ventas',
+  '/ventas/cuotas',
+  '/ventas/mensualidades',
+  ['/ventas/precios', 'Cursos y precios'],
+  // Donde el acceso no se corta por una deuda no hay planes por mes
+  ...(FAMILY_PAYS.includes(level) ? [] : ['/ventas/planes']),
+  '/ventas/paquetes',
+  '/ventas/cupones',
+  '/ventas/prospectos',
+  '/ventas/empresas',
+];
 const attends: Entry[] = ['/soporte', '/reclamaciones'];
+/** Moodle y las herramientas externas se abren desde «Conexiones». */
 const settings: Entry[] = [
+  '/institucion',
+  '/apariencia',
+  '/pagina-publica',
   '/plantilla',
   '/modulos',
-  '/institucion',
-  '/pagina-publica',
   '/cursos/escala',
   '/sedes',
-  '/apariencia',
   '/correos',
   '/integraciones',
-  '/moodle',
-  '/herramientas',
   '/creditos-ia',
   '/plan-y-consumo',
+  '/auditoria',
 ];
+const accounts: Entry[] = ['/usuarios', '/roles'];
 const everyone: Entry[] = ['/alumnos', '/docentes', '/familias', '/mensajes', ...accounts];
-const analysis: Entry[] = ['/avance', '/auditoria'];
-const forSale: Entry[] = ['/cursos', '/banco', '/certificados', '/retos/insignias'];
-/** Donde no van entre lo que se vende, las rutas van junto a los cursos. */
-const withPaths: Entry[] = [
-  '/cursos',
-  '/cursos/rutas',
-  '/banco',
-  '/certificados',
-  '/retos/insignias',
-];
 const assigning: Entry[] = ['/capacitacion', '/capacitacion/areas'];
-const fees: Entry[] = ['/ventas/mensualidades'];
-type Office = Partial<Record<Group, Entry[]>>;
+const prizes: Entry[] = ['/certificados', '/retos/insignias'];
+type Office = Record<'academic' | 'people', Entry[]>;
 
-const school: Office = {
-  sell: sell.courses,
-  academic: [
-    '/cursos',
-    '/cursos/rutas',
-    '/banco',
-    ['/secciones', 'Grados y secciones'],
-    '/horario',
-    '/certificados',
-    '/retos/insignias',
-  ],
+const campus = (sections: Entry): Office => ({
+  academic: ['/cursos', '/avance', '/banco', sections, '/horario', '/cursos/rutas', ...prizes],
   people: everyone,
-  fees,
-  analysis,
+});
+const courses: Office = {
+  academic: ['/cursos', '/avance', '/banco', '/cursos/rutas', ...prizes],
+  people: everyone,
 };
+const school = campus(['/secciones', 'Grados y secciones']);
 const offices: Record<Level, Office> = {
   KINDER: {
     academic: [
@@ -725,55 +696,23 @@ const offices: Record<Level, Office> = {
       '/retos/insignias',
     ],
     people: ['/mensajes', '/familias', '/docentes', ...accounts],
-    fees,
-    support: [...attends, '/auditoria'],
   },
   PRIMARY: school,
   SCHOOL: school,
-  ACADEMY: {
-    sell: sell.plans,
-    academic: forSale,
-    people: everyone,
-    analysis: [['/avance', 'Avance por curso'], '/auditoria'],
-  },
-  CENTER: { sell: [...sell.courses, ...fees], academic: withPaths, people: everyone, analysis },
-  HIGHER: {
-    sell: sell.courses,
-    academic: [
-      '/cursos',
-      '/cursos/rutas',
-      '/banco',
-      '/secciones',
-      '/horario',
-      '/certificados',
-      '/retos/insignias',
-    ],
-    people: everyone,
-    fees,
-    analysis,
-  },
+  ACADEMY: courses,
+  CENTER: courses,
+  HIGHER: campus('/secciones'),
   COMPANY: {
-    sell: sell.courses,
-    academic: [
-      '/cursos',
-      ...assigning,
-      '/cursos/rutas',
-      '/banco',
-      '/certificados',
-      '/retos/insignias',
-    ],
+    academic: ['/cursos', ...assigning, '/avance', '/banco', '/cursos/rutas', ...prizes],
     people: everyone,
-    analysis,
   },
 };
-const GROUPS: Group[] = ['sell', 'academic', 'people', 'fees', 'analysis', 'support', 'settings'];
+const GROUPS: Group[] = ['sell', 'academic', 'people', 'support', 'settings'];
 
 export const groupIcons: Record<Group, LucideIcon> = {
   sell: ShoppingCart,
   academic: BookOpen,
   people: GraduationCap,
-  fees: Wallet,
-  analysis: ChartColumn,
   support: MessageCircle,
   settings: Settings2,
 };
@@ -782,17 +721,12 @@ export function groupName(group: Group, level: Level): string {
   if (group === 'academic')
     return level === 'KINDER' ? 'Jardín' : level === 'COMPANY' ? 'Capacitación' : 'Académico';
   return {
-    sell: 'Lo que vendes',
+    sell: 'Ventas y cobros',
     people: 'Personas',
-    fees: 'Cobros',
-    analysis: 'Análisis',
     support: 'Atención',
     settings: 'Configuración',
   }[group];
 }
-
-/** Los avisos se llaman comunicados donde hay familias, y en una empresa. */
-const formal = (level: Level) => ['KINDER', 'PRIMARY', 'SCHOOL', 'COMPANY'].includes(level);
 
 /** El menú aprobado de cada tipo de cuenta en cada tipo de institución, en su orden, y detrás lo que va aparte. */
 function menuFor(role: Role, level: Level, personal: boolean): MenuItem[] {
@@ -804,16 +738,21 @@ function menuFor(role: Role, level: Level, personal: boolean): MenuItem[] {
       ? [{ ...screen, path, ...(label ? { label } : {}), ...(group ? { group } : {}) }]
       : [];
   };
+  const entries: Record<Group, Entry[]> = {
+    sell: sells(level),
+    ...offices[level],
+    support: attends,
+    settings,
+  };
   const shown =
     role === 'COORDINATOR'
       ? [
           ...item('/'),
           ...item('/calendario'),
-          ...item(formal(level) ? COMMUNIQUES : '/anuncios'),
+          ...item('/anuncios'),
           ...GROUPS.flatMap((group) =>
             [
-              ...(offices[level][group] ??
-                (group === 'support' ? attends : group === 'settings' ? settings : [])),
+              ...entries[group],
               // Quien no es una empresa también puede asignar cursos, si lo enciende
               ...(group === 'academic' && level !== 'COMPANY' ? assigning : []),
             ].flatMap((e) => item(e, group)),

@@ -251,7 +251,7 @@ it('el administrador atiende un ticket, deja una nota interna y lo resuelve', as
   const view = within(await screen.findByRole('article'));
   await user.selectOptions(await view.findByLabelText('Prioridad'), 'Baja');
   expect(sent('PUT /support/desk/q1')).toEqual({ priority: 'LOW' });
-  expect(view.getByText(/lo pasó de Pagos a Técnica/)).toBeTruthy();
+  expect(view.getByText(/la pasó de Pagos a Técnica/)).toBeTruthy();
 
   await user.click(view.getByRole('button', { name: 'Nota interna' }));
   await user.type(view.getByLabelText('Tu nota'), 'Ojo');
@@ -297,7 +297,7 @@ it('cambia quién atiende un área y une dos tickets', async () => {
   await user.click(screen.getByRole('button', { name: 'Cerrar' }));
 
   await user.click(screen.getByRole('button', { name: 'Más acciones' }));
-  await user.click(screen.getByRole('menuitem', { name: 'Unir con otro' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Unir con otra' }));
   await user.click(screen.getByRole('button', { name: 'Unir' }));
   await waitFor(() => expect(sent('POST /support/desk/q1/merge')).toEqual({ into: 'q2' }));
 });

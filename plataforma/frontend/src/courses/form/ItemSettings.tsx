@@ -5,6 +5,7 @@ import type { SharedSettings } from '../../participation/api';
 import { useSay } from '../../template';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
+import { More } from '../../ui/More';
 import { Select } from '../../ui/Select';
 import type { Draft, DraftItem, ItemType, Rule } from '../api';
 import { texts } from '../texts';
@@ -62,14 +63,6 @@ export function ItemSettings({
         onChange={(e) => onChange({ section: e.target.value })}
         error={errors.section_id}
       />
-      {counts && <Completion type={type} values={v} set={set} onChange={onChange} />}
-      <Field
-        label={t.opensAt}
-        type="datetime-local"
-        value={toLocal(rule.opens_at)}
-        onChange={(e) => set({ opens_at: fromLocal(e.target.value) })}
-        error={errors['rule.opens_at']}
-      />
       {/* Una tarea tiene su propio plazo, que puede aceptar entregas tardías */}
       {type !== 'TASK' && (
         <Field
@@ -80,34 +73,9 @@ export function ItemSettings({
           error={errors['rule.closes_at']}
         />
       )}
-      <Select
-        label={t.after}
-        options={{
-          '': t.nothingBefore,
-          ...Object.fromEntries(others.map((o) => [o.id, t.afterItem(o.title)])),
-        }}
-        value={rule.after ?? ''}
-        onChange={(e) => set({ after: e.target.value || null })}
-        error={errors['rule.after']}
-      />
-      <div>
-        {counts && only === null && (
-          <Check checked={rule.required} onChange={(e) => set({ required: e.target.checked })}>
-            {t.required}
-          </Check>
-        )}
-        {counts && !kinder && (
-          <Check
-            checked={rule.comments ?? false}
-            onChange={(e) => set({ comments: e.target.checked })}
-          >
-            {t.comments}
-          </Check>
-        )}
-        <Check checked={rule.visible} onChange={(e) => set({ visible: e.target.checked })}>
-          {say(t.visible)}
-        </Check>
-      </div>
+      <Check checked={rule.visible} onChange={(e) => set({ visible: e.target.checked })}>
+        {say(t.visible)}
+      </Check>
       {forSome && rule.visible && (groups.length > 0 || only !== null) && (
         <div className="grid gap-2">
           <Select
@@ -146,6 +114,52 @@ export function ItemSettings({
           {groupError && <p className="text-bad font-semibold">{groupError}</p>}
         </div>
       )}
+      <More
+        used={
+          rule.opens_at !== null ||
+          rule.after !== null ||
+          rule.comments === true ||
+          (counts && type !== 'LIVE' && !rule.required) ||
+          rule.completion === 'MANUAL'
+        }
+        wrong={Boolean(errors['rule.opens_at'] ?? errors['rule.after'])}
+      >
+        {counts && <Completion type={type} values={v} set={set} onChange={onChange} />}
+        <Field
+          label={t.opensAt}
+          type="datetime-local"
+          value={toLocal(rule.opens_at)}
+          onChange={(e) => set({ opens_at: fromLocal(e.target.value) })}
+          error={errors['rule.opens_at']}
+        />
+        <Select
+          label={t.after}
+          options={{
+            '': t.nothingBefore,
+            ...Object.fromEntries(others.map((o) => [o.id, t.afterItem(o.title)])),
+          }}
+          value={rule.after ?? ''}
+          onChange={(e) => set({ after: e.target.value || null })}
+          error={errors['rule.after']}
+        />
+        {counts && (
+          <div>
+            {counts && only === null && (
+              <Check checked={rule.required} onChange={(e) => set({ required: e.target.checked })}>
+                {t.required}
+              </Check>
+            )}
+            {counts && !kinder && (
+              <Check
+                checked={rule.comments ?? false}
+                onChange={(e) => set({ comments: e.target.checked })}
+              >
+                {t.comments}
+              </Check>
+            )}
+          </div>
+        )}
+      </More>
     </aside>
   );
 }

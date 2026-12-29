@@ -259,7 +259,7 @@ final readonly class WhenToNotify
 
     public function leadStaff(LeadNeedsStaff $event): void
     {
-        $this->notifier->send($event->to, 'SALE', $event->why === 'MENTION' ? 'Te mencionaron en un prospecto' : 'Te asignaron un prospecto', $event->lead, "/ventas/prospectos/{$event->leadId}", 'lead:'.Str::uuid());
+        $this->notifier->send($event->to, 'SALE', $event->why === 'MENTION' ? 'Te mencionaron en un interesado' : 'Te asignaron un interesado', $event->lead, "/ventas/prospectos/{$event->leadId}", 'lead:'.Str::uuid());
     }
 
     /** Una vez antes de que venza y otra si ya venció. */

@@ -326,7 +326,7 @@ const administrator: Record<string, HowTo> = {
   },
   '/ventas/prospectos': {
     steps: [
-      'Aquí llega quien pide información. También puedes tocar «Nuevo prospecto».',
+      'Aquí llega quien pide información. También puedes tocar «Nuevo interesado».',
       'Muévelo de etapa según avance la conversación.',
       'Anota lo que sigue y para cuándo: así nadie se queda sin respuesta.',
     ],

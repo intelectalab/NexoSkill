@@ -12,6 +12,7 @@ import { Check } from '../ui/Check';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
+import { More } from '../ui/More';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
@@ -319,24 +320,27 @@ function CouponForm({
           {...field('code')}
         />
         <Field label={t.percent} inputMode="numeric" maxLength={2} {...field('percent')} />
-        <Select
-          label={t.validFor}
-          options={{
-            '': say(t.everything),
-            ...Object.fromEntries(courses.map((c) => [c.id, c.title])),
-          }}
-          value={draft.course_id}
-          error={form.fields.course_id}
-          onChange={(e) => change({ course_id: e.target.value })}
-        />
-        <Field label={t.maxUses} inputMode="numeric" maxLength={6} {...field('max_uses')} />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t.endsOn} type="date" {...field('ends_on')} />
+        <More
+          used={coupon !== null}
+          wrong={['course_id', 'max_uses', 'starts_on'].some((name) => form.fields[name])}
+        >
+          <Select
+            label={t.validFor}
+            options={{
+              '': say(t.everything),
+              ...Object.fromEntries(courses.map((c) => [c.id, c.title])),
+            }}
+            value={draft.course_id}
+            error={form.fields.course_id}
+            onChange={(e) => change({ course_id: e.target.value })}
+          />
+          <Field label={t.maxUses} inputMode="numeric" maxLength={6} {...field('max_uses')} />
           <Field label={t.startsOn} type="date" {...field('starts_on')} />
-          <Field label={t.endsOn} type="date" {...field('ends_on')} />
-        </div>
-        <Check checked={draft.active} onChange={(e) => change({ active: e.target.checked })}>
-          {t.active}
-        </Check>
+          <Check checked={draft.active} onChange={(e) => change({ active: e.target.checked })}>
+            {t.active}
+          </Check>
+        </More>
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={form.busy}>
             {t.save}

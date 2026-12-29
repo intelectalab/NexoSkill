@@ -70,7 +70,7 @@ it('lo apagado no está en el menú, pero un aviso todavía puede abrirlo', () =
     'Mis módulos',
     'Calendario',
     'Mis certificados',
-    'Comunicados',
+    'Anuncios',
   ]);
   expect(itemFor(student, '/notas/c1', company).path).toBe('/notas');
   expect(itemFor(student, '/apariencia', company).path).toBe('/');
@@ -160,7 +160,7 @@ it('cambia de tipo recién al confirmar, y toma la plantilla del nuevo', async (
   await userEvent.click(screen.getByRole('checkbox', { name: 'Anuncios' }));
   await userEvent.click(screen.getByRole('button', { name: /^Ver como/ }));
   expect(screen.getByRole('dialog')).toHaveTextContent('Fracciones');
-  expect(screen.getByRole('dialog')).not.toHaveTextContent('Anuncios');
+  expect(screen.getByRole('dialog')).not.toHaveTextContent('Últimos anuncios');
   await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
   await userEvent.click(screen.getByRole('button', { name: /^Vende/ }));
   await userEvent.click(screen.getByRole('button', { name: /^Academia/ }));

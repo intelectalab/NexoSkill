@@ -188,7 +188,7 @@ it('el inicio del administrador cuenta lo que espera respuesta y lleva ahí', as
   expect(group).toHaveAttribute('aria-expanded', 'false');
   await userEvent.click(group);
   expect(group).toHaveAttribute('aria-expanded', 'true');
-  expect(screen.getAllByRole('link', { name: /Soporte.*3 pendientes/ })[0]).toBeVisible();
+  expect(screen.getAllByRole('link', { name: /Consultas.*3 pendientes/ })[0]).toBeVisible();
   // Solo un grupo abierto a la vez
   await userEvent.click(screen.getByRole('button', { name: 'Académico' }));
   expect(group).toHaveAttribute('aria-expanded', 'false');

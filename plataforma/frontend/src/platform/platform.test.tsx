@@ -225,7 +225,7 @@ it('el administrador general cambia la portada y ve cómo queda', async () => {
     key: 'PUT /landing/images/school',
     body: { alt: 'Un aula', x: 50, y: 50 },
   });
-  await userEvent.click(screen.getByRole('button', { name: 'CRM' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Clientes y ventas' }));
   await userEvent.click(screen.getByRole('link', { name: 'Instituciones' }));
   expect(await screen.findByText('Colegio Uno')).toBeInTheDocument();
 });

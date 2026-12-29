@@ -81,9 +81,9 @@ export const texts = {
     ACCEPTED: 'Aceptada',
     REJECTED: 'Rechazada',
   } satisfies Record<ProposalStatus, string>,
-  title: 'Prospectos',
+  title: 'Interesados',
   crm: 'Ventas',
-  add: 'Nuevo prospecto',
+  add: 'Nuevo interesado',
   import: 'Importar',
   export: 'Exportar',
   editStages: 'Editar etapas',
@@ -101,7 +101,7 @@ export const texts = {
     label: 'Vista guardada',
     prefix: (name: string) => `Vista: ${name}`,
     all: 'Todos',
-    mine: 'Mis prospectos',
+    mine: 'Mis interesados',
     team: (name: string) => `${name} (equipo)`,
     custom: 'Con filtros',
     save: 'Guardar vista',
@@ -111,7 +111,7 @@ export const texts = {
     shared: 'Que la vea todo el equipo',
     remove: 'Quitar vista',
     removeAsk: (name: string) => `¿Quitar la vista «${name}»?`,
-    removeAbout: 'Los prospectos no cambian.',
+    removeAbout: 'Los interesados no cambian.',
     removeDo: 'Quitar',
   },
   filters: {
@@ -129,7 +129,7 @@ export const texts = {
     search: 'Buscar',
     clear: 'Limpiar',
   },
-  empty: 'Todavía no hay prospectos. Agrega uno o tráelos de un Excel.',
+  empty: 'Todavía no hay interesados. Agrega uno o tráelos de un Excel.',
   notFound: 'Nadie coincide con esos filtros.',
   board: {
     label: 'Etapas',
@@ -152,7 +152,7 @@ export const texts = {
       `${title}, ${day}${time ? ` ${time}` : ''}`,
   },
   list: {
-    label: 'Prospectos',
+    label: 'Interesados',
     all: 'Elegir todos',
     pick: (name: string) => `Elegir a ${name}`,
     help: 'Con los elegidos: asignar, etiquetar, cambiar etapa o escribir',
@@ -177,7 +177,7 @@ export const texts = {
     mail: 'Escribir',
     export: 'Exportar',
     done: (n: number, skipped: number) =>
-      `${n === 1 ? 'Listo: 1 prospecto.' : `Listo: ${String(n)} prospectos.`}${
+      `${n === 1 ? 'Listo: 1 interesado.' : `Listo: ${String(n)} interesados.`}${
         skipped === 0
           ? ''
           : skipped === 1
@@ -185,12 +185,12 @@ export const texts = {
             : ` ${String(skipped)} quedaron igual.`
       }`,
     mailTo: (n: number) =>
-      n === 1 ? 'Escribir a 1 prospecto' : `Escribir a ${String(n)} prospectos`,
+      n === 1 ? 'Escribir a 1 interesado' : `Escribir a ${String(n)} interesados`,
     mailAbout:
       'Le llega a cada uno por separado. No se envía a quien no tiene correo, no dio permiso o pidió que no lo contacten.',
   },
   agenda: {
-    empty: 'No hay nada programado. Abre un prospecto y agrega una tarea.',
+    empty: 'No hay nada programado. Abre un interesado y agrega una tarea.',
     late: 'Atrasado',
     with: (title: string, who: string) => `${title}, ${who}`,
     done: (title: string) => `Marcar como hecha: ${title}`,
@@ -203,7 +203,7 @@ export const texts = {
     likely: 'Probable',
     won: 'Cerrado',
     noMonth: 'Sin fecha de cierre',
-    empty: 'Pon un monto y una fecha de cierre a tus prospectos para ver cuánto se espera.',
+    empty: 'Pon un monto y una fecha de cierre a tus interesados para ver cuánto se espera.',
     about: 'Lo probable suma cada monto según la probabilidad de su etapa.',
     times: 'Cuánto tiempo pasan en cada etapa',
     days: (n: number) => (n === 1 ? '1 día' : `${n.toLocaleString('es-PE')} días`),
@@ -245,7 +245,7 @@ export const texts = {
     trial: (day: string) => `Ya tiene su aula. La prueba termina el ${day}.`,
     wonInstitution: 'Para que entre, crea su cuenta en Estudiantes y registra la venta en Órdenes.',
     wonClient: 'Crear su aula',
-    gone: 'Este prospecto ya no existe.',
+    gone: 'Este interesado ya no existe.',
   },
   note: {
     kind: 'Qué fue',
@@ -343,7 +343,7 @@ export const texts = {
     } satisfies Record<StageKind, string>,
   },
   importing: {
-    title: 'Importar prospectos',
+    title: 'Importar interesados',
     about:
       'Sube un Excel o un CSV. La primera fila lleva los títulos: Nombre y Correo o Teléfono son obligatorios.',
     also: 'También puede traer Institución o Interés, RUC, Alumnos, Ciudad, Plan, Monto y Mensaje.',
@@ -351,7 +351,7 @@ export const texts = {
     submit: 'Importar',
     busy: 'Importando…',
     created: (n: number) =>
-      n === 1 ? 'Se agregó 1 prospecto.' : `Se agregaron ${String(n)} prospectos.`,
+      n === 1 ? 'Se agregó 1 interesado.' : `Se agregaron ${String(n)} interesados.`,
     repeated: 'Ya estaban, no se repitieron:',
     errors: 'No entraron:',
     row: (n: number) => `Fila ${String(n)}`,

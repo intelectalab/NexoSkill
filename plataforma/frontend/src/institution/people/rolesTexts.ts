@@ -39,7 +39,7 @@ export const texts = {
     toAdmin: 'Al ingresar tendrá que vincular su teléfono.',
   },
   audit: {
-    title: 'Auditoría',
+    title: 'Historial de cambios',
     detail:
       'Quién hizo qué, de lo más nuevo a lo más antiguo. Se guarda sola y nadie puede borrarla.',
     who: 'Buscar por persona',

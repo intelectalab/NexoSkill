@@ -13,11 +13,11 @@ const labels = (role: Role, level: Level, off: typeof PLAIN.off = []) =>
 
 // Lo aprobado para cada tipo de institución. Si un menú cambia, se cambia aquí a propósito.
 it.each([
-  ['STUDENT', 'KINDER', 'Inicio · Mis cursos · Calendario · Comunicados'],
+  ['STUDENT', 'KINDER', 'Inicio · Mis cursos · Calendario · Anuncios'],
   [
     'STUDENT',
     'SCHOOL',
-    'Inicio · Mis cursos · Calendario · Calificaciones · Mis certificados · Comunicados',
+    'Inicio · Mis cursos · Calendario · Mis notas · Mis certificados · Anuncios',
   ],
   [
     'STUDENT',
@@ -32,37 +32,33 @@ it.each([
   [
     'STUDENT',
     'HIGHER',
-    'Inicio · Mis cursos · Calendario · Calificaciones · Mis certificados · Anuncios · Mis pagos · Mis compras',
+    'Inicio · Mis cursos · Calendario · Mis notas · Mis certificados · Anuncios · Mis pagos · Mis compras',
   ],
-  [
-    'STUDENT',
-    'COMPANY',
-    'Mi capacitación · Mis cursos · Calendario · Mis certificados · Comunicados',
-  ],
+  ['STUDENT', 'COMPANY', 'Mi capacitación · Mis cursos · Calendario · Mis certificados · Anuncios'],
   [
     'TEACHER',
     'KINDER',
-    'Hoy en el aula · Mis cursos · Mis aulas · Por calificar · Banco general · Calendario · Comunicados · Mensajes',
+    'Hoy en el aula · Mis cursos · Mis aulas · Por calificar · Banco de preguntas · Calendario · Anuncios · Mensajes',
   ],
   [
     'TEACHER',
     'SCHOOL',
-    'Panel · Mis cursos · Por calificar · Banco general · Mis alumnos · Calendario · Comunicados · Mensajes de familias · Avance del curso',
+    'Inicio · Mis cursos · Por calificar · Banco de preguntas · Mis alumnos · Calendario · Anuncios · Mensajes de familias · Avance del curso',
   ],
   [
     'TEACHER',
     'ACADEMY',
-    'Panel · Mis cursos · Por calificar · Banco general · Calendario · Anuncios · Avance del curso',
+    'Inicio · Mis cursos · Por calificar · Banco de preguntas · Calendario · Anuncios · Avance del curso',
   ],
   [
     'PARENT',
     'KINDER',
-    'Inicio · Cómo avanza · Agenda del día · Asistencia · Jugar en casa · Calendario · Horario · Pagos · Comunicados · Mensajes',
+    'Inicio · Cómo avanza · Agenda del día · Asistencia · Jugar en casa · Calendario · Horario · Pagos · Anuncios · Mensajes',
   ],
   [
     'PARENT',
     'SCHOOL',
-    'Inicio · Notas y avances · Tareas · Asistencia · Calendario · Horario · Pagos · Comunicados · Mensajes',
+    'Inicio · Notas y avances · Tareas · Asistencia · Calendario · Horario · Pagos · Anuncios · Mensajes',
   ],
 ] as const)('el menú de %s en %s es el aprobado', (role, level, approved) => {
   expect(labels(role, level)).toEqual(approved.split(' · '));
@@ -73,30 +69,24 @@ it('la administración ve sus pantallas por grupos, según lo que es la instituc
     const shown = menuOf({ role: 'COORDINATOR', permissions: null }, { ...all(level), off });
     return [...new Set(shown.map((i) => (i.group ? groupName(i.group, level) : i.label)))];
   };
-  expect(groups('SCHOOL', ['sales'])).toEqual([
-    'Panel',
-    'Calendario',
-    'Comunicados',
-    'Académico',
-    'Personas',
-    'Cobros',
-    'Análisis',
-    'Atención',
-    'Configuración',
-  ]);
-  expect(groups('ACADEMY')).toEqual([
-    'Panel',
+  const same = [
+    'Inicio',
     'Calendario',
     'Anuncios',
-    'Lo que vendes',
+    'Ventas y cobros',
     'Académico',
     'Personas',
-    'Análisis',
     'Atención',
     'Configuración',
-  ]);
-  expect(groups('COMPANY', ['sales'])[3]).toBe('Capacitación');
-  expect(groups('KINDER', ['sales'])[3]).toBe('Jardín');
+  ];
+  expect(groups('SCHOOL')).toEqual(same);
+  expect(groups('SCHOOL', ['sales'])).toEqual(same);
+  expect(groups('ACADEMY')).toEqual(same);
+  // Lo que ahí no se usa o se abre desde otra pantalla no alarga el menú
+  expect(labels('COORDINATOR', 'SCHOOL')).not.toContain('Suscripciones');
+  expect(labels('COORDINATOR', 'SCHOOL')).not.toContain('Conexión con Moodle');
+  expect(groups('COMPANY')[4]).toBe('Capacitación');
+  expect(groups('KINDER')[4]).toBe('Jardín');
   expect(labels('COORDINATOR', 'KINDER', ['sales'])).toContain('Niños y matrícula');
 });
 
@@ -117,6 +107,6 @@ it('una dirección cae en la pantalla más precisa, y sin permiso lleva al inici
   const admin = { role: 'COORDINATOR', permissions: null } as const;
   expect(itemFor(admin, '/ventas/cupones').path).toBe('/ventas/cupones');
   expect(itemFor(admin, '/cursos/c1/ajustes').path).toBe('/cursos');
-  expect(itemFor(admin, '/retos/insignias').label).toBe('Insignias');
+  expect(itemFor(admin, '/retos/insignias').label).toBe('Retos e insignias');
   expect(itemFor({ role: 'COORDINATOR', permissions: [] }, '/ventas/cupones').path).toBe('/');
 });

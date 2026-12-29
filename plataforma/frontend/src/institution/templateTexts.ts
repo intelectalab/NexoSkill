@@ -2,13 +2,13 @@ import type { Block, Feature, Word } from '../template';
 import type { Level } from '../theme/palette';
 
 export const texts = {
-  title: 'Plantilla',
+  title: 'Tipo de institución',
   tile: 'Cómo llamas a cada persona, qué opciones usas y qué ve el alumno al entrar.',
-  type: (name: string) => `Plantilla: ${name}`,
+  type: (name: string) => `Tipo de institución: ${name}`,
   about: {
     KINDER: 'Los niños entran con dibujos y la familia recibe lo que pasa en el aula.',
-    PRIMARY: 'Los alumnos entran con su código y la familia ve notas, asistencia y comunicados.',
-    SCHOOL: 'Los alumnos entran con su código y la familia ve notas, asistencia y comunicados.',
+    PRIMARY: 'Los alumnos entran con su código y la familia ve notas, asistencia y anuncios.',
+    SCHOOL: 'Los alumnos entran con su código y la familia ve notas, asistencia y anuncios.',
     ACADEMY: 'Cada quien elige sus cursos, paga a la academia y aprende a su ritmo.',
     CENTER: 'Los participantes llevan cursos con horario y reciben su certificado.',
     HIGHER: 'Los estudiantes llevan sus cursos por ciclo, con evaluaciones y notas.',
@@ -49,7 +49,7 @@ export const texts = {
   } satisfies Partial<Record<Word, string>> as Partial<Record<Word, string>>,
   plural: (label: string) => `${label}, en plural`,
   modules: {
-    title: 'Módulos',
+    title: 'Funciones',
     about:
       'Enciende solo lo que usas. Lo que apagas no se borra: deja de verse, y vuelve igual cuando lo enciendes.',
     beyond: 'Tu plan no lo incluye.',
@@ -68,7 +68,7 @@ export const texts = {
     turnOff: 'Apagar',
   },
   integrations: {
-    title: 'Integraciones',
+    title: 'Conexiones',
     about: 'Con qué está conectada tu institución.',
     on: 'Conectado',
     trial: 'En modo de prueba',

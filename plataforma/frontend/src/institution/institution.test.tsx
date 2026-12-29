@@ -251,7 +251,7 @@ it('cada rol ve su menú, en el orden del alcance, y una dirección ajena lleva 
     .getAllByRole('link')
     .map((a) => a.textContent);
 
-  expect(labels).toEqual(['Inicio', 'Mis cursos', 'Calendario', 'Comunicados']);
+  expect(labels).toEqual(['Inicio', 'Mis cursos', 'Calendario', 'Anuncios']);
   await waitFor(() => expect(location.pathname).toBe('/'));
   await userEvent.click(within(nav[0] as HTMLElement).getByRole('link', { name: 'Calendario' }));
   expect(location.pathname).toBe('/calendario');

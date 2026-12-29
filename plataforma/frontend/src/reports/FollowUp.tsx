@@ -164,16 +164,21 @@ function Person({ person: p, single }: { person: FollowedPerson; single: boolean
   );
 }
 
-/** «Avance y riesgo» del administrador, «Mis alumnos» del docente y el informe de un curso. */
+/** «Avance de los alumnos» del administrador, «Mis alumnos» del docente y el informe de un curso. */
 export function FollowUp({ title, courseId }: { title?: string; courseId?: string }) {
   const [course, setCourse] = useState(courseId ?? '');
-  const [filter, setFilter] = useState<Filter>('CALL');
+  const [picked, setFilter] = useState<Filter | null>(null);
   const [page, setPage] = useState(1);
-  const key = `${course}|${filter}|${String(page)}`;
-  const [data, error, setData] = useLoad(
-    async (signal) => ({ key, ...(await reports.followUp(course, filter, page, signal)) }),
-    key,
-  );
+  const key = `${course}|${picked ?? ''}|${String(page)}`;
+  const [data, error, setData] = useLoad(async (signal) => {
+    const of = picked ?? 'CALL';
+    const first = await reports.followUp(course, of, page, signal);
+    // Al abrir, si no hay a quién llamar se ven todos, y no una lista vacía
+    return picked === null && first.counts.CALL === 0 && first.counts.ALL > 0
+      ? { key, of: 'ALL' as Filter, ...(await reports.followUp(course, 'ALL', page, signal)) }
+      : { key, of, ...first };
+  }, key);
+  const filter = picked ?? data?.of ?? 'CALL';
   const [showCourses, setShowCourses] = useState(true);
   const save = useSubmit(async () => download(t.file, await sheet(course, filter)));
   const say = useSay();
@@ -255,7 +260,11 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                       onConfirm={async () => {
                         const { sent } = await reports.remindAll(course, filter);
                         const { signal } = new AbortController();
-                        setData({ key, ...(await reports.followUp(course, filter, page, signal)) });
+                        setData({
+                          key,
+                          of: filter,
+                          ...(await reports.followUp(course, filter, page, signal)),
+                        });
                         setTold({ key: `${course}|${filter}`, sent });
                       }}
                       onClose={() => setAsking(false)}

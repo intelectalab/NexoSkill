@@ -1,7 +1,7 @@
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { Pencil, Trash2, Users, X } from 'lucide-react';
-import { PageActions, PageNote, PageTitle } from '../ui/PageTitle';
+import { MenuTitle, PageActions, PageNote } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 
 import { asApiError } from '../http';
@@ -37,7 +37,7 @@ export function Groups() {
 
   return (
     <section className="grid gap-6">
-      <PageTitle>{t.title}</PageTitle>
+      <MenuTitle>{t.title}</MenuTitle>
       <PageNote>{t.detail}</PageNote>
       <PageActions>
         <Button onClick={() => setOpen({ kind: 'name', group: null })}>{t.create}</Button>

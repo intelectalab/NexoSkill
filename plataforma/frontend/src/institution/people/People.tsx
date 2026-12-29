@@ -26,7 +26,7 @@ type Open =
   | { kind: 'person'; person: Person; isNew?: boolean }
   | { kind: 'key'; access: AccessKey };
 
-/** Las personas de un tipo de cuenta o, en «Usuarios», las de todos. */
+/** Las personas de un tipo de cuenta o, en «Todas las cuentas», las de todos. */
 export function People({
   me,
   start,

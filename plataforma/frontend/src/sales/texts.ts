@@ -34,7 +34,7 @@ export const texts = {
   prices: 'Precios y cómo pagar',
   bundles: 'Paquetes',
   coupons: 'Cupones',
-  leads: 'Prospectos',
+  leads: 'Interesados',
   companies: 'Empresas',
   plans: 'Planes por mes',
   plan: {

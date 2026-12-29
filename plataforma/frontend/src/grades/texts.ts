@@ -109,7 +109,6 @@ export const texts = {
     guidesHint: 'Hasta 10. El alumno las recibe cuando se le abre la tarea.',
     byTeam: 'Se entrega en grupo: entrega uno y vale para todos',
     byTeamHint: 'Los grupos se arman después de publicar, al abrir la tarea en el curso.',
-    more: 'Más opciones',
     criterion: (n: number) => `Criterio ${String(n)}`,
     addCriterion: 'Agregar criterio',
     exampleRubrics: 'Empezar con una rúbrica de ejemplo',
