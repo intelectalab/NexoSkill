@@ -3,6 +3,9 @@ import type { CSSProperties } from 'react';
 import { day } from '../dates';
 import { adjust } from '../theme/contrast';
 import { palette } from '../theme/palette';
+import type { Scene } from '../questions/board/draft';
+import { Fields, Look, placed, Stage } from '../questions/board/Stage';
+import { valuesOf } from './layout';
 import { texts } from './texts';
 
 const t = texts.page;
@@ -24,6 +27,7 @@ export interface PaperText {
   /** Null en una muestra. */
   qr: string | null;
   void?: boolean;
+  layout?: Scene | null;
 }
 
 /**
@@ -40,6 +44,7 @@ export function Paper({
   /** Dentro de una pantalla que ya tiene su título. */
   sample?: boolean;
 }) {
+  if (c.layout) return <Free paper={c} scene={c.layout} logo={logo} sample={sample} />;
   const color = c.color ?? 'var(--color-brand)';
   const style = {
     '--paper-color': color,
@@ -128,6 +133,46 @@ export function Paper({
             </p>
           </div>
         </footer>
+      </article>
+    </div>
+  );
+}
+
+/** La hoja que armó la institución. En un teléfono no se achica hasta no leerse: se desliza de lado. */
+function Free({
+  paper: c,
+  scene,
+  logo,
+  sample,
+}: {
+  paper: PaperText;
+  scene: Scene;
+  logo: string | null;
+  sample: boolean;
+}) {
+  return (
+    <div className={sample ? '' : 'overflow-x-auto print:overflow-visible'}>
+      <article
+        className={`certificate-free relative ${sample ? '' : 'min-w-[42rem] print:min-w-0'}`}
+      >
+        {!sample && <h1 className="sr-only">{c.student}</h1>}
+        <Fields value={valuesOf(c, logo)}>
+          <Stage paper background={scene.background} image={scene.image} things={scene.elements}>
+            {scene.elements.map((e, i) => (
+              <div key={i} style={placed(e)} className="pointer-events-none absolute">
+                <Look thing={e} />
+              </div>
+            ))}
+            {c.void && (
+              <p
+                aria-hidden="true"
+                className="text-bad pointer-events-none absolute inset-0 grid -rotate-12 place-items-center font-sans text-[15cqw] font-bold tracking-widest opacity-20 select-none"
+              >
+                {t.void}
+              </p>
+            )}
+          </Stage>
+        </Fields>
       </article>
     </div>
   );

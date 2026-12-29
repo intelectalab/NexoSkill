@@ -7,6 +7,7 @@ namespace App\Modules\Certificates\Application;
 use App\Modules\Assessment\Application\Contracts\CourseResults;
 use App\Modules\Certificates\Domain\Events\CertificateRevoked;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Shared\Tenancy\TenantContext;
@@ -21,11 +22,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use stdClass;
+use Symfony\Component\HttpFoundation\Response;
 
 /** Los certificados de quien pregunta, los de un curso y la página que comprueba uno. */
 final readonly class Certificates
 {
-    public function __construct(private TenantContext $context, private Issuer $issuer, private CourseDirectory $courses, private CourseResults $results, private CurrentPerson $person, private StudentDirectory $people, private Templates $templates) {}
+    public function __construct(private TenantContext $context, private Issuer $issuer, private CourseDirectory $courses, private CourseResults $results, private CurrentPerson $person, private StudentDirectory $people, private Templates $templates, private Layouts $layouts, private FileCatalog $files) {}
 
     /** @return array{issued: list<array<string, mixed>>, pending: list<array<string, mixed>>} */
     public function mine(): array
@@ -135,9 +137,15 @@ final readonly class Certificates
         $found = $this->context->elevate(fn (): ?stdClass => DB::table('certificates')->where('code', mb_strtoupper($code))->first()) ?? abort(404);
         $slug = (string) DB::table('tenants')->value('slug');
 
-        return [...self::present($found), 'student' => $found->student_name, 'institution' => $found->institution_name, 'hours' => $found->hours, 'heading' => $found->heading, 'body' => $found->body, 'color' => $found->color,
+        return [...self::present($found), 'student' => $found->student_name, 'institution' => $found->institution_name, 'hours' => $found->hours, 'heading' => $found->heading, 'body' => $found->body, 'color' => $found->color, 'layout' => $this->context->elevate(fn (): ?array => $this->layouts->open($found->layout_json, $found->code)),
             'signer' => $found->signer_name === null ? null : ['name' => $found->signer_name, 'role' => $found->signer_role],
             'qr' => self::qr(str_replace('{slug}', $slug, config()->string('tenancy.institution_url'))."/certificado/{$found->code}")];
+    }
+
+    /** Una foto de la hoja, para quien abre el certificado sin cuenta. */
+    public function picture(string $code, string $picture): Response
+    {
+        return $this->context->elevate(fn (): ?Response => $this->layouts->shows($code, $picture) ? $this->files->openPicture($picture) : null) ?? abort(404);
     }
 
     private function authorized(string $id): stdClass

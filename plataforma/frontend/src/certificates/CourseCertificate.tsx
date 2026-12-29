@@ -270,6 +270,7 @@ function Form({
               heading: design.title,
               body: design.body,
               color: design.color,
+              layout: design.layout ?? null,
               institution: place?.name ?? '',
               student: say(texts.admin.sample.student),
               title: data.title,

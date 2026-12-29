@@ -13,9 +13,10 @@ interface Scenes
      *
      * @param  array<array-key, mixed>  $scene
      * @param  string  $field  dónde está en el formulario, como «cover» o «slides.2»
+     * @param  list<string>  $fields  los datos que se pueden poner en ella, como el nombre en un certificado
      * @return array<string, mixed>
      */
-    public function clean(array $scene, string $field): array;
+    public function clean(array $scene, string $field, array $fields = []): array;
 
     /**
      * Completa cada foto con su enlace para quien hace la petición, su descripción y a quién se debe. El enlace vence:

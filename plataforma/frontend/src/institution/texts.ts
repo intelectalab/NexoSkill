@@ -282,6 +282,12 @@ export const texts = {
     enter: 'Entrar a mi sitio',
   },
   entrance: {
+    touch:
+      'Toca el título o el texto y escribe ahí mismo. Vacíos, dicen lo de tu tipo de institución.',
+    logo: 'logo',
+    addLogo: 'Poner logo',
+    changeLogo: 'Cambiar logo',
+    atOnce: 'El logo y la foto se ven afuera apenas los subes; lo demás, al guardar.',
     heading: 'Pantalla de ingreso',
     detail: 'Lo que ve cualquiera que abre la dirección de tu institución, antes de ingresar.',
     title: 'Mensaje de bienvenida (opcional)',

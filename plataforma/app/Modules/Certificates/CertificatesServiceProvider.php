@@ -8,12 +8,14 @@ use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Application\Contracts\IssuedCertificates;
 use App\Modules\Certificates\Application\CopySettings;
 use App\Modules\Certificates\Application\IssuedLookup;
+use App\Modules\Certificates\Application\Layouts;
 use App\Modules\Certificates\Application\WhenSomethingChanges;
 use App\Modules\Certificates\Http\CertificateController;
 use App\Modules\Certificates\Http\TemplateController;
 use App\Modules\Courses\Domain\Events\CourseCopied;
 use App\Modules\Courses\Domain\Events\CoursePublished;
 use App\Modules\Courses\Domain\Events\WorkFinished;
+use App\Modules\Questions\Application\Contracts\ImageUse;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Sales\Domain\Events\PaymentsCompleted;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -29,6 +31,7 @@ final class CertificatesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(IssuedCertificates::class, IssuedLookup::class);
+        $this->app->tag([Layouts::class], ImageUse::TAG);
     }
 
     public function boot(): void
@@ -45,6 +48,7 @@ final class CertificatesServiceProvider extends ServiceProvider
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             // Sin cuenta. El límite es por dirección: alcanza para comprobar y no para adivinar códigos
             Route::get('certificates/{code}', [CertificateController::class, 'verify'])->where('code', '[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}')->middleware('throttle:certificates');
+            Route::get('certificates/{code}/pictures/{picture}', [CertificateController::class, 'picture'])->where('code', '[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}')->whereUuid('picture')->middleware('throttle:certificates');
             Route::middleware('person:STUDENT')->get('learn/certificates', [CertificateController::class, 'mine']);
             Route::middleware(['person:COORDINATOR', 'may:certificates.manage'])->group(function (): void {
                 Route::get('certificate-templates', [TemplateController::class, 'index']);

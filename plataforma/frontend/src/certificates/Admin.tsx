@@ -1,11 +1,16 @@
 import { Empty } from '../ui/Empty';
-import { useContext, useDeferredValue, useState } from 'react';
+import { LayoutTemplate } from 'lucide-react';
+import { useContext, useDeferredValue, useMemo, useState } from 'react';
 
 import { PageTitle } from '../ui/PageTitle';
 import { day } from '../dates';
 import { ApiError } from '../http';
 import { ColorField } from '../institution/ColorField';
 import { Tag } from '../participation/common';
+import type { Draft } from '../questions/board/draft';
+import { Editor as BoardEditor } from '../questions/board/Editor';
+import { toDraft, toScene } from '../questions/board/lookOnly';
+import { Fields } from '../questions/board/Stage';
 import { TemplateContext, useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
@@ -17,7 +22,8 @@ import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { certificates, type Design, type DesignInput, type PublicCertificate } from './api';
-import { Paper } from './Paper';
+import { paperTemplates, valuesOf } from './layout';
+import { Paper, type PaperText } from './Paper';
 import { Revoke } from './Revoke';
 import { texts } from './texts';
 
@@ -132,7 +138,12 @@ function Editor({
   const [today] = useState(() => new Date().toISOString());
   const [removing, setRemoving] = useState(false);
   const [touched, setTouched] = useState(false);
-  const [values, setValues] = useState<DesignInput>({
+  /** La hoja libre. Null: el diseño de siempre. Al volver a la de siempre se recuerda, por si se arrepiente. */
+  const [free, setFree] = useState<Draft | null>(() =>
+    start.layout ? toDraft(start.layout) : null,
+  );
+  const [before, setBefore] = useState<Draft | null>(null);
+  const [values, setValues] = useState<Omit<DesignInput, 'layout'>>({
     name: start.name,
     title: start.title,
     body: start.body,
@@ -141,12 +152,15 @@ function Editor({
     signer_name: start.signer_name ?? '',
     signer_role: start.signer_role ?? '',
   });
-  const set = (change: Partial<DesignInput>) => {
+  const set = (change: Partial<Omit<DesignInput, 'layout'>>) => {
     setValues({ ...values, ...change });
     setTouched(true);
   };
   const form = useSubmit(async () => {
-    const saved = await certificates.saveDesign(design?.id ?? null, values);
+    const saved = await certificates.saveDesign(design?.id ?? null, {
+      ...values,
+      layout: free && toScene(free),
+    });
     setTouched(false);
     onSaved(saved.data, saved.id);
   });
@@ -158,14 +172,78 @@ function Editor({
     onChange: (e: { target: { value: string } }) => set({ [key]: e.target.value }),
   });
   const hours = Number(values.hours);
+  const logo = place?.logo ?? null;
+  const paper: PaperText = {
+    heading: values.title || ' ',
+    body: values.body || ' ',
+    color: values.color,
+    institution: place?.name ?? '',
+    student: say(t.sample.student),
+    title: say(t.sample.course),
+    grade: null,
+    hours: Number.isInteger(hours) && hours > 0 ? hours : null,
+    issued_at: today,
+    expires_at: null,
+    signer: values.signer_name.trim()
+      ? { name: values.signer_name, role: values.signer_role || null }
+      : null,
+    code: 'ABCD-EFGH-JKMN',
+    qr: null,
+  };
+  const shown = valuesOf(paper, logo);
+  const write = (key: 'title' | 'body' | 'signer_name' | 'signer_role') => (text: string) =>
+    set({ [key]: text });
+  const papers = useMemo(() => paperTemplates(values.color), [values.color]);
+  const change = (next: Draft | null) => {
+    setFree(next);
+    setTouched(true);
+  };
+  const layoutErrors = Object.fromEntries(
+    Object.entries(form.fields)
+      .filter(([name]) => name.startsWith('layout.'))
+      .map(([name, message]) => [name.slice('layout.'.length), message]),
+  );
   return (
     <form
       onSubmit={form.onSubmit}
       className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"
       noValidate
     >
+      {free && (
+        <section aria-label={t.free.title} className="grid min-w-0 gap-3 lg:col-span-2">
+          <Fields
+            value={
+              {
+                ...shown,
+                title: { ...shown.title, text: values.title, onWrite: write('title') },
+                body: { ...shown.body, text: values.body, onWrite: write('body') },
+                signer: { ...shown.signer, onWrite: write('signer_name') },
+                role: { ...shown.role, onWrite: write('signer_role') },
+              } as typeof shown
+            }
+          >
+            <BoardEditor
+              value={free}
+              onChange={change}
+              errors={layoutErrors}
+              still={{ templates: papers, paper: true }}
+            />
+          </Fields>
+          <p className="text-muted">{t.keeps}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setBefore(free);
+              change(null);
+            }}
+            className="text-brand-ink min-h-11 justify-self-start font-semibold underline"
+          >
+            {t.free.stop}
+          </button>
+        </section>
+      )}
       <div className="border-box-line bg-box grid gap-4 rounded-2xl border p-5">
-        <h2 className="text-xl font-semibold">{t.design}</h2>
+        <h2 className="text-xl font-semibold">{free ? t.free.data : t.design}</h2>
         {form.message && <Notice>{form.message}</Notice>}
         <Field {...text('name', 60)} hint={t.nameHint} />
         <Field {...text('title', 60)} />
@@ -207,32 +285,22 @@ function Editor({
           </p>
         </div>
       </div>
-      <figure className="grid gap-2 lg:sticky lg:top-24">
-        <div className="shadow-lg">
-          <Paper
-            sample
-            logo={place?.logo ?? null}
-            paper={{
-              heading: values.title || ' ',
-              body: values.body || ' ',
-              color: values.color,
-              institution: place?.name ?? '',
-              student: say(t.sample.student),
-              title: say(t.sample.course),
-              grade: null,
-              hours: Number.isInteger(hours) && hours > 0 ? hours : null,
-              issued_at: today,
-              expires_at: null,
-              signer: values.signer_name.trim()
-                ? { name: values.signer_name, role: values.signer_role || null }
-                : null,
-              code: 'ABCD-EFGH-JKMN',
-              qr: null,
-            }}
-          />
-        </div>
-        <figcaption className="text-muted text-[0.9375rem]">{t.keeps}</figcaption>
-      </figure>
+      {free === null && (
+        <figure className="grid gap-2 lg:sticky lg:top-24">
+          <div className="shadow-lg">
+            <Paper sample logo={logo} paper={paper} />
+          </div>
+          <figcaption className="text-muted text-[0.9375rem]">{t.keeps}</figcaption>
+          <Button
+            look="plain"
+            className="inline-flex items-center gap-2 justify-self-start"
+            onClick={() => change(before ?? papers[0]?.make() ?? null)}
+          >
+            <LayoutTemplate aria-hidden="true" className="size-5" /> {t.free.start}
+          </Button>
+          <p className="text-muted text-[0.9375rem]">{t.free.startHint}</p>
+        </figure>
+      )}
       {removing && design && (
         <Confirm
           title={t.removeTitle(design.name)}

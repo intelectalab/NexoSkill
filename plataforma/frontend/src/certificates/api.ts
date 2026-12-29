@@ -1,4 +1,5 @@
 import { request } from '../http';
+import type { Scene } from '../questions/board/draft';
 
 export type State = 'VALID' | 'EXPIRED' | 'REVOKED';
 
@@ -21,6 +22,8 @@ export interface PublicCertificate extends Certificate {
   heading: string | null;
   body: string | null;
   color: string | null;
+  /** La hoja libre. Null: el diseño de siempre. */
+  layout?: Scene | null;
   signer: { name: string; role: string | null } | null;
   qr: string;
 }
@@ -53,13 +56,14 @@ export interface Design {
   hours: number | null;
   signer_name: string | null;
   signer_role: string | null;
+  layout?: Scene | null;
   /** Los cursos que lo entregan. */
   courses: string[];
 }
 export type DesignInput = Record<
   'name' | 'title' | 'body' | 'color' | 'hours' | 'signer_name' | 'signer_role',
   string
->;
+> & { layout: Scene | null };
 
 export interface IssuedPage {
   data: (Certificate & { id: string; reason: string | null })[];

@@ -8,6 +8,7 @@ use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Files\Application\Contracts\ImageStore;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Modules\Questions\Application\Contracts\ImageUse;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -208,6 +209,12 @@ final readonly class QuestionImages
             }
             if ($this->courses->showsImage($id)) {
                 throw ValidationException::withMessages(['image' => 'Esta imagen ya está en la portada o en una lámina de un curso y no se puede borrar.']);
+            }
+            /** @var ImageUse $other */
+            foreach (app()->tagged(ImageUse::TAG) as $other) {
+                if (($where = $other->where($id)) !== null) {
+                    throw ValidationException::withMessages(['image' => "Esta imagen ya está en $where y no se puede borrar."]);
+                }
             }
             DB::table('file_annotations')->where('file_id', $id)->delete();
             $this->images->deletePicture($id);

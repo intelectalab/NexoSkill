@@ -48,12 +48,32 @@ export const draw = (
   to: null,
   ...extra,
 });
+export const shape = (
+  code: string,
+  x: number,
+  y: number,
+  size: number,
+  tall: number,
+  color = 'blue',
+): Piece => ({
+  key: newKey(),
+  type: 'shape',
+  shape: code,
+  tall,
+  color,
+  x,
+  y,
+  size,
+  turn: 0,
+  role: 'decor',
+  to: null,
+});
 export const write = (
   text: string,
   x: number,
   y: number,
   size: number,
-  extra: Extra & { plate?: boolean } = {},
+  extra: Extra & Partial<Pick<Piece, 'plate' | 'font' | 'bold' | 'align' | 'width'>> = {},
 ): Piece => ({
   key: newKey(),
   type: 'text',

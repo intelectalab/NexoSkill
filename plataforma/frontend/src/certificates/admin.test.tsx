@@ -3,9 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { Mails } from '../notices/Mails';
+import type { Scene } from '../questions/board/draft';
+import { blank, toScene } from '../questions/board/lookOnly';
 import { PLAIN, TemplateContext } from '../template';
 import { Admin } from './Admin';
 import { CourseCertificate } from './CourseCertificate';
+import { paperTemplates } from './layout';
+import { Paper } from './Paper';
 
 let routes: Record<string, (body: never) => unknown>;
 let sent: { key: string; body: unknown; url: string }[];
@@ -266,4 +270,61 @@ it('los correos automáticos se apagan, se cambian y se ven con datos de muestra
   expect(body('PUT /automatic-mails/GRADE/state')).toEqual({ on: false });
   await userEvent.type(screen.getByLabelText('Buscar'), 'BIENV');
   expect(screen.queryByText('Nota publicada')).toBeNull();
+});
+
+it('en la hoja libre se mueve cada cosa y se escribe encima; y se puede volver a la de siempre', async () => {
+  routes = {
+    'GET /certificate-templates': () => ({ data: [usual] }),
+    'GET /issued-certificates': () => pageOf(),
+    'PUT /certificate-templates/t1': (sentBody: object) => ({
+      data: [{ ...usual, ...sentBody, hours: null }],
+      id: 't1',
+    }),
+  };
+  show(<Admin />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Diseñar a mi gusto' }));
+  const sheet = within(screen.getByRole('group', { name: 'Lámina' }));
+  await userEvent.dblClick(sheet.getByRole('button', { name: 'Título' }));
+  const words = sheet.getByRole('textbox', { name: 'Texto' });
+  await userEvent.clear(words);
+  await userEvent.type(words, 'Diploma de honor');
+  // Es el mismo dato del formulario
+  expect(screen.getByRole('textbox', { name: 'Título' })).toHaveValue('Diploma de honor');
+  sheet.getByRole('button', { name: 'Logo' }).focus();
+  await userEvent.keyboard('{Delete}');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(sent.some((s) => s.key.startsWith('PUT'))).toBe(true));
+  const saved = body('PUT /certificate-templates/t1') as { title: string; layout: Scene };
+  expect(saved.title).toBe('Diploma de honor');
+  const fields = saved.layout.elements.map((e) => e.field).filter(Boolean);
+  expect(fields).toEqual(expect.arrayContaining(['student', 'course', 'qr', 'code']));
+  expect(fields).not.toContain('logo');
+  await userEvent.click(screen.getByRole('button', { name: 'Volver al diseño de siempre' }));
+  expect(screen.getByRole('article')).toHaveTextContent('Colegio Uno otorga el presente a');
+});
+
+it('cada plantilla de hoja lleva lo que no puede faltar, una sola vez', () => {
+  for (const { name, make } of paperTemplates('#0b6f5a')) {
+    const fields = make().elements.flatMap((e) => e.field ?? []);
+    expect(new Set(fields).size, name).toBe(fields.length);
+    expect(fields, name).toEqual(
+      expect.arrayContaining(['title', 'student', 'body', 'course', 'signer', 'qr', 'code']),
+    );
+  }
+});
+
+it('la hoja libre se ve con los datos de la persona, y lo que falta no deja un hueco', () => {
+  const [classic] = paperTemplates('#0b6f5a');
+  const paper = {
+    ...{ heading: 'Diploma', body: 'por aprobar', color: '#0b6f5a', institution: 'Uno' },
+    ...{ student: 'Ana Díaz', title: 'Costura', grade: null, hours: 8, signer: null },
+    ...{ issued_at: '2026-12-01T15:00:00Z', expires_at: null, code: 'ABCD-EFGH-JKMN' },
+    ...{ qr: 'data:image/svg+xml;base64,AA==', layout: toScene(classic?.make() ?? blank()) },
+  };
+  render(<Paper paper={paper} logo={null} />);
+  expect(screen.getByRole('heading', { level: 1, name: 'Ana Díaz' })).toBeInTheDocument();
+  expect(screen.getByRole('article')).toHaveTextContent('Costura');
+  expect(screen.getByRole('img', { name: 'Código QR' })).toBeInTheDocument();
+  expect(screen.queryByText('Logo')).toBeNull();
+  expect(screen.queryByText('Quién firma')).toBeNull();
 });

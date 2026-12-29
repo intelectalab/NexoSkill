@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\School;
 
 beforeEach(function (): void {
@@ -59,6 +61,53 @@ it('cada curso entrega la plantilla que eligió, con lo suyo por delante', funct
     // Cambiar la plantilla no toca el papel ya dado
     $this->school->call('PUT', "/certificate-templates/$diploma", [...$this->look, 'title' => 'Constancia'])->assertOk();
     $this->school->call('GET', '/certificates/'.($this->code)('ana'))->assertJsonPath('data.heading', 'Diploma');
+});
+
+it('una hoja libre se guarda con lo que no puede faltar, y el papel dado conserva la suya', function (): void {
+    $at = fn (string $field, int $y, array $more = []): array => ['type' => 'field', 'field' => $field, 'x' => 50, 'y' => $y, 'size' => 3, 'turn' => 0, ...$more];
+    $sheet = ['background' => 'white', 'image' => null, 'elements' => [
+        ['type' => 'shape', 'shape' => 'frame', 'tall' => 0.7, 'color' => '#1f7347', 'x' => 50, 'y' => 50, 'size' => 96, 'turn' => 0],
+        ['type' => 'text', 'text' => 'Promoción 2027', 'x' => 50, 'y' => 10, 'size' => 2, 'turn' => 0, 'font' => 'script', 'bold' => false, 'width' => 40],
+        $at('student', 40, ['font' => 'serif', 'align' => 'left', 'width' => 60]), $at('course', 60), $at('qr', 80), $at('code', 90),
+    ]];
+    ($this->as)('admin');
+    // Sin el QR no se podría comprobar; y un dato inventado no existe
+    $this->school->call('POST', '/certificate-templates', [...$this->look, 'layout' => [...$sheet, 'elements' => array_slice($sheet['elements'], 0, 4)]])
+        ->assertUnprocessable()->assertJsonPath('errors', ['layout.elements' => ['Falta el código QR, el código escrito. Agrégalo desde «Datos».']]);
+    $this->school->call('POST', '/certificate-templates', [...$this->look, 'layout' => [...$sheet, 'elements' => [...$sheet['elements'], $at('email', 5)]]])->assertUnprocessable();
+    $diploma = $this->school->call('POST', '/certificate-templates', [...$this->look, 'layout' => $sheet])->assertOk()->json('id');
+    $saved = collect($this->school->call('GET', '/certificate-templates')->json('data'))->firstWhere('id', $diploma);
+    expect($saved['layout']['elements'][0])->toMatchArray(['shape' => 'frame', 'color' => '#1f7347', 'tall' => 0.7])
+        ->and($saved['layout']['elements'][1])->toMatchArray(['font' => 'script', 'bold' => false])->and($saved)->not->toHaveKey('layout_json');
+
+    ($this->finish)('Costura', ['template_id' => $diploma], 'ana');
+    ($this->as)('admin');
+    // Quien guarda sin mandarla no la toca; en blanco, vuelve a la de siempre
+    $this->school->call('PUT', "/certificate-templates/$diploma", [...$this->look, 'title' => 'Otro'])->assertOk();
+    expect(collect($this->school->call('GET', '/certificate-templates')->json('data'))->firstWhere('id', $diploma)['layout'])->not->toBeNull();
+    $this->school->call('PUT', "/certificate-templates/$diploma", [...$this->look, 'layout' => null])->assertOk();
+    $this->school->call('DELETE', '/session');
+    $code = ($this->code)('ana');
+    $this->school->call('GET', "/certificates/$code")->assertOk()->assertJsonCount(6, 'data.layout.elements');
+    // Una foto que no es de su hoja no se entrega
+    $this->school->call('GET', "/certificates/$code/pictures/{$diploma}")->assertNotFound();
+});
+
+it('la foto de una hoja la ve quien tiene el código, y no se borra de la biblioteca', function (): void {
+    Storage::fake('files');
+    ($this->as)('admin');
+    $picture = $this->school->call('POST', '/images', ['file' => UploadedFile::fake()->image('sello.jpg', 400, 300), 'alt' => 'Un sello', 'author' => 'Rosa', 'license' => 'OWN'])->assertSuccessful()->json('data');
+    $at = fn (string $field): array => ['type' => 'field', 'field' => $field, 'x' => 50, 'y' => 50, 'size' => 3, 'turn' => 0];
+    $sheet = ['background' => 'white', 'image' => ['id' => $picture['id'], 'ratio' => 1.33], 'elements' => array_map($at, ['student', 'course', 'qr', 'code'])];
+    $id = $this->school->call('POST', '/certificate-templates', [...$this->look, 'layout' => $sheet])->assertOk()->json('id');
+    ($this->finish)('Costura', ['template_id' => $id], 'ana');
+    $this->school->call('DELETE', '/session');
+    $code = ($this->code)('ana');
+    $url = $this->school->call('GET', "/certificates/$code")->json('data.layout.image.url');
+    expect($url)->toBe("/api/v1/certificates/$code/pictures/{$picture['id']}");
+    $this->school->call('GET', substr($url, strlen('/api/v1')))->assertOk();
+    ($this->as)('admin');
+    $this->school->call('DELETE', "/images/{$picture['id']}")->assertUnprocessable()->assertJsonPath('errors.image.0', 'Esta imagen ya está en un certificado y no se puede borrar.');
 });
 
 it('no se quita la principal ni una que se entrega, ni se repite el nombre', function (): void {

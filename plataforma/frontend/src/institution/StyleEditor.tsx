@@ -1,5 +1,5 @@
 import { Check as CheckIcon, ChevronDown } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import {
   adjustments,
@@ -37,13 +37,14 @@ import type { Level, SiteStyle } from '../theme/palette';
 import { type FullStyle, presets } from '../theme/presets';
 import { readStyles } from '../theme/readStyles';
 import { Button } from '../ui/Button';
+import { HistoryButtons, useHistory } from '../ui/live/History';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useSubmit } from '../ui/useSubmit';
 import { ColorField } from './ColorField';
 import { texts as t } from './lookTexts';
-import { SitePreview, type Viewer } from './SitePreview';
+import { type Part as Touched, PARTS, SitePreview, type Viewer } from './SitePreview';
 import { texts } from './texts';
 
 const VIEWERS: Viewer[] = ['student', 'teacher', 'entrance'];
@@ -81,6 +82,12 @@ export function StyleEditor({
   const [viewer, setViewer] = useState<Viewer>('student');
   const [said, setSaid] = useState<string | null>(null);
   const [pasted, setPasted] = useState('');
+  const [part, setPart] = useState<Touched | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  // En un celular, sus opciones quedan debajo de la muestra
+  useEffect(() => {
+    if (part !== null) panel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [part]);
   const { brand_color, style, look } = draft;
   const changed = JSON.stringify(draft) !== JSON.stringify(now);
 
@@ -93,7 +100,13 @@ export function StyleEditor({
     await onSave(draft);
     setSaid(t.saved);
   });
+  const history = useHistory(draft, (next) => {
+    setDraft(next);
+    setSaid(null);
+  });
   const set: Put = (changes, message = null) => {
+    // Un color se arrastra: sus cambios seguidos se deshacen juntos
+    history.mark(message ?? Object.keys({ ...changes, ...changes.look }).join());
     setDraft((current) => ({ ...current, ...changes }));
     setSaid(message);
   };
@@ -138,15 +151,264 @@ export function StyleEditor({
     );
   };
 
+  const automatic = (name: string | undefined, reset: () => void) => (
+    <button
+      type="button"
+      onClick={reset}
+      className="text-brand-ink min-h-11 justify-self-start font-semibold"
+    >
+      {t.automatic}
+      <span className="sr-only">: {name}</span>
+    </button>
+  );
+  /** Cada cosa que se cambia, una sola vez: sale en su parte y también en la lista completa. */
+  const control = {
+    brand: () => (
+      <ColorField
+        names={t.color}
+        value={brand_color}
+        onChange={(value) => set({ brand_color: value })}
+        error={form.fields.brand_color}
+      />
+    ),
+    frame: () => (
+      <ColorField
+        names={t.frame}
+        value={frame}
+        onChange={(value) => setLook({ frame: value })}
+        error={form.fields['look.frame']}
+      />
+    ),
+    accent: () => (
+      <ColorField
+        names={t.accent}
+        value={accent}
+        onChange={(value) => setLook({ accent: value })}
+        error={form.fields['look.accent']}
+      />
+    ),
+    own: (one: OwnColor) => (
+      <div className="grid content-start gap-1">
+        <ColorField
+          names={t[one]}
+          value={shown[one]}
+          onChange={(value) => setLook({ [one]: value })}
+          error={form.fields[`look.${one}`]}
+        />
+        {look[one] && automatic(t[one][0], () => setLook({ [one]: null }))}
+      </div>
+    ),
+    titles: () => (
+      <Select
+        label={t.titles}
+        options={{ '': t.sameFont, ...fonts }}
+        value={look.titles ?? ''}
+        onChange={(e) => setLook({ titles: (e.target.value || null) as Font | null })}
+      />
+    ),
+    font: () => (
+      <Select
+        label={t.font}
+        options={fonts}
+        value={look.font ?? shapeOf(drawn, classic).font}
+        onChange={(e) => setLook({ font: e.target.value as Font })}
+      />
+    ),
+    size: (at: string) => (
+      <Choices
+        legend={t.size}
+        name={`${at}-size`}
+        inline
+        options={SIZES.map((one) => [one, t.sizes[one]])}
+        value={look.size ?? 'NORMAL'}
+        onChange={(size) => setLook({ size: size === 'NORMAL' ? null : size })}
+      />
+    ),
+    menu: (at: string) => (
+      <Choices
+        legend={t.menu}
+        name={`${at}-style`}
+        options={(Object.keys(texts.appearance.styles) as SiteStyle[]).map((one) => [
+          one,
+          ...texts.appearance.styles[one],
+        ])}
+        value={style}
+        onChange={(one) => set({ style: one })}
+      />
+    ),
+    boxes: (at: string) => (
+      <Choices
+        legend={t.boxes}
+        name={`${at}-boxes`}
+        inline
+        options={BOXES.map((one) => [one, t.boxNames[one]])}
+        value={look.boxes ?? 'LINE'}
+        onChange={(boxes) => setLook({ boxes: boxes === 'LINE' ? null : boxes })}
+      />
+    ),
+    corners: (at: string) => (
+      <Choices
+        legend={t.corners}
+        name={`${at}-corners`}
+        inline
+        options={CORNERS.map((one) => [one, t.cornerNames[one]])}
+        value={corners}
+        onChange={(next) => setLook({ corners: next })}
+      />
+    ),
+    buttons: () => (
+      <Select
+        label={t.buttons}
+        options={{ '': t.sameCorners, ...t.cornerNames }}
+        value={look.buttons ?? ''}
+        onChange={(e) => setLook({ buttons: (e.target.value || null) as Corners | null })}
+      />
+    ),
+    space: (at: string) => (
+      <Choices
+        legend={t.space}
+        name={`${at}-space`}
+        inline
+        options={SPACES.map((one) => [one, t.spaces[one]])}
+        value={look.space ?? 'NORMAL'}
+        onChange={(space) => setLook({ space: space === 'NORMAL' ? null : space })}
+      />
+    ),
+    areas: (at: string) =>
+      level !== 'KINDER' && (
+        <Choices
+          legend={t.areas}
+          name={`${at}-areas`}
+          options={AREAS.map((one) => [one, ...t.areaNames[one]])}
+          value={look.areas ?? 'VARIED'}
+          onChange={(areas) => setLook({ areas })}
+        />
+      ),
+    door: (at: string) => (
+      <Choices
+        legend={t.door}
+        name={`${at}-door`}
+        inline
+        options={DOORS.map((one) => [one, t.doors[one]])}
+        value={look.door ?? 'LEFT'}
+        onChange={(door) => {
+          setLook({ door: door === 'LEFT' ? null : door });
+          setViewer('entrance');
+        }}
+      />
+    ),
+    doorColor: () => (
+      <div className="grid max-w-60 content-start gap-1">
+        <ColorField
+          names={t.door_color}
+          value={look.door_color ?? look.frame ?? brandColors(brand_color).side}
+          onChange={(value) => {
+            setLook({ door_color: value });
+            setViewer('entrance');
+          }}
+          error={form.fields['look.door_color']}
+        />
+        {look.door_color && automatic(t.door_color[0], () => setLook({ door_color: null }))}
+      </div>
+    ),
+    doorLogo: (at: string) => (
+      <Choices
+        legend={t.doorLogo}
+        name={`${at}-door_logo`}
+        inline
+        options={DOOR_LOGOS.map((one) => [one, t.doorLogos[one]])}
+        value={look.door_logo ?? 'NORMAL'}
+        onChange={(size) => {
+          setLook({ door_logo: size === 'NORMAL' ? null : size });
+          setViewer('entrance');
+        }}
+      />
+    ),
+  };
+  /** Lo que se ofrece al tocar cada parte de la muestra. */
+  const panels: Record<Touched, () => ReactNode> = {
+    frame: () => (
+      <>
+        {control.frame()}
+        {control.menu('one')}
+      </>
+    ),
+    bar: () => control.own('bar'),
+    page: () => (
+      <>
+        {control.own('page')}
+        {control.space('one')}
+      </>
+    ),
+    box: () => (
+      <>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {control.own('box')}
+          {control.own('line')}
+        </div>
+        {control.boxes('one')}
+        {control.corners('one')}
+      </>
+    ),
+    brand: () => (
+      <>
+        {control.brand()}
+        {control.buttons()}
+      </>
+    ),
+    accent: () => control.accent(),
+    titles: () => (
+      <>
+        {control.titles()}
+        {control.own('ink')}
+      </>
+    ),
+    ink: () => (
+      <>
+        {control.own('ink')}
+        {control.font()}
+        {control.size('one')}
+      </>
+    ),
+    door: () => (
+      <>
+        {control.door('one')}
+        {control.doorColor()}
+        {control.doorLogo('one')}
+      </>
+    ),
+  };
+  const touch = (next: Touched | null) => {
+    setPart(next);
+    if (next === 'door') setViewer('entrance');
+    else if (next !== null && !['brand', 'box'].includes(next) && viewer === 'entrance')
+      setViewer('student');
+  };
+
   return (
     <form
       onSubmit={form.onSubmit}
       noValidate
-      className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]"
+      className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]"
     >
       <header className="grid gap-1 lg:col-span-2">{header}</header>
 
-      <div className="gap-4 max-2xl:grid 2xl:columns-2 2xl:[&>*]:mb-4 2xl:[&>*]:break-inside-avoid">
+      <div className="order-2 grid min-w-0 gap-4">
+        {part !== null && (
+          <section
+            ref={panel}
+            aria-label={t.changing(t.partNames[part])}
+            className="border-brand-ink bg-surface grid gap-4 rounded-2xl border-2 p-5"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-xl font-bold">{t.partNames[part]}</h2>
+              <Button look="plain" className="min-h-11 px-4" onClick={() => setPart(null)}>
+                {t.partDone}
+              </Button>
+            </div>
+            {panels[part]()}
+          </section>
+        )}
         <Part title={t.ready} open>
           <p className="text-muted">{t.readyDetail}</p>
           <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -186,45 +448,13 @@ export function StyleEditor({
           {bring?.(draft, set)}
         </Part>
 
-        <Part title={t.colors} open>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <ColorField
-              names={t.color}
-              value={brand_color}
-              onChange={(value) => set({ brand_color: value })}
-              error={form.fields.brand_color}
-            />
-            <ColorField
-              names={t.frame}
-              value={frame}
-              onChange={(value) => setLook({ frame: value })}
-              error={form.fields['look.frame']}
-            />
-            <ColorField
-              names={t.accent}
-              value={accent}
-              onChange={(value) => setLook({ accent: value })}
-              error={form.fields['look.accent']}
-            />
+        <Part title={t.colors}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {control.brand()}
+            {control.frame()}
+            {control.accent()}
             {OWN_COLORS.map((one) => (
-              <div key={one} className="grid content-start gap-1">
-                <ColorField
-                  names={t[one]}
-                  value={shown[one]}
-                  onChange={(value) => setLook({ [one]: value })}
-                  error={form.fields[`look.${one}`]}
-                />
-                {look[one] && (
-                  <button
-                    type="button"
-                    onClick={() => setLook({ [one]: null })}
-                    className="text-brand-ink min-h-11 justify-self-start font-semibold"
-                  >
-                    {t.automatic}
-                    <span className="sr-only">: {t[one][0]}</span>
-                  </button>
-                )}
-              </div>
+              <div key={one}>{control.own(one)}</div>
             ))}
           </div>
           <p className="text-muted">{t.night}</p>
@@ -232,30 +462,13 @@ export function StyleEditor({
 
         <Part title={t.letters}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Select
-              label={t.titles}
-              options={{ '': t.sameFont, ...fonts }}
-              value={look.titles ?? ''}
-              onChange={(e) => setLook({ titles: (e.target.value || null) as Font | null })}
-            />
-            <Select
-              label={t.font}
-              options={fonts}
-              value={look.font ?? shapeOf(drawn, classic).font}
-              onChange={(e) => setLook({ font: e.target.value as Font })}
-            />
+            {control.titles()}
+            {control.font()}
           </div>
-          <Choices
-            legend={t.size}
-            name="size"
-            inline
-            options={SIZES.map((one) => [one, t.sizes[one]])}
-            value={look.size ?? 'NORMAL'}
-            onChange={(size) => setLook({ size: size === 'NORMAL' ? null : size })}
-          />
+          {control.size('all')}
         </Part>
 
-        <Part title={t.shape} open>
+        <Part title={t.shape}>
           {level === 'KINDER' ? (
             <p className="text-muted">{t.children}</p>
           ) : (
@@ -274,106 +487,42 @@ export function StyleEditor({
               }
             />
           )}
-          <Choices
-            legend={t.menu}
-            name="style"
-            options={(Object.keys(texts.appearance.styles) as SiteStyle[]).map((one) => [
-              one,
-              ...texts.appearance.styles[one],
-            ])}
-            value={style}
-            onChange={(one) => set({ style: one })}
-          />
-          <Choices
-            legend={t.boxes}
-            name="boxes"
-            inline
-            options={BOXES.map((one) => [one, t.boxNames[one]])}
-            value={look.boxes ?? 'LINE'}
-            onChange={(boxes) => setLook({ boxes: boxes === 'LINE' ? null : boxes })}
-          />
-          <Choices
-            legend={t.corners}
-            name="corners"
-            inline
-            options={CORNERS.map((one) => [one, t.cornerNames[one]])}
-            value={corners}
-            onChange={(next) => setLook({ corners: next })}
-          />
-          <Select
-            label={t.buttons}
-            options={{ '': t.sameCorners, ...t.cornerNames }}
-            value={look.buttons ?? ''}
-            onChange={(e) => setLook({ buttons: (e.target.value || null) as Corners | null })}
-          />
-          <Choices
-            legend={t.space}
-            name="space"
-            inline
-            options={SPACES.map((one) => [one, t.spaces[one]])}
-            value={look.space ?? 'NORMAL'}
-            onChange={(space) => setLook({ space: space === 'NORMAL' ? null : space })}
-          />
-          {level !== 'KINDER' && (
-            <Choices
-              legend={t.areas}
-              name="areas"
-              options={AREAS.map((one) => [one, ...t.areaNames[one]])}
-              value={look.areas ?? 'VARIED'}
-              onChange={(areas) => setLook({ areas })}
-            />
-          )}
+          {control.menu('all')}
+          {control.boxes('all')}
+          {control.corners('all')}
+          {control.buttons()}
+          {control.space('all')}
+          {control.areas('all')}
         </Part>
 
         <Part title={t.entrance} onOpen={() => setViewer('entrance')}>
-          <Choices
-            legend={t.door}
-            name="door"
-            inline
-            options={DOORS.map((one) => [one, t.doors[one]])}
-            value={look.door ?? 'LEFT'}
-            onChange={(door) => {
-              setLook({ door: door === 'LEFT' ? null : door });
-              setViewer('entrance');
-            }}
-          />
-          <div className="max-w-60">
-            <ColorField
-              names={t.door_color}
-              value={look.door_color ?? look.frame ?? brandColors(brand_color).side}
-              onChange={(value) => {
-                setLook({ door_color: value });
-                setViewer('entrance');
-              }}
-              error={form.fields['look.door_color']}
-            />
-            {look.door_color && (
-              <button
-                type="button"
-                onClick={() => setLook({ door_color: null })}
-                className="text-brand-ink min-h-11 font-semibold"
-              >
-                {t.automatic}
-                <span className="sr-only">: {t.door_color[0]}</span>
-              </button>
-            )}
-          </div>
-          <Choices
-            legend={t.doorLogo}
-            name="door_logo"
-            inline
-            options={DOOR_LOGOS.map((one) => [one, t.doorLogos[one]])}
-            value={look.door_logo ?? 'NORMAL'}
-            onChange={(size) => {
-              setLook({ door_logo: size === 'NORMAL' ? null : size });
-              setViewer('entrance');
-            }}
-          />
+          {control.door('all')}
+          {control.doorColor()}
+          {control.doorLogo('all')}
         </Part>
       </div>
 
-      <section className="grid gap-4 lg:sticky lg:top-20">
-        <h2 className="text-2xl font-bold">{t.preview}</h2>
+      <section className="order-1 grid min-w-0 gap-4 lg:sticky lg:top-20">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-56">
+            <h2 className="text-2xl font-bold">{t.preview}</h2>
+            <p className="text-muted">{t.touch}</p>
+          </div>
+          <HistoryButtons undo={history.undo} redo={history.redo} />
+        </div>
+        <div role="group" aria-label={t.change} className="flex flex-wrap gap-2">
+          {PARTS.map((one) => (
+            <button
+              key={one}
+              type="button"
+              aria-pressed={part === one}
+              onClick={() => touch(part === one ? null : one)}
+              className="border-line aria-pressed:border-brand-ink hover:bg-soft min-h-11 rounded-xl border-2 px-3 font-semibold"
+            >
+              {t.partNames[one]}
+            </button>
+          ))}
+        </div>
         <div className="flex flex-wrap gap-2">
           {VIEWERS.map((one) => (
             <button
@@ -389,9 +538,21 @@ export function StyleEditor({
         </div>
         {(['light', 'dark'] as const).map((scheme) => (
           <figure key={scheme} className="grid gap-1.5">
-            <div style={{ colorScheme: scheme }}>
+            <div
+              className="touch"
+              style={{ colorScheme: scheme }}
+              // Con el teclado, lo mismo se elige en los botones de arriba
+              onClick={(e) => {
+                const found = (e.target as Element).closest('[data-part]');
+                const one = PARTS.find((x) => x === found?.getAttribute('data-part'));
+                if (one) touch(one);
+              }}
+            >
               <SitePreview
                 large
+                touch
+                part={part}
+                classic={classic}
                 viewer={viewer}
                 name={name}
                 logo={logo}
@@ -428,7 +589,7 @@ export function StyleEditor({
         )}
       </section>
 
-      <div className="border-line bg-page sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t py-4 lg:col-span-2">
+      <div className="border-line bg-page sticky bottom-0 z-10 order-3 flex flex-wrap items-center gap-3 border-t py-4 lg:col-span-2">
         {form.message && <Notice>{form.message}</Notice>}
         <Button type="submit" disabled={form.busy || !changed}>
           {t.save}

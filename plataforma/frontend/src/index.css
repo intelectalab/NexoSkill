@@ -773,6 +773,38 @@
 }
 
 /* El certificado se imprime solo, en una hoja horizontal y con sus colores. */
+/* La muestra que se toca: se marca lo que está debajo del dedo y lo elegido */
+@layer components {
+  .touch [data-part] {
+    cursor: pointer;
+  }
+
+  .touch [data-part]:hover:not(:has([data-part]:hover)) {
+    outline: 2px dashed var(--color-brand-ink);
+    outline-offset: 2px;
+  }
+
+  .touch [data-chosen='frame'] [data-part='frame'],
+  .touch [data-chosen='bar'] [data-part='bar'],
+  .touch [data-chosen='box'] [data-part='box'],
+  .touch [data-chosen='brand'] [data-part='brand'],
+  .touch [data-chosen='accent'] [data-part='accent'],
+  .touch [data-chosen='titles'] [data-part='titles'],
+  .touch [data-chosen='ink'] [data-part='ink'],
+  .touch [data-chosen='door'] [data-part='door'],
+  .touch [data-chosen='page'][data-part='page'] {
+    outline: 3px solid var(--color-brand-ink);
+    outline-offset: 2px;
+  }
+
+  .touch [data-part='page'],
+  .touch [data-part='frame'],
+  .touch [data-part='bar'],
+  .touch [data-part='door'] {
+    outline-offset: -3px;
+  }
+}
+
 @media print {
   @page {
     size: A4 landscape;
@@ -781,6 +813,13 @@
 
   body {
     background: none;
+  }
+
+  .certificate-free {
+    width: 262mm;
+    margin-inline: auto;
+    break-inside: avoid;
+    print-color-adjust: exact;
   }
 
   .certificate {

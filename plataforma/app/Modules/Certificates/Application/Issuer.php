@@ -113,7 +113,7 @@ final readonly class Issuer
             $new = DB::table('certificates')->insertOrIgnore([
                 'tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'student_id' => $studentId, 'code' => $code, 'student_name' => "{$person['first_name']} {$person['last_name']}",
                 'course_title' => $title, 'institution_name' => DB::table('tenants')->value('name'), 'grade' => $grade, 'hours' => $settings->hours ?? $look->hours,
-                'signer_name' => $settings->signer_name ?? $look->signer_name, 'signer_role' => $settings->signer_name === null ? $look->signer_role : $settings->signer_role, 'heading' => $look->title, 'body' => $look->body, 'color' => $look->color,
+                'signer_name' => $settings->signer_name ?? $look->signer_name, 'signer_role' => $settings->signer_name === null ? $look->signer_role : $settings->signer_role, 'heading' => $look->title, 'body' => $look->body, 'color' => $look->color, 'layout_json' => $look->layout_json,
                 'issued_at' => now(), 'expires_at' => $settings->valid_months === null ? null : now()->addMonthsNoOverflow($settings->valid_months),
             ]) > 0;
             if ($new) {

@@ -7,6 +7,7 @@ namespace App\Modules\Certificates\Http;
 use App\Modules\Certificates\Application\Certificates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 final readonly class CertificateController
 {
@@ -16,6 +17,11 @@ final readonly class CertificateController
     {
         // Que un buscador no liste los nombres
         return new JsonResponse(['data' => $this->certificates->verify($code)], headers: ['X-Robots-Tag' => 'noindex']);
+    }
+
+    public function picture(string $code, string $picture): Response
+    {
+        return $this->certificates->picture($code, $picture);
     }
 
     public function mine(): JsonResponse

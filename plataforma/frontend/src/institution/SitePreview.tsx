@@ -7,6 +7,19 @@ import { texts } from './texts';
 
 const t = texts.sitePreview;
 export type Viewer = 'student' | 'teacher' | 'entrance';
+/** Lo que se puede tocar en la muestra para cambiarlo. */
+export const PARTS = [
+  'frame',
+  'bar',
+  'page',
+  'box',
+  'brand',
+  'accent',
+  'titles',
+  'ink',
+  'door',
+] as const;
+export type Part = (typeof PARTS)[number];
 
 const initials = (name: string) =>
   name
@@ -27,6 +40,8 @@ export function SitePreview({
   classic = false,
   viewer = 'student',
   large = false,
+  part = null,
+  touch = false,
   menu,
   blocks,
 }: {
@@ -40,6 +55,9 @@ export function SitePreview({
   classic?: boolean | undefined;
   viewer?: Viewer;
   large?: boolean;
+  /** Para editarlo tocando: más grande, y cada parte dice cuál es. La elegida va marcada. */
+  touch?: boolean;
+  part?: Part | null;
   /** Las opciones de su menú, si no son las de ejemplo. */
   menu?: string[] | undefined;
   /** Las partes de su inicio, en orden. */
@@ -49,6 +67,8 @@ export function SitePreview({
   return (
     <div
       aria-hidden="true"
+      data-part={touch ? (entrance ? undefined : 'page') : undefined}
+      data-chosen={touch ? (part ?? undefined) : undefined}
       data-level={drawnAs(level, look)}
       data-style={style}
       data-classic={classic ? '' : undefined}
@@ -57,7 +77,7 @@ export function SitePreview({
         {
           ...lookVariables(color, style, look),
           ...(entrance && doorVariables(look)),
-          fontSize: `calc(${large ? '0.8rem' : '0.625rem'} * ${String(parseFloat(sizeOf(look) || '100') / 100)})`,
+          fontSize: `calc(${touch ? 'clamp(0.7rem, 1.1vw, 1.05rem)' : large ? '0.8rem' : '0.625rem'} * ${String(parseFloat(sizeOf(look) || '100') / 100)})`,
         } as CSSProperties
       }
       className={`bg-page text-ink border-line grid overflow-hidden rounded-xl border text-left font-sans leading-snug font-normal ${entrance ? 'min-h-72' : large ? 'min-h-96 grid-cols-[2.6fr_5fr]' : 'min-h-40 grid-cols-[2fr_4fr]'}`}
@@ -67,6 +87,7 @@ export function SitePreview({
       ) : (
         <>
           <div
+            data-part="frame"
             className={`bg-frame text-frame-ink grid content-start gap-[0.8em] p-[0.7em] ${style === 'CLEAN' ? 'border-line border-r' : ''}`}
           >
             <span className="flex items-center gap-[0.5em]">
@@ -106,15 +127,24 @@ export function SitePreview({
           </div>
           <div className="grid content-start">
             {large && (
-              <span className="bar border-line bg-surface flex items-center justify-between gap-[0.6em] border-b px-[1.2em] py-[0.6em]">
+              <span
+                data-part="bar"
+                className="bar border-line bg-surface flex items-center justify-between gap-[0.6em] border-b px-[1.2em] py-[0.6em]"
+              >
                 <span className="text-muted truncate">{t.path[viewer]}</span>
-                <span className="bg-accent text-on-accent rounded-button px-[0.8em] py-[0.2em] font-semibold">
+                <span
+                  data-part="accent"
+                  className="bg-accent text-on-accent rounded-button px-[0.8em] py-[0.2em] font-semibold"
+                >
                   {t.person[viewer]}
                 </span>
               </span>
             )}
             <div className="grid content-start gap-[0.9em] p-[1.2em]">
-              <span className="font-display text-[1.7em] leading-none font-bold">
+              <span
+                data-part="titles"
+                className="font-display justify-self-start text-[1.7em] leading-none font-bold"
+              >
                 {t.hello[viewer]}
               </span>
               {blocks ? (
@@ -142,7 +172,10 @@ export function SitePreview({
 }
 
 const Box = ({ title, children }: { title: string; children: ReactNode }) => (
-  <span className="bg-box border-box-line grid content-start gap-[0.6em] rounded-2xl border p-[0.9em]">
+  <span
+    data-part="box"
+    className="bg-box border-box-line grid content-start gap-[0.6em] rounded-2xl border p-[0.9em]"
+  >
     <b className="font-display">{title}</b>
     {children}
   </span>
@@ -151,7 +184,9 @@ const Box = ({ title, children }: { title: string; children: ReactNode }) => (
 const Course = ({ title, done }: { title: string; done: string }) => (
   <span className="grid gap-[0.3em]">
     <span className="flex justify-between gap-[0.5em]">
-      <span className="truncate">{title}</span>
+      <span data-part="ink" className="truncate">
+        {title}
+      </span>
       <span className="text-muted">{done}</span>
     </span>
     <span className="bg-line block h-[0.4em] overflow-hidden rounded-full">
@@ -171,11 +206,14 @@ function Entrance({ name, logo, look }: { name: string; logo: string | null; loo
     </span>
   );
   const form = (
-    <span className="bg-surface grid content-center gap-[0.7em] p-[1.4em]">
+    <span data-part="box" className="bg-surface grid content-center gap-[0.7em] p-[1.4em]">
       <span className="font-display text-[1.4em] font-bold">{t.enter}</span>
       <span className="border-muted block h-[2.2em] rounded-xl border" />
       <span className="border-muted block h-[2.2em] rounded-xl border" />
-      <span className="bg-brand text-on-brand rounded-button py-[0.5em] text-center font-semibold">
+      <span
+        data-part="brand"
+        className="bg-brand text-on-brand rounded-button py-[0.5em] text-center font-semibold"
+      >
         {t.go}
       </span>
     </span>
@@ -183,6 +221,7 @@ function Entrance({ name, logo, look }: { name: string; logo: string | null; loo
   if (door === 'NONE')
     return (
       <div
+        data-part="door"
         className={`grid content-center justify-items-center gap-[1em] p-[1.4em] ${look.door_color ? 'bg-side' : 'bg-page'}`}
       >
         {tag}
@@ -194,6 +233,7 @@ function Entrance({ name, logo, look }: { name: string; logo: string | null; loo
       className={`grid ${door === 'TOP' ? 'grid-rows-[2fr_3fr]' : door === 'RIGHT' ? 'grid-cols-[4fr_5fr]' : 'grid-cols-[5fr_4fr]'}`}
     >
       <span
+        data-part="door"
         className={`bg-side text-side-ink grid content-between gap-[1em] p-[1.4em] ${look.door_color ? '' : 'clean:bg-brand-tint'} ${door === 'RIGHT' ? 'order-2' : ''}`}
       >
         {tag}
@@ -210,10 +250,13 @@ const button =
 function Student({ large }: { large: boolean }) {
   return (
     <>
-      <span className="bg-hero text-hero-ink grid gap-[0.3em] rounded-xl p-[1em]">
+      <span data-part="frame" className="bg-hero text-hero-ink grid gap-[0.3em] rounded-xl p-[1em]">
         <span>{t.course}</span>
         <b className="text-[1.3em] leading-tight">{t.lesson}</b>
-        <span className="bg-accent text-on-accent rounded-button mt-[0.4em] justify-self-start px-[1em] py-[0.4em] font-bold">
+        <span
+          data-part="accent"
+          className="bg-accent text-on-accent rounded-button mt-[0.4em] justify-self-start px-[1em] py-[0.4em] font-bold"
+        >
           {t.button}
         </span>
       </span>
@@ -221,7 +264,9 @@ function Student({ large }: { large: boolean }) {
         <Box title={t.courses}>
           <Course title={t.course} done="60%" />
           <Course title={t.second} done="35%" />
-          <span className={button}>{t.practice}</span>
+          <span data-part="brand" className={button}>
+            {t.practice}
+          </span>
         </Box>
       )}
     </>
@@ -243,7 +288,9 @@ function Teacher({ large }: { large: boolean }) {
         <Box title={t.courses}>
           <Course title={t.course} done="60%" />
           <Course title={t.second} done="35%" />
-          <span className={button}>{t.grade}</span>
+          <span data-part="brand" className={button}>
+            {t.grade}
+          </span>
         </Box>
       )}
     </>

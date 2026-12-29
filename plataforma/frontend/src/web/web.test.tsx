@@ -192,7 +192,8 @@ it('las secciones se ordenan, se encienden, se agregan y se quitan', async () =>
   const preview = await edit();
   await userEvent.click(screen.getByRole('button', { name: 'Bajar Portada' }));
   await userEvent.click(screen.getByRole('checkbox', { name: 'Preguntas' }));
-  expect(preview).toHaveTextContent('Esta sección está vacía');
+  // Vacía, ofrece llenarla ahí mismo
+  expect(within(preview).getByRole('button', { name: 'Agregar pregunta' })).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Agregar sección' }));
   const dialog = screen.getByRole('dialog', { name: 'Agregar sección' });
   expect(within(dialog).queryByRole('button', { name: /^Portada/ })).toBeNull();
@@ -220,7 +221,8 @@ it('sin el permiso de su autor, lleva a la opinión que falta', async () => {
   );
   await userEvent.click(screen.getByRole('button', { name: 'Publicar' }));
   expect(await screen.findByText(problem)).toBeVisible();
-  await userEvent.click(screen.getByRole('checkbox', { name: /Me dio permiso/ }));
+  const [permission] = screen.getAllByRole('checkbox', { name: /Me dio permiso/ });
+  await userEvent.click(permission as HTMLElement);
   expect(screen.queryByText(problem)).toBeNull();
 });
 
@@ -267,4 +269,33 @@ it('sin marca propia quedan los textos y el contacto; y se puede apagar', async 
   await userEvent.click(screen.getByRole('button', { name: 'Apagar' }));
   expect(await screen.findByText(/Apagada: quien llega ve la pantalla de ingreso/)).toBeVisible();
   expect(screen.queryByRole('link', { name: 'Abrir la página' })).toBeNull();
+});
+
+it('se escribe sobre la misma página, se deshace, y un enlace no saca de la pantalla', async () => {
+  const preview = await edit({
+    draft: page([
+      hero,
+      part('FAQ', { items: [{ ...blankItem, title: '¿Hay clases?', text: 'Sí' }] }),
+    ]),
+  });
+  const live = within(preview);
+  const title = live.getByRole('textbox', { name: 'Título de Portada' });
+  await userEvent.clear(title);
+  await userEvent.type(title, 'Ven a estudiar');
+  await userEvent.type(live.getByRole('textbox', { name: 'Respuesta, 1' }), ', siempre');
+  await userEvent.click(live.getByRole('button', { name: 'Agregar pregunta' }));
+  await waitFor(() => expect(body('PUT /institution/web').sections?.[1]?.items).toHaveLength(2));
+  expect(body('PUT /institution/web').sections?.[0]?.title).toBe('Ven a estudiar');
+  expect(body('PUT /institution/web').sections?.[1]?.items[0]?.text).toBe('Sí, siempre');
+  await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+  expect(live.queryByRole('textbox', { name: 'Respuesta, 2' })).toBeNull();
+  await userEvent.click(live.getByRole('link', { name: 'Libro de Reclamaciones' }));
+  expect(location.pathname).toBe('/pagina-publica');
+  // Desde la misma sección se oculta, y sin marca propia no hay esos botones
+  await userEvent.click(live.getByRole('button', { name: /^Ocultar la sección Preguntas/ }));
+  expect(live.queryByRole('textbox', { name: 'Pregunta, 1' })).toBeNull();
+  cleanup();
+  const plain = within(await edit({ own_brand: false }));
+  expect(plain.getByRole('textbox', { name: 'Título de Portada' })).toBeVisible();
+  expect(plain.queryByRole('button', { name: /^Quitar la sección/ })).toBeNull();
 });

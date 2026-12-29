@@ -8,8 +8,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Prompt } from '../api';
 import { kinds } from '../kinds';
 import { Player } from '../Player';
-import { backgrounds, drawing, drawingGroups, inks } from './catalog';
-import { type Draft, templates } from './draft';
+import { aligned, snapped } from './arrange';
+import { backgrounds, drawing, drawingGroups, inks, shapes } from './catalog';
+import { type Draft, draw, templates, write } from './draft';
 import { Editor } from './Editor';
 
 beforeEach(() => {
@@ -158,4 +159,77 @@ it('una lámina de tocar deja marcar una sola cosa, y no dice cuál es la correc
   await user.click(button('Comprobar'));
   expect(onCheck).toHaveBeenCalledWith({ selected: ['b'] });
   expect(kinds.board).toBeDefined();
+});
+
+it('varias cosas a la vez se mueven, se acomodan, se duplican y se quitan juntas', async () => {
+  const user = userEvent.setup();
+  render(
+    <Page from={{ ...empty, elements: [draw('dog', 20, 20, 10), draw('cat', 60, 70, 10)] }} />,
+  );
+  await user.click(button('Elegir varios'));
+  for (const name of ['Perro', 'Gato'])
+    fireEvent.click(stage().getByRole('button', { name }), { detail: 0 });
+  fireEvent.keyDown(stage().getByRole('button', { name: 'Perro' }), { key: 'a', ctrlKey: true });
+  const both = within(screen.getByRole('group', { name: '2 elegidos' }));
+  fireEvent.keyDown(stage().getByRole('button', { name: 'Perro' }), { key: 'ArrowRight' });
+  expect(now.elements.map((e) => e.x)).toEqual([21, 61]);
+  await user.click(both.getByRole('button', { name: 'Centrar entre sí, a lo alto' }));
+  expect(now.elements.map((e) => e.y)).toEqual([45, 45]);
+  await user.click(both.getByRole('button', { name: 'Duplicar' }));
+  expect(now.elements).toHaveLength(4);
+  // Quedan elegidas las copias
+  await user.click(
+    within(screen.getByRole('group', { name: '2 elegidos' })).getByRole('button', {
+      name: 'Quitar',
+    }),
+  );
+  expect(now.elements).toHaveLength(2);
+  fireEvent.keyDown(stage().getByRole('button', { name: 'Perro' }), { key: 'z', ctrlKey: true });
+  expect(now.elements).toHaveLength(4);
+});
+
+it('un texto se escribe sobre la lámina, y una forma se agrega y se pinta', async () => {
+  const user = userEvent.setup();
+  render(<Page from={{ ...empty, elements: [write('Hola', 50, 50, 9)] }} />);
+  await user.dblClick(stage().getByRole('button', { name: 'Hola' }));
+  const words = stage().getByRole('textbox', { name: 'Texto' });
+  await user.clear(words);
+  await user.type(words, 'Chau');
+  expect(now.elements[0]).toMatchObject({ text: 'Chau' });
+  await user.click(button('Formas'));
+  await user.click(button('Agregar: Estrella'));
+  await user.click(button('Rojo'));
+  expect(now.elements[1]).toMatchObject({ type: 'shape', shape: 'star', color: 'red', tall: 1 });
+  for (const code of Object.keys(shapes)) expect(shapes[code]?.name).toBeTruthy();
+});
+
+it('a pantalla completa sigue siendo la misma lámina', async () => {
+  const user = userEvent.setup();
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  render(<Page from={{ ...empty, elements: [draw('dog', 20, 20, 10)] }} />);
+  await user.click(button('Pantalla completa'));
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Perro' })).toBeVisible();
+  await user.click(button('Listo'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(stage().getByRole('button', { name: 'Perro' })).toBeVisible();
+});
+
+it('al mover, se pega a lo que tiene cerca; al repartir, deja el mismo espacio', () => {
+  const at = (key: string, x: number, y: number) => ({ key, x, y, w: 5, h: 5 });
+  expect(snapped([at('a', 49.2, 30)], []).dx).toBeCloseTo(0.8);
+  expect(snapped([at('a', 40, 30)], [])).toEqual({ dx: 0, dy: 0, guides: [] });
+  // Su borde izquierdo con el borde izquierdo del otro
+  const near = snapped([at('a', 20.5, 80)], [at('b', 20, 20)]);
+  expect(near.dx).toBeCloseTo(-0.5);
+  expect(near.guides.map((g) => g.axis)).toEqual(['x']);
+  expect(aligned('left', [at('a', 20, 0), { ...at('b', 40, 0), w: 10 }])).toEqual({
+    a: { x: 20 },
+    b: { x: 25 },
+  });
+  expect(aligned('across', [at('a', 10, 0), at('b', 12, 0), at('c', 50, 0)]).b).toEqual({ x: 30 });
 });

@@ -165,3 +165,35 @@ export const inks: Record<string, { name: string; color: string }> = {
   purple: { name: 'Morado', color: '#6741d9' },
   white: { name: 'Blanco', color: '#ffffff' },
 };
+
+/** Un color de los de siempre, por su nombre, o cualquiera que se elija. */
+export const colorOf = (code: string | undefined): string =>
+  code?.startsWith('#') ? code : (inks[code ?? 'ink'] ?? inks.ink)?.color || '#2b0f2b';
+
+/** Formas para armar una lámina. `tall`: su alto por cada parte de su ancho, al agregarla. */
+export const shapes: Record<string, { name: string; tall: number; draw: string }> = {
+  rect: { name: 'Rectángulo', tall: 0.6, draw: 'M0 0H100V100H0z' },
+  round: { name: 'Rectángulo redondeado', tall: 0.6, draw: '' },
+  frame: { name: 'Marco', tall: 0.6, draw: '' },
+  circle: { name: 'Círculo', tall: 1, draw: '' },
+  ring: { name: 'Aro', tall: 1, draw: '' },
+  triangle: { name: 'Triángulo', tall: 0.9, draw: 'M50 0L100 100H0z' },
+  corner: { name: 'Esquina', tall: 1, draw: 'M0 0H100L0 100z' },
+  line: { name: 'Línea', tall: 0.02, draw: 'M0 0H100V100H0z' },
+  star: {
+    name: 'Estrella',
+    tall: 1,
+    draw: 'M50 2L61.8 36.8 98.5 37.2 69 59.1 80 94 50 73 20 94 31 59.1 1.5 37.2 38.2 36.8z',
+  },
+  heart: {
+    name: 'Corazón',
+    tall: 0.95,
+    draw: 'M50 96C18 70 2 52 2 30 2 13 14 4 27 4c10 0 18 6 23 15C55 10 63 4 73 4c13 0 25 9 25 26 0 22-16 40-48 66z',
+  },
+  arrow: { name: 'Flecha', tall: 0.5, draw: 'M0 32H62V4L100 50 62 96V68H0z' },
+  bubble: {
+    name: 'Globo de diálogo',
+    tall: 0.75,
+    draw: 'M12 0H88Q100 0 100 14V62Q100 76 88 76H46L24 100V76H12Q0 76 0 62V14Q0 0 12 0z',
+  },
+};

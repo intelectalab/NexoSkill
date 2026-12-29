@@ -13,10 +13,10 @@ final readonly class LookOnlyScenes implements Scenes
 {
     public function __construct(private QuestionImages $images, private CurrentPerson $person) {}
 
-    public function clean(array $scene, string $field): array
+    public function clean(array $scene, string $field, array $fields = []): array
     {
         try {
-            $clean = Scene::clean($scene);
+            $clean = Scene::clean($scene, $fields);
             $this->images->check($clean, sample: false);
         } catch (ValidationException $e) {
             // Aquí adentro todo se llama «content»

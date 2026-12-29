@@ -9,7 +9,7 @@ import type {
   SIZES,
   SPACES,
 } from '../theme/look';
-import type { Viewer } from './SitePreview';
+import type { Part, Viewer } from './SitePreview';
 
 export const texts = {
   title: 'Logo y colores',
@@ -31,6 +31,21 @@ export const texts = {
   letters: 'Letra',
   shape: 'Forma',
   entrance: 'Ingreso',
+  touch: 'Toca lo que quieras cambiar. Nada se aplica hasta guardar.',
+  change: 'Qué cambiar',
+  changing: (part: string) => `Estás cambiando: ${part}`,
+  partDone: 'Listo',
+  partNames: {
+    frame: 'Menú',
+    bar: 'Franja de arriba',
+    page: 'Fondo',
+    box: 'Cajas',
+    brand: 'Botones',
+    accent: 'Lo que resalta',
+    titles: 'Títulos',
+    ink: 'Texto',
+    door: 'Ingreso',
+  } satisfies Record<Part, string>,
   color: ['Botones', 'Color principal'],
   frame: ['Barra', 'Fondo del menú'],
   accent: ['Acento', 'Lo que resalta'],

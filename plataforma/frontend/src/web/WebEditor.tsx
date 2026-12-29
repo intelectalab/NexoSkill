@@ -12,6 +12,7 @@ import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { HistoryButtons, useHistory } from '../ui/live/History';
 import { useAutosave } from '../ui/useAutosave';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
@@ -82,13 +83,20 @@ function Editor({
     setState(await web.save(change));
     failed.current = false;
   });
-  const change = (next: Partial<Page>) => {
+  const history = useHistory(page, (whole) => {
+    setPage(whole);
+    setRefused({});
+    setDone(false);
+    autosave.change(whole);
+  });
+  const change = (next: Partial<Page>, tag = '') => {
+    history.mark(tag);
     setPage((now) => ({ ...now, ...next }));
     setRefused({});
     setDone(false);
     autosave.change(next);
   };
-  const setSections = (sections: Section[]) => change({ sections });
+  const setSections = (sections: Section[], tag = '') => change({ sections }, tag);
   const publish = useSubmit(async () => {
     await autosave.flush();
     // Publicar ahora dejaría afuera lo que no se pudo guardar
@@ -120,6 +128,7 @@ function Editor({
   const section = page.sections[at];
   const fields = { ...autosave.fields, ...refused };
   const problems = Object.keys(autosave.fields).length > 0;
+  const wrong = Object.keys(fields).some((name) => name.startsWith(`sections.${String(at)}.`));
   const missing = KINDS.filter(
     (kind) =>
       (kind === 'TEXT' || page.sections.every((s) => s.kind !== kind)) &&
@@ -130,11 +139,19 @@ function Editor({
     // En un celular el formulario queda más abajo
     form.current?.scrollIntoView({ block: 'nearest' });
   };
+  /** Dónde va la que se agrega. Null: al final. */
+  const [after, setAfter] = useState<string | null>(null);
   const add = (kind: Kind) => {
     const taken = page.sections.map((s) => s.id);
     let id = kind.toLowerCase();
     for (let n = 2; taken.includes(id); n++) id = `${kind.toLowerCase()}-${String(n)}`;
-    setSections([...page.sections, newSection(kind, id)]);
+    const place = after === null ? -1 : page.sections.findIndex((s) => s.id === after);
+    const where = place === -1 ? page.sections.length : place + 1;
+    setSections([
+      ...page.sections.slice(0, where),
+      newSection(kind, id),
+      ...page.sections.slice(where),
+    ]);
     setChosen(id);
     setOpen(null);
   };
@@ -149,6 +166,7 @@ function Editor({
           <PageNote>{t.about}</PageNote>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <HistoryButtons undo={history.undo} redo={history.redo} />
           <div
             role="group"
             aria-label={t.device}
@@ -281,7 +299,14 @@ function Editor({
               })}
             </ul>
             {own && page.sections.length < 20 && (
-              <Button look="plain" className="text-left" onClick={() => setOpen('add')}>
+              <Button
+                look="plain"
+                className="text-left"
+                onClick={() => {
+                  setAfter(null);
+                  setOpen('add');
+                }}
+              >
                 <Plus aria-hidden="true" className="-mt-0.5 -ml-1 inline size-5" /> {t.add}
               </Button>
             )}
@@ -292,18 +317,27 @@ function Editor({
               <h2 id="editando" className="text-lg font-bold break-words">
                 {nameOf(section)}
               </h2>
-              <SectionForm
-                key={section.id}
-                section={section}
-                images={own}
-                sells={setup.sells}
-                error={(field) => fields[`sections.${String(at)}.${field}`]}
-                onChange={(next) =>
-                  setSections(
-                    page.sections.map((s) => (s.id === section.id ? { ...s, ...next } : s)),
-                  )
-                }
-              />
+              {/* Se escribe sobre la página; aquí está lo demás, y lo mismo en forma de lista */}
+              <details open={wrong} key={String(wrong)}>
+                <summary className="min-h-11 cursor-pointer content-center font-semibold">
+                  {t.asForm}
+                </summary>
+                <div className="grid gap-3 py-2">
+                  <SectionForm
+                    key={section.id}
+                    section={section}
+                    images={own}
+                    sells={setup.sells}
+                    error={(field) => fields[`sections.${String(at)}.${field}`]}
+                    onChange={(next) =>
+                      setSections(
+                        page.sections.map((s) => (s.id === section.id ? { ...s, ...next } : s)),
+                        `form.${section.id}`,
+                      )
+                    }
+                  />
+                </div>
+              </details>
               {own && page.sections.length > 1 && (
                 <button
                   type="button"
@@ -327,14 +361,48 @@ function Editor({
           </p>
         </div>
 
-        <section aria-label={t.preview} className="min-w-0">
-          {/* Solo se mira: sus botones no llevan a ninguna parte */}
+        <section aria-label={t.preview} className="min-w-0 max-xl:order-first">
+          <p className="text-muted mb-2">{own ? t.touch : t.touchWords}</p>
           <div
-            inert
-            className={`border-line overflow-hidden rounded-2xl border ${phone ? 'max-w-[24.375rem]' : ''}`}
+            className={`border-line overflow-hidden rounded-2xl border pb-6 ${phone ? 'max-w-[24.375rem]' : ''}`}
           >
             <PublicPage
               preview
+              edit={{
+                own,
+                chosen,
+                onChoose: setChosen,
+                onSection: (id, next, tag) =>
+                  setSections(
+                    page.sections.map((s) => (s.id === id ? { ...s, ...next } : s)),
+                    tag,
+                  ),
+                onPage: change,
+                onMove: (id, to) => {
+                  const [from, where] = [id, to].map((x) =>
+                    page.sections.findIndex((s) => s.id === x),
+                  );
+                  if (from !== undefined && where !== undefined && from >= 0 && where >= 0)
+                    setSections(moved(page.sections, from, where));
+                },
+                onStep: (id, by) => {
+                  // Las ocultas no cuentan: se pasa a la siguiente que se ve
+                  const from = page.sections.findIndex((s) => s.id === id);
+                  let to = from + by;
+                  while (page.sections[to] && !page.sections[to]?.on) to += by;
+                  if (page.sections[to]) setSections(moved(page.sections, from, to));
+                },
+                onHide: (id) =>
+                  setSections(page.sections.map((s) => (s.id === id ? { ...s, on: false } : s))),
+                onRemove: (id) => {
+                  setChosen(id);
+                  setOpen('remove');
+                },
+                onAdd: (id) => {
+                  setAfter(id);
+                  setOpen('add');
+                },
+              }}
               owner={institution}
               page={page}
               stock={setup}

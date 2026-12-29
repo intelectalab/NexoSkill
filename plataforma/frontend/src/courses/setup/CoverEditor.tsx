@@ -28,7 +28,7 @@ export function CoverEditor({
     onSaved(await courses.cover(course.id, toScene(scene)));
   });
   return (
-    <Dialog title={t.title} onClose={onClose} wide>
+    <Dialog title={t.title} onClose={onClose} size="full">
       <div className="grid gap-5">
         {save.message && <Notice>{save.message}</Notice>}
         <Editor

@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 
 import { Field } from '../../ui/Field';
 import { ImageField } from '../ImageField';
 import { texts } from '../texts';
 import { levelOfStudents } from '../../theme/level';
-import { backgrounds, drawing, drawingsBeyond, drawingsFor } from './catalog';
-import { type Draft, draw, newKey, type Piece, write } from './draft';
+import { backgrounds, drawing, drawingsBeyond, drawingsFor, shapes } from './catalog';
+import { type Draft, draw, newKey, type Piece, shape, write } from './draft';
 import type { Template } from './lookOnly';
-import { Look, placed, Stage } from './Stage';
+import { Fields, isWritten, Look, placed, Stage } from './Stage';
 
 const t = texts.board;
 type Tab = keyof typeof t.tabs;
@@ -26,12 +26,14 @@ export function Tools({
   draft,
   templates,
   wide,
+  paper = false,
   onAdd,
   onDraft,
 }: {
   draft: Draft;
   templates: Template[];
   wide: boolean;
+  paper?: boolean;
   onAdd: (piece: Piece) => void;
   /** Con indicación, si es una plantilla. */
   onDraft: (next: Draft, stem?: string) => void;
@@ -40,6 +42,10 @@ export function Tools({
   // Una de cada plantilla, para dibujarla en pequeño
   const [looks] = useState(() => templates.map((x) => x.make()));
   const [q, setQ] = useState('');
+  const fields = useContext(Fields);
+  const tabs = (Object.keys(t.tabs) as Tab[]).filter(
+    (x) => x !== 'fields' || Object.keys(fields).length > 0,
+  );
   // Primero los de la edad de sus alumnos
   const level = levelOfStudents();
   const found = [...drawingsFor(level), ...drawingsBeyond(level)]
@@ -58,7 +64,7 @@ export function Tools({
       className="border-line grid content-start gap-4 rounded-2xl border p-3"
     >
       <div className="flex flex-wrap gap-1">
-        {(Object.keys(t.tabs) as Tab[]).map((x) => (
+        {tabs.map((x) => (
           <button
             key={x}
             type="button"
@@ -81,7 +87,13 @@ export function Tools({
                 <li key={template.name} className={`${tile} relative grid content-start gap-1 p-2`}>
                   {look && (
                     <div aria-hidden="true">
-                      <Stage background={look.background} image={null} things={[]} wide={wide}>
+                      <Stage
+                        background={look.background}
+                        image={null}
+                        things={[]}
+                        wide={wide}
+                        paper={paper}
+                      >
                         {look.elements.map((e) => (
                           <div key={e.key} style={placed(e)} className="absolute">
                             <Look thing={e} hidden />
@@ -105,7 +117,7 @@ export function Tools({
             })}
             <li className={`${tile} relative grid content-start gap-1 p-2`}>
               <div
-                className={`border-line rounded-xl border-2 border-dashed ${wide ? 'aspect-video' : 'aspect-4/3'}`}
+                className={`border-line rounded-xl border-2 border-dashed ${paper ? 'aspect-[297/210]' : wide ? 'aspect-video' : 'aspect-4/3'}`}
               />
               <button
                 type="button"
@@ -211,6 +223,61 @@ export function Tools({
             }}
           />
           <p className="text-muted text-[0.9375rem]">{t.photoHint}</p>
+        </div>
+      )}
+
+      {tab === 'shapes' && (
+        <>
+          <div className="grid grid-cols-4 gap-2">
+            {Object.entries(shapes).map(([code, { name, tall }]) => (
+              <button
+                key={code}
+                type="button"
+                aria-label={t.add(name)}
+                title={name}
+                onClick={() =>
+                  onAdd(
+                    shape(code, 50, 50, code === 'line' ? 60 : 24, code === 'line' ? 0.01 : tall),
+                  )
+                }
+                className={`${tile} @container grid aspect-square place-items-center p-2`}
+              >
+                <span className="w-full">
+                  <Look thing={{ ...shape(code, 0, 0, 0, tall), color: 'ink' }} hidden />
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="text-muted text-[0.9375rem]">{t.shapesHint}</p>
+        </>
+      )}
+
+      {tab === 'fields' && (
+        <div className="grid gap-2">
+          <p className="text-muted text-[0.9375rem]">{t.fieldsHint}</p>
+          {Object.entries(fields).map(([code, { name }]) => {
+            const there = draft.elements.some((e) => e.field === code);
+            const written = isWritten({ type: 'field', field: code });
+            return (
+              <button
+                key={code}
+                type="button"
+                disabled={there}
+                onClick={() =>
+                  onAdd({
+                    ...write('', 50, 50, 2.4),
+                    type: 'field',
+                    field: code,
+                    ...(written ? {} : { size: 12 }),
+                  })
+                }
+                className={`${tile} flex min-h-12 items-center justify-between gap-2 px-4 text-left font-semibold disabled:opacity-60`}
+              >
+                {name}
+                {there && <span className="text-muted font-normal">{t.fieldOn}</span>}
+              </button>
+            );
+          })}
         </div>
       )}
 

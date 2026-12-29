@@ -43,6 +43,7 @@ const calls: { key: string; body: unknown }[] = [];
 const sent = (key: string) => calls.find((c) => c.key === key)?.body;
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = () => undefined;
   calls.length = 0;
   history.replaceState(null, '', '/');
   // jsdom no implementa <dialog>
@@ -260,6 +261,25 @@ it('cada rol ve su menú, en el orden del alcance, y una dirección ajena lleva 
     'aria-current',
     'page',
   );
+});
+
+it('al tocar una parte de la muestra salen solo sus opciones, y se puede deshacer', async () => {
+  history.replaceState(null, '', '/apariencia');
+  routes = { 'GET /institution': school, 'GET /session': () => json(me('COORDINATOR')) };
+  const { container } = render(<InstitutionPage />);
+  await screen.findByRole('button', { name: 'Guardar marca' });
+  await userEvent.click(container.querySelector('.touch [data-part="frame"]') as HTMLElement);
+  const menu = within(screen.getByRole('region', { name: 'Estás cambiando: Menú' }));
+  await userEvent.clear(menu.getByLabelText('Código de Barra'));
+  await userEvent.type(menu.getByLabelText('Código de Barra'), '#112233');
+  expect(menu.queryByLabelText('Código de Botones')).toBeNull();
+  // Con el teclado, lo mismo desde los botones; el ingreso cambia de vista
+  await userEvent.click(screen.getByRole('button', { name: 'Ingreso', pressed: false }));
+  const door = within(screen.getByRole('region', { name: 'Estás cambiando: Ingreso' }));
+  await userEvent.click(door.getByRole('radio', { name: 'A la derecha' }));
+  expect(container.querySelector('.touch [data-part="door"]')).not.toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+  expect(door.getByRole('radio', { name: 'A la izquierda' })).toBeChecked();
 });
 
 it('el administrador arma su marca, y se aplica sin recargar recién al guardar', async () => {

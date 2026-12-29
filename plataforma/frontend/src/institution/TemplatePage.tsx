@@ -313,7 +313,9 @@ export function TemplatePage({
       </form>
 
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        <EntranceForm institution={institution} onSaved={onSaved} />
+        <div className="min-w-0 lg:col-span-2">
+          <EntranceForm institution={institution} onSaved={onSaved} />
+        </div>
         {!children && <WelcomeForm />}
       </div>
 

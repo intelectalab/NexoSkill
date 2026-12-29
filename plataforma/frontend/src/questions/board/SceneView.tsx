@@ -30,10 +30,10 @@ export const SceneView = ({
 
 /** Lo que se dice de una lámina: las palabras que lleva y su texto. Si no hay ninguno, lo que se ve. */
 export function spoken({ text, elements }: Scene & { text: string | null }): string {
-  const words = elements.filter((e) => e.type === 'text').map(nameOf);
+  const words = elements.filter((e) => e.type === 'text').map((e) => nameOf(e));
   if (text) words.push(text);
   // Una pausa entre cosa y cosa, sin repetir el punto
-  return (words.length > 0 ? words : elements.map(nameOf))
+  return (words.length > 0 ? words : elements.map((e) => nameOf(e)))
     .map((x) => (/[.!?…]$/.test(x.trim()) ? x.trim() : `${x.trim()}.`))
     .join(' ');
 }

@@ -15,13 +15,14 @@ final class Scene
 
     /**
      * @param  array<string, mixed>  $content
+     * @param  list<string>  $fields  los datos que admite, si los lleva
      * @return array{background: string, image: array{id: string, ratio: float}|null, elements: list<array<string, mixed>>}
      */
-    public static function clean(array $content): array
+    public static function clean(array $content, array $fields = []): array
     {
         // Una foto de fondo ya es algo que mirar
-        $rules = [...self::sceneRules(), 'elements' => ['present', 'array', 'list', 'max:40']];
-        $clean = self::check($content, $rules, [...self::sceneMessages(), 'elements.*' => 'Una lámina lleva hasta 40 cosas.']);
+        $rules = [...self::sceneRules(200, $fields), 'elements' => ['present', 'array', 'list', 'max:40']];
+        $clean = self::check($content, $rules, [...self::sceneMessages(200), 'elements.*' => 'Una lámina lleva hasta 40 cosas.']);
         $image = self::picture($clean['image'] ?? null);
         if ($clean['elements'] === [] && $image === null) {
             self::fail('elements', 'Está vacía: agrega un dibujo, un texto o una foto.');
