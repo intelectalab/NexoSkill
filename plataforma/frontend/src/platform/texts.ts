@@ -77,7 +77,7 @@ export const texts = {
     plan: 'Plan y consumo',
     story: 'Su historia en Ventas',
     title: 'Instituciones',
-    logout: 'Salir',
+    logout: 'Cerrar sesión',
     search: 'Buscar por nombre o dirección',
     create: 'Nueva institución',
     empty: 'Todavía no hay instituciones. Crea la primera.',

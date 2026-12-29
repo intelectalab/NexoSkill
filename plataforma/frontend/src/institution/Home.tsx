@@ -324,6 +324,7 @@ export function Home({
                   institution={{ ...institution, template }}
                   me={me}
                   current={outside ? path : item.path}
+                  onSignOut={signOut}
                 >
                   {!outside && item.feature && template.beyond?.includes(item.feature) && (
                     <BeyondPlan name={item.label} plan={may('institution.manage')} />

@@ -389,5 +389,22 @@ it('un invitado no ve contraseña ni avisos en su cuenta', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Seguridad' })).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Contraseña actual')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Salir' })).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('main')).getByRole('button', { name: 'Cerrar sesión' }),
+  ).toBeInTheDocument();
+});
+
+it('cerrar sesión está al pie del menú, sin abrir la cuenta', async () => {
+  history.replaceState(null, '', '/calendario');
+  routes = {
+    'GET /institution': school,
+    'GET /session': () => json(me('TEACHER')),
+    'DELETE /session': () => new Response(null, { status: 204 }),
+  };
+  render(<InstitutionPage />);
+  await userEvent.click(
+    (await screen.findAllByRole('button', { name: 'Cerrar sesión' }))[0] as HTMLElement,
+  );
+  expect(await screen.findByText('Ingresa a tu cuenta')).toBeInTheDocument();
+  expect(calls.some((c) => c.key === 'DELETE /session')).toBe(true);
 });

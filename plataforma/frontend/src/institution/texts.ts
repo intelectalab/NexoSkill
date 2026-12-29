@@ -67,7 +67,7 @@ export const texts = {
   },
   home: {
     hello: (name: string) => `Hola, ${name}`,
-    signOut: 'Salir',
+    signOut: 'Cerrar sesión',
     changePassword: 'Cambiar contraseña',
   },
   change: {

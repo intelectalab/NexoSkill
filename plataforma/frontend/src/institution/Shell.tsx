@@ -4,6 +4,7 @@ import {
   ChevronsRight,
   CircleHelp,
   CircleUserRound,
+  LogOut,
   Menu,
   Plus,
   Search,
@@ -186,6 +187,21 @@ function useWaiting(me: Me, items: MenuItem[]): Waiting {
   return found ?? {};
 }
 
+/** Siempre a la vista, al pie del menú y separado de lo demás: no se confunde con una pantalla. */
+function SignOut({ small = false, onSignOut }: { small?: boolean; onSignOut: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onSignOut}
+      title={small ? texts.home.signOut : undefined}
+      className="border-frame-muted text-frame-ink hover:bg-frame-active rounded-button flex min-h-11 w-full items-center justify-center gap-2.5 border px-2.5 font-semibold"
+    >
+      <LogOut aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.9} />
+      <span className={small ? 'sr-only' : ''}>{texts.home.signOut}</span>
+    </button>
+  );
+}
+
 function Brand({ institution, small = false }: { institution: Institution; small?: boolean }) {
   return (
     <span
@@ -218,11 +234,13 @@ export function Shell({
   institution,
   me,
   current,
+  onSignOut,
   children,
 }: {
   institution: Institution;
   me: Me;
   current: string;
+  onSignOut: () => void;
   children: ReactNode;
 }) {
   // A los más pequeños no se les llena de recuadros
@@ -273,7 +291,7 @@ export function Shell({
         {t.skip}
       </a>
 
-      <aside className="bg-frame clean:border-line clean:border-r sticky top-0 hidden h-dvh grid-rows-[auto_1fr_auto] lg:grid print:hidden!">
+      <aside className="bg-frame clean:border-line clean:border-r sticky top-0 hidden h-dvh grid-rows-[auto_1fr_auto_auto] lg:grid print:hidden!">
         <Brand institution={institution} small={small} />
         <div className="overflow-y-auto py-1">
           <Nav
@@ -283,6 +301,9 @@ export function Shell({
             waiting={waiting}
             small={small}
           />
+        </div>
+        <div className="border-frame-active border-t p-2.5">
+          <SignOut small={small} onSignOut={onSignOut} />
         </div>
         <button
           type="button"
@@ -337,6 +358,9 @@ export function Shell({
             {support.help.title}
           </Link>
         )}
+        <div className="bg-frame border-frame-active sticky -bottom-4 mt-2 border-t px-2.5 py-3">
+          <SignOut onSignOut={onSignOut} />
+        </div>
       </dialog>
 
       <div className="grid min-h-dvh grid-rows-[auto_1fr]">
