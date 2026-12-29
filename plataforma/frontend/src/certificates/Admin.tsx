@@ -231,7 +231,7 @@ function Editor({
             }}
           />
         </div>
-        <figcaption className="text-muted text-[15px]">{t.keeps}</figcaption>
+        <figcaption className="text-muted text-[0.9375rem]">{t.keeps}</figcaption>
       </figure>
       {removing && design && (
         <Confirm
@@ -286,7 +286,7 @@ function Issued() {
                 <div className="sheeted pt-3 max-md:py-2">
                   <table className="w-full max-md:block">
                     <thead className="max-md:sr-only">
-                      <tr className="text-muted text-left text-[15px]">
+                      <tr className="text-muted text-left text-[0.9375rem]">
                         {[t.columns.code, t.columns.person, t.columns.course, t.columns.date].map(
                           (name) => (
                             <th key={name} scope="col" className="pr-4 pb-2 font-medium">
@@ -323,7 +323,7 @@ function Issued() {
                               <>
                                 <Tag warn>{texts.states.REVOKED}</Tag>
                                 {c.reason && (
-                                  <span className="text-muted block text-[15px] break-words">
+                                  <span className="text-muted block text-[0.9375rem] break-words">
                                     {c.reason}
                                   </span>
                                 )}
@@ -436,9 +436,6 @@ function CheckCode({ onClose }: { onClose: () => void }) {
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={form.busy || code.trim() === ''}>
             {t.checkIt}
-          </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.close}
           </Button>
         </div>
       </form>

@@ -210,7 +210,7 @@ function MyTopics({ map }: { map: LearningMap }) {
                 key={name}
                 className="bg-hero-ink/10 flex min-w-32 flex-col-reverse rounded-xl px-4 py-2.5"
               >
-                <dt className="text-[15px] leading-tight">{name}</dt>
+                <dt className="text-[0.9375rem] leading-tight">{name}</dt>
                 <dd className="text-2xl leading-tight font-bold tabular-nums">{n}</dd>
               </div>
             ))}

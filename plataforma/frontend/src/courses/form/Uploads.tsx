@@ -60,7 +60,7 @@ export function Drop({
         <label htmlFor={id} className="font-semibold">
           {label}
         </label>
-        <span id={`${id}-hint`} role="status" className="text-muted text-[15px]">
+        <span id={`${id}-hint`} role="status" className="text-muted text-[0.9375rem]">
           {busy ?? hint}
         </span>
         <input

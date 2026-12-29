@@ -151,7 +151,7 @@ it('con solo el nombre ya hay curso', async () => {
   render(<NewCourse id={null} />);
   expect(screen.getByRole('button', { name: 'Fechas' })).toBeDisabled();
   await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Costura');
-  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Crear y seguir configurando' }));
   await waitFor(() => expect(location.pathname).toBe('/cursos/nuevo/c1'));
   expect(sent('POST /courses')).toEqual([{ title: 'Costura' }]);
 });

@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useState } from 'react';
 
 import type { Level } from '../questions/api';
@@ -197,9 +198,7 @@ export function ChallengeForm({
           <Button type="submit" disabled={form.busy}>
             {t.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

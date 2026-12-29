@@ -11,7 +11,11 @@ export function useMath(wanted: boolean): 'ready' | 'failed' | null {
   useEffect(() => {
     if (!wanted || known.box !== null) return;
     let here = true;
+    // Un corte de un momento no deja sin editor: se pide otra vez antes de rendirse
     import('./MathBox')
+      .catch(() =>
+        new Promise<void>((next) => setTimeout(next, 800)).then(() => import('./MathBox')),
+      )
       .then((m) => {
         known.box = m.default;
         return 'ready' as const;

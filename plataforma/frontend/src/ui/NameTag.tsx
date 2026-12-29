@@ -8,6 +8,7 @@ export function NameTag({
   logo,
   onLogoError,
   large = false,
+  huge = false,
   own = false,
 }: {
   title: string;
@@ -15,6 +16,8 @@ export function NameTag({
   logo?: string | null | undefined;
   onLogoError?: () => void;
   large?: boolean;
+  /** El logo, al doble. */
+  huge?: boolean;
   own?: boolean;
 }) {
   return (
@@ -29,7 +32,7 @@ export function NameTag({
             src={logo}
             alt=""
             onError={onLogoError}
-            className={`max-w-full object-contain ${large ? 'max-h-12 sm:max-h-20' : 'max-h-12'} ${own ? 'flat:bg-label flat:rounded-md flat:p-1' : ''}`}
+            className={`max-w-full object-contain ${huge ? 'max-h-24 sm:max-h-40' : large ? 'max-h-12 sm:max-h-20' : 'max-h-12'} ${own ? 'flat:bg-label flat:rounded-md flat:p-1' : ''}`}
           />
         )}
         <span

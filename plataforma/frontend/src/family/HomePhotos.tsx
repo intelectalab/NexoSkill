@@ -64,7 +64,7 @@ export function HomePhotos({ child }: { child: Child }) {
                 >
                   <div className="min-w-0 flex-1 basis-48">
                     <p className="font-semibold break-words">{work.title}</p>
-                    <p className="text-muted text-[15px] break-words">
+                    <p className="text-muted text-[0.9375rem] break-words">
                       {work.course}. {t.state[work.state]}. {t.count(work.photos)}.
                       {work.due_at && ` ${texts.play.until(day(work.due_at))}.`}
                     </p>

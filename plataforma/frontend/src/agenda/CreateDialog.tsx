@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useState } from 'react';
 
 import { fromLocal, toLocal } from '../dates';
@@ -289,9 +290,7 @@ export function CreateDialog({
               {t.complete}
             </Button>
           )}
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

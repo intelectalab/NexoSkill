@@ -47,7 +47,7 @@ function Count({ n, small }: { n: number; small: boolean }) {
   if (n === 0) return null;
   return (
     <span
-      className={`bg-accent text-on-accent rounded-full px-1.5 text-[13px] font-bold tabular-nums ${small ? 'absolute top-0 right-0' : ''}`}
+      className={`bg-accent text-on-accent rounded-full px-1.5 text-[0.8125rem] font-bold tabular-nums ${small ? 'absolute top-0 right-0' : ''}`}
     >
       <span aria-hidden="true">{n > 99 ? '99+' : n}</span>
       <span className="sr-only">{t.pending(n)}</span>
@@ -239,7 +239,7 @@ export function Shell({
   const staff = !me.visit && (me.role === 'TEACHER' || me.role === 'COORDINATOR');
   const waiting = useWaiting(me, items);
   // Solo en la pantalla de la herramienta, no en lo que se abre dentro
-  const guide = staff && path === current ? guideFor(me.role, current) : null;
+  const guide = !guest && path === current ? guideFor(me.role, current) : null;
   // «Ayuda» y la cuenta no están en el menú: no son el panel
   const here: Pick<MenuItem, 'label' | 'icon' | 'group'> | undefined = path.startsWith('/ayuda')
     ? { label: support.help.title, icon: CircleHelp }
@@ -340,7 +340,7 @@ export function Shell({
       </dialog>
 
       <div className="grid min-h-dvh grid-rows-[auto_1fr]">
-        <header className="border-line bg-surface print:hidden sticky top-0 z-20 flex min-h-15 items-center gap-1 border-b px-3 py-2 sm:gap-2.5 lg:px-7">
+        <header className="bar border-line bg-surface print:hidden sticky top-0 z-20 flex min-h-15 items-center gap-1 border-b px-3 py-2 sm:gap-2.5 lg:px-7">
           <button
             type="button"
             onClick={() => setOpen(true)}
@@ -368,7 +368,7 @@ export function Shell({
             >
               <Search aria-hidden="true" className="max-sm:text-ink size-5 shrink-0" />
               <span className="flex-1 truncate text-left max-sm:sr-only">{t.search}</span>
-              <kbd className="font-sans border-line rounded-md border px-1.5 text-[13px] max-2xl:hidden">
+              <kbd className="font-sans border-line rounded-md border px-1.5 text-[0.8125rem] max-2xl:hidden">
                 Ctrl K
               </kbd>
             </button>
@@ -379,7 +379,7 @@ export function Shell({
             <button
               type="button"
               onClick={() => setDialog('create')}
-              className="bg-accent text-on-accent rounded-button flex min-h-11 shrink-0 items-center gap-1 px-3 text-[15px] font-semibold hover:brightness-95 lg:min-h-9"
+              className="bg-accent text-on-accent rounded-button flex min-h-11 shrink-0 items-center gap-1 px-3 text-[0.9375rem] font-semibold hover:brightness-95 lg:min-h-9"
             >
               <Plus aria-hidden="true" className="size-5 sm:size-4" />
               <span className="max-sm:sr-only">{t.create}</span>
@@ -405,7 +405,7 @@ export function Shell({
             className="hover:bg-soft aria-[current=page]:bg-soft no-underline flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl xl:px-2"
           >
             <span aria-hidden="true" className="grid text-right leading-tight max-xl:hidden">
-              <span className="max-w-40 truncate text-[15px] font-semibold">
+              <span className="max-w-40 truncate text-[0.9375rem] font-semibold">
                 {me.first_name} {me.last_name}
               </span>
               <span className="text-muted max-w-40 truncate text-sm">
@@ -427,7 +427,8 @@ export function Shell({
             <TextToolsContext value={staff ? staffTools : learnerTools}>
               <ScreenIcon value={child || !here ? null : <here.icon />}>
                 <BandSlot value={band}>
-                  {guide && (
+                  {/* A quien aprende no se le abre sola: la tiene arriba si la necesita */}
+                  {staff && guide && (
                     <FirstTime
                       key={current}
                       guide={guide}

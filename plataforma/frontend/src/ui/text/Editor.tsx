@@ -310,7 +310,7 @@ export default function Editor(props: EditorProps) {
           <Placeholder editor={editor} text={props.placeholder} />
           <EditorContent editor={editor} />
         </div>
-        <div className="border-line text-muted flex flex-wrap justify-between gap-x-4 border-t px-4 py-2 text-[15px] empty:hidden">
+        <div className="border-line text-muted flex flex-wrap justify-between gap-x-4 border-t px-4 py-2 text-[0.9375rem] empty:hidden">
           {foot && <span role="status">{foot}</span>}
           {near && (
             <span className={count > maxLength ? 'text-bad font-semibold' : ''}>

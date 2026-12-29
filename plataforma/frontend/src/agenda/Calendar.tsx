@@ -204,7 +204,10 @@ export function Calendar({ role, child = null }: { role: Role; child?: string | 
         <fieldset className="contents">
           <legend className="sr-only">{t.filter}</legend>
           {groups.map((g) => (
-            <label key={g} className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px]">
+            <label
+              key={g}
+              className="flex min-h-11 cursor-pointer items-center gap-2 text-[0.9375rem]"
+            >
               <input
                 type="checkbox"
                 checked={!hidden.includes(g)}

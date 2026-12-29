@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
@@ -490,13 +491,13 @@ function Row({
             <span className="line-clamp-2 text-lg leading-snug font-semibold break-words group-hover:underline">
               <WithFormulas text={q.stem} />
             </span>
-            <span className="text-muted flex flex-wrap gap-x-4 text-[15px]">
+            <span className="text-muted flex flex-wrap gap-x-4 text-[0.9375rem]">
               <span>{kind?.name}</span>
               <span>{q.topic}</span>
               {q.brought && <span>{t.brought}</span>}
             </span>
           </span>
-          <span className="flex flex-wrap gap-x-4 text-[15px] sm:grid">
+          <span className="flex flex-wrap gap-x-4 text-[0.9375rem] sm:grid">
             <span>{t.level(q.level)}</span>
             <span
               className={
@@ -579,9 +580,7 @@ function Remove({
           <Button onClick={form.run} disabled={form.busy}>
             {t.archiveAction}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </div>
     </Dialog>
@@ -621,9 +620,7 @@ function Bring({
           <Button onClick={form.run} disabled={form.busy || picked.length === 0}>
             {texts.picker.add}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </div>
     </Dialog>
@@ -671,9 +668,7 @@ function ToGeneral({
           <Button onClick={form.run} disabled={form.busy || topic === ''}>
             {t.toGeneralAction}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </div>
     </Dialog>
@@ -707,7 +702,7 @@ function Topics({ bank, onBank }: { bank: Bank; onBank: (bank: Bank) => void }) 
                 <li key={topic.id} className="flex items-center gap-2 py-2 lg:first:pt-0">
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold break-words">{topic.title}</p>
-                    <p className="text-muted flex flex-wrap gap-x-4 text-[15px]">
+                    <p className="text-muted flex flex-wrap gap-x-4 text-[0.9375rem]">
                       <span>{t.count(topic.questions)}</span>
                       {topic.before.length > 0 && (
                         <span>
@@ -787,9 +782,7 @@ function RemoveTopic({
           <Button onClick={form.run} disabled={form.busy}>
             {texts.topics.confirm}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </div>
     </Dialog>

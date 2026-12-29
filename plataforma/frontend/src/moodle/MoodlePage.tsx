@@ -238,9 +238,6 @@ function Scores({ of, onClose }: { of: Moodle; onClose: () => void }) {
               {t.sent.again}
             </Button>
           )}
-          <Button look="plain" onClick={onClose}>
-            {t.close}
-          </Button>
         </div>
       </div>
     </Dialog>

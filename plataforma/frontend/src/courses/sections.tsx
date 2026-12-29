@@ -41,7 +41,7 @@ export function CourseIndex({ sections }: { sections: IndexSection[] }) {
                 <button
                   type="button"
                   onClick={() => reach(item.id)}
-                  className="hover:bg-soft flex min-h-9 w-full items-baseline gap-2.5 rounded-md px-1.5 py-1.5 text-left text-[15px]"
+                  className="hover:bg-soft flex min-h-9 w-full items-baseline gap-2.5 rounded-md px-1.5 py-1.5 text-left text-[0.9375rem]"
                 >
                   <span
                     aria-hidden="true"
@@ -83,7 +83,9 @@ export function SectionBox({
           <h2 className="min-w-0 text-xl font-bold break-words">{title}</h2>
           {state}
         </span>
-        <span className="text-muted shrink-0 text-[15px] font-semibold tabular-nums">{count}</span>
+        <span className="text-muted shrink-0 text-[0.9375rem] font-semibold tabular-nums">
+          {count}
+        </span>
         <ChevronDown
           aria-hidden="true"
           className="text-muted size-5 shrink-0 transition-transform group-open:rotate-180"
@@ -154,12 +156,12 @@ export function ItemLine({
               <span className="font-semibold break-words">{title}</span>
             )}
             {isNew && (
-              <span className="bg-accent text-on-accent rounded-full px-2 text-[13px] font-bold">
+              <span className="bg-accent text-on-accent rounded-full px-2 text-[0.8125rem] font-bold">
                 {texts.learn.isNew}
               </span>
             )}
           </p>
-          <div className={`text-[15px] ${locked ? 'text-lock' : 'text-muted'}`}>{notes}</div>
+          <div className={`text-[0.9375rem] ${locked ? 'text-lock' : 'text-muted'}`}>{notes}</div>
         </div>
       </div>
       {children}

@@ -51,7 +51,7 @@ export function ColorField({
           className="border-muted bg-surface min-h-12 w-full min-w-0 rounded-xl border px-3"
         />
       </span>
-      {detail && <span className="text-muted text-[15px]">{detail}</span>}
+      {detail && <span className="text-muted text-[0.9375rem]">{detail}</span>}
       {(error ?? (wrong && t.badCode)) && (
         <p className="text-bad font-semibold">{error ?? t.badCode}</p>
       )}

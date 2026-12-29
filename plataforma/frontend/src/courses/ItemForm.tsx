@@ -270,7 +270,9 @@ export function ItemForm({
                     >
                       {s.name}
                       {s.detail && (
-                        <span className="text-muted block text-[15px] font-normal">{s.detail}</span>
+                        <span className="text-muted block text-[0.9375rem] font-normal">
+                          {s.detail}
+                        </span>
                       )}
                     </Button>
                   ))}
@@ -329,7 +331,7 @@ function Begin({
               className={`min-h-16 rounded-xl border px-4 py-3 text-left ${used === s.name ? 'border-brand-ink bg-brand-tint' : 'border-line hover:border-brand-ink'}`}
             >
               <span className="block font-semibold">{s.name}</span>
-              <span className="text-muted text-[15px]">{s.detail ?? t.blankDetail}</span>
+              <span className="text-muted text-[0.9375rem]">{s.detail ?? t.blankDetail}</span>
             </button>
           ))}
         </div>

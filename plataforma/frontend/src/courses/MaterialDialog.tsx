@@ -166,7 +166,7 @@ export function MaterialDialog({
                 className="border-line aria-pressed:border-brand-ink aria-pressed:bg-soft grid content-start gap-1 rounded-xl border-2 px-4 py-3 text-left leading-snug"
               >
                 <span className="font-bold">{t.kinds[kind][0]}</span>
-                <span className="text-muted text-[15px]">{t.kinds[kind][1]}</span>
+                <span className="text-muted text-[0.9375rem]">{t.kinds[kind][1]}</span>
               </button>
             ))}
           </div>

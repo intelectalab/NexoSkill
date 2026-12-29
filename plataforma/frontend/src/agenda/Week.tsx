@@ -34,7 +34,7 @@ export function Week({
         {hours.map((h) => (
           <span
             key={h}
-            className="absolute right-1 -translate-y-1/2 text-[15px] tabular-nums"
+            className="absolute right-1 -translate-y-1/2 text-[0.9375rem] tabular-nums"
             style={{ top: `${String((h - from) * PER_HOUR)}rem` }}
           >
             {String(h).padStart(2, '0')}:00
@@ -69,7 +69,7 @@ export function Week({
                       <span className="block leading-snug font-bold break-words hyphens-auto">
                         {block.name}
                       </span>
-                      <span className="block text-[15px] whitespace-nowrap tabular-nums">
+                      <span className="block text-[0.9375rem] whitespace-nowrap tabular-nums">
                         {t.range(block.starts, block.ends)}
                       </span>
                       {[showTeacher && block.teacher, block.room, block.campus]
@@ -77,7 +77,7 @@ export function Week({
                         .map((line) => (
                           <span
                             key={String(line)}
-                            className="block text-[15px] leading-snug break-words"
+                            className="block text-[0.9375rem] leading-snug break-words"
                           >
                             {line}
                           </span>

@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useState } from 'react';
 
 import { type Pack, shop, teacherShop } from '../ai/api';
@@ -113,9 +114,7 @@ function Order({
           <Button type="submit" disabled={form.busy}>
             {t.order}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

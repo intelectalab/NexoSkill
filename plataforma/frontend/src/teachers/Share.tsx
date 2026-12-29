@@ -163,7 +163,7 @@ function Open({ id, onClosed }: { id: string; onClosed: () => void }) {
                       <span className="grid min-w-0">
                         <strong className="break-words">{p.nickname}</strong>
                         {p.last_seen_at && (
-                          <span className="text-muted text-[15px]">
+                          <span className="text-muted text-[0.9375rem]">
                             {t.seen(when(p.last_seen_at))}
                           </span>
                         )}

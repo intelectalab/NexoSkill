@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { Plus } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
@@ -268,9 +269,7 @@ export function BlockForm({
                   {t.remove}
                 </Button>
               )}
-              <Button look="plain" onClick={onClose}>
-                {t.cancel}
-              </Button>
+              <Cancel onClose={onClose}>{t.cancel}</Cancel>
             </div>
           </form>
         )}

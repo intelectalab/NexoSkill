@@ -155,7 +155,7 @@ function Drawn({ block }: { block: Block }) {
       return (
         <pre
           tabIndex={0}
-          className="bg-soft overflow-x-auto rounded-xl p-4 font-mono text-[15px] leading-normal"
+          className="bg-soft overflow-x-auto rounded-xl p-4 font-mono text-[0.9375rem] leading-normal"
         >
           <code>{block.text}</code>
         </pre>
@@ -231,7 +231,7 @@ function TextCredit({ credit }: { credit: string }) {
     ? (/^(.*) · (https:\/\/\S+)$/.exec(credit) ?? [])
     : [];
   return (
-    <figcaption className="text-muted text-[15px] break-words">
+    <figcaption className="text-muted text-[0.9375rem] break-words">
       {about === undefined || page === undefined ? (
         credit
       ) : (

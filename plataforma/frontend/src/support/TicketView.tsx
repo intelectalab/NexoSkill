@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 
@@ -204,7 +205,7 @@ function Open({
                   : 'border-line'
             }`}
           >
-            <p className="text-muted text-[15px]">
+            <p className="text-muted text-[0.9375rem]">
               {m.internal && <strong className="text-ink">{t.internal} </strong>}
               {m.internal && `${t.internalNote} · `}
               <strong className="text-ink break-words">{m.mine ? texts.you : m.author}</strong>{' '}
@@ -214,7 +215,7 @@ function Open({
             </p>
             <RichText text={m.body} />
             {i === 0 && (ticket.browser !== null || ticket.page !== null) && (
-              <p className="text-muted text-[15px]">
+              <p className="text-muted text-[0.9375rem]">
                 {[ticket.browser, ticket.page].filter(Boolean).join(' · ')}
               </p>
             )}
@@ -246,7 +247,7 @@ function Open({
               <li key={e.id} className="break-words">
                 <strong>{e.who || t.asker}</strong>{' '}
                 {t.events[e.what](e.before ?? '', e.after ?? '')}
-                <span className="text-muted block text-[15px]">{when(e.at)}</span>
+                <span className="text-muted block text-[0.9375rem]">{when(e.at)}</span>
               </li>
             ))}
           </ul>
@@ -407,9 +408,7 @@ function Small({
           <Button type="submit" disabled={form.busy}>
             {action}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

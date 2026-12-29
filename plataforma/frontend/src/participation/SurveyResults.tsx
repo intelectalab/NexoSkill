@@ -42,7 +42,7 @@ export function Results({ room, shown }: { room: Room; shown: SurveyState }) {
           <div key={f.label} className="border-line bg-surface rounded-2xl border p-5">
             <dt className="text-muted">{f.label}</dt>
             <dd className="text-2xl font-bold tabular-nums">{f.value}</dd>
-            {f.hint && <dd className="text-muted text-[15px]">{f.hint}</dd>}
+            {f.hint && <dd className="text-muted text-[0.9375rem]">{f.hint}</dd>}
           </div>
         ))}
       </dl>
@@ -240,7 +240,7 @@ function Result({
           {r.texts.map((x, i) => (
             <li key={i} className="py-3">
               <PlainText text={x.text} />
-              {x.name && <p className="text-muted text-[15px]">{x.name}</p>}
+              {x.name && <p className="text-muted text-[0.9375rem]">{x.name}</p>}
             </li>
           ))}
         </ul>

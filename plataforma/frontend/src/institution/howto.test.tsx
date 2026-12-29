@@ -46,42 +46,16 @@ it('la primera vez salen los tres pasos y un ejemplo; después, solo si los pide
   expect(within(screen.getByRole('dialog')).getAllByRole('listitem')).toHaveLength(3);
 });
 
-it('cada herramienta de quien enseña o administra tiene su guía', () => {
-  // Estas muestran datos, tienen su propia ayuda al entrar o son un formulario que se explica solo
-  const none = {
-    TEACHER: [
-      '/',
-      '/mensajes',
-      '/presentar',
-      '/llevar-cursos',
-      '/creditos-ia',
-      '/plan-y-consumo',
-      '/horario',
-    ],
-    COORDINATOR: [
-      '/',
-      '/mensajes',
-      '/traslados',
-      '/auditoria',
-      '/soporte',
-      '/reclamaciones',
-      '/plantilla',
-      '/modulos',
-      '/integraciones',
-      '/institucion',
-      '/apariencia',
-      '/creditos-ia',
-      '/plan-y-consumo',
-    ],
-  };
-  for (const role of ['TEACHER', 'COORDINATOR'] as const) {
-    const all = new Set(
-      (['KINDER', 'SCHOOL', 'HIGHER', 'CENTER', 'COMPANY'] as const).flatMap((level) =>
-        screensOf({ role }, { ...PLAIN, level }).map((s) => s.path),
+it('toda entrada del menú tiene su guía, para cada persona y en cada tipo de institución', () => {
+  const levels = ['KINDER', 'PRIMARY', 'SCHOOL', 'ACADEMY', 'HIGHER', 'CENTER', 'COMPANY'] as const;
+  const missing = (['STUDENT', 'PARENT', 'TEACHER', 'COORDINATOR'] as const).flatMap((role) =>
+    [false, true].flatMap((personal) =>
+      levels.flatMap((level) =>
+        screensOf({ role }, { ...PLAIN, level, personal, ai: true })
+          .filter(({ path }) => path !== '/' && !guideFor(role, path))
+          .map(({ path }) => `${role} ${path}`),
       ),
-    );
-    expect([...all].filter((path) => !guideFor(role, path) && !none[role].includes(path))).toEqual(
-      [],
-    );
-  }
+    ),
+  );
+  expect([...new Set(missing)]).toEqual([]);
 });

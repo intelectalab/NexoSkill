@@ -194,13 +194,13 @@ function Row({ ticket, chosen }: { ticket: DeskTicket; chosen: boolean }) {
       className="border-line bg-surface hover:bg-soft aria-[current=true]:border-brand aria-[current=true]:bg-soft grid gap-1.5 rounded-xl border p-3 no-underline"
     >
       <span className="flex items-start justify-between gap-2">
-        <span className="text-muted min-w-0 text-[15px] break-words">
+        <span className="text-muted min-w-0 text-[0.9375rem] break-words">
           {ticket.code} · {ticket.who}
         </span>
         <PriorityTag of={ticket.priority} />
       </span>
       <span className="font-bold break-words">{ticket.subject}</span>
-      <span className="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px]">
+      <span className="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.9375rem]">
         <span>{ticket.area ?? t.noArea}</span>
         <DueTag ticket={ticket} />
         <span>{ticket.assignee ?? t.nobody}</span>

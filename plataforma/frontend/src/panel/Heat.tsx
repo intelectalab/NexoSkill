@@ -61,7 +61,7 @@ function Map({ visits }: { visits: Visit[] }) {
           ))}
         </div>
       )}
-      <p className="text-muted text-[15px]">
+      <p className="text-muted text-[0.9375rem]">
         {peak && t.note(best)} {night > 0 && t.night(night)}
       </p>
     </>

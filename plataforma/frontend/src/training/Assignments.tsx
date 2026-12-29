@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useState } from 'react';
 
 import { PageTitle } from '../ui/PageTitle';
@@ -225,9 +226,7 @@ function AssignForm({
           <Button type="submit" disabled={form.busy}>
             {t.assign}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

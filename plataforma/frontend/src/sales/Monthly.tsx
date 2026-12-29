@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useEffect, useState } from 'react';
 
@@ -247,7 +248,7 @@ function List({
     <>
       <div className="sheeted max-md:py-2">
         <table className="w-full text-left max-md:block">
-          <thead className="text-muted text-[15px] max-md:sr-only">
+          <thead className="text-muted text-[0.9375rem] max-md:sr-only">
             <tr>
               {t.columns.map((name) => (
                 <th key={name} scope="col" className={`${cell} font-semibold`}>
@@ -339,7 +340,7 @@ function Row({
           c.who
         )}
         {family && (
-          <span className="text-muted block text-[15px] font-normal">
+          <span className="text-muted block text-[0.9375rem] font-normal">
             {c.payers.length > 0 ? t.paysBy(c.payers) : t.noFamily}
           </span>
         )}
@@ -356,7 +357,9 @@ function Row({
           {t.states[c.state]}
         </Tag>
         {c.state !== 'PAID' && (
-          <span className="text-muted block text-[15px]">{c.checking ? t.checking : when(c)}</span>
+          <span className="text-muted block text-[0.9375rem]">
+            {c.checking ? t.checking : when(c)}
+          </span>
         )}
       </td>
       <td className={cell}>
@@ -364,7 +367,7 @@ function Row({
         {c.last ? (
           <>
             <span className="whitespace-nowrap">{day(c.last.at)}</span>
-            <span className="text-muted text-[15px] md:block"> {methods[c.last.method]}</span>
+            <span className="text-muted text-[0.9375rem] md:block"> {methods[c.last.method]}</span>
           </>
         ) : (
           t.never
@@ -449,9 +452,7 @@ function Collect({
           <Button type="submit" disabled={form.busy}>
             {t.pay}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {common.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{common.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

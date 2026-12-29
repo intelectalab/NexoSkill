@@ -1,3 +1,4 @@
+import { Cancel } from '../../ui/Cancel';
 import { useState } from 'react';
 
 import { useMay } from '../../permissions';
@@ -67,9 +68,7 @@ export function CreatePerson({
           <Button type="submit" disabled={form.busy}>
             {t.create}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

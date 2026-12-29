@@ -31,7 +31,7 @@ export function ReadyCard({
   const { shown } = q;
   return (
     <section className={`${box} border-l-brand`}>
-      <p className="text-muted text-[15px]">
+      <p className="text-muted text-[0.9375rem]">
         {q.number}. {kinds[q.kind]?.name}
         {q.topic && ` · ${q.topic}`}
       </p>
@@ -64,7 +64,7 @@ export function ReadyCard({
           </li>
         ))}
       </ul>
-      <div className="text-muted grid gap-1 text-[15px] empty:hidden">
+      <div className="text-muted grid gap-1 text-[0.9375rem] empty:hidden">
         {q.kind === 'essay' && <p>{t.essay}</p>}
         {shown.explanation && (
           <p>
@@ -81,7 +81,7 @@ export function ReadyCard({
 /** Una que no se entendió: qué falta, y en qué línea. */
 export const UnreadCard = ({ question: q }: { question: UnreadQuestion }) => (
   <section className={`${box} border-l-warn`}>
-    <p className="text-muted text-[15px]">{q.number}.</p>
+    <p className="text-muted text-[0.9375rem]">{q.number}.</p>
     <p className="font-bold break-words">{q.name || t.noText}</p>
     <p className="bg-warn-soft rounded-lg px-3 py-2">
       {q.line !== null && <strong>{t.line(q.line)} </strong>}
@@ -96,14 +96,16 @@ export function Compared({ question: q }: { question: ReadyQuestion }) {
   const right = q.shown.lines.filter((line) => line.right);
   return (
     <article className="grid gap-3">
-      <p className="text-muted text-[15px]">
+      <p className="text-muted text-[0.9375rem]">
         {q.number}. {kinds[q.kind]?.name}
         {q.topic && ` · ${q.topic}`}
       </p>
       <div className="grid items-start gap-4 md:grid-cols-2">
         <details open={window.innerWidth >= 768} className="bg-soft min-w-0 rounded-2xl px-5">
           <summary className="cursor-pointer py-4 font-bold">{t.before}</summary>
-          <p className="pb-5 font-mono text-[15px] break-words whitespace-pre-wrap">{q.before}</p>
+          <p className="pb-5 font-mono text-[0.9375rem] break-words whitespace-pre-wrap">
+            {q.before}
+          </p>
         </details>
         <div className="grid min-w-0 gap-3">
           <p className="pt-4 font-bold max-md:pt-0">{t.after}</p>
@@ -131,7 +133,7 @@ export function Compared({ question: q }: { question: ReadyQuestion }) {
             {q.kept.map((what) => (
               <li
                 key={what}
-                className="bg-ok-soft text-ok flex items-center gap-1.5 rounded-xl px-2.5 py-0.5 text-[15px] font-semibold"
+                className="bg-ok-soft text-ok flex items-center gap-1.5 rounded-xl px-2.5 py-0.5 text-[0.9375rem] font-semibold"
               >
                 <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
                 {t.kept[what]}
@@ -140,7 +142,7 @@ export function Compared({ question: q }: { question: ReadyQuestion }) {
             {q.notes.map((note) => (
               <li
                 key={note}
-                className="bg-warn-soft text-warn rounded-xl px-2.5 py-0.5 text-[15px] font-semibold"
+                className="bg-warn-soft text-warn rounded-xl px-2.5 py-0.5 text-[0.9375rem] font-semibold"
               >
                 {note}
               </li>

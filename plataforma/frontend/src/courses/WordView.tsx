@@ -1,4 +1,3 @@
-import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Loaded } from '../ui/Loaded';
 import { RichText } from '../ui/RichText';
@@ -41,9 +40,6 @@ export function WordView({
                 <RichText text={c.body} />
               </article>
             ))}
-            <Button look="plain" className="justify-self-start" onClick={onClose}>
-              {texts.categories.close}
-            </Button>
           </div>
         )}
       </Loaded>

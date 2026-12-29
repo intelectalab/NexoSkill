@@ -48,7 +48,7 @@ export function NextTag({ step }: { step: Step | null }) {
   return (
     <span
       title={step?.title}
-      className={`inline-block max-w-full rounded-full px-2.5 py-0.5 text-[15px] font-semibold break-words ${tone}`}
+      className={`inline-block max-w-full rounded-full px-2.5 py-0.5 text-[0.9375rem] font-semibold break-words ${tone}`}
     >
       {text}
     </span>

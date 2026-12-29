@@ -44,7 +44,7 @@ export function Guide({
               key={way.title}
               className="border-line grid grid-rows-[auto_auto_1fr_auto] justify-items-start gap-3 rounded-xl border p-4"
             >
-              <span className="bg-chip text-brand-ink rounded-full px-2.5 py-0.5 text-[15px] font-semibold">
+              <span className="bg-chip text-brand-ink rounded-full px-2.5 py-0.5 text-[0.9375rem] font-semibold">
                 {way.tag}
               </span>
               <h3 className="text-lg font-bold">{way.title}</h3>
@@ -67,7 +67,7 @@ export function Guide({
       <section className={card}>
         <h2 className="text-xl font-bold">{t.easy}</h2>
         <div className="grid gap-5 lg:grid-cols-2">
-          <pre className="border-line rounded-xl border p-4 font-mono text-[15px] whitespace-pre-wrap">
+          <pre className="border-line rounded-xl border p-4 font-mono text-[0.9375rem] whitespace-pre-wrap">
             {t.sample}
           </pre>
           <ol className="grid list-decimal content-around gap-2 pl-6">
@@ -155,9 +155,6 @@ export function Guide({
                 }}
               >
                 {t.upload}
-              </Button>
-              <Button look="plain" onClick={() => setFrom(null)}>
-                {texts.close}
               </Button>
             </div>
           </div>

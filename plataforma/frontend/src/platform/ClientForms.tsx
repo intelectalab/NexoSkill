@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { type ReactNode, useState } from 'react';
 
 import type { Method, Period } from '../billing/api';
@@ -58,9 +59,7 @@ function Shell({
           <Button type="submit" disabled={form.busy}>
             {action}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {plansTexts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{plansTexts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

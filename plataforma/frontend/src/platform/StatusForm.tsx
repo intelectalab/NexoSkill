@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { type FormEvent, useState } from 'react';
 
 import { type ApiError, asApiError } from '../http';
@@ -58,9 +59,7 @@ export function StatusForm({
           <Button type="submit" disabled={busy}>
             {suspending ? texts.list.suspend : texts.list.reactivate}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

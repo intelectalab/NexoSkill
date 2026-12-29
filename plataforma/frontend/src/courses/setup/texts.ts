@@ -21,6 +21,8 @@ export const texts = {
   next: 'Continuar',
   preview: 'Así se verá',
   start: {
+    create: 'Crear y seguir configurando',
+    needsName: 'Falta el nombre del curso.',
     name: 'Nombre del curso',
     from: 'Empezar desde',
     blank: 'Un curso en blanco',

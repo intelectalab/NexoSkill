@@ -37,6 +37,8 @@ export function ChangePassword({ me, onSaved }: { me: Me; onSaved: () => void })
         type="submit"
         className="justify-self-start"
         disabled={form.busy || current === '' || password === ''}
+        reason={current === '' ? t.needsCurrent : password === '' ? t.needsNew : null}
+        needs={current === '' ? t.current : texts.choose.password}
       >
         {t.submit}
       </Button>

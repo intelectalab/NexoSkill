@@ -87,7 +87,7 @@ export function Choice({
                   {o.full && <Tag warn>{t.full}</Tag>}
                 </span>
                 {o.capacity !== null && (
-                  <span className="text-muted text-[15px]">{t.places(o.capacity)}</span>
+                  <span className="text-muted text-[0.9375rem]">{t.places(o.capacity)}</span>
                 )}
                 {o.votes !== null && (
                   <>
@@ -135,6 +135,13 @@ export function Choice({
           type="submit"
           className="justify-self-start"
           disabled={form.busy || picked === null || picked === shown.mine}
+          reason={
+            picked === null
+              ? 'Elige una opción.'
+              : picked === shown.mine
+                ? 'Es la que ya elegiste: marca otra para cambiarla.'
+                : null
+          }
         >
           {shown.mine ? t.change : t.vote}
         </Button>

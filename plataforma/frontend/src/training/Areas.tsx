@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { X } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
@@ -320,9 +321,7 @@ function AreaForm({
           <Button onClick={form.run} disabled={form.busy}>
             {texts.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </div>
     </Dialog>
@@ -416,9 +415,6 @@ function Members({ area, onClose }: { area: Area; onClose: () => void }) {
             )
           }
         </Loaded>
-        <Button look="plain" className="justify-self-start" onClick={onClose}>
-          {texts.close}
-        </Button>
       </div>
     </Dialog>
   );

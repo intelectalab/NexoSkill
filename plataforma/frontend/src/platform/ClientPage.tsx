@@ -473,7 +473,7 @@ function Activity({ client, onSaved }: Part) {
           {client.notes.map((n) => (
             <li key={n.id} className="grid gap-0.5 py-3 first:pt-0">
               <p className="break-words whitespace-pre-line">{n.body}</p>
-              <p className="text-muted text-[15px]">
+              <p className="text-muted text-[0.9375rem]">
                 {n.kind === 'EMAIL' ? leads.tasks.EMAIL : leads.noteKinds[n.kind]}, {n.author},{' '}
                 {soon(n.at)}
               </p>

@@ -164,7 +164,7 @@ function WeightsForm({
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="min-w-0 text-lg font-semibold break-words">
                     {item.title}{' '}
-                    <span className="text-muted ml-2 text-[15px] font-normal">
+                    <span className="text-muted ml-2 text-[0.9375rem] font-normal">
                       {texts.kinds[item.type]}
                     </span>
                   </p>

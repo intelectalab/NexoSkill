@@ -1,0 +1,581 @@
+import { Check as CheckIcon, ChevronDown } from 'lucide-react';
+import { type ReactNode, useEffect, useState } from 'react';
+
+import {
+  adjustments,
+  barOf,
+  brandColors,
+  formalSide,
+  frameOf,
+  lookVariables,
+  marksOf,
+  tints,
+} from '../theme/brand';
+import {
+  AREAS,
+  BOXES,
+  CORNERS,
+  type Corners,
+  DOOR_LOGOS,
+  DOORS,
+  drawnAs,
+  editionOf,
+  EDITIONS,
+  type Font,
+  FONTS,
+  loadFont,
+  type Look,
+  OWN_COLORS,
+  type OwnColor,
+  PLAIN_LOOK,
+  SIZES,
+  SPACES,
+  usual,
+} from '../theme/look';
+import type { Level, SiteStyle } from '../theme/palette';
+import { type FullStyle, presets } from '../theme/presets';
+import { readStyles } from '../theme/readStyles';
+import { Button } from '../ui/Button';
+import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
+import { TextArea } from '../ui/TextArea';
+import { useSubmit } from '../ui/useSubmit';
+import { ColorField } from './ColorField';
+import { texts as t } from './lookTexts';
+import { SitePreview, type Viewer } from './SitePreview';
+import { texts } from './texts';
+
+const VIEWERS: Viewer[] = ['student', 'teacher', 'entrance'];
+
+/** Lo que las demás partes de la pantalla pueden poner en el borrador. */
+export type Put = (next: Partial<FullStyle>, message?: string | null) => void;
+
+/** El estilo entero de una institución: se prueba a la derecha y recién se aplica al guardar. */
+export function StyleEditor({
+  name,
+  logo,
+  level,
+  now,
+  header,
+  ready,
+  bring,
+  onSave,
+}: {
+  name: string;
+  logo: string | null;
+  level: Level;
+  /** El que tiene guardado. */
+  now: FullStyle;
+  header: ReactNode;
+  /** Más estilos para partir, además de los que vienen listos. */
+  ready?: (draft: FullStyle, put: Put) => ReactNode;
+  /** De dónde más traer colores. */
+  bring?: (draft: FullStyle, put: Put) => ReactNode;
+  onSave: (draft: FullStyle) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState(now);
+  const [viewer, setViewer] = useState<Viewer>('student');
+  const [said, setSaid] = useState<string | null>(null);
+  const [pasted, setPasted] = useState('');
+  const { brand_color, style, look } = draft;
+  const changed = JSON.stringify(draft) !== JSON.stringify(now);
+
+  useEffect(() => {
+    loadFont(look.font);
+    loadFont(look.titles ?? null);
+  }, [look.font, look.titles]);
+
+  const form = useSubmit(async () => {
+    await onSave(draft);
+    setSaid(t.saved);
+  });
+  const set: Put = (changes, message = null) => {
+    setDraft((current) => ({ ...current, ...changes }));
+    setSaid(message);
+  };
+  const setLook = (changes: Partial<Look>) => set({ look: { ...look, ...changes } });
+
+  const drawn = drawnAs(level, look);
+  // Con qué se ve ahora lo que todavía no eligió
+  const frame = look.frame ?? (style === 'FORMAL' ? formalSide(brand_color) : frameOf(brand_color));
+  const accent = look.accent ?? usual[drawn].accent;
+  const corners = look.corners ?? usual[drawn].corners;
+  const auto = tints(brand_color, look.frame, look).light;
+  const shown: Record<OwnColor, string> = {
+    page: look.page ?? auto.page,
+    box: look.box ?? auto.surface,
+    ink: look.ink ?? auto.ink,
+    line: look.line ?? auto.line,
+    bar: look.bar ?? auto.surface,
+  };
+  const moved = adjustments(brand_color, look);
+  const fonts = Object.fromEntries(FONTS.map((font) => [font, font]));
+
+  const paste = () => {
+    const found = readStyles(pasted);
+    const what = [
+      found.color && t.parts.colors,
+      found.font && t.parts.font(found.font),
+      found.corners && t.parts.corners,
+    ].filter((part): part is string => Boolean(part));
+    if (what.length === 0) return setSaid(t.nothing);
+    set(
+      {
+        brand_color: found.color ?? brand_color,
+        look: {
+          ...look,
+          // Con un color nuevo, los otros dos no pueden quedarse con los de antes
+          ...(found.color && { frame: found.frame ?? null, accent: found.accent ?? null }),
+          ...(found.font && { font: found.font }),
+          ...(found.corners && { corners: found.corners }),
+        },
+      },
+      t.applied(what),
+    );
+  };
+
+  return (
+    <form
+      onSubmit={form.onSubmit}
+      noValidate
+      className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]"
+    >
+      <header className="grid gap-1 lg:col-span-2">{header}</header>
+
+      <div className="grid gap-4">
+        <Part title={t.ready} open>
+          <p className="text-muted">{t.readyDetail}</p>
+          <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {Object.entries(presets).map(([title, preset]) => (
+              <li key={title} className="grid">
+                <StyleCard
+                  title={title}
+                  preset={preset}
+                  onPick={() => set(preset, t.picked(title))}
+                />
+              </li>
+            ))}
+          </ul>
+          {ready?.(draft, set)}
+        </Part>
+
+        <Part title={t.bring}>
+          <TextArea
+            label={t.paste}
+            rows={3}
+            maxLength={200000}
+            spellCheck={false}
+            placeholder={t.pasteExample}
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+          />
+          <Button
+            look="plain"
+            className="justify-self-start"
+            disabled={pasted.trim() === ''}
+            reason={pasted.trim() === '' && t.needsPaste}
+            needs={t.paste}
+            onClick={paste}
+          >
+            {t.apply}
+          </Button>
+          {bring?.(draft, set)}
+        </Part>
+
+        <Part title={t.colors} open>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <ColorField
+              names={t.color}
+              value={brand_color}
+              onChange={(value) => set({ brand_color: value })}
+              error={form.fields.brand_color}
+            />
+            <ColorField
+              names={t.frame}
+              value={frame}
+              onChange={(value) => setLook({ frame: value })}
+              error={form.fields['look.frame']}
+            />
+            <ColorField
+              names={t.accent}
+              value={accent}
+              onChange={(value) => setLook({ accent: value })}
+              error={form.fields['look.accent']}
+            />
+            {OWN_COLORS.map((one) => (
+              <div key={one} className="grid content-start gap-1">
+                <ColorField
+                  names={t[one]}
+                  value={shown[one]}
+                  onChange={(value) => setLook({ [one]: value })}
+                  error={form.fields[`look.${one}`]}
+                />
+                {look[one] && (
+                  <button
+                    type="button"
+                    onClick={() => setLook({ [one]: null })}
+                    className="text-brand-ink min-h-11 justify-self-start font-semibold"
+                  >
+                    {t.automatic}
+                    <span className="sr-only">: {t[one][0]}</span>
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          <p className="text-muted">{t.night}</p>
+        </Part>
+
+        <Part title={t.letters}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select
+              label={t.titles}
+              options={{ '': t.sameFont, ...fonts }}
+              value={look.titles ?? ''}
+              onChange={(e) => setLook({ titles: (e.target.value || null) as Font | null })}
+            />
+            <Select
+              label={t.font}
+              options={fonts}
+              value={look.font ?? usual[drawn].font}
+              onChange={(e) => setLook({ font: e.target.value as Font })}
+            />
+          </div>
+          <Choices
+            legend={t.size}
+            name="size"
+            inline
+            options={SIZES.map((one) => [one, t.sizes[one]])}
+            value={look.size ?? 'NORMAL'}
+            onChange={(size) => setLook({ size: size === 'NORMAL' ? null : size })}
+          />
+        </Part>
+
+        <Part title={t.shape} open>
+          {level === 'KINDER' ? (
+            <p className="text-muted">{t.children}</p>
+          ) : (
+            <Choices
+              legend={t.edition}
+              name="edition"
+              options={EDITIONS.map((one) => [one, ...t.editions[one]])}
+              value={look.edition ?? editionOf(level)}
+              // Cada aspecto trae su letra y sus bordes
+              onChange={(one) =>
+                setLook({
+                  edition: one === editionOf(level) ? null : one,
+                  font: null,
+                  corners: null,
+                })
+              }
+            />
+          )}
+          <Choices
+            legend={t.menu}
+            name="style"
+            options={(Object.keys(texts.appearance.styles) as SiteStyle[]).map((one) => [
+              one,
+              ...texts.appearance.styles[one],
+            ])}
+            value={style}
+            onChange={(one) => set({ style: one })}
+          />
+          <Choices
+            legend={t.boxes}
+            name="boxes"
+            inline
+            options={BOXES.map((one) => [one, t.boxNames[one]])}
+            value={look.boxes ?? 'LINE'}
+            onChange={(boxes) => setLook({ boxes: boxes === 'LINE' ? null : boxes })}
+          />
+          <Choices
+            legend={t.corners}
+            name="corners"
+            inline
+            options={CORNERS.map((one) => [one, t.cornerNames[one]])}
+            value={corners}
+            onChange={(next) => setLook({ corners: next })}
+          />
+          <Select
+            label={t.buttons}
+            options={{ '': t.sameCorners, ...t.cornerNames }}
+            value={look.buttons ?? ''}
+            onChange={(e) => setLook({ buttons: (e.target.value || null) as Corners | null })}
+          />
+          <Choices
+            legend={t.space}
+            name="space"
+            inline
+            options={SPACES.map((one) => [one, t.spaces[one]])}
+            value={look.space ?? 'NORMAL'}
+            onChange={(space) => setLook({ space: space === 'NORMAL' ? null : space })}
+          />
+          {level !== 'KINDER' && (
+            <Choices
+              legend={t.areas}
+              name="areas"
+              options={AREAS.map((one) => [one, ...t.areaNames[one]])}
+              value={look.areas ?? 'VARIED'}
+              onChange={(areas) => setLook({ areas })}
+            />
+          )}
+        </Part>
+
+        <Part title={t.entrance} onOpen={() => setViewer('entrance')}>
+          <Choices
+            legend={t.door}
+            name="door"
+            inline
+            options={DOORS.map((one) => [one, t.doors[one]])}
+            value={look.door ?? 'LEFT'}
+            onChange={(door) => {
+              setLook({ door: door === 'LEFT' ? null : door });
+              setViewer('entrance');
+            }}
+          />
+          <div className="max-w-60">
+            <ColorField
+              names={t.door_color}
+              value={look.door_color ?? look.frame ?? brandColors(brand_color).side}
+              onChange={(value) => {
+                setLook({ door_color: value });
+                setViewer('entrance');
+              }}
+              error={form.fields['look.door_color']}
+            />
+            {look.door_color && (
+              <button
+                type="button"
+                onClick={() => setLook({ door_color: null })}
+                className="text-brand-ink min-h-11 font-semibold"
+              >
+                {t.automatic}
+                <span className="sr-only">: {t.door_color[0]}</span>
+              </button>
+            )}
+          </div>
+          <Choices
+            legend={t.doorLogo}
+            name="door_logo"
+            inline
+            options={DOOR_LOGOS.map((one) => [one, t.doorLogos[one]])}
+            value={look.door_logo ?? 'NORMAL'}
+            onChange={(size) => {
+              setLook({ door_logo: size === 'NORMAL' ? null : size });
+              setViewer('entrance');
+            }}
+          />
+        </Part>
+      </div>
+
+      <section className="grid gap-4 lg:sticky lg:top-20">
+        <h2 className="text-2xl font-bold">{t.preview}</h2>
+        <div className="flex flex-wrap gap-2">
+          {VIEWERS.map((one) => (
+            <button
+              key={one}
+              type="button"
+              aria-pressed={viewer === one}
+              onClick={() => setViewer(one)}
+              className="border-line aria-pressed:bg-brand aria-pressed:text-on-brand aria-pressed:border-brand rounded-button min-h-11 border px-4 font-semibold"
+            >
+              {t.viewers[one]}
+            </button>
+          ))}
+        </div>
+        {(['light', 'dark'] as const).map((scheme) => (
+          <figure key={scheme} className="grid gap-1.5">
+            <div style={{ colorScheme: scheme }}>
+              <SitePreview
+                large
+                viewer={viewer}
+                name={name}
+                logo={logo}
+                color={brand_color}
+                // El personal de un jardín trabaja con el aspecto escolar
+                level={level === 'KINDER' ? 'SCHOOL' : level}
+                style={style}
+                look={look}
+              />
+            </div>
+            <figcaption className="text-muted">{t.schemes[scheme]}</figcaption>
+          </figure>
+        ))}
+        {moved.length === 0 ? (
+          <p className="flex gap-2">
+            <CheckIcon aria-hidden="true" className="text-ok mt-0.5 size-5 shrink-0" />
+            {t.readable}
+          </p>
+        ) : (
+          <div className="grid gap-2">
+            <h3 className="font-bold">{t.adjusted(moved.length)}</h3>
+            <ul className="grid gap-2">
+              {moved.map(({ part, from, to }) => (
+                <li key={part} className="flex items-start gap-2">
+                  <Dot color={from} />
+                  <Dot color={to} />
+                  <span>
+                    <b>{t[part][0]}.</b> {t.why[part]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <div className="border-line bg-page sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t py-4 lg:col-span-2">
+        {form.message && <Notice>{form.message}</Notice>}
+        <Button
+          type="submit"
+          disabled={form.busy || !changed}
+          reason={!changed && said !== t.saved && t.unchanged}
+        >
+          {t.save}
+        </Button>
+        <Button
+          look="plain"
+          onClick={() =>
+            set(
+              {
+                brand_color: usual[level].color,
+                style: 'COVER',
+                look: { ...PLAIN_LOOK, frame: usual[level].frame },
+              },
+              t.initialDone,
+            )
+          }
+        >
+          {t.initial}
+        </Button>
+        <p role="status" className={said === t.saved ? 'text-ok font-semibold' : 'text-muted'}>
+          {said ?? (changed ? t.pending : '')}
+        </p>
+      </div>
+    </form>
+  );
+}
+
+const Dot = ({ color }: { color: string }) => (
+  <span
+    aria-hidden="true"
+    className="border-line mt-0.5 size-5 shrink-0 rounded-full border"
+    style={{ background: color }}
+  />
+);
+
+function Choices<T extends string>({
+  legend,
+  name,
+  options,
+  value,
+  onChange,
+  inline = false,
+}: {
+  legend: string;
+  name: string;
+  options: (readonly [T, string, string?])[];
+  value: T;
+  onChange: (value: T) => void;
+  inline?: boolean;
+}): ReactNode {
+  return (
+    <fieldset>
+      <legend className="mb-1.5 font-semibold">{legend}</legend>
+      <div className={inline ? 'flex flex-wrap gap-2' : 'grid gap-2'}>
+        {options.map(([option, title, detail]) => (
+          <label
+            key={option}
+            className="border-line bg-surface has-checked:border-brand-ink flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+          >
+            <input
+              type="radio"
+              name={name}
+              value={option}
+              checked={value === option}
+              onChange={() => onChange(option)}
+              className="accent-brand size-5 shrink-0"
+            />
+            <span>
+              <b>{title}</b>
+              {detail && <span className="text-muted"> {detail}</span>}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Una parte de la pantalla, que se abre para verla. */
+function Part({
+  title,
+  open = false,
+  onOpen,
+  children,
+}: {
+  title: string;
+  open?: boolean;
+  onOpen?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <details
+      open={open}
+      onToggle={(e) => {
+        if (e.currentTarget.open) onOpen?.();
+      }}
+      className="border-line bg-surface group rounded-2xl border"
+    >
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 [&::-webkit-details-marker]:hidden">
+        <h2 className="text-xl font-bold">{title}</h2>
+        <ChevronDown
+          aria-hidden="true"
+          className="text-muted size-5 shrink-0 transition-transform group-open:rotate-180"
+        />
+      </summary>
+      <div className="grid gap-5 px-5 pb-5">{children}</div>
+    </details>
+  );
+}
+
+/** Un estilo entero en pequeño: su menú, su fondo, una caja y un botón. */
+export function StyleCard({
+  title,
+  preset: { brand_color, style, look },
+  onPick,
+}: {
+  title: string;
+  preset: FullStyle;
+  onPick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      className="border-line hover:border-brand-ink grid content-start gap-1.5 rounded-xl border p-1.5 text-left"
+    >
+      <span
+        aria-hidden="true"
+        {...marksOf(look)}
+        style={lookVariables(brand_color, style, look)}
+        className="bg-page grid h-[5rem] grid-cols-[1fr_3fr] overflow-hidden rounded-lg [color-scheme:light]"
+      >
+        <span className="bg-frame grid content-start p-1.5">
+          <span className="bg-accent block h-1.5 rounded-full" />
+        </span>
+        <span className="grid content-start gap-1.5">
+          <span
+            className="border-line block h-3 border-b"
+            style={{ background: look.bar ? barOf(look.bar).fill : 'var(--color-surface)' }}
+          />
+          <span className="border-line bg-surface mx-1.5 grid gap-1 rounded-2xl border p-1.5">
+            <span className="font-display text-ink text-sm leading-none font-bold">Aa</span>
+            <span className="bg-brand rounded-button block h-2.5 w-8" />
+          </span>
+        </span>
+      </span>
+      <span className="px-1 font-semibold break-words">{title}</span>
+    </button>
+  );
+}

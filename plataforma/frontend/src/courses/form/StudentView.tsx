@@ -72,9 +72,6 @@ export function StudentView({
               {t.screens[key]}
             </Button>
           ))}
-          <Button look="plain" className="ml-auto" onClick={onClose}>
-            {t.close}
-          </Button>
         </div>
         <p className="text-muted">{t.note}</p>
         {on === 'PHONE' ? (

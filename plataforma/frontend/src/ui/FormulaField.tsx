@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { asApiError, request } from '../http';
 import { Field } from './Field';
 import { Formula } from './Formula';
+import { Dialog } from './Dialog';
 import { useMath } from './formula/load';
 import type { MathHandle } from './formula/MathBox';
 import { MathField } from './formula/MathField';
@@ -349,7 +350,11 @@ function Written({
             latex={start ?? ''}
             hint={visualTexts.saved}
             onClose={() => setEditing(false)}
-            otherwise={null}
+            otherwise={
+              <Dialog title={visualTexts.title} onClose={() => setEditing(false)}>
+                <p role="alert">{visualTexts.failed}</p>
+              </Dialog>
+            }
             onDone={async (latex) => {
               try {
                 onValue(await toLine(latex));

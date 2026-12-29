@@ -29,7 +29,7 @@ export function EntryChip({
         onOpen();
       }}
       title={short(e)}
-      className={`text-ink relative w-full rounded-md px-1.5 py-1 text-left text-[13px] leading-tight font-semibold hover:brightness-95 ${paint[e.group]} ${
+      className={`text-ink relative w-full rounded-md px-1.5 py-1 text-left text-[0.8125rem] leading-tight font-semibold hover:brightness-95 ${paint[e.group]} ${
         e.draft ? 'border-muted border border-dashed' : ''
       } ${e.cancelled ? 'line-through' : ''} ${e.movable ? 'cursor-grab' : ''}`}
     >

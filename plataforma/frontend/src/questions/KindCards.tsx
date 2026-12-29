@@ -57,7 +57,7 @@ export function KindCards({
                     />
                     {kind.name}
                   </p>
-                  <p className="text-muted text-[15px]">{kind.detail}</p>
+                  <p className="text-muted text-[0.9375rem]">{kind.detail}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button

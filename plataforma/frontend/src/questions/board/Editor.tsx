@@ -228,7 +228,7 @@ export function Editor({
           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="font-semibold">{t.editor}</p>
-              <p className="text-muted text-[15px]">{t.editorHint}</p>
+              <p className="text-muted text-[0.9375rem]">{t.editorHint}</p>
             </div>
             <div className="flex shrink-0 gap-2">
               <button
@@ -364,7 +364,7 @@ function Badge({ piece, place }: { piece: Piece; place: number }) {
   return (
     <span
       aria-hidden="true"
-      className={`border-surface absolute -top-2 -left-2 grid size-6 place-items-center rounded-full border-2 text-[14px] leading-none font-bold ${look}`}
+      className={`border-surface absolute -top-2 -left-2 grid size-6 place-items-center rounded-full border-2 text-[0.875rem] leading-none font-bold ${look}`}
     >
       {piece.role === 'target' ? place : <Icon className="size-3.5" strokeWidth={3.5} />}
     </span>

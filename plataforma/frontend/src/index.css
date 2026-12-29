@@ -57,11 +57,11 @@
   --color-world-4: #1f7347;
   --color-world-5: #6b3fb3;
 
-  --radius-lg: 0.1875rem;
-  --radius-xl: 0.25rem;
-  --radius-2xl: 0.25rem;
-  /* Botones: redondos solo en kinder */
-  --radius-button: 0.25rem;
+  /* El juego intermedio del prototipo: 10, 13, 17 y 11 */
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.8125rem;
+  --radius-2xl: 1.0625rem;
+  --radius-button: 0.6875rem;
 
   /* La etiqueta de los forros */
   --color-label: #ffffff;
@@ -314,10 +314,10 @@
     --text-2xl: 1.4375rem;
     --text-3xl: 1.6875rem;
     --text-4xl: 1.9375rem;
-    --radius-lg: 0.3125rem;
-    --radius-xl: 0.4375rem;
-    --radius-2xl: 0.5625rem;
-    --radius-button: 0.4375rem;
+    --radius-lg: 0.625rem;
+    --radius-xl: 0.8125rem;
+    --radius-2xl: 1.0625rem;
+    --radius-button: 0.6875rem;
     --color-accent: #5fd0c5;
     --color-on-accent: #08203a;
     --color-box: var(--color-surface);
@@ -360,10 +360,10 @@
     --text-2xl: 1.4375rem;
     --text-3xl: 1.6875rem;
     --text-4xl: 1.9375rem;
-    --radius-lg: 0.3125rem;
-    --radius-xl: 0.4375rem;
-    --radius-2xl: 0.5625rem;
-    --radius-button: 0.4375rem;
+    --radius-lg: 0.625rem;
+    --radius-xl: 0.8125rem;
+    --radius-2xl: 1.0625rem;
+    --radius-button: 0.6875rem;
     --color-accent: #ffd166;
     --color-on-accent: #102a43;
     --color-box: var(--color-surface);
@@ -406,10 +406,10 @@
     --text-2xl: 1.4rem;
     --text-3xl: 1.6rem;
     --text-4xl: 1.75rem;
-    --radius-lg: 0.25rem;
-    --radius-xl: 0.375rem;
-    --radius-2xl: 0.5rem;
-    --radius-button: 0.375rem;
+    --radius-lg: 0.625rem;
+    --radius-xl: 0.8125rem;
+    --radius-2xl: 1.0625rem;
+    --radius-button: 0.6875rem;
     --color-accent: #ffd166;
   }
 
@@ -437,9 +437,9 @@
     [data-level='SCHOOL'],
     [data-level='ACADEMY']
   ) {
-    --radius-xl: 0.25rem;
-    --radius-2xl: 0.375rem;
-    --radius-button: 0.25rem;
+    --radius-xl: 0.4375rem;
+    --radius-2xl: 0.5625rem;
+    --radius-button: 0.4375rem;
   }
 }
 
@@ -462,7 +462,7 @@
   [data-level='COMPANY']:not([data-site]) body,
   [data-level='ACADEMY'],
   [data-level='ACADEMY'] body {
-    font-size: 16px;
+    font-size: 1rem;
   }
 
   /* Que un nombre largo o un selector de archivo no ensanche la página en un teléfono. */
@@ -473,7 +473,7 @@
   body {
     background: var(--color-page);
     color: var(--color-ink);
-    font-size: 17px;
+    font-size: 1.0625rem;
     line-height: 1.45;
     caret-color: var(--color-brand-ink);
   }
@@ -802,6 +802,23 @@ dialog > .ML__keyboard {
   }
 }
 
+/* El pie de una ventana con formulario: sus botones quedan a la vista mientras se desplaza lo demás */
+.dialog-body form > div:last-child:has(> button[type='submit'], > span > button[type='submit']) {
+  position: sticky;
+  bottom: -1.5rem;
+  z-index: 5;
+  margin-inline: -1.5rem;
+  margin-bottom: -1.5rem;
+  padding: 0.875rem 1.5rem;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+/* Junto a un botón que dice qué le falta, los demás conservan su alto */
+.flex:has(> span > button[aria-describedby]) {
+  align-items: flex-start;
+}
+
 /* Una tabla en su hoja: la última fila termina en el borde de la caja */
 @utility sheeted {
   border-width: 1px;
@@ -839,5 +856,48 @@ dialog > .ML__keyboard {
   }
   to {
     background-position: -50% 0;
+  }
+}
+
+/*
+ * Las cajas de una institución que no las quiere con línea. Fuera de las capas: pesa más que la clase de cada caja.
+ * Una vista previa lleva su propia marca: no hereda la de la página.
+ */
+[data-boxes='LINE'],
+[data-boxes='PLAIN'] {
+  --box-shade: none;
+}
+[data-boxes='SHADOW'] {
+  --box-shade: 0 1px 4px rgb(0 0 0 / 0.16);
+}
+[data-boxes='RAISED'] {
+  --box-shade: 0 6px 22px rgb(0 0 0 / 0.14);
+}
+:is([data-boxes='SHADOW'], [data-boxes='RAISED'], [data-boxes='PLAIN'])
+  :is(.sheet, .sheeted, .rounded-2xl.border:is(.border-line, .border-box-line)):not(
+    .border-dashed,
+    [data-boxes='LINE'] *
+  ) {
+  border-color: transparent;
+  box-shadow: var(--box-shade);
+}
+
+/* La barra de arriba con su color. Lo que se abre desde ella es una ventana, y conserva los suyos. */
+[data-bar='OWN'] .bar:not([data-bar='PLAIN'] *) {
+  background: var(--bar);
+  color: var(--bar-ink);
+  border-color: var(--bar-line);
+
+  & :is(.text-muted, .text-brand-ink, .max-sm\:text-ink):not(dialog *) {
+    color: var(--bar-ink);
+  }
+  & :is(.border-line, .sm\:border-line):not(dialog *) {
+    border-color: var(--bar-line);
+  }
+  & .sm\:bg-surface:not(dialog *) {
+    background: transparent;
+  }
+  & :is(.hover\:bg-soft:hover, [aria-current='page']):not(dialog *) {
+    background: var(--bar-soft);
   }
 }

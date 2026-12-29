@@ -149,7 +149,7 @@ function Ready({ shown: p }: { shown: Package }) {
         <Box aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
         <span className="min-w-0">
           <span className="block font-semibold break-words">{p.title ?? p.name}</span>
-          <span role="status" className="text-muted block text-[15px]">
+          <span role="status" className="text-muted block text-[0.9375rem]">
             {p.status === 'CHECKING'
               ? t.checking
               : [p.version && t.kind(p.version), p.mastery !== null && t.mastery(p.mastery)]

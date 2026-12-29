@@ -9,7 +9,7 @@ const cell = 'border-line border-b py-2.5 pr-2 align-top last:pr-0 sm:pr-3';
 export function PlanTable({ parts, total }: { parts: PlanPart[]; total: string | null }) {
   return (
     <div className="grid gap-3 overflow-x-auto">
-      <table className="w-full text-left text-[15px]">
+      <table className="w-full text-left text-[0.9375rem]">
         <thead className="text-muted">
           <tr>
             {t.columns.map((name) => (
@@ -49,7 +49,7 @@ export function PlanRules({
   plan: { in_order: boolean; opens_unpaid: boolean; paid_certificate: boolean };
 }) {
   return (
-    <ul className="text-muted grid gap-1 text-[15px]">
+    <ul className="text-muted grid gap-1 text-[0.9375rem]">
       {plan.in_order && <li>{t.rules.inOrder}</li>}
       {!plan.opens_unpaid && <li>{t.rules.waits}</li>}
       {plan.paid_certificate && <li>{t.rules.certificate}</li>}

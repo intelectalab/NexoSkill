@@ -66,7 +66,7 @@ function Form({ rules }: { rules: Rules }) {
               </Check>
             ))}
           </div>
-          <p className="text-muted text-[15px]">{t.urgent}</p>
+          <p className="text-muted text-[0.9375rem]">{t.urgent}</p>
         </fieldset>
       )}
       <Check checked={v.path} onChange={(e) => set({ path: e.target.checked })}>

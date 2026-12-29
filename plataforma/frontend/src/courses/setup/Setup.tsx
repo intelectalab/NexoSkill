@@ -157,7 +157,7 @@ export function Setup({
               world: v.world,
             }}
           >
-            <span className="text-[15px]">
+            <span className="text-[0.9375rem]">
               {say(
                 factsOf({
                   sections: course.sections.length,
@@ -176,10 +176,10 @@ export function Setup({
                   : money(onSale)}
               </b>
               {byModules && (
-                <span className="text-muted block text-[15px]">{moduleTexts.toStart}</span>
+                <span className="text-muted block text-[0.9375rem]">{moduleTexts.toStart}</span>
               )}
               {!byModules && (offer?.parts ?? 1) > 1 && (
-                <span className="text-muted block text-[15px]">
+                <span className="text-muted block text-[0.9375rem]">
                   {texts.sale.each(
                     offer?.parts ?? 1,
                     money(eachPart(onSale, offer?.parts ?? 1)[0]),

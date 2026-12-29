@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
@@ -633,9 +634,7 @@ function Buttons({ yes, busy, onClose }: { yes: string; busy: boolean; onClose: 
       <Button type="submit" disabled={busy}>
         {yes}
       </Button>
-      <Button look="plain" onClick={onClose}>
-        {texts.cancel}
-      </Button>
+      <Cancel onClose={onClose}>{texts.cancel}</Cancel>
     </div>
   );
 }

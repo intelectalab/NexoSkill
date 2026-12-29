@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { Pencil, Trash2, Users, X } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
@@ -154,9 +155,7 @@ function GroupName({
           <Button type="submit" disabled={form.busy}>
             {texts.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>
@@ -244,9 +243,6 @@ function Members({ group, onClose }: { group: Group; onClose: () => void }) {
             ))}
           </ul>
         )}
-        <Button look="plain" onClick={onClose}>
-          {texts.close}
-        </Button>
       </div>
     </Dialog>
   );

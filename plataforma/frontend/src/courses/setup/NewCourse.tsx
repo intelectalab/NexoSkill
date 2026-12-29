@@ -5,6 +5,7 @@ import { useMay } from '../../permissions';
 import { navigate } from '../../router';
 import { useFeature, useSay } from '../../template';
 import { Button } from '../../ui/Button';
+import { Cancel } from '../../ui/Cancel';
 import { Field } from '../../ui/Field';
 import { Link } from '../../ui/Link';
 import { Loaded } from '../../ui/Loaded';
@@ -36,7 +37,7 @@ export function NewCourse({ id }: { id: string | null }) {
           </Link>
           <PageTitle>{say(texts.title)}</PageTitle>
         </div>
-        <p className="text-muted max-w-prose text-[15px]">{say(texts.autosave)}</p>
+        <p className="text-muted max-w-prose text-[0.9375rem]">{say(texts.autosave)}</p>
       </div>
       {id === null ? <Start /> : <Fill id={id} />}
     </section>
@@ -115,9 +116,15 @@ function Start() {
             error={form.fields.starts_on}
           />
         )}
-        <div className="flex justify-end">
-          <Button type="submit" disabled={form.busy}>
-            {texts.next}
+        <div className="flex flex-wrap items-start justify-end gap-3">
+          <Cancel onClose={() => navigate('/cursos')} dirty={title.trim() !== ''} />
+          <Button
+            type="submit"
+            disabled={form.busy || title.trim() === ''}
+            reason={title.trim() === '' && t.needsName}
+            needs={say(t.name)}
+          >
+            {t.create}
           </Button>
         </div>
       </form>

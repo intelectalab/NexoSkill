@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { Check as CheckIcon, Plus } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
@@ -45,7 +46,7 @@ function One({
     <article className={card}>
       <header className="grid gap-1">
         <h2 className="text-xl font-bold break-words">{item.title}</h2>
-        <p className="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px]">
+        <p className="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.9375rem]">
           <Tag>
             {item.course === null
               ? t.for[item.audience]
@@ -113,7 +114,7 @@ function Missing({ id, onClose }: { id: string; onClose: () => void }) {
                 {all.map((f) => (
                   <li key={f.id} className="py-2">
                     <p className="font-semibold break-words">{f.name}</p>
-                    <p className="text-muted text-[15px] break-words">
+                    <p className="text-muted text-[0.9375rem] break-words">
                       {f.students || t.noStudents}
                     </p>
                   </li>
@@ -130,9 +131,6 @@ function Missing({ id, onClose }: { id: string; onClose: () => void }) {
                   {t.remind}
                 </Button>
               )}
-              <Button look="plain" onClick={onClose}>
-                {t.close}
-              </Button>
             </div>
           </div>
         )}
@@ -357,9 +355,7 @@ function Write({
             <Button type="submit" disabled={form.busy}>
               {f.submit}
             </Button>
-            <Button look="plain" onClick={onClose}>
-              {f.cancel}
-            </Button>
+            <Cancel onClose={onClose}>{f.cancel}</Cancel>
           </div>
         </form>
       )}

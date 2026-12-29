@@ -31,6 +31,7 @@ import { pageAt, pagesOf } from './menu';
 import { Money } from './Money';
 import { OneClient } from './OneClient';
 import { Plans } from './Plans';
+import { StylePage } from './StylePage';
 import { News } from './News';
 import { PlanCoupons } from './PlanCoupons';
 import { HelpArticles } from './HelpArticles';
@@ -121,6 +122,8 @@ export function PlatformApp() {
           <Services />
         </main>
       );
+    if (/^\/instituciones\/[^/]+$/.test(path) && me.permissions.includes('institutions.edit'))
+      return <StylePage key={path} id={path.split('/')[2] ?? ''} />;
     if (path === '/instituciones')
       return (
         <Institutions

@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { PageTitle } from '../ui/PageTitle';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
@@ -137,9 +138,7 @@ function NewsForm({
           <Button type="submit" disabled={form.busy}>
             {t.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

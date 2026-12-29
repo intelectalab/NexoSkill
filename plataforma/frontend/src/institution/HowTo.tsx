@@ -25,7 +25,7 @@ function Steps({ guide }: { guide: HowTo }) {
           <li key={step} className="flex gap-3">
             <span
               aria-hidden="true"
-              className="bg-chip text-brand-ink grid size-7 shrink-0 place-items-center rounded-full text-[15px] font-bold"
+              className="bg-chip text-brand-ink grid size-7 shrink-0 place-items-center rounded-full text-[0.9375rem] font-bold"
             >
               {i + 1}
             </span>
@@ -49,7 +49,7 @@ export function HowToButton({ guide, name }: { guide: HowTo; name: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-brand-ink hover:bg-soft flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full text-[15px] font-semibold max-sm:w-11 sm:px-3"
+        className="text-brand-ink hover:bg-soft flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full text-[0.9375rem] font-semibold max-sm:w-11 sm:px-3"
       >
         <Lightbulb aria-hidden="true" className="size-5.5 sm:size-4.5" strokeWidth={1.8} />
         <span className="max-md:sr-only">{t.open}</span>

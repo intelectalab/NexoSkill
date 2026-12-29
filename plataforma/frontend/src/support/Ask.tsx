@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useState } from 'react';
 
 import { currentPath, navigate } from '../router';
@@ -177,7 +178,7 @@ export function Ask({
         {told.length > 0 && (
           <fieldset className="grid gap-1">
             <legend className="font-semibold">{texts.desk.raiseShare}</legend>
-            <p className="text-muted text-[15px]">{texts.desk.raiseShareAbout}</p>
+            <p className="text-muted text-[0.9375rem]">{texts.desk.raiseShareAbout}</p>
             {told.map((text, i) => (
               <Check
                 key={i}
@@ -191,14 +192,12 @@ export function Ask({
             ))}
           </fieldset>
         )}
-        <p className="text-muted text-[15px]">{t.sees}</p>
+        <p className="text-muted text-[0.9375rem]">{t.sees}</p>
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={form.busy || choices === null}>
             {t.send}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

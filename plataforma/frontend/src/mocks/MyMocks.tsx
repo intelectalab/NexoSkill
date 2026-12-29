@@ -74,7 +74,7 @@ function Table({
   const label = 'text-muted md:hidden';
   return (
     <table className="block w-full border-separate border-spacing-0 text-left md:table">
-      <thead className="text-muted hidden text-[15px] md:table-header-group">
+      <thead className="text-muted hidden text-[0.9375rem] md:table-header-group">
         <tr>
           {[name, questions, time, top, action].map((title, i) => (
             <th key={title} scope="col" className="border-line border-b px-3 py-2 font-medium">

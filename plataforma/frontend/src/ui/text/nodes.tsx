@@ -34,7 +34,7 @@ function EmbedBox({ node, getPos, deleteNode, selected }: NodeViewProps) {
       <div inert={block.type === 'file'}>
         <EmbedView block={block} />
       </div>
-      <div className="clear-both flex flex-wrap gap-2 pt-2 text-[15px]">
+      <div className="clear-both flex flex-wrap gap-2 pt-2 text-[0.9375rem]">
         {(block.type === 'image' || block.type === 'video') && (
           <button type="button" className={small} onClick={() => edit(block, getPos() ?? 0)}>
             {t.change}

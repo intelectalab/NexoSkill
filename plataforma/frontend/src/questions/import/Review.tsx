@@ -91,13 +91,20 @@ export function Review({
     ready.length + (again ? open.reduce((n, s) => n + (s.result?.repeats.length ?? 0), 0) : 0);
   const images = open.reduce((n, s) => n + (s.result?.images ?? 0), 0);
   const topics = [...new Set(open.flatMap((s) => s.result?.new_topics ?? []))];
+  const found = ready.length + wrong.length + repeated;
+  /** Lo primero que falta para guardar: por qué, y en qué campo. */
   const missing =
-    settings.level === '' ||
-    (images > 0 && (choices.author.trim() === '' || choices.license === ''));
+    settings.level === ''
+      ? { why: t.needsLevel, field: t.level }
+      : images > 0 && choices.author.trim() === ''
+        ? { why: t.needsAuthor, field: t.author }
+        : images > 0 && choices.license === ''
+          ? { why: t.needsLicense, field: t.license }
+          : null;
 
   const figures = [
-    { name: t.found, n: ready.length + wrong.length + repeated, list: null },
-    { name: t.ready, n: ready.length, list: ready },
+    { name: t.found, n: found, list: null },
+    { name: t.ready, n: toSave, list: ready },
     { name: t.wrong, n: wrong.length, list: null },
     { name: t.repeated, n: repeated, list: null },
   ];
@@ -154,6 +161,29 @@ export function Review({
           ))}
         </ul>
       )}
+      {toSave + repeated > 0 && (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Select
+            label={t.level}
+            options={{
+              ...(settings.level === '' ? { '': t.chooseLevel } : {}),
+              ...Object.fromEntries(Object.entries(texts.levels)),
+            }}
+            value={settings.level}
+            onChange={(e) => onSettings({ ...settings, level: e.target.value })}
+          />
+          {repeated > 0 && (
+            <Select
+              label={texts.import.upload.exists}
+              options={texts.import.upload.ways}
+              value={settings.repeated}
+              onChange={(e) =>
+                onSettings({ ...settings, repeated: e.target.value as Settings['repeated'] })
+              }
+            />
+          )}
+        </div>
+      )}
       <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {figures.map(({ name, n, list }) => (
           <div key={name} className={`${card} grid content-start gap-1`}>
@@ -174,6 +204,11 @@ export function Review({
           </div>
         ))}
       </dl>
+      {repeated > 0 && !again && (
+        <p className="bg-warn-soft rounded-xl px-4 py-3">
+          {t.leftOut(repeated, texts.import.upload.ways[settings.repeated], toSave + repeated)}
+        </p>
+      )}
 
       {wrong.length + failed.length > 0 && (
         <div
@@ -184,7 +219,7 @@ export function Review({
         >
           <table className="w-full text-left max-sm:block">
             <thead className="max-sm:sr-only">
-              <tr className="text-[15px]">
+              <tr className="text-[0.9375rem]">
                 {t.columns.map((c, i) => (
                   <th key={c} scope="col" className="pr-4 pb-2">
                     {i === 3 ? <span className="sr-only">{c}</span> : c}
@@ -265,29 +300,6 @@ export function Review({
         </section>
       )}
 
-      {toSave + repeated > 0 && (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Select
-            label={t.level}
-            options={{
-              ...(settings.level === '' ? { '': t.chooseLevel } : {}),
-              ...Object.fromEntries(Object.entries(texts.levels)),
-            }}
-            value={settings.level}
-            onChange={(e) => onSettings({ ...settings, level: e.target.value })}
-          />
-          {repeated > 0 && (
-            <Select
-              label={texts.import.upload.exists}
-              options={texts.import.upload.ways}
-              value={settings.repeated}
-              onChange={(e) =>
-                onSettings({ ...settings, repeated: e.target.value as Settings['repeated'] })
-              }
-            />
-          )}
-        </div>
-      )}
       {topics.length > 0 && settings.topic === '' && ready.length > 0 && (
         <p className="text-muted">
           {t.topics(topics.slice(0, NAMED).join(', '), Math.max(0, topics.length - NAMED))}
@@ -295,8 +307,13 @@ export function Review({
       )}
       <div className="flex flex-wrap gap-3">
         {toSave > 0 && (
-          <Button onClick={onSave} disabled={busy !== null || missing}>
-            {texts.import.save(toSave)}
+          <Button
+            onClick={onSave}
+            disabled={busy !== null || missing !== null}
+            reason={busy === null ? (missing?.why ?? null) : null}
+            needs={missing?.field}
+          >
+            {t.save(toSave, found)}
           </Button>
         )}
         <Button look="plain" onClick={report} disabled={busy !== null}>
@@ -315,7 +332,7 @@ export function Review({
 }
 
 const Problem = ({ text }: { text: string }) => (
-  <span className="bg-warn-soft text-warn inline-block rounded-xl px-2.5 py-0.5 text-[15px] font-semibold">
+  <span className="bg-warn-soft text-warn inline-block rounded-xl px-2.5 py-0.5 text-[0.9375rem] font-semibold">
     {text}
   </span>
 );
@@ -444,9 +461,11 @@ function See({
             <Compared key={key} question={question} />
           ),
         )}
-        <Button look={asks ? 'main' : 'plain'} className="justify-self-start" onClick={onClose}>
-          {asks ? t.done : texts.close}
-        </Button>
+        {asks && (
+          <Button className="justify-self-start" onClick={onClose}>
+            {t.done}
+          </Button>
+        )}
       </div>
     </Dialog>
   );

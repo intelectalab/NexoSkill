@@ -43,7 +43,7 @@ export function MonthGrid({
         <span
           key={d}
           aria-hidden="true"
-          className="bg-soft text-muted px-1 py-2 text-center text-[13px] font-semibold md:px-2 md:text-left"
+          className="bg-soft text-muted px-1 py-2 text-center text-[0.8125rem] font-semibold md:px-2 md:text-left"
         >
           {d}
         </span>
@@ -111,7 +111,7 @@ export function MonthGrid({
                       e.stopPropagation();
                       onDay(k);
                     }}
-                    className="text-brand-ink hover:bg-soft w-full rounded-md px-1.5 py-1 text-left text-[13px] font-semibold"
+                    className="text-brand-ink hover:bg-soft w-full rounded-md px-1.5 py-1 text-left text-[0.8125rem] font-semibold"
                   >
                     {t.more(list.length - fit + 1)}
                   </button>

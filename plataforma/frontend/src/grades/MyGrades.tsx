@@ -110,7 +110,7 @@ export function CourseMarks({ shown, theirs = false }: { shown: MyGrades; theirs
                 >
                   <span className="min-w-0 flex-1 basis-52">
                     <span className="block font-semibold break-words">{item.title}</span>
-                    <span className="text-muted block text-[15px]">
+                    <span className="text-muted block text-[0.9375rem]">
                       {texts.kinds[item.type]}
                       {item.group && ` · ${item.group}`} ·{' '}
                       {item.substitute

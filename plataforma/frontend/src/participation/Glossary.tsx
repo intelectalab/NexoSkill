@@ -1,3 +1,4 @@
+import { buttonTexts } from '../ui/dialogTexts';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
@@ -116,7 +117,7 @@ export function Glossary({
                   <PlainText text={e.meaning} />
                   {e.image && <PostFiles files={[{ ...e.image, name: e.term }]} />}
                   {e.author && !e.author.staff && (
-                    <p className="text-muted text-[15px]">
+                    <p className="text-muted text-[0.9375rem]">
                       {t.by(e.author.me ? 'ti' : e.author.name)}
                     </p>
                   )}
@@ -238,7 +239,11 @@ function NewEntry({
       />
       {review && <p className="text-muted">{texts.reviewNote}</p>}
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={form.busy || uploading}>
+        <Button
+          type="submit"
+          disabled={form.busy || uploading}
+          reason={uploading && buttonTexts.uploading}
+        >
           {texts.save}
         </Button>
         <Button look="plain" onClick={onClose}>

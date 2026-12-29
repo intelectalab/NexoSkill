@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
 import { dayOf } from '../dates';
-import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
@@ -50,7 +49,7 @@ export function Report({ api, onClose }: { api: DeskApi; onClose: () => void }) 
                 <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                   {columns.map((key) => (
                     <div key={key} className="bg-soft grid content-start gap-1 rounded-xl p-3">
-                      <dt className="text-muted text-[15px]">{t.sums[key]}</dt>
+                      <dt className="text-muted text-[0.9375rem]">{t.sums[key]}</dt>
                       <dd className="text-xl font-bold">{values(r)[key]}</dd>
                     </div>
                   ))}
@@ -58,7 +57,7 @@ export function Report({ api, onClose }: { api: DeskApi; onClose: () => void }) 
                 <p className="text-muted">{t.average}</p>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-xl text-left">
-                    <thead className="text-muted text-[15px]">
+                    <thead className="text-muted text-[0.9375rem]">
                       <tr>
                         <th className="p-2">{t.byArea}</th>
                         {columns.map((key) => (
@@ -97,9 +96,6 @@ export function Report({ api, onClose }: { api: DeskApi; onClose: () => void }) 
             )
           }
         </Loaded>
-        <Button look="plain" className="justify-self-start" onClick={onClose}>
-          {t.close}
-        </Button>
       </div>
     </Dialog>
   );

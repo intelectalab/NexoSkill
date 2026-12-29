@@ -124,7 +124,7 @@ export function QuestionPicker({
                 <span className="line-clamp-2 break-words">
                   <WithFormulas text={q.stem} />
                 </span>
-                <span className="text-muted text-[15px]">{kinds[q.kind]?.name}</span>
+                <span className="text-muted text-[0.9375rem]">{kinds[q.kind]?.name}</span>
               </span>
               <span className="ml-auto flex shrink-0">
                 <button
@@ -220,7 +220,7 @@ export function QuestionPicker({
                     <span className="line-clamp-2 break-words">
                       <WithFormulas text={q.stem} />
                     </span>
-                    <span className="text-muted text-[15px]">
+                    <span className="text-muted text-[0.9375rem]">
                       {kinds[q.kind]?.name} · {q.topic} · {texts.bank.level(q.level)}
                     </span>
                   </span>

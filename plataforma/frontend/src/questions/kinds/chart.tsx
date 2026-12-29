@@ -46,7 +46,7 @@ function Bars({
     <figure aria-hidden="true" className="grid gap-1">
       {scale.unit && <figcaption className="text-muted">{scale.unit}</figcaption>}
       <div className="flex gap-2">
-        <div className="text-muted relative my-3 w-12 shrink-0 text-right text-[15px] tabular-nums">
+        <div className="text-muted relative my-3 w-12 shrink-0 text-right text-[0.9375rem] tabular-nums">
           {[0, 0.25, 0.5, 0.75, 1].map((part) => (
             <span
               key={part}
@@ -91,7 +91,7 @@ function Bars({
       </div>
       <div className="flex gap-1 pl-14 sm:gap-3 sm:px-3 sm:pl-17">
         {bars.map(({ id, text }) => (
-          <span key={id} className="flex-1 text-center text-[15px] leading-tight break-words">
+          <span key={id} className="flex-1 text-center text-[0.9375rem] leading-tight break-words">
             {text}
           </span>
         ))}

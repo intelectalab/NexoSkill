@@ -37,7 +37,7 @@ export function CourseCard({
         <div className="flex items-start justify-between gap-2">
           <div className="grid min-w-0 gap-0.5">
             {course.category && (
-              <span className="text-muted text-[15px] break-words">{course.category}</span>
+              <span className="text-muted text-[0.9375rem] break-words">{course.category}</span>
             )}
             <h2 className="min-w-0">
               {to ? (

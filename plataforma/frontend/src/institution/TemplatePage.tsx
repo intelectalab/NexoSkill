@@ -62,22 +62,11 @@ const rowsOf = ({ home }: Template): Row[] => [
   ...BLOCKS.filter((block) => !home.includes(block)).map((block) => ({ block, on: false })),
 ];
 
-/** Una muestra, con qué enseña y cómo salir. */
-const Seen = ({
-  note,
-  onClose,
-  children,
-}: {
-  note: string;
-  onClose: () => void;
-  children: ReactNode;
-}) => (
+/** Una muestra, con qué enseña. */
+const Seen = ({ note, children }: { note: string; children: ReactNode }) => (
   <div className="grid gap-4">
     <p className="text-muted">{note}</p>
     {children}
-    <Button look="plain" className="justify-self-start" onClick={onClose}>
-      {t.close}
-    </Button>
   </div>
 );
 
@@ -354,14 +343,14 @@ export function TemplatePage({
       </section>
       {seeing === 'entrance' && (
         <Dialog wide title={t.seeEntrance} onClose={() => setSeeing(null)}>
-          <Seen note={t.sampleEntrance} onClose={() => setSeeing(null)}>
+          <Seen note={t.sampleEntrance}>
             <EntrancePreview institution={institution} />
           </Seen>
         </Dialog>
       )}
       {seeing === 'student' && (
         <Dialog wide title={inOwnWords(t.seeStudent)} onClose={() => setSeeing(null)}>
-          <Seen note={t.sample} onClose={() => setSeeing(null)}>
+          <Seen note={t.sample}>
             <SitePreview
               large
               name={institution.name}

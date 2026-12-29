@@ -1,3 +1,4 @@
+import { buttonTexts } from '../ui/dialogTexts';
 import { Empty } from '../ui/Empty';
 import { MessageCircle } from 'lucide-react';
 import { useState } from 'react';
@@ -257,7 +258,12 @@ function NewPost({
         />
       )}
       {review && <p className="text-muted">{texts.reviewNote}</p>}
-      <Button type="submit" className="justify-self-start" disabled={form.busy || uploading}>
+      <Button
+        type="submit"
+        className="justify-self-start"
+        disabled={form.busy || uploading}
+        reason={uploading && buttonTexts.uploading}
+      >
         {t.post}
       </Button>
     </form>

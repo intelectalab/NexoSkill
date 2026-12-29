@@ -18,7 +18,7 @@ export const FONTS = [
 ] as const;
 export type Font = (typeof FONTS)[number];
 
-export const CORNERS = ['SQUARE', 'SOFT', 'ROUND'] as const;
+export const CORNERS = ['SQUARE', 'SOFT', 'MEDIUM', 'ROUND'] as const;
 export type Corners = (typeof CORNERS)[number];
 
 export const EDITIONS = ['FORMAL', 'COMPACT', 'SCHOOL'] as const;
@@ -28,8 +28,21 @@ export type Edition = (typeof EDITIONS)[number];
 export const AREAS = ['VARIED', 'BRAND'] as const;
 export type Areas = (typeof AREAS)[number];
 
+/** El tamaño de la letra y el aire entre las cosas. Lo normal no se guarda: es no elegir. */
+export const SIZES = ['NORMAL', 'LARGE', 'LARGER'] as const;
+export const SPACES = ['COMPACT', 'NORMAL', 'WIDE'] as const;
+/** Cómo se dibujan las cajas: con una línea, con sombra, levantadas o lisas. */
+export const BOXES = ['LINE', 'SHADOW', 'RAISED', 'PLAIN'] as const;
+/** Dónde va el dibujo o la foto del ingreso, y de qué tamaño su logo. */
+export const DOORS = ['LEFT', 'RIGHT', 'TOP', 'NONE'] as const;
+export const DOOR_LOGOS = ['SMALL', 'NORMAL', 'LARGE'] as const;
+
+/** Los colores que, si no se eligen, salen solos del principal y del menú. */
+export const OWN_COLORS = ['page', 'box', 'ink', 'line', 'bar'] as const;
+export type OwnColor = (typeof OWN_COLORS)[number];
+
 /** Lo que una institución cambia del aspecto de su tipo. Null: como viene. */
-export interface Look {
+export interface Look extends Partial<Record<OwnColor | 'door_color', string | null>> {
   /** El fondo del menú. */
   frame: string | null;
   /** Lo que resalta: el botón de la franja, las señales del menú. */
@@ -38,6 +51,15 @@ export interface Look {
   corners: Corners | null;
   edition: Edition | null;
   areas?: Areas | null;
+  /** La letra de los títulos, si no es la del texto. */
+  titles?: Font | null;
+  size?: Exclude<(typeof SIZES)[number], 'NORMAL'> | null;
+  space?: Exclude<(typeof SPACES)[number], 'NORMAL'> | null;
+  /** Los bordes de los botones, si no son los de las cajas. */
+  buttons?: Corners | null;
+  boxes?: Exclude<(typeof BOXES)[number], 'LINE'> | null;
+  door?: Exclude<(typeof DOORS)[number], 'LEFT'> | null;
+  door_logo?: Exclude<(typeof DOOR_LOGOS)[number], 'NORMAL'> | null;
 }
 export const PLAIN_LOOK: Look = {
   frame: null,
@@ -47,6 +69,14 @@ export const PLAIN_LOOK: Look = {
   edition: null,
   areas: null,
 };
+
+/** Lo que ve un niño en su pantalla: sus colores de siempre, con el menú y el acento de su institución. */
+export const childLook = ({ frame, accent, areas }: Look): Look => ({
+  ...PLAIN_LOOK,
+  frame,
+  accent,
+  areas: areas ?? null,
+});
 
 /** De qué tipo toma sus tamaños y sus cajas cada aspecto. */
 const like: Record<Edition, Level> = { FORMAL: 'HIGHER', COMPACT: 'COMPANY', SCHOOL: 'SCHOOL' };
@@ -96,14 +126,14 @@ export const usual: Record<
     frame: '#102a43',
     accent: '#ffd166',
     font: 'Work Sans',
-    corners: 'SOFT',
+    corners: 'MEDIUM',
   },
   HIGHER: {
     color: '#0b5fb3',
     frame: '#0a2a4d',
     accent: '#5fd0c5',
     font: 'Source Sans 3',
-    corners: 'SOFT',
+    corners: 'MEDIUM',
   },
   COMPANY: {
     color: '#c2410c',
@@ -117,6 +147,7 @@ export const usual: Record<
 const radii: Record<Corners, [lg: string, xl: string, xxl: string, button: string]> = {
   SQUARE: ['0.1875rem', '0.1875rem', '0.25rem', '0.1875rem'],
   SOFT: ['0.3125rem', '0.4375rem', '0.5625rem', '0.4375rem'],
+  MEDIUM: ['0.625rem', '0.8125rem', '1.0625rem', '0.6875rem'],
   ROUND: ['0.875rem', '1.125rem', '1.625rem', '9999px'],
 };
 
@@ -144,9 +175,17 @@ const familyOf = (font: Font) =>
   `'${font === 'Poppins' || font === 'Lato' ? font : `${font} Variable`}', system-ui, sans-serif`;
 
 /** La letra y los bordes elegidos. Lo que no se eligió queda como lo trae su tipo. */
-export function shapeVariables({ font, corners }: Look): Record<string, string> {
+export function shapeVariables({
+  font,
+  titles,
+  corners,
+  buttons,
+  space,
+}: Look): Record<string, string> {
   const variables: Record<string, string> = {};
   if (font) variables['--font-sans'] = variables['--font-display'] = familyOf(font);
+  if (titles) variables['--font-display'] = familyOf(titles);
+  if (space) variables['--spacing'] = space === 'WIDE' ? '0.275rem' : '0.23rem';
   if (corners) {
     const [lg, xl, xxl, button] = radii[corners];
     Object.assign(variables, {
@@ -156,5 +195,10 @@ export function shapeVariables({ font, corners }: Look): Record<string, string> 
       '--radius-button': button,
     });
   }
+  if (buttons) variables['--radius-button'] = radii[buttons][3];
   return variables;
 }
+
+/** Cuánto crece todo lo que se lee. Se suma al tamaño que cada persona tenga en su navegador. */
+export const sizeOf = ({ size }: Look) =>
+  size === 'LARGER' ? '118.75%' : size === 'LARGE' ? '109.375%' : '';

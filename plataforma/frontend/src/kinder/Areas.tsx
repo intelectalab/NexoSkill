@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
@@ -35,7 +36,7 @@ export function Areas({ courseId }: { courseId: string }) {
                 <li key={c.id} className="flex flex-wrap items-center gap-3 px-2 py-3">
                   <div className="min-w-0 flex-1 basis-48">
                     <p className="font-semibold break-words">{c.name}</p>
-                    <p className="text-muted text-[15px]">
+                    <p className="text-muted text-[0.9375rem]">
                       {t.done(Object.keys(c.levels).length)}
                       {c.comment && ` · ${t.commented}`}
                     </p>
@@ -107,9 +108,7 @@ function Assess({
           <Button type="submit" disabled={form.busy}>
             {t.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

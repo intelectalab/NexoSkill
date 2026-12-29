@@ -247,7 +247,6 @@ export function LeadCard({
             {tab === 'files' && <FileList lead={shown} />}
             {tab === 'proposals' && <Proposals lead={shown} api={api} onSaved={update} />}
             <div className="border-line flex flex-wrap justify-between gap-3 border-t pt-4">
-              <Button onClick={onClose}>{t.close}</Button>
               <Button look="plain" onClick={() => setDoing('remove')}>
                 {texts.remove}
               </Button>
@@ -433,12 +432,12 @@ function Activity({ lead }: { lead: OpenLead }) {
     <ul className="grid gap-3">
       {lead.notes.map((note) =>
         note.kind === 'SYSTEM' ? (
-          <li key={note.id} className="text-muted px-1 text-[15px] break-words">
+          <li key={note.id} className="text-muted px-1 text-[0.9375rem] break-words">
             {note.body} {note.author} · {when(note.at)}
           </li>
         ) : (
           <li key={note.id} className={box}>
-            <p className="text-muted text-[15px]">
+            <p className="text-muted text-[0.9375rem]">
               <strong className="text-ink">{texts.noteKinds[note.kind]}</strong>{' '}
               {[when(note.at), note.minutes && n.lasted(note.minutes), note.author]
                 .filter(Boolean)
@@ -449,7 +448,7 @@ function Activity({ lead }: { lead: OpenLead }) {
         ),
       )}
       <li className={box}>
-        <p className="text-muted text-[15px]">
+        <p className="text-muted text-[0.9375rem]">
           <strong className="text-ink">
             {lead.origin ? texts.origins[lead.origin] : texts.sources[lead.source]}
           </strong>{' '}

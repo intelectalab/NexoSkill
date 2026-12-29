@@ -147,7 +147,7 @@ function Areas({
                   {taking.length > 0 && (
                     <>
                       <Bar label={t.progress(name)} value={progress} max={100} />
-                      <span className="text-[15px]">{t.sofar(progress, taking.length)}</span>
+                      <span className="text-[0.9375rem]">{t.sofar(progress, taking.length)}</span>
                     </>
                   )}
                 </span>

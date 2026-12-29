@@ -145,7 +145,7 @@ function One({
                   key={`${m.topic}${m.at}`}
                   className="grid grid-cols-[minmax(0,1fr)] gap-1.5 py-4"
                 >
-                  <p className="text-muted text-[15px] break-words">
+                  <p className="text-muted text-[0.9375rem] break-words">
                     {m.reply ? t.replied(m.title) : (m.title ?? t.wrote)}, {when(m.at)}
                   </p>
                   <RichText text={m.body} />

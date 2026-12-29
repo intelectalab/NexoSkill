@@ -137,9 +137,6 @@ export function PersonDialog({
             {!suspended && <p className="text-muted">{t.suspendDetail}</p>}
           </section>
         )}
-        <Button look="plain" onClick={onClose}>
-          {texts.close}
-        </Button>
       </div>
     </Dialog>
   );

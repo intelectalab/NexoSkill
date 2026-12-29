@@ -51,7 +51,7 @@ export function EntryDialog({
       <div className="grid gap-5">
         <div className="grid justify-items-start gap-1">
           <span
-            className={`text-ink rounded-md px-2 py-1 text-[15px] font-semibold ${paint[e.group]}`}
+            className={`text-ink rounded-md px-2 py-1 text-[0.9375rem] font-semibold ${paint[e.group]}`}
           >
             {c.kinds[e.kind]}
           </span>
@@ -156,9 +156,11 @@ export function EntryDialog({
               </Button>
             </>
           )}
-          <Button look="plain" onClick={part === null ? onClose : () => setPart(null)}>
-            {part === null ? t.close : t.cancel}
-          </Button>
+          {part !== null && (
+            <Button look="plain" onClick={() => setPart(null)}>
+              {t.cancel}
+            </Button>
+          )}
         </div>
       </div>
     </Dialog>

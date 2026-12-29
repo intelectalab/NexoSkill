@@ -251,7 +251,15 @@ export const texts = {
       reading: (at: number, of: number) => `Leyendo ${String(at)} de ${String(of)}…`,
       savingFiles: (at: number, of: number) => `Guardando ${String(at)} de ${String(of)}…`,
       found: 'Encontradas',
-      ready: 'Listas',
+      ready: 'Se guardarán',
+      save: (n: number, of: number) => `Guardar ${String(n)} de ${String(of)}`,
+      needsLevel: 'Falta elegir el nivel de las que no lo traen.',
+      needsAuthor: 'Falta decir quién hizo las imágenes.',
+      needsLicense: 'Falta elegir la licencia de las imágenes.',
+      leftOut: (n: number, way: string, all: number) =>
+        n === 1
+          ? `La repetida queda fuera porque elegiste «${way}». Cambia ese campo y se guardan las ${String(all)}.`
+          : `Las ${String(n)} repetidas quedan fuera porque elegiste «${way}». Cambia ese campo y se guardan las ${String(all)}.`,
       wrong: 'Por revisar',
       repeated: 'Repetidas',
       see: 'Ver',

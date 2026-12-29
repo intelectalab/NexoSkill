@@ -50,10 +50,12 @@ export function HomeGames({ child }: { child: Child }) {
                         {worlds[task.world]}
                         {game && `: ${gameNames[game]}`}
                       </p>
-                      <p className="text-muted text-[15px]">{t.until(plainDay(task.due_on))}</p>
+                      <p className="text-muted text-[0.9375rem]">
+                        {t.until(plainDay(task.due_on))}
+                      </p>
                     </div>
                     <span
-                      className={`shrink-0 rounded-full px-3 py-1 text-[15px] font-semibold ${task.done ? 'bg-ok-soft text-ok' : 'bg-surface'}`}
+                      className={`shrink-0 rounded-full px-3 py-1 text-[0.9375rem] font-semibold ${task.done ? 'bg-ok-soft text-ok' : 'bg-surface'}`}
                     >
                       {task.done ? t.done : t.pending}
                     </span>
@@ -99,7 +101,7 @@ export function HomeGames({ child }: { child: Child }) {
               ))}
             </div>
             <p className="font-semibold">{t.played(time.minutes)}</p>
-            <p className="text-muted text-[15px]">{t.safe}</p>
+            <p className="text-muted text-[0.9375rem]">{t.safe}</p>
           </section>
           {homes && homes.devices.length > 0 && (
             <Homes child={child} devices={homes.devices} onSaved={setHomes} />
@@ -131,7 +133,7 @@ function Homes({
           <li key={device.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div>
               <p className="font-semibold">{t.since(day(device.since))}</p>
-              <p className="text-muted text-[15px]">
+              <p className="text-muted text-[0.9375rem]">
                 {device.last ? t.last(when(device.last)) : t.unused}
               </p>
             </div>

@@ -90,7 +90,7 @@ export function ToGrade() {
                         {p.team ?? nameOf(p.student)}
                       </span>
                       <span className="block break-words">{p.title}</span>
-                      <span className="text-muted block text-[15px]">
+                      <span className="text-muted block text-[0.9375rem]">
                         {p.course.title} · {when(p.at)}
                         {p.answers !== null && ` · ${q.answers(p.answers)}`}
                       </span>

@@ -120,7 +120,7 @@ function Step({
         <Icon aria-hidden="true" className="size-7" />
         <span className="text-ink font-bold break-words hyphens-auto">{topic.title}</span>{' '}
         <span className={`font-semibold ${ink}`}>{texts.states[topic.state]}</span>{' '}
-        <span className="text-ink text-[15px] tabular-nums">
+        <span className="text-ink text-[0.9375rem] tabular-nums">
           {t.levels(topic.mastered, topic.total)}
         </span>
         <span className="sr-only">. {t.go(topic.next)}</span>

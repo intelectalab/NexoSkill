@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { Plus } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
@@ -179,9 +180,7 @@ function CampusForm({
           <Button type="submit" disabled={form.busy}>
             {texts.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

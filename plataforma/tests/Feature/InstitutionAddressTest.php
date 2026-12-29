@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Platform\Domain\InstitutionAddress;
-use App\Modules\Tenancy\Application\Look;
+use App\Modules\Tenancy\Application\Contracts\Look;
 use App\Modules\Tenancy\Application\Template;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\QueryException;

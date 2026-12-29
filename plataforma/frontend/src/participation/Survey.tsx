@@ -1,3 +1,4 @@
+import { buttonTexts } from '../ui/dialogTexts';
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '../http';
@@ -184,7 +185,7 @@ export function Answer({
         {pages.length > 1 && (
           <div className="grid gap-1">
             <Bar part={at + 1} total={pages.length} />
-            <p role="status" className="text-muted text-[15px] tabular-nums">
+            <p role="status" className="text-muted text-[0.9375rem] tabular-nums">
               {t.step(at + 1, pages.length)}
             </p>
           </div>
@@ -206,7 +207,11 @@ export function Answer({
         ))}
         {form.message && <Notice>{form.message}</Notice>}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={form.busy || uploading}>
+          <Button
+            type="submit"
+            disabled={form.busy || uploading}
+            reason={uploading && buttonTexts.uploading}
+          >
             {last ? t.send : t.next}
           </Button>
           {at > 0 && (

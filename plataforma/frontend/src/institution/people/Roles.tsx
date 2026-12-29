@@ -1,3 +1,4 @@
+import { Cancel } from '../../ui/Cancel';
 import { Plus } from 'lucide-react';
 import { PageTitle } from '../../ui/PageTitle';
 import { useState } from 'react';
@@ -64,7 +65,7 @@ export function Roles() {
                         .join(' · ')}
                     </p>
                     {(role.locked || role.mine) && (
-                      <p className="text-muted text-[15px]">
+                      <p className="text-muted text-[0.9375rem]">
                         {!role.locked
                           ? t.mine
                           : role.base_role === 'COORDINATOR'
@@ -221,9 +222,7 @@ function RoleForm({
               {t.remove}
             </Button>
           )}
-          <Button look="plain" onClick={onClose}>
-            {common.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{common.cancel}</Cancel>
         </div>
         {role !== null && !role.system && role.people > 0 && (
           <p className="text-muted">{t.inUse}</p>

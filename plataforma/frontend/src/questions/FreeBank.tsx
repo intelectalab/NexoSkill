@@ -110,7 +110,7 @@ export function FreeBank({
           )}
         </>
       )}
-      <p className="text-muted text-[15px]">{t.check}</p>
+      <p className="text-muted text-[0.9375rem]">{t.check}</p>
     </div>
   );
 }

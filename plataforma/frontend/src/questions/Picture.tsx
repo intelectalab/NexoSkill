@@ -1,7 +1,6 @@
 import { type ReactNode, useContext, useState } from 'react';
 
 import { ChildContext } from '../theme/child';
-import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { type Image, lookOf } from './images';
 import { texts } from './texts';
@@ -15,7 +14,7 @@ export function Credit({ image, plain = false }: { image: Image; plain?: boolean
   if (!image.author || !image.license) return null;
   const { license, source = '', license_url: terms = '' } = image;
   return (
-    <span className="text-muted text-[15px] break-words">
+    <span className="text-muted text-[0.9375rem] break-words">
       {terms !== '' && !noLink ? (
         <>
           {t.credit(image.author, '')}
@@ -113,9 +112,6 @@ export function Figure({ image }: { image: Image }) {
         <Dialog title={t.figure} size="full" onClose={() => setOpen(false)}>
           <div className="grid gap-5">
             <Picture image={image} />
-            <Button look="plain" className="justify-self-start" onClick={() => setOpen(false)}>
-              {texts.close}
-            </Button>
           </div>
         </Dialog>
       )}

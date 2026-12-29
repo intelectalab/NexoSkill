@@ -2,7 +2,6 @@ import { Plus, School } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { navigate } from '../router';
-import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { FinderBox, type Hit, matching } from '../ui/FinderBox';
 import type { Admin } from './api';
@@ -96,9 +95,6 @@ export function TeamCreate({ admin, onClose }: { admin: Admin; onClose: () => vo
             </li>
           ))}
         </ul>
-        <Button look="plain" className="justify-self-start" onClick={onClose}>
-          {t.close}
-        </Button>
       </div>
     </Dialog>
   );

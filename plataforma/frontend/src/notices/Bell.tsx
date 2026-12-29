@@ -107,10 +107,10 @@ export function Bell() {
                           <span className={`block break-words ${n.read ? '' : 'font-bold'}`}>
                             {n.title}
                           </span>
-                          <span className="text-muted line-clamp-6 block text-[15px] break-words whitespace-pre-line">
+                          <span className="text-muted line-clamp-6 block text-[0.9375rem] break-words whitespace-pre-line">
                             {n.body}
                           </span>
-                          <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-[15px]">
+                          <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-[0.9375rem]">
                             <span className="text-muted">{when(n.at)}</span>
                             {n.action && (
                               <span className="text-brand-ink font-semibold">{n.action}</span>
@@ -138,9 +138,6 @@ export function Bell() {
                 }}
               >
                 {t.all}
-              </Button>
-              <Button look="plain" onClick={() => setOpen(false)}>
-                {t.close}
               </Button>
             </div>
           </div>

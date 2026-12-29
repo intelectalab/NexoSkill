@@ -6,10 +6,9 @@ namespace App\Modules\Tenancy\Http;
 
 use App\Modules\Files\Application\Contracts\ImageStore;
 use App\Modules\Tenancy\Application\Contracts\Features;
-use App\Modules\Tenancy\Application\Look;
+use App\Modules\Tenancy\Application\Contracts\Look;
 use App\Modules\Tenancy\Application\Template;
 use App\Shared\Tenancy\Level;
-use App\Shared\Tenancy\SiteStyle;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,29 +21,10 @@ final class AppearanceController
 {
     public function __invoke(Request $request, TenantContext $context, Features $features): JsonResponse
     {
-        $request->merge(['brand_color' => mb_strtolower($request->string('brand_color')->value())]);
-        $look = $request->input('look');
-        if (is_array($look)) {
-            foreach (Look::COLORS as $name) {
-                $look[$name] = is_string($look[$name] ?? null) ? mb_strtolower($look[$name]) : $look[$name] ?? null;
-            }
-            $request->merge(['look' => $look]);
-        }
+        Look::prepare($request);
         $request->validate(
-            [
-                'brand_color' => ['required', 'regex:/^#[0-9a-f]{6}$/D'],
-                'level' => ['sometimes', 'required', Rule::enum(Level::class)],
-                'style' => ['sometimes', 'required', Rule::enum(SiteStyle::class)],
-                'look' => ['sometimes', 'array'],
-                'look.frame' => ['nullable', 'regex:/^#[0-9a-f]{6}$/D'],
-                'look.accent' => ['nullable', 'regex:/^#[0-9a-f]{6}$/D'],
-                'look.font' => ['nullable', Rule::in(Look::FONTS)],
-                'look.corners' => ['nullable', Rule::in(Look::CORNERS)],
-                'look.edition' => ['nullable', Rule::in(Look::EDITIONS)],
-                'look.areas' => ['nullable', Rule::in(Look::AREAS)],
-            ],
-            ['brand_color.*' => 'Elige un color.', 'level.*' => 'Elige un tipo de institución.', 'style.*' => 'Elige un diseño.',
-                'look.frame.*' => 'Elige un color.', 'look.accent.*' => 'Elige un color.', 'look.font.*' => 'Elige una letra de la lista.', 'look.corners.*' => 'Elige un borde.', 'look.edition.*' => 'Elige un aspecto.', 'look.areas.*' => 'Elige una opción.'],
+            [...Look::rules(), 'level' => ['sometimes', 'required', Rule::enum(Level::class)]],
+            [...Look::messages(), 'level.*' => 'Elige un tipo de institución.'],
         );
         /** @var array<string, string|null> $wanted */
         $wanted = $request->only(['brand_color', 'level', 'style']);

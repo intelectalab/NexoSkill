@@ -90,7 +90,7 @@ export function SpotBoard({
               />
             )}
             <span
-              className={`absolute grid -translate-1/2 place-items-center rounded-full font-bold shadow-md ${r === undefined ? 'size-8' : 'size-6 text-[15px]'} ${looks[look]}`}
+              className={`absolute grid -translate-1/2 place-items-center rounded-full font-bold shadow-md ${r === undefined ? 'size-8' : 'size-6 text-[0.9375rem]'} ${looks[look]}`}
               style={{ left: `${String(x)}%`, top: `${String(y)}%` }}
             >
               {text}

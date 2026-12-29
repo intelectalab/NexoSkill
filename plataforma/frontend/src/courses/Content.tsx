@@ -108,7 +108,7 @@ export function Content({
             {content.new_tab === false ? t.openHere : t.openLink}{' '}
             <ExternalLink aria-hidden="true" className="size-5" />
           </a>
-          <p className="text-muted text-[15px]">
+          <p className="text-muted text-[0.9375rem]">
             {content.new_tab === false ? t.linkHere : t.linkNote}
           </p>
         </div>
@@ -140,7 +140,7 @@ export function Content({
                 <FileText aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
                 <span className="min-w-0 flex-1 basis-40">
                   <span className="block font-semibold break-all">{file.name}</span>
-                  <span className="text-muted block text-[15px]">{size(file.size)}</span>
+                  <span className="text-muted block text-[0.9375rem]">{size(file.size)}</span>
                 </span>
                 {file.read && (
                   <button

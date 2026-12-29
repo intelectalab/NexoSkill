@@ -59,7 +59,7 @@ export function EntryRow({
             {e.title}
           </Link>
         )}
-        <p className="text-muted text-[15px] break-words">
+        <p className="text-muted text-[0.9375rem] break-words">
           {t.kinds[e.kind]}
           {!e.all_day && ` · ${e.minutes === null ? hour(e.at) : t.lasts(e.at, e.minutes)}`}
           {e.course && !e.all_day && ` · ${e.course.title}`}

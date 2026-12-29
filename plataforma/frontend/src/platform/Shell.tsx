@@ -163,7 +163,7 @@ export function Shell({
           >
             <Search aria-hidden="true" className="max-sm:text-ink size-5 shrink-0" />
             <span className="flex-1 truncate text-left max-sm:sr-only">{finderTexts.search}</span>
-            <kbd className="border-line rounded-md border px-1.5 font-sans text-[13px] max-2xl:hidden">
+            <kbd className="border-line rounded-md border px-1.5 font-sans text-[0.8125rem] max-2xl:hidden">
               Ctrl K
             </kbd>
           </button>
@@ -172,7 +172,7 @@ export function Shell({
             <button
               type="button"
               onClick={() => setDialog('create')}
-              className="bg-accent text-on-accent rounded-button flex min-h-11 shrink-0 items-center gap-1 px-3 text-[15px] font-semibold hover:brightness-95 lg:min-h-9"
+              className="bg-accent text-on-accent rounded-button flex min-h-11 shrink-0 items-center gap-1 px-3 text-[0.9375rem] font-semibold hover:brightness-95 lg:min-h-9"
             >
               <Plus aria-hidden="true" className="size-5 sm:size-4" />
               <span className="max-sm:sr-only">{finderTexts.create}</span>

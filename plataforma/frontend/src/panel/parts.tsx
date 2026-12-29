@@ -34,7 +34,7 @@ const t = texts;
 export const DAY = 24 * 60 * 60 * 1000;
 const PERIODS = [7, 30, 90, 180] as const;
 export const small =
-  'border-line bg-surface hover:bg-soft rounded-button inline-flex min-h-11 items-center justify-center gap-1.5 border-2 px-3.5 text-[15px] font-semibold no-underline disabled:opacity-50 lg:min-h-9';
+  'border-line bg-surface hover:bg-soft rounded-button inline-flex min-h-11 items-center justify-center gap-1.5 border-2 px-3.5 text-[0.9375rem] font-semibold no-underline disabled:opacity-50 lg:min-h-9';
 
 export interface Figure {
   to: string;
@@ -151,7 +151,7 @@ export function PanelPage({
                   type="button"
                   aria-pressed={days === p}
                   onClick={() => onDays(p)}
-                  className={`rounded-button min-h-11 px-1 font-semibold whitespace-nowrap max-sm:flex-1 max-sm:text-[15px] sm:px-5 ${
+                  className={`rounded-button min-h-11 px-1 font-semibold whitespace-nowrap max-sm:flex-1 max-sm:text-[0.9375rem] sm:px-5 ${
                     days === p ? 'bg-frame text-frame-ink' : ''
                   }`}
                 >
@@ -207,7 +207,9 @@ export function Figures({ items }: { items: Figure[] }) {
             className="border-line bg-surface hover:border-brand-ink group grid grid-rows-[auto_auto_1fr] gap-1.5 rounded-2xl border p-4 no-underline"
           >
             <span className="flex min-h-10 items-start justify-between gap-2">
-              <span className="text-muted text-[15px] leading-tight font-medium">{say(name)}</span>
+              <span className="text-muted text-[0.9375rem] leading-tight font-medium">
+                {say(name)}
+              </span>
               <span
                 aria-hidden="true"
                 className="bg-soft text-brand-ink grid size-9 shrink-0 place-items-center rounded-lg"
@@ -225,7 +227,7 @@ export function Figures({ items }: { items: Figure[] }) {
               {trend ? (
                 <Change trend={trend} />
               ) : (
-                <span className="text-muted text-[15px] leading-tight">{say(detail)}</span>
+                <span className="text-muted text-[0.9375rem] leading-tight">{say(detail)}</span>
               )}
               <ArrowUpRight
                 aria-hidden="true"
@@ -380,7 +382,7 @@ export function Courses({
     <div className="relative -mx-1 overflow-x-auto px-1">
       <table className="w-full text-left">
         <thead>
-          <tr className="text-muted text-[15px]">
+          <tr className="text-muted text-[0.9375rem]">
             {[t.courses.course, t.courses.students, t.courses.progress, t.courses.passing].map(
               (name) => (
                 <th key={name} scope="col" className="pr-3 pb-2 font-medium">
@@ -401,7 +403,7 @@ export function Courses({
                 <th scope="row" className={`${cell} min-w-32 font-bold break-words`}>
                   {c.title}
                   {!c.published && (
-                    <span className="text-muted block text-[15px] font-normal">
+                    <span className="text-muted block text-[0.9375rem] font-normal">
                       {t.courses.draft}
                     </span>
                   )}
@@ -415,7 +417,7 @@ export function Courses({
                         value={facts.progress}
                         max={100}
                       />
-                      <span className="text-[15px] tabular-nums">{facts.progress}%</span>
+                      <span className="text-[0.9375rem] tabular-nums">{facts.progress}%</span>
                     </>
                   ) : (
                     '—'

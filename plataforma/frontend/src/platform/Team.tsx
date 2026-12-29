@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useDeferredValue, useState } from 'react';
 
 import { PageTitle } from '../ui/PageTitle';
@@ -416,9 +417,7 @@ function Buttons({
       <Button type="submit" disabled={busy}>
         {action}
       </Button>
-      <Button look="plain" onClick={onClose}>
-        {texts.cancel}
-      </Button>
+      <Cancel onClose={onClose}>{texts.cancel}</Cancel>
     </div>
   );
 }

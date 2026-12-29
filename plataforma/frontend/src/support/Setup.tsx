@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
@@ -114,18 +115,18 @@ export function Setup({
                 >
                   <span className="grid">
                     <strong className="text-lg break-words">{a.name}</strong>
-                    <span className="text-muted text-[15px]">
+                    <span className="text-muted text-[0.9375rem]">
                       {t.openHours(daysText(a.days), a.opens, a.closes)}
                     </span>
                   </span>
                   <span className="break-words">
-                    <span className="text-muted block text-[15px]">{t.attends}</span>
+                    <span className="text-muted block text-[0.9375rem]">{t.attends}</span>
                     {a.people.map(nameOf).join(', ') || t.nobodyYet}
                   </span>
                   <dl className="grid grid-cols-4 gap-2">
                     {priorities.map((p) => (
                       <div key={p}>
-                        <dt className="text-muted text-[15px]">{t.priorities[p]}</dt>
+                        <dt className="text-muted text-[0.9375rem]">{t.priorities[p]}</dt>
                         <dd className="font-semibold">{span(a.hours[p] * 60, dayHours(a))}</dd>
                       </div>
                     ))}
@@ -181,9 +182,6 @@ export function Setup({
             </ul>
           </>
         )}
-        <Button look="plain" className="justify-self-start" onClick={onClose}>
-          {t.close}
-        </Button>
       </div>
     </Dialog>
   );
@@ -285,9 +283,7 @@ function Buttons({ busy, onClose }: { busy: boolean; onClose: () => void }) {
       <Button type="submit" disabled={busy}>
         {t.save}
       </Button>
-      <Button look="plain" onClick={onClose}>
-        {t.cancel}
-      </Button>
+      <Cancel onClose={onClose}>{t.cancel}</Cancel>
     </div>
   );
 }

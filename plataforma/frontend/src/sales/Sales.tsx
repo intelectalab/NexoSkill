@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { CalendarClock, type LucideIcon, Wallet } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -186,7 +187,7 @@ function Total({
 }) {
   return (
     <p className="border-line bg-surface grid flex-1 grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 rounded-2xl border p-4 sm:min-w-60 sm:flex-none">
-      <span className="text-muted text-[15px] font-medium">{label}</span>
+      <span className="text-muted text-[0.9375rem] font-medium">{label}</span>
       <span
         aria-hidden="true"
         className="bg-soft text-brand-ink row-span-2 grid size-9 place-items-center rounded-lg"
@@ -196,7 +197,7 @@ function Total({
       <span className="text-[1.8125rem] leading-tight font-bold whitespace-nowrap tabular-nums">
         {money(amount)}
       </span>
-      <span className="text-muted text-[15px]">{children}</span>
+      <span className="text-muted text-[0.9375rem]">{children}</span>
     </p>
   );
 }
@@ -379,9 +380,7 @@ function Ask({
           <Button type="submit" disabled={form.busy}>
             {yes}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

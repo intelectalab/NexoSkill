@@ -51,7 +51,7 @@ export function TrendChart({
   const every = Math.ceil(series.length / 5);
   return (
     <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px]">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[0.9375rem]">
         <span className="flex items-center gap-2">
           <span aria-hidden="true" className="bg-brand-ink h-0.5 w-5" /> {t.now}
         </span>
@@ -71,7 +71,7 @@ export function TrendChart({
         <div className="relative max-h-72 overflow-auto">
           <table className="w-full text-left tabular-nums">
             <thead>
-              <tr className="text-muted text-[15px]">
+              <tr className="text-muted text-[0.9375rem]">
                 {[t.from, t.now, t.before].map((head) => (
                   <th key={head} scope="col" className="pr-3 pb-2 font-medium">
                     {head}
@@ -101,7 +101,7 @@ export function TrendChart({
         </div>
       ) : (
         <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 pt-2 pr-3">
-          <div aria-hidden="true" className="text-muted relative h-44 text-right text-[13px]">
+          <div aria-hidden="true" className="text-muted relative h-44 text-right text-[0.8125rem]">
             {marks.map((m) => (
               <span
                 key={m}
@@ -168,7 +168,7 @@ export function TrendChart({
                   }}
                 />
                 <span
-                  className="bg-surface border-line pointer-events-none absolute top-0 z-10 grid rounded-lg border px-3 py-2 text-[15px] leading-snug whitespace-nowrap shadow-lg"
+                  className="bg-surface border-line pointer-events-none absolute top-0 z-10 grid rounded-lg border px-3 py-2 text-[0.9375rem] leading-snug whitespace-nowrap shadow-lg"
                   style={
                     left(at) > 50
                       ? { right: `calc(${String(100 - left(at))}% + 0.75rem)` }
@@ -187,7 +187,7 @@ export function TrendChart({
             )}
           </div>
           <span />
-          <div aria-hidden="true" className="text-muted relative h-6 text-[13px]">
+          <div aria-hidden="true" className="text-muted relative h-6 text-[0.8125rem]">
             {series.map(
               (p, i) =>
                 i % every === 0 && (
@@ -213,7 +213,7 @@ export function Change({ trend }: { trend: Trend }) {
   const change = before === 0 ? 0 : Math.round((100 * (now - before)) / before);
   const top = Math.max(1, ...series.map((p) => p.now));
   return (
-    <span className="grid min-w-0 flex-1 gap-2 text-[15px] leading-tight">
+    <span className="grid min-w-0 flex-1 gap-2 text-[0.9375rem] leading-tight">
       {before === 0 && now > 0 ? (
         <span className="text-muted">{t.noBefore}</span>
       ) : change === 0 ? (

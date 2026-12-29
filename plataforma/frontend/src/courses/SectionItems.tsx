@@ -29,7 +29,7 @@ export function SectionItems({
           item.text !== null && (
             <li key={item.id} id={`elemento-${item.id}`} className="grid gap-2 py-4">
               {item.new && (
-                <span className="bg-accent text-on-accent justify-self-start rounded-full px-2 text-[13px] font-bold">
+                <span className="bg-accent text-on-accent justify-self-start rounded-full px-2 text-[0.8125rem] font-bold">
                   {t.isNew}
                 </span>
               )}

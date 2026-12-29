@@ -19,7 +19,7 @@ export function LinkCard({ preview, url }: { preview: LinkPreview; url: string }
       )}
       <div className="grid min-w-0 flex-1 basis-52 content-center gap-1 px-4 py-3">
         <p className="font-semibold break-words">{preview.title}</p>
-        <p className="text-muted text-[15px] break-all">{hostOf(url)}</p>
+        <p className="text-muted text-[0.9375rem] break-all">{hostOf(url)}</p>
       </div>
     </div>
   );

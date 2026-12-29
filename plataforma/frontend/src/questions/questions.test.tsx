@@ -1514,7 +1514,7 @@ it('quien salió de la página encuentra sus archivos ya leídos al volver', asy
   ).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Revisar' }));
   await vi.waitFor(() =>
-    expect(screen.getByText('Listas', { selector: 'dt' }).nextSibling).toHaveTextContent('2'),
+    expect(screen.getByText('Se guardarán', { selector: 'dt' }).nextSibling).toHaveTextContent('2'),
   );
   expect(screen.getByText('Está roto.')).toBeInTheDocument();
   // Empezar de nuevo también los borra del servidor
@@ -1583,7 +1583,7 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
   // La misma en dos archivos es repetida
   const figure = (name: string) => screen.getByText(name, { selector: 'dt' }).nextSibling;
   await vi.waitFor(() => expect(figure('Encontradas')).toHaveTextContent('6'));
-  expect(figure('Listas')).toHaveTextContent('3');
+  expect(figure('Se guardarán')).toHaveTextContent('3');
   expect(figure('Por revisar')).toHaveTextContent('1');
   expect(figure('Repetidas')).toHaveTextContent('2');
   expect(screen.getByText('Está roto.')).toBeInTheDocument();
@@ -1592,7 +1592,7 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
   expect(imports().every((b) => b.get('save') === null)).toBe(true);
 
   // Cómo venía y cómo la verá el alumno, sin poder responderla
-  await user.click(screen.getByRole('button', { name: 'Ver: Listas' }));
+  await user.click(screen.getByRole('button', { name: 'Ver: Se guardarán' }));
   const seen = within(screen.getByRole('dialog'));
   expect(seen.getByText('A) Bien B) Mal ANSWER: A')).toBeInTheDocument();
   expect(seen.getByText('Mira la figura').closest('[inert]')).not.toBeNull();
@@ -1607,7 +1607,7 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
   expect(screen.queryByText('Terminamos de leer 3 archivos.')).toBeNull();
 
   // Falta decir el nivel y de quién son las imágenes
-  const save = screen.getByRole('button', { name: 'Guardar las 3 listas' });
+  const save = screen.getByRole('button', { name: 'Guardar 3 de 6' });
   expect(save).toBeDisabled();
   await user.selectOptions(screen.getByLabelText('Nivel de las que no lo traen'), '3');
   await user.type(screen.getByLabelText('Quién las hizo'), 'Rosa');
@@ -1897,7 +1897,7 @@ it('un PDF dice cuánto cuesta antes de leerlo con IA, y lo leído se revisa com
   await user.selectOptions(screen.getByLabelText('Preguntas por archivo'), '10');
   await user.click(screen.getByRole('button', { name: 'Leer con IA' }));
   await vi.waitFor(() =>
-    expect(screen.getByText('Listas', { selector: 'dt' }).nextSibling).toHaveTextContent('2'),
+    expect(screen.getByText('Se guardarán', { selector: 'dt' }).nextSibling).toHaveTextContent('2'),
   );
   expect(screen.getByText(/1 pregunta necesita una figura/)).toHaveTextContent('Costó 2 créditos.');
   expect((imports()[0]?.get('file') as File).name).toBe('examen.txt');
@@ -1911,7 +1911,7 @@ it('un PDF dice cuánto cuesta antes de leerlo con IA, y lo leído se revisa com
   );
   await user.click(await screen.findByRole('button', { name: 'Traer preguntas' }));
   await vi.waitFor(() =>
-    expect(screen.getByText('Listas', { selector: 'dt' }).nextSibling).toHaveTextContent('2'),
+    expect(screen.getByText('Se guardarán', { selector: 'dt' }).nextSibling).toHaveTextContent('2'),
   );
   expect(calls.filter((c) => c.key === 'POST /ai/read')).toHaveLength(1);
 });

@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useState } from 'react';
 
 import { Button } from '../ui/Button';
@@ -100,9 +101,7 @@ export function TopicForm({
           <Button type="submit" disabled={form.busy}>
             {texts.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

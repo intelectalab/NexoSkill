@@ -148,7 +148,7 @@ function ImagePart({ course, v, set, onSaved, kids }: StepProps & { kids: boolea
           className={`grid content-center justify-items-center gap-1.5 rounded-xl border-2 border-dashed p-4 text-center ${over ? 'border-brand bg-brand-tint' : 'border-line'}`}
         >
           <span className="font-semibold">{t.drop}</span>
-          <span className="text-muted text-[15px]">{t.size}</span>
+          <span className="text-muted text-[0.9375rem]">{t.size}</span>
           <Button look="plain" disabled={busy} onClick={() => setOpen('library')}>
             {course.cover ? t.change : t.choose}
           </Button>

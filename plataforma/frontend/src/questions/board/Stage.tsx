@@ -73,7 +73,7 @@ export function Look({ thing, hidden = false }: { thing: Thing; hidden?: boolean
       style={{ ...turned, aspectRatio: thing.image?.ratio ?? 1 }}
     />
   ) : (
-    <span className="bg-surface block rounded-xl p-1 text-center text-[15px]">{alt}</span>
+    <span className="bg-surface block rounded-xl p-1 text-center text-[0.9375rem]">{alt}</span>
   );
 }
 

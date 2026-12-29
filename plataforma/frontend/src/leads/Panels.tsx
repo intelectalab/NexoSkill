@@ -151,9 +151,6 @@ export function Import({
           i.errors,
           result.errors.map((r) => ({ row: r.row, text: r.message })),
         )}
-        <Button className="justify-self-start" onClick={onClose}>
-          {t.close}
-        </Button>
       </div>
     </Dialog>
   );
@@ -247,7 +244,7 @@ export function Stages({
                   className="border-muted bg-surface min-h-11 w-full rounded-lg border px-3"
                 />
                 {s.fixed[stage.kind] && s.fixed[stage.kind] !== stage.name && (
-                  <span className="text-muted text-[15px]">{s.fixed[stage.kind]}</span>
+                  <span className="text-muted text-[0.9375rem]">{s.fixed[stage.kind]}</span>
                 )}
               </span>
               <label className="flex items-center gap-1">

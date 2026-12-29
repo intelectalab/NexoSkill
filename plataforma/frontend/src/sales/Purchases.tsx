@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { ArrowLeft } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
@@ -215,7 +216,7 @@ function Purchase({
                   {moduleTexts.orderPart(o)}
                   {o.due_on && `, ${plainDay(o.due_on)}`}
                   {o.opens.length > 0 && (
-                    <span className="text-muted block text-[15px]">
+                    <span className="text-muted block text-[0.9375rem]">
                       {moduleTexts.opens(o.opens)}
                     </span>
                   )}
@@ -357,9 +358,7 @@ function Report({
           <Button type="submit" disabled={form.busy}>
             {t.send}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

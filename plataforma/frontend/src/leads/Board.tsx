@@ -58,11 +58,11 @@ export function Board({
                 <span className="text-muted font-semibold tabular-nums">{column.count}</span>
               </h2>
               {Number(column.amount) > 0 && (
-                <p className="text-muted text-[15px]">{soles(column.amount)}</p>
+                <p className="text-muted text-[0.9375rem]">{soles(column.amount)}</p>
               )}
             </header>
             {column.data.length === 0 && (
-              <p className="text-muted px-1 py-3 text-[15px]">{t.empty}</p>
+              <p className="text-muted px-1 py-3 text-[0.9375rem]">{t.empty}</p>
             )}
             <ul className="grid gap-2">
               {column.data.map((lead) => (
@@ -78,7 +78,7 @@ export function Board({
               ))}
             </ul>
             {column.count > column.data.length && (
-              <p className="text-muted px-1 text-[15px]">
+              <p className="text-muted px-1 text-[0.9375rem]">
                 {t.more(column.count - column.data.length)}
               </p>
             )}
@@ -126,22 +126,24 @@ function Card({
         <span className="min-w-0 break-words">{title}</span>
       </Link>
       {under.some(Boolean) && (
-        <p className="text-muted text-[15px] break-words">{under.filter(Boolean).join(' · ')}</p>
+        <p className="text-muted text-[0.9375rem] break-words">
+          {under.filter(Boolean).join(' · ')}
+        </p>
       )}
       {lead.amount !== null && (
-        <p className="text-[15px]">{texts.words[whose].money(soles(lead.amount))}</p>
+        <p className="text-[0.9375rem]">{texts.words[whose].money(soles(lead.amount))}</p>
       )}
       {!closed && (
         <p>
           <NextTag step={lead.next} />
         </p>
       )}
-      <p className="text-muted text-[15px] break-words">{lead.owner ?? t.nobody}</p>
+      <p className="text-muted text-[0.9375rem] break-words">{lead.owner ?? t.nobody}</p>
       <select
         aria-label={t.move(title)}
         value=""
         onChange={(e) => onMove(e.target.value)}
-        className="border-line text-muted bg-surface min-h-11 w-full rounded-lg border px-2 text-[15px]"
+        className="border-line text-muted bg-surface min-h-11 w-full rounded-lg border px-2 text-[0.9375rem]"
       >
         <option value="">{t.moveTo}</option>
         {stages

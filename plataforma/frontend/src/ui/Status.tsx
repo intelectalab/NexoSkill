@@ -13,7 +13,7 @@ export type Tone = keyof typeof tones;
 export function Status({ tone = 'plain', children }: { tone?: Tone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[15px] font-semibold ${tones[tone]}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.9375rem] font-semibold ${tones[tone]}`}
     >
       {tone !== 'plain' && (
         <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />

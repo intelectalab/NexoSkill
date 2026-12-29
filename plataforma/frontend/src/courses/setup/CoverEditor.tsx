@@ -1,3 +1,4 @@
+import { Cancel } from '../../ui/Cancel';
 import { useMemo, useState } from 'react';
 
 import { Editor } from '../../questions/board/Editor';
@@ -45,9 +46,7 @@ export function CoverEditor({
           <Button onClick={save.run} disabled={save.busy}>
             {t.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </div>
     </Dialog>

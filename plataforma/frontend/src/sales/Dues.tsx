@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useEffect, useState } from 'react';
 
@@ -91,7 +92,7 @@ export function Dues({ people }: { people: string }) {
             ) : (
               <div className="sheeted max-md:py-2">
                 <table className="w-full text-left max-md:block">
-                  <thead className="text-muted text-[15px] max-md:sr-only">
+                  <thead className="text-muted text-[0.9375rem] max-md:sr-only">
                     <tr>
                       {t.columns.map((name) => (
                         <th key={name} scope="col" className={`${cell} font-semibold`}>
@@ -142,7 +143,7 @@ export function Dues({ people }: { people: string }) {
 function Figure({ name, value }: { name: string; value: string }) {
   return (
     <div className="border-line bg-surface grid gap-1.5 rounded-2xl border p-4 max-sm:last:col-span-2 sm:min-w-48">
-      <dt className="text-muted text-[15px] font-medium">{name}</dt>
+      <dt className="text-muted text-[0.9375rem] font-medium">{name}</dt>
       <dd className="text-2xl leading-tight font-bold tabular-nums sm:text-[1.8125rem]">{value}</dd>
     </div>
   );
@@ -180,7 +181,7 @@ function Row({
           who
         )}
         {due.company && (
-          <span className="text-muted block text-[15px] font-normal">{t.company}</span>
+          <span className="text-muted block text-[0.9375rem] font-normal">{t.company}</span>
         )}
       </th>
       <td className={`${cell} break-words`}>{due.title}</td>
@@ -330,9 +331,7 @@ function Ask({
           <Button type="submit" disabled={form.busy}>
             {what === 'pay' ? t.pay : paid ? t.dropPaid : t.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {common.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{common.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

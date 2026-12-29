@@ -102,7 +102,7 @@ export function Timeline({
         onChange={(e) => onSeek(Number(e.target.value))}
         className="accent-brand-ink h-6 w-full"
       />
-      <p className="text-muted text-[15px]">{t.timelineHint}</p>
+      <p className="text-muted text-[0.9375rem]">{t.timelineHint}</p>
     </div>
   );
 }

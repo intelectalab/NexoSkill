@@ -48,7 +48,7 @@ export function By({
   children?: ReactNode;
 }) {
   return (
-    <p className="text-muted flex flex-wrap items-center gap-x-2 text-[15px]">
+    <p className="text-muted flex flex-wrap items-center gap-x-2 text-[0.9375rem]">
       <span className="text-ink font-semibold break-words">
         {author === null ? t.someone : author.me ? t.you : author.name}
       </span>

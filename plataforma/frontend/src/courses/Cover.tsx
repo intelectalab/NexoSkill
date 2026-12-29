@@ -27,14 +27,14 @@ export function Cover({
       <CourseArt course={course} className="-mx-5 -mt-5 mb-1 rounded-t-[14px]" />
       <span className="grid gap-0.5">
         {(course.category ?? course.difficulty) && (
-          <span className="text-muted text-[15px] break-words">
+          <span className="text-muted text-[0.9375rem] break-words">
             {[course.category, course.difficulty && t.difficulties[course.difficulty]]
               .filter(Boolean)
               .join(' · ')}
           </span>
         )}
         <h3 className="text-xl leading-snug font-bold break-words">{course.title}</h3>
-        {facts && <span className="text-[15px]">{facts}</span>}
+        {facts && <span className="text-[0.9375rem]">{facts}</span>}
         <ArtCredit course={course} />
       </span>
       {goals.length > 0 && (

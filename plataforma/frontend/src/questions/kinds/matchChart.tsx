@@ -64,7 +64,7 @@ function Drawn({ chart, type, size }: { chart: Chart; type: Type; size: number }
             className="bg-brand relative flex-1 rounded-t"
             style={{ height: `${String((h / top) * 100)}%` }}
           >
-            <span className="absolute inset-x-0 -top-6 text-center text-[15px] font-semibold">
+            <span className="absolute inset-x-0 -top-6 text-center text-[0.9375rem] font-semibold">
               {h}
             </span>
           </span>

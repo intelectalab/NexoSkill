@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { Check, X } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
@@ -226,9 +227,7 @@ function Ask({
           <Button type="submit" disabled={form.busy}>
             {t.ask.send}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.ask.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.ask.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

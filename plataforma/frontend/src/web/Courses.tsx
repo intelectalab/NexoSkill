@@ -181,7 +181,7 @@ function Share({ id, title }: { id: string; title: string }) {
         <Share2 aria-hidden="true" className="size-5" /> {t.share}
       </button>
       {state && (
-        <p role="status" className="text-[15px] break-all">
+        <p role="status" className="text-[0.9375rem] break-all">
           {state === 'copied' ? t.copied : `${t.copyIt} ${url}`}
         </p>
       )}

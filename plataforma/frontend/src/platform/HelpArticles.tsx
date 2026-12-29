@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
@@ -178,9 +179,7 @@ function ArticleForm({
           <Button type="submit" disabled={form.busy}>
             {t.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.cancel}</Cancel>
           {article.id && (
             <Button look="plain" onClick={() => setRemoving(true)}>
               {t.remove}

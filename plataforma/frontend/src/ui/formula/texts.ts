@@ -1,4 +1,5 @@
 export const texts = {
+  failed: 'No se pudo abrir el editor visual. Escribe la fórmula con los botones de arriba.',
   title: 'Editor de fórmulas',
   label: 'Fórmula',
   groups: 'Signos',

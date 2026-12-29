@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { ArrowLeft, Check } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
@@ -158,7 +159,7 @@ function Mine({ course: c }: { course: MyCourse }) {
     <CourseCard course={c} to={`/cursos/${c.id}`}>
       <span className="flex items-center gap-3">
         {!only && <Ring label={t.progress(c.progress)} percent={c.progress} />}
-        <span className="text-muted grid min-w-0 text-[15px]">
+        <span className="text-muted grid min-w-0 text-[0.9375rem]">
           {only && <span>{texts.card.mocks}</span>}
           {of > 0 && !only && <span className="tabular-nums">{t.doneOf(done, of)}</span>}
           {(c.teachers ?? []).length > 0 && (
@@ -235,9 +236,7 @@ function Join({ onWait, onClose }: { onWait: (waiting: Waiting[]) => void; onClo
           >
             {say(t.joinAction)}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>
@@ -418,7 +417,7 @@ export function LearnerContent({
               state={
                 at && (
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[15px] font-semibold ${at.reason === 'DONE' ? 'bg-ok-soft text-ok' : waits ? 'bg-warn-soft text-warn' : 'bg-chip text-brand-ink'}`}
+                    className={`rounded-full px-2.5 py-0.5 text-[0.9375rem] font-semibold ${at.reason === 'DONE' ? 'bg-ok-soft text-ok' : waits ? 'bg-warn-soft text-warn' : 'bg-chip text-brand-ink'}`}
                   >
                     {at.reason === 'DONE' || at.reason === 'OPEN'
                       ? t.module[at.reason]

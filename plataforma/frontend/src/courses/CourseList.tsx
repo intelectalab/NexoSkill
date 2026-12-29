@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useContext, useEffect, useState } from 'react';
 
 import { PageTitle } from '../ui/PageTitle';
@@ -269,14 +270,16 @@ function StaffCard({
       {(c.teachers ?? []).length > 0 && (
         <span className="text-muted break-words">{c.teachers?.join(', ')}</span>
       )}
-      <span className="text-[15px]">{say(factsOf(c))}</span>
+      <span className="text-[0.9375rem]">{say(factsOf(c))}</span>
       {c.publish_at && !c.published && (
-        <span className="text-[15px] font-semibold">{t.scheduled(c.publish_at)}</span>
+        <span className="text-[0.9375rem] font-semibold">{t.scheduled(c.publish_at)}</span>
       )}
       {c.progress != null && (
         <span className="mt-1 grid gap-1">
           <Bar label={t.group} value={c.progress} max={100} />
-          <span className="text-muted text-[15px] tabular-nums">{t.groupProgress(c.progress)}</span>
+          <span className="text-muted text-[0.9375rem] tabular-nums">
+            {t.groupProgress(c.progress)}
+          </span>
         </span>
       )}
     </CourseCard>
@@ -319,9 +322,7 @@ function CopyCourse({ course, onClose }: { course: CourseSummary; onClose: () =>
           <Button type="submit" disabled={form.busy}>
             {c.action}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

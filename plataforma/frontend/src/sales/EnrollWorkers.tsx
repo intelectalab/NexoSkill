@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useState } from 'react';
 
 import { ImportOutcome } from '../institution/people/ImportOutcome';
@@ -225,9 +226,7 @@ export function EnrollWorkers({
           <Button type="submit" disabled={form.busy}>
             {form.busy ? t.working : t.submit}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

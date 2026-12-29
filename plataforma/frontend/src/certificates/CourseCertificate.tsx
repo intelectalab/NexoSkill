@@ -52,12 +52,14 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
                       <Link to={`/certificado/${c.code}`} className="font-semibold break-words">
                         {c.student}
                       </Link>
-                      <p className="text-muted text-[15px]">
+                      <p className="text-muted text-[0.9375rem]">
                         {day(c.issued_at)}
                         {c.grade !== null && ` · ${c.grade}`} · {c.code}
                       </p>
                       {c.reason && (
-                        <p className="text-[15px] break-words">{texts.mine.reason(c.reason)}</p>
+                        <p className="text-[0.9375rem] break-words">
+                          {texts.mine.reason(c.reason)}
+                        </p>
                       )}
                     </div>
                     {c.state !== 'VALID' && <Tag warn>{texts.states[c.state]}</Tag>}

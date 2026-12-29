@@ -1,5 +1,14 @@
 import type { Adjusted } from '../theme/brand';
-import type { Areas, Corners, Edition } from '../theme/look';
+import type {
+  Areas,
+  BOXES,
+  Corners,
+  DOOR_LOGOS,
+  DOORS,
+  Edition,
+  SIZES,
+  SPACES,
+} from '../theme/look';
 import type { Viewer } from './SitePreview';
 
 export const texts = {
@@ -14,10 +23,24 @@ export const texts = {
   applied: (what: string[]) => `Aplicado: ${what.join(', ')}. Falta guardar.`,
   parts: { colors: 'colores', font: (name: string) => `letra ${name}`, corners: 'bordes' },
   fromLogo: 'Tomar colores del logo',
-  byHand: 'Ajusta a mano',
+  ready: 'Estilos listos',
+  readyDetail: 'Parte de uno y cámbiale lo que quieras. Nada se aplica hasta guardar.',
+  failed: 'No pudimos traerlo. Inténtalo de nuevo.',
+  picked: (name: string) => `Estilo «${name}» puesto. Falta guardar.`,
+  colors: 'Colores',
+  letters: 'Letra',
+  shape: 'Forma',
+  entrance: 'Ingreso',
   color: ['Botones', 'Color principal'],
   frame: ['Barra', 'Fondo del menú'],
   accent: ['Acento', 'Lo que resalta'],
+  page: ['Fondo', 'Detrás de las cajas'],
+  box: ['Cajas', 'Tarjetas y listas'],
+  ink: ['Texto', 'Lo que se lee'],
+  line: ['Líneas', 'Bordes y divisiones'],
+  bar: ['Cabecera', 'La franja de arriba'],
+  automatic: 'Volver al automático',
+  night: 'El fondo, las cajas, el texto y las líneas valen de día. De noche salen solos del menú.',
   code: (name: string) => `Código de ${name}`,
   badCode: 'Usa un código como #0b5fb3',
   edition: 'Aspecto del aula',
@@ -28,12 +51,48 @@ export const texts = {
   } satisfies Record<Edition, [string, string]>,
   children: 'Los niños ven su propia pantalla, con dibujos y voz. Aquí cambias la de los adultos.',
   menu: 'Menú',
-  font: 'Letra',
-  corners: 'Bordes',
-  cornerNames: { SQUARE: 'Rectos', SOFT: 'Suaves', ROUND: 'Redondos' } satisfies Record<
-    Corners,
+  font: 'Letra del texto',
+  titles: 'Letra de los títulos',
+  sameFont: 'La misma del texto',
+  size: 'Tamaño',
+  sizes: { NORMAL: 'Normal', LARGE: 'Grande', LARGER: 'Más grande' } satisfies Record<
+    (typeof SIZES)[number],
     string
   >,
+  boxes: 'Cajas',
+  boxNames: {
+    LINE: 'Con línea',
+    SHADOW: 'Con sombra',
+    RAISED: 'Levantadas',
+    PLAIN: 'Lisas',
+  } satisfies Record<(typeof BOXES)[number], string>,
+  buttons: 'Bordes de los botones',
+  sameCorners: 'Los mismos de las cajas',
+  space: 'Espacio',
+  spaces: { COMPACT: 'Compacto', NORMAL: 'Normal', WIDE: 'Amplio' } satisfies Record<
+    (typeof SPACES)[number],
+    string
+  >,
+  door: 'Dibujo o foto',
+  doors: {
+    LEFT: 'A la izquierda',
+    RIGHT: 'A la derecha',
+    TOP: 'Arriba',
+    NONE: 'Sin dibujo',
+  } satisfies Record<(typeof DOORS)[number], string>,
+  door_color: ['Color del ingreso', 'Detrás del nombre'],
+  doorLogo: 'Logo en el ingreso',
+  doorLogos: { SMALL: 'Pequeño', NORMAL: 'Normal', LARGE: 'Grande' } satisfies Record<
+    (typeof DOOR_LOGOS)[number],
+    string
+  >,
+  corners: 'Bordes',
+  cornerNames: {
+    SQUARE: 'Rectos',
+    SOFT: 'Suaves',
+    MEDIUM: 'Medios',
+    ROUND: 'Redondos',
+  } satisfies Record<Corners, string>,
   areas: 'Color de los cursos sin portada',
   areaNames: {
     VARIED: ['Variados', 'Cada curso, un color distinto.'],
@@ -44,10 +103,11 @@ export const texts = {
   toEntrance: 'Textos del ingreso',
   toDetails: 'Datos de contacto',
   preview: 'Así se ve',
-  viewers: { student: 'Ver como alumno', teacher: 'Ver como docente' } satisfies Record<
-    Viewer,
-    string
-  >,
+  viewers: {
+    student: 'Ver como alumno',
+    teacher: 'Ver como docente',
+    entrance: 'Ver el ingreso',
+  } satisfies Record<Viewer, string>,
   schemes: { light: 'De día', dark: 'De noche' },
   readable: 'Los textos y botones se leen bien con estos colores.',
   adjusted: (n: number) =>
@@ -58,10 +118,18 @@ export const texts = {
     color: 'Los enlaces y títulos van un poco más oscuros.',
     frame: 'Se oscureció para que el texto blanco se lea.',
     accent: 'Se aclaró para que el texto oscuro se lea.',
+    page: 'Se aclaró para que se lea encima.',
+    box: 'Se aclaró para que se lea encima.',
+    ink: 'Se oscureció para que se lea.',
+    line: '',
+    bar: 'Se movió un poco para que se lea encima.',
+    door_color: 'Se oscureció para que el texto blanco se lea.',
   } satisfies Record<Adjusted['part'], string>,
   initial: 'Volver al diseño inicial',
   initialDone: 'Este es el diseño inicial de tu tipo de institución. Falta guardar.',
   save: 'Guardar marca',
+  needsPaste: 'Pega primero tus colores o tu CSS.',
+  unchanged: 'Todavía no cambias nada.',
   pending: 'Tienes cambios sin guardar.',
   saved: 'Listo. Todas las personas verán el cambio al volver a abrir la página.',
 };

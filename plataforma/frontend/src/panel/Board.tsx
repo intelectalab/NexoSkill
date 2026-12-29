@@ -64,7 +64,7 @@ export function Row({
     <li className="border-line flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 border-t py-2.5 first:border-t-0 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-[1_1_10rem] break-words">
         <b className="font-bold">{title}</b>
-        <p className="text-muted text-[15px] first-letter:uppercase">{detail}</p>
+        <p className="text-muted text-[0.9375rem] first-letter:uppercase">{detail}</p>
       </div>
       {children}
     </li>

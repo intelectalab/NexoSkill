@@ -91,7 +91,7 @@ export function Participants({ courseId }: { courseId: string }) {
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="grid gap-1 text-right">
-                    <span className="text-muted text-[15px] tabular-nums">
+                    <span className="text-muted text-[0.9375rem] tabular-nums">
                       {t.progress(s.progress)}
                     </span>
                     <span
@@ -220,7 +220,7 @@ export function Participants({ courseId }: { courseId: string }) {
               </ul>
             )}
             {data.groups.length > 0 && (
-              <p className="text-muted text-[15px]">{t.removeGroupNote}</p>
+              <p className="text-muted text-[0.9375rem]">{t.removeGroupNote}</p>
             )}
             {allGroups.length === 0 ? (
               <p className="text-muted">{t.noGroups}</p>

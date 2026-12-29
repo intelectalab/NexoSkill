@@ -321,11 +321,6 @@ export function Library({
           </>
         )}
         {view === 'library' && list}
-        {view !== 'upload' && (
-          <Button look="plain" className="justify-self-start" onClick={onClose}>
-            {texts.close}
-          </Button>
-        )}
       </div>
       {removing && (
         <Confirm

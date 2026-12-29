@@ -38,7 +38,7 @@ export function ToolResults({ courseId, itemId }: { courseId: string; itemId: st
                 className="sheeted overflow-x-auto"
               >
                 <table className="w-full min-w-xl border-separate border-spacing-0 text-left">
-                  <thead className="text-muted text-[15px]">
+                  <thead className="text-muted text-[0.9375rem]">
                     <tr>
                       {t.columns.map((name) => (
                         <th key={name} scope="col" className={`${cell} font-semibold`}>

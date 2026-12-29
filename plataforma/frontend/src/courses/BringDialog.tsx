@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
@@ -72,9 +73,7 @@ export function BringDialog({
           <Button type="submit" disabled={form.busy || chosen.length === 0 || chosen.length > MOST}>
             {t.action(chosen.length)}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>
@@ -131,7 +130,9 @@ function Choices({
                         }
                       >
                         {i.title}{' '}
-                        <span className="text-muted text-[15px]">{texts.types[i.type][0]}</span>
+                        <span className="text-muted text-[0.9375rem]">
+                          {texts.types[i.type][0]}
+                        </span>
                       </Check>
                     ))}
                   </div>

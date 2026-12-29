@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '../ui/Button';
+import { Cancel } from '../ui/Cancel';
 import { Check } from '../ui/Check';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
@@ -122,6 +123,8 @@ function EditorForm({
     figures,
     unexplained: question?.explanation === '',
   };
+  const now = JSON.stringify([input, topic, level, examOnly]);
+  const [opened] = useState(now);
   const isSample =
     question === null &&
     stem === kind.sample.stem &&
@@ -380,6 +383,7 @@ function EditorForm({
                 {published ? t.publishChanges : t.publish}
               </Button>
             )}
+            {!readOnly && <Cancel onClose={onDone} dirty={now !== opened} />}
             <Button
               type="submit"
               look="plain"

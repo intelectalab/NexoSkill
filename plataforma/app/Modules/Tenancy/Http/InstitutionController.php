@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Tenancy\Http;
 
 use App\Modules\Tenancy\Application\Contracts\Features;
-use App\Modules\Tenancy\Application\Look;
+use App\Modules\Tenancy\Application\Contracts\Look;
 use App\Modules\Tenancy\Application\Template;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;

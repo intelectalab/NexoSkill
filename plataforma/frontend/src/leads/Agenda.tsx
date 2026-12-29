@@ -66,7 +66,7 @@ export function Agenda({
               <span className="font-bold" title={plainDay(todo.on)}>
                 {shortDay(todo.on, now)}
                 {todo.time && ` ${todo.time}`}
-                {late && <span className="text-bad block text-[15px]">{t.late}</span>}
+                {late && <span className="text-bad block text-[0.9375rem]">{t.late}</span>}
               </span>
               <Link
                 to={`${api.path}/${todo.lead.id}`}

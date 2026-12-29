@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useDeferredValue, useState } from 'react';
 
 import { PageTitle } from '../ui/PageTitle';
@@ -406,9 +407,7 @@ function Ask({
           <Button type="submit" disabled={form.busy}>
             {action}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

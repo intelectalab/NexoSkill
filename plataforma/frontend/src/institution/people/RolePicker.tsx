@@ -46,7 +46,12 @@ export function RolePicker({
         error={form.fields.role_id}
       />
       {becomesAdmin && <p className="text-muted">{t.toAdmin}</p>}
-      <Button type="submit" look="plain" disabled={form.busy || chosen === person.role_id}>
+      <Button
+        type="submit"
+        look="plain"
+        disabled={form.busy || chosen === person.role_id}
+        reason={chosen === person.role_id && 'Es el rol que ya tiene: elige otro para cambiarlo.'}
+      >
         {t.changeRole}
       </Button>
     </form>

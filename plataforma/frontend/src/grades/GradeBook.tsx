@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { type ReactNode, useState } from 'react';
 
@@ -124,7 +125,7 @@ export function GradeBook({ courseId }: { courseId: string }) {
                           <Mark low={low}>{shown}</Mark>
                         </span>
                         {(c.changed || note) && (
-                          <span className="text-muted block text-[15px]">
+                          <span className="text-muted block text-[0.9375rem]">
                             {note ? t[note] : t.changed}
                           </span>
                         )}
@@ -238,9 +239,7 @@ function ChangeGrade({
               {t.original}
             </Button>
           )}
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
         {history !== null && history.length > 0 && (
           <section className="grid gap-2">

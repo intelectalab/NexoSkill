@@ -319,7 +319,7 @@ export function FileList({ lead }: { lead: OpenLead }) {
           className="border-line grid grid-cols-[minmax(0,1fr)] gap-1 rounded-xl border p-3"
         >
           <RichText text={mark} />
-          <span className="text-muted text-[15px]">
+          <span className="text-muted text-[0.9375rem]">
             {note.author} · {shortDay(note.at.slice(0, 10), new Date(note.at))}
           </span>
         </li>
@@ -345,7 +345,7 @@ export function Proposals({ lead, api, onSaved }: Part) {
               {t.statuses[x.status]}
             </Tag>
           </p>
-          <p className="text-muted text-[15px]">
+          <p className="text-muted text-[0.9375rem]">
             {p.line(plainDay(x.sent_on), x.valid_until && plainDay(x.valid_until))}
           </p>
           {x.note && <RichText text={x.note} />}

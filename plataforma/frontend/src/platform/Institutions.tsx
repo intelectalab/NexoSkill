@@ -13,6 +13,7 @@ import { InstitutionForm } from './InstitutionForm';
 import { InviteForm } from './InviteForm';
 import { PhoneForm } from './PhoneForm';
 import { StatusForm } from './StatusForm';
+import { stylesTexts } from './stylesApi';
 import { texts } from './texts';
 
 const t = texts.list;
@@ -166,6 +167,13 @@ export function Institutions({
                       >
                         {t.edit}
                       </Button>
+                      <Link
+                        to={`/instituciones/${institution.id}`}
+                        aria-label={`${stylesTexts.open} ${institution.name}`}
+                        className="rounded-button border-line hover:bg-soft inline-flex min-h-11 items-center border-2 px-5 font-semibold no-underline"
+                      >
+                        {stylesTexts.open}
+                      </Link>
                       <Button
                         look="plain"
                         aria-label={`${t.invite} en ${institution.name}`}

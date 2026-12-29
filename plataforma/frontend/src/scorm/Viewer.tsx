@@ -124,7 +124,7 @@ export function Viewer({
       <div className="border-line flex items-center gap-2 border-b px-3 py-2">
         <p
           role="status"
-          className={`min-w-0 flex-1 text-[15px] ${saving.offline ? 'text-warn font-semibold' : 'text-muted'}`}
+          className={`min-w-0 flex-1 text-[0.9375rem] ${saving.offline ? 'text-warn font-semibold' : 'text-muted'}`}
         >
           {note}
         </p>

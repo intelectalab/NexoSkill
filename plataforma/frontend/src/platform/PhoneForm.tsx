@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useState } from 'react';
 
 import { Button } from '../ui/Button';
@@ -44,9 +45,7 @@ export function PhoneForm({
           <Button type="submit" disabled={form.busy}>
             {t.submit}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

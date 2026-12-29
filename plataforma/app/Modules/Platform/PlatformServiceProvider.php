@@ -40,6 +40,7 @@ use App\Modules\Platform\Http\SignupController;
 use App\Modules\Platform\Http\SiteController;
 use App\Modules\Platform\Http\SiteFileController;
 use App\Modules\Platform\Http\StatusController;
+use App\Modules\Platform\Http\StyleController;
 use App\Modules\Platform\Http\SupportController;
 use App\Modules\Platform\Http\TeamController;
 use App\Modules\Platform\Infrastructure\DatabaseProbe;
@@ -168,6 +169,11 @@ final class PlatformServiceProvider extends ServiceProvider
                     Route::get('institutions', [InstitutionController::class, 'index'])->middleware(EnsureTeamMay::class.':institutions.view');
                     Route::middleware(EnsureTeamMay::class.':institutions.edit')->group(function (): void {
                         Route::post('institutions', [InstitutionController::class, 'store']);
+                        Route::get('institutions/{institution}/style', [StyleController::class, 'show'])->whereUuid('institution');
+                        Route::put('institutions/{institution}/style', [StyleController::class, 'update'])->whereUuid('institution');
+                        Route::get('styles', [StyleController::class, 'index']);
+                        Route::post('styles', [StyleController::class, 'store']);
+                        Route::delete('styles/{style}', [StyleController::class, 'destroy'])->whereUuid('style');
                         Route::put('institutions/{institution}', [InstitutionController::class, 'update'])->whereUuid('institution');
                         Route::post('institutions/{institution}/suspend', [InstitutionController::class, 'suspend'])->whereUuid('institution');
                         Route::post('institutions/{institution}/reactivate', [InstitutionController::class, 'reactivate'])->whereUuid('institution');

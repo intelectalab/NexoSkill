@@ -1,3 +1,4 @@
+import { buttonTexts } from '../ui/dialogTexts';
 import { Empty } from '../ui/Empty';
 import { ArrowLeft, Lock, MessageCircle, Pin } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -241,7 +242,11 @@ function NewTopic({
         />
       )}
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={form.busy || uploading}>
+        <Button
+          type="submit"
+          disabled={form.busy || uploading}
+          reason={uploading && buttonTexts.uploading}
+        >
           {t.post}
         </Button>
         {onClose && (

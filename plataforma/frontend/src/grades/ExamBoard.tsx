@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useEffect, useState } from 'react';
 
@@ -141,7 +142,7 @@ function People({
         className="sheeted relative overflow-x-auto"
       >
         <table className="w-full min-w-3xl border-separate border-spacing-0 text-left">
-          <thead className="text-muted text-[15px]">
+          <thead className="text-muted text-[0.9375rem]">
             <tr>
               {may && (
                 <th scope="col" className={`${cell} w-12`}>
@@ -229,7 +230,7 @@ function Row({
       <th scope="row" className={`${cell} font-semibold break-words`}>
         {person.name}
         {own && (
-          <span className="text-muted block text-[15px] font-normal">
+          <span className="text-muted block text-[0.9375rem] font-normal">
             {[
               own.extra_percent > 0 && t.own.percent(own.extra_percent),
               own.extra_attempts > 0 && t.own.attempts(own.extra_attempts),
@@ -246,7 +247,7 @@ function Row({
           {t.states[last?.status ?? 'NONE']}
         </span>
         {last && (why ?? last.number > 1) && (
-          <span className="text-muted block text-[15px]">
+          <span className="text-muted block text-[0.9375rem]">
             {[last.number > 1 && t.attempt(last.number), why].filter(Boolean).join(', ')}
           </span>
         )}
@@ -388,9 +389,7 @@ function Except({
               {t.clear}
             </Button>
           )}
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>
@@ -423,9 +422,7 @@ function Code({ state, at, onClose, onDone }: DialogProps & { state: ExamState }
               {t.noCode}
             </Button>
           )}
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>
@@ -458,9 +455,7 @@ function Shut({
           <Button type="submit" disabled={reason.trim() === '' || save.busy}>
             {t.closeYes}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>
@@ -518,7 +513,7 @@ function Analysis({ at }: { at: At }) {
               className="sheeted relative overflow-x-auto"
             >
               <table className="w-full min-w-3xl border-separate border-spacing-0 text-left">
-                <thead className="text-muted text-[15px]">
+                <thead className="text-muted text-[0.9375rem]">
                   <tr>
                     {[a.question, a.answers, a.right, a.tells, a.chosen].map((name) => (
                       <th key={name} scope="col" className={`${cell} font-semibold`}>
@@ -547,7 +542,7 @@ function Analysis({ at }: { at: At }) {
                             >
                               {a.level(x.tells)}
                             </span>
-                            <span className="text-muted block text-[15px] tabular-nums">
+                            <span className="text-muted block text-[0.9375rem] tabular-nums">
                               {a.points(x.tells)}
                             </span>
                           </td>

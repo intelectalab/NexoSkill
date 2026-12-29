@@ -102,9 +102,6 @@ export function Preview({
             </StageContext>
           </PlainContext>
         </Sheet>
-        <Button look="plain" className="justify-self-start" onClick={onClose}>
-          {texts.close}
-        </Button>
       </div>
     </Dialog>
   );

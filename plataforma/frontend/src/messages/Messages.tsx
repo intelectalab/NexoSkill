@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { ArrowLeft, ChevronRight, PenLine } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
@@ -63,14 +64,14 @@ function All({ role }: { role: Role }) {
                         <span className="text-lg font-bold break-words">{nameOf(m)}</span>
                         {m.unread > 0 && <Tag warn>{t.unread(m.unread)}</Tag>}
                       </span>
-                      <span className="text-muted text-[15px] break-words">
+                      <span className="text-muted text-[0.9375rem] break-words">
                         {role === 'PARENT' ? t.aboutStudent(m.student) : t.familyOf(m.student)}
                       </span>
                       <span className={`truncate ${m.unread > 0 ? 'font-semibold' : ''}`}>
                         {m.last_mine && `${t.you}: `}
                         {m.last}
                       </span>
-                      <span className="text-muted text-[15px]">{when(m.at)}</span>
+                      <span className="text-muted text-[0.9375rem]">{when(m.at)}</span>
                     </span>
                     <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
                   </Link>
@@ -190,7 +191,9 @@ function Write({ role, onClose }: { role: Role; onClose: () => void }) {
                           className="hover:bg-soft grid min-h-14 w-full gap-0.5 px-4 py-3 text-left"
                         >
                           <span className="font-semibold break-words">{who(c)}</span>
-                          <span className="text-muted text-[15px] break-words">{about(c)}</span>
+                          <span className="text-muted text-[0.9375rem] break-words">
+                            {about(c)}
+                          </span>
                         </button>
                       </li>
                     ))}
@@ -200,9 +203,7 @@ function Write({ role, onClose }: { role: Role; onClose: () => void }) {
               )
             }
           </Loaded>
-          <Button look="plain" className="justify-self-start" onClick={onClose}>
-            {t.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.cancel}</Cancel>
         </div>
       ) : (
         <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
@@ -210,7 +211,7 @@ function Write({ role, onClose }: { role: Role; onClose: () => void }) {
           <div className="bg-soft flex flex-wrap items-center gap-3 rounded-xl px-4 py-3">
             <div className="min-w-0 flex-1 basis-40">
               <p className="font-semibold break-words">{who(to)}</p>
-              <p className="text-muted text-[15px] break-words">{about(to)}</p>
+              <p className="text-muted text-[0.9375rem] break-words">{about(to)}</p>
             </div>
             <Button look="plain" onClick={() => setTo(null)}>
               {t.change}
@@ -230,9 +231,7 @@ function Write({ role, onClose }: { role: Role; onClose: () => void }) {
             <Button type="submit" disabled={form.busy}>
               {t.send}
             </Button>
-            <Button look="plain" onClick={onClose}>
-              {t.cancel}
-            </Button>
+            <Cancel onClose={onClose}>{t.cancel}</Cancel>
           </div>
         </form>
       )}

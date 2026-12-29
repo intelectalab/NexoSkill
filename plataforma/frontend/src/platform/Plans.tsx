@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Check as CheckMark, Minus } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
@@ -323,9 +324,7 @@ function PlanForm({
           <Button type="submit" disabled={form.busy}>
             {plansTexts.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {plansTexts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{plansTexts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>
@@ -372,9 +371,7 @@ function Announce({
           <Button type="submit" disabled={form.busy}>
             {t.send}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {plansTexts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{plansTexts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

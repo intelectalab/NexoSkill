@@ -1,3 +1,4 @@
+import { Cancel } from '../../ui/Cancel';
 import { useState } from 'react';
 
 import { asApiError } from '../../http';
@@ -84,12 +85,18 @@ export function ImportStudents({
             {t.signed}
           </Check>
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" disabled={form.busy || file === null || left === 0}>
+            <Button
+              type="submit"
+              disabled={form.busy || file === null || left === 0}
+              reason={
+                left === 0
+                  ? 'Tu plan ya no tiene cupos libres.'
+                  : file === null && 'Falta elegir el archivo con la lista.'
+              }
+            >
               {form.busy ? t.working : left ? t.onlyFirst(left) : t.submit}
             </Button>
-            <Button look="plain" onClick={onClose}>
-              {texts.cancel}
-            </Button>
+            <Cancel onClose={onClose}>{texts.cancel}</Cancel>
           </div>
         </form>
       ) : (

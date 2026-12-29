@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
@@ -110,7 +111,7 @@ function Shown({ board, onChange, at }: { board: Board; onChange: (next: Board) 
         className="sheeted relative overflow-x-auto"
       >
         <table className="w-full min-w-2xl border-separate border-spacing-0 text-left">
-          <thead className="text-muted text-[15px]">
+          <thead className="text-muted text-[0.9375rem]">
             <tr>
               {extends_ && (
                 <th scope="col" className={`${cell} w-12`}>
@@ -181,7 +182,7 @@ function Shown({ board, onChange, at }: { board: Board; onChange: (next: Board) 
                     <>
                       <span className="block font-semibold">{when(s.extension.due_at)}</span>
                       {s.extension.reason && (
-                        <span className="text-muted block text-[15px] break-words">
+                        <span className="text-muted block text-[0.9375rem] break-words">
                           {s.extension.reason}
                         </span>
                       )}
@@ -283,9 +284,7 @@ function MoreTime({ board, chosen, at, onClose, onDone }: DialogProps & { chosen
               {t.takeBack}
             </Button>
           )}
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>
@@ -403,9 +402,7 @@ function Teams({ board, at, onClose, onDone }: DialogProps) {
           <Button type="submit" disabled={save.busy}>
             {t.saveTeams}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

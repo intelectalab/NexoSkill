@@ -70,7 +70,7 @@ function Module({
       <div className="flex items-center justify-between gap-3">
         <span className="text-muted font-semibold">{s.number(n)}</span>
         {passed ? (
-          <span className="bg-ok-soft text-ok inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[15px] font-semibold">
+          <span className="bg-ok-soft text-ok inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.9375rem] font-semibold">
             <Check aria-hidden="true" className="size-4" /> {t.module.DONE}
           </span>
         ) : (
@@ -81,7 +81,7 @@ function Module({
       {total > 0 && !lock && (
         <div className="grid gap-1">
           <Bar label={s.progress(section.title)} value={done} max={total} />
-          <p className="text-muted text-[15px] tabular-nums">{t.counted(done, total)}</p>
+          <p className="text-muted text-[0.9375rem] tabular-nums">{t.counted(done, total)}</p>
         </div>
       )}
       {lock && <p>{lock.reason === 'TRIAL' && earn ? s.earn(earn, sells) : t.locked(lock)}</p>}

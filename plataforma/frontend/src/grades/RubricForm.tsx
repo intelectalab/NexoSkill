@@ -62,7 +62,7 @@ export function RubricForm({
                 </Button>
               ) : (
                 <fieldset className="grid gap-2">
-                  <legend className="mb-1 text-[15px] font-semibold">{t.levels}</legend>
+                  <legend className="mb-1 text-[0.9375rem] font-semibold">{t.levels}</legend>
                   {levels.map((level, n) => (
                     <div key={n} className="grid grid-cols-[1fr_5rem_2.75rem] items-end gap-2">
                       <Field

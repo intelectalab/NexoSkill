@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useState } from 'react';
 
 import { navigate } from '../router';
@@ -107,9 +108,7 @@ export function Buy({ item, onClose }: { item: Buying; onClose: () => void }) {
           <Button type="submit" disabled={form.busy}>
             {t.buyYes}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

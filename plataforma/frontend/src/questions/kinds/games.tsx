@@ -148,7 +148,7 @@ export const memoryPairs = defineGame<
               onClick={() => {
                 if (!closed && card.text === null) onMove({ card: i });
               }}
-              className={`grid min-h-24 w-full place-items-center rounded-2xl border-2 p-2 text-center text-[15px] font-semibold break-words hyphens-auto sm:min-h-28 sm:text-base ${
+              className={`grid min-h-24 w-full place-items-center rounded-2xl border-2 p-2 text-center text-[0.9375rem] font-semibold break-words hyphens-auto sm:min-h-28 sm:text-base ${
                 card.found
                   ? 'border-ok bg-ok-soft text-ok'
                   : card.text === null

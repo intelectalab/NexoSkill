@@ -167,6 +167,7 @@ it('las categorías se agregan, se ordenan y se eliminan con aviso', async () =>
   await userEvent.click(button('Guardar'));
   expect(await screen.findByText('Ya tienes una categoría con ese nombre.')).toBeInTheDocument();
   await userEvent.click(button('Cancelar'));
+  await userEvent.click(button('Descartar'));
   await userEvent.click(button('Opciones de Moda'));
   await userEvent.click(screen.getByRole('menuitem', { name: 'Eliminar' }));
   expect(screen.getByText(/Sus 2 cursos quedan sin categoría/)).toBeInTheDocument();

@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useContext, useState } from 'react';
 
 import { PageTitle } from '../ui/PageTitle';
@@ -89,7 +90,7 @@ export function Mails() {
               ) : (
                 <table className="w-full max-md:block">
                   <thead className="max-md:sr-only">
-                    <tr className="text-muted text-left text-[15px]">
+                    <tr className="text-muted text-left text-[0.9375rem]">
                       {[t.columns.name, t.columns.subject, t.columns.state].map((name) => (
                         <th key={name} scope="col" className="pr-4 pb-2 font-medium">
                           {name}
@@ -150,12 +151,12 @@ function One({
     <tr className="max-md:border-line max-md:grid max-md:justify-items-start max-md:border-t max-md:py-3 max-md:[&>*]:border-0 max-md:[&>*]:py-0.5">
       <th scope="row" className={`${cell} font-normal`}>
         <b className="font-bold">{m.name}</b>
-        <span className="text-muted block text-[15px]">{m.when}</span>
+        <span className="text-muted block text-[0.9375rem]">{m.when}</span>
       </th>
       <td className={`${cell} break-words`}>{m.subject}</td>
       <td className={cell}>
         <span
-          className={`rounded-md px-2 py-1 text-[15px] font-semibold ${m.on ? 'bg-ok-soft text-ok' : 'bg-soft text-muted'}`}
+          className={`rounded-md px-2 py-1 text-[0.9375rem] font-semibold ${m.on ? 'bg-ok-soft text-ok' : 'bg-soft text-muted'}`}
         >
           {m.on ? t.on : t.off}
         </span>
@@ -189,7 +190,7 @@ function One({
               {m.on ? t.pause : t.start}
             </button>
           ) : (
-            <span className="text-muted text-[15px]">{t.always}</span>
+            <span className="text-muted text-[0.9375rem]">{t.always}</span>
           )}
         </span>
       </td>
@@ -237,9 +238,7 @@ function Edit({
           <Button type="submit" disabled={form.busy}>
             {f.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {f.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{f.cancel}</Cancel>
           {changed && (
             <button
               type="button"
@@ -279,9 +278,6 @@ function Preview({ mail, onClose }: { mail: AutomaticMail; onClose: () => void }
             {mail.can_stop ? p.button : p.password}
           </p>
         </div>
-        <Button look="plain" className="justify-self-start" onClick={onClose}>
-          {p.close}
-        </Button>
       </div>
     </Dialog>
   );

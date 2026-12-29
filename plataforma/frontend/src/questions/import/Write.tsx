@@ -126,7 +126,7 @@ export function Write({
           value={text}
           onChange={(e) => change(e.target.value)}
           onPaste={paste}
-          className="border-muted bg-surface min-w-0 resize-y rounded-xl border px-4 py-3 font-mono text-[15px] leading-relaxed"
+          className="border-muted bg-surface min-w-0 resize-y rounded-xl border px-4 py-3 font-mono text-[0.9375rem] leading-relaxed"
         />
         <details className="border-line bg-surface rounded-xl border px-4">
           <summary className="cursor-pointer py-3 font-bold">{t.more}</summary>
@@ -135,7 +135,7 @@ export function Write({
               {t.rows.map(([sign, meaning]) => (
                 <tr key={sign} className="border-line border-t align-top">
                   <th scope="row" className="w-2/5 py-2 pr-3 text-left font-normal">
-                    <code className="font-mono text-[15px] break-words">{sign}</code>
+                    <code className="font-mono text-[0.9375rem] break-words">{sign}</code>
                   </th>
                   <td className="py-2">{meaning}</td>
                 </tr>

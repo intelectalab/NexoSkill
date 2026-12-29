@@ -1,5 +1,5 @@
 import { adjust, contrast, mix } from './contrast';
-import { loadFont, type Look, PLAIN_LOOK, shapeVariables } from './look';
+import { loadFont, type Look, type OwnColor, PLAIN_LOOK, shapeVariables, sizeOf } from './look';
 import { NEUTRAL, palette, type Scheme, type SiteStyle, type Tints } from './palette';
 
 export interface BrandColors {
@@ -33,20 +33,25 @@ function forScheme(color: string, backgrounds: string[], darkScheme: boolean): B
  * El fondo, las cajas, el texto y las líneas de una institución: grises con un toque del color de su marco, para que la
  * página entera se vea suya. De noche salen de ese mismo marco, más oscuro.
  */
-export function tints(color: string, chosen: string | null = null): Record<Scheme, Tints> {
+export function tints(
+  color: string,
+  chosen: string | null = null,
+  own: Own = {},
+): Record<Scheme, Tints> {
   const frame = frameOf(color, chosen);
   const night = mix(frame, BLACK, 0.52);
   const soft = mix(frame, WHITE, 0.92);
+  const light = {
+    // Un tono apenas más oscuro que las cajas: así se ve qué va junto
+    page: mix(frame, WHITE, 0.965),
+    surface: WHITE,
+    soft,
+    ink: adjust(mix(frame, BLACK, 0.25), [soft], 13, BLACK),
+    muted: adjust(mix(frame, WHITE, 0.42), [soft], 4.8, BLACK),
+    line: mix(frame, WHITE, 0.83),
+  };
   return {
-    light: {
-      // Un tono apenas más oscuro que las cajas: así se ve qué va junto
-      page: mix(frame, WHITE, 0.965),
-      surface: WHITE,
-      soft,
-      ink: adjust(mix(frame, BLACK, 0.25), [soft], 13, BLACK),
-      muted: adjust(mix(frame, WHITE, 0.42), [soft], 4.8, BLACK),
-      line: mix(frame, WHITE, 0.83),
-    },
+    light: withOwn(light, frame, own),
     dark: {
       page: night,
       surface: mix(night, WHITE, 0.07),
@@ -58,16 +63,59 @@ export function tints(color: string, chosen: string | null = null): Record<Schem
   };
 }
 
+type Own = Partial<Record<OwnColor, string | null>>;
+
+/** Los de estado no los cambia nadie: el fondo y las cajas se aclaran hasta que se lean encima. */
+const { ok, bad, warn, lock, pen } = palette.light;
+export const pale = (color: string) => adjust(color, [ok, bad, warn, lock, pen], TEXT, WHITE);
+
+/** Los que eligió de día, en vez de los que salen de su marco. De noche salen siempre del marco. */
+function withOwn(auto: Tints, frame: string, own: Own): Tints {
+  const page = own.page ? pale(own.page) : auto.page;
+  const surface = own.box ? pale(own.box) : auto.surface;
+  const soft = own.box ? mix(surface, frame, 0.08) : auto.soft;
+  const all = [page, surface, soft];
+  const ink = adjust(own.ink ?? auto.ink, all, 7, BLACK);
+  return {
+    page,
+    surface,
+    soft,
+    ink,
+    muted: adjust(own.ink ? mix(ink, surface, 0.35) : auto.muted, all, 4.8, BLACK),
+    line: own.line ?? (own.box || own.page ? mix(surface, frame, 0.17) : auto.line),
+  };
+}
+
+/** La barra de arriba con su color, igual en los dos temas, y la letra que se lee encima. */
+export function barOf(color: string) {
+  const dark = '#101418';
+  const ink = contrast(color, WHITE) >= contrast(color, dark) ? WHITE : dark;
+  const fill = adjust(color, [ink], 6.5, ink === WHITE ? BLACK : WHITE);
+  return { fill, ink, soft: mix(fill, ink, 0.14), line: mix(fill, ink, 0.28) };
+}
+
+/** El lado del ingreso, si eligió su color: oscuro lo justo para llevar letra blanca. */
+export function doorVariables(look: Look): Record<string, string> {
+  if (!look.door_color) return {};
+  const side = adjust(look.door_color, [WHITE], 6.5, BLACK);
+  return {
+    '--color-side': side,
+    '--color-side-ink': WHITE,
+    '--color-side-muted': mix(WHITE, side, 0.14),
+  };
+}
+
 /** El color que eligió la institución, en las versiones que se leen bien en cada tema. */
 export function brandColors(
   color: string,
   frame: string | null = null,
+  chosen: Own = {},
 ): {
   light: BrandColors;
   dark: BrandColors;
   side: string;
 } {
-  const own = tints(color, frame);
+  const own = tints(color, frame, chosen);
   // Contra sus fondos y contra los del sitio principal, donde también aparece
   const backgrounds = (scheme: Scheme) =>
     [own[scheme], palette[scheme]].flatMap(({ page, surface, soft }) => [page, surface, soft]);
@@ -150,7 +198,7 @@ export function accentOf(color: string, look: Look): { fill: string; ink: string
 }
 
 export interface Adjusted {
-  part: 'color' | 'frame' | 'accent';
+  part: 'color' | 'frame' | 'accent' | OwnColor | 'door_color';
   from: string;
   to: string;
 }
@@ -158,10 +206,17 @@ export interface Adjusted {
 export function adjustments(color: string, look: Look): Adjusted[] {
   const accent = accentOf(color, look);
   const all: Adjusted[] = [
-    { part: 'color', from: color, to: brandColors(color, look.frame).light.text },
+    { part: 'color', from: color, to: brandColors(color, look.frame, look).light.text },
   ];
   if (look.frame) all.push({ part: 'frame', from: look.frame, to: frameOf(color, look.frame) });
   if (look.accent && accent) all.push({ part: 'accent', from: look.accent, to: accent.fill });
+  const { light } = tints(color, look.frame, look);
+  if (look.page) all.push({ part: 'page', from: look.page, to: light.page });
+  if (look.box) all.push({ part: 'box', from: look.box, to: light.surface });
+  if (look.ink) all.push({ part: 'ink', from: look.ink, to: light.ink });
+  if (look.bar) all.push({ part: 'bar', from: look.bar, to: barOf(look.bar).fill });
+  const door = doorVariables(look)['--color-side'];
+  if (look.door_color && door) all.push({ part: 'door_color', from: look.door_color, to: door });
   // Un cambio que no se nota no merece aviso
   return all.filter(({ from, to }) => contrast(from, to) > 1.15);
 }
@@ -175,8 +230,9 @@ export function brandVariables(
   color: string,
   style: SiteStyle = 'COVER',
   frame: string | null = null,
+  own: Own = {},
 ): Record<string, string> {
-  const { light, dark } = brandColors(color, frame);
+  const { light, dark } = brandColors(color, frame, own);
   const both = (a: string, b: string) => `light-dark(${a}, ${b})`;
   return {
     '--color-brand': both(light.fill, dark.fill),
@@ -193,7 +249,8 @@ export function lookVariables(
   style: SiteStyle = 'COVER',
   look: Look = PLAIN_LOOK,
 ): Record<string, string> {
-  const { light, dark } = tints(color, look.frame);
+  const { light, dark } = tints(color, look.frame, look);
+  const bar = look.bar ? barOf(look.bar) : null;
   const accent = accentOf(color, look);
   const own = (Object.keys(light) as (keyof Tints)[]).map((name) => [
     `--color-${name}`,
@@ -202,7 +259,13 @@ export function lookVariables(
   return {
     '--color-hero': frameOf(color, look.frame),
     ...Object.fromEntries(own),
-    ...brandVariables(color, style, look.frame),
+    ...brandVariables(color, style, look.frame, look),
+    ...(bar && {
+      '--bar': bar.fill,
+      '--bar-ink': bar.ink,
+      '--bar-soft': bar.soft,
+      '--bar-line': bar.line,
+    }),
     ...(accent && { '--color-accent': accent.fill, '--color-on-accent': accent.ink }),
     ...(look.areas === 'BRAND' &&
       Object.fromEntries(
@@ -221,6 +284,20 @@ export function worldsOf(color: string, frame: string | null = null): string[] {
   );
 }
 
+/** Lo que el estilo no puede decir con una variable: cómo son las cajas y si la barra de arriba tiene su color. */
+export const marksOf = (look: Look) => ({
+  'data-boxes': look.boxes ?? 'LINE',
+  'data-bar': look.bar ? 'OWN' : 'PLAIN',
+});
+/** En la página, lo de siempre va sin marca: así una vista previa puede llevar la suya. */
+function mark(look: Look): void {
+  const root = document.documentElement;
+  root.toggleAttribute('data-boxes', Boolean(look.boxes));
+  root.toggleAttribute('data-bar', Boolean(look.bar));
+  if (look.boxes) root.dataset.boxes = look.boxes;
+  if (look.bar) root.dataset.bar = 'OWN';
+}
+
 let applied: string[] = [];
 function apply(variables: Record<string, string>, style: SiteStyle): void {
   const root = document.documentElement;
@@ -235,13 +312,19 @@ export function applyBrand(
   style: SiteStyle = 'COVER',
   look: Look = PLAIN_LOOK,
 ): void {
-  delete document.documentElement.dataset.site;
+  const root = document.documentElement;
+  delete root.dataset.site;
   loadFont(look.font);
+  loadFont(look.titles ?? null);
   apply(lookVariables(color, style, look), style);
+  root.style.fontSize = sizeOf(look);
+  mark(look);
 }
 
 /** El sitio principal, su administración y lo que se ve antes de conocer la institución. */
 export function applyNeutral(): void {
+  document.documentElement.style.fontSize = '';
+  mark(PLAIN_LOOK);
   apply(brandVariables(NEUTRAL, 'FORMAL'), 'FORMAL');
   document.documentElement.dataset.level = 'COMPANY';
   document.documentElement.dataset.site = 'MAIN';

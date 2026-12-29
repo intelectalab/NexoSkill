@@ -6,7 +6,6 @@ import { asApiError } from '../http';
 import { questions } from '../questions/api';
 import { drawingNames } from '../questions/board/catalog';
 import type { Level } from '../theme/palette';
-import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
@@ -91,9 +90,6 @@ export function WriteMaterial({
       <Dialog title={texts.write.title} onClose={onClose}>
         <div className="grid gap-5">
           <p role="status">{texts.write.done(saved)}</p>
-          <Button className="justify-self-start" onClick={onClose}>
-            {texts.write.close}
-          </Button>
         </div>
       </Dialog>
     );
@@ -123,9 +119,6 @@ export function WriteMaterial({
               <p role="status" className="bg-soft rounded-xl p-5 text-lg font-semibold">
                 {t.working}
               </p>
-              <Button look="plain" className="justify-self-start" onClick={onClose}>
-                {texts.write.close}
-              </Button>
             </div>
           ) : (
             <p>{texts.closed}</p>

@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useState } from 'react';
 
 import { hour, when } from '../dates';
@@ -139,9 +140,7 @@ export function VisitState({
               <Button type="submit" disabled={ask.busy}>
                 {t.send}
               </Button>
-              <Button look="plain" onClick={onClose}>
-                {texts.desk.cancel}
-              </Button>
+              <Cancel onClose={onClose}>{texts.desk.cancel}</Cancel>
             </div>
           </form>
         </Dialog>

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Modules\Tenancy\Application\Look;
+use App\Modules\Tenancy\Application\Contracts\Look;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;

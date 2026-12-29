@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import {
   ArrowLeft,
   CalendarCheck,
@@ -418,7 +419,7 @@ function Days({ days }: { days: ChildDay[] }) {
               [labels.mood, mood[d.mood]],
             ].map(([label, value]) => (
               <div key={label} className="bg-soft rounded-xl px-3 py-2">
-                <dt className="text-[15px]">{label}</dt>
+                <dt className="text-[0.9375rem]">{label}</dt>
                 <dd className="font-bold">{value}</dd>
               </div>
             ))}
@@ -463,10 +464,10 @@ function WorkList({ work }: { work: PendingWork[] }) {
             <Icon aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
             <div className="min-w-0 flex-1 basis-48">
               <p className="font-semibold break-words">{w.title}</p>
-              <p className="text-muted text-[15px] break-words">
+              <p className="text-muted text-[0.9375rem] break-words">
                 {courseTexts.types[w.type][0]} · {w.course}
               </p>
-              <p className={w.state === 'LATE' ? 'text-warn font-semibold' : 'text-[15px]'}>
+              <p className={w.state === 'LATE' ? 'text-warn font-semibold' : 'text-[0.9375rem]'}>
                 {texts.work.at(w)}
               </p>
             </div>
@@ -569,7 +570,7 @@ function CoursePage({ id, who, courseId }: { id: string; who: string; courseId: 
                       <State done={w.done} />
                       <div className="min-w-0 flex-1 basis-48">
                         <p className="font-semibold break-words">{w.title}</p>
-                        <p className="text-muted text-[15px] break-words">
+                        <p className="text-muted text-[0.9375rem] break-words">
                           {courseTexts.types[w.type][0]} · {w.section}
                           {!w.required && ` · ${t.optional}`}
                         </p>
@@ -631,7 +632,7 @@ function AttendancePage({ id, who }: { id: string; who: string }) {
                       <li key={c.id} className={row}>
                         <div className="min-w-0 flex-1 basis-48">
                           <p className="font-semibold break-words">{c.title}</p>
-                          <p className="text-muted text-[15px]">{marks.counts(c.counts)}</p>
+                          <p className="text-muted text-[0.9375rem]">{marks.counts(c.counts)}</p>
                         </div>
                         {c.counts.percent !== null && (
                           <p className="text-lg font-bold tabular-nums">
@@ -650,7 +651,7 @@ function AttendancePage({ id, who }: { id: string; who: string }) {
                     <li key={d.id} className={row}>
                       <div className="min-w-0 flex-1 basis-48">
                         <p className="font-semibold">{plainDay(d.date)}</p>
-                        <p className="text-muted text-[15px] break-words">
+                        <p className="text-muted text-[0.9375rem] break-words">
                           {d.course}
                           {d.title && ` · ${d.title}`}
                         </p>
@@ -738,9 +739,7 @@ function ExcuseForm({
           <Button type="submit" disabled={form.busy}>
             {t.send}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

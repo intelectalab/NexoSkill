@@ -19,7 +19,7 @@ export function Outlook({ forecast }: { forecast: Forecast }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left">
-              <thead className="text-muted text-[15px]">
+              <thead className="text-muted text-[0.9375rem]">
                 <tr className="border-line border-b">
                   {[t.month, t.open, t.likely, t.won].map((name) => (
                     <th key={name} className="py-2 pr-3 font-semibold">

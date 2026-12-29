@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
@@ -154,9 +155,6 @@ function Values({ ours, tool, onClose }: { ours: Ours; tool: Tool; onClose: () =
             </Button>
           </div>
         ))}
-        <Button look="plain" className="justify-self-start" onClick={onClose}>
-          {t.ours.close}
-        </Button>
       </div>
     </Dialog>
   );
@@ -222,9 +220,7 @@ function Edit({
           <Button type="submit" disabled={form.busy}>
             {f.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {f.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{f.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

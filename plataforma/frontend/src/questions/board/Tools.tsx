@@ -70,7 +70,7 @@ export function Tools({
 
       {tab === 'templates' && (
         <>
-          <p className="text-muted text-[15px]">{t.templateHint}</p>
+          <p className="text-muted text-[0.9375rem]">{t.templateHint}</p>
           <ul className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @3xl:grid-cols-2">
             {templates.map((template, i) => {
               const look = looks[i];
@@ -94,7 +94,9 @@ export function Tools({
                   >
                     {template.name}
                   </button>
-                  <span className="text-muted text-[15px] leading-snug">{template.detail}</span>
+                  <span className="text-muted text-[0.9375rem] leading-snug">
+                    {template.detail}
+                  </span>
                 </li>
               );
             })}
@@ -109,7 +111,7 @@ export function Tools({
               >
                 {t.blank}
               </button>
-              <span className="text-muted text-[15px] leading-snug">{t.blankDetail}</span>
+              <span className="text-muted text-[0.9375rem] leading-snug">{t.blankDetail}</span>
             </li>
           </ul>
         </>
@@ -205,7 +207,7 @@ export function Tools({
                 });
             }}
           />
-          <p className="text-muted text-[15px]">{t.photoHint}</p>
+          <p className="text-muted text-[0.9375rem]">{t.photoHint}</p>
         </div>
       )}
 
@@ -218,7 +220,7 @@ export function Tools({
                 type="button"
                 aria-pressed={draft.image === null && draft.background === code}
                 onClick={() => onDraft({ ...draft, background: code, image: null })}
-                className={`${tile} grid gap-1 p-1 text-[15px] aria-pressed:font-bold`}
+                className={`${tile} grid gap-1 p-1 text-[0.9375rem] aria-pressed:font-bold`}
               >
                 <span
                   className="block aspect-4/3 w-full overflow-hidden rounded-lg"

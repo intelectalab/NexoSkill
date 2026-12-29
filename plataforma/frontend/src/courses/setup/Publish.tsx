@@ -1,3 +1,4 @@
+import { Cancel } from '../../ui/Cancel';
 import { type ReactNode, useState } from 'react';
 
 import { fromLocal } from '../../dates';
@@ -100,7 +101,7 @@ export function Publish({
   const row = (key: string, ready: boolean, children: ReactNode) => (
     <li key={key} className="flex items-start gap-3">
       <span
-        className={`mt-0.5 shrink-0 rounded-full px-2.5 py-0.5 text-[15px] font-semibold ${ready ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn'}`}
+        className={`mt-0.5 shrink-0 rounded-full px-2.5 py-0.5 text-[0.9375rem] font-semibold ${ready ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn'}`}
       >
         {ready ? `✓ ${t.ready}` : t.missing}
       </span>
@@ -195,12 +196,14 @@ function Program({
           error={form.fields.publish_at ?? form.fields.at}
         />
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={form.busy || at === ''}>
+          <Button
+            type="submit"
+            disabled={form.busy || at === ''}
+            reason={at === '' && 'Falta elegir el día y la hora.'}
+          >
             {t.program}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {common.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{common.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

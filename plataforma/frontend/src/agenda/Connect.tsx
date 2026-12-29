@@ -97,9 +97,6 @@ export function Connect({ onClose }: { onClose: () => void }) {
             }
           </Loaded>
         </section>
-        <Button look="plain" className="justify-self-start" onClick={onClose}>
-          {t.close}
-        </Button>
       </div>
     </Dialog>
   );

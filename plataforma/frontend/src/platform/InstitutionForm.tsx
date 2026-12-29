@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { type FormEvent, type ReactNode, useState } from 'react';
 
 import { type ApiError, asApiError } from '../http';
@@ -155,9 +156,7 @@ export function InstitutionForm({
           <Button type="submit" disabled={busy}>
             {institution ? t.submitEdit : t.submitCreate}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

@@ -55,6 +55,38 @@ const badges: HowTo = {
   ],
   example: '«Lectora constante», por entregar 5 tareas.',
 };
+const credits: HowTo = {
+  steps: [
+    'Mira cuántos créditos te quedan y cuándo vencen.',
+    'Al crear con IA ves el costo antes de aceptar: solo se cobra lo que se entrega.',
+    'Abajo está en qué se usaron, uno por uno.',
+  ],
+  example: 'Pides 10 preguntas, salen 9 bien y se cobran 9.',
+};
+const plan: HowTo = {
+  steps: [
+    'Mira qué trae tu plan y hasta cuándo está pagado.',
+    'Revisa las barras: cuántos alumnos y cuánto espacio ya usas.',
+    'Si algo está por llenarse, escríbenos para subir de plan.',
+  ],
+  example: 'La barra de alumnos va en 140 de 150: conviene ampliar antes de matricular.',
+};
+const messages: HowTo = {
+  steps: [
+    'Toca «Escribir» y elige con quién quieres hablar.',
+    'Escribe tu mensaje: a la otra persona le llega un aviso.',
+    'La conversación queda aquí, para volver a leerla.',
+  ],
+  example: 'Una mamá pregunta por una tarea y la respuesta queda en el mismo hilo.',
+};
+const timetable: HowTo = {
+  steps: [
+    'Mira tus clases por día y hora.',
+    'Si estudias o enseñas en varias sedes, cada clase dice en cuál es.',
+    'Lo que cambie la institución se ve aquí al momento.',
+  ],
+  example: 'El martes a las 10:00 tienes Matemática en el aula 3.',
+};
 const progress: HowTo = {
   steps: [
     'Elige «A quién llamar»: junta a quienes no entran, van atrasados o están desaprobados.',
@@ -343,6 +375,248 @@ const administrator: Record<string, HowTo> = {
   },
 };
 
-/** La de una pantalla, o nada si no la necesita. */
-export const guideFor = (role: Role, path: string): HowTo | null =>
-  (role === 'TEACHER' ? teacher : role === 'COORDINATOR' ? administrator : {})[path] ?? null;
+const student: Record<string, HowTo> = {
+  '/cursos': {
+    steps: [
+      'Elige un curso: el botón te lleva a lo que sigue.',
+      'Haz las actividades en orden. Las terminadas llevan un visto.',
+      'Mira tus notas y tu avance en las pestañas del curso.',
+    ],
+    example: 'Entras a Matemática, tocas «Continuar» y sigues donde te quedaste.',
+  },
+  '/catalogo': {
+    steps: [
+      'Mira los cursos y toca «Qué trae» para ver sus temas.',
+      'Toca «Comprar»: se crea tu orden.',
+      'Paga como te indica la institución y avisa. Entras cuando lo confirmen.',
+    ],
+    example: 'Compras «Repaso de álgebra», pagas por Yape y al confirmarse aparece en Mis cursos.',
+  },
+  '/calendario': {
+    steps: [
+      'Elige cómo verlo: Mes, Semana o Agenda.',
+      'Toca una fecha para ver qué clase, entrega o examen hay.',
+      'Con «Conectar calendario» lo ves también en tu teléfono.',
+    ],
+    example: 'El viernes aparece «Práctica calificada 1», y la tocas para abrirla.',
+  },
+  '/notas': {
+    steps: [
+      'Elige un curso para ver cada nota.',
+      'Mira cuánto pesa cada una en tu promedio.',
+      'Lo que dice «Por calificar» ya lo entregaste: falta que tu docente lo revise.',
+    ],
+    example: 'Ves que la práctica vale 30 % y la tarea 10 %.',
+  },
+  '/certificados': {
+    steps: [
+      'Termina lo obligatorio de un curso que entrega certificado.',
+      'Cuando lo logras, aparece aquí solo.',
+      'Descárgalo o comparte su código: cualquiera puede comprobarlo.',
+    ],
+    example: 'Apruebas el curso, bajas el PDF y pones el código en tu hoja de vida.',
+  },
+  '/anuncios': {
+    steps: [
+      'Lee lo último que publicó tu institución o tu docente.',
+      'Toca un anuncio para verlo completo.',
+      'Cuando sale uno nuevo, te avisa la campana de arriba.',
+    ],
+    example: '«Mañana la clase empieza a las 9:00».',
+  },
+  '/catalogo/compras': {
+    steps: [
+      'Mira tus órdenes: cada una dice si está pagada.',
+      'En una por pagar, sigue las indicaciones y avisa con tu número de operación.',
+      'Cuando se confirma, entras al curso desde aquí.',
+    ],
+    example: 'Pagas por Plin, escribes el número y la orden pasa a «Confirmando tu pago».',
+  },
+  '/pagos': {
+    steps: [
+      'Mira qué mes toca y cuándo vence.',
+      'Paga como te indica la institución y avisa.',
+      'Los meses pagados quedan en la lista de abajo.',
+    ],
+    example: 'Marzo vence el día 5: pagas y pasa a «Pagada».',
+  },
+  '/mi-ruta': {
+    steps: [
+      'Mira tus temas: cada uno dice si lo dominas o falta repasar.',
+      'Toca «Practicar» en el que sigue.',
+      'Vuelve cuando te toque repaso: así no se olvida.',
+    ],
+    example: 'Fracciones dice «Para repasar»: respondes 5 preguntas y vuelve a verde.',
+  },
+  '/horario': timetable,
+};
+
+const parent: Record<string, HowTo> = {
+  '/avances': {
+    steps: [
+      'Elige a tu hijo o hija, si tienes más de uno.',
+      'Toca un curso para ver sus notas y lo que terminó.',
+      'Lo que dice «Por calificar» ya lo entregó.',
+    ],
+    example: 'Ves que en Comunicación terminó 6 de 8 actividades.',
+  },
+  '/agenda': {
+    steps: [
+      'Mira cómo le fue hoy: qué comió, si descansó y cómo estuvo.',
+      'Lee la nota de su maestra.',
+      'Con las flechas ves los días anteriores.',
+    ],
+    example: 'Hoy comió todo, durmió una hora y pintó con sus compañeros.',
+  },
+  '/tareas': {
+    steps: [
+      'Mira qué tiene por entregar y para cuándo.',
+      'Lo atrasado sale primero, marcado.',
+      'Si la tarea pide una foto, envíala desde aquí.',
+    ],
+    example: 'Falta la maqueta del viernes: le tomas una foto y la envías.',
+  },
+  '/asistencia': {
+    steps: [
+      'Mira día por día si asistió, llegó tarde o faltó.',
+      'Toca una falta para justificarla y escribe el motivo.',
+      'El docente responde, y te llega un aviso.',
+    ],
+    example: 'Faltó el lunes por una cita médica: lo escribes y queda justificada.',
+  },
+  '/calendario': {
+    steps: [
+      'Mira sus clases, entregas y reuniones del mes.',
+      'Toca una fecha para ver el detalle.',
+      'Con «Conectar calendario» lo ves también en tu teléfono.',
+    ],
+    example: 'El jueves hay reunión de padres a las 6:00.',
+  },
+  '/pagos': {
+    steps: [
+      'Mira qué mes toca y cuándo vence.',
+      'Paga como te indica la institución y avisa.',
+      'Los meses pagados quedan en la lista de abajo.',
+    ],
+    example: 'Marzo vence el día 5: pagas y pasa a «Pagada».',
+  },
+  '/anuncios': {
+    steps: [
+      'Lee lo último que publicó tu institución o tu docente.',
+      'Toca un anuncio para verlo completo.',
+      'Cuando sale uno nuevo, te avisa la campana de arriba.',
+    ],
+    example: '«Mañana la clase empieza a las 9:00».',
+  },
+  '/horario': timetable,
+  '/mensajes': messages,
+};
+
+const byRole: Record<Role, Record<string, HowTo>> = {
+  STUDENT: student,
+  PARENT: parent,
+  TEACHER: {
+    ...teacher,
+    '/mensajes': messages,
+    '/creditos-ia': credits,
+    '/plan-y-consumo': plan,
+    '/horario': timetable,
+    '/presentar': {
+      steps: [
+        'Elige qué cursos y resultados quieres mostrar.',
+        'Crea el enlace: es una página con lo que lograste.',
+        'Compártelo con tu institución. Aquí ves si lo abrieron.',
+      ],
+      example: 'La directora abre el enlace y ve que 28 de 30 alumnos terminaron tu curso.',
+    },
+    '/llevar-cursos': {
+      steps: [
+        'Elige la institución donde enseñas.',
+        'Marca los cursos y preguntas que quieres llevar.',
+        'Envíalos: la institución los acepta y se copian sin alumnos ni notas.',
+      ],
+      example: 'Llevas «Fracciones» a tu colegio y allí lo publicas para tu sección.',
+    },
+  },
+  COORDINATOR: {
+    ...administrator,
+    '/mensajes': messages,
+    '/creditos-ia': credits,
+    '/plan-y-consumo': plan,
+    '/traslados': {
+      steps: [
+        'Mira qué curso o preguntas quiere traer un docente.',
+        'Acéptalo o recházalo.',
+        'Si lo aceptas, se copia sin publicar, sin alumnos ni notas.',
+      ],
+      example: 'La profesora Elsa trae «Fracciones» y tú decides cuándo se publica.',
+    },
+    '/auditoria': {
+      steps: [
+        'Busca por persona o por lo que pasó.',
+        'Elige las fechas.',
+        'Cada línea dice quién hizo qué y cuándo. Nadie puede borrarla.',
+      ],
+      example: 'Buscas «nota» y ves quién cambió el promedio de un alumno, y cuándo.',
+    },
+    '/soporte': {
+      steps: [
+        'Mira primero lo que está por vencer.',
+        'Abre un ticket, asígnalo y responde. Una nota interna solo la ve el personal.',
+        'Márcalo como resuelto: quien preguntó puede calificar la atención.',
+      ],
+      example: 'Un alumno no puede ver un video: le respondes y el reloj se detiene.',
+    },
+    '/reclamaciones': {
+      steps: [
+        'Mira qué reclamos esperan respuesta y su plazo.',
+        'Abre uno y escribe la respuesta: le llega a quien reclamó.',
+        'Comparte el enlace del libro en tu página, como pide la ley.',
+      ],
+      example: 'Un reclamo del día 3 vence el 18: lo respondes antes de esa fecha.',
+    },
+    '/plantilla': {
+      steps: [
+        'Elige cómo llamas a cada cosa y qué opciones usas.',
+        'Ordena lo que el alumno ve en su inicio.',
+        'Revisa la muestra y guarda.',
+      ],
+      example: 'Cambias «Alumnos» por «Participantes» y se ve así en toda la plataforma.',
+    },
+    '/modulos': {
+      steps: [
+        'Mira qué módulos tienes encendidos.',
+        'Apaga lo que no usas: sale del menú de todos.',
+        'Lo que tu plan no trae lo dice, con lo que hace.',
+      ],
+      example: 'Apagas «Simulacros» y tus docentes dejan de verlo.',
+    },
+    '/integraciones': {
+      steps: [
+        'Mira con qué se conecta tu aula y si ya está lista.',
+        'Abre la que necesitas y sigue sus pasos.',
+        'Al terminar, aquí dice «Conectada».',
+      ],
+      example: 'Conectas Moodle y las notas viajan solas.',
+    },
+    '/institucion': {
+      steps: [
+        'Completa tus datos: nombre, RUC y contacto.',
+        'Decide si cualquiera puede crear su cuenta.',
+        'Revisa la zona horaria: con ella se muestran todas las fechas.',
+      ],
+      example: 'Dejas cerrado el registro y solo entran quienes tú agregas.',
+    },
+    '/apariencia': {
+      steps: [
+        'Parte de un estilo listo o trae los colores de tu logo.',
+        'Ajusta colores, letra, forma e ingreso, y mira la muestra.',
+        'Guarda: recién entonces lo ve tu gente.',
+      ],
+      example: 'Eliges «Campus», pones tu azul y guardas.',
+    },
+  },
+};
+
+/** La de una pantalla. El inicio no lleva: ya dice qué toca ahora. */
+export const guideFor = (role: Role, path: string): HowTo | null => byRole[role][path] ?? null;

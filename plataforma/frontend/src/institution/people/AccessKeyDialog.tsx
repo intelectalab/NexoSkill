@@ -1,4 +1,3 @@
-import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import type { AccessKey } from '../api';
 import { texts } from '../texts';
@@ -17,7 +16,6 @@ export function AccessKeyDialog({ access, onClose }: { access: AccessKey; onClos
           <dd className="font-bold tracking-wider">{access.key}</dd>
         </dl>
         <p>{t.detail}</p>
-        <Button onClick={onClose}>{texts.close}</Button>
       </div>
     </Dialog>
   );

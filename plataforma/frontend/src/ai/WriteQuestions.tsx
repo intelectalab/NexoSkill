@@ -74,7 +74,6 @@ export function WriteQuestions({
         <Result
           id={jobId}
           onBack={back}
-          onClose={onClose}
           onSaved={(saved) => {
             memory.set(placeOf(bank.id), null);
             onSaved(saved);
@@ -92,7 +91,6 @@ export function WriteQuestions({
                 failed={failed}
                 onOrder={setOrder}
                 onStart={start}
-                onClose={onClose}
               />
             ) : (
               <p>{texts.closed}</p>
@@ -113,7 +111,6 @@ function Order({
   failed,
   onOrder,
   onStart,
-  onClose,
 }: {
   bank: Bank;
   credits: Credits;
@@ -122,7 +119,6 @@ function Order({
   failed: string | null;
   onOrder: (next: QuestionOrder) => void;
   onStart: (id: string) => void;
-  onClose: () => void;
 }) {
   // Si la respuesta se pierde en el camino, volver a tocar es el mismo pedido
   const [key, setKey] = useState(() => crypto.randomUUID());
@@ -243,9 +239,6 @@ function Order({
             <Button disabled={busy || order.kinds.length === 0} onClick={() => void go()}>
               {t.go}
             </Button>
-            <Button look="plain" onClick={onClose}>
-              {t.close}
-            </Button>
           </div>
         </>
       )}
@@ -256,12 +249,10 @@ function Order({
 function Result({
   id,
   onBack,
-  onClose,
   onSaved,
 }: {
   id: string;
   onBack: (why?: string | null) => void;
-  onClose: () => void;
   onSaved: (saved: SavedQuestion[]) => void;
 }) {
   const [job, setJob] = useState<Job | null>(null);
@@ -311,9 +302,6 @@ function Result({
         <p className="text-lg font-semibold">{t.working}</p>
         <p>{t.canClose}</p>
       </div>
-      <Button look="plain" className="justify-self-start" onClick={onClose}>
-        {t.close}
-      </Button>
     </div>
   );
 }

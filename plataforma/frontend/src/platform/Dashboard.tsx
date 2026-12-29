@@ -85,7 +85,7 @@ export function Dashboard({ admin, onLeave }: { admin: Admin; onLeave: () => voi
                 type="button"
                 aria-pressed={days === p}
                 onClick={() => setDays(p)}
-                className={`rounded-button min-h-11 px-1 font-semibold whitespace-nowrap max-sm:flex-1 max-sm:text-[15px] sm:px-5 ${days === p ? 'bg-frame text-frame-ink' : ''}`}
+                className={`rounded-button min-h-11 px-1 font-semibold whitespace-nowrap max-sm:flex-1 max-sm:text-[0.9375rem] sm:px-5 ${days === p ? 'bg-frame text-frame-ink' : ''}`}
               >
                 {panel.periods[p]}
               </button>

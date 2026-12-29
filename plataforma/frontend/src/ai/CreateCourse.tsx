@@ -114,14 +114,13 @@ export function CreateCourse({ onClose }: { onClose: () => void }) {
       <Loaded value={mine && credits} error={error ?? draftError}>
         {() => {
           if (!credits?.open) return <p>{texts.closed}</p>;
-          if (draft?.stage === 'OUTLINING') return <Thinking onClose={onClose} />;
+          if (draft?.stage === 'OUTLINING') return <Thinking />;
           if (draft?.stage === 'WRITING')
             return (
               <Writing
                 draft={draft}
                 onMoved={moved}
                 onMade={(id, topics) => setMade({ id, topics })}
-                onClose={onClose}
               />
             );
           if (draft?.stage === 'TOPICS' && !again)
@@ -142,7 +141,7 @@ export function CreateCourse({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Thinking({ onClose }: { onClose: () => void }) {
+function Thinking() {
   return (
     <div className="grid gap-4">
       <div role="status" className="bg-soft grid gap-3 rounded-xl p-5">
@@ -152,9 +151,6 @@ function Thinking({ onClose }: { onClose: () => void }) {
         />
         <p className="text-lg font-semibold">{t.thinking}</p>
       </div>
-      <Button look="plain" className="justify-self-start" onClick={onClose}>
-        {t.close}
-      </Button>
     </div>
   );
 }
@@ -436,12 +432,10 @@ function Writing({
   draft,
   onMoved,
   onMade,
-  onClose,
 }: {
   draft: CourseDraft;
   onMoved: (next: CourseDraft) => void;
   onMade: (id: string, topics: number) => void;
-  onClose: () => void;
 }) {
   const order = useOrder(onMoved);
   const [error, setError] = useState<string | null>(null);
@@ -502,12 +496,7 @@ function Writing({
       {error && <Notice>{error}</Notice>}
       {order.error && <Notice>{order.error.message}</Notice>}
       {busy ? (
-        <>
-          <p role="status">{t.canClose}</p>
-          <Button look="plain" className="justify-self-start" onClick={onClose}>
-            {t.close}
-          </Button>
-        </>
+        <p role="status">{t.canClose}</p>
       ) : order.short ? (
         <Short problem={order.short} onClose={order.clear} />
       ) : (

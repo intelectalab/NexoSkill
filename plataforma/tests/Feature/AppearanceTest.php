@@ -71,7 +71,8 @@ it('«Crea tu sitio» se muestra una sola vez, y solo lo cierra el administrador
 
 it('guarda barra, acento, letra, bordes y aspecto; repetirlo no deja otra línea y vaciarlo vuelve al de su tipo', function (): void {
     $this->school->asAdmin();
-    $look = ['frame' => '#0A2A4D', 'accent' => '#5fd0c5', 'font' => 'Lora', 'corners' => 'SQUARE', 'edition' => 'FORMAL', 'areas' => 'BRAND'];
+    $look = ['frame' => '#0A2A4D', 'accent' => '#5fd0c5', 'font' => 'Lora', 'corners' => 'SQUARE', 'edition' => 'FORMAL', 'areas' => 'BRAND',
+        'page' => '#fdf6ec', 'box' => '#ffffff', 'ink' => '#222222', 'line' => '#ddccbb', 'bar' => '#0a2a4d', 'titles' => 'Merriweather', 'size' => 'LARGE', 'space' => 'WIDE', 'buttons' => 'ROUND', 'boxes' => 'SHADOW', 'door' => 'RIGHT', 'door_color' => '#0a2a4d', 'door_logo' => 'LARGE'];
     foreach ([1, 2] as $_) {
         $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'look' => $look])->assertOk()->assertJsonPath('data.look', [...$look, 'frame' => '#0a2a4d']);
     }
@@ -86,7 +87,7 @@ it('guarda barra, acento, letra, bordes y aspecto; repetirlo no deja otra línea
 
 it('del aspecto solo acepta lo que está en sus listas', function (string $field, string $value): void {
     $this->school->asAdmin()->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'look' => [$field => $value]])->assertJsonValidationErrorFor("look.$field");
-})->with([['frame', 'red'], ['accent', 'url(x)'], ['font', 'Comic Sans'], ['corners', '99px'], ['edition', 'KINDER'], ['areas', 'ROJO']]);
+})->with([['frame', 'red'], ['accent', 'url(x)'], ['font', 'Comic Sans'], ['corners', '99px'], ['edition', 'KINDER'], ['areas', 'ROJO'], ['page', '#fff'], ['bar', 'var(--x)'], ['titles', 'Papyrus'], ['size', 'NORMAL'], ['space', '9'], ['buttons', 'PILL'], ['boxes', 'LINE'], ['door', 'LEFT'], ['door_color', 'red'], ['door_logo', 'HUGE']]);
 
 it('la bienvenida del inicio la cambia el administrador y la ve solo quien ingresó a esa institución', function (): void {
     $other = new School($this);

@@ -120,7 +120,7 @@ function Graded({
         <>
           <div role="region" aria-label={t.title} tabIndex={0} className="sheeted overflow-x-auto">
             <table className="w-full min-w-3xl border-separate border-spacing-0 text-left">
-              <thead className="text-muted text-[15px]">
+              <thead className="text-muted text-[0.9375rem]">
                 <tr>
                   {t.columns.map((name) => (
                     <th key={name} scope="col" className={`${cell} font-semibold`}>
@@ -150,7 +150,7 @@ function Graded({
                         ) : (
                           <span className="block font-bold break-words">{item.title}</span>
                         )}
-                        <span className="text-muted text-[15px]">
+                        <span className="text-muted text-[0.9375rem]">
                           {texts.kinds[item.type as keyof typeof texts.kinds]}
                         </span>
                       </th>

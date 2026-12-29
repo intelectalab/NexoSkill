@@ -41,7 +41,11 @@ export function PhoneCode({
         <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
           {setup && <p>{t.why}</p>}
           <SecondStep setup={setup} code={code} onChange={setCode} error={form.fields.code} />
-          <Button type="submit" disabled={form.busy || code.length !== 6}>
+          <Button
+            type="submit"
+            disabled={form.busy || code.length !== 6}
+            reason={code.length !== 6 && 'Escribe los 6 números del código.'}
+          >
             {secondStep.enter}
           </Button>
         </form>

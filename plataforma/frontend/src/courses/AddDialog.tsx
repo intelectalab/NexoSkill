@@ -55,7 +55,9 @@ export function AddDialog({
               <Icon aria-hidden="true" className="text-brand-ink mt-0.5 size-5.5 shrink-0" />
               <span className="min-w-0">
                 <span className="block leading-tight font-bold">{texts.types[type][0]}</span>
-                <span className="text-muted block text-[15px] leading-snug">{detail(type)}</span>
+                <span className="text-muted block text-[0.9375rem] leading-snug">
+                  {detail(type)}
+                </span>
               </span>
             </button>
           </li>
@@ -109,7 +111,9 @@ export function AddDialog({
           <section key={group.name} className="grid gap-2">
             <h3 className="font-bold">
               {group.name}{' '}
-              <small className="text-muted ml-1 text-[15px] font-normal">{say(group.detail)}</small>
+              <small className="text-muted ml-1 text-[0.9375rem] font-normal">
+                {say(group.detail)}
+              </small>
             </h3>
             {cards(group.types)}
           </section>

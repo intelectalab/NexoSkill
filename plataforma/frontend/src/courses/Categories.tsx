@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
@@ -77,7 +78,9 @@ export function Categories({ onClose }: { onClose: () => void }) {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold break-words">{c.name}</span>
-                      <span className="text-muted text-[15px]">{say(t.courses(c.courses))}</span>
+                      <span className="text-muted text-[0.9375rem]">
+                        {say(t.courses(c.courses))}
+                      </span>
                     </span>
                     <Menu
                       label={t.actions(c.name)}
@@ -98,9 +101,6 @@ export function Categories({ onClose }: { onClose: () => void }) {
         </Loaded>
         <div className="flex flex-wrap gap-3">
           <Button onClick={() => setEditing('new')}>{t.add}</Button>
-          <Button look="plain" onClick={onClose}>
-            {t.close}
-          </Button>
         </div>
       </div>
     </Dialog>
@@ -147,9 +147,7 @@ function Edit({
           <Button type="submit" disabled={form.busy}>
             {t.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

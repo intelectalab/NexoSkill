@@ -82,7 +82,7 @@ function Drawing({
         })
       }
     >
-      <g className="fill-muted text-[25px] sm:text-[17px]" textAnchor="middle">
+      <g className="fill-muted text-[25px] sm:text-[1.0625rem]" textAnchor="middle">
         <rect x={LEFT} y={82} width={WIDE} height={11} rx={3} className="fill-brand" />
         {[0, length].map((at, i) => (
           <g key={at}>

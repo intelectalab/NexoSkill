@@ -60,7 +60,7 @@ export function Options<Key extends string>({
           className="border-line hover:border-brand aria-pressed:border-brand aria-pressed:bg-brand-tint grid content-start gap-0.5 rounded-xl border-2 p-4 text-left"
         >
           <span className="font-bold">{say(name ?? '')}</span>
-          <span className="text-muted text-[15px] leading-snug">{say(detail ?? '')}</span>
+          <span className="text-muted text-[0.9375rem] leading-snug">{say(detail ?? '')}</span>
         </button>
       ))}
     </div>

@@ -117,7 +117,7 @@ function Person({ name, tag }: { name: string; tag: string | null }) {
       </span>
       <span className="min-w-0 flex-1 font-semibold break-words">{name}</span>
       {tag && (
-        <span className="bg-chip text-brand-ink rounded-full px-2.5 py-0.5 text-[15px] font-semibold">
+        <span className="bg-chip text-brand-ink rounded-full px-2.5 py-0.5 text-[0.9375rem] font-semibold">
           {tag}
         </span>
       )}

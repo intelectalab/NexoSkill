@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { useState } from 'react';
 
 import type { Person } from '../courses/api';
@@ -178,9 +179,7 @@ export function Register({
           <Button type="submit" disabled={form.busy}>
             {t.registerYes}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {t.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{t.cancel}</Cancel>
         </div>
       </form>
     </Dialog>

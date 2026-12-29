@@ -86,7 +86,7 @@ function Graph({
         })
       }
     >
-      <g className="fill-muted text-[22px] sm:text-[15px]">
+      <g className="fill-muted text-[22px] sm:text-[0.9375rem]">
         {marks.map((i) => {
           const [value, at] = [low + ((high - low) * i) / 5, (time * i) / 5];
           return (

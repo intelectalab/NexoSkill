@@ -267,7 +267,7 @@ function Card({
       aria-label={s.question(at + 1)}
       className={`bg-surface grid scroll-m-4 gap-3 rounded-2xl border border-l-4 p-5 ${wrong ? 'border-bad' : 'border-line border-l-brand'} ${q.hidden ? 'opacity-70' : ''}`}
     >
-      {q.page && at > 0 && <p className="text-muted text-[15px]">{s.newPage}</p>}
+      {q.page && at > 0 && <p className="text-muted text-[0.9375rem]">{s.newPage}</p>}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 gap-2 text-lg font-bold">
           <span className="tabular-nums">{at + 1}.</span>

@@ -55,7 +55,7 @@ export function Frame({
             </li>
           ))}
         </ol>
-        {status && <div className="text-muted min-h-6 px-2.5 pt-2 text-[15px]">{status}</div>}
+        {status && <div className="text-muted min-h-6 px-2.5 pt-2 text-[0.9375rem]">{status}</div>}
       </nav>
       <section className="border-line bg-surface grid min-w-0 gap-5 rounded-2xl border p-5">
         {children}

@@ -48,10 +48,10 @@ export function Errors() {
                     <span className="line-clamp-2 font-semibold break-words">
                       <WithFormulas text={e.stem} />
                     </span>
-                    <span className="text-muted block text-[15px]">
+                    <span className="text-muted block text-[0.9375rem]">
                       {e.topic} · {texts.level(e.level)} · {t.times(e.times)}
                     </span>
-                    <span className="text-warn block text-[15px] font-semibold">
+                    <span className="text-warn block text-[0.9375rem] font-semibold">
                       {t.left(e.streak)}
                     </span>
                   </span>

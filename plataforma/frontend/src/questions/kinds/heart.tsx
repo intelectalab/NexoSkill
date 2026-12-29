@@ -131,7 +131,7 @@ function Spots({
           };
           const badge = order >= 0 && (
             <span
-              className="bg-brand text-on-brand absolute top-1 grid size-7 -translate-x-1/2 place-items-center rounded-full text-[15px] font-bold"
+              className="bg-brand text-on-brand absolute top-1 grid size-7 -translate-x-1/2 place-items-center rounded-full text-[0.9375rem] font-bold"
               style={{ left: `${s(((at - from) / (to - from)) * 100)}%` }}
             >
               {onToggle ? order + 1 : '✓'}

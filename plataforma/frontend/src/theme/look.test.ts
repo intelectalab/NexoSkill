@@ -1,9 +1,18 @@
 import { expect, it } from 'vitest';
 
-import { accentOf, adjustments, lookVariables, tints } from './brand';
+import {
+  accentOf,
+  adjustments,
+  barOf,
+  brandColors,
+  doorVariables,
+  lookVariables,
+  tints,
+} from './brand';
 import { contrast } from './contrast';
-import { drawnAs, type Look, PLAIN_LOOK, usual } from './look';
-import type { Level } from './palette';
+import { childLook, drawnAs, FONTS, type Look, PLAIN_LOOK, sizeOf, usual } from './look';
+import { type Level, palette } from './palette';
+import { presets } from './presets';
 import { readStyles } from './readStyles';
 
 const FRAMES = ['#ffffff', '#000000', '#ffd21f', '#d6246e', '#12372a', '#1f2937', '#8fb8ff'];
@@ -53,4 +62,59 @@ it('lee colores, letra y bordes de un manual de marca o de un CSS', () => {
     ),
   ).toEqual({ color: '#d6246e', frame: '#222222', font: 'Open Sans', corners: 'ROUND' });
   expect(readStyles('Nuestros valores son la puntualidad y el respeto.')).toEqual({});
+});
+
+const HARD = ['#ffffff', '#000000', '#ffd21f', '#d6246e', '#12372a', '#8a8a8a'];
+it.each(HARD)('con %s de fondo, de cajas, de texto y de barra, todo se lee', (one) => {
+  const look: Look = { ...PLAIN_LOOK, page: one, box: one, ink: one, bar: one, door_color: one };
+  const { page, surface, soft, ink, muted } = tints('#0b5fb3', null, look).light;
+  for (const bg of [page, surface, soft]) {
+    expect(contrast(ink, bg)).toBeGreaterThanOrEqual(7);
+    expect(contrast(muted, bg)).toBeGreaterThanOrEqual(4.5);
+  }
+  for (const state of ['ok', 'bad', 'warn', 'lock', 'pen'] as const)
+    for (const bg of [page, surface])
+      expect(contrast(palette.light[state], bg)).toBeGreaterThanOrEqual(4.5);
+  const bar = barOf(one);
+  expect(contrast(bar.ink, bar.fill)).toBeGreaterThanOrEqual(6.5);
+  expect(contrast(bar.ink, bar.soft)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(doorVariables(look)['--color-side'] ?? '', '#ffffff')).toBeGreaterThanOrEqual(
+    6.5,
+  );
+  // Los botones y enlaces se ajustan contra el fondo elegido, no contra el de siempre
+  const { light } = brandColors('#0b5fb3', null, look);
+  for (const bg of [page, surface, soft])
+    expect(contrast(light.text, bg)).toBeGreaterThanOrEqual(4.5);
+});
+
+it('los estilos listos se leen sin mover sus fondos, y solo usan lo que la plataforma trae', () => {
+  for (const [name, { brand_color, look }] of Object.entries(presets)) {
+    expect([name, adjustments(brand_color, look).filter((a) => a.part !== 'color')]).toEqual([
+      name,
+      [],
+    ]);
+    for (const font of [look.font, look.titles]) if (font) expect(FONTS).toContain(font);
+  }
+});
+
+it('la letra, los bordes y el espacio van a sus variables, y el niño conserva su pantalla', () => {
+  const look: Look = {
+    ...PLAIN_LOOK,
+    frame: '#0a2a4d',
+    font: 'Inter',
+    titles: 'Lora',
+    corners: 'SQUARE',
+    buttons: 'ROUND',
+    space: 'COMPACT',
+    size: 'LARGE',
+    page: '#fdf6ec',
+  };
+  const v = lookVariables('#0b5fb3', 'COVER', look);
+  expect(v['--font-sans']).toContain('Inter');
+  expect(v['--font-display']).toContain('Lora');
+  expect(v['--radius-button']).toBe('9999px');
+  expect(v['--radius-2xl']).toBe('0.25rem');
+  expect(v['--spacing']).toBe('0.23rem');
+  expect(sizeOf(look)).toBe('109.375%');
+  expect(childLook(look)).toEqual({ ...PLAIN_LOOK, frame: '#0a2a4d' });
 });

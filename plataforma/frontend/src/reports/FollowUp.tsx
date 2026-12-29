@@ -52,7 +52,7 @@ function Counters({
               {data.counts[key]}
             </span>{' '}
             <span
-              className={`text-[15px] leading-tight ${filter === key ? 'font-semibold' : 'text-muted'}`}
+              className={`text-[0.9375rem] leading-tight ${filter === key ? 'font-semibold' : 'text-muted'}`}
             >
               {labels[key]}
             </span>
@@ -288,7 +288,7 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                   )}
                 </div>
               )}
-              <p className="text-muted text-[15px]">{t.grace(shown.limits.days)}</p>
+              <p className="text-muted text-[0.9375rem]">{t.grace(shown.limits.days)}</p>
               {showCourses && courseId === undefined && shown.courses.length > 1 && (
                 <section className="grid gap-3">
                   <h2 className="text-2xl font-bold">{t.byCourse}</h2>
@@ -305,11 +305,11 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                         >
                           <span className="min-w-0 flex-1">
                             <span className="block font-semibold break-words">{c.title}</span>
-                            <span className="text-muted block text-[15px]">
+                            <span className="text-muted block text-[0.9375rem]">
                               {texts.students(c.students)} · {t.average(c.progress)}
                             </span>
                             <span
-                              className={`block text-[15px] ${c.call > 0 ? 'text-warn font-semibold' : 'text-muted'}`}
+                              className={`block text-[0.9375rem] ${c.call > 0 ? 'text-warn font-semibold' : 'text-muted'}`}
                             >
                               {t.call(c.call)}
                             </span>

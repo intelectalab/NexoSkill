@@ -158,7 +158,7 @@ export function List({
       <div className="border-line bg-surface overflow-x-auto rounded-2xl border max-md:hidden">
         <table className="w-full text-left" aria-label={t.label}>
           <thead>
-            <tr className="border-line text-muted border-b text-[15px]">
+            <tr className="border-line text-muted border-b text-[0.9375rem]">
               <th className="w-12 p-3" />
               <th className="p-3 font-semibold">
                 {whose === 'platform' ? texts.words.platform.interest : texts.name}
@@ -230,9 +230,6 @@ export function List({
                 </Check>
               ))}
             </div>
-            <Button className="justify-self-start" onClick={() => setChoosing(false)}>
-              {texts.close}
-            </Button>
           </div>
         </Dialog>
       )}

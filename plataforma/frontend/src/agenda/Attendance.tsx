@@ -55,7 +55,7 @@ export function Attendance({ courseId }: { courseId: string }) {
                     <li key={c.item_id} className={row}>
                       <div className="min-w-0 flex-1 basis-48">
                         <p className="font-semibold break-words">{c.title}</p>
-                        <p className="text-muted text-[15px]">{when(c.at)}</p>
+                        <p className="text-muted text-[0.9375rem]">{when(c.at)}</p>
                       </div>
                       <Button
                         look="plain"
@@ -82,7 +82,7 @@ export function Attendance({ courseId }: { courseId: string }) {
                           {plainDay(s.date)}
                           {s.title && ` · ${s.title}`}
                         </p>
-                        <p className="text-muted text-[15px]">{t.counts(s.counts)}</p>
+                        <p className="text-muted text-[0.9375rem]">{t.counts(s.counts)}</p>
                       </div>
                       <Button look="plain" onClick={() => setOpen({ sheet: s.id })}>
                         {t.open}
@@ -103,7 +103,7 @@ export function Attendance({ courseId }: { courseId: string }) {
                   {students.map((s) => (
                     <li key={s.id} className={row}>
                       <p className="min-w-0 flex-1 basis-40 font-semibold break-words">{s.name}</p>
-                      <p className="text-muted text-[15px]">
+                      <p className="text-muted text-[0.9375rem]">
                         {s.counts.percent === null && s.counts.EXCUSED === 0
                           ? t.none
                           : t.counts(s.counts)}
@@ -144,7 +144,7 @@ function Excuses({ all, onDone }: { all: Excuse[]; onDone: (next: CourseAttendan
           <li key={`${e.sheet_id}/${e.student_id}`} className={row}>
             <div className="min-w-0 flex-1 basis-60">
               <p className="font-semibold break-words">{e.student}</p>
-              <p className="text-muted text-[15px]">{t.excuseOn(plainDay(e.date))}</p>
+              <p className="text-muted text-[0.9375rem]">{t.excuseOn(plainDay(e.date))}</p>
               <p className="break-words">{e.reason}</p>
             </div>
             <Button aria-label={`${t.accept}: ${e.student}`} onClick={() => decide(e, true)}>
@@ -245,7 +245,7 @@ function TakeAttendance({
                       <span className="min-w-0 flex-1 basis-48 font-semibold break-words">
                         {p.name}
                         {p.joined_at && (
-                          <span className="text-muted block text-[15px] font-normal">
+                          <span className="text-muted block text-[0.9375rem] font-normal">
                             {t.joined(p.joined_at)}
                           </span>
                         )}
@@ -255,7 +255,7 @@ function TakeAttendance({
                       {(Object.entries(t.marks) as [Mark, string][]).map(([value, label]) => (
                         <label
                           key={value}
-                          className={`focus-within:outline-brand-ink grid min-h-11 cursor-pointer place-items-center rounded-full border-2 px-3 text-[15px] font-semibold focus-within:outline-2 focus-within:outline-offset-2 ${
+                          className={`focus-within:outline-brand-ink grid min-h-11 cursor-pointer place-items-center rounded-full border-2 px-3 text-[0.9375rem] font-semibold focus-within:outline-2 focus-within:outline-offset-2 ${
                             p.status === value
                               ? 'bg-brand text-on-brand border-transparent'
                               : 'border-line hover:bg-soft'

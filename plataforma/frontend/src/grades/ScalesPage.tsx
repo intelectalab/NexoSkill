@@ -1,3 +1,4 @@
+import { Cancel } from '../ui/Cancel';
 import { Plus } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
@@ -251,9 +252,7 @@ function CreateScale({
           <Button type="submit" disabled={form.busy}>
             {texts.save}
           </Button>
-          <Button look="plain" onClick={onClose}>
-            {texts.cancel}
-          </Button>
+          <Cancel onClose={onClose}>{texts.cancel}</Cancel>
         </div>
       </form>
     </Dialog>
