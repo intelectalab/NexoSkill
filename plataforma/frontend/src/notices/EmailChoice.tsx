@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { asApiError } from '../http';
 import { Check } from '../ui/Check';
+import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { notices, type Preferences } from './api';
@@ -11,9 +12,14 @@ const t = texts.email;
 
 /** Se guarda al marcar. */
 export function EmailChoice() {
-  const [value, , setValue] = useLoad((signal) => notices.preferences(signal), 'mine');
+  const [value, failed, setValue] = useLoad((signal) => notices.preferences(signal), 'mine');
   const [error, setError] = useState<string | null>(null);
-  if (value === null) return null;
+  if (value === null)
+    return (
+      <Loaded value={value} error={failed}>
+        {() => null}
+      </Loaded>
+    );
   const save = (next: Preferences) => {
     setValue(next);
     setError(null);

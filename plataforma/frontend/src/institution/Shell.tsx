@@ -3,6 +3,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   CircleHelp,
+  CircleUserRound,
   Menu,
   Plus,
   Search,
@@ -29,6 +30,7 @@ import { Finder } from './Finder';
 import { guideFor } from './guides';
 import { FirstTime, HowToButton } from './HowTo';
 import { type Group, groupIcons, groupName, type MenuItem, menuOf, screensOf } from './menus';
+import { ACCOUNT_PATH, isAccount } from './paths';
 import { texts } from './texts';
 import { ScreenIcon } from '../ui/PageTitle';
 
@@ -216,13 +218,11 @@ export function Shell({
   institution,
   me,
   current,
-  onAccount,
   children,
 }: {
   institution: Institution;
   me: Me;
   current: string;
-  onAccount: () => void;
   children: ReactNode;
 }) {
   // A los más pequeños no se les llena de recuadros
@@ -243,9 +243,11 @@ export function Shell({
   // «Ayuda» y la cuenta no están en el menú: no son el panel
   const here: Pick<MenuItem, 'label' | 'icon' | 'group'> | undefined = path.startsWith('/ayuda')
     ? { label: support.help.title, icon: CircleHelp }
-    : current === '/' && path !== '/'
-      ? undefined
-      : screensOf(me, institution.template).find((item) => item.path === current);
+    : isAccount(path)
+      ? { label: t.account, icon: CircleUserRound }
+      : current === '/' && path !== '/'
+        ? undefined
+        : screensOf(me, institution.template).find((item) => item.path === current);
   const name = here?.label ?? '';
 
   useEffect(() => {
@@ -396,11 +398,11 @@ export function Shell({
               <Bell />
             </>
           )}
-          <button
-            type="button"
-            onClick={onAccount}
+          <Link
+            to={ACCOUNT_PATH}
             title={me.first_name}
-            className="hover:bg-soft flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl xl:px-2"
+            aria-current={isAccount(path) ? 'page' : undefined}
+            className="hover:bg-soft aria-[current=page]:bg-soft no-underline flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl xl:px-2"
           >
             <span aria-hidden="true" className="grid text-right leading-tight max-xl:hidden">
               <span className="max-w-40 truncate text-[15px] font-semibold">
@@ -417,7 +419,7 @@ export function Shell({
               {initials(`${me.first_name} ${me.last_name}`)}
             </span>
             <span className="sr-only">{t.account}</span>
-          </button>
+          </Link>
         </header>
         <main id="contenido" className="min-w-0">
           <div ref={setBand} />

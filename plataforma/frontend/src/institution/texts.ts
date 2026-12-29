@@ -117,6 +117,18 @@ export const texts = {
     done: 'Cerrar',
   },
   account: {
+    detail: 'Tus datos, tus avisos y tu contraseña.',
+    see: 'Partes de tu cuenta',
+    parts: { perfil: 'Perfil', avisos: 'Avisos por correo', seguridad: 'Seguridad' },
+    data: 'Tus datos',
+    firstName: 'Nombres',
+    lastName: 'Apellidos',
+    email: 'Correo',
+    role: 'Rol',
+    fix: 'Si algo está mal, pide a tu institución que lo corrija.',
+    fixPersonal: 'Si algo está mal, escríbenos desde Ayuda y lo corregimos.',
+    fixUsers: 'Tu nombre y tu correo se corrigen en',
+    toUsers: 'Usuarios',
     scheme: 'Colores de la pantalla',
     schemes: { auto: 'Como mi equipo', light: 'Claros', dark: 'Oscuros' },
     roles: {

@@ -350,3 +350,44 @@ it('el archivo de claves no ejecuta fórmulas al abrirse en Excel', () => {
   const csv = keysCsv([{ name: '=HYPERLINK("x")', code: 'A-10', key: 'ABCD-EFGH' }]);
   expect(csv).toContain(`"'=HYPERLINK(""x"")";"A-10";"ABCD-EFGH"`);
 });
+
+it('la cuenta es una pantalla con su dirección, y ahí se cambia la contraseña', async () => {
+  history.replaceState(null, '', '/calendario');
+  routes = {
+    'GET /institution': school,
+    'GET /session': () => json(me('TEACHER')),
+    'GET /me/notices': () => json({ data: { email: true, quiet: false } }),
+    'PUT /me/password': () => json(me('TEACHER')),
+  };
+  render(<InstitutionPage />);
+  await userEvent.click(await screen.findByRole('link', { name: /Mi cuenta/ }));
+  expect(location.pathname).toBe('/perfil');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Correo')).toHaveValue('rosa@uno.test');
+  expect(screen.getByLabelText('Correo')).toHaveAttribute('readonly');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Avisos por correo' }));
+  expect(location.pathname).toBe('/perfil/avisos');
+  await userEvent.click(screen.getByRole('button', { name: 'Seguridad' }));
+  await userEvent.type(screen.getByLabelText('Contraseña actual'), 'la-de-antes');
+  await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'otra-mas-larga');
+  await userEvent.click(screen.getByRole('button', { name: 'Cambiar' }));
+  expect(await screen.findByText(/Tu contraseña cambió/)).toBeInTheDocument();
+  expect(sent('PUT /me/password')).toEqual({ current: 'la-de-antes', password: 'otra-mas-larga' });
+  expect(screen.getByLabelText('Contraseña actual')).toHaveValue('');
+});
+
+it('un invitado no ve contraseña ni avisos en su cuenta', async () => {
+  history.replaceState(null, '', '/perfil/seguridad');
+  routes = {
+    'GET /institution': school,
+    'GET /session': () =>
+      json({ data: { ...me('STUDENT').data, last_name: '', email: null, guest: true } }),
+  };
+  render(<InstitutionPage />);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Seguridad' })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Contraseña actual')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Salir' })).toBeInTheDocument();
+});

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
 import { Calendar } from '../agenda/Calendar';
 import { Campuses } from '../agenda/Campuses';
@@ -59,7 +59,6 @@ import { Account } from './Account';
 import { type Institution, type Me, api } from './api';
 import { Appearance } from './Appearance';
 import { DetailsPage } from './DetailsPage';
-import { ChangePassword } from './ChangePassword';
 import { itemFor } from './menus';
 import { movedTo, OldMocks } from './Moved';
 import { Audit } from './people/Audit';
@@ -75,9 +74,9 @@ import { ToolsPage } from '../tools/ToolsPage';
 import { Roles } from './people/Roles';
 import { Shell } from './Shell';
 import { StudentHome } from './StudentHome';
+import { isAccount } from './paths';
 import { WebEditor } from '../web/WebEditor';
 import { TemplatePage } from './TemplatePage';
-import { texts } from './texts';
 
 /** Lo que solo tiene sentido con una institución detrás. */
 const NOT_PERSONAL: Feature[] = ['families', 'timetable', 'campuses', 'sales', 'training'];
@@ -122,8 +121,6 @@ export function Home({
     place: { name: institution.name, logo: institution.logo ?? null },
   };
   const item = itemFor(me, path, template);
-  const [dialog, setDialog] = useState<'account' | 'password' | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const signOut = () => void api.signOut().then(onLeave, onLeave);
 
   const may = (permission: Parameters<typeof allows>[1]) =>
@@ -141,9 +138,10 @@ export function Home({
       ? undefined
       : /^\/aulas\/([^/]+)$/.exec(path)?.[1];
   // Una dirección de otro rol o inexistente se corrige sin dejar rastro en el historial.
-  // «Ayuda» está arriba, junto a los avisos.
+  // «Ayuda» y «Mi cuenta» están arriba, no en el menú.
+  const outside = isAccount(path) || (!outsider && !visiting && /^\/ayuda(\/|$)/.test(path));
   const inside =
-    (!outsider && !visiting && /^\/ayuda(\/|$)/.test(path)) ||
+    outside ||
     (!visiting && path.startsWith('/banco/nueva/')) ||
     forMoodle ||
     cards !== undefined ||
@@ -177,6 +175,7 @@ export function Home({
 
   const page = (() => {
     if (moved !== null) return null;
+    if (isAccount(path)) return <Account me={me} part={courseId} onSignOut={signOut} />;
     if (oldMocks) return <OldMocks attempt={itemId} />;
     if (cards !== undefined)
       return (
@@ -324,34 +323,12 @@ export function Home({
                 <Shell
                   institution={{ ...institution, template }}
                   me={me}
-                  current={item.path}
-                  onAccount={() => setDialog('account')}
+                  current={outside ? path : item.path}
                 >
-                  <p role="status" className={notice ? 'text-ok mb-6 font-semibold' : 'sr-only'}>
-                    {notice}
-                  </p>
-                  {item.feature && template.beyond?.includes(item.feature) && (
+                  {!outside && item.feature && template.beyond?.includes(item.feature) && (
                     <BeyondPlan name={item.label} plan={may('institution.manage')} />
                   )}
                   {page}
-                  {dialog === 'account' && (
-                    <Account
-                      me={me}
-                      onChangePassword={() => setDialog('password')}
-                      onSignOut={signOut}
-                      onClose={() => setDialog(null)}
-                    />
-                  )}
-                  {dialog === 'password' && (
-                    <ChangePassword
-                      me={me}
-                      onSaved={() => {
-                        setDialog(null);
-                        setNotice(texts.change.done);
-                      }}
-                      onClose={() => setDialog(null)}
-                    />
-                  )}
                 </Shell>
               )}
             </TemplateContext>
