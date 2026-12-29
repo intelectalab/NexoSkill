@@ -141,6 +141,12 @@ it('cada pestaña tiene su dirección, y «Atrás» vuelve a la anterior', async
   await waitFor(() => expect(chosen()).toBe('Evaluaciones'));
   await userEvent.click(screen.getByRole('tab', { name: 'Contenido' }));
   expect(location.pathname).toBe('/cursos/c1');
+  // Lo que se abre cada tanto está en «Más», y abierto se ve arriba
+  expect(screen.queryByRole('tab', { name: 'Banco' })).toBeNull();
+  await userEvent.click(button('Más'));
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Banco' }));
+  expect(location.pathname).toBe('/cursos/c1/banco');
+  expect(chosen()).toBe('Banco');
 });
 
 it('el docente lee el texto donde lo leerá su alumno', async () => {

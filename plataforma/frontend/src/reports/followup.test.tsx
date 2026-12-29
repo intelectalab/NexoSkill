@@ -363,6 +363,7 @@ describe('avisos y anuncios', () => {
         until: null,
         email: false,
         needs_ack: false,
+        popup: false,
         spoken: null,
       },
     ]);

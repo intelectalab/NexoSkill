@@ -38,6 +38,7 @@ final readonly class CourseSetup
             'level' => ['nullable', Rule::enum(Level::class)],
             'drawing' => ['nullable', 'string', 'max:40', 'regex:/^[a-z][a-z-]*$/D'],
             'world' => ['nullable', 'integer', 'between:1,5'],
+            'short_name' => ['nullable', 'string', 'max:30'],
             'category' => ['nullable', 'string', 'max:60'],
             'difficulty' => ['nullable', 'in:BASIC,MIDDLE,ADVANCED'],
             'goals' => ['nullable', 'string', 'max:2000'],
@@ -53,12 +54,12 @@ final readonly class CourseSetup
         ], [
             'title.*' => 'Escribe el nombre del curso, de hasta 160 letras.', 'summary.*' => 'La presentación admite hasta 4000 letras.',
             'level.*' => 'Elige un nivel.', 'drawing.*' => 'Elige un dibujo.', 'world.*' => 'Elige un color.',
-            'category.*' => 'La categoría admite hasta 60 letras.', 'difficulty.*' => 'Elige un nivel.', 'goals.*' => 'Hasta 2000 letras.', 'mode.*' => 'Elige cómo se estudia.',
+            'short_name.*' => 'El nombre corto admite hasta 30 letras.', 'category.*' => 'La categoría admite hasta 60 letras.', 'difficulty.*' => 'Elige un nivel.', 'goals.*' => 'Hasta 2000 letras.', 'mode.*' => 'Elige cómo se estudia.',
             'hours.*' => 'De 1 a 2000 horas.', 'access_days.*' => 'De 1 a 3650 días.', 'after_days.*' => 'De 1 a 3650 días.', 'seats.*' => 'De 1 a 100 000 cupos.',
             'enroll_key.*' => 'La clave lleva de 4 a 40 letras.', '*.date_format' => 'Elige una fecha.',
         ])->validate();
 
-        foreach (['title', 'category', 'enroll_key'] as $field) {
+        foreach (['title', 'short_name', 'category', 'enroll_key'] as $field) {
             if (isset($clean[$field])) {
                 $clean[$field] = trim((string) preg_replace('/\s+/u', ' ', $clean[$field])) ?: null;
             }
@@ -96,6 +97,7 @@ final readonly class CourseSetup
             $now = (array) DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['starts_on', 'ends_on', 'enroll_from', 'enroll_until']);
             self::inOrder([...$now, ...array_intersect_key($clean, $now)], array_keys($clean));
             $this->checkKey($courseId, $clean['enroll_key'] ?? null);
+            $this->checkShortName($courseId, $clean['short_name'] ?? null);
 
             if ($clean !== []) {
                 DB::table('courses')->where('id', $courseId)->update([...$clean,
@@ -142,6 +144,13 @@ final readonly class CourseSetup
     {
         if ($key !== null && DB::table('courses')->where('id', '<>', $courseId)->whereRaw('lower(enroll_key) = lower(?)', [$key])->exists()) {
             throw ValidationException::withMessages(['enroll_key' => 'Otro curso ya usa esa clave. Elige otra.']);
+        }
+    }
+
+    private function checkShortName(string $courseId, ?string $name): void
+    {
+        if ($name !== null && DB::table('courses')->where('id', '<>', $courseId)->whereRaw('lower(short_name) = lower(?)', [$name])->exists()) {
+            throw ValidationException::withMessages(['short_name' => 'Otro curso ya usa ese nombre corto. Elige otro.']);
         }
     }
 

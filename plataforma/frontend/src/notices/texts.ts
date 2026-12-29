@@ -54,7 +54,9 @@ export const texts = {
     latest: 'Últimos anuncios',
     more: 'Ver todos',
   },
+  entry: { close: 'Entendido' },
   form: {
+    popup: 'Mostrarlo en una ventana al entrar',
     title: 'Título',
     body: 'Anuncio',
     who: 'Para quién',

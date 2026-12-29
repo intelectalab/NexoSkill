@@ -105,6 +105,7 @@ export type SetupInput = Partial<
   Pick<
     Draft,
     | 'title'
+    | 'short_name'
     | 'summary'
     | 'sequential'
     | 'level'
@@ -146,6 +147,7 @@ export interface Draft {
   /** La institución registró alguna herramienta externa. */
   offers_external?: boolean;
   title: string;
+  short_name?: string | null;
   summary: string | null;
   sequential: boolean;
   /** Null: el de la institución. */
@@ -202,6 +204,7 @@ export interface Draft {
 export interface CourseSummary {
   id: string;
   title: string;
+  short_name?: string | null;
   summary: string | null;
   /** Null: el de la institución. */
   level?: Level | null;
@@ -533,10 +536,13 @@ export const courses = {
     request<Data<Draft>>('POST', `/items/${id}/move`, { body: { section_id, position } }).then(
       draft,
     ),
-  fileLink: (course: string, file: string) =>
-    request<Data<{ url: string }>>('GET', `/courses/${course}/files/${file}`).then(
-      ({ data: { url } }) => url,
+  /** `view`: para verlo en la página. */
+  fileLinks: (course: string, file: string) =>
+    request<Data<{ url: string; view?: string }>>('GET', `/courses/${course}/files/${file}`).then(
+      data,
     ),
+  fileLink: (course: string, file: string) =>
+    courses.fileLinks(course, file).then(({ url }) => url),
   participants: (id: string, signal?: AbortSignal) =>
     request<
       Data<{

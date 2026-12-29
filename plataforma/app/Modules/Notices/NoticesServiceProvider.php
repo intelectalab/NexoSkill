@@ -137,6 +137,8 @@ final class NoticesServiceProvider extends ServiceProvider
             Route::get('me/notices', [NoticeController::class, 'preferences']);
             Route::put('me/notices', [NoticeController::class, 'prefer']);
             Route::get('announcements', [NoticeController::class, 'announcements']);
+            Route::get('announcements/entering', [NoticeController::class, 'entering']);
+            Route::post('announcements/{announcement}/close', [NoticeController::class, 'close'])->whereUuid('announcement');
             Route::post('announcements/{announcement}/ack', [NoticeController::class, 'acknowledge'])->whereUuid('announcement')->middleware('person:PARENT');
             // Bajo learn/courses para que también llegue el niño que entró tocando un dibujo
             Route::get('learn/courses/spoken', [NoticeController::class, 'spoken'])->middleware('person:STUDENT');

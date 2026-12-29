@@ -30,6 +30,8 @@ export const texts = {
     first: 'Con el nombre basta. Fechas, precio y lo demás se cambian cuando quieras en «Ajustes».',
   },
   basic: {
+    short: 'Nombre corto (opcional)',
+    shortHint: 'Para distinguirlo de otro igual: MAT-3A.',
     category: 'Categoría',
     categoryFirst: 'Categoría (opcional)',
     noCategory: 'Sin categoría',

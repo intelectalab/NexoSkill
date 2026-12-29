@@ -228,3 +228,30 @@ it('en un curso que no es de kinder no hay agenda del día ni áreas', function 
     ($this->as)('rosa');
     $this->school->call('GET', "/family/{$this->luis}")->assertJsonPath('data.kinder', null);
 });
+
+it('un anuncio que se pone delante sale al entrar hasta que cada quien lo cierra, y cerrarlo no es confirmarlo', function (): void {
+    ($this->as)('admin');
+    ($this->announce)(['audience' => 'ALL', 'popup' => true])->assertCreated();
+    ($this->announce)(['audience' => 'STUDENTS', 'title' => 'Solo alumnos', 'needs_ack' => false, 'popup' => true])->assertCreated();
+    ($this->announce)(['audience' => 'ALL', 'title' => 'Sin ventana', 'needs_ack' => false])->assertCreated();
+    $id = School::db()->table('announcements')->where('tenant_id', $this->school->tenant)->where('title', 'Paseo')->value('id');
+    $plain = School::db()->table('announcements')->where('tenant_id', $this->school->tenant)->where('title', 'Sin ventana')->value('id');
+    // A quien lo escribió no se le pone delante
+    $this->school->call('GET', '/announcements/entering')->assertJsonPath('data', []);
+
+    foreach (['luis' => 2, 'docente' => 1, 'jefa' => 1, 'rosa' => 1] as $who => $many) {
+        ($this->as)($who);
+        $this->school->call('GET', '/announcements/entering')->assertOk()->assertJsonCount($many, 'data');
+        $this->school->call('POST', "/announcements/$plain/close")->assertNotFound();
+        $this->school->call('POST', "/announcements/$id/close")->assertNoContent();
+        $this->school->call('POST', "/announcements/$id/close")->assertNoContent();
+        $this->school->call('GET', '/announcements/entering')->assertJsonCount($many - 1, 'data');
+    }
+    $this->school->call('GET', '/announcements')->assertJsonPath('data.0.acked', null);
+    expect(School::db()->table('announcement_acks')->where('announcement_id', $id)->count())->toBe(0);
+
+    ($this->as)('papa');
+    $this->school->call('GET', '/announcements/entering')->assertJsonPath('data.0.ack', true);
+    $this->school->call('POST', "/announcements/$id/ack")->assertOk();
+    $this->school->call('GET', '/announcements/entering')->assertJsonPath('data.0.ack', false);
+});

@@ -24,8 +24,8 @@ final readonly class CourseCards
     {
         $rows = DB::table('courses as c')->leftJoin('course_versions as v', 'v.id', '=', 'c.published_version_id')
             ->when($teacherId !== null, fn (Builder $q) => $q->whereExists(fn (Builder $t) => $t->from('course_teachers')->whereColumn('course_teachers.course_id', 'c.id')->where('course_teachers.user_id', $teacherId)))
-            ->whereLike('c.title', '%'.addcslashes($text, '%_\\').'%')->orderBy('c.title')->limit(200)
-            ->get(['c.id', 'c.title', 'c.summary', 'c.level', 'c.category', 'c.cover', 'c.drawing', 'c.world', 'c.status', 'c.starts_on', 'c.ends_on', 'c.publish_at', 'c.draft_changed_at', 'v.published_at',
+            ->whereAny(['c.title', 'c.short_name'], 'ilike', '%'.addcslashes($text, '%_\\').'%')->orderBy('c.title')->limit(200)
+            ->get(['c.id', 'c.title', 'c.short_name', 'c.summary', 'c.level', 'c.category', 'c.cover', 'c.drawing', 'c.world', 'c.status', 'c.starts_on', 'c.ends_on', 'c.publish_at', 'c.draft_changed_at', 'v.published_at',
                 // Lo obligatorio que se ve, sin traer el curso entero
                 DB::raw("(select coalesce(json_agg(i->>'id'), '[]') from jsonb_path_query(v.snapshot, '$.sections[*].items[*] ? (@.required == true && @.hidden == false)') as i) as required"),
                 DB::raw('(select count(*) from course_sections s where s.course_id = c.id) as sections'),
@@ -42,7 +42,7 @@ final readonly class CourseCards
         $today = $this->clock->today();
 
         return $rows->map(fn (stdClass $c): array => [
-            'id' => $c->id, 'cover' => $covers[$c->id] ?? null, 'drawing' => $c->drawing, 'world' => $c->world, 'title' => $c->title, 'summary' => $c->summary, 'level' => $c->level, 'category' => $c->category,
+            'id' => $c->id, 'cover' => $covers[$c->id] ?? null, 'drawing' => $c->drawing, 'world' => $c->world, 'title' => $c->title, 'short_name' => $c->short_name, 'summary' => $c->summary, 'level' => $c->level, 'category' => $c->category,
             'students' => (int) ($inside[$c->id] ?? 0), 'sections' => (int) $c->sections, 'items' => (int) $c->items, 'starts_on' => $c->starts_on, 'ends_on' => $c->ends_on, 'publish_at' => $c->publish_at,
             'teachers' => ($teachers->get($c->id) ?? collect())->map(fn (stdClass $t): string => trim(($names[$t->user_id]['first_name'] ?? '').' '.($names[$t->user_id]['last_name'] ?? '')))->values()->all(),
             'progress' => self::average((array) json_decode((string) $c->required, true), $done->get($c->id), (int) ($inside[$c->id] ?? 0)),

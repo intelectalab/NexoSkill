@@ -271,3 +271,13 @@ it('no se compra un curso cerrado, y la copia lleva su precio sin salir al catá
     ($this->as)('beto');
     $this->school->call('GET', '/catalog')->assertJsonPath('data', []);
 });
+
+it('el nombre corto no se repite, no se copia y sirve para buscar', function (): void {
+    $one = $this->school->call('POST', '/courses', ['title' => 'Matemática'])->assertCreated()->json('data.id');
+    $two = $this->school->call('POST', '/courses', ['title' => 'Matemática'])->assertCreated()->json('data.id');
+    $this->school->call('PUT', "/courses/$one", ['short_name' => ' MAT  3A '])->assertOk()->assertJsonPath('data.short_name', 'MAT 3A');
+    $this->school->call('PUT', "/courses/$two", ['short_name' => 'mat 3a'])->assertUnprocessable()->assertJsonValidationErrors('short_name');
+    $this->school->call('GET', '/courses?q=mat%203a')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $one);
+    $this->school->call('POST', "/courses/$one/copy", ['title' => 'Otra'])->assertCreated()->assertJsonPath('data.short_name', null);
+    $this->school->call('PUT', "/courses/$one", ['short_name' => null])->assertOk()->assertJsonPath('data.short_name', null);
+});

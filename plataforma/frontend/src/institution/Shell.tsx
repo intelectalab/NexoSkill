@@ -14,6 +14,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { grading } from '../grades/api';
 import { Bell } from '../notices/Bell';
+import { EntryNotice } from '../notices/EntryNotice';
 import { usePath } from '../router';
 import { sales } from '../sales/api';
 import { institutionBook, institutionDesk } from '../support/api';
@@ -461,6 +462,7 @@ export function Shell({
           </div>
         </main>
       </div>
+      {!guest && !child && dialog === null && <EntryNotice />}
       {dialog === 'find' && (
         <Finder me={me} template={institution.template} onClose={() => setDialog(null)} />
       )}

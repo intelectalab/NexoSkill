@@ -37,6 +37,15 @@ export interface Announcement {
   /** Si esta familia ya confirmó. Null: no se le pide. */
   acked: boolean | null;
 }
+/** El que se pone delante al entrar. */
+export interface Entering {
+  id: string;
+  title: string;
+  body: string;
+  at: string;
+  /** A esta familia se le pide confirmar que lo leyó. */
+  ack: boolean;
+}
 export interface MissingFamily {
   id: string;
   name: string;
@@ -50,6 +59,7 @@ export interface AnnouncementInput {
   until: string | null;
   email: boolean;
   needs_ack: boolean;
+  popup: boolean;
   spoken: string | null;
 }
 export interface Preferences {
@@ -73,6 +83,9 @@ export const notices = {
     request<Data<Announcement[]>>('GET', '/announcements', signal ? { signal } : {}).then(data),
   announce: (body: AnnouncementInput) =>
     request<Data<Announcement[]>>('POST', '/announcements', { body }).then(data),
+  entering: (signal: AbortSignal) =>
+    request<Data<Entering[]>>('GET', '/announcements/entering', { signal }).then(data),
+  close: (id: string) => request<undefined>('POST', `/announcements/${id}/close`),
   acknowledge: (id: string) =>
     request<Data<Announcement[]>>('POST', `/announcements/${id}/ack`).then(data),
   missing: (id: string, signal: AbortSignal) =>

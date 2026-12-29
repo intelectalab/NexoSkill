@@ -9,6 +9,7 @@ import { plain } from '../ui/plain';
 import { RichText } from '../ui/RichText';
 import type { ItemType, OpenItem } from './api';
 import { hostOf, LinkCard } from './LinkCard';
+import { PdfView, showsPdf } from './PdfView';
 import { size, texts } from './texts';
 import { WordView } from './WordView';
 
@@ -16,6 +17,8 @@ const t = texts.learn;
 
 const fileLink =
   'text-brand-ink hover:bg-soft inline-flex min-h-11 items-center gap-2 rounded-button px-3 font-semibold';
+
+const isPdf = (file: { mime: string }) => file.mime === 'application/pdf';
 
 const materials: ItemType[] = [
   'LABEL',
@@ -41,6 +44,8 @@ export function Content({
 }) {
   const { content } = item;
   const [reading, setReading] = useState<{ name: string; read: string } | null>(null);
+  /** El PDF que se está mirando. Uno solo ya sale abierto. */
+  const [shown, setShown] = useState(content.file?.id ?? null);
   const card = 'border-line bg-surface rounded-2xl border p-5 sm:p-8';
   const about = content.text ? <RichText text={content.text} /> : null;
   // En el jardín todavía no se lee: cada material se escucha
@@ -152,7 +157,17 @@ export function Content({
                     <Eye aria-hidden="true" className="size-5" /> {t.view}
                   </button>
                 )}
-                {file.view && (
+                {file.view && isPdf(file) && showsPdf() && shown !== file.id && (
+                  <button
+                    type="button"
+                    aria-label={t.viewOne(file.name)}
+                    onClick={() => setShown(file.id)}
+                    className={fileLink}
+                  >
+                    <Eye aria-hidden="true" className="size-5" /> {t.view}
+                  </button>
+                )}
+                {file.view && !(isPdf(file) && showsPdf()) && (
                   <a
                     href={file.view}
                     target="_blank"
@@ -176,6 +191,11 @@ export function Content({
               </li>
             ))}
           </ul>
+          {list
+            .filter((file) => file.id === shown && isPdf(file) && showsPdf())
+            .map(
+              (file) => file.view && <PdfView key={file.id} name={file.name} link={file.view} />,
+            )}
           {reading && (
             <WordView name={reading.name} link={reading.read} onClose={() => setReading(null)} />
           )}

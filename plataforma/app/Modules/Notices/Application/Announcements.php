@@ -54,11 +54,11 @@ final readonly class Announcements
         })->all());
     }
 
-    public function publish(string $title, string $body, string $audience, ?string $courseId, ?string $until, bool $email, bool $needsAck = false, ?string $spoken = null): void
+    public function publish(string $title, string $body, string $audience, ?string $courseId, ?string $until, bool $email, bool $needsAck = false, ?string $spoken = null, bool $popup = false): void
     {
         $courseId === null ? abort_unless($this->person->isAdministrator(), 403, 'Elige uno de tus cursos.') : $this->courses->authorize($courseId);
         $id = (string) Str::uuid();
-        DB::table('announcements')->insert(['id' => $id, 'tenant_id' => $this->context->tenantId(), 'title' => $title, 'body' => $body, 'audience' => $audience, 'needs_ack' => $needsAck && in_array($audience, ['ALL', 'PARENTS'], true), 'spoken' => $spoken, 'course_id' => $courseId,
+        DB::table('announcements')->insert(['id' => $id, 'tenant_id' => $this->context->tenantId(), 'title' => $title, 'body' => $body, 'audience' => $audience, 'needs_ack' => $needsAck && in_array($audience, ['ALL', 'PARENTS'], true), 'spoken' => $spoken, 'popup' => $popup, 'course_id' => $courseId,
             'author_id' => $this->person->id(), 'by_email' => $email, 'expires_at' => $until === null ? null : Carbon::parse($until)]);
         $this->audit->note('announcement.published', 'announcement', $id, ['name' => $title]);
         SendAnnouncement::dispatch((string) $this->context->tenantId(), $id)->afterCommit();
@@ -74,6 +74,34 @@ final readonly class Announcements
             $this->audit->note('announcement.removed', 'announcement', $id, ['name' => $row->title]);
             DB::table('notifications')->whereRaw('starts_with(dedupe_key, ?)', [SendAnnouncement::key($id)])->delete();
         }));
+    }
+
+    /**
+     * Los que se ponen delante al entrar y todavía no cerró, del más nuevo al más antiguo.
+     *
+     * @return list<array{id: string, title: string, body: string, at: string, ack: bool}> ack: a esta familia se le pide confirmar
+     */
+    public function entering(): array
+    {
+        $me = $this->person->id();
+        $role = $this->person->role();
+
+        return array_values(DB::table('announcements as a')->where('a.popup', true)->where('a.author_id', '<>', $me)
+            ->where(fn (Builder $w) => $w->whereNull('a.expires_at')->orWhere('a.expires_at', '>', now()))
+            ->whereNotExists(fn (Builder $q) => $q->from('announcement_closed as c')->whereColumn('c.announcement_id', 'a.id')->where('c.user_id', $me))
+            // La base ya limita al alumno y a la familia a lo suyo; al personal le muestra todo, y aquí se queda con lo que es para él
+            ->when($role === 'STUDENT', fn (Builder $q) => $q->where('a.audience', '<>', 'PARENTS'))
+            ->when(! in_array($role, ['STUDENT', 'PARENT'], true), fn (Builder $q) => $q->whereNull('a.course_id')->whereIn('a.audience', $role === 'TEACHER' ? ['ALL', 'TEACHERS'] : ['ALL']))
+            ->orderByDesc('a.publish_at')->limit(5)
+            ->get(['a.id', 'a.title', 'a.body', 'a.publish_at', 'a.needs_ack', DB::raw('exists(select 1 from announcement_acks k where k.announcement_id = a.id and k.user_id = app.user_id()) as acked')])
+            ->map(fn (stdClass $a): array => ['id' => $a->id, 'title' => $a->title, 'body' => $a->body, 'at' => $a->publish_at, 'ack' => $a->needs_ack && $role === 'PARENT' && ! $a->acked])->all());
+    }
+
+    /** Cerró la ventana: no vuelve a salirle, en ningún equipo. No cuenta como que la familia confirmó. */
+    public function close(string $id): void
+    {
+        abort_unless(DB::table('announcements')->where('id', $id)->where('popup', true)->exists(), 404);
+        DB::table('announcement_closed')->insertOrIgnore(['tenant_id' => $this->context->tenantId(), 'announcement_id' => $id, 'user_id' => $this->person->id()]);
     }
 
     /** La familia dice que lo leyó. */

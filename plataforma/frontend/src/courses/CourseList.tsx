@@ -267,6 +267,7 @@ function StaffCard({
       tag={<Status tone={tone}>{label}</Status>}
       menu={actions.length > 0 && <Menu label={t.actions(c.title)} actions={actions} />}
     >
+      {c.short_name && <span className="font-semibold break-words">{c.short_name}</span>}
       {(c.teachers ?? []).length > 0 && (
         <span className="text-muted break-words">{c.teachers?.join(', ')}</span>
       )}

@@ -37,6 +37,9 @@ import { texts } from './texts';
 const t = texts.editor;
 type Tab = keyof typeof t.tabs;
 
+/** Lo que se abre cada tanto va en «Más». */
+const ASIDE: Tab[] = ['bank', 'attendance', 'certificate', 'report'];
+
 /** Lo que hace falta para abrir cada pestaña. */
 const needs: Partial<Record<Tab, Permission>> = {
   grades: 'grades.change',
@@ -147,6 +150,7 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
     .map((key) => ({
       key,
       label: personal && key === 'people' ? t.share : t.tabs[key],
+      aside: !only && ASIDE.includes(key),
       ...(key === 'evaluations' ? { count: waiting } : {}),
     }));
   const tab = pick(tabs);

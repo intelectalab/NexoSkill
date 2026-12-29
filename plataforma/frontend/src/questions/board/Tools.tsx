@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Field } from '../../ui/Field';
 import { ImageField } from '../ImageField';
 import { texts } from '../texts';
-import { backgrounds, drawing, drawingGroups } from './catalog';
+import { levelOfStudents } from '../../theme/level';
+import { backgrounds, drawing, drawingsBeyond, drawingsFor } from './catalog';
 import { type Draft, draw, newKey, type Piece, write } from './draft';
 import type { Template } from './lookOnly';
 import { Look, placed, Stage } from './Stage';
@@ -39,7 +40,9 @@ export function Tools({
   // Una de cada plantilla, para dibujarla en pequeño
   const [looks] = useState(() => templates.map((x) => x.make()));
   const [q, setQ] = useState('');
-  const found = drawingGroups
+  // Primero los de la edad de sus alumnos
+  const level = levelOfStudents();
+  const found = [...drawingsFor(level), ...drawingsBeyond(level)]
     .map(({ name, drawings }) => ({
       name,
       codes: Object.keys(drawings).filter((code) =>

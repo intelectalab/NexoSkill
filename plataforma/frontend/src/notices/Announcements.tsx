@@ -259,6 +259,7 @@ function Write({
   const [email, setEmail] = useState(false);
   const [people, setPeople] = useState('STUDENTS');
   const [ack, setAck] = useState(false);
+  const [popup, setPopup] = useState(false);
   const [spoken, setSpoken] = useState('');
   const options: Record<string, string> = {
     ...(admin ? f.groups : {}),
@@ -280,6 +281,7 @@ function Write({
         until: fromLocal(until),
         email,
         needs_ack: ack && families,
+        popup,
         spoken: children ? spoken : null,
       }),
     );
@@ -338,6 +340,9 @@ function Write({
               error={form.fields.spoken}
             />
           )}
+          <Check checked={popup} onChange={(e) => setPopup(e.target.checked)}>
+            {f.popup}
+          </Check>
           <More wrong={form.fields.until !== undefined}>
             <Field
               label={f.until}

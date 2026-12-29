@@ -39,13 +39,24 @@ export function Basic({
   const kids = (v.level || levelOfStudents()) === 'KINDER';
   return (
     <>
-      <Field
-        label={texts.start.name}
-        value={v.title}
-        maxLength={160}
-        onChange={(e) => set({ title: e.target.value })}
-        error={fields.title}
-      />
+      <div className="grid items-start gap-5 sm:grid-cols-[2fr_1fr]">
+        <Field
+          label={texts.start.name}
+          value={v.title}
+          maxLength={160}
+          onChange={(e) => set({ title: e.target.value })}
+          error={fields.title}
+        />
+        <Field
+          label={t.short}
+          hint={t.shortHint}
+          value={v.short_name}
+          maxLength={30}
+          autoComplete="off"
+          onChange={(e) => set({ short_name: e.target.value })}
+          error={fields.short_name}
+        />
+      </div>
       <Pair>
         <CategoryField
           value={v.category}

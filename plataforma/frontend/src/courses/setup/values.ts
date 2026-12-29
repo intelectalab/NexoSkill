@@ -9,6 +9,7 @@ export interface Gate {
 /** Lo que se está escribiendo. Los números van como texto hasta que se guardan. */
 export interface Values {
   title: string;
+  short_name: string;
   summary: string;
   category: string;
   difficulty: Difficulty | '';
@@ -42,6 +43,7 @@ export const PASS = 60;
 
 export const valuesOf = (c: Draft): Values => ({
   title: c.title,
+  short_name: c.short_name ?? '',
   summary: c.summary ?? '',
   category: c.category ?? '',
   difficulty: c.difficulty ?? '',

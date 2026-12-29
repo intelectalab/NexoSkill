@@ -15,8 +15,8 @@ use Illuminate\Support\Str;
 /** Empezar un curso desde otro: se copia todo lo que se armó y nada de lo que hicieron los alumnos. */
 final readonly class CopyCourse
 {
-    /** Lo que es de esa edición y no se repite: su clave, su publicación y sus inscripciones. */
-    private const array LEFT_OUT = ['id', 'title', 'status', 'published_version_id', 'created_by', 'created_at', 'draft_changed_at', 'enroll_key', 'publish_at', 'publish_by', 'publish_problem', 'everyone'];
+    /** Lo que es de esa edición y no se repite: su nombre corto, su clave, su publicación y sus inscripciones. */
+    private const array LEFT_OUT = ['id', 'title', 'short_name', 'status', 'published_version_id', 'created_by', 'created_at', 'draft_changed_at', 'enroll_key', 'publish_at', 'publish_by', 'publish_problem', 'everyone'];
 
     public function __construct(private TenantContext $context, private CourseDraft $draft, private CopyItems $copies, private BankCopies $banks, private GradedItems $graded) {}
 

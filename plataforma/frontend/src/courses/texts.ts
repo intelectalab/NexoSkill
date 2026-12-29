@@ -248,6 +248,7 @@ export const texts = {
     action: 'Duplicar',
   },
   editor: {
+    more: 'Más',
     back: 'Mis cursos',
     tabs: {
       content: 'Contenido',
@@ -689,6 +690,8 @@ export const texts = {
     downloadOne: (name: string) => `Descargar ${name}`,
     view: 'Ver',
     viewOne: (name: string) => `Ver ${name}`,
+    taller: 'Verlo más grande',
+    shorter: 'Verlo más chico',
     openLink: 'Abrir enlace',
     wordImages: (n: number) =>
       n === 1

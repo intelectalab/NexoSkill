@@ -1,3 +1,5 @@
+import type { Level } from '../../theme/palette';
+
 /**
  * Los dibujos, fondos y colores del editor visual. Son propios de NexoSkill: no necesitan licencia ni autor.
  * La pregunta guarda solo el nombre del archivo; si uno se cambia, se cambia en todas las láminas.
@@ -17,9 +19,17 @@ const sceneFiles = files(
   }),
 );
 
-export const drawingGroups: { name: string; drawings: Record<string, string> }[] = [
+export interface DrawingGroup {
+  name: string;
+  /** A qué edades se ofrece primero. Sin escribirlo, a todas. */
+  levels?: Level[];
+  drawings: Record<string, string>;
+}
+
+export const drawingGroups: DrawingGroup[] = [
   {
     name: 'Animales',
+    levels: ['KINDER', 'PRIMARY'],
     drawings: {
       dog: 'Perro',
       cat: 'Gato',
@@ -40,6 +50,7 @@ export const drawingGroups: { name: string; drawings: Record<string, string> }[]
   },
   {
     name: 'Comida',
+    levels: ['KINDER', 'PRIMARY'],
     drawings: {
       apple: 'Manzana',
       banana: 'Plátano',
@@ -74,6 +85,7 @@ export const drawingGroups: { name: string; drawings: Record<string, string> }[]
   },
   {
     name: 'Naturaleza y lugares',
+    levels: ['KINDER', 'PRIMARY', 'SCHOOL'],
     drawings: {
       tree: 'Árbol',
       flower: 'Flor',
@@ -104,6 +116,14 @@ export const drawingGroups: { name: string; drawings: Record<string, string> }[]
     },
   },
 ];
+
+/** Los que se ofrecen primero en ese nivel. */
+export const drawingsFor = (level: Level): DrawingGroup[] =>
+  drawingGroups.filter((g) => !g.levels || g.levels.includes(level));
+
+/** Los demás: no se quitan, van después. */
+export const drawingsBeyond = (level: Level): DrawingGroup[] =>
+  drawingGroups.filter((g) => g.levels && !g.levels.includes(level));
 
 /** El nombre de cada dibujo. */
 export const drawingNames: Record<string, string> = Object.assign(

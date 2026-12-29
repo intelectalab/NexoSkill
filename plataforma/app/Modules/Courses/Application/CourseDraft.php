@@ -61,7 +61,7 @@ final readonly class CourseDraft
 
         return [
             'id' => $course->id,
-            'title' => $course->title,
+            'title' => $course->title, 'short_name' => $course->short_name,
             'summary' => $course->summary,
             'sequential' => $course->sequential,
             'level' => $course->level,

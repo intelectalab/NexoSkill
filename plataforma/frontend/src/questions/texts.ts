@@ -1237,6 +1237,7 @@ export const texts = {
     add: 'Agregar afirmación',
   },
   board: {
+    allDrawings: 'Ver todos los dibujos',
     stage: 'Lámina',
     photo: 'Foto',
     emptyText: 'Texto vacío',

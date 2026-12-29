@@ -55,12 +55,17 @@ function Material({ courseId, item }: { courseId: string; item: DraftItem }) {
   const [page, setPage] = useState(0);
   const own = item.file ? [item.file] : item.files;
   const [links, error] = useLoad(
-    () => Promise.all(own.map((file) => courses.fileLink(courseId, file.id))),
+    () => Promise.all(own.map((file) => courses.fileLinks(courseId, file.id))),
     `${item.id}/${own.map((file) => file.id).join()}`,
   );
   if (links === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
-  const files = own.map((file, i) => ({ ...file, url: links[i] ?? '' }));
+  const files = own.map((file, i) => {
+    const { url = '', view } = links[i] ?? {};
+    // Lo demás no se dibuja en el navegador: se descarga
+    const shows = file.mime === 'application/pdf' || file.mime.startsWith('image/');
+    return { ...file, url, ...(shows && view ? { view } : {}) };
+  });
   const [first] = files;
   return (
     <Content
