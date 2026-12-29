@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ClipboardCheck, ShoppingCart, UserPlus } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageActions, PageNote, PageTitle } from '../ui/PageTitle';
 import { type ReactNode, useState } from 'react';
 
 import { request } from '../http';
@@ -125,10 +125,10 @@ export function TemplatePage({
     <section className="grid gap-6">
       <header className="grid gap-1">
         <PageTitle>{t.type(typeName)}</PageTitle>
-        <p className="text-muted max-w-prose text-lg">
+        <PageNote>
           {t.about[institution.level]} {t.detail}
-        </p>
-        <div className="mt-2 flex flex-wrap gap-3">
+        </PageNote>
+        <PageActions>
           <Button look="plain" onClick={() => setSeeing('entrance')}>
             {t.seeEntrance}
           </Button>
@@ -137,7 +137,7 @@ export function TemplatePage({
               {inOwnWords(t.seeStudent)}
             </Button>
           )}
-        </div>
+        </PageActions>
       </header>
 
       <form onSubmit={form.onSubmit} noValidate className="grid items-start gap-5 lg:grid-cols-2">

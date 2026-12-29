@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { PageTitle } from '../../ui/PageTitle';
+import { PageActions, PageTitle } from '../../ui/PageTitle';
 import { asApiError } from '../../http';
 import { useMay } from '../../permissions';
 import { useOpening } from '../../router';
@@ -112,8 +112,16 @@ export function People({
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1 basis-64">
+      <PageActions>
+        {role === 'STUDENT' && (
+          <Button look="plain" onClick={() => setOpen({ kind: 'import' })}>
+            {t.import}
+          </Button>
+        )}
+        <Button onClick={() => setOpen({ kind: 'create' })}>{say(create)}</Button>
+      </PageActions>
+      <div className="tools">
+        <div>
           <Field
             label={role === 'PARENT' ? t.searchFamily : t.search}
             type="search"
@@ -125,12 +133,6 @@ export function People({
             }}
           />
         </div>
-        {role === 'STUDENT' && (
-          <Button look="plain" onClick={() => setOpen({ kind: 'import' })}>
-            {t.import}
-          </Button>
-        )}
-        <Button onClick={() => setOpen({ kind: 'create' })}>{say(create)}</Button>
       </div>
 
       {role === 'PARENT' && (

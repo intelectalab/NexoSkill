@@ -1,7 +1,7 @@
 import { Cancel } from '../ui/Cancel';
 import { useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { plainDay } from '../dates';
 import { useOpening } from '../router';
 import { useSay } from '../template';
@@ -36,7 +36,7 @@ export function Assignments() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-1">
           <PageTitle>{t.title}</PageTitle>
-          <p className="text-muted max-w-prose text-lg">{t.detail}</p>
+          <PageNote>{t.detail}</PageNote>
         </div>
         <Button onClick={() => setAdding(true)} disabled={!ready}>
           {say(t.add)}

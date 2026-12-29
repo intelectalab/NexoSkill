@@ -1,7 +1,7 @@
 import { Cancel } from '../ui/Cancel';
 import { useDeferredValue, useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { many } from '../ai/texts';
 import type { Method } from '../billing/api';
 import { methods } from '../billing/texts';
@@ -38,7 +38,7 @@ export function Credits({ sets, charges }: { sets: boolean; charges: boolean }) 
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="grid gap-2">
         <PageTitle>{t.title}</PageTitle>
-        <p className="text-muted">{t.about}</p>
+        <PageNote>{t.about}</PageNote>
       </header>
       <Loaded value={desk} error={error}>
         {(now) => {

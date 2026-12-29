@@ -28,7 +28,7 @@ export function PlanPage({ personal = false }: { personal?: boolean }) {
   const [asking, setAsking] = useState(false);
   const [sent, setSent] = useState(false);
   return (
-    <section className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>{personal ? t.mine : t.title}</PageTitle>
         {data?.plan && <Button onClick={() => setAsking(true)}>{t.want}</Button>}

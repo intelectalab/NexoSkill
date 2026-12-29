@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import { PageTitle } from '../../ui/PageTitle';
+import { PageNote, PageTitle } from '../../ui/PageTitle';
 import { useContext, useEffect, useRef, useState } from 'react';
 
 import { ai } from '../../ai/api';
@@ -380,7 +380,7 @@ export function TakeQuestions({
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-1">
           <PageTitle>{t.title}</PageTitle>
-          <p className="text-muted">{t.subtitle}</p>
+          <PageNote>{t.subtitle}</PageNote>
         </div>
         <Button look="plain" onClick={onBack}>
           <ArrowLeft aria-hidden="true" className="-ml-1 inline size-5" /> {t.back}

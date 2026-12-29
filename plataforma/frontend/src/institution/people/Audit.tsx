@@ -1,6 +1,6 @@
 import { useDeferredValue, useState } from 'react';
 
-import { PageTitle } from '../../ui/PageTitle';
+import { PageNote, PageTitle } from '../../ui/PageTitle';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { Loaded } from '../../ui/Loaded';
@@ -31,7 +31,7 @@ export function Audit() {
     <section className="grid gap-6">
       <header className="grid gap-2">
         <PageTitle>{t.title}</PageTitle>
-        <p className="text-muted max-w-[60ch] text-lg">{t.detail}</p>
+        <PageNote>{t.detail}</PageNote>
       </header>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field

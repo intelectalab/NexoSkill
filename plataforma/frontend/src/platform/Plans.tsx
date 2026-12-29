@@ -1,6 +1,6 @@
 import { Cancel } from '../ui/Cancel';
 import { Check as CheckMark, Minus } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { amount } from '../billing/texts';
@@ -34,9 +34,9 @@ export function Plans({ edits }: { edits: boolean }) {
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid max-w-3xl gap-1">
+        <div className="grid gap-1">
           <PageTitle>{t.title}</PageTitle>
-          <p className="text-muted text-lg">{t.about}</p>
+          <PageNote>{t.about}</PageNote>
         </div>
         {edits && (
           <Button disabled={!data} onClick={() => setOpen({ what: 'edit', plan: null })}>

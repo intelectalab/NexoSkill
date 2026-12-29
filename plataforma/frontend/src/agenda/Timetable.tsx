@@ -1,7 +1,7 @@
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { Plus } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import type { Role } from '../institution/api';
@@ -60,7 +60,7 @@ export function Timetables() {
     <section className="grid gap-6">
       <header className="grid gap-2">
         <PageTitle>{t.all}</PageTitle>
-        <p className="text-muted text-lg">{t.adminDetail}</p>
+        <PageNote>{t.adminDetail}</PageNote>
       </header>
       <Loaded value={teachers} error={error}>
         {(all) => {

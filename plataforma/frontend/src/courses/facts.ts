@@ -26,4 +26,4 @@ export const factsOf = ({ sections = 0, students = 0, hours, mode, starts_on }: 
     .join(' · ');
 
 /** Las tarjetas, en columnas según el ancho. */
-export const cardGrid = 'grid gap-5 sm:grid-cols-2 xl:grid-cols-3';
+export const cardGrid = 'grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]';

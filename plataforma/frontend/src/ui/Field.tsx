@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import { type LucideIcon, Search } from 'lucide-react';
 import { type InputHTMLAttributes, type ReactNode, useId } from 'react';
 
 export function Field({
@@ -20,16 +20,19 @@ export function Field({
   end?: ReactNode;
 }) {
   const id = useId();
+  // Buscar se entiende por su lupa: su nombre va adentro y no ocupa otro renglón
+  const search = props.type === 'search' && !hint;
+  const Drawn = Icon ?? (search ? Search : undefined);
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
   return (
     <div className="grid gap-1">
-      <label htmlFor={id} className="font-semibold">
+      <label htmlFor={id} className={search ? 'sr-only' : 'font-semibold'}>
         {label}
       </label>
       <div className="flex flex-wrap items-center gap-x-2">
         <div className="relative flex min-w-0 flex-1">
-          {Icon && (
-            <Icon
+          {Drawn && (
+            <Drawn
               aria-hidden="true"
               className="text-muted pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2"
             />
@@ -38,7 +41,8 @@ export function Field({
             id={id}
             aria-invalid={error ? true : undefined}
             aria-describedby={described || undefined}
-            className={`bg-surface min-h-12 w-full min-w-0 rounded-xl border ${Icon ? 'pl-12' : 'pl-4'} ${end ? 'pr-12' : 'pr-4'} ${error ? 'border-bad' : 'border-muted'} ${className}`}
+            className={`bg-surface min-h-12 w-full min-w-0 rounded-xl border ${Drawn ? 'pl-12' : 'pl-4'} ${end ? 'pr-12' : 'pr-4'} ${error ? 'border-bad' : 'border-muted'} ${className}`}
+            {...(search && { placeholder: label })}
             {...props}
           />
           {end && <span className="absolute inset-y-0 right-0 grid place-items-center">{end}</span>}

@@ -1,4 +1,4 @@
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
@@ -30,11 +30,11 @@ export function Posts() {
   const post = posts?.find((p) => p.id === editing) ?? null;
   useOpening(true, () => setEditing('new'));
   return (
-    <main className="mx-auto grid max-w-7xl gap-6 px-4 py-8">
+    <main className="page-frame grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <PageTitle>{t.title}</PageTitle>
-          <p className="text-muted">{t.detail}</p>
+          <PageNote>{t.detail}</PageNote>
         </div>
         {editing === null && <Button onClick={() => setEditing('new')}>{t.write}</Button>}
       </div>

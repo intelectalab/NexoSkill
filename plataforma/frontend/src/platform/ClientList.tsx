@@ -1,6 +1,6 @@
 import { useDeferredValue, useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { isNear } from '../billing/Usage';
 import { briefDay, dayOf } from '../dates';
 import { soles } from '../leads/look';
@@ -58,7 +58,7 @@ export function ClientList({ creates }: { creates: boolean }) {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid gap-1">
           <PageTitle>{t.title}</PageTitle>
-          <p className="text-muted text-lg">{t.about}</p>
+          <PageNote>{t.about}</PageNote>
         </div>
         {creates && <Button onClick={() => setAdding(true)}>{t.add}</Button>}
       </header>

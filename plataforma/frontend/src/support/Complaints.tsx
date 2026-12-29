@@ -2,7 +2,7 @@ import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { plainDay, when } from '../dates';
 import { card, Tag } from '../participation/common';
 import { Button } from '../ui/Button';
@@ -36,7 +36,7 @@ export function Complaints({ api, about, link }: { api: BookApi; about: string; 
     <section className="grid gap-6">
       <header className="grid gap-2">
         <PageTitle>{t.title}</PageTitle>
-        <p className="text-muted text-lg">{about}</p>
+        <PageNote>{about}</PageNote>
         <p className="break-words">
           {t.address}{' '}
           <a href={link} className="text-brand-ink font-semibold break-all underline">

@@ -1,3 +1,4 @@
+import { PageActions, PageNote } from '../ui/PageTitle';
 import { Empty } from '../ui/Empty';
 import { Plus } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -53,14 +54,16 @@ function Top({
   onCreate?: (() => void) | undefined;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
-      <p className="text-muted max-w-[60ch] flex-1 basis-72 text-lg">{about}</p>
+    <>
+      <PageNote>{about}</PageNote>
       {onCreate && (
-        <Button onClick={onCreate}>
-          <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {action}
-        </Button>
+        <PageActions>
+          <Button onClick={onCreate}>
+            <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {action}
+          </Button>
+        </PageActions>
       )}
-    </div>
+    </>
   );
 }
 

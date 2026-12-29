@@ -2,7 +2,7 @@ import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import type { Role } from '../institution/api';
 import { Tag } from '../participation/common';
 import { Button } from '../ui/Button';
@@ -36,11 +36,11 @@ export function HelpArticles() {
   const [who, setWho] = useState<Role | ''>('');
   const [open, setOpen] = useState<HelpArticle | null>(null);
   return (
-    <main className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-8">
+    <main className="page-frame grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid max-w-[60ch] gap-1">
           <PageTitle>{t.title}</PageTitle>
-          <p className="text-muted text-lg">{t.about}</p>
+          <PageNote>{t.about}</PageNote>
         </div>
         <Button onClick={() => setOpen({ ...blank, roles: [who || 'STUDENT'] })}>{t.add}</Button>
       </header>

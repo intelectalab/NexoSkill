@@ -24,7 +24,7 @@ const t = texts.present;
 export function Present() {
   const [data, error, setData] = useLoad(teacher.presentations, 'presentations');
   return (
-    <section className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-7">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-7">
       <header className="grid gap-2">
         <PageTitle>{t.title}</PageTitle>
         <p>{t.about}</p>

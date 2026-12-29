@@ -562,16 +562,20 @@ export function News() {
 export function Shortcuts({ me }: { me: Me }) {
   const template = useContext(TemplateContext);
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(46%,9.375rem),1fr))] gap-2">
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-1">
       {menuOf(me, template)
         .filter((item) => item.path !== '/')
         .map(({ path, label, icon: Icon }) => (
           <li key={path} className="grid">
             <Link
               to={path}
-              className="hover:outline-brand bg-surface grid content-start justify-items-start gap-1.5 rounded-xl px-3 py-3 leading-tight font-semibold no-underline outline-2 -outline-offset-2 outline-transparent"
+              className="hover:bg-soft flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 leading-tight font-medium no-underline"
             >
-              <Icon aria-hidden="true" className="text-brand-ink size-6" strokeWidth={1.8} />
+              <Icon
+                aria-hidden="true"
+                className="text-brand-ink size-5 shrink-0"
+                strokeWidth={1.8}
+              />
               {label}
             </Link>
           </li>

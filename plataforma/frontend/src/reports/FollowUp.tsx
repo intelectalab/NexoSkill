@@ -1,6 +1,6 @@
 import { Empty } from '../ui/Empty';
 import { ChevronRight, Mail } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { day } from '../dates';
@@ -191,7 +191,7 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
       {title && (
         <header className="grid gap-2">
           <PageTitle>{title}</PageTitle>
-          <p className="text-muted">{t.detail}</p>
+          <PageNote>{t.detail}</PageNote>
         </header>
       )}
       <Loaded value={data} error={error}>
@@ -303,7 +303,7 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                           }}
                           className="hover:bg-soft flex min-h-16 w-full items-center gap-4 px-2 py-3 text-left"
                         >
-                          <span className="min-w-0 flex-1">
+                          <span className="min-w-0 flex-1 items-center gap-x-6 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)]">
                             <span className="block font-semibold break-words">{c.title}</span>
                             <span className="text-muted block text-[0.9375rem]">
                               {texts.students(c.students)} · {t.average(c.progress)}

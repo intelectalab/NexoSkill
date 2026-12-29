@@ -1,6 +1,6 @@
 import { Empty } from '../ui/Empty';
 import { day } from '../dates';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { Tag } from '../participation/common';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
@@ -20,7 +20,7 @@ export function TeacherAccounts() {
     <section className="grid grid-cols-[minmax(0,1fr)] gap-7">
       <header className="grid gap-1">
         <PageTitle>{t.heading}</PageTitle>
-        <p className="text-muted">{t.about}</p>
+        <PageNote>{t.about}</PageNote>
       </header>
       <Loaded value={data} error={error}>
         {(all) =>
@@ -28,7 +28,7 @@ export function TeacherAccounts() {
             <Empty>{t.none}</Empty>
           ) : (
             <>
-              <section className="grid max-w-3xl gap-3">
+              <section className="grid gap-3">
                 <h2 className="text-2xl font-bold">{t.funnel}</h2>
                 <ol className="grid gap-3">
                   {STEPS.map((step) => {

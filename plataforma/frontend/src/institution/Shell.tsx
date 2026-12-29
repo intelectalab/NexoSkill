@@ -33,7 +33,7 @@ import { HowToButton } from './HowTo';
 import { type Group, groupIcons, groupName, type MenuItem, menuOf, screensOf } from './menus';
 import { ACCOUNT_PATH, isAccount } from './paths';
 import { texts } from './texts';
-import { ScreenIcon } from '../ui/PageTitle';
+import { Head, ScreenIcon } from '../ui/PageTitle';
 
 const t = texts.shell;
 const SMALL = 'nexo.menu';
@@ -447,10 +447,12 @@ export function Shell({
         </header>
         <main id="contenido" className="min-w-0">
           <div ref={setBand} />
-          <div className="mx-auto w-full max-w-7xl px-4 pt-7 pb-16 lg:px-[5%]">
+          <div className="page-frame">
             <TextToolsContext value={staff ? staffTools : learnerTools}>
               <ScreenIcon value={child || !here ? null : <here.icon />}>
-                <BandSlot value={band}>{children}</BandSlot>
+                <Head>
+                  <BandSlot value={band}>{children}</BandSlot>
+                </Head>
               </ScreenIcon>
             </TextToolsContext>
           </div>

@@ -10,7 +10,7 @@ import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { api } from './api';
@@ -20,7 +20,7 @@ import { type SavedStyle, stylesApi, stylesTexts as t } from './stylesApi';
 export function StylePage({ id }: { id: string }) {
   const [one, error, setOne] = useLoad((signal) => stylesApi.of(id, signal), id);
   return (
-    <main className="mx-auto grid max-w-7xl gap-5 px-4 py-8 lg:px-7">
+    <main className="page-frame grid gap-5">
       <Link
         to="/instituciones"
         className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold no-underline"
@@ -38,7 +38,7 @@ export function StylePage({ id }: { id: string }) {
             header={
               <>
                 <PageTitle>{t.title(shown.name)}</PageTitle>
-                <p className="text-muted max-w-prose text-lg">{t.detail}</p>
+                <PageNote>{t.detail}</PageNote>
                 {!shown.own_brand && (
                   <p className="bg-warn-soft text-warn mt-2 rounded-xl p-4 font-semibold">
                     {t.noBrand}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { scales } from '../grades/api';
 import { SubstituteRule } from '../grades/SubstituteRule';
 import { request } from '../http';
@@ -55,7 +55,7 @@ export function DetailsPage({ onSaved }: { onSaved: (changes: Partial<Institutio
     <section className="grid gap-6">
       <header className="grid gap-1">
         <PageTitle>{t.title}</PageTitle>
-        <p className="text-muted max-w-prose text-lg">{t.detail}</p>
+        <PageNote>{t.detail}</PageNote>
       </header>
       <Loaded value={details} error={error}>
         {(loaded) => <Form loaded={loaded} onSaved={onSaved} />}
@@ -107,10 +107,10 @@ function Form({
     onChange: (e: { target: { value: string } }) => change({ [field]: e.target.value }),
   });
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-2">
+    <div className="grid items-start gap-5 lg:grid-cols-2 2xl:grid-cols-3">
       <form onSubmit={form.onSubmit} noValidate className="contents">
-        <section className={`${box}`}>
-          <h2 className="text-2xl font-bold">{t.data}</h2>
+        <section className={`${box} 2xl:col-span-2 2xl:grid-cols-2 2xl:gap-x-6`}>
+          <h2 className="col-span-full text-2xl font-bold">{t.data}</h2>
           <Field label={t.name} hint={t.nameHint} maxLength={150} {...text('name')} />
           <div>
             <p className="font-semibold">{t.address}</p>
@@ -189,7 +189,7 @@ function Form({
           </section>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 lg:col-span-2">
+        <div className="flex flex-wrap items-center gap-4 col-span-full">
           {form.message && <Notice>{form.message}</Notice>}
           <Button type="submit" disabled={form.busy}>
             {t.save}

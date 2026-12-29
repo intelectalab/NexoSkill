@@ -30,7 +30,7 @@ export function Purchases() {
   const say = useSay();
   const [mine, error, setMine] = useLoad(shop.mine, 'mine');
   return (
-    <section className="grid max-w-3xl gap-6">
+    <section className="grid gap-6">
       <Link
         to="/catalogo"
         className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"

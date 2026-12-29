@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Button } from './Button';
 import { Cancel } from './Cancel';
 import { Dialog } from './Dialog';
+import { Head, PageActions, PageNote, PageTitle } from './PageTitle';
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () {
@@ -84,4 +85,27 @@ it('un botón apagado dice por qué, y al tocar el motivo se llega al campo que 
   view.rerender(page('2'));
   expect(screen.queryByText('Falta elegir el nivel.')).toBeNull();
   expect(screen.getByRole('button', { name: 'Guardar' })).toBe(save);
+});
+
+it('la nota y los botones de una pantalla van en la fila de su título, y sin ella en su lugar', () => {
+  const inside = (
+    <section>
+      <PageNote>Descuentos con un código.</PageNote>
+      <PageActions>
+        <Button>Crear un cupón</Button>
+      </PageActions>
+    </section>
+  );
+  const view = render(
+    <Head>
+      <PageTitle>Cupones</PageTitle>
+      {inside}
+    </Head>,
+  );
+  const row = screen.getByRole('heading', { level: 1, name: 'Cupones' }).closest('.flex-wrap');
+  expect(row).toContainElement(screen.getByRole('button', { name: 'Crear un cupón' }));
+  expect(row).toHaveTextContent('Descuentos con un código.');
+  view.unmount();
+  render(inside);
+  expect(screen.getByRole('button', { name: 'Crear un cupón' })).toBeInTheDocument();
 });

@@ -1,6 +1,6 @@
 import { Empty } from '../ui/Empty';
 import { ChevronRight } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { Field } from '../ui/Field';
@@ -44,7 +44,7 @@ export function Practice() {
       <Back to="/mi-ruta">{texts.session.toPath}</Back>
       <header className="grid gap-1">
         <PageTitle>{t.all}</PageTitle>
-        <p className="text-muted text-lg">{t.about}</p>
+        <PageNote>{t.about}</PageNote>
       </header>
       {error && <Notice>{error}</Notice>}
       {map === null && !error && <p role="status">{texts.loading}</p>}

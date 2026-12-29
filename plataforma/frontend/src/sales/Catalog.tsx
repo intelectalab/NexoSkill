@@ -1,7 +1,7 @@
 import { Empty } from '../ui/Empty';
 import { type ReactNode, useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { Cover } from '../courses/Cover';
 import { PathsLink } from '../courses/MyPaths';
 import { Enroll } from '../courses/OpenCourses';
@@ -46,7 +46,7 @@ export function Catalog({ area = null }: { area?: string | null }) {
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="grid min-w-0 flex-1 basis-72 gap-2">
             <PageTitle>{say(t.title)}</PageTitle>
-            <p className="text-muted max-w-prose text-lg">{say(t.about)}</p>
+            <PageNote>{say(t.about)}</PageNote>
           </div>
           <div className="flex flex-wrap gap-x-6">
             <PathsLink />

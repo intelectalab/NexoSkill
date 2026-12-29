@@ -1,7 +1,7 @@
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { X } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { PersonPicker } from '../courses/PersonPicker';
@@ -67,7 +67,7 @@ export function Areas() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-1">
           <PageTitle>{t.title}</PageTitle>
-          <p className="text-muted text-lg">{t.detail}</p>
+          <PageNote>{t.detail}</PageNote>
         </div>
         <Button onClick={() => setOpen({ kind: 'add' })}>{t.add}</Button>
       </header>

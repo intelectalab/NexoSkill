@@ -9,7 +9,7 @@ import {
   type LucideIcon,
   TrendingUp,
 } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { type ReactNode, useState } from 'react';
 
 import { Calendar } from '../agenda/Calendar';
@@ -167,7 +167,7 @@ function Screen({
   if (page === '/calendario') return <Calendar role="PARENT" child={child.id} />;
   if (page === '/pagos')
     return (
-      <section className="grid max-w-3xl gap-6">
+      <section className="grid gap-6">
         <Title who={who}>{monthlyTexts.mine.family}</Title>
         <Payments child={child.id} />
       </section>
@@ -193,7 +193,7 @@ function Title({ who, children }: { who: string; children: string }) {
   return (
     <header className="grid gap-1">
       <PageTitle>{children}</PageTitle>
-      <p className="text-muted text-lg break-words">{who}</p>
+      <PageNote>{who}</PageNote>
     </header>
   );
 }

@@ -38,7 +38,7 @@ function All({ role }: { role: Role }) {
   const [text, setText] = useState('');
   const found = (help ?? []).filter((h) => holds(`${h.title} ${h.body}`, text));
   return (
-    <section className="grid max-w-3xl gap-8">
+    <section className="grid gap-8">
       <header className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageTitle>{t.title}</PageTitle>
@@ -128,7 +128,7 @@ function All({ role }: { role: Role }) {
 function Mine({ id }: { id: string }) {
   const [ticket, error, setTicket] = useLoad((signal) => support.open(id, signal), id);
   return (
-    <section className="grid max-w-3xl gap-6">
+    <section className="grid gap-6">
       <Link
         to="/ayuda"
         className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"

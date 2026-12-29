@@ -1,6 +1,6 @@
 import { Cancel } from '../ui/Cancel';
 import { Plus } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { numberOrEmpty, removeAt, replaceAt } from '../questions/kinds/define';
@@ -27,7 +27,7 @@ export function ScalesPage() {
     <section className="grid gap-6">
       <header className="grid gap-2">
         <PageTitle>{t.title}</PageTitle>
-        <p className="text-muted">{t.detail}</p>
+        <PageNote>{t.detail}</PageNote>
       </header>
       {error && <Notice>{error}</Notice>}
       {data === null ? (

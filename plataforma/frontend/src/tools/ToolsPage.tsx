@@ -2,7 +2,7 @@ import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { Tag } from '../participation/common';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
@@ -25,11 +25,11 @@ export function ToolsPage() {
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
   return (
-    <section className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-2">
           <PageTitle>{t.title}</PageTitle>
-          <p className="text-muted max-w-[66ch]">{t.about}</p>
+          <PageNote>{t.about}</PageNote>
         </div>
         <Button onClick={() => setOpen({ kind: 'new' })}>{t.add}</Button>
       </header>

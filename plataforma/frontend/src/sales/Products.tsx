@@ -1,3 +1,4 @@
+import { PageActions, PageNote } from '../ui/PageTitle';
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
@@ -38,17 +39,17 @@ export function Bundles() {
   const [offers, error, setOffers] = useLoad(sales.offers, 'offers');
   const [editing, setEditing] = useState<Bundle | 'new' | null>(null);
   return (
-    <div className="grid max-w-3xl gap-6">
-      <p className="text-muted text-lg">{say(t.bundlesHint)}</p>
-      <Button className="justify-self-start" onClick={() => setEditing('new')}>
-        {t.newBundle}
-      </Button>
+    <div className="grid gap-6">
+      <PageNote>{say(t.bundlesHint)}</PageNote>
+      <PageActions>
+        <Button onClick={() => setEditing('new')}>{t.newBundle}</Button>
+      </PageActions>
       <Loaded value={offers} error={error}>
         {({ bundles }) =>
           bundles.length === 0 ? (
             <Empty>{t.noBundles}</Empty>
           ) : (
-            <ul className="grid gap-4">
+            <ul className="grid items-start gap-4 xl:grid-cols-2 2xl:grid-cols-3">
               {bundles.map((bundle) => (
                 <li key={bundle.id} className={card}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -213,17 +214,17 @@ export function Coupons() {
           ? t.usedUp
           : null;
   return (
-    <div className="grid max-w-3xl gap-6">
-      <p className="text-muted text-lg">{t.couponsHint}</p>
-      <Button className="justify-self-start" onClick={() => setEditing('new')}>
-        {t.newCoupon}
-      </Button>
+    <div className="grid gap-6">
+      <PageNote>{t.couponsHint}</PageNote>
+      <PageActions>
+        <Button onClick={() => setEditing('new')}>{t.newCoupon}</Button>
+      </PageActions>
       <Loaded value={list} error={error}>
         {(coupons) =>
           coupons.length === 0 ? (
             <Empty>{t.noCoupons}</Empty>
           ) : (
-            <ul className="grid gap-4">
+            <ul className="grid items-start gap-4 xl:grid-cols-2 2xl:grid-cols-3">
               {coupons.map((coupon) => (
                 <li key={coupon.id} className={card}>
                   <div className="flex flex-wrap items-start justify-between gap-3">

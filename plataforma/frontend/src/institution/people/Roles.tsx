@@ -1,6 +1,6 @@
 import { Cancel } from '../../ui/Cancel';
 import { Plus } from 'lucide-react';
-import { PageTitle } from '../../ui/PageTitle';
+import { PageNote, PageTitle } from '../../ui/PageTitle';
 import { useState } from 'react';
 
 import type { Permission } from '../../permissions';
@@ -37,7 +37,7 @@ export function Roles() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid flex-1 basis-72 gap-2">
           <PageTitle>{t.title}</PageTitle>
-          <p className="text-muted max-w-[60ch] text-lg">{t.detail}</p>
+          <PageNote>{t.detail}</PageNote>
         </div>
         <Button onClick={() => setOpen('new')}>
           <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}

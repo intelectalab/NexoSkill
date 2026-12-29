@@ -36,7 +36,7 @@ const keys = <K extends string>(record: Record<K, unknown>) => Object.keys(recor
 export function LandingEditor({ onLeave }: { onLeave: () => void }) {
   const [landing, error, setLanding] = useLoad(api.landing, '');
   return (
-    <main className="mx-auto grid max-w-7xl gap-6 px-4 py-8">
+    <main className="page-frame grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold">{t.title}</h1>

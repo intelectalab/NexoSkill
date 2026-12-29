@@ -1,6 +1,6 @@
 import { Empty } from '../ui/Empty';
 import { ChartNoAxesColumn, Search, SlidersHorizontal, X } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { type SelectHTMLAttributes, useDeferredValue, useState } from 'react';
 
 import { dayOf } from '../dates';
@@ -62,7 +62,7 @@ export function Desk({
       >
         <div className="grid gap-1">
           <PageTitle>{t.title}</PageTitle>
-          <p className="text-muted text-lg">{about}</p>
+          <PageNote>{about}</PageNote>
         </div>
         <div className="flex flex-wrap gap-2">
           {reports && (

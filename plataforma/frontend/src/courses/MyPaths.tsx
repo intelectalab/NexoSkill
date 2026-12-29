@@ -1,6 +1,6 @@
 import { Empty } from '../ui/Empty';
 import { ArrowLeft, Check, Signpost } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { type Catalog, shop } from '../sales/api';
@@ -37,7 +37,7 @@ export function MyPaths() {
       </Link>
       <header className="grid gap-2">
         <PageTitle>{texts.title}</PageTitle>
-        <p className="text-muted max-w-prose text-lg">{say(t.about)}</p>
+        <PageNote>{say(t.about)}</PageNote>
       </header>
       <Loaded value={list} error={error}>
         {(all) =>

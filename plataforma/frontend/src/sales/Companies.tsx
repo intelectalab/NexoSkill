@@ -1,3 +1,4 @@
+import { PageActions, PageNote } from '../ui/PageTitle';
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
@@ -57,10 +58,10 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
   );
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-muted max-w-prose text-lg">{t.about}</p>
+      <PageNote>{t.about}</PageNote>
+      <PageActions>
         <Button onClick={() => setAdding(true)}>{t.add}</Button>
-      </div>
+      </PageActions>
       <div className="max-w-md">
         <Field
           label={t.search}

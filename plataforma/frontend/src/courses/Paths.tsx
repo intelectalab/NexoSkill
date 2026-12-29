@@ -1,7 +1,7 @@
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { ArrowDown, ArrowLeft, ArrowUp, X } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { Tag } from '../participation/common';
@@ -41,7 +41,7 @@ export function Paths() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid min-w-0 flex-1 basis-72 gap-2">
           <PageTitle>{texts.title}</PageTitle>
-          <p className="text-muted max-w-prose text-lg">{say(t.about)}</p>
+          <PageNote>{say(t.about)}</PageNote>
         </div>
         <Button onClick={() => setEditing('new')}>{t.create}</Button>
       </header>

@@ -138,11 +138,11 @@ export function StyleEditor({
     <form
       onSubmit={form.onSubmit}
       noValidate
-      className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]"
+      className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]"
     >
       <header className="grid gap-1 lg:col-span-2">{header}</header>
 
-      <div className="grid gap-4">
+      <div className="gap-4 max-2xl:grid 2xl:columns-2 2xl:[&>*]:mb-4 2xl:[&>*]:break-inside-avoid">
         <Part title={t.ready} open>
           <p className="text-muted">{t.readyDetail}</p>
           <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -426,11 +426,7 @@ export function StyleEditor({
 
       <div className="border-line bg-page sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t py-4 lg:col-span-2">
         {form.message && <Notice>{form.message}</Notice>}
-        <Button
-          type="submit"
-          disabled={form.busy || !changed}
-          reason={!changed && said !== t.saved && t.unchanged}
-        >
+        <Button type="submit" disabled={form.busy || !changed}>
           {t.save}
         </Button>
         <Button
@@ -449,7 +445,7 @@ export function StyleEditor({
           {t.initial}
         </Button>
         <p role="status" className={said === t.saved ? 'text-ok font-semibold' : 'text-muted'}>
-          {said ?? (changed ? t.pending : '')}
+          {said ?? (changed ? t.pending : t.unchanged)}
         </p>
       </div>
     </form>

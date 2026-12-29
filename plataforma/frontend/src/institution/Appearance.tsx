@@ -21,7 +21,7 @@ export function Appearance(props: {
 }) {
   if (props.institution.own_brand !== false) return <Brand {...props} />;
   return (
-    <section className="grid max-w-3xl gap-6">
+    <section className="grid gap-6">
       <PageTitle>{t.title}</PageTitle>
       <p className="text-lg">{t.locked}</p>
       <div className={box}>

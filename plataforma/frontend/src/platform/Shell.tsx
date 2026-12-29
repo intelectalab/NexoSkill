@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { useFinderKey } from '../ui/FinderBox';
 import { Link } from '../ui/Link';
-import { ScreenIcon } from '../ui/PageTitle';
+import { Head, ScreenIcon } from '../ui/PageTitle';
 import { type Admin, api } from './api';
 import { type Group, groups, type Page, pagesOf } from './menu';
 import { teamCreates } from './create';
@@ -188,7 +188,9 @@ export function Shell({
           </button>
         </header>
         <div id="contenido">
-          <ScreenIcon value={here ? <here.icon /> : null}>{children}</ScreenIcon>
+          <ScreenIcon value={here ? <here.icon /> : null}>
+            <Head>{children}</Head>
+          </ScreenIcon>
         </div>
       </div>
       {dialog === 'find' && <TeamFinder admin={admin} onClose={() => setDialog(null)} />}

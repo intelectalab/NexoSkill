@@ -1,7 +1,7 @@
 import { Empty } from '../ui/Empty';
 import { useDeferredValue, useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { soon } from '../dates';
 import { soles } from '../leads/look';
 import { Pager } from '../support/Tabs';
@@ -36,7 +36,7 @@ export function TeamAudit() {
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="grid gap-1">
         <PageTitle>{t.title}</PageTitle>
-        <p className="text-muted text-lg">{t.about}</p>
+        <PageNote>{t.about}</PageNote>
       </header>
       <div className="sm:max-w-sm">
         <Field

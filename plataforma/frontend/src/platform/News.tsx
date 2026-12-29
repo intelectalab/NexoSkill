@@ -1,5 +1,5 @@
 import { Cancel } from '../ui/Cancel';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
@@ -28,11 +28,11 @@ export function News() {
   const [removing, setRemoving] = useState<NewsItem | null>(null);
   useOpening(true, () => setEditing('new'));
   return (
-    <main className="mx-auto grid max-w-7xl gap-6 px-4 py-8">
+    <main className="page-frame grid gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-[70ch]">
           <PageTitle>{t.title}</PageTitle>
-          <p className="text-muted">{t.about}</p>
+          <PageNote>{t.about}</PageNote>
         </div>
         <Button onClick={() => setEditing('new')}>{t.add}</Button>
       </header>

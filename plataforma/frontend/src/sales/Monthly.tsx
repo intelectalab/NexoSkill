@@ -75,24 +75,26 @@ export function Monthly({ people }: { people: string }) {
                   <Figure name={t.collected} value={money(all.numbers.collected)} />
                   <Figure name={t.owed} value={money(all.numbers.owed)} />
                 </dl>
-                <Tabs
-                  label={t.filter}
-                  options={t.filters}
-                  value={show}
-                  count={undefined}
-                  onChange={(next) => {
-                    setShow(next);
-                    setPage(1);
-                  }}
-                />
-                <div className="max-w-md">
-                  <Field
-                    label={t.search}
-                    type="search"
-                    value={typed}
-                    maxLength={100}
-                    onChange={(e) => setTyped(e.target.value)}
+                <div className="tools">
+                  <Tabs
+                    label={t.filter}
+                    options={t.filters}
+                    value={show}
+                    count={undefined}
+                    onChange={(next) => {
+                      setShow(next);
+                      setPage(1);
+                    }}
                   />
+                  <div>
+                    <Field
+                      label={t.search}
+                      type="search"
+                      value={typed}
+                      maxLength={100}
+                      onChange={(e) => setTyped(e.target.value)}
+                    />
+                  </div>
                 </div>
                 <List
                   page={all}

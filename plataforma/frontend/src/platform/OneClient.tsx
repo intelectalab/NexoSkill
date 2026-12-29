@@ -58,7 +58,7 @@ export function OneClient({
   };
   const nameOf = (key: string) => (keys ?? COUNTED).find((k) => k.key === key)?.name ?? key;
   return (
-    <section className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       {!inside && (
         <Link to="/uso" className="text-brand-ink justify-self-start font-semibold underline">
           {t.back}

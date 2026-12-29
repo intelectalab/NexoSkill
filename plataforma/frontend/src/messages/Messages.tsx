@@ -90,7 +90,7 @@ function Conversation({ id, role }: { id: string; role: Role }) {
   const writes = useMay('messages.send');
   const [thread, error, setThread] = useLoad((signal) => messages.open(id, signal), id);
   return (
-    <section className="grid max-w-3xl gap-6">
+    <section className="grid gap-6">
       <Link
         to="/mensajes"
         className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"

@@ -1,7 +1,7 @@
 import { Cancel } from '../ui/Cancel';
 import { useContext, useEffect, useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { courseTexts } from '../ai/courseTexts';
 import { CreateCourse } from '../ai/CreateCourse';
 import { asApiError } from '../http';
@@ -100,7 +100,7 @@ export function CourseList({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid gap-1">
           <PageTitle>{say(admin ? t.title : t.mine)}</PageTitle>
-          <p className="text-muted">{t.howTo}</p>
+          <PageNote>{t.howTo}</PageNote>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           {admin && edits && levelOfStudents() !== 'KINDER' && (
@@ -138,7 +138,7 @@ export function CourseList({
           )}
         </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] lg:max-w-4xl">
+      <div className="tools">
         <Field
           label={say(t.search)}
           type="search"

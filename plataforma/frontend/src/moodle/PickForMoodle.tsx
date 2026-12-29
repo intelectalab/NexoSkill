@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { courses } from '../courses/api';
 import { kinds } from '../questions/kinds';
 import { type Picked, QuestionPicker } from '../questions/QuestionPicker';
@@ -20,10 +20,10 @@ export function PickForMoodle() {
   const [picked, setPicked] = useState<Picked[]>([]);
   const one = picked[0];
   return (
-    <section className="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="grid gap-2">
         <PageTitle>{t.title}</PageTitle>
-        <p className="text-muted max-w-[66ch]">{t.about}</p>
+        <PageNote>{t.about}</PageNote>
       </header>
       <Loaded value={list} error={error}>
         {(all) => (

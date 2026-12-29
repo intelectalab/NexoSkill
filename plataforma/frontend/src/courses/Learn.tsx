@@ -545,7 +545,7 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
   const finished =
     item.done || done || (place?.steps.some((s) => s.id === itemId && s.done) ?? false);
   return (
-    <section className="grid gap-6">
+    <section className="mx-auto grid w-full max-w-5xl gap-6">
       {back}
       {place && <StepsBar place={place} />}
       <PageTitle>{item.title}</PageTitle>

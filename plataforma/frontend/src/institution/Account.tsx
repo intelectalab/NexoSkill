@@ -13,7 +13,7 @@ import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import type { Me } from './api';
 import { ChangePassword } from './ChangePassword';
 import { ACCOUNT_PATH } from './paths';
@@ -45,7 +45,7 @@ export function Account({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-2">
           <PageTitle>{texts.shell.account}</PageTitle>
-          <p className="text-muted text-lg">{t.detail}</p>
+          <PageNote>{t.detail}</PageNote>
         </div>
         <Button look="plain" onClick={onSignOut}>
           <LogOut aria-hidden="true" className="-ml-1 inline size-5" /> {texts.home.signOut}

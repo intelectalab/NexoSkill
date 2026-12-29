@@ -71,7 +71,7 @@ export function Institutions({
   const close = () => setOpen(null);
 
   return (
-    <main className="mx-auto grid max-w-4xl gap-6 px-4 py-8">
+    <main className="page-frame grid gap-6">
       <PageTitle>{t.title}</PageTitle>
 
       <div className="flex flex-wrap items-end justify-between gap-3">

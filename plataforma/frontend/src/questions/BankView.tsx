@@ -1,7 +1,7 @@
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageActions, PageNote, PageTitle } from '../ui/PageTitle';
 import { useContext, useEffect, useState } from 'react';
 
 import { texts as aiTexts } from '../ai/texts';
@@ -122,7 +122,11 @@ export function BankView({
     <section className="grid gap-6">
       <header className="grid gap-2">
         {courseId === null && <PageTitle>{t.title}</PageTitle>}
-        <p className="text-muted">{courseId === null ? t.general : t.course}</p>
+        {courseId === null ? (
+          <PageNote>{t.general}</PageNote>
+        ) : (
+          <p className="text-muted">{t.course}</p>
+        )}
       </header>
       {waiting > 0 && (
         <div className="bg-soft flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3">
@@ -248,7 +252,7 @@ function Questions({
   return (
     <div className="grid gap-5">
       {edits && (
-        <div className="flex flex-wrap gap-3">
+        <PageActions>
           <Button onClick={() => setAsking({ kind: 'gallery' })}>
             <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
           </Button>
@@ -265,14 +269,14 @@ function Questions({
               <Sparkles aria-hidden="true" className="-ml-1 inline size-5" /> {aiTexts.write.open}
             </Button>
           )}
-        </div>
+        </PageActions>
       )}
       {written > 0 && (
         <p role="status" className="bg-ok-soft rounded-xl p-4">
           {aiTexts.write.done(written)}
         </p>
       )}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[2fr_1fr_1fr_1fr] max-lg:[&>:first-child]:col-span-2">
         <Field
           label={t.search}
           type="search"

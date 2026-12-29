@@ -78,11 +78,11 @@ export function PlatformApp() {
     if (lost) return null;
     if (path === '/equipo')
       return (
-        <main className="mx-auto max-w-5xl px-4 py-8">
+        <main className="page-frame">
           <Team admin={me} />
         </main>
       );
-    const wide = 'mx-auto max-w-7xl px-4 py-8';
+    const wide = 'page-frame';
     if (path === '/clientes')
       return (
         <main className={wide}>
@@ -117,7 +117,7 @@ export function PlatformApp() {
       );
     if (path === '/estado')
       return (
-        <main className="mx-auto grid max-w-4xl gap-6 px-4 py-8">
+        <main className="page-frame grid gap-6">
           <PageTitle>{clientsTexts.status}</PageTitle>
           <Services />
         </main>
@@ -172,7 +172,7 @@ export function PlatformApp() {
     if (path === '/cupones') return <PlanCoupons edits={me.permissions.includes('plans')} />;
     if (/^\/prospectos(\/|$)/.test(path))
       return (
-        <main className="mx-auto max-w-7xl px-4 py-8">
+        <main className="page-frame">
           <Leads
             api={platformLeads}
             whose="platform"
@@ -195,7 +195,7 @@ export function PlatformApp() {
       );
     if (/^\/soporte(\/|$)/.test(path))
       return (
-        <main className="mx-auto max-w-7xl px-4 py-8">
+        <main className="page-frame">
           <TextFiles value="/api/v1/platform/support/files/">
             <Desk
               api={platformDesk}
@@ -209,7 +209,7 @@ export function PlatformApp() {
       );
     if (path === '/reclamaciones')
       return (
-        <main className="mx-auto max-w-4xl px-4 py-8">
+        <main className="page-frame">
           <Complaints
             api={platformBook}
             about={support.complaints.platform}

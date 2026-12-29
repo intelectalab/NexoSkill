@@ -65,24 +65,26 @@ export function Dues({ people }: { people: string }) {
       <p role="status" className={done ? 'text-ok font-semibold' : 'sr-only'}>
         {done}
       </p>
-      <Tabs
-        label={t.filter}
-        options={t.filters}
-        value={show}
-        count={undefined}
-        onChange={(next) => {
-          setShow(next);
-          setPage(1);
-        }}
-      />
-      <div className="max-w-md">
-        <Field
-          label={t.search}
-          type="search"
-          value={typed}
-          maxLength={100}
-          onChange={(e) => setTyped(e.target.value)}
+      <div className="tools">
+        <Tabs
+          label={t.filter}
+          options={t.filters}
+          value={show}
+          count={undefined}
+          onChange={(next) => {
+            setShow(next);
+            setPage(1);
+          }}
         />
+        <div>
+          <Field
+            label={t.search}
+            type="search"
+            value={typed}
+            maxLength={100}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+        </div>
       </div>
       <Loaded value={shown} error={error}>
         {({ data, meta, rule, show: of, query: searched }) => (

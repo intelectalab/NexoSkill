@@ -1,7 +1,7 @@
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { when } from '../dates';
 import { Tag } from '../participation/common';
 import { CopyLink } from '../teachers/CopyLink';
@@ -23,10 +23,10 @@ export function MoodlePage() {
   const [open, setOpen] = useState<{ kind: 'name' | 'scores' | 'cut'; of: Moodle } | null>(null);
   const close = () => setOpen(null);
   return (
-    <section className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-8">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-8">
       <header className="grid gap-2">
         <PageTitle>{t.title}</PageTitle>
-        <p className="text-muted max-w-[66ch]">{t.about}</p>
+        <PageNote>{t.about}</PageNote>
       </header>
       <Steps />
       <section className="grid grid-cols-[minmax(0,1fr)] gap-3">

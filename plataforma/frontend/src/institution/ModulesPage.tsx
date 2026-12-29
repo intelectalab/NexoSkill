@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { asApiError, request } from '../http';
 import { useMay } from '../permissions';
 import { money, sales } from '../sales/api';
@@ -43,10 +43,10 @@ export function ModulesPage({
       ? m.selling(selling.waiting, selling.late.orders, money(String(selling.late.amount)))
       : null;
   return (
-    <section className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="grid gap-1">
         <PageTitle>{m.title}</PageTitle>
-        <p className="text-muted text-lg">{m.about}</p>
+        <PageNote>{m.about}</PageNote>
       </header>
       {error && <Notice>{error}</Notice>}
       <ul className="sheet divide-line divide-y">

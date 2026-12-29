@@ -1,6 +1,6 @@
 import { Empty } from '../ui/Empty';
 import { ArrowLeft, ChevronRight, Volume2 } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { when } from '../dates';
@@ -59,7 +59,7 @@ export function ToGrade() {
     <section className="grid gap-6">
       <header className="grid gap-2">
         <PageTitle>{q.title}</PageTitle>
-        <p className="text-muted">{q.detail}</p>
+        <PageNote>{q.detail}</PageNote>
       </header>
       {error && <Notice>{error}</Notice>}
       {list === null && !error && <p role="status">{texts.loading}</p>}
@@ -85,7 +85,7 @@ export function ToGrade() {
                     to={pathOf(p)}
                     className="hover:bg-soft flex min-h-16 items-center gap-4 px-2 py-3 no-underline"
                   >
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 flex-1 items-center gap-x-6 xl:grid xl:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,3fr)_minmax(0,1fr)]">
                       <span className="block text-lg leading-snug font-bold break-words">
                         {p.team ?? nameOf(p.student)}
                       </span>

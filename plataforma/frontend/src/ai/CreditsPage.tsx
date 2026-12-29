@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { day } from '../dates';
 import { useMay } from '../permissions';
 import { navigate } from '../router';
@@ -20,7 +20,7 @@ const WEEK = 7 * 86_400_000;
 export function CreditsPage() {
   const [now, error, setNow] = useLoad(ai.credits, 'creditos');
   return (
-    <section className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Loaded value={now} error={error}>
         {(value) =>
           value.open ? (
@@ -63,9 +63,9 @@ function Shown({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => vo
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-2">
           <PageTitle>{t.title}</PageTitle>
-          <p className="text-muted">
+          <PageNote>
             {t.about} {now.monthly !== null && t.monthly(now.monthly)}
-          </p>
+          </PageNote>
         </div>
         <div className="flex flex-wrap gap-3">
           {buys ? (

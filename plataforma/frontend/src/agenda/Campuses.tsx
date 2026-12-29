@@ -1,7 +1,7 @@
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { Plus } from 'lucide-react';
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { Button } from '../ui/Button';
@@ -29,7 +29,7 @@ export function Campuses() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-2">
           <PageTitle>{t.title}</PageTitle>
-          <p className="text-muted text-lg">{t.detail}</p>
+          <PageNote>{t.detail}</PageNote>
         </div>
         <Button onClick={() => setOpen('new')}>
           <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.add}

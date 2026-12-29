@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageNote, PageTitle } from '../ui/PageTitle';
 import { plainDay } from '../dates';
 import { asApiError } from '../http';
 import { soles } from '../leads/look';
@@ -73,10 +73,10 @@ export function Renewals() {
     </section>
   );
   return (
-    <section className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="grid gap-1">
         <PageTitle>{t.title}</PageTitle>
-        <p className="text-muted text-lg">{t.about}</p>
+        <PageNote>{t.about}</PageNote>
       </header>
       {problem && <Notice>{problem}</Notice>}
       {sent && (

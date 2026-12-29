@@ -35,7 +35,7 @@ export function CourseBand<Tab extends string>({
         />
         <span className="from-hero via-hero/85 to-hero/70 absolute inset-0 bg-linear-to-r" />
       </div>
-      <div className="mx-auto grid max-w-7xl gap-3 px-4 pt-3 lg:px-[5%]">
+      <div className="mx-auto grid max-w-[120rem] gap-3 px-4 pt-3 lg:px-8">
         <p className="flex items-center gap-2">
           <Link
             to="/cursos"

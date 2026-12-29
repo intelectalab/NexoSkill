@@ -25,9 +25,11 @@ export function Prices() {
   return (
     <Loaded value={offers} error={error}>
       {({ data, instructions, overdue, may_pause }) => (
-        <div className="grid max-w-3xl gap-8">
-          <HowToPay instructions={instructions} />
-          <Online />
+        <div className="grid gap-8">
+          <div className="grid items-start gap-5 xl:grid-cols-2">
+            <HowToPay instructions={instructions} />
+            <Online />
+          </div>
           <section className="grid gap-3">
             <h2 className="text-2xl font-bold">{say(t.coursePrices)}</h2>
             <p className="text-muted">{say(t.coursePricesHint)}</p>
@@ -35,7 +37,7 @@ export function Prices() {
             {data.length === 0 ? (
               <p className="text-lg">{say(t.noCourses)}</p>
             ) : (
-              <ul className="grid gap-3">
+              <ul className="grid items-start gap-4 xl:grid-cols-2 2xl:grid-cols-3">
                 {data.map((offer) => (
                   <li key={offer.id}>
                     {offer.modules ? (

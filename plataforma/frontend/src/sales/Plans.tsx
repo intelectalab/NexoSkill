@@ -1,3 +1,4 @@
+import { PageActions, PageNote } from '../ui/PageTitle';
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
@@ -46,19 +47,18 @@ export function Plans() {
         !offered ? (
           <p className="max-w-prose text-lg">{t.never}</p>
         ) : (
-          <div className="grid max-w-3xl gap-10">
+          <div className="grid gap-10">
             <div className="grid gap-6">
-              <div className="text-muted grid gap-2">
-                <p className="text-lg">{say(t.about)}</p>
-                <p>{say(t.how)}</p>
-              </div>
-              <Button className="justify-self-start" onClick={() => setEditing('new')}>
-                {t.create}
-              </Button>
+              <PageNote>
+                {say(t.about)} {say(t.how)}
+              </PageNote>
+              <PageActions>
+                <Button onClick={() => setEditing('new')}>{t.create}</Button>
+              </PageActions>
               {data.length === 0 ? (
                 <Empty>{t.empty}</Empty>
               ) : (
-                <ul className="grid gap-4">
+                <ul className="grid items-start gap-4 xl:grid-cols-2 2xl:grid-cols-3">
                   {data.map((plan) => (
                     <li key={plan.id} className={card}>
                       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -147,27 +147,29 @@ function Subscribers() {
   return (
     <section className="grid gap-4">
       <h2 className="text-2xl font-bold">{t.subscribers}</h2>
-      <Tabs
-        label={t.filter}
-        options={t.filters}
-        value={status}
-        count={undefined}
-        onChange={(next) => {
-          setStatus(next);
-          setPage(1);
-        }}
-      />
-      <div className="max-w-md">
-        <Field
-          label={t.search}
-          type="search"
-          maxLength={100}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
+      <div className="tools">
+        <Tabs
+          label={t.filter}
+          options={t.filters}
+          value={status}
+          count={undefined}
+          onChange={(next) => {
+            setStatus(next);
             setPage(1);
           }}
         />
+        <div>
+          <Field
+            label={t.search}
+            type="search"
+            maxLength={100}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
       </div>
       <Loaded value={shown} error={error}>
         {({ data, meta, of }) => (

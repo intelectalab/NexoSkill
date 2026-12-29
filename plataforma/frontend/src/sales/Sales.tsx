@@ -3,7 +3,7 @@ import { Empty } from '../ui/Empty';
 import { CalendarClock, type LucideIcon, Wallet } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 
-import { PageTitle } from '../ui/PageTitle';
+import { PageActions, PageTitle } from '../ui/PageTitle';
 import { plainDay, when } from '../dates';
 import { institutionLeads } from '../leads/api';
 import { Leads } from '../leads/Leads';
@@ -107,29 +107,33 @@ function Orders() {
             )}
           </div>
         )}
-        <Button onClick={() => setRegistering(true)}>{t.register}</Button>
       </div>
+      <PageActions>
+        <Button onClick={() => setRegistering(true)}>{t.register}</Button>
+      </PageActions>
       <p role="status" className={done ? 'text-ok font-semibold' : 'sr-only'}>
         {done}
       </p>
-      <Tabs
-        label={t.filter}
-        options={t.filters}
-        value={status}
-        count={shown?.waiting}
-        onChange={(next) => {
-          setStatus(next);
-          setPage(1);
-        }}
-      />
-      <div className="max-w-md">
-        <Field
-          label={t.search}
-          type="search"
-          value={typed}
-          maxLength={100}
-          onChange={(e) => setTyped(e.target.value)}
+      <div className="tools">
+        <Tabs
+          label={t.filter}
+          options={t.filters}
+          value={status}
+          count={shown?.waiting}
+          onChange={(next) => {
+            setStatus(next);
+            setPage(1);
+          }}
         />
+        <div>
+          <Field
+            label={t.search}
+            type="search"
+            value={typed}
+            maxLength={100}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+        </div>
       </div>
       <Loaded value={shown} error={error}>
         {({ data, meta, status: of, query: searched }) => (
@@ -137,7 +141,7 @@ function Orders() {
             {data.length === 0 ? (
               <Empty>{searched ? t.noMatch : t.empty[of]}</Empty>
             ) : (
-              <ul className="grid gap-4">
+              <ul className="grid items-start gap-4 xl:grid-cols-2">
                 {data.map((order) => (
                   <li key={order.id} className={card}>
                     <Row order={order} onAsk={(action) => setAsking({ order, action })} />
