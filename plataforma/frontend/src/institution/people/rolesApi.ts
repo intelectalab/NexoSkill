@@ -30,7 +30,14 @@ export interface RolesPage {
 }
 
 export interface AuditPage {
-  data: { id: string; at: string; who: string; what: string; group: string | null }[];
+  data: {
+    id: string;
+    at: string;
+    who: string;
+    what: string;
+    group: string | null;
+    ip?: string | null;
+  }[];
   groups: Record<string, string>;
   meta: { total: number; page: number; pages: number };
 }
@@ -45,7 +52,7 @@ export const roles = {
 };
 
 export const audit = (
-  filter: { group: string; q: string; day: string },
+  filter: { group: string; q: string; about: string; day: string },
   page: number,
   signal: AbortSignal,
 ) =>

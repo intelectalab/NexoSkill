@@ -24,17 +24,20 @@ final readonly class Enrollments implements CourseSeats
     /**
      * @param  list<string>  $studentIds
      * @param  bool  $withinSeats  respeta los cupos. No al confirmar un pago: quien ya pagó entra
+     * @param  string|null  $startsOn  el primer día que entra; null: ya
+     * @param  string|null  $endsOn  el último; null: mientras dure el curso
      * @return int cuántos entraron que no estaban
      */
-    public function enroll(string $courseId, array $studentIds, string $how, bool $withinSeats = false): int
+    public function enroll(string $courseId, array $studentIds, string $how, bool $withinSeats = false, ?string $startsOn = null, ?string $endsOn = null): int
     {
         if ($studentIds === []) {
             return 0;
         }
 
-        return DB::transaction(function () use ($courseId, $studentIds, $how, $withinSeats): int {
+        return DB::transaction(function () use ($courseId, $studentIds, $how, $withinSeats, $startsOn, $endsOn): int {
             $withinSeats && $this->refuseIfFull($courseId, $studentIds);
             $tenant = $this->context->tenantId();
+            $values = ['status' => $this->statusFor($startsOn, $endsOn), 'enrolled_at' => now(), 'method' => $how, 'starts_on' => $startsOn, 'ends_on' => $endsOn];
             /** @var list<string> $entered */
             $entered = [];
 
@@ -42,11 +45,11 @@ final readonly class Enrollments implements CourseSeats
                 // Quien estaba y salió, vuelve; quien lo probaba, entra del todo; quien está, se queda como está
                 /** @var array<string, string> $was */
                 $was = DB::table('enrollments')->where('course_id', $courseId)->whereIn('student_id', $chunk)->lockForUpdate()->pluck('status', 'student_id')->all();
-                $back = array_keys(array_filter($was, fn (string $status): bool => $status === 'CANCELLED' || $status === 'TRIAL'));
-                DB::table('enrollments')->where('course_id', $courseId)->whereIn('student_id', $back)->update(['status' => 'ACTIVE', 'enrolled_at' => now()]);
+                $back = array_keys(array_filter($was, fn (string $status): bool => in_array($status, ['CANCELLED', 'TRIAL', 'ENDED'], true)));
+                DB::table('enrollments')->where('course_id', $courseId)->whereIn('student_id', $back)->update($values);
                 $new = array_values(array_diff($chunk, array_keys($was)));
                 $new === [] || DB::table('enrollments')->insertOrIgnore(array_map(fn (string $id): array => [
-                    'tenant_id' => $tenant, 'course_id' => $courseId, 'student_id' => $id, 'enrolled_at' => now(),
+                    ...$values, 'tenant_id' => $tenant, 'course_id' => $courseId, 'student_id' => $id,
                 ], $new));
                 array_push($entered, ...$back, ...$new);
             }
@@ -54,11 +57,62 @@ final readonly class Enrollments implements CourseSeats
             if ($entered !== []) {
                 DB::table('course_waitlist')->where('course_id', $courseId)->whereIn('student_id', $entered)->delete();
                 $this->audit('course.enrolled', $courseId, ['how' => $how, 'students' => count($entered)]);
-                $title = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->where('c.id', $courseId)->selectRaw("v.snapshot->'course'->>'title' as title")->value('title');
-                $title === null || event(new StudentsEnrolled($courseId, $title, $entered, $how));
+                // A quien empieza otro día se le avisa ese día
+                $values['status'] === 'ACTIVE' && $this->tell($courseId, $entered, $how);
             }
 
             return count($entered);
+        });
+    }
+
+    private function statusFor(?string $startsOn, ?string $endsOn): string
+    {
+        $today = $this->clock->today();
+
+        return match (true) {
+            $endsOn !== null && $today > $endsOn => 'ENDED',
+            $startsOn !== null && $today < $startsOn => 'PENDING',
+            default => 'ACTIVE',
+        };
+    }
+
+    /** @param list<string> $students */
+    private function tell(string $courseId, array $students, string $how): void
+    {
+        $title = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->where('c.id', $courseId)->selectRaw("v.snapshot->'course'->>'title' as title")->value('title');
+        is_string($title) && event(new StudentsEnrolled($courseId, $title, $students, $how));
+    }
+
+    /** Desde cuándo y hasta cuándo entra alguien que ya está. Quien terminó por fecha vuelve si se le alarga. */
+    public function setDates(string $courseId, string $studentId, ?string $startsOn, ?string $endsOn): void
+    {
+        DB::transaction(function () use ($courseId, $studentId, $startsOn, $endsOn): void {
+            $was = DB::table('enrollments')->where('course_id', $courseId)->where('student_id', $studentId)->whereIn('status', ['ACTIVE', 'PENDING', 'ENDED'])->lockForUpdate()->value('status') ?? abort(404);
+            $status = $this->statusFor($startsOn, $endsOn);
+            $status === 'ACTIVE' && $was !== 'ACTIVE' && $this->refuseIfFull($courseId, [$studentId]);
+            DB::table('enrollments')->where('course_id', $courseId)->where('student_id', $studentId)->update(['starts_on' => $startsOn, 'ends_on' => $endsOn, 'status' => $status]);
+            $this->audit('course.dates_set', $courseId, ['student' => $studentId]);
+            $status === 'ACTIVE' && $was === 'PENDING' && $this->tell($courseId, [$studentId], 'person');
+            $was === 'ACTIVE' && $status !== 'ACTIVE' && event(new SeatFreed($courseId));
+        });
+    }
+
+    /** Lo que cambió con el día: a quien ya le toca, entra; a quien se le acabó, sale y conserva lo que hizo. */
+    public function turn(): void
+    {
+        $today = $this->clock->today();
+        DB::transaction(function () use ($today): void {
+            $over = DB::table('enrollments')->whereIn('status', ['ACTIVE', 'PENDING'])->where('ends_on', '<', $today)->lockForUpdate()->get(['id', 'course_id']);
+            DB::table('enrollments')->whereIn('id', $over->pluck('id')->all())->update(['status' => 'ENDED']);
+            $in = DB::table('enrollments')->where('status', 'PENDING')->where('starts_on', '<=', $today)->lockForUpdate()->get(['id', 'course_id', 'student_id', 'method']);
+            DB::table('enrollments')->whereIn('id', $in->pluck('id')->all())->update(['status' => 'ACTIVE']);
+            foreach ($in->groupBy(fn (object $e): string => "$e->course_id|$e->method") as $key => $people) {
+                [$course, $how] = explode('|', (string) $key);
+                $this->tell($course, array_values($people->map(fn (object $e): string => (string) $e->student_id)->all()), $how);
+            }
+            foreach ($over->pluck('course_id')->unique() as $course) {
+                event(new SeatFreed((string) $course));
+            }
         });
     }
 
@@ -73,7 +127,7 @@ final readonly class Enrollments implements CourseSeats
      *
      * @return array{added: int, unknown: list<string>}
      */
-    public function enrollList(string $courseId, string $text): array
+    public function enrollList(string $courseId, string $text, ?string $startsOn = null, ?string $endsOn = null): array
     {
         $lines = array_values(array_unique(array_filter(array_map(
             fn (string $line): string => trim((string) preg_replace('/[\t;,].*$/u', '', $line)),
@@ -82,7 +136,7 @@ final readonly class Enrollments implements CourseSeats
         $found = $this->students->findStudents(array_slice($lines, 0, 2000));
 
         return [
-            'added' => $this->enroll($courseId, array_values(array_filter($found)), 'list', withinSeats: true),
+            'added' => $this->enroll($courseId, array_values(array_filter($found)), 'list', withinSeats: true, startsOn: $startsOn, endsOn: $endsOn),
             'unknown' => array_keys(array_filter($found, fn (?string $id): bool => $id === null)),
         ];
     }
@@ -174,7 +228,7 @@ final readonly class Enrollments implements CourseSeats
 
     public function letTry(string $courseId, string $studentId, int $freeSections): void
     {
-        $trial = ['status' => 'TRIAL', 'free_sections' => $freeSections, 'enrolled_at' => now()];
+        $trial = ['status' => 'TRIAL', 'method' => 'trial', 'free_sections' => $freeSections, 'enrolled_at' => now()];
         if (DB::table('enrollments')->where('course_id', $courseId)->where('student_id', $studentId)->where('status', 'CANCELLED')->update($trial) === 0) {
             DB::table('enrollments')->insertOrIgnore([...$trial, 'tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'student_id' => $studentId]);
         }
@@ -195,7 +249,7 @@ final readonly class Enrollments implements CourseSeats
     public function remove(string $courseId, string $studentId): void
     {
         DB::transaction(function () use ($courseId, $studentId): void {
-            if (DB::table('enrollments')->where('course_id', $courseId)->where('student_id', $studentId)->where('status', 'ACTIVE')->update(['status' => 'CANCELLED']) > 0) {
+            if (DB::table('enrollments')->where('course_id', $courseId)->where('student_id', $studentId)->whereIn('status', ['ACTIVE', 'PENDING', 'ENDED'])->update(['status' => 'CANCELLED', 'starts_on' => null, 'ends_on' => null]) > 0) {
                 $this->audit('course.unenrolled', $courseId, ['student' => $studentId]);
                 event(new SeatFreed($courseId));
             }
@@ -236,10 +290,10 @@ final readonly class Enrollments implements CourseSeats
         return ['draft' => array_values($draft), 'published' => is_string($snapshot) ? LearnerCourse::modules(LearnerCourse::decode($snapshot)) : []];
     }
 
-    /** @return array<int, array<string, mixed>> */
+    /** @return array<int, array<string, mixed>> todos los que están o estuvieron, con cómo entraron y sus fechas */
     public function participants(string $courseId): array
     {
-        $rows = DB::table('enrollments')->where('course_id', $courseId)->where('status', 'ACTIVE')->get(['id', 'student_id']);
+        $rows = DB::table('enrollments')->where('course_id', $courseId)->get(['id', 'student_id', 'status', 'method', 'starts_on', 'ends_on', 'enrolled_at']);
         /** @var list<string> $ids */
         $ids = $rows->pluck('student_id')->all();
         $people = $this->students->describe($ids);
@@ -251,6 +305,7 @@ final readonly class Enrollments implements CourseSeats
 
         return $rows->map(fn (object $row): array => [
             'id' => $row->student_id, ...($people[$row->student_id] ?? ['first_name' => '', 'last_name' => '', 'email' => null, 'code' => null]),
+            'status' => $row->status, 'method' => $row->method, 'since' => $row->enrolled_at, 'starts_on' => $row->starts_on, 'ends_on' => $row->ends_on,
             'progress' => $decoded === null ? 0 : LearnerCourse::progress($decoded, $progress->get($row->id, [])),
         ])->sortBy(fn (array $p): string => mb_strtolower("{$p['last_name']} {$p['first_name']}"))->values()->all();
     }
@@ -260,7 +315,7 @@ final readonly class Enrollments implements CourseSeats
     {
         DB::table('audit_events')->insert([
             'tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->context->userId(), 'action' => $action,
-            'subject_type' => 'course', 'subject_id' => $courseId, 'changes_json' => json_encode($changes, JSON_THROW_ON_ERROR),
+            'ip_address' => request()->ip(), 'subject_type' => 'course', 'subject_id' => $courseId, 'changes_json' => json_encode($changes, JSON_THROW_ON_ERROR),
         ]);
     }
 }

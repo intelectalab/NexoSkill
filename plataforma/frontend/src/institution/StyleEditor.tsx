@@ -28,6 +28,7 @@ import {
   OWN_COLORS,
   type OwnColor,
   PLAIN_LOOK,
+  shapeOf,
   SIZES,
   SPACES,
   usual,
@@ -55,6 +56,7 @@ export function StyleEditor({
   name,
   logo,
   level,
+  classic = false,
   now,
   header,
   ready,
@@ -64,6 +66,8 @@ export function StyleEditor({
   name: string;
   logo: string | null;
   level: Level;
+  /** De antes: con la letra y los bordes con que venía su tipo. */
+  classic?: boolean | undefined;
   /** El que tiene guardado. */
   now: FullStyle;
   header: ReactNode;
@@ -99,7 +103,7 @@ export function StyleEditor({
   // Con qué se ve ahora lo que todavía no eligió
   const frame = look.frame ?? (style === 'FORMAL' ? formalSide(brand_color) : frameOf(brand_color));
   const accent = look.accent ?? usual[drawn].accent;
-  const corners = look.corners ?? usual[drawn].corners;
+  const corners = look.corners ?? shapeOf(drawn, classic).corners;
   const auto = tints(brand_color, look.frame, look).light;
   const shown: Record<OwnColor, string> = {
     page: look.page ?? auto.page,
@@ -237,7 +241,7 @@ export function StyleEditor({
             <Select
               label={t.font}
               options={fonts}
-              value={look.font ?? usual[drawn].font}
+              value={look.font ?? shapeOf(drawn, classic).font}
               onChange={(e) => setLook({ font: e.target.value as Font })}
             />
           </div>

@@ -206,6 +206,7 @@ it('la auditoría se lee y se filtra', async () => {
             who: 'Rosa Díaz',
             what: 'publicó el curso «Álgebra»',
             group: 'courses',
+            ip: '190.12.0.7',
           },
         ],
         groups: { courses: 'Cursos' },
@@ -219,6 +220,10 @@ it('la auditoría se lee y se filtra', async () => {
   });
   signedIn('COORDINATOR', null, '/auditoria');
   expect(await screen.findByText(/publicó el curso «Álgebra»/)).toBeVisible();
+  expect(screen.getByText('Desde 190.12.0.7')).toBeVisible();
+  expect(screen.getByText(/Las entradas y salidas aparecen al elegirlas/)).toBeVisible();
+  await userEvent.type(screen.getByLabelText('A quién le pasó'), 'ana');
+  await vi.waitFor(() => expect(asked.at(-1)).toContain('about=ana'));
   await userEvent.selectOptions(screen.getByLabelText('Sobre qué'), 'Cursos');
   await vi.waitFor(() => expect(asked.at(-1)).toContain('group=courses'));
 });

@@ -6,6 +6,7 @@ import { useFeature, useSay } from '../../template';
 import { levelOfStudents } from '../../theme/level';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
+import { More } from '../../ui/More';
 import { Notice } from '../../ui/Notice';
 import { Select } from '../../ui/Select';
 import { courses, type Draft, type Person } from '../api';
@@ -69,94 +70,99 @@ export function Study({
           />
         </Pair>
       )}
-      <Teachers course={course} onSaved={onSaved} />
-      {(tabs.practice || (tabs.mocks && !only)) && (
-        <fieldset className="grid gap-1">
-          <legend className="mb-1 font-semibold">{t.extras}</legend>
-          {tabs.practice && (
-            <Check
-              checked={v.has_practice}
-              onChange={(e) => set({ has_practice: e.target.checked })}
-            >
-              {say(t.practice)}
-            </Check>
-          )}
-          {tabs.mocks && !only && (
-            <Check checked={v.has_mocks} onChange={(e) => set({ has_mocks: e.target.checked })}>
-              {say(t.mocks)}
-            </Check>
-          )}
-          {tabs.practice &&
-            ranks &&
-            v.has_practice &&
-            level !== 'KINDER' &&
-            level !== 'PRIMARY' && (
+      <More
+        used={how !== 'start' || byPay === true}
+        wrong={Object.keys(fields).some((key) => /^(sequential|openings|gates)/.test(key))}
+      >
+        <Teachers course={course} onSaved={onSaved} />
+        {(tabs.practice || (tabs.mocks && !only)) && (
+          <fieldset className="grid gap-1">
+            <legend className="mb-1 font-semibold">{t.extras}</legend>
+            {tabs.practice && (
               <Check
-                checked={v.has_ranking}
-                onChange={(e) => set({ has_ranking: e.target.checked })}
+                checked={v.has_practice}
+                onChange={(e) => set({ has_practice: e.target.checked })}
               >
-                {t.ranking}
+                {say(t.practice)}
               </Check>
             )}
-          <p className="text-muted">{say(t.extrasHint)}</p>
-        </fieldset>
-      )}
-      {!only && (
-        <>
-          <Select
-            label={t.opens}
-            options={{
-              ...(byPay ? {} : { start, each }),
-              ...ways,
-              ...(byPay === null ? {} : { pay }),
-            }}
-            value={byPay && how === 'start' ? 'pay' : how}
-            onChange={(e) => {
-              const next = e.target.value as How;
-              setHow(next === 'pay' ? 'start' : next);
-              set({
-                sequential: next === 'order',
-                openings: {},
-                // Al elegirlo, lo usual: uno detrás de otro
-                gates: Object.fromEntries(
-                  course.sections.map((s, i) => [
-                    s.id,
-                    {
-                      with: next === 'each' && i > 0 ? 'PREVIOUS' : '',
-                      percent: v.gates[s.id]?.percent ?? String(PASS),
-                    },
-                  ]),
-                ),
-              });
-              if (next === 'pay' && !byPay) onByPay();
-            }}
-            error={fields.sequential}
-          />
-          {byPay && <p className="text-muted -mt-2">{t.payHint}</p>}
-          {how === 'each' && !byPay && (
-            <Gates course={course} v={v} set={set} fields={fields} sells={sells} />
-          )}
-          {how === 'date' && (
-            <div className="grid gap-4">
-              <p className="text-muted -mt-2">{t.opensHint}</p>
-              <Pair>
-                {course.sections.map((s) => (
-                  <Field
-                    key={s.id}
-                    label={say(t.opensAt(s.title))}
-                    type="datetime-local"
-                    value={toLocal(v.openings[s.id] ?? null)}
-                    onChange={(e) =>
-                      set({ openings: { ...v.openings, [s.id]: fromLocal(e.target.value) } })
-                    }
-                    error={fields[`openings.${s.id}`]}
-                  />
-                ))}
-              </Pair>
-            </div>
-          )}
-        </>
-      )}
+            {tabs.mocks && !only && (
+              <Check checked={v.has_mocks} onChange={(e) => set({ has_mocks: e.target.checked })}>
+                {say(t.mocks)}
+              </Check>
+            )}
+            {tabs.practice &&
+              ranks &&
+              v.has_practice &&
+              level !== 'KINDER' &&
+              level !== 'PRIMARY' && (
+                <Check
+                  checked={v.has_ranking}
+                  onChange={(e) => set({ has_ranking: e.target.checked })}
+                >
+                  {t.ranking}
+                </Check>
+              )}
+            <p className="text-muted">{say(t.extrasHint)}</p>
+          </fieldset>
+        )}
+        {!only && (
+          <>
+            <Select
+              label={t.opens}
+              options={{
+                ...(byPay ? {} : { start, each }),
+                ...ways,
+                ...(byPay === null ? {} : { pay }),
+              }}
+              value={byPay && how === 'start' ? 'pay' : how}
+              onChange={(e) => {
+                const next = e.target.value as How;
+                setHow(next === 'pay' ? 'start' : next);
+                set({
+                  sequential: next === 'order',
+                  openings: {},
+                  // Al elegirlo, lo usual: uno detrás de otro
+                  gates: Object.fromEntries(
+                    course.sections.map((s, i) => [
+                      s.id,
+                      {
+                        with: next === 'each' && i > 0 ? 'PREVIOUS' : '',
+                        percent: v.gates[s.id]?.percent ?? String(PASS),
+                      },
+                    ]),
+                  ),
+                });
+                if (next === 'pay' && !byPay) onByPay();
+              }}
+              error={fields.sequential}
+            />
+            {byPay && <p className="text-muted -mt-2">{t.payHint}</p>}
+            {how === 'each' && !byPay && (
+              <Gates course={course} v={v} set={set} fields={fields} sells={sells} />
+            )}
+            {how === 'date' && (
+              <div className="grid gap-4">
+                <p className="text-muted -mt-2">{t.opensHint}</p>
+                <Pair>
+                  {course.sections.map((s) => (
+                    <Field
+                      key={s.id}
+                      label={say(t.opensAt(s.title))}
+                      type="datetime-local"
+                      value={toLocal(v.openings[s.id] ?? null)}
+                      onChange={(e) =>
+                        set({ openings: { ...v.openings, [s.id]: fromLocal(e.target.value) } })
+                      }
+                      error={fields[`openings.${s.id}`]}
+                    />
+                  ))}
+                </Pair>
+              </div>
+            )}
+          </>
+        )}
+      </More>
     </>
   );
 }

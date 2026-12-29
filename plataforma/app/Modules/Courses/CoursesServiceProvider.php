@@ -33,6 +33,7 @@ use App\Modules\Courses\Application\Progress;
 use App\Modules\Courses\Application\PublishScheduled;
 use App\Modules\Courses\Application\SelfEnrollment;
 use App\Modules\Courses\Application\Standings;
+use App\Modules\Courses\Application\TurnEnrollments;
 use App\Modules\Courses\Application\Waitlist;
 use App\Modules\Courses\Application\WriteCourse;
 use App\Modules\Courses\Domain\Events\SeatFreed;
@@ -76,6 +77,7 @@ final class CoursesServiceProvider extends ServiceProvider
     {
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new PublishScheduled)->everyFiveMinutes());
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new AdvanceWaitlists)->everyTenMinutes());
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new TurnEnrollments)->everyFiveMinutes());
         Event::listen(SeatFreed::class, [Waitlist::class, 'freed']);
         // Una clave corta se adivina probando: pocas por minuto
         RateLimiter::for('join-course', fn (Request $request): Limit => Limit::perMinute(10)->by('join-course|'.$request->session()->getId()));
@@ -141,6 +143,9 @@ final class CoursesServiceProvider extends ServiceProvider
                     Route::get('practice-topics', [ContentController::class, 'practiceTopics'])->middleware('may:courses.edit');
                     Route::get('participants', [ParticipantController::class, 'index']);
                     Route::post('participants', [ParticipantController::class, 'store'])->middleware('may:courses.enroll');
+                    Route::put('participants/{student}', [ParticipantController::class, 'dates'])->whereUuid('student')->middleware('may:courses.enroll');
+                    Route::put('staff/{person}', [ParticipantController::class, 'staff'])->whereUuid('person')->middleware('may:courses.edit');
+                    Route::delete('staff/{person}', [ParticipantController::class, 'dropStaff'])->whereUuid('person')->middleware('may:courses.edit');
                     Route::delete('participants/{student}', [ParticipantController::class, 'destroy'])->whereUuid('student')->middleware('may:courses.enroll');
                     Route::delete('waitlist/{student}', [ParticipantController::class, 'dropWaiting'])->whereUuid('student')->middleware('may:courses.enroll');
                     Route::post('groups', [ParticipantController::class, 'linkGroup'])->middleware('may:courses.enroll');
@@ -150,6 +155,7 @@ final class CoursesServiceProvider extends ServiceProvider
                 Route::prefix('sections/{section}')->whereUuid('section')->group(function (): void {
                     Route::put('/', [ContentController::class, 'updateSection'])->middleware('may:courses.edit');
                     Route::delete('/', [ContentController::class, 'deleteSection'])->middleware('may:courses.edit');
+                    Route::put('conditions', [ContentController::class, 'setConditions'])->middleware('may:courses.edit');
                     Route::put('visibility', [ContentController::class, 'hideSection'])->middleware('may:courses.edit');
                     Route::post('move', [ContentController::class, 'moveSection'])->middleware('may:courses.edit');
                     Route::post('copy', [ContentController::class, 'copySection'])->middleware('may:courses.edit');

@@ -7,10 +7,13 @@ namespace App\Modules\Identity\Application;
 /** Cada acción de la auditoría dicha en palabras. Empieza después del nombre de quien la hizo. */
 final class AuditSentences
 {
-    public const array GROUPS = ['access' => 'Ingreso', 'people' => 'Personas', 'courses' => 'Cursos', 'grades' => 'Notas y certificados', 'questions' => 'Preguntas y simulacros', 'sales' => 'Ventas', 'institution' => 'Institución'];
+    public const array GROUPS = ['sessions' => 'Entradas y salidas', 'access' => 'Contraseñas y accesos', 'people' => 'Personas', 'courses' => 'Cursos', 'grades' => 'Notas y certificados', 'questions' => 'Preguntas y simulacros', 'sales' => 'Ventas', 'institution' => 'Institución'];
 
     /** @var array<string, array{string, string}> grupo y frase */
     public const array ALL = [
+        'session.started' => ['sessions', 'entró'],
+        'session.ended' => ['sessions', 'salió'],
+        'session.failed' => ['sessions', 'intentó entrar como «{as}» y no pudo'],
         'person.activated' => ['access', 'activó su cuenta'],
         'person.password_reset' => ['access', 'eligió otra contraseña con un enlace'],
         'person.password_changed' => ['access', 'cambió su contraseña'],
@@ -58,6 +61,9 @@ final class AuditSentences
         'course.archived' => ['courses', 'archivó el curso «{course}»'],
         'course.restored' => ['courses', 'sacó del archivo el curso «{course}»'],
         'course.enrolled' => ['courses', 'inscribió en «{course}» (alumnos: {students})'],
+        'course.dates_set' => ['courses', 'cambió las fechas de {student} en «{course}»'],
+        'course.staff_set' => ['courses', 'puso a {student} como {role} en «{course}»'],
+        'course.staff_removed' => ['courses', 'quitó a {student} de quienes dictan «{course}»'],
         'course.unenrolled' => ['courses', 'retiró a {student} de «{course}»'],
         'path.saved' => ['courses', 'guardó la ruta «{name}»'],
         'path.deleted' => ['courses', 'eliminó la ruta «{name}»'],

@@ -57,6 +57,18 @@ final readonly class UsedFeatures implements Features
         return self::googleReady() && (bool) DB::table('tenant_settings')->value('google_login');
     }
 
+    public function microsoftTenant(): ?string
+    {
+        $tenant = self::microsoftReady() ? DB::table('tenant_settings')->where('microsoft_login', true)->value('microsoft_tenant') : null;
+
+        return is_string($tenant) ? $tenant : null;
+    }
+
+    public static function microsoftReady(): bool
+    {
+        return config()->string('services.microsoft.client_id') !== '' && config()->string('services.microsoft.client_secret') !== '';
+    }
+
     /** Las llaves las pone el equipo de NexoSkill en el servidor. */
     public static function googleReady(): bool
     {

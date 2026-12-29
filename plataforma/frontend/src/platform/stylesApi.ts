@@ -8,6 +8,7 @@ export interface InstitutionStyle extends FullStyle {
   level: Level;
   /** Su plan trae marca propia: sin ella, el estilo se guarda pero no se ve. */
   own_brand: boolean;
+  classic_look?: boolean;
 }
 export interface SavedStyle extends FullStyle {
   id: string;

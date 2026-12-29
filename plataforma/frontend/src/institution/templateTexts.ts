@@ -87,6 +87,10 @@ export const texts = {
         'Ingreso con Google',
         'Cada quien entra con su cuenta de Google, sin otra contraseña.',
       ],
+      microsoft: [
+        'Ingreso con Microsoft 365',
+        'Cada quien entra con la cuenta de su Microsoft 365, sin otra contraseña.',
+      ],
     } satisfies Record<string, [string, string]>,
   },
   features: 'Qué opciones usas',

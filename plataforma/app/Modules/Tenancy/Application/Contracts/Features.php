@@ -47,4 +47,7 @@ interface Features
 
     /** Se puede entrar con la cuenta de Google: la institución lo encendió y el servidor tiene las llaves. */
     public function entersWithGoogle(): bool;
+
+    /** El Microsoft 365 con el que se puede entrar. Null: apagado, o el servidor no tiene las llaves. */
+    public function microsoftTenant(): ?string;
 }

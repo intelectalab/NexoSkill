@@ -25,6 +25,11 @@ final readonly class ReportController
         return new JsonResponse(['data' => $this->report->show($course)]);
     }
 
+    public function grid(string $course, CourseReport $report): JsonResponse
+    {
+        return new JsonResponse(['data' => $report->grid($course)]);
+    }
+
     public function item(string $course, string $item): JsonResponse
     {
         return new JsonResponse(['data' => $this->report->item($course, $item)]);

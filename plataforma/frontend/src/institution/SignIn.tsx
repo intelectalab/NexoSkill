@@ -1,7 +1,6 @@
-import { BookText, Building2, ShoppingBag, UserPlus, UserRound } from 'lucide-react';
+import { BookText, ShoppingBag, UserPlus, UserRound } from 'lucide-react';
 import { useState } from 'react';
 
-import { landingUrl } from '../place';
 import { texts as sale, WEB_PATH } from '../sales/texts';
 import { BOOK_PATH, texts as support } from '../support/texts';
 import { Button } from '../ui/Button';
@@ -28,7 +27,7 @@ export function SignIn({
   onChoose: (welcome: Welcome) => void;
   onForgot: () => void;
   onSignUp: () => void;
-  /** Por qué no se pudo entrar con Google. */
+  /** Por qué no se pudo entrar con Google o Microsoft. */
   problem?: string | null;
 }) {
   const t = texts.signIn;
@@ -40,14 +39,14 @@ export function SignIn({
     else onEnter(result);
   });
 
-  const google = useSubmit(async () => location.assign(await api.google()));
+  const google = useSubmit(async () => location.assign(await api.outside('google')));
+  const microsoft = useSubmit(async () => location.assign(await api.outside('microsoft')));
+  const message = form.message ?? google.message ?? microsoft.message ?? problem;
 
   return (
     <Card owner={institution} welcome={welcomeFor(institution)} title={t.title}>
       <p className="text-muted -mt-3 text-lg">{t.detail}</p>
-      {(form.message ?? google.message ?? problem) && (
-        <Notice>{form.message ?? google.message ?? problem}</Notice>
-      )}
+      {message && <Notice>{message}</Notice>}
       <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
         <Field
           label={t.identifier}
@@ -89,6 +88,16 @@ export function SignIn({
           <GoogleMark /> {t.google}
         </Button>
       )}
+      {institution.microsoft && (
+        <Button
+          look="plain"
+          onClick={microsoft.run}
+          disabled={microsoft.busy}
+          className="flex min-h-14 items-center justify-center gap-3"
+        >
+          <MicrosoftMark /> {t.microsoft}
+        </Button>
+      )}
       <div className="border-line mt-2 grid gap-1 border-t pt-5">
         <p className="text-muted">{institution.signup ? t.newHere : t.noAccount}</p>
         {institution.signup && (
@@ -110,13 +119,6 @@ export function SignIn({
             {sale.web.link}
           </Link>
         )}
-        <a
-          href={landingUrl()}
-          className="flex min-h-11 items-center gap-2 justify-self-start font-semibold underline"
-        >
-          <Building2 aria-hidden="true" className="size-5 shrink-0" />
-          {t.other}
-        </a>
         <Link
           to={BOOK_PATH}
           className="flex min-h-11 items-center gap-2 justify-self-start font-semibold underline"
@@ -148,5 +150,15 @@ const GoogleMark = () => (
       fill="#EA4335"
       d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
     />
+  </svg>
+);
+
+/** Sus cuatro cuadros, con los colores que pide Microsoft. */
+const MicrosoftMark = () => (
+  <svg aria-hidden="true" viewBox="0 0 21 21" className="size-5 shrink-0">
+    <path fill="#f25022" d="M1 1h9v9H1z" />
+    <path fill="#7fba00" d="M11 1h9v9h-9z" />
+    <path fill="#00a4ef" d="M1 11h9v9H1z" />
+    <path fill="#ffb900" d="M11 11h9v9h-9z" />
   </svg>
 );

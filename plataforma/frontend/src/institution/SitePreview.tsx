@@ -24,6 +24,7 @@ export function SitePreview({
   level,
   style,
   look = PLAIN_LOOK,
+  classic = false,
   viewer = 'student',
   large = false,
   menu,
@@ -35,6 +36,8 @@ export function SitePreview({
   level: Level;
   style: SiteStyle;
   look?: Look | undefined;
+  /** De antes: con la letra y los bordes con que venía su tipo. */
+  classic?: boolean | undefined;
   viewer?: Viewer;
   large?: boolean;
   /** Las opciones de su menú, si no son las de ejemplo. */
@@ -48,6 +51,7 @@ export function SitePreview({
       aria-hidden="true"
       data-level={drawnAs(level, look)}
       data-style={style}
+      data-classic={classic ? '' : undefined}
       {...marksOf(look)}
       style={
         {

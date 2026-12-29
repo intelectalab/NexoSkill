@@ -2,6 +2,7 @@ import { dayOf, plainDay, when } from '../dates';
 import { texts as sale } from '../sales/moduleTexts';
 import type { Level } from '../theme/palette';
 import type { ItemType, Lock } from './api';
+import { conditionTexts } from './conditionTexts';
 import type { MaterialKind } from './materials';
 
 const credits = (n: number) => `${n.toLocaleString('es-PE')} ${n === 1 ? 'crédito' : 'créditos'}`;
@@ -513,12 +514,8 @@ export const texts = {
     save: 'Guardar imagen',
   },
   people: {
-    title: 'Alumnos del curso',
-    empty: 'Todavía no hay alumnos en este curso.',
     progress: (n: number) => `${String(n)} % de avance`,
-    upToDate: 'Al día con sus pagos',
     behind: 'Tiene un pago vencido',
-    add: 'Agregar alumnos',
     search: 'Buscar alumno por nombre, correo o código',
     noMatch: 'Ningún alumno coincide.',
     addOne: 'Agregar',
@@ -526,15 +523,10 @@ export const texts = {
     addList: 'Agregar la lista',
     added: (n: number) => (n === 1 ? 'Se agregó 1 alumno.' : `Se agregaron ${String(n)} alumnos.`),
     unknown: 'No encontramos a estos alumnos:',
-    groups: 'Secciones',
-    groupsHint:
-      'Sus alumnos de hoy entran ya, y los que se agreguen a la sección después, también.',
     addGroup: 'Agregar sección',
     chooseGroup: 'Elige una sección',
     noGroups: 'No hay secciones. El administrador las crea en «Secciones».',
     removeGroupNote: 'Quitar la sección no saca a sus alumnos del curso.',
-    remove: (name: string) => `Quitar a ${name} del curso`,
-    removeDetail: 'Sale del curso. Su avance se guarda por si vuelve.',
     waiting: 'Esperan un cupo',
     waitingHint:
       'Quien tiene la clave entra solo cuando se libera un cupo. A quien debe comprar el curso se le avisa.',
@@ -675,6 +667,7 @@ export const texts = {
     },
     locked: (lock: Lock) => {
       if (lock.reason === 'AFTER') return `Primero termina «${lock.item}»`;
+      if (lock.reason === 'CONDITIONS') return conditionTexts.opens(lock);
       if (lock.reason === 'TRIAL') return 'Se abre al comprar el curso';
       if (lock.reason === 'MODULE') return sale.learn[lock.company ? 'company' : 'mine'](lock.at);
       if (lock.reason === 'PREVIOUS')

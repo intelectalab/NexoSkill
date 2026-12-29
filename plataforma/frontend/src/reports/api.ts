@@ -52,6 +52,20 @@ export interface CourseReport {
   drop: { id: string; lost: number } | null;
 }
 
+/** Cada alumno contra cada actividad. */
+export interface CompletionGrid {
+  items: { id: string; title: string; section: string; required: boolean }[];
+  /** `skips`: lo que no le toca. `finished` y `required`: de lo obligatorio. */
+  people: {
+    id: string;
+    name: string;
+    done: string[];
+    skips: string[];
+    finished: number;
+    required: number;
+  }[];
+}
+
 type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
 
@@ -74,6 +88,8 @@ export const reports = {
     ).then(data),
   course: (id: string, signal: AbortSignal) =>
     request<Data<CourseReport>>('GET', `/courses/${id}/report`, { signal }).then(data),
+  grid: (id: string, signal: AbortSignal) =>
+    request<Data<CompletionGrid>>('GET', `/courses/${id}/report/grid`, { signal }).then(data),
   item: (course: string, item: string, signal: AbortSignal) =>
     request<Data<{ done: string[]; missing: string[] }>>(
       'GET',

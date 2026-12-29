@@ -26,6 +26,7 @@ final readonly class CopyContent
             }
             $copy = $this->copies->copy($item, $course, $item['section_id'], ['questions' => [], 'topics' => []], title: self::named($item['title']));
             $this->copies->conditions($item['rule']['after'] === null ? [] : [$copy => $item['rule']['after']]);
+            $this->copies->access($course, [$copy => $item['rule']['conditions']], fn (string $other): string => $other);
             $this->graded->copyGroups([$itemId => $copy]);
             $at = DB::table('course_items')->where('section_id', $item['section_id'])->orderBy('position')->orderBy('id')->pluck('id')->search($itemId);
             $this->draft->placeItem($copy, $item['section_id'], (int) $at + 1);
@@ -51,6 +52,10 @@ final readonly class CopyContent
             }
             // Lo que esperaba a algo de la sección espera a su copia; lo demás, a lo mismo que antes
             $this->copies->conditions(self::waiting($section['items'], $new, fn (string $other): string => $new[$other] ?? $other));
+            $here = fn (string $other): string => $new[$other] ?? $other;
+            $this->copies->access($course, self::sets($section['items'], $new), $here);
+            // Si la sección pide algo suyo, la copia no se puede pedir a sí misma: eso ya no se dejó guardar
+            $this->copies->sectionAccess($course, $copy, $section['conditions'], fn (string $other): string => $other);
             $this->graded->copyGroups($new);
             $this->draft->placeSection($copy, $at + 1);
         });
@@ -89,6 +94,7 @@ final readonly class CopyContent
                 $new[$item['id']] = $this->copies->copy($item, $to, $sectionId, $map, $days, ahead: true);
             }
             $this->copies->conditions(self::waiting($chosen, $new, fn (string $other): ?string => $new[$other] ?? null));
+            $this->copies->access($to, self::sets($chosen, $new), fn (string $other): ?string => $new[$other] ?? null);
         });
     }
 
@@ -115,6 +121,21 @@ final readonly class CopyContent
         }
 
         return $after;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @param  array<string, string>  $new
+     * @return array<string, array<string, mixed>|null> de cada copia, las condiciones del original
+     */
+    private static function sets(array $items, array $new): array
+    {
+        $sets = [];
+        foreach ($items as $item) {
+            isset($new[$item['id']]) && $sets[$new[$item['id']]] = $item['rule']['conditions'];
+        }
+
+        return $sets;
     }
 
     private static function named(string $title): string

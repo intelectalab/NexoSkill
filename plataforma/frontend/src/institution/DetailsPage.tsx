@@ -36,12 +36,16 @@ interface Details {
   timezone: string;
   open_signup: boolean;
   google_login: boolean;
+  microsoft_login?: boolean;
+  /** El dominio de su Microsoft 365. */
+  microsoft_tenant?: string | null;
   idle_minutes: number | null;
 }
 interface Loading {
   data: Details;
   /** El servidor tiene las llaves de Google. */
   google_ready: boolean;
+  microsoft_ready?: boolean;
   kid_doors?: KidWay[];
 }
 
@@ -81,6 +85,7 @@ function Form({
   const people = useMay('people.manage');
   const exports = useMay('reports.view') && people;
   const children = draft.level === 'KINDER';
+  const microsoft = draft.microsoft_login === true && loaded.microsoft_ready === true;
   const form = useSubmit(async () => {
     const { data } = await request<Loading>('PUT', '/institution/details', {
       body: { ...draft, idle_minutes: idle.trim() === '' ? null : idle },
@@ -91,6 +96,7 @@ function Form({
       name: data.name,
       signup: data.open_signup,
       google: data.google_login && loaded.google_ready,
+      microsoft: data.microsoft_login === true && loaded.microsoft_ready === true,
       legal: { name: data.legal_name, tax_id: data.tax_id, address: data.address },
     });
     setSaved(true);
@@ -159,6 +165,28 @@ function Form({
                 {loaded.google_ready ? t.googleHint : t.googleMissing}
               </span>
             </Check>
+            <Check
+              checked={microsoft}
+              disabled={!loaded.microsoft_ready}
+              onChange={(e) => change({ microsoft_login: e.target.checked })}
+            >
+              <span className="block font-semibold">{t.microsoft}</span>
+              <span className="text-muted">
+                {loaded.microsoft_ready ? t.microsoftHint : t.googleMissing}
+              </span>
+            </Check>
+            {microsoft && (
+              <Field
+                label={t.microsoftDomain}
+                hint={t.microsoftDomainHint}
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={100}
+                value={draft.microsoft_tenant ?? ''}
+                error={form.fields.microsoft_tenant}
+                onChange={(e) => change({ microsoft_tenant: e.target.value })}
+              />
+            )}
             <Field
               label={t.idle}
               hint={t.idleHint}

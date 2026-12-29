@@ -15,10 +15,10 @@ final class StyleStore
     public function of(string $institution): ?array
     {
         $row = $this->db()->table('tenants')->join('tenant_settings', 'tenant_settings.tenant_id', '=', 'tenants.id')->where('tenants.id', $institution)
-            ->first(['tenants.id', 'tenants.name', 'tenant_settings.level', 'tenant_settings.own_brand', 'tenant_settings.brand_color', 'tenant_settings.style', 'tenant_settings.look_json']);
+            ->first(['tenants.id', 'tenants.name', 'tenant_settings.level', 'tenant_settings.own_brand', 'tenant_settings.brand_color', 'tenant_settings.style', 'tenant_settings.look_json', 'tenant_settings.classic_look']);
 
         return $row === null ? null : ['id' => $row->id, 'name' => $row->name, 'level' => $row->level, 'own_brand' => $row->own_brand,
-            'brand_color' => $row->brand_color, 'style' => $row->style, 'look' => Look::of($row->look_json)];
+            'brand_color' => $row->brand_color, 'style' => $row->style, 'look' => Look::of($row->look_json), 'classic_look' => $row->classic_look];
     }
 
     /** Repetir el mismo estilo no deja otra línea en la auditoría de la institución. */

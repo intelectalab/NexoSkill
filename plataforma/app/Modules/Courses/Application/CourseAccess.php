@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Courses\Domain\CourseRole;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use Illuminate\Support\Facades\DB;
 
 /**
  * La base deja al personal tocar cualquier curso; la regla fina vive aquí:
- * el administrador, todos; el docente, solo los que dicta.
+ * el administrador, todos; el docente, solo los suyos y según su papel en cada uno.
  */
 final readonly class CourseAccess
 {
@@ -18,19 +19,40 @@ final readonly class CourseAccess
     public function canEdit(string $courseId): bool
     {
         return $this->person->isAdministrator()
-            || ($this->person->role() === 'TEACHER' && $this->teaches($courseId));
+            || ($this->person->role() === 'TEACHER' && ($role = $this->roleIn($courseId)) !== null && self::allows($role));
     }
 
     public function teaches(string $courseId): bool
     {
-        return DB::table('course_teachers')->where('course_id', $courseId)->where('user_id', $this->person->id())->exists();
+        return $this->roleIn($courseId) !== null;
+    }
+
+    /** Null: no está entre quienes lo dictan. */
+    public function roleIn(string $courseId): ?CourseRole
+    {
+        $role = DB::table('course_teachers')->where('course_id', $courseId)->where('user_id', $this->person->id())->value('role');
+
+        return is_string($role) ? CourseRole::from($role) : null;
+    }
+
+    /** Lo que pide la ruta tiene que caber en su papel: así vale para todos los módulos que preguntan por el curso. */
+    private static function allows(CourseRole $role): bool
+    {
+        $changes = ! request()->isMethodSafe();
+        foreach (request()->route()?->gatherMiddleware() ?? [] as $middleware) {
+            if (is_string($middleware) && str_starts_with($middleware, 'may:') && ! $role->may(substr($middleware, 4), $changes)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** Detiene la petición: 404 si el curso no existe aquí, 403 si existe pero no es suyo. */
     public function authorize(string $courseId): void
     {
         abort_unless(DB::table('courses')->where('id', $courseId)->exists(), 404);
-        abort_unless($this->canEdit($courseId), 403, 'Este curso lo editan sus docentes y el administrador.');
+        abort_unless($this->canEdit($courseId), 403, $this->teaches($courseId) ? 'Tu papel en este curso no permite hacer esto.' : 'Este curso lo editan sus docentes y el administrador.');
     }
 
     public function person(): CurrentPerson

@@ -9,6 +9,7 @@ import { More } from '../../ui/More';
 import { Select } from '../../ui/Select';
 import type { Draft, DraftItem, ItemType, Rule } from '../api';
 import { texts } from '../texts';
+import { ConditionFields } from './ConditionFields';
 import type { Values } from './values';
 
 const t = texts.item;
@@ -118,11 +119,12 @@ export function ItemSettings({
         used={
           rule.opens_at !== null ||
           rule.after !== null ||
+          Boolean(rule.conditions) ||
           rule.comments === true ||
           (counts && type !== 'LIVE' && !rule.required) ||
           rule.completion === 'MANUAL'
         }
-        wrong={Boolean(errors['rule.opens_at'] ?? errors['rule.after'])}
+        wrong={Object.keys(errors).some((key) => /^rule\.(opens_at|after|conditions)/.test(key))}
       >
         {counts && <Completion type={type} values={v} set={set} onChange={onChange} />}
         <Field
@@ -141,6 +143,14 @@ export function ItemSettings({
           value={rule.after ?? ''}
           onChange={(e) => set({ after: e.target.value || null })}
           error={errors['rule.after']}
+        />
+        <ConditionFields
+          course={course}
+          without={item ? [item.id] : []}
+          value={rule.conditions ?? null}
+          onChange={(conditions) => set({ conditions })}
+          errors={errors}
+          prefix="rule.conditions"
         />
         {counts && (
           <div>

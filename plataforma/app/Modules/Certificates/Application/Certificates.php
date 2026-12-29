@@ -105,7 +105,7 @@ final readonly class Certificates
             if (DB::table('certificates')->where('id', $certificate->id)->whereNull('revoked_at')->update(['revoked_at' => now(), 'revoked_by' => $this->person->id(), 'revoke_reason' => $reason]) === 0) {
                 return;
             }
-            DB::table('audit_events')->insert(['tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->person->id(), 'action' => 'certificate.revoked', 'subject_type' => 'certificate', 'subject_id' => $certificate->id,
+            DB::table('audit_events')->insert(['tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->person->id(), 'action' => 'certificate.revoked', 'ip_address' => request()->ip(), 'subject_type' => 'certificate', 'subject_id' => $certificate->id,
                 'changes_json' => json_encode(['reason' => $reason], JSON_THROW_ON_ERROR)]);
             event(new CertificateRevoked($certificate->student_id, $certificate->course_title, $certificate->code, $reason));
         }));

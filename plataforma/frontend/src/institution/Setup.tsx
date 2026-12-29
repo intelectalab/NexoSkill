@@ -83,6 +83,7 @@ export function Setup({
       color={color}
       level={level}
       style={style}
+      classic={institution.classic_look}
     />
   );
   const h1 = (text: string) => (

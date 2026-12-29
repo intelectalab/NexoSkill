@@ -474,8 +474,44 @@ describe('avance y riesgo', () => {
           drop: { id: 'i2', lost: 1 },
         }),
       'GET /courses/c1/report/i2': () => json({ done: ['Ana'], missing: ['Beto'] }),
+      'GET /courses/c1/report/grid': () =>
+        json({
+          items: [
+            { id: 'i1', title: 'Uno', section: 'S', required: true },
+            { id: 'i2', title: 'Dos', section: 'S', required: true },
+          ],
+          people: [
+            { id: 'a', name: 'Díaz, Ana', done: ['i1', 'i2'], skips: [], finished: 2, required: 2 },
+            { id: 'b', name: 'Paz, Beto', done: ['i1'], skips: ['i2'], finished: 1, required: 1 },
+          ],
+        }),
     };
+    const saved: Blob[] = [];
+    vi.stubGlobal('URL', {
+      createObjectURL: (b: Blob) => (saved.push(b), 'blob:x'),
+      revokeObjectURL: () => undefined,
+    });
+    HTMLAnchorElement.prototype.click = () => undefined;
     render(<CourseReport courseId="c1" />);
+    // La rejilla: una marca por casilla, y los totales de cada lado
+    const table = within(await screen.findByRole('table'));
+    const cells = (name: RegExp) =>
+      within(table.getByRole('row', { name }))
+        .getAllByRole('cell')
+        .map((c) => c.textContent);
+    expect(cells(/^Díaz, Ana/)).toEqual(['Terminado', 'Terminado', '2 de 2']);
+    expect(cells(/^Paz, Beto/)).toEqual(['Terminado', 'No le toca', '1 de 1']);
+    expect(cells(/^Lo terminaron/)).toEqual(['2 de 2', '1 de 1', '']);
+    // La hoja dice lo mismo que la pantalla
+    const [, download] = screen.getAllByRole('button', { name: 'Descargar para Excel' });
+    await userEvent.click(download as HTMLElement);
+    const text = await new Promise<string>((done) => {
+      const reader = new FileReader();
+      reader.onload = () => done(reader.result as string);
+      reader.readAsText(saved[0] as Blob);
+    });
+    const rows = text.split('\r\n');
+    expect(rows[2]).toBe('"Paz, Beto";"Terminado";"No le toca";"1 de 1"');
     const item = await screen.findByRole('button', { name: /Dos.*1 de 2.*Aquí se queda 1 alumno/ });
     await userEvent.click(item);
     const dialog = within(screen.getByRole('dialog'));

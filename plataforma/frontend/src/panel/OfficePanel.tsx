@@ -141,7 +141,7 @@ export function OfficePanel({ me }: { me: Me }) {
   const [log, logError] = useLoad(
     (signal) =>
       audits
-        ? audit({ group: '', q: '', day: '' }, 1, signal).then((p) => p.data)
+        ? audit({ group: '', q: '', about: '', day: '' }, 1, signal).then((p) => p.data)
         : Promise.resolve(null),
     'log',
   );

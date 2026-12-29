@@ -8,6 +8,8 @@ export const texts = {
   close: 'Cerrar',
   back: 'Volver al ingreso',
   states: {
+    /** Todavía no se sabe de quién es la página: tampoco se pone el nombre del proveedor. */
+    unnamed: 'Aula virtual',
     missing: ['No encontramos esta institución', 'Revisa que la dirección esté bien escrita.'],
     suspended: [
       'El acceso está suspendido',
@@ -27,6 +29,7 @@ export const texts = {
     create: 'Crear mi cuenta',
     newHere: '¿Todavía no tienes cuenta?',
     google: 'Entrar con Google',
+    microsoft: 'Entrar con Microsoft',
   },
   phone: {
     why: 'Administras datos de toda la institución: además de tu contraseña, usarás tu teléfono para entrar.',

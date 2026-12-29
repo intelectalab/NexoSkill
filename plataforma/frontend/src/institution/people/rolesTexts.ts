@@ -41,8 +41,11 @@ export const texts = {
   audit: {
     title: 'Historial de cambios',
     detail:
-      'Quién hizo qué, de lo más nuevo a lo más antiguo. Se guarda sola y nadie puede borrarla.',
-    who: 'Buscar por persona',
+      'Quién hizo qué, de lo más nuevo a lo más antiguo. Se guarda solo y nadie puede borrarlo.',
+    who: 'Quién lo hizo',
+    about: 'A quién le pasó',
+    ip: 'Desde',
+    sessions: 'Las entradas y salidas aparecen al elegirlas en «Sobre qué» o al buscar a alguien.',
     group: 'Sobre qué',
     all: 'Todo',
     day: 'Día',

@@ -105,6 +105,7 @@ final readonly class CourseController
         return new JsonResponse(['data' => [
             ...$this->draft->show($course),
             'teachers' => collect($people->describe($teachers))->map(fn (array $p, string $id): array => ['id' => $id, ...$p])->values()->all(),
+            'my_role' => $this->access->person()->isAdministrator() ? null : $this->access->roleIn($course)?->value,
             'can_choose_teachers' => $this->access->person()->isAdministrator(),
             'frequent' => $this->frequent(),
         ]]);

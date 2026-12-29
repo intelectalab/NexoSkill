@@ -70,7 +70,7 @@ it('la familia no ve nada hasta que la institución confirma el vínculo, y deja
     foreach ($paths as $path) {
         $this->school->call('GET', $path)->assertNotFound();
     }
-    expect($this->school->audit($this->rosa))->toBe(['family.linked', 'family.confirmed', 'family.unlinked']);
+    expect(array_values(array_filter($this->school->audit($this->rosa), fn (string $a): bool => str_starts_with($a, 'family.'))))->toBe(['family.linked', 'family.confirmed', 'family.unlinked']);
 });
 
 it('una familia no ve al hijo de otra, ni a un alumno de otra institución', function (): void {

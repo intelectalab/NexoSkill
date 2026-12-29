@@ -59,7 +59,7 @@ final readonly class CopyItems
                 'topic_id' => $practice === null ? null : ($map['topics'][$practice['topic_id']] ?? $practice['topic_id']), 'level' => $practice['level'] ?? null,
                 'graded' => $graded, 'shared' => $shared, 'scorm' => $item['scorm'], 'external' => $item['external'],
                 // Las secciones son de cada curso
-                'rule' => [...$item['rule'], 'groups' => $this->groups($course, $item['rule']['groups']), 'visible' => $item['rule']['visible'] && ($item['rule']['groups'] === null || $this->groups($course, $item['rule']['groups']) !== null), 'after' => null, 'opens_at' => $moment($item['rule']['opens_at']), 'closes_at' => $moment($item['rule']['closes_at'])],
+                'rule' => [...$item['rule'], 'groups' => $this->groups($course, $item['rule']['groups']), 'visible' => $item['rule']['visible'] && ($item['rule']['groups'] === null || $this->groups($course, $item['rule']['groups']) !== null), 'after' => null, 'conditions' => null, 'opens_at' => $moment($item['rule']['opens_at']), 'closes_at' => $moment($item['rule']['closes_at'])],
             ]);
         } catch (ValidationException $e) {
             throw ValidationException::withMessages(['copy' => "No se pudo copiar «{$item['title']}»: ".collect($e->errors())->flatten()->first().' Corrígelo en el original y vuelve a intentar.']);
@@ -78,6 +78,37 @@ final readonly class CopyItems
         $here = $groups === null ? [] : DB::table('course_groups')->where('course_id', $course)->whereIn('group_id', $groups)->pluck('group_id')->all();
 
         return $here === [] ? null : $here;
+    }
+
+    /**
+     * Las condiciones de cada original, puestas en su copia. Si pedían ser de una sección que allá no está, la copia queda oculta: no se le abre a cualquiera.
+     *
+     * @param  array<string, array<string, mixed>|null>  $sets  de cada copia, las del original
+     * @param  callable(string): ?string  $of  la copia de cada actividad
+     */
+    public function access(string $course, array $sets, callable $of): void
+    {
+        $sets = array_filter($sets);
+        /** @var list<string> $groups */
+        $groups = $sets === [] ? [] : DB::table('course_groups')->where('course_id', $course)->pluck('group_id')->all();
+        foreach ($sets as $copy => $set) {
+            /** @var array{join: string, list: list<array{kind: string, item?: string, min?: int|null, max?: int|null, at?: string, group?: string}>} $set */
+            [$own, $lost] = Conditions::carried($set, $of, $groups);
+            DB::table('course_item_rules')->whereRaw('coalesce(resource_id, activity_id) = ?', [$copy])->update(['conditions_json' => Conditions::encode($own), ...($lost ? ['is_hidden' => true] : [])]);
+        }
+    }
+
+    /** Lo mismo, para un módulo entero. */
+    public function sectionAccess(string $course, string $copy, mixed $set, callable $of): void
+    {
+        if (! is_array($set)) {
+            return;
+        }
+        /** @var array{join: string, list: list<array{kind: string, item?: string, min?: int|null, max?: int|null, at?: string, group?: string}>} $set */
+        /** @var list<string> $groups */
+        $groups = DB::table('course_groups')->where('course_id', $course)->pluck('group_id')->all();
+        [$own, $lost] = Conditions::carried($set, $of, $groups);
+        DB::table('course_sections')->where('id', $copy)->update(['conditions_json' => Conditions::encode($own), ...($lost ? ['is_hidden' => true] : [])]);
     }
 
     /**

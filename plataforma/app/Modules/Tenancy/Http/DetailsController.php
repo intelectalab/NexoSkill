@@ -15,7 +15,7 @@ use Illuminate\Validation\Rule;
 /** Los datos de la institución, quién puede crear su cuenta y cuánto dura una sesión sin uso. */
 final readonly class DetailsController
 {
-    private const array SETTINGS = ['legal_name', 'tax_id', 'address', 'contact_email', 'contact_phone', 'timezone', 'open_signup', 'google_login', 'idle_minutes'];
+    private const array SETTINGS = ['legal_name', 'tax_id', 'address', 'contact_email', 'contact_phone', 'timezone', 'open_signup', 'google_login', 'microsoft_login', 'microsoft_tenant', 'idle_minutes'];
 
     /** En el orden en que se ofrecen: la primera activa es la que aparece al abrir. */
     private const array KID_DOORS = ['FACES', 'CARD', 'FAMILY', 'REMEMBERED', 'SECRET'];
@@ -24,7 +24,7 @@ final readonly class DetailsController
 
     public function show(): JsonResponse
     {
-        return new JsonResponse(['data' => $this->now(), 'google_ready' => UsedFeatures::googleReady(), 'kid_doors' => self::doors(DB::table('tenant_settings')->value('kid_doors'))]);
+        return new JsonResponse(['data' => $this->now(), 'google_ready' => UsedFeatures::googleReady(), 'microsoft_ready' => UsedFeatures::microsoftReady(), 'kid_doors' => self::doors(DB::table('tenant_settings')->value('kid_doors'))]);
     }
 
     public function update(Request $request): JsonResponse
@@ -40,14 +40,19 @@ final readonly class DetailsController
             'timezone' => ['required', 'string', 'timezone:all'],
             'open_signup' => ['required', 'boolean'],
             'google_login' => ['required', 'boolean'],
+            'microsoft_login' => ['boolean'],
+            'microsoft_tenant' => ['nullable', 'required_if_accepted:microsoft_login', 'string', 'max:100', 'regex:/^(([a-z0-9-]+\.)+[a-z]{2,}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/iD'],
             'idle_minutes' => ['present', 'nullable', 'integer', 'between:15,120'],
         ], [
             'name.*' => 'Escribe el nombre, de hasta 150 letras.', 'legal_name.*' => 'Admite hasta 150 letras.',
             'tax_id.*' => 'El RUC lleva 11 números y empieza con 10, 15, 16, 17 o 20.', 'address.*' => 'Admite hasta 200 letras.',
             'contact_email.*' => 'Escribe un correo válido.', 'contact_phone.*' => 'Escribe un teléfono válido, de hasta 20 números.',
+            'microsoft_tenant.*' => 'Escribe el dominio de su Microsoft 365, como colegio.edu.pe.',
             'timezone.*' => 'Elige una zona horaria.', 'idle_minutes.*' => 'Escribe entre 15 y 120 minutos, o déjalo vacío.',
         ]);
-        foreach (['open_signup', 'google_login'] as $switch) {
+        // Quien no los manda no los cambia
+        $request->has('microsoft_tenant') && $clean['microsoft_tenant'] = $request->filled('microsoft_tenant') ? mb_strtolower($request->string('microsoft_tenant')->value()) : null;
+        foreach (['open_signup', 'google_login', ...($request->has('microsoft_login') ? ['microsoft_login'] : [])] as $switch) {
             $clean[$switch] = $request->boolean($switch);
         }
         $clean['idle_minutes'] = $request->filled('idle_minutes') ? $request->integer('idle_minutes') : null;

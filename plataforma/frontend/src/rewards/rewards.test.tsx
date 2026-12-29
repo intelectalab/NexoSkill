@@ -194,10 +194,13 @@ it('crear un reto avisa si faltan preguntas de ese nivel', async () => {
   await userEvent.type(screen.getByLabelText('Nombre'), 'Capitales');
   await userEvent.click(screen.getByRole('checkbox', { name: /Capitales/ }));
   expect(screen.getByText(/^Hay 3 preguntas de ese nivel y el reto pide 5/)).toBeVisible();
+  // Lo que casi nunca se cambia está plegado, y no se pierde
+  expect(screen.getByLabelText('Preguntas')).not.toBeVisible();
+  await userEvent.click(screen.getByText('Más opciones'));
   await userEvent.clear(screen.getByLabelText('Preguntas'));
   await userEvent.type(screen.getByLabelText('Preguntas'), '3');
   expect(screen.getByText('Hay 3 preguntas para elegir al azar.')).toBeVisible();
-  await userEvent.type(screen.getByLabelText('Nombre de la insignia'), 'Viajera');
+  await userEvent.type(screen.getByLabelText('Nombre de la insignia (opcional)'), 'Viajera');
   await userEvent.click(screen.getByRole('radio', { name: 'Mundo' }));
   await userEvent.click(screen.getByRole('radio', { name: 'Color 2' }));
   await userEvent.click(button('Guardar'));

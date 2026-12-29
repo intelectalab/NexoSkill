@@ -74,12 +74,12 @@ it('en la parte gratis se responden las actividades y los videos con preguntas, 
     $this->school->call('GET', "/courses/$this->course/forum/{$items['Preséntate']['id']}")->assertStatus(423);
 });
 
-it('quien prueba no es alumno del curso: no sale en participantes, notas ni asistencia', function (): void {
+it('quien prueba no es alumno del curso: sale aparte en participantes, y no en notas ni asistencia', function (): void {
     ($this->offer)(1);
     ($this->as)('luis');
     ($this->tryIt)()->assertNoContent();
     ($this->as)('admin');
-    $this->school->call('GET', "/courses/$this->course/participants")->assertOk()->assertJsonPath('data.students', []);
+    $this->school->call('GET', "/courses/$this->course/participants")->assertOk()->assertJsonPath('data.students.0.status', 'TRIAL');
     $this->school->call('GET', '/courses')->assertJsonPath('data.0.students', 0);
     $this->school->call('GET', '/sales/offers')->assertJsonPath('data.0.trying', 1);
 });

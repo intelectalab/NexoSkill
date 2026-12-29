@@ -28,6 +28,37 @@ export const Permissions = createContext<Permission[] | null>(null);
 export const allows = (permissions: Permission[] | null | undefined, permission: Permission) =>
   permissions == null || permissions.includes(permission);
 
+/** Lo que cambia un curso o a su gente. */
+const CHANGES: Permission[] = [
+  'courses.edit',
+  'courses.enroll',
+  'bank.edit',
+  'exams.manage',
+  'certificates.manage',
+];
+const FOR_TEACHERS: Permission[] = [
+  ...CHANGES,
+  'attendance.take',
+  'calendar.edit',
+  'grades.change',
+  'reports.view',
+  'rewards.manage',
+  'announcements.send',
+  'messages.send',
+];
+/** Lo que le queda a alguien dentro de un curso según su papel ahí. El mismo recorte que hace el servidor. */
+export function within(
+  permissions: Permission[] | null,
+  role: 'TEACHER' | 'ASSISTANT' | 'TUTOR' | null | undefined,
+): Permission[] | null {
+  if (role !== 'ASSISTANT' && role !== 'TUTOR') return permissions;
+  const left =
+    role === 'ASSISTANT'
+      ? FOR_TEACHERS.filter((p) => !CHANGES.includes(p))
+      : (['reports.view', 'announcements.send', 'messages.send'] satisfies Permission[]);
+  return left.filter((p) => allows(permissions, p));
+}
+
 /** Quién está usando la plataforma. Separa lo que cada persona deja a medias en un mismo navegador. */
 export const PersonId = createContext('');
 

@@ -58,7 +58,7 @@ final readonly class ScaleController
         DB::transaction(function () use ($values, $context): void {
             DB::table('tenant_settings')->update([...$values, 'updated_at' => now()]);
             DB::table('audit_events')->insert(['tenant_id' => $context->tenantId(), 'actor_user_id' => $context->userId(), 'action' => 'institution.substitute_rule_changed',
-                'subject_type' => 'institution', 'subject_id' => $context->tenantId(), 'changes_json' => json_encode($values, JSON_THROW_ON_ERROR)]);
+                'ip_address' => request()->ip(), 'subject_type' => 'institution', 'subject_id' => $context->tenantId(), 'changes_json' => json_encode($values, JSON_THROW_ON_ERROR)]);
         });
 
         return $this->index();

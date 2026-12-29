@@ -43,6 +43,15 @@ final readonly class ContentController
         return $this->respond($course);
     }
 
+    public function setConditions(Request $request, string $section): JsonResponse
+    {
+        $course = $this->courseOf('course_sections', $section);
+        $request->validate(['conditions' => ['present', 'nullable', 'array']]);
+        $this->draft->setConditions($section, $request->input('conditions'));
+
+        return $this->respond($course);
+    }
+
     public function hideSection(Request $request, string $section): JsonResponse
     {
         $course = $this->courseOf('course_sections', $section);

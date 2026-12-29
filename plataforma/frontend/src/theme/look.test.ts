@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { expect, it } from 'vitest';
 
 import {
@@ -10,7 +12,17 @@ import {
   tints,
 } from './brand';
 import { contrast } from './contrast';
-import { childLook, drawnAs, FONTS, type Look, PLAIN_LOOK, sizeOf, usual } from './look';
+import {
+  childLook,
+  drawnAs,
+  FONTS,
+  type Look,
+  PLAIN_LOOK,
+  shapeOf,
+  shapeVariables,
+  sizeOf,
+  usual,
+} from './look';
 import { type Level, palette } from './palette';
 import { presets } from './presets';
 import { readStyles } from './readStyles';
@@ -117,4 +129,27 @@ it('la letra, los bordes y el espacio van a sus variables, y el niño conserva s
   expect(v['--spacing']).toBe('0.23rem');
   expect(sizeOf(look)).toBe('109.375%');
   expect(childLook(look)).toEqual({ ...PLAIN_LOOK, frame: '#0a2a4d' });
+});
+
+it('las instituciones de antes conservan su letra y sus bordes; las nuevas estrenan los de ahora', () => {
+  const css = readFileSync('src/index.css', 'utf8');
+  const both = (level: Level) =>
+    [shapeOf(level, true), shapeOf(level)].map((s) => `${s.font} ${s.corners}`);
+  expect(both('ACADEMY')).toEqual(['Poppins ROUND', 'Inter MEDIUM']);
+  expect(both('HIGHER')).toEqual(['Source Sans 3 MEDIUM', 'Inter SOFT']);
+  expect(both('CENTER')).toEqual(['Work Sans MEDIUM', 'Work Sans SOFT']);
+  expect(both('COMPANY')).toEqual(['Archivo SOFT', 'Archivo SQUARE']);
+  expect(both('SCHOOL')).toEqual(['Nunito ROUND', 'Nunito ROUND']);
+  // La hoja de estilos dice lo mismo en los dos casos
+  for (const level of ['ACADEMY', 'HIGHER', 'CENTER', 'COMPANY'] as const)
+    for (const classic of [true, false]) {
+      const mark = classic ? ':is\\(\\[data-classic\\], \\[data-classic\\] \\*\\)' : '';
+      const block =
+        new RegExp(`\\[data-level='${level}'\\]${mark} \\{([^}]+)\\}`).exec(css)?.[1] ?? '';
+      const { font, corners } = shapeOf(level, classic);
+      for (const [name, value] of Object.entries(shapeVariables({ ...PLAIN_LOOK, corners })))
+        expect(block).toContain(`${name}: ${value};`);
+      if (!classic || level === 'ACADEMY' || level === 'HIGHER')
+        expect(block).toContain(`'${font}`);
+    }
 });

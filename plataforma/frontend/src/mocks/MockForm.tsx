@@ -9,6 +9,7 @@ import { WithFormulas } from '../ui/RichText';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
+import { More } from '../ui/More';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
@@ -30,6 +31,8 @@ const t = texts.form;
 const MOST_AREAS = 12;
 /** Desde cuántos temas conviene buscar. */
 const MANY = 8;
+/** Lo que queda en «Más opciones»: si algo de ahí está mal, se abre. */
+const inside = ['instructions', 'penalty', 'pass', 'opens_at', 'closes_at', 'answers', 'show_rank'];
 /** Los que califica un docente: en un simulacro el resultado sale al entregar. */
 const REVIEWED = ['essay', 'speak', 'worked_solution'];
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -79,14 +82,6 @@ export function MockForm({
               onChange={(x) => set({ title: x.target.value })}
               error={e.title}
             />
-            <TextArea
-              label={t.instructions}
-              rows={2}
-              value={draft.instructions}
-              maxLength={300}
-              onChange={(x) => set({ instructions: x.target.value })}
-              error={e.instructions}
-            />
           </section>
 
           <section className="grid gap-4">
@@ -132,33 +127,6 @@ export function MockForm({
           </section>
 
           <section className={card}>
-            <h2 className="text-2xl font-bold">{t.scoring}</h2>
-            <div className="grid items-start gap-5 sm:grid-cols-2">
-              <Field
-                label={t.penalty}
-                hint={t.penaltyHint}
-                type="number"
-                min={0}
-                step={0.05}
-                disabled={locked}
-                value={draft.penalty}
-                onChange={(x) => set({ penalty: numberOrEmpty(x.target.value) })}
-                error={e.penalty}
-              />
-              <Field
-                label={t.pass}
-                hint={t.passHint}
-                type="number"
-                min={0}
-                step={0.5}
-                value={draft.pass ?? ''}
-                onChange={(x) => set({ pass: numberOrEmpty(x.target.value) })}
-                error={e.pass}
-              />
-            </div>
-          </section>
-
-          <section className={card}>
             <h2 className="text-2xl font-bold">{t.time}</h2>
             <div className="grid items-start gap-5 sm:grid-cols-2">
               <Field
@@ -179,35 +147,77 @@ export function MockForm({
                 }
                 error={e.attempts}
               />
-              <Field
-                label={t.opens}
-                type="datetime-local"
-                value={toLocal(draft.opens_at)}
-                onChange={(x) => set({ opens_at: fromLocal(x.target.value) })}
-                error={e.opens_at}
-              />
-              <Field
-                label={t.closes}
-                type="datetime-local"
-                value={toLocal(draft.closes_at)}
-                onChange={(x) => set({ closes_at: fromLocal(x.target.value) })}
-                error={e.closes_at}
-              />
             </div>
-          </section>
-
-          <section className={card}>
-            <h2 className="text-2xl font-bold">{t.see}</h2>
-            <Select
-              label={t.answers}
-              options={t.when}
-              value={draft.answers}
-              onChange={(x) => set({ answers: x.target.value as AnswersWhen })}
-              error={e.answers}
-            />
-            <Check checked={draft.show_rank} onChange={(x) => set({ show_rank: x.target.checked })}>
-              {t.rank}
-            </Check>
+            <More
+              used={
+                start.instructions !== '' || start.opens_at !== null || start.closes_at !== null
+              }
+              wrong={inside.some((field) => e[field] !== undefined)}
+            >
+              <TextArea
+                label={t.instructions}
+                rows={2}
+                value={draft.instructions}
+                maxLength={300}
+                onChange={(x) => set({ instructions: x.target.value })}
+                error={e.instructions}
+              />
+              <h3 className="text-xl font-bold">{t.scoring}</h3>
+              <div className="grid items-start gap-5 sm:grid-cols-2">
+                <Field
+                  label={t.penalty}
+                  hint={t.penaltyHint}
+                  type="number"
+                  min={0}
+                  step={0.05}
+                  disabled={locked}
+                  value={draft.penalty}
+                  onChange={(x) => set({ penalty: numberOrEmpty(x.target.value) })}
+                  error={e.penalty}
+                />
+                <Field
+                  label={t.pass}
+                  hint={t.passHint}
+                  type="number"
+                  min={0}
+                  step={0.5}
+                  value={draft.pass ?? ''}
+                  onChange={(x) => set({ pass: numberOrEmpty(x.target.value) })}
+                  error={e.pass}
+                />
+              </div>
+              <h3 className="text-xl font-bold">{t.dates}</h3>
+              <div className="grid items-start gap-5 sm:grid-cols-2">
+                <Field
+                  label={t.opens}
+                  type="datetime-local"
+                  value={toLocal(draft.opens_at)}
+                  onChange={(x) => set({ opens_at: fromLocal(x.target.value) })}
+                  error={e.opens_at}
+                />
+                <Field
+                  label={t.closes}
+                  type="datetime-local"
+                  value={toLocal(draft.closes_at)}
+                  onChange={(x) => set({ closes_at: fromLocal(x.target.value) })}
+                  error={e.closes_at}
+                />
+              </div>
+              <h3 className="text-xl font-bold">{t.see}</h3>
+              <Select
+                label={t.answers}
+                options={t.when}
+                value={draft.answers}
+                onChange={(x) => set({ answers: x.target.value as AnswersWhen })}
+                error={e.answers}
+              />
+              <Check
+                checked={draft.show_rank}
+                onChange={(x) => set({ show_rank: x.target.checked })}
+              >
+                {t.rank}
+              </Check>
+            </More>
           </section>
         </div>
 

@@ -359,6 +359,7 @@ export function TemplatePage({
               level={institution.level}
               style={institution.style ?? 'COVER'}
               look={institution.look}
+              classic={institution.classic_look}
               menu={menu.map(({ label }) => label)}
               blocks={home
                 .filter((block) => {

@@ -15,7 +15,7 @@ const when = (at: string) =>
   new Date(at).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
 
 export function Audit() {
-  const [filter, setFilter] = useState({ group: '', q: '', day: '' });
+  const [filter, setFilter] = useState({ group: '', q: '', about: '', day: '' });
   const [page, setPage] = useState(1);
   const asked = useDeferredValue(filter);
   const [shown, error] = useLoad(
@@ -33,13 +33,20 @@ export function Audit() {
         <PageTitle>{t.title}</PageTitle>
         <PageNote>{t.detail}</PageNote>
       </header>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Field
           label={t.who}
           type="search"
           value={filter.q}
           maxLength={100}
           onChange={(e) => change({ q: e.target.value })}
+        />
+        <Field
+          label={t.about}
+          type="search"
+          value={filter.about}
+          maxLength={100}
+          onChange={(e) => change({ about: e.target.value })}
         />
         <Select
           label={t.group}
@@ -59,6 +66,7 @@ export function Audit() {
           <>
             <p role="status" className="text-muted">
               {meta.total > 0 ? t.count(meta.total) : filtering ? t.noResults : t.empty}
+              {filter.group === '' && filter.q === '' && filter.about === '' && ` ${t.sessions}`}
             </p>
             {data.length > 0 && (
               <ul className="sheet divide-line divide-y">
@@ -69,6 +77,11 @@ export function Audit() {
                     </time>
                     <p className="break-words">
                       <b className="font-semibold">{e.who}</b> {e.what}
+                      {e.ip && (
+                        <span className="text-muted block text-[0.9375rem] tabular-nums">
+                          {t.ip} {e.ip}
+                        </span>
+                      )}
                     </p>
                   </li>
                 ))}

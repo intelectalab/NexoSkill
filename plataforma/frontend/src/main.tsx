@@ -4,6 +4,7 @@ import '@fontsource/poppins/latin-600.css';
 import '@fontsource/poppins/latin-700.css';
 import '@fontsource-variable/archivo';
 import '@fontsource-variable/baloo-2';
+import '@fontsource-variable/inter';
 import '@fontsource-variable/nunito';
 import '@fontsource-variable/playwrite-pe';
 import '@fontsource-variable/sofia-sans';
@@ -19,6 +20,7 @@ import { mainDomain, placeFor } from './place';
 import { setBase } from './router';
 import { applyNeutral } from './theme/brand';
 import { applyScheme } from './theme/scheme';
+import { applyIcon } from './theme/tab';
 
 applyScheme();
 // Hasta saber de qué institución es la página, y siempre en el sitio principal
@@ -37,6 +39,11 @@ const pages = {
 };
 const { place, base } = placeFor(location.hostname, location.pathname, mainDomain());
 setBase(base);
+// Lo nuestro lleva nuestro nombre; en una institución se espera al suyo
+if (place !== 'institution' && place !== 'question') {
+  applyIcon('/favicon.svg');
+  if (document.title === 'Aula virtual') document.title = 'NexoSkill';
+}
 
 // Se dibuja recién con la página en la mano: hasta entonces queda a la vista lo que mandó el servidor
 void pages[place]().then((Page) => {

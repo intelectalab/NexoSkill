@@ -214,9 +214,9 @@ it('matricular dos veces no duplica; salir guarda el avance para cuando vuelva',
     $this->school->call('GET', "/learn/courses/$course/items/{$items['Video']}")->assertOk();
     ($this->as)('docente@ejemplo.test');
     $this->school->call('DELETE', "/courses/$course/participants/{$this->ana}")->assertNoContent();
-    $this->school->call('GET', "/courses/$course/participants")->assertJsonPath('data.students', []);
+    $this->school->call('GET', "/courses/$course/participants")->assertJsonPath('data.students.0.status', 'CANCELLED');
     $enroll()->assertJsonPath('data.added', 1);
-    $this->school->call('GET', "/courses/$course/participants")->assertJsonPath('data.students.0.progress', 33);
+    $this->school->call('GET', "/courses/$course/participants")->assertJsonPath('data.students.0.status', 'ACTIVE')->assertJsonPath('data.students.0.progress', 33);
 });
 
 it('matricula por lista y dice quién no se encontró', function (): void {

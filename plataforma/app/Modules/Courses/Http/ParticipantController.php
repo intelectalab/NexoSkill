@@ -8,16 +8,19 @@ use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Application\CourseAccess;
 use App\Modules\Courses\Application\Enrollments;
 use App\Modules\Courses\Application\Waitlist;
+use App\Modules\Courses\Domain\CourseRole;
+use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 final readonly class ParticipantController
 {
-    public function __construct(private CourseAccess $access, private Enrollments $enrollments, private PaidModules $modules, private Waitlist $waitlist) {}
+    public function __construct(private CourseAccess $access, private Enrollments $enrollments, private PaidModules $modules, private Waitlist $waitlist, private AuditTrail $audit) {}
 
-    public function index(string $course): JsonResponse
+    public function index(string $course, StudentDirectory $people): JsonResponse
     {
         $this->access->authorize($course);
         $groups = DB::table('course_groups')->join('groups', 'groups.id', '=', 'course_groups.group_id')
@@ -27,7 +30,59 @@ final readonly class ParticipantController
         $paid = $this->modules->upToDate($course);
         $students = array_map(fn (array $s): array => [...$s, 'up_to_date' => $paid[$s['id']] ?? null], $this->enrollments->participants($course));
 
-        return new JsonResponse(['data' => ['students' => $students, 'groups' => $groups, 'waiting' => $this->waitlist->shown($course)]]);
+        /** @var array<string, string> $roles */
+        $roles = DB::table('course_teachers')->where('course_id', $course)->pluck('role', 'user_id')->all();
+        $names = $people->describe(array_keys($roles));
+        $staff = array_map(fn (string $id, string $role): array => ['id' => $id, ...($names[$id] ?? ['first_name' => '', 'last_name' => '', 'email' => null, 'code' => null]), 'role' => $role], array_keys($roles), $roles);
+        usort($staff, fn (array $a, array $b): int => mb_strtolower("{$a['last_name']} {$a['first_name']}") <=> mb_strtolower("{$b['last_name']} {$b['first_name']}"));
+
+        return new JsonResponse(['data' => ['staff' => $staff, 'can_choose_staff' => $this->access->person()->isAdministrator(), 'students' => $students, 'groups' => $groups, 'waiting' => $this->waitlist->shown($course)]]);
+    }
+
+    /** Agrega a alguien del personal o le cambia el papel. Solo el administrador: nadie se agrega solo a un curso ajeno. */
+    public function staff(Request $request, string $course, string $person, StudentDirectory $people): JsonResponse
+    {
+        abort_unless($this->access->person()->isAdministrator(), 403);
+        $this->access->authorize($course);
+        $request->validate(['role' => ['required', Rule::enum(CourseRole::class)]], ['role.*' => 'Elige un papel.']);
+        abort_unless([...$people->only([$person], 'TEACHER'), ...$people->only([$person], 'COORDINATOR')] === [$person], 404);
+        $role = $request->string('role')->value();
+        DB::transaction(function () use ($course, $person, $role): void {
+            DB::table('course_teachers')->upsert([['tenant_id' => DB::table('courses')->where('id', $course)->value('tenant_id'), 'course_id' => $course, 'user_id' => $person, 'role' => $role]], ['tenant_id', 'course_id', 'user_id'], ['role']);
+            $this->audit->note('course.staff_set', 'course', $course, ['student' => $person, 'role' => ['TEACHER' => 'docente', 'ASSISTANT' => 'docente sin edición', 'TUTOR' => 'tutor'][$role]]);
+        });
+
+        return new JsonResponse(null, 204);
+    }
+
+    public function dropStaff(string $course, string $person): JsonResponse
+    {
+        abort_unless($this->access->person()->isAdministrator(), 403);
+        $this->access->authorize($course);
+        DB::transaction(function () use ($course, $person): void {
+            DB::table('course_teachers')->where('course_id', $course)->where('user_id', $person)->delete() > 0 && $this->audit->note('course.staff_removed', 'course', $course, ['student' => $person]);
+        });
+
+        return new JsonResponse(null, 204);
+    }
+
+    /** Desde cuándo y hasta cuándo entra. */
+    public function dates(Request $request, string $course, string $student): JsonResponse
+    {
+        $this->access->authorize($course);
+        [$from, $to] = self::period($request);
+        $this->enrollments->setDates($course, $student, $from, $to);
+
+        return new JsonResponse(null, 204);
+    }
+
+    /** @return array{string|null, string|null} */
+    private static function period(Request $request): array
+    {
+        $request->validate(['starts_on' => ['nullable', 'date_format:Y-m-d'], 'ends_on' => ['nullable', 'date_format:Y-m-d', ...($request->filled('starts_on') ? ['after_or_equal:starts_on'] : [])]],
+            ['ends_on.after_or_equal' => 'No puede terminar antes de empezar.', '*.date_format' => 'Elige una fecha.']);
+
+        return [$request->string('starts_on')->value() ?: null, $request->string('ends_on')->value() ?: null];
     }
 
     public function store(Request $request, string $course, StudentDirectory $people): JsonResponse
@@ -38,14 +93,15 @@ final readonly class ParticipantController
             'list' => ['required_without:student_ids', 'string', 'max:100000'],
         ], ['list.*' => 'Pega los correos o códigos, uno por línea.']);
 
+        [$from, $to] = self::period($request);
         if ($request->has('list')) {
-            return new JsonResponse(['data' => $this->enrollments->enrollList($course, $request->string('list')->value())]);
+            return new JsonResponse(['data' => $this->enrollments->enrollList($course, $request->string('list')->value(), $from, $to)]);
         }
 
         /** @var list<string> $ids */
         $ids = $request->input('student_ids');
 
-        return new JsonResponse(['data' => ['added' => $this->enrollments->enroll($course, $people->only($ids), 'person', withinSeats: true), 'unknown' => []]]);
+        return new JsonResponse(['data' => ['added' => $this->enrollments->enroll($course, $people->only($ids), 'person', withinSeats: true, startsOn: $from, endsOn: $to), 'unknown' => []]]);
     }
 
     public function destroy(string $course, string $student): JsonResponse

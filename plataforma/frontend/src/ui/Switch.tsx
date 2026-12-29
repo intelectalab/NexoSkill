@@ -1,10 +1,13 @@
 /** Encendido o apagado, con efecto inmediato. */
 export function Switch({
   label,
+  name,
   on,
   onChange,
 }: {
   label: string;
+  /** De qué es, si a la vista solo dice cómo está. */
+  name?: string;
   on: boolean;
   onChange: (on: boolean) => void;
 }) {
@@ -13,6 +16,7 @@ export function Switch({
       type="button"
       role="switch"
       aria-checked={on}
+      aria-label={name}
       onClick={() => onChange(!on)}
       className="flex min-h-12 shrink-0 items-center gap-3 font-semibold"
     >

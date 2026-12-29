@@ -181,7 +181,7 @@ final readonly class ImportQuestions
         if ($wanted->save && $ready !== []) {
             DB::table('audit_events')->insert([
                 'tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->person->id(), 'action' => $wanted->byAi ? 'question.written_ai' : 'question.imported',
-                'subject_type' => 'question_bank', 'subject_id' => $bankId, 'changes_json' => json_encode(['count' => count($ready)], JSON_THROW_ON_ERROR),
+                'ip_address' => request()->ip(), 'subject_type' => 'question_bank', 'subject_id' => $bankId, 'changes_json' => json_encode(['count' => count($ready)], JSON_THROW_ON_ERROR),
             ]);
         }
 

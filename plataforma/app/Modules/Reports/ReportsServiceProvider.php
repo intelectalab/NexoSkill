@@ -34,6 +34,7 @@ final class ReportsServiceProvider extends ServiceProvider
             Route::get('panel/layout', [PanelController::class, 'layout']);
             Route::put('panel/layout', [PanelController::class, 'arrange']);
             Route::get('courses/{course}/report', [ReportController::class, 'course'])->whereUuid('course')->middleware('may:reports.view');
+            Route::get('courses/{course}/report/grid', [ReportController::class, 'grid'])->whereUuid('course')->middleware('may:reports.view');
             Route::get('courses/{course}/report/{item}', [ReportController::class, 'item'])->whereUuid(['course', 'item'])->middleware('may:reports.view');
         });
     }

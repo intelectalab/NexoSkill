@@ -81,6 +81,10 @@ export const texts = {
       if (lock.reason === 'PREVIOUS') return `Primero termina: ${lock.item}`;
       if (lock.reason === 'PAYMENT' || lock.reason === 'TRIAL' || lock.reason === 'MODULE')
         return 'Este todavía no se abre';
+      if (lock.reason === 'CONDITIONS') {
+        const before = lock.missing.find((m) => m.item !== null);
+        return before ? `Primero termina: ${before.item ?? ''}` : 'Este todavía no se abre';
+      }
       if (lock.reason === 'STARTS') return `Empieza el ${plainDay(lock.at)}`;
       return lock.reason === 'OPENS' ? `Se abre el ${day(lock.at)}` : 'Este ya cerró';
     },

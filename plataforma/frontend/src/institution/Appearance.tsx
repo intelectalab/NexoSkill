@@ -62,6 +62,7 @@ function Brand({
       name={institution.name}
       logo={logo}
       level={institution.level}
+      classic={institution.classic_look}
       now={now}
       onSave={async (draft) => {
         const { data } = await request<{ data: Partial<Institution> }>(

@@ -27,11 +27,11 @@ export function IntegrationsPage() {
   );
   const [details, detailsError] = useLoad(
     (signal) =>
-      request<{ data: { google_login: boolean }; google_ready: boolean }>(
-        'GET',
-        '/institution/details',
-        { signal },
-      ),
+      request<{
+        data: { google_login: boolean; microsoft_login?: boolean };
+        google_ready: boolean;
+        microsoft_ready?: boolean;
+      }>('GET', '/institution/details', { signal }),
     'google',
   );
   const open = links?.filter((m) => m.open).length ?? 0;
@@ -73,6 +73,15 @@ export function IntegrationsPage() {
             to="/institucion"
             error={detailsError}
             state={details && (details.data.google_login ? i.on : i.off)}
+          />
+        )}
+        {details?.microsoft_ready && (
+          <One
+            icon={KeyRound}
+            of={i.list.microsoft}
+            to="/institucion"
+            error={null}
+            state={details.data.microsoft_login ? i.on : i.off}
           />
         )}
       </ul>

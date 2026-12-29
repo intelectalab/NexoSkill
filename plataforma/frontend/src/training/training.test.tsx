@@ -279,6 +279,27 @@ it('quien vuelve de Google entra, o lee por qué no; el código no queda en la d
   expect(button('Entrar con Google')).toBeInTheDocument();
 });
 
+it('quien vuelve de Microsoft entra por su puerta, y el ingreso no lleva a otra institución', async () => {
+  history.replaceState(null, '', '/#microsoft=abc&xyz');
+  routes = {
+    'GET /institution': () => institution({ name: 'Colegio Norte', microsoft: true }),
+    'GET /session': () => ({ data: null }),
+    'POST /session/microsoft/enter': () =>
+      Response.json({ code: 'GOOGLE_UNKNOWN', message: 'Sin cuenta aquí.' }, { status: 404 }),
+  };
+  render(<InstitutionPage />);
+  expect(await screen.findByText('Sin cuenta aquí.')).toBeInTheDocument();
+  expect(location.hash).toBe('');
+  expect(body('POST /session/microsoft/enter')).toEqual({ code: 'abc', state: 'xyz' });
+  expect(button('Entrar con Microsoft')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Entrar con Google' })).toBeNull();
+  expect(screen.queryByText('Ir a otra institución')).toBeNull();
+  // La pestaña es suya: su nombre y sus iniciales, nunca lo del proveedor
+  expect(document.title).toBe('Colegio Norte');
+  const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.href ?? '';
+  expect(decodeURIComponent(icon)).toContain('>CN</text>');
+});
+
 it('sin marca propia en su plan solo cambia el logo', async () => {
   history.replaceState(null, '', '/apariencia');
   routes = {

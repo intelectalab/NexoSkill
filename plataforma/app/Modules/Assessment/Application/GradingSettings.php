@@ -51,7 +51,7 @@ final readonly class GradingSettings
             foreach ($clean['items'] as $id => $i) {
                 DB::table('course_activities')->where('id', $id)->update(['weight' => $i['weight'], 'grade_group_id' => $i['group'], 'is_substitute' => $i['substitute'], 'replaces_activity_id' => $i['replaces']]);
             }
-            DB::table('audit_events')->insert(['tenant_id' => $tenant, 'actor_user_id' => $this->context->userId(), 'action' => 'course.weights_changed', 'subject_type' => 'course', 'subject_id' => $courseId,
+            DB::table('audit_events')->insert(['tenant_id' => $tenant, 'actor_user_id' => $this->context->userId(), 'action' => 'course.weights_changed', 'ip_address' => request()->ip(), 'subject_type' => 'course', 'subject_id' => $courseId,
                 'changes_json' => json_encode($clean, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
             $this->courses->touch($courseId);
         });

@@ -1,4 +1,4 @@
-import type { Draft, DraftItem, LearnCourse, Lock } from './api';
+import type { Conditions, Draft, DraftItem, LearnCourse, Lock } from './api';
 import { dayOf } from '../dates';
 
 /** El borrador como lo encontraría quien recién empieza. Las reglas son las de LearnerCourse, en el servidor. */
@@ -12,12 +12,38 @@ export function asStudent(course: Draft, now = new Date()): LearnCourse {
   const shut: Lock | null =
     starts !== null && starts > dayOf(now) ? { reason: 'STARTS', at: starts } : null;
 
-  const lockOf = (item: DraftItem, opens: string | null): Lock | null => {
+  const groups = new Map((course.groups ?? []).map((g) => [g.id, g.name]));
+  /** Lo que le falta a quien todavía no hizo nada ni es de ninguna sección. */
+  const lacks = (set: Conditions | null | undefined): Lock | null => {
+    const counted = (set?.list ?? []).filter((c) => !c.item || all.some((i) => i.id === c.item));
+    const missing = counted
+      .filter((c) => c.kind !== 'FROM' || Date.parse(c.at ?? '') > now.getTime())
+      .map((c) => ({
+        kind: c.kind,
+        item: all.find((i) => i.id === c.item)?.title ?? null,
+        min: c.min ?? null,
+        max: c.max ?? null,
+        at: c.at ?? null,
+        group: groups.get(c.group ?? '') ?? null,
+      }));
+    const any = set?.join === 'ANY';
+    return missing.length === 0 || (any && missing.length < counted.length)
+      ? null
+      : { reason: 'CONDITIONS', any: any && missing.length > 1, missing };
+  };
+
+  const lockOf = (
+    item: DraftItem,
+    opens: string | null,
+    whole: Conditions | null | undefined,
+  ): Lock | null => {
     if (shut) return shut;
     const at = [opens, item.rule.opens_at]
       .filter((x) => x !== null)
       .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
     if (at !== undefined && Date.parse(at) > now.getTime()) return { reason: 'OPENS', at };
+    const unmet = lacks(whole) ?? lacks(item.rule.conditions);
+    if (unmet) return unmet;
     const before = course.sequential
       ? all.slice(0, all.indexOf(item)).findLast((i) => i.rule.required)
       : undefined;
@@ -43,7 +69,7 @@ export function asStudent(course: Draft, now = new Date()): LearnCourse {
       id: s.id,
       title: s.title,
       items: s.items.map((i) => {
-        const lock = lockOf(i, s.opens_at ?? null);
+        const lock = lockOf(i, s.opens_at ?? null, s.conditions);
         return {
           id: i.id,
           type: i.type,

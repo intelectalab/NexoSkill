@@ -53,7 +53,7 @@ export function QuestionFrame() {
       (i) => {
         if (gone) return;
         applyBrand(i.brand_color, i.style, i.look);
-        applyLevel(drawnAs(i.level, i.look), false);
+        applyLevel(drawnAs(i.level, i.look), false, i.classic_look);
       },
       () => undefined,
     );

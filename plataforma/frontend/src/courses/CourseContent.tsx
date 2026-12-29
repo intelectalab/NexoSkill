@@ -1,4 +1,14 @@
-import { ArrowDown, ArrowUp, Copy, EyeOff, GripVertical, Lock, Plus, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  EyeOff,
+  GripVertical,
+  KeyRound,
+  Lock,
+  Plus,
+  X,
+} from 'lucide-react';
 import { type DragEvent, type ReactNode, useContext, useState } from 'react';
 
 import { WriteMaterial } from '../ai/WriteMaterial';
@@ -15,7 +25,9 @@ import { RichText } from '../ui/RichText';
 import { AddDialog } from './AddDialog';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
 import { BringDialog } from './BringDialog';
+import { conditionTexts } from './conditionTexts';
 import { isMaterial } from './Content';
+import { SectionConditions } from './form/SectionConditions';
 import { columns, CourseIndex, EditBox, ItemLine, SectionBox } from './sections';
 import { readShare } from './share';
 import { ShareBox } from './ShareBox';
@@ -29,7 +41,7 @@ const SECTION = 'application/x-nexoskill-section';
 type Section = Draft['sections'][number];
 type Open =
   | { kind: 'pick'; section: Section }
-  | { kind: 'write' | 'bring'; section: Section }
+  | { kind: 'write' | 'bring' | 'conditions'; section: Section }
   | { kind: 'delete-section' | 'delete-item'; id: string; title: string };
 
 /** El contenido del curso para quien lo dicta: se comparte siempre, y con el modo edición se arma. */
@@ -74,6 +86,14 @@ export function CourseContent({
   };
   const all = course.sections.flatMap((s) => s.items);
   const titles = Object.fromEntries(all.map((i) => [i.id, i.title]));
+  const names = Object.fromEntries((course.groups ?? []).map((g) => [g.id, g.name]));
+  const asks = (section: Section) =>
+    section.conditions && (
+      <p className="text-muted flex items-center gap-1.5 text-[0.9375rem]">
+        <Lock aria-hidden="true" className="size-4 shrink-0" />
+        {conditionTexts.summary(section.conditions, titles, names)}
+      </p>
+    );
 
   /** Suelta un elemento antes de `at`, o archivos al final. */
   const drop = (event: DragEvent, section: Section, at: number) => {
@@ -136,6 +156,7 @@ export function CourseContent({
       item.rule.opens_at && t.opens(item.rule.opens_at),
       item.rule.closes_at && t.closes(item.rule.closes_at),
       item.rule.after && titles[item.rule.after] && t.after(titles[item.rule.after] ?? ''),
+      item.rule.conditions && conditionTexts.summary(item.rule.conditions, titles, names),
     ].filter((note) => typeof note === 'string');
     const waiting = item.shared?.waiting ?? 0;
     return (
@@ -184,6 +205,7 @@ export function CourseContent({
         )
       }
     >
+      {asks(section)}
       {section.items.length === 0 ? (
         <p className="text-muted py-3">{t.emptySection}</p>
       ) : (
@@ -259,6 +281,11 @@ export function CourseContent({
           icon={Copy}
           onClick={() => change(courses.copySection(section.id))}
         />
+        <IconButton
+          label={`${conditionTexts.title}: ${section.title}`}
+          icon={KeyRound}
+          onClick={() => setOpen({ kind: 'conditions', section })}
+        />
         <button
           type="button"
           aria-label={`${section.hidden ? t.show : t.hide}: ${section.title}`}
@@ -274,6 +301,7 @@ export function CourseContent({
         />
       </div>
       {section.hidden && <p className="text-warn font-semibold">{say(t.hiddenDetail)}</p>}
+      {asks(section)}
       <ul className="divide-line divide-y">
         {section.items.map((item, i) => (
           <li
@@ -430,6 +458,17 @@ export function CourseContent({
           section={open.section}
           level={level}
           onBrought={(draft) => {
+            onChange(draft);
+            setOpen(null);
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open?.kind === 'conditions' && (
+        <SectionConditions
+          course={course}
+          section={open.section}
+          onSaved={(draft) => {
             onChange(draft);
             setOpen(null);
           }}

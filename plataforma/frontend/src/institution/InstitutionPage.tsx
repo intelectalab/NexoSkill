@@ -22,11 +22,19 @@ import { PresentationPage } from '../teachers/PresentationPage';
 import { texts as teacherTexts } from '../teachers/texts';
 import { applyBrand, applyNeutral } from '../theme/brand';
 import { applyLevel } from '../theme/level';
+import { applyTab } from '../theme/tab';
 import { childLook, drawnAs } from '../theme/look';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import type { PhoneSetup } from '../ui/SecondStep';
-import { api, type Institution, type Me, type NeedsCode, type Welcome } from './api';
+import {
+  api,
+  type Institution,
+  type Me,
+  type NeedsCode,
+  type OutsideDoor,
+  type Welcome,
+} from './api';
 import { ChooseWithKey, ChooseWithLink } from './ChoosePassword';
 import { Forgot } from './Forgot';
 import { Home } from './Home';
@@ -70,19 +78,23 @@ function linkFromAddress(): string | null {
   return isAccess && location.hash.length > 1 ? location.hash.slice(1) : null;
 }
 
-/** Lo que trae quien vuelve de Google. Se borra de la dirección apenas se lee: el código es suyo y de un solo uso. */
-function googleAnswer(): [code: string, state: string] | null {
-  if (!location.hash.startsWith('#google=')) return null;
-  const [code, state] = location.hash.slice('#google='.length).split('&');
+type Answer = [door: OutsideDoor, code: string, state: string];
+
+/** Lo que trae quien vuelve de Google o de Microsoft. Se borra de la dirección apenas se lee: el código es suyo y de un solo uso. */
+function outsideAnswer(): Answer | null {
+  const [, door, code, state] = /^#(google|microsoft)=([^&]*)&?(.*)$/.exec(location.hash) ?? [];
+  if (!door) return null;
   history.replaceState(null, '', hrefOf('/'));
   // Vacío: eligió no continuar
-  return code && state ? [decodeURIComponent(code), decodeURIComponent(state)] : null;
+  return code && state
+    ? [door as OutsideDoor, decodeURIComponent(code), decodeURIComponent(state)]
+    : null;
 }
 
-/** Entra con lo que contestó Google; si no se puede, dice por qué. */
-async function withGoogle(answer: [string, string]): Promise<View> {
+/** Entra con lo que contestaron; si no se puede, dice por qué. */
+async function fromOutside(answer: Answer): Promise<View> {
   try {
-    const next = await api.enterWithGoogle(...answer);
+    const next = await api.enterFromOutside(...answer);
     return 'second_step' in next ? { kind: 'code', setup: next.setup } : { kind: 'home', me: next };
   } catch (e) {
     return { kind: 'sign-in', problem: asApiError(e).message };
@@ -176,7 +188,7 @@ export function InstitutionPage() {
   const [view, setView] = useState<View>({ kind: 'sign-in' });
   const [attempt, setAttempt] = useState(0);
   const path = usePath();
-  const [google] = useState(googleAnswer);
+  const [outsider] = useState(outsideAnswer);
   const [entry] = useState(() => secretAt('/entrar'));
   const [visit] = useState(() => secretAt('/ver-aula'));
   const [shown] = useState(() => secretAt('/presentacion'));
@@ -214,15 +226,14 @@ export function InstitutionPage() {
             ? await (answered.current ??= withMoodle(fromMoodle))
             : home !== null
               ? await (answered.current ??= rememberHere(home))
-              : google && !me
-                ? await (answered.current ??= withGoogle(google))
+              : outsider && !me
+                ? await (answered.current ??= fromOutside(outsider))
                 : null;
       const room =
         link === null && !me && !entered && !institution.personal
           ? await kidsDoor(institution)
           : null;
       if (controller.signal.aborted) return;
-      document.title = institution.name;
       if (link !== null) setView({ kind: 'link', link });
       else if (invited !== null) setView({ kind: 'guest', link: invited, me });
       else if (me) setView({ kind: 'home', me });
@@ -243,7 +254,7 @@ export function InstitutionPage() {
       setState(problems[asApiError(error).code ?? ''] ?? { kind: 'error' });
     });
     return () => controller.abort();
-  }, [attempt, google, entry, visit, fromMoodle, home]);
+  }, [attempt, outsider, entry, visit, fromMoodle, home]);
 
   const look = state.kind === 'ready' ? state.institution : null;
   // La pantalla de los niños se ve así aunque la institución tenga también colegio
@@ -259,6 +270,10 @@ export function InstitutionPage() {
     view.me.role === 'COORDINATOR' &&
     !view.me.visit &&
     (state.institution.needs_setup === true || path === '/crear-sitio');
+  const { name, logo, brand_color } = look ?? {};
+  useEffect(() => {
+    if (name && brand_color) applyTab(name, logo ?? null, brand_color);
+  }, [name, logo, brand_color]);
   useLayoutEffect(() => {
     if (look === null) return;
     // «Crea tu sitio» va en neutro: los colores de la institución se ven solo en la muestra
@@ -266,7 +281,7 @@ export function InstitutionPage() {
     // La pantalla de los niños conserva su letra y sus formas
     const own = child && look.look ? childLook(look.look) : look.look;
     applyBrand(look.brand_color, look.style, own);
-    applyLevel(child ? 'KINDER' : drawnAs(look.level, look.look), staff);
+    applyLevel(child ? 'KINDER' : drawnAs(look.level, look.look), staff, look.classic_look);
   }, [look, setup, staff, child]);
 
   // El enlace ya se usó o no sirve: que no quede en la dirección ni en el historial.
@@ -316,7 +331,10 @@ export function InstitutionPage() {
   if (state.kind !== 'ready') {
     const [title = '', detail] = texts.states[state.kind];
     return (
-      <Card title={title}>
+      <Card
+        title={title}
+        {...(state.kind !== 'missing' && { owner: { name: texts.states.unnamed } })}
+      >
         <p className="text-muted text-lg">{detail}</p>
         {state.kind === 'error' && (
           <Button
@@ -328,9 +346,12 @@ export function InstitutionPage() {
             {texts.retry}
           </Button>
         )}
-        <a href={landingUrl()} className="flex min-h-11 items-center underline">
-          {texts.signIn.other}
-        </a>
+        {/* Solo cuando la dirección no es de nadie: quien estudia aquí no tiene otra a dónde ir */}
+        {state.kind === 'missing' && (
+          <a href={landingUrl()} className="flex min-h-11 items-center underline">
+            {texts.signIn.other}
+          </a>
+        )}
       </Card>
     );
   }

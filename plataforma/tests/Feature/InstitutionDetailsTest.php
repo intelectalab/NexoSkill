@@ -139,6 +139,58 @@ it('quien administra confirma con su teléfono aunque entre con Google', functio
     $this->school->code()->assertOk();
 });
 
+// ----- Microsoft 365 -----
+
+it('entra con el Microsoft 365 de la institución quien ya tiene cuenta, y nadie de otro', function (): void {
+    $id = '11111111-2222-3333-4444-555555555555';
+    $this->school->call('POST', '/session/microsoft', ['from' => 'http://x.test'])->assertNotFound();
+    $this->school->person(email: 'ana@ejemplo.test');
+    config(['services.microsoft' => ['client_id' => 'cliente', 'client_secret' => 'secreto']]);
+    School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['microsoft_login' => true, 'microsoft_tenant' => 'ejemplo.test']);
+    $this->school->call('GET', '/institution')->assertJsonPath('data.microsoft', true)->assertJsonPath('data.google', false);
+    Http::fake(['login.microsoftonline.com/*' => fn () => Http::response($this->answer)]);
+    $enter = function (array $claims = []) use ($id) {
+        $url = $this->school->call('POST', '/session/microsoft', ['from' => 'http://x.test'])->assertOk()->json('data.url');
+        expect($url)->toStartWith('https://login.microsoftonline.com/ejemplo.test/oauth2/v2.0/authorize?');
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $asked);
+        $claims = ['aud' => 'cliente', 'iss' => "https://login.microsoftonline.com/$id/v2.0", 'tid' => $id, 'exp' => time() + 600, 'nonce' => $asked['nonce'], 'preferred_username' => 'Ana@Ejemplo.test', ...$claims];
+        $this->answer = ['id_token' => 'x.'.rtrim(strtr(base64_encode((string) json_encode($claims)), '+/', '-_'), '=').'.x'];
+
+        return $this->school->call('POST', '/session/microsoft/enter', ['code' => 'abc', 'state' => $asked['state']]);
+    };
+    foreach ([['aud' => 'otro'], ['iss' => 'https://malo.test'], ['tid' => 'otro'], ['nonce' => 'x'], ['exp' => 1], ['idp' => 'https://sts.windows.net/otro/'], ['preferred_username' => 'ana_ejemplo.test#EXT#@otro.test']] as $bad) {
+        $enter($bad)->assertConflict();
+    }
+    // El correo que cada quien escribe en su perfil no prueba nada
+    $enter(['preferred_username' => 'nadie@ejemplo.test', 'email' => 'ana@ejemplo.test'])->assertNotFound()->assertJsonPath('message', fn (string $m): bool => str_contains($m, 'Microsoft'));
+    $this->school->call('GET', '/session')->assertJsonPath('data', null);
+    $enter()->assertOk()->assertJsonPath('data.role', 'STUDENT');
+    ($this->out)();
+    // Con el identificador en vez del dominio, tiene que ser ese mismo
+    School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['microsoft_tenant' => '99999999-2222-3333-4444-555555555555']);
+    $url = $this->school->call('POST', '/session/microsoft', ['from' => 'http://x.test'])->json('data.url');
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $asked);
+    $this->get('http://nexoskill.test/api/v1/microsoft/callback?code=abc&state='.urlencode($asked['state']))->assertRedirectContains("{$this->school->slug}.")->assertRedirectContains('#microsoft=abc');
+    $this->school->call('POST', '/session/microsoft/enter', ['code' => 'abc', 'state' => $asked['state']])->assertConflict();
+});
+
+it('para encender Microsoft hay que decir cuál es el suyo', function (): void {
+    $this->school->asAdmin();
+    ($this->save)(['microsoft_login' => true, 'microsoft_tenant' => ''])->assertUnprocessable()->assertJsonValidationErrors('microsoft_tenant');
+    ($this->save)(['microsoft_login' => true, 'microsoft_tenant' => 'no es un dominio'])->assertUnprocessable();
+    ($this->save)(['microsoft_login' => true, 'microsoft_tenant' => 'Colegio.edu.pe'])->assertOk()->assertJsonPath('data.microsoft_tenant', 'colegio.edu.pe')->assertJsonPath('microsoft_ready', false);
+    // Sin las llaves del servidor no se ofrece
+    $this->school->call('GET', '/institution')->assertJsonPath('data.microsoft', false);
+    // Quien guarda sin mandarlo no lo apaga
+    ($this->save)()->assertOk()->assertJsonPath('data.microsoft_login', true);
+});
+
+it('una institución de antes avisa que conserva su letra y sus bordes', function (): void {
+    $this->school->call('GET', '/institution')->assertJsonPath('data.classic_look', false);
+    School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['classic_look' => true]);
+    $this->school->call('GET', '/institution')->assertJsonPath('data.classic_look', true);
+});
+
 it('sin marca propia en su plan se ve con el aspecto de su tipo, y no puede dársela', function (): void {
     $this->school->asAdmin();
     $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#123456', 'look' => ['font' => 'Lora', 'areas' => 'BRAND']])->assertOk()->assertJsonPath('data.look.areas', 'BRAND');

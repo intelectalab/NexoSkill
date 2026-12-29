@@ -89,7 +89,7 @@ final readonly class WebController
         }
         $head .= "\n    <link rel=\"canonical\" href=\"".e($address).'" />';
 
-        return new HtmlResponse(str_replace('<title>NexoSkill</title>', $head, (string) file_get_contents($file)), 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-cache', 'X-Robots-Tag' => 'all']);
+        return new HtmlResponse(str_replace('<title>Aula virtual</title>', $head, (string) file_get_contents($file)), 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-cache', 'X-Robots-Tag' => 'all']);
     }
 
     /**

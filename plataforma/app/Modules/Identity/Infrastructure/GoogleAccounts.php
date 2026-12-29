@@ -32,7 +32,7 @@ final readonly class GoogleAccounts
 
         return 'https://accounts.google.com/o/oauth2/v2/auth?'.http_build_query([
             'client_id' => config()->string('services.google.client_id'), 'redirect_uri' => self::callback(), 'response_type' => 'code', 'scope' => 'openid email',
-            'state' => Crypt::encryptString(json_encode(['nonce' => $begun['nonce'], 'back' => self::back($host, $from), 'at' => $begun['at']], JSON_THROW_ON_ERROR)),
+            'state' => self::state($begun, $host, $from),
             'nonce' => $begun['nonce'], 'code_challenge_method' => 'S256', 'prompt' => 'select_account',
             'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $begun['verifier'], true)), '+/', '-_'), '='),
         ]);
@@ -75,8 +75,18 @@ final readonly class GoogleAccounts
         return $valid ? mb_strtolower($claims['email']) : null;
     }
 
+    /**
+     * Lo que viaja con el proveedor y vuelve: cifrado, solo lo entiende este servidor.
+     *
+     * @param  array{nonce: string, at: int, ...}  $begun
+     */
+    public static function state(array $begun, string $host, string $from): string
+    {
+        return Crypt::encryptString(json_encode(['nonce' => $begun['nonce'], 'back' => self::back($host, $from), 'at' => $begun['at']], JSON_THROW_ON_ERROR));
+    }
+
     /** @return array{nonce: string, back: string, at: int}|null */
-    private static function read(string $state): ?array
+    public static function read(string $state): ?array
     {
         try {
             /** @var array{nonce: string, back: string, at: int} $read */
@@ -100,11 +110,11 @@ final readonly class GoogleAccounts
         return $ours ? $from : $usual;
     }
 
-    private static function callback(): string
+    public static function callback(string $with = 'google'): string
     {
         $usual = config()->string('tenancy.institution_url');
         $port = parse_url(str_replace('{slug}', 'x', $usual), PHP_URL_PORT);
 
-        return parse_url(str_replace('{slug}', 'x', $usual), PHP_URL_SCHEME).'://'.config()->string('tenancy.domain').(is_int($port) ? ":$port" : '').'/api/v1/google/callback';
+        return parse_url(str_replace('{slug}', 'x', $usual), PHP_URL_SCHEME).'://'.config()->string('tenancy.domain').(is_int($port) ? ":$port" : '')."/api/v1/$with/callback";
     }
 }

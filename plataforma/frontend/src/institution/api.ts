@@ -20,6 +20,9 @@ export interface Child {
   adult: boolean;
 }
 
+/** Con qué cuenta de fuera se puede entrar. */
+export type OutsideDoor = 'google' | 'microsoft';
+
 export interface Institution {
   name: string;
   brand_color: string;
@@ -27,6 +30,8 @@ export interface Institution {
   style?: SiteStyle;
   /** Lo que cambió del aspecto de su tipo. */
   look?: Look;
+  /** Existía antes de la letra y los bordes de ahora: conserva los suyos. */
+  classic_look?: boolean;
   template?: Template;
   /** Su administrador todavía no pasó por «Crea tu sitio». */
   needs_setup?: boolean;
@@ -41,6 +46,8 @@ export interface Institution {
   signup?: boolean;
   /** Se puede entrar con la cuenta de Google. */
   google?: boolean;
+  /** Y con la de su Microsoft 365. */
+  microsoft?: boolean;
   /** Cómo entran los niños del jardín, en el orden en que se ofrece. */
   kid_doors?: KidWay[] | null;
   /** Se puede crear con IA. */
@@ -168,13 +175,13 @@ export const api = {
   forgot: (email: string) => request<undefined>('POST', '/password/forgot', { body: { email } }),
   signUp: (body: { first_name: string; last_name: string; email: string; birth_date: string }) =>
     request<undefined>('POST', '/signup', { body }),
-  /** A dónde ir para elegir la cuenta de Google. */
-  google: () =>
-    request<Data<{ url: string }>>('POST', '/session/google', {
+  /** A dónde ir para elegir la cuenta. */
+  outside: (door: OutsideDoor) =>
+    request<Data<{ url: string }>>('POST', `/session/${door}`, {
       body: { from: `${location.origin}${hrefOf('')}` },
     }).then(({ data: { url } }) => url),
-  enterWithGoogle: (code: string, state: string) =>
-    request<Data<Me | NeedsCode>>('POST', '/session/google/enter', {
+  enterFromOutside: (door: OutsideDoor, code: string, state: string) =>
+    request<Data<Me | NeedsCode>>('POST', `/session/${door}/enter`, {
       body: { code, state },
     }).then(data),
   checkLink: (link: string) =>

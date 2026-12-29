@@ -118,31 +118,42 @@ export const usual: Record<
     color: '#3d46c9',
     frame: '#15183f',
     accent: '#ffb703',
-    font: 'Poppins',
-    corners: 'ROUND',
+    font: 'Inter',
+    corners: 'MEDIUM',
   },
   CENTER: {
     color: '#0f766e',
     frame: '#102a43',
     accent: '#ffd166',
     font: 'Work Sans',
-    corners: 'MEDIUM',
+    corners: 'SOFT',
   },
   HIGHER: {
     color: '#0b5fb3',
     frame: '#0a2a4d',
     accent: '#5fd0c5',
-    font: 'Source Sans 3',
-    corners: 'MEDIUM',
+    font: 'Inter',
+    corners: 'SOFT',
   },
   COMPANY: {
     color: '#c2410c',
     frame: '#1f2937',
     accent: '#ffb35c',
     font: 'Archivo',
-    corners: 'SOFT',
+    corners: 'SQUARE',
   },
 };
+
+/** Los que venían antes. Las instituciones que ya existían los conservan. */
+const before: Partial<Record<Level, { font: Font; corners: Corners }>> = {
+  ACADEMY: { font: 'Poppins', corners: 'ROUND' },
+  CENTER: { font: 'Work Sans', corners: 'MEDIUM' },
+  HIGHER: { font: 'Source Sans 3', corners: 'MEDIUM' },
+  COMPANY: { font: 'Archivo', corners: 'SOFT' },
+};
+/** Con qué letra y bordes viene un tipo en esta institución. */
+export const shapeOf = (level: Level, classic = false): { font: Font; corners: Corners } =>
+  (classic && before[level]) || usual[level];
 
 const radii: Record<Corners, [lg: string, xl: string, xxl: string, button: string]> = {
   SQUARE: ['0.1875rem', '0.1875rem', '0.25rem', '0.1875rem'],
@@ -154,7 +165,6 @@ const radii: Record<Corners, [lg: string, xl: string, xxl: string, button: strin
 /** Las que no trae ningún tipo se piden recién cuando una institución las elige. */
 const extra: Partial<Record<Font, () => Promise<unknown>>> = {
   Gabarito: () => import('@fontsource-variable/gabarito'),
-  Inter: () => import('@fontsource-variable/inter'),
   Lato: () =>
     Promise.all([
       import('@fontsource/lato/latin-400.css'),

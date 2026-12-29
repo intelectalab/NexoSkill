@@ -81,7 +81,7 @@ final readonly class PublishCourse
                     $items[] = [...self::itemForStudents($item, $shared[$item['id']] ?? []), 'since' => $since === null ? null : ($since[$item['id']] ?? now()->toIso8601String())];
                 }
 
-                return ['id' => $section['id'], 'title' => $section['title'], 'opens_with' => $kinder ? null : $section['opens_with'], 'pass_percent' => $section['pass_percent'], 'items' => $items];
+                return ['id' => $section['id'], 'title' => $section['title'], 'opens_with' => $kinder ? null : $section['opens_with'], 'pass_percent' => $section['pass_percent'], 'conditions' => $section['conditions'], 'items' => $items];
             }, $draft['sections']);
 
             // Quien paga todo tiene que poder entrar a todo
@@ -117,7 +117,7 @@ final readonly class PublishCourse
             DB::table('courses')->where('id', $courseId)->update(['published_version_id' => $versionId, 'status' => 'PUBLISHED', 'publish_at' => null, 'publish_by' => null, 'publish_problem' => null, 'draft_changed_at' => DB::raw("now() - interval '1 microsecond'")]);
             DB::table('audit_events')->insert([
                 'tenant_id' => $course->tenant_id, 'actor_user_id' => $this->context->userId(), 'action' => 'course.published',
-                'subject_type' => 'course', 'subject_id' => $courseId, 'changes_json' => json_encode(['version' => $number], JSON_THROW_ON_ERROR),
+                'ip_address' => request()->ip(), 'subject_type' => 'course', 'subject_id' => $courseId, 'changes_json' => json_encode(['version' => $number], JSON_THROW_ON_ERROR),
             ]);
             event(new CoursePublished($courseId));
 
@@ -178,7 +178,7 @@ final readonly class PublishCourse
      */
     private static function itemForStudents(array $item, array $shared): array
     {
-        /** @var array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null} $rule */
+        /** @var array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null, conditions: array<string, mixed>|null} $rule */
         $rule = $item['rule'];
         $type = ItemType::from($item['type']);
         $file = fn (?array $f): ?array => $f === null ? null : ['id' => $f['id'], 'name' => $f['name'], 'size' => $f['size'], 'mime' => $f['mime']];
@@ -195,6 +195,7 @@ final readonly class PublishCourse
             'closes_at' => $rule['closes_at'],
             'after' => $rule['after'],
             'groups' => $rule['groups'],
+            'conditions' => $rule['conditions'],
             'content' => match ($type) {
                 ItemType::Text, ItemType::Page => ['text' => $item['text']],
                 ItemType::Link => ['url' => $item['url'], 'text' => $item['text'], 'new_tab' => $item['new_tab'], 'preview' => $item['preview']],

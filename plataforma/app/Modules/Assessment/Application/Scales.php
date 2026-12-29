@@ -68,7 +68,7 @@ final readonly class Scales
             DB::table('grade_scales')->where('is_default', true)->update(['is_default' => false]);
             DB::table('grade_scales')->where('id', $id)->update(['is_default' => true]);
             DB::table('audit_events')->insert(['tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->context->userId(), 'action' => 'institution.grade_scale_changed',
-                'subject_type' => 'grade_scale', 'subject_id' => $id, 'changes_json' => '{}']);
+                'ip_address' => request()->ip(), 'subject_type' => 'grade_scale', 'subject_id' => $id, 'changes_json' => '{}']);
         });
     }
 

@@ -13,6 +13,7 @@ import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { type CourseReport as Data, reports } from './api';
 import { FollowUp } from './FollowUp';
+import { Grid } from './Grid';
 import { texts } from './texts';
 
 const t = texts.report;
@@ -28,8 +29,9 @@ export function CourseReport({ courseId }: { courseId: string }) {
         ) : report.students === 0 ? (
           <p className="text-muted text-lg">{t.noStudents}</p>
         ) : (
-          <div className="grid gap-10">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
             <Reach courseId={courseId} report={report} />
+            {report.items.length > 0 && <Grid courseId={courseId} />}
             <section className="grid gap-4">
               <h2 className="text-2xl font-bold">{t.people}</h2>
               <FollowUp courseId={courseId} />

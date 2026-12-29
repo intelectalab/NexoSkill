@@ -44,7 +44,7 @@ final readonly class LearnerCourse implements CourseItems
     private const array COLUMNS = ['c.id', 'c.starts_on', 'c.ends_on', 'c.access_days', 'c.after_end', 'c.after_days', 'c.mode', 'c.category',
         'e.id as enrollment_id', 'e.student_id', 'e.status', 'e.free_sections', 'e.enrolled_at', 'e.restarted_at', 'v.snapshot'];
 
-    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates, private Clock $clock, private PracticeBank $practice, private CourseMocks $mocks, private PaidModules $modules, private SectionPasses $passes, private LiveClasses $live, private WeeklySchedule $week, private Classmates $mates) {}
+    public function __construct(private CourseProgress $progress, private FileCatalog $files, private ActivityRunner $runner, private Levels $levels, private Scenes $scenes, private SeatHolds $holds, private QuizResults $quizzes, private TenantContext $context, private StudentDirectory $people, private IssuedCertificates $certificates, private Clock $clock, private PracticeBank $practice, private CourseMocks $mocks, private PaidModules $modules, private SectionPasses $passes, private LiveClasses $live, private WeeklySchedule $week, private Classmates $mates, private Conditions $conditions) {}
 
     /** @return array<int, array<string, mixed>> */
     public function list(string $studentId): array
@@ -193,10 +193,11 @@ final readonly class LearnerCourse implements CourseItems
     {
         $snapshot = $this->seen($row);
         $byPassing = SectionPasses::matter($snapshot);
-        if ($gate === null && ! $byPassing) {
+        if ($gate === null && ! $byPassing && ! Conditions::matter($snapshot)) {
             return $snapshot;
         }
         $done ??= $this->completed($row->enrollment_id);
+        $snapshot = $this->conditions->settle($snapshot, $row->student_id, $row->id, $done);
         $onTrial = $row->status === 'TRIAL';
 
         return self::gated($snapshot, $gate, $done, $byPassing ? $this->passes->of($row->student_id, $row->id, $snapshot, $done, $onTrial) : [], $onTrial);
@@ -735,7 +736,7 @@ final readonly class LearnerCourse implements CourseItems
         abort_if($item === null, 404);
 
         $lock = $dates->lock() ?? self::lock($snapshot, $item, $this->completed($enrollmentId), self::titles($snapshot), $this->holds->of($studentId)[$courseId] ?? null);
-        if (in_array($lock['reason'] ?? null, ['PAYMENT', 'MODULE', 'PREVIOUS', 'ENDED'], true) && $item['type'] === ItemType::Quiz->value && $this->quizzes->inProgress($studentId, $itemId)) {
+        if (in_array($lock['reason'] ?? null, ['PAYMENT', 'MODULE', 'PREVIOUS', 'ENDED', 'CONDITIONS'], true) && $item['type'] === ItemType::Quiz->value && $this->quizzes->inProgress($studentId, $itemId)) {
             // Un examen que ya empezó se termina
             $lock = null;
         }
@@ -771,7 +772,7 @@ final readonly class LearnerCourse implements CourseItems
      * @param  array<string, mixed>  $item
      * @param  array<string, true>  $done
      * @param  array<string, string>  $titles
-     * @return array{reason: string, at?: string|null, item?: string, percent?: int|null, company?: bool}|null
+     * @return array{reason: string, at?: string|null, item?: string, percent?: int|null, company?: bool, any?: bool, missing?: list<array<string, mixed>>}|null
      */
     private static function lock(array $snapshot, array $item, array $done, array $titles, ?string $hold): ?array
     {
@@ -788,6 +789,9 @@ final readonly class LearnerCourse implements CourseItems
 
         if ($item['opens_at'] !== null && $now->lt(Carbon::parse($item['opens_at']))) {
             return ['reason' => 'OPENS', 'at' => Carbon::parse($item['opens_at'])->toIso8601String()];
+        }
+        if (($item['unmet'] ?? null) !== null) {
+            return $item['unmet'];
         }
         // Primero lo que falta: si no, un elemento ya cerrado se podría ver sin haber llegado a él
         $after = $item['after'];

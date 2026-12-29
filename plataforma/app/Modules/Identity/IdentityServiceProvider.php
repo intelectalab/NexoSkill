@@ -95,7 +95,10 @@ final class IdentityServiceProvider extends ServiceProvider
         Route::aliasMiddleware('may', RequirePermission::class);
 
         // Google vuelve siempre a la misma dirección, la del dominio principal
-        Route::domain(config()->string('tenancy.domain'))->middleware('throttle:600,1')->get('api/v1/google/callback', GoogleReturnController::class);
+        Route::domain(config()->string('tenancy.domain'))->middleware('throttle:600,1')->group(function (): void {
+            Route::get('api/v1/google/callback', GoogleReturnController::class);
+            Route::get('api/v1/microsoft/callback', GoogleReturnController::class);
+        });
 
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::get('session', [SessionController::class, 'show']);
@@ -118,6 +121,8 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::post('signup', [SessionController::class, 'signUp']);
             Route::post('session/google', [SessionController::class, 'google']);
             Route::post('session/google/enter', [SessionController::class, 'enterWithGoogle']);
+            Route::post('session/microsoft', [SessionController::class, 'microsoft']);
+            Route::post('session/microsoft/enter', [SessionController::class, 'enterWithMicrosoft']);
             Route::post('session/visit', [SessionController::class, 'enterVisit']);
             Route::post('session/moodle', MoodleEntryController::class)->middleware('throttle:600,1');
             Route::post('session/guest/look', [GuestController::class, 'look']);

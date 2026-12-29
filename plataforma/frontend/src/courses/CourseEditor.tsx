@@ -10,7 +10,7 @@ import { Weights } from '../grades/Weights';
 import { asApiError } from '../http';
 import { Areas } from '../kinder/Areas';
 import { DayAgenda } from '../kinder/DayAgenda';
-import { allows, type Permission, Permissions } from '../permissions';
+import { allows, type Permission, Permissions, within } from '../permissions';
 import { BankView } from '../questions/BankView';
 import { CourseReport } from '../reports/CourseReport';
 import { useOpening } from '../router';
@@ -74,7 +74,8 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
   /** Leyendo lo que creó la IA. */
   const [reviewing, setReviewing] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const permissions = useContext(Permissions);
+  const mine = useContext(Permissions);
+  const permissions = within(mine, course?.my_role);
   const { personal = false, visiting = false, ai = false } = useContext(TemplateContext);
   const edits = allows(permissions, 'courses.edit');
   const grades = allows(permissions, 'grades.change');
@@ -160,153 +161,158 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
   // A pantalla completa: ocupa el lugar del curso hasta guardar o cancelar
   if (form)
     return (
-      <TextCourse value={parts}>
-        <ItemForm
-          key={form.item?.id ?? form.type}
-          course={course}
-          sectionId={form.section}
-          type={form.type}
-          item={form.item}
-          kinder={level === 'KINDER'}
-          onSaved={(next) => {
-            setCourse(next);
-            setForm(null);
-          }}
-          onClose={() => setForm(null)}
-        />
-      </TextCourse>
+      <Permissions value={permissions}>
+        <TextCourse value={parts}>
+          <ItemForm
+            key={form.item?.id ?? form.type}
+            course={course}
+            sectionId={form.section}
+            type={form.type}
+            item={form.item}
+            kinder={level === 'KINDER'}
+            onSaved={(next) => {
+              setCourse(next);
+              setForm(null);
+            }}
+            onClose={() => setForm(null)}
+          />
+        </TextCourse>
+      </Permissions>
     );
   return (
-    <TextCourse value={parts}>
-      <section className="grid gap-5">
-        <CourseBand
-          title={course.title}
-          back={t.back}
-          art={course}
-          lines={[
-            ...(teachers.length > 0 ? [teachers.join(', ')] : []),
-            ...(course.version === null ? [say(t.neverPublished)] : []),
-          ]}
-          aside={
-            edits &&
-            !only && (
-              <Switch
-                label={t.mode}
-                on={editing}
-                onChange={(on) => {
-                  setEditing(on);
-                  setSeeing(false);
-                  if (on) setTab('content');
-                }}
-              />
-            )
-          }
-          tabs={tabs}
-          tab={tab}
-          onTab={(next) => {
-            setSeeing(false);
-            setTab(next);
-          }}
-        />
-
-        {tab === (only ? 'evaluations' : 'content') && edits && (
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-            <p className={course.has_changes ? 'text-warn font-semibold' : 'text-muted'}>
-              {say(
-                course.version === null
-                  ? t.publishFirst
-                  : course.has_changes
-                    ? t.changes
-                    : t.upToDate,
-              )}
-            </p>
-            {!seeing && (
-              <div className="flex flex-wrap gap-3">
-                {!only && (
-                  <Button look="plain" onClick={() => setSeeing(true)}>
-                    {say(t.seeCourse)}
-                  </Button>
-                )}
-                {course.has_changes && (
-                  <Button onClick={publish.run} disabled={publish.busy}>
-                    {t.publish}
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-        <p role="status" className={notice ? 'text-ok font-semibold' : 'sr-only'}>
-          {notice}
-        </p>
-        {problem && <Notice>{problem}</Notice>}
-        {course.publish_problem && tab === 'content' && (
-          <Notice>{setupTexts.publish.problem(course.publish_problem)}</Notice>
-        )}
-
-        {tab === 'content' && seeing && (
-          <CoursePreview course={course} onClose={() => setSeeing(false)} />
-        )}
-        {tab === 'content' && !seeing && edits && ai && (
-          <CourseReview
-            courseId={id}
-            published={course.version !== null}
-            open={reviewing}
-            onOpen={setReviewing}
-            onAdded={() => void courses.get(id).then(setCourse, () => undefined)}
-            onPublish={publish.run}
-          />
-        )}
-        {tab === 'content' && !seeing && (
-          <CourseContent
-            course={course}
-            level={level}
-            edits={edits}
-            editing={editing}
-            onEditing={() => setEditing(true)}
-            onForm={(section, type, item) => setForm({ section, type, item })}
-            onChange={setCourse}
-          />
-        )}
-        {tab === 'evaluations' && (
-          <Evaluations
-            course={course}
-            creating={creating}
-            onCreate={
-              edits && course.sections.length > 0
-                ? (type) => setForm({ section: course.sections.at(-1)?.id ?? '', type, item: null })
-                : null
+    <Permissions value={permissions}>
+      <TextCourse value={parts}>
+        <section className="grid gap-5">
+          <CourseBand
+            title={course.title}
+            back={t.back}
+            art={course}
+            lines={[
+              ...(teachers.length > 0 ? [teachers.join(', ')] : []),
+              ...(course.version === null ? [say(t.neverPublished)] : []),
+            ]}
+            aside={
+              edits &&
+              !only && (
+                <Switch
+                  label={t.mode}
+                  on={editing}
+                  onChange={(on) => {
+                    setEditing(on);
+                    setSeeing(false);
+                    if (on) setTab('content');
+                  }}
+                />
+              )
             }
-            onEdit={(section, item) => setForm({ section, type: item.type, item })}
+            tabs={tabs}
+            tab={tab}
+            onTab={(next) => {
+              setSeeing(false);
+              setTab(next);
+            }}
           />
-        )}
-        {tab === 'grades' && (
-          <Marks
-            courseId={id}
-            onSaved={() => void courses.get(id).then(setCourse, () => undefined)}
-          />
-        )}
-        {tab === 'bank' && <BankView courseId={course.id} />}
-        {tab === 'people' &&
-          (personal ? (
-            <Share courseId={course.id} published={course.version !== null} />
-          ) : (
-            <Participants courseId={course.id} />
-          ))}
-        {tab === 'attendance' && <Attendance courseId={course.id} />}
-        {tab === 'day' && <DayAgenda courseId={course.id} />}
-        {tab === 'areas' && <Areas courseId={course.id} />}
-        {tab === 'certificate' && <CourseCertificate courseId={course.id} />}
-        {tab === 'report' && <CourseReport courseId={course.id} />}
-        {tab === 'settings' && (
-          <Setup
-            course={course}
-            onSaved={setCourse}
-            onPublished={() => setNotice(say(setupTexts.publish.done))}
-          />
-        )}
-      </section>
-    </TextCourse>
+
+          {tab === (only ? 'evaluations' : 'content') && edits && (
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <p className={course.has_changes ? 'text-warn font-semibold' : 'text-muted'}>
+                {say(
+                  course.version === null
+                    ? t.publishFirst
+                    : course.has_changes
+                      ? t.changes
+                      : t.upToDate,
+                )}
+              </p>
+              {!seeing && (
+                <div className="flex flex-wrap gap-3">
+                  {!only && (
+                    <Button look="plain" onClick={() => setSeeing(true)}>
+                      {say(t.seeCourse)}
+                    </Button>
+                  )}
+                  {course.has_changes && (
+                    <Button onClick={publish.run} disabled={publish.busy}>
+                      {t.publish}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          <p role="status" className={notice ? 'text-ok font-semibold' : 'sr-only'}>
+            {notice}
+          </p>
+          {problem && <Notice>{problem}</Notice>}
+          {course.publish_problem && tab === 'content' && (
+            <Notice>{setupTexts.publish.problem(course.publish_problem)}</Notice>
+          )}
+
+          {tab === 'content' && seeing && (
+            <CoursePreview course={course} onClose={() => setSeeing(false)} />
+          )}
+          {tab === 'content' && !seeing && edits && ai && (
+            <CourseReview
+              courseId={id}
+              published={course.version !== null}
+              open={reviewing}
+              onOpen={setReviewing}
+              onAdded={() => void courses.get(id).then(setCourse, () => undefined)}
+              onPublish={publish.run}
+            />
+          )}
+          {tab === 'content' && !seeing && (
+            <CourseContent
+              course={course}
+              level={level}
+              edits={edits}
+              editing={editing}
+              onEditing={() => setEditing(true)}
+              onForm={(section, type, item) => setForm({ section, type, item })}
+              onChange={setCourse}
+            />
+          )}
+          {tab === 'evaluations' && (
+            <Evaluations
+              course={course}
+              creating={creating}
+              onCreate={
+                edits && course.sections.length > 0
+                  ? (type) =>
+                      setForm({ section: course.sections.at(-1)?.id ?? '', type, item: null })
+                  : null
+              }
+              onEdit={(section, item) => setForm({ section, type: item.type, item })}
+            />
+          )}
+          {tab === 'grades' && (
+            <Marks
+              courseId={id}
+              onSaved={() => void courses.get(id).then(setCourse, () => undefined)}
+            />
+          )}
+          {tab === 'bank' && <BankView courseId={course.id} />}
+          {tab === 'people' &&
+            (personal ? (
+              <Share courseId={course.id} published={course.version !== null} />
+            ) : (
+              <Participants course={course} onChange={setCourse} />
+            ))}
+          {tab === 'attendance' && <Attendance courseId={course.id} />}
+          {tab === 'day' && <DayAgenda courseId={course.id} />}
+          {tab === 'areas' && <Areas courseId={course.id} />}
+          {tab === 'certificate' && <CourseCertificate courseId={course.id} />}
+          {tab === 'report' && <CourseReport courseId={course.id} />}
+          {tab === 'settings' && (
+            <Setup
+              course={course}
+              onSaved={setCourse}
+              onPublished={() => setNotice(say(setupTexts.publish.done))}
+            />
+          )}
+        </section>
+      </TextCourse>
+    </Permissions>
   );
 }
 

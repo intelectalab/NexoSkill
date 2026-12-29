@@ -13,9 +13,11 @@ use App\Modules\Identity\Application\SignUp;
 use App\Modules\Identity\Domain\Person;
 use App\Modules\Identity\Domain\Role;
 use App\Modules\Identity\Infrastructure\AccessTokens;
+use App\Modules\Identity\Infrastructure\AuditLog;
 use App\Modules\Identity\Infrastructure\ClassroomDoors;
 use App\Modules\Identity\Infrastructure\GoogleAccounts;
 use App\Modules\Identity\Infrastructure\KidDevices;
+use App\Modules\Identity\Infrastructure\MicrosoftAccounts;
 use App\Modules\Identity\Infrastructure\PersonFinder;
 use App\Modules\Identity\Infrastructure\SupportVisits;
 use App\Modules\Tenancy\Application\Contracts\Features;
@@ -53,6 +55,7 @@ final readonly class SessionController
         private Features $features,
         private SupportVisits $visits,
         private KidDevices $devices,
+        private AuditLog $audit,
     ) {}
 
     public function show(Request $request): JsonResponse
@@ -84,6 +87,8 @@ final readonly class SessionController
 
         if ($person === null || (! $valid && $token === null)) {
             RateLimiter::hit($network, 600);
+            // Lo mismo exista o no la cuenta, y sin guardar entero lo que se escribió: a veces es la contraseña
+            $this->audit->note('session.failed', 'person', null, ['as' => self::hinted($identifier)]);
 
             throw ValidationException::withMessages(['identifier' => 'Los datos de ingreso no son correctos.']);
         }
@@ -134,6 +139,8 @@ final readonly class SessionController
 
     public function destroy(Request $request): JsonResponse
     {
+        $person = $this->signedIn->get($request->session());
+        $person === null || $this->audit->record('session.ended', [$person->id], actor: $person->id);
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
@@ -296,15 +303,44 @@ final readonly class SessionController
         if ($email === null) {
             return new JsonResponse(['code' => 'GOOGLE_FAILED', 'message' => 'Google no confirmó tu cuenta. Prueba otra vez o entra con tu contraseña.'], 409);
         }
+
+        return $this->enterAs($request, $email, 'Google');
+    }
+
+    /** A dónde ir para elegir la cuenta de Microsoft. */
+    public function microsoft(Request $request, MicrosoftAccounts $microsoft): JsonResponse
+    {
+        $tenant = $this->features->microsoftTenant() ?? abort(404);
+        $request->validate(['from' => ['required', 'string', 'max:300']]);
+
+        return new JsonResponse(['data' => ['url' => $microsoft->begin($request->session(), $tenant, $request->getHost(), $request->string('from')->value())]]);
+    }
+
+    public function enterWithMicrosoft(Request $request, MicrosoftAccounts $microsoft): JsonResponse
+    {
+        $tenant = $this->features->microsoftTenant() ?? abort(404);
+        $request->validate(['code' => ['required', 'string', 'max:4000'], 'state' => ['required', 'string', 'max:4000']]);
+        self::count(['microsoft:'.$this->context->tenantId()."|{$request->ip()}" => [300, 600]], 'code');
+        $email = $microsoft->finish($request->session(), $tenant, $request->string('code')->value(), $request->string('state')->value());
+        if ($email === null) {
+            return new JsonResponse(['code' => 'GOOGLE_FAILED', 'message' => 'Microsoft no confirmó tu cuenta. Prueba otra vez o entra con tu contraseña.'], 409);
+        }
+
+        return $this->enterAs($request, $email, 'Microsoft');
+    }
+
+    /** Ya se sabe de quién es el correo: entra si tiene una cuenta aquí. */
+    private function enterAs(Request $request, string $email, string $with): JsonResponse
+    {
         $person = $this->people->byIdentifier($email);
         if ($person === null) {
-            return new JsonResponse(['code' => 'GOOGLE_UNKNOWN', 'message' => 'Ese correo de Google no tiene una cuenta aquí. Entra con otro o consulta con tu institución.'], 404);
+            return new JsonResponse(['code' => 'GOOGLE_UNKNOWN', 'message' => "Ese correo de $with no tiene una cuenta aquí. Entra con otro o consulta con tu institución."], 404);
         }
         if (($refusal = self::refusal($person)) !== null) {
             return $refusal;
         }
         if ($person->status !== 'ACTIVE') {
-            return new JsonResponse(['code' => 'GOOGLE_INVITED', 'message' => 'Primero crea tu contraseña con el enlace que te llegó al correo. Después podrás entrar con Google.'], 409);
+            return new JsonResponse(['code' => 'GOOGLE_INVITED', 'message' => "Primero crea tu contraseña con el enlace que te llegó al correo. Después podrás entrar con $with."], 409);
         }
 
         return $this->proceed($request, $person);
@@ -393,6 +429,14 @@ final readonly class SessionController
             : $this->enter($request, $person);
     }
 
+    /** «ma…@colegio.edu.pe»: lo justo para reconocer de quién hablan. */
+    private static function hinted(string $identifier): string
+    {
+        $at = mb_strrpos($identifier, '@');
+
+        return mb_substr($identifier, 0, 2).'…'.($at === false ? '' : mb_substr($identifier, $at, 60));
+    }
+
     private static function startOver(string $message): JsonResponse
     {
         return new JsonResponse(['code' => 'LOGIN_EXPIRED', 'message' => $message], 409);
@@ -402,6 +446,7 @@ final readonly class SessionController
     {
         $this->signedIn->open($request->session(), $person, $door, $guardian, device: $device);
         $this->context->elevate(fn () => DB::table('users')->where('id', $person->id)->update(['last_login_at' => now()]));
+        $this->audit->record('session.started', [$person->id], actor: $person->id);
 
         return new JsonResponse(['data' => $this->present($request, $person)]);
     }

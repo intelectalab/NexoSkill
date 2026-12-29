@@ -25,6 +25,11 @@ export const texts = {
   google: 'Entrar con Google',
   googleHint: 'Entra quien ya tiene una cuenta aquí con ese mismo correo.',
   googleMissing: 'Todavía no está disponible: el equipo de NexoSkill tiene que conectarlo.',
+  microsoft: 'Entrar con Microsoft 365',
+  microsoftHint: 'Entra quien ya tiene una cuenta aquí con el mismo correo de su Microsoft 365.',
+  microsoftDomain: 'Dominio de su Microsoft 365',
+  microsoftDomainHint:
+    'Lo que va después de la arroba, como colegio.edu.pe. Solo entran cuentas de ahí.',
   idle: 'Cerrar la sesión tras (minutos sin uso)',
   idleHint: 'Entre 15 y 120. Vacío: 2 horas.',
   region: 'Región',

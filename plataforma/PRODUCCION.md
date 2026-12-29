@@ -53,6 +53,8 @@ sed 's/DOMINIO/midominio.com/g; s/PUERTO/8480/g' docker/prod/nginx-compartido.co
 
 **Entrar con Google** es opcional: en console.cloud.google.com crea un cliente web con la dirección de regreso `https://midominio.com/api/v1/google/callback`, escribe `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en `.env.produccion` y repite `up`. Después cada institución lo enciende en Configuración › Institución.
 
+**Entrar con Microsoft 365** también es opcional: en entra.microsoft.com › Registros de aplicaciones crea una para «cuentas en cualquier directorio organizativo», de tipo web, con la dirección de regreso `https://midominio.com/api/v1/microsoft/callback`, y un secreto de cliente. Escribe `MICROSOFT_CLIENT_ID` y `MICROSOFT_CLIENT_SECRET` en `.env.produccion` y repite `up`. Después cada institución lo enciende en Configuración › Institución y escribe el dominio de su Microsoft 365; la primera vez, quien administra ese Microsoft 365 tiene que aceptar la aplicación. El secreto vence: anota la fecha para renovarlo.
+
 ## Paquetes SCORM
 
 Un paquete SCORM es un programa hecho por otros. Se abre en un dominio aparte, para que no alcance las cookies ni la sesión de nadie: por ejemplo `contenido-midominio.com`. Un subdominio de `midominio.com` no sirve igual, porque puede compartir cookies.

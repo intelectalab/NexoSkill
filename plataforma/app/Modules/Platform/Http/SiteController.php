@@ -41,7 +41,7 @@ final readonly class SiteController
         $head .= "\n    <script type=\"application/json\" id=\"site-data\">".json_encode($landing, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP).'</script>';
 
         $first = view()->file(resource_path('site/first.blade.php'), ['home' => $path === '', 'title' => $title, 'description' => $description, 'text' => $page['text'] ?? []])->render();
-        $html = strtr((string) file_get_contents($file), ['<title>NexoSkill</title>' => $head, '<div id="root"></div>' => "<div id=\"root\">$first</div>"]);
+        $html = strtr((string) file_get_contents($file), ['<title>Aula virtual</title>' => $head, '<link rel="icon" href="data:," />' => '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />', '<div id="root"></div>' => "<div id=\"root\">$first</div>"]);
 
         return new Response($html, $page === null ? 404 : 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-cache', 'X-Robots-Tag' => $page === null ? 'noindex' : 'all']);
     }

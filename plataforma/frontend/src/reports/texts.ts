@@ -90,5 +90,14 @@ export const texts = {
     nobody: 'Nadie',
     people: 'A quién llamar',
   },
+  grid: {
+    title: 'Alumno por alumno',
+    detail: 'Qué terminó cada quien y qué le falta.',
+    student: 'Alumno',
+    total: 'Terminó',
+    finished: 'Lo terminaron',
+    file: 'finalizacion-del-curso.csv',
+    states: { done: 'Terminado', missing: 'Le falta', skips: 'No le toca' },
+  },
   close: 'Cerrar',
 };

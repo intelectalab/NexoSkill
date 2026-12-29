@@ -39,6 +39,34 @@ final readonly class CourseReport
         return ['published' => $this->courses->published($courseId) !== null, 'students' => count($students), 'items' => $items, 'drop' => $drop];
     }
 
+    /**
+     * Cada alumno contra cada actividad: si la terminó, si le falta o si no le toca.
+     *
+     * @return array{items: list<array<string, mixed>>, people: list<array{id: string, name: string, done: list<string>, skips: list<string>, finished: int, required: int}>}
+     */
+    public function grid(string $courseId): array
+    {
+        $this->courses->authorize($courseId);
+        $students = $this->standing->of($courseId);
+        $items = $this->standing->items([$courseId]);
+        $ids = array_column($students, 'student_id');
+        $skips = [];
+        foreach ($items as $item) {
+            if ($item['groups'] !== null) {
+                foreach (array_diff($ids, $this->standing->among($item['groups'], $ids)) as $id) {
+                    $skips[$id][] = $item['id'];
+                }
+            }
+        }
+        $names = $this->people->describe($ids);
+        $shown = array_flip(array_column($items, 'id'));
+        $people = array_map(fn (array $s): array => ['id' => $s['student_id'], 'name' => trim(($names[$s['student_id']]['last_name'] ?? '').', '.($names[$s['student_id']]['first_name'] ?? ''), ', '),
+            'done' => array_values(array_filter($s['done'], fn (string $id): bool => isset($shown[$id]))), 'skips' => $skips[$s['student_id']] ?? [], 'finished' => $s['finished'], 'required' => $s['required']], $students);
+        usort($people, fn (array $a, array $b): int => mb_strtolower($a['name']) <=> mb_strtolower($b['name']));
+
+        return ['items' => array_map(fn (array $i): array => ['id' => $i['id'], 'title' => $i['title'], 'section' => $i['section'], 'required' => $i['required']], $items), 'people' => $people];
+    }
+
     /** @return array{done: list<string>, missing: list<string>} los nombres detrás de la cifra */
     public function item(string $courseId, string $itemId): array
     {

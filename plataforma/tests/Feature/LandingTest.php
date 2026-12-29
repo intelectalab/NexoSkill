@@ -140,7 +140,7 @@ it('los créditos de IA salen en Precios solo si el servidor tiene IA', function
 it('cada página del sitio llega con su título, su descripción y sus datos', function (): void {
     $file = resource_path('site/index.html');
     $before = is_file($file) ? file_get_contents($file) : null;
-    file_put_contents($file, '<head><title>NexoSkill</title></head><body><div id="root"></div></body>');
+    file_put_contents($file, '<head><title>Aula virtual</title></head><body><div id="root"></div></body>');
     try {
         ($this->enter)();
         $this->putJson(LANDING_ADMIN, [...$this->content, 'notice' => '</script><script>alert(1)</script>', 'title' => 'Tu <b>aula</b>'])->assertOk();

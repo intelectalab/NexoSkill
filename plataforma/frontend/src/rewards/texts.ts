@@ -154,7 +154,8 @@ export const texts = {
     short: (n: number, wanted: number) =>
       `Hay ${plural(n, 'pregunta', 'preguntas')} de ese nivel y el reto pide ${String(wanted)}. Puedes guardarlo, pero no publicarlo.`,
     badge: 'La insignia del premio',
-    badgeName: 'Nombre de la insignia',
+    badgeName: 'Nombre de la insignia (opcional)',
+    badgeNameHint: 'Vacío: lleva el nombre del reto.',
     drawing: 'Dibujo',
     color: 'Color',
     colorOf: (n: number) => `Color ${String(n)}`,

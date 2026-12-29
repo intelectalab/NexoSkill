@@ -152,7 +152,7 @@ it('Google y quien comparte el enlace reciben su título y su imagen, sin poder 
     }
     $file = resource_path('site/index.html');
     $before = is_file($file) ? file_get_contents($file) : null;
-    file_put_contents($file, '<!doctype html><head><title>NexoSkill</title></head><body><div id="root"></div></body>');
+    file_put_contents($file, '<!doctype html><head><title>Aula virtual</title></head><body><div id="root"></div></body>');
     try {
         ($this->out)();
         // Sin publicar responde que no, y el servidor web abre la interfaz de siempre

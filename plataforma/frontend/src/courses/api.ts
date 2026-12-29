@@ -38,6 +38,29 @@ export interface Slide extends Scene {
   text: string | null;
 }
 
+/** Algo que se tiene que cumplir para que otra cosa se abra. */
+export interface Condition {
+  kind: 'DONE' | 'GRADE' | 'FROM' | 'GROUP';
+  item?: string;
+  min?: number | null;
+  max?: number | null;
+  at?: string;
+  group?: string;
+}
+export interface Conditions {
+  join: 'ALL' | 'ANY';
+  list: Condition[];
+}
+/** Lo mismo, dicho al alumno: con el nombre de cada cosa. */
+export interface Missing {
+  kind: Condition['kind'];
+  item: string | null;
+  min: number | null;
+  max: number | null;
+  at: string | null;
+  group: string | null;
+}
+
 export interface Rule {
   visible: boolean;
   required: boolean;
@@ -46,6 +69,7 @@ export interface Rule {
   opens_at: string | null;
   closes_at: string | null;
   after: string | null;
+  conditions?: Conditions | null;
   /** Solo lo ven estas secciones. Sin nada, todos los del curso. */
   groups?: string[] | null;
 }
@@ -193,10 +217,13 @@ export interface Draft {
     opens_at?: string | null;
     opens_with?: OpensWith | null;
     pass_percent?: number;
+    conditions?: Conditions | null;
     items: DraftItem[];
   }[];
   teachers?: Person[];
   can_choose_teachers?: boolean;
+  /** El papel de quien lo abre. Null: es de la administración. */
+  my_role?: CourseRole | null;
   /** Los tipos que más usa quien lo abre. */
   frequent?: ItemType[];
 }
@@ -301,6 +328,8 @@ export type Lock =
   | { reason: 'TRIAL' }
   /** Se vende por módulos y falta su pago. `at` es el día en que vence; null, falta completar los pagos. */
   | { reason: 'MODULE'; at: string | null; company: boolean }
+  /** Le falta algo de lo que se pide para abrirlo: todo, o cualquiera. */
+  | { reason: 'CONDITIONS'; any: boolean; missing: Missing[] }
   /** Primero se aprueba el módulo anterior. */
   | { reason: 'PREVIOUS'; item: string; percent?: number | null };
 
@@ -425,6 +454,34 @@ export interface OpenItem {
   };
 }
 
+/** El papel de alguien del personal en un curso. */
+export type CourseRole = 'TEACHER' | 'ASSISTANT' | 'TUTOR';
+export interface Participant extends Person {
+  status: 'ACTIVE' | 'PENDING' | 'ENDED' | 'CANCELLED' | 'TRIAL' | 'PAUSED';
+  /** Cómo entró. Null: de antes de que se anotara. */
+  method:
+    | 'person'
+    | 'list'
+    | 'group'
+    | 'key'
+    | 'self'
+    | 'wait'
+    | 'sale'
+    | 'plan'
+    | 'company'
+    | 'training'
+    | 'guest'
+    | 'moodle'
+    | 'trial'
+    | null;
+  since: string;
+  starts_on: string | null;
+  /** El último día que entra. */
+  ends_on: string | null;
+  progress: number;
+  up_to_date?: boolean | null;
+}
+
 export interface AddResult {
   added: number;
   unknown: string[];
@@ -498,6 +555,8 @@ export const courses = {
     }).then(draft),
   hideSection: (id: string, hidden: boolean) =>
     request<Data<Draft>>('PUT', `/sections/${id}/visibility`, { body: { hidden } }).then(draft),
+  setConditions: (id: string, conditions: Conditions | null) =>
+    request<Data<Draft>>('PUT', `/sections/${id}/conditions`, { body: { conditions } }).then(draft),
   /** Todo junto o nada. `shown`: si los alumnos ya lo ven. */
   share: (course: string, section_id: string, items: ShareInput[], publish: boolean) =>
     request<Data<Draft> & { shown: boolean }>('POST', `/courses/${course}/share`, {
@@ -546,7 +605,11 @@ export const courses = {
   participants: (id: string, signal?: AbortSignal) =>
     request<
       Data<{
-        students: (Person & { progress: number; up_to_date?: boolean | null })[];
+        staff: (Person & { role: CourseRole })[];
+        /** Solo la administración elige a quienes dictan. */
+        can_choose_staff: boolean;
+        /** Todos los que están o estuvieron. */
+        students: Participant[];
         groups: { id: string; name: string }[];
         /** Quien espera un cupo, por orden. `told_at`: ya se le avisó y falta que compre. */
         waiting?: {
@@ -558,8 +621,22 @@ export const courses = {
         }[];
       }>
     >('GET', `/courses/${id}/participants`, signal ? { signal } : {}).then(data),
-  enroll: (id: string, body: { student_ids: string[] } | { list: string }) =>
-    request<Data<AddResult>>('POST', `/courses/${id}/participants`, { body }).then(data),
+  setStaff: (id: string, person: string, role: CourseRole) =>
+    request<undefined>('PUT', `/courses/${id}/staff/${person}`, { body: { role } }),
+  dropStaff: (id: string, person: string) =>
+    request<undefined>('DELETE', `/courses/${id}/staff/${person}`),
+  setDates: (
+    id: string,
+    student: string,
+    body: { starts_on: string | null; ends_on: string | null },
+  ) => request<undefined>('PUT', `/courses/${id}/participants/${student}`, { body }),
+  enroll: (
+    id: string,
+    body: ({ student_ids: string[] } | { list: string }) & {
+      starts_on?: string | null;
+      ends_on?: string | null;
+    },
+  ) => request<Data<AddResult>>('POST', `/courses/${id}/participants`, { body }).then(data),
   unenroll: (id: string, student: string) =>
     request<undefined>('DELETE', `/courses/${id}/participants/${student}`),
   unwait: (id: string, student: string) =>

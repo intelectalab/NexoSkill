@@ -306,18 +306,18 @@
   }
 
   [data-level='HIGHER'] {
-    --font-sans: 'Source Sans 3 Variable', system-ui, sans-serif;
-    --font-display: 'Source Sans 3 Variable', system-ui, sans-serif;
+    --font-sans: 'Inter Variable', system-ui, sans-serif;
+    --font-display: 'Inter Variable', system-ui, sans-serif;
     --spacing: 0.25rem;
     --text-lg: 1.0625rem;
     --text-xl: 1.1875rem;
     --text-2xl: 1.4375rem;
     --text-3xl: 1.6875rem;
     --text-4xl: 1.9375rem;
-    --radius-lg: 0.625rem;
-    --radius-xl: 0.8125rem;
-    --radius-2xl: 1.0625rem;
-    --radius-button: 0.6875rem;
+    --radius-lg: 0.3125rem;
+    --radius-xl: 0.4375rem;
+    --radius-2xl: 0.5625rem;
+    --radius-button: 0.4375rem;
     --color-accent: #5fd0c5;
     --color-on-accent: #08203a;
     --color-box: var(--color-surface);
@@ -329,18 +329,18 @@
   }
 
   [data-level='ACADEMY'] {
-    --font-sans: 'Poppins', system-ui, sans-serif;
-    --font-display: 'Poppins', system-ui, sans-serif;
+    --font-sans: 'Inter Variable', system-ui, sans-serif;
+    --font-display: 'Inter Variable', system-ui, sans-serif;
     --spacing: 0.25rem;
     --text-lg: 1.0625rem;
     --text-xl: 1.1875rem;
     --text-2xl: 1.4375rem;
     --text-3xl: 1.75rem;
     --text-4xl: 2.0625rem;
-    --radius-lg: 0.875rem;
-    --radius-xl: 1.125rem;
-    --radius-2xl: 1.625rem;
-    --radius-button: 9999px;
+    --radius-lg: 0.625rem;
+    --radius-xl: 0.8125rem;
+    --radius-2xl: 1.0625rem;
+    --radius-button: 0.6875rem;
     --color-accent: #ffb703;
     --color-on-accent: #102a43;
     --color-box: var(--color-surface);
@@ -360,10 +360,10 @@
     --text-2xl: 1.4375rem;
     --text-3xl: 1.6875rem;
     --text-4xl: 1.9375rem;
-    --radius-lg: 0.625rem;
-    --radius-xl: 0.8125rem;
-    --radius-2xl: 1.0625rem;
-    --radius-button: 0.6875rem;
+    --radius-lg: 0.3125rem;
+    --radius-xl: 0.4375rem;
+    --radius-2xl: 0.5625rem;
+    --radius-button: 0.4375rem;
     --color-accent: #ffd166;
     --color-on-accent: #102a43;
     --color-box: var(--color-surface);
@@ -383,10 +383,10 @@
     --text-2xl: 1.4375rem;
     --text-3xl: 1.6875rem;
     --text-4xl: 1.9375rem;
-    --radius-lg: 0.3125rem;
-    --radius-xl: 0.4375rem;
-    --radius-2xl: 0.5625rem;
-    --radius-button: 0.4375rem;
+    --radius-lg: 0.1875rem;
+    --radius-xl: 0.1875rem;
+    --radius-2xl: 0.25rem;
+    --radius-button: 0.1875rem;
     --color-accent: #ffb35c;
     --color-on-accent: #102a43;
     --color-box: var(--color-surface);
@@ -395,6 +395,36 @@
     --color-nav-on: var(--color-frame-active);
     --color-nav-on-ink: var(--color-frame-ink);
     --nav-mark: var(--color-accent);
+  }
+
+  /* Las instituciones de antes conservan la letra y los bordes con que venía su tipo */
+  [data-level='HIGHER']:is([data-classic], [data-classic] *) {
+    --font-sans: 'Source Sans 3 Variable', system-ui, sans-serif;
+    --font-display: 'Source Sans 3 Variable', system-ui, sans-serif;
+    --radius-lg: 0.625rem;
+    --radius-xl: 0.8125rem;
+    --radius-2xl: 1.0625rem;
+    --radius-button: 0.6875rem;
+  }
+  [data-level='ACADEMY']:is([data-classic], [data-classic] *) {
+    --font-sans: 'Poppins', system-ui, sans-serif;
+    --font-display: 'Poppins', system-ui, sans-serif;
+    --radius-lg: 0.875rem;
+    --radius-xl: 1.125rem;
+    --radius-2xl: 1.625rem;
+    --radius-button: 9999px;
+  }
+  [data-level='CENTER']:is([data-classic], [data-classic] *) {
+    --radius-lg: 0.625rem;
+    --radius-xl: 0.8125rem;
+    --radius-2xl: 1.0625rem;
+    --radius-button: 0.6875rem;
+  }
+  [data-level='COMPANY']:is([data-classic], [data-classic] *) {
+    --radius-lg: 0.3125rem;
+    --radius-xl: 0.4375rem;
+    --radius-2xl: 0.5625rem;
+    --radius-button: 0.4375rem;
   }
 
   /* El sitio principal no es de ninguna edición */

@@ -1,270 +1,344 @@
-import { Empty } from '../ui/Empty';
-import { X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { UserPlus, X } from 'lucide-react';
+import { useState } from 'react';
 
-import { day } from '../dates';
+import { briefDay, day, toLocal } from '../dates';
 import { asApiError } from '../http';
-import { Tag } from '../participation/common';
 import { useMay } from '../permissions';
+import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
+import { Empty } from '../ui/Empty';
+import { Field } from '../ui/Field';
+import { Loaded } from '../ui/Loaded';
+import { Menu } from '../ui/Menu';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
-import { useSubmit } from '../ui/useSubmit';
-import { type AddResult, courses, type Group, groups as groupsApi, type Person } from './api';
-import { PersonPicker } from './PersonPicker';
+import { Status, type Tone } from '../ui/Status';
+import { useLoad } from '../ui/useLoad';
+import { type AddResult, courses, type CourseRole, type Draft, type Participant } from './api';
+import { AddPeople } from './people/AddPeople';
+import { DatesDialog } from './people/DatesDialog';
+import { Ways } from './people/Ways';
+import { peopleTexts as t } from './people/texts';
 import { texts } from './texts';
 
-const t = texts.people;
+const tones: Record<Participant['status'], Tone> = {
+  ACTIVE: 'ok',
+  PENDING: 'warn',
+  PAUSED: 'warn',
+  TRIAL: 'plain',
+  ENDED: 'plain',
+  CANCELLED: 'plain',
+};
+type Role = CourseRole | 'STUDENT';
+interface Row {
+  id: string;
+  name: string;
+  under: string;
+  role: Role;
+  /** Null: es del personal. */
+  student: Participant | null;
+}
 
-type Data = Awaited<ReturnType<typeof courses.participants>>;
+const bare = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** De quien ya no está solo se guarda su historia. */
+const inside = (row: Row) => row.student?.status !== 'CANCELLED';
 
-export function Participants({ courseId }: { courseId: string }) {
-  const [data, setData] = useState<Data | null>(null);
-  const [allGroups, setAllGroups] = useState<Group[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<AddResult | null>(null);
-  const [list, setList] = useState('');
-  const [group, setGroup] = useState('');
-  const [removing, setRemoving] = useState<Person | null>(null);
+/** Todas las personas del curso, con su papel, cómo entraron y sus fechas. Debajo, las formas de entrar. */
+export function Participants({
+  course,
+  onChange,
+}: {
+  course: Draft;
+  onChange: (next: Draft) => void;
+}) {
+  const say = useSay();
   const [version, setVersion] = useState(0);
-  const edits = useMay('courses.enroll');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    courses.participants(courseId, controller.signal).then(setData, (e: unknown) => {
-      if (!controller.signal.aborted) setError(asApiError(e).message);
-    });
-    groupsApi.list(controller.signal).then(setAllGroups, () => undefined);
-    return () => controller.abort();
-  }, [courseId, version]);
-
+  const [data, error] = useLoad(
+    (signal) => courses.participants(course.id, signal),
+    `${course.id}/${String(version)}`,
+  );
+  const [filter, setFilter] = useState({ q: '', role: '', status: 'IN' });
+  const [result, setResult] = useState<AddResult | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [open, setOpen] = useState<{ kind: 'add' } | { kind: 'dates' | 'remove'; row: Row } | null>(
+    null,
+  );
+  const enrolls = useMay('courses.enroll');
   const refresh = () => setVersion((n) => n + 1);
-  const add = useSubmit(async () => {
-    setResult(await courses.enroll(courseId, { list }));
-    setList('');
-    refresh();
-  });
-  const link = useSubmit(async () => {
-    const { added } = await courses.linkGroup(courseId, group);
-    setResult({ added, unknown: [] });
-    setGroup('');
-    refresh();
-  });
-
-  if (data === null) return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
-  const enrolled = data.students.map((s) => s.id);
-  const free = allGroups.filter((g) => !data.groups.some((d) => d.id === g.id));
+  const run = (work: Promise<unknown>) => {
+    setProblem(null);
+    work.then(refresh, (e: unknown) => {
+      const { fields, message } = asApiError(e);
+      setProblem(Object.values(fields)[0] ?? message);
+    });
+  };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_22rem]">
-      <section className="grid content-start gap-3">
-        <h2 className="text-2xl font-bold">{t.title}</h2>
-        <p role="status" className={result ? 'text-ok font-semibold' : 'sr-only'}>
-          {result && t.added(result.added)}
-        </p>
-        {result && result.unknown.length > 0 && (
-          <div className="bg-warn-soft text-warn rounded-xl p-4">
-            <p className="font-semibold">{t.unknown}</p>
-            <p className="break-all">{result.unknown.join(', ')}</p>
-          </div>
-        )}
-        {data.students.length === 0 ? (
-          <Empty>{t.empty}</Empty>
-        ) : (
-          <ul className="sheet divide-line divide-y">
-            {data.students.map((s) => (
-              <li
-                key={s.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-2 py-3"
-              >
-                <span className="min-w-0 flex-1 basis-48">
-                  <span className="block font-semibold break-words">
-                    {s.last_name}, {s.first_name}
-                  </span>
-                  <span className="text-muted block break-all">{s.code ?? s.email}</span>
-                  {s.up_to_date != null && (
-                    <Tag ok warn={!s.up_to_date}>
-                      {s.up_to_date ? t.upToDate : t.behind}
-                    </Tag>
-                  )}
-                </span>
-                <span className="flex items-center gap-3">
-                  <span className="grid gap-1 text-right">
-                    <span className="text-muted text-[0.9375rem] tabular-nums">
-                      {t.progress(s.progress)}
-                    </span>
-                    <span
-                      className="bg-soft block h-2 w-28 overflow-hidden rounded-full"
-                      aria-hidden="true"
-                    >
-                      <span
-                        className="bg-ok block h-full"
-                        style={{ width: `${String(s.progress)}%` }}
-                      />
-                    </span>
-                  </span>
-                  {edits && (
-                    <button
-                      type="button"
-                      onClick={() => setRemoving(s)}
-                      aria-label={t.remove(`${s.first_name} ${s.last_name}`)}
-                      className="hover:bg-soft grid size-11 place-items-center rounded-full"
-                    >
-                      <X aria-hidden="true" className="size-5" />
-                    </button>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {(data.waiting ?? []).length > 0 && (
-          <section className="mt-6 grid gap-3">
-            <h3 className="text-xl font-bold">{t.waiting}</h3>
-            <p className="text-muted">{t.waitingHint}</p>
-            <ol className="sheet divide-line divide-y">
-              {data.waiting?.map((w) => (
-                <li key={w.id} className="flex items-center justify-between gap-3 px-2 py-3">
-                  <span className="grid min-w-0">
-                    <span className="font-semibold break-words">
-                      {w.last_name}, {w.first_name}
-                    </span>
-                    <span className="text-muted">
-                      {w.told_at ? t.told(day(w.told_at)) : t.since(day(w.at))}
-                    </span>
-                  </span>
-                  {edits && (
-                    <button
-                      type="button"
-                      aria-label={t.unwait(`${w.first_name} ${w.last_name}`)}
-                      className="hover:bg-soft grid size-11 shrink-0 place-items-center rounded-full"
-                      onClick={() =>
-                        void courses
-                          .unwait(courseId, w.id)
-                          .then(refresh, (e: unknown) => setError(asApiError(e).message))
-                      }
-                    >
-                      <X aria-hidden="true" className="size-5" />
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ol>
-            {error && <Notice>{error}</Notice>}
-          </section>
-        )}
-      </section>
-
-      {edits && (
-        <aside className="grid content-start gap-6">
-          <section className="border-line grid gap-4 border-t pt-4">
-            <h3 className="text-xl font-bold">{t.add}</h3>
-            <PersonPicker
-              role="STUDENT"
-              label={t.search}
-              exclude={enrolled}
-              action={t.addOne}
-              onPick={(p) => {
-                void courses.enroll(courseId, { student_ids: [p.id] }).then((r) => {
-                  setResult(r);
-                  refresh();
-                });
-              }}
-            />
-            <form onSubmit={add.onSubmit} className="grid gap-2" noValidate>
-              <label className="grid gap-1">
-                <span className="font-semibold">{t.paste}</span>
-                <textarea
-                  value={list}
-                  onChange={(e) => setList(e.target.value)}
-                  rows={4}
-                  className="border-muted bg-surface rounded-xl border px-4 py-3"
-                />
-              </label>
-              {(add.fields.list ?? add.message) && (
-                <p className="text-bad font-semibold">{add.fields.list ?? add.message}</p>
-              )}
-              <Button
-                type="submit"
-                look="plain"
-                disabled={add.busy || list.trim() === ''}
-                className="justify-self-start"
-              >
-                {t.addList}
-              </Button>
-            </form>
-          </section>
-
-          <section className="border-line grid gap-3 border-t pt-4">
-            <h3 className="text-xl font-bold">{t.groups}</h3>
-            <p className="text-muted">{t.groupsHint}</p>
-            {data.groups.length > 0 && (
-              <ul className="flex flex-wrap gap-2">
-                {data.groups.map((g) => (
-                  <li
-                    key={g.id}
-                    className="bg-soft flex items-center gap-1 rounded-full py-1 pr-1 pl-4 font-semibold"
-                  >
-                    {g.name}
-                    <button
-                      type="button"
-                      aria-label={`${texts.remove}: ${g.name}`}
-                      className="hover:bg-surface grid size-9 place-items-center rounded-full"
-                      onClick={() => void courses.unlinkGroup(courseId, g.id).then(refresh)}
-                    >
-                      <X aria-hidden="true" className="size-4" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {data.groups.length > 0 && (
-              <p className="text-muted text-[0.9375rem]">{t.removeGroupNote}</p>
-            )}
-            {allGroups.length === 0 ? (
-              <p className="text-muted">{t.noGroups}</p>
-            ) : (
-              free.length > 0 && (
-                <form onSubmit={link.onSubmit} className="grid gap-2" noValidate>
-                  <Select
-                    label={t.addGroup}
-                    options={{
-                      '': t.chooseGroup,
-                      ...Object.fromEntries(free.map((g) => [g.id, g.name])),
-                    }}
-                    value={group}
-                    onChange={(e) => setGroup(e.target.value)}
-                    error={link.fields.group_id}
-                  />
-                  <Button
-                    type="submit"
-                    look="plain"
-                    disabled={link.busy || group === ''}
-                    className="justify-self-start"
-                  >
-                    {t.addGroup}
+    <div className="grid gap-8">
+      <Loaded value={data} error={error}>
+        {(all) => {
+          const rows: Row[] = [
+            ...all.staff.map((p) => ({
+              id: p.id,
+              name: `${p.last_name}, ${p.first_name}`,
+              under: p.email ?? p.code ?? '',
+              role: p.role,
+              student: null,
+            })),
+            ...all.students.map((p) => ({
+              id: p.id,
+              name: `${p.last_name}, ${p.first_name}`,
+              under: p.code ?? p.email ?? '',
+              role: 'STUDENT' as const,
+              student: p,
+            })),
+          ];
+          const wanted = bare(filter.q.trim());
+          const shown = rows.filter(
+            (r) =>
+              (filter.role === '' || r.role === filter.role) &&
+              (filter.status === 'IN'
+                ? inside(r)
+                : filter.status === '' || (r.student?.status ?? 'ACTIVE') === filter.status) &&
+              bare(`${r.name} ${r.under}`).includes(wanted),
+          );
+          const actionsOf = (row: Row) => {
+            const { student } = row;
+            if (student === null)
+              return all.can_choose_staff
+                ? [
+                    ...(['TEACHER', 'ASSISTANT', 'TUTOR'] as const)
+                      .filter((role) => role !== row.role)
+                      .map((role) => ({
+                        label: say(t.makeIt(t.roles[role])),
+                        run: () => run(courses.setStaff(course.id, row.id, role)),
+                      })),
+                    { label: t.remove, run: () => setOpen({ kind: 'remove', row }) },
+                  ]
+                : [];
+            if (!enrolls || student.status === 'TRIAL' || student.status === 'PAUSED') return [];
+            return student.status === 'CANCELLED'
+              ? [
+                  {
+                    label: t.back,
+                    run: () => run(courses.enroll(course.id, { student_ids: [row.id] })),
+                  },
+                ]
+              : [
+                  { label: t.dates, run: () => setOpen({ kind: 'dates', row }) },
+                  { label: t.remove, run: () => setOpen({ kind: 'remove', row }) },
+                ];
+          };
+          return (
+            <section className="grid content-start gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-2xl font-bold">{t.title}</h2>
+                {(enrolls || all.can_choose_staff) && (
+                  <Button onClick={() => setOpen({ kind: 'add' })}>
+                    <UserPlus aria-hidden="true" className="-ml-1 inline size-5" /> {t.add}
                   </Button>
-                </form>
-              )
-            )}
-          </section>
-        </aside>
-      )}
-
-      {removing && (
-        <Confirm
-          title={t.remove(`${removing.first_name} ${removing.last_name}`)}
-          detail={t.removeDetail}
-          action={texts.confirm}
-          onConfirm={async () => {
-            await courses.unenroll(courseId, removing.id);
-            setResult(null);
+                )}
+              </div>
+              <div className="tools">
+                <Field
+                  label={t.search}
+                  type="search"
+                  value={filter.q}
+                  onChange={(e) => setFilter({ ...filter, q: e.target.value })}
+                />
+                <Select
+                  label={t.role}
+                  options={{
+                    '': t.anyRole,
+                    ...Object.fromEntries(
+                      Object.entries(t.roles).map(([key, name]) => [key, say(name)]),
+                    ),
+                  }}
+                  value={filter.role}
+                  onChange={(e) => setFilter({ ...filter, role: e.target.value })}
+                />
+                <Select
+                  label={t.status}
+                  options={{ IN: t.current, '': t.anyStatus, ...t.statuses }}
+                  value={filter.status}
+                  onChange={(e) => setFilter({ ...filter, status: e.target.value })}
+                />
+              </div>
+              <p role="status" className={result ? 'text-ok font-semibold' : 'sr-only'}>
+                {result && say(texts.people.added(result.added))}
+              </p>
+              {result && result.unknown.length > 0 && (
+                <div className="bg-warn-soft text-warn rounded-xl p-4">
+                  <p className="font-semibold">{say(texts.people.unknown)}</p>
+                  <p className="break-all">{result.unknown.join(', ')}</p>
+                </div>
+              )}
+              {problem && <Notice>{problem}</Notice>}
+              <p className="text-muted">{t.count(shown.length)}</p>
+              {shown.length === 0 ? (
+                <Empty>{rows.length === 0 ? t.empty : t.noMatch}</Empty>
+              ) : (
+                <ul className="sheet divide-line divide-y">
+                  {shown.map((row) => (
+                    <One
+                      key={`${row.role}/${row.id}`}
+                      row={row}
+                      trackable={course.version !== null}
+                      menu={actionsOf(row)}
+                    />
+                  ))}
+                </ul>
+              )}
+              {(all.waiting ?? []).length > 0 && (
+                <section className="mt-4 grid gap-3">
+                  <h3 className="text-xl font-bold">{texts.people.waiting}</h3>
+                  <p className="text-muted">{texts.people.waitingHint}</p>
+                  <ol className="sheet divide-line divide-y">
+                    {all.waiting?.map((w) => (
+                      <li key={w.id} className="flex items-center justify-between gap-3 px-2 py-3">
+                        <span className="grid min-w-0">
+                          <span className="font-semibold break-words">
+                            {w.last_name}, {w.first_name}
+                          </span>
+                          <span className="text-muted">
+                            {w.told_at
+                              ? texts.people.told(day(w.told_at))
+                              : texts.people.since(day(w.at))}
+                          </span>
+                        </span>
+                        {enrolls && (
+                          <button
+                            type="button"
+                            aria-label={texts.people.unwait(`${w.first_name} ${w.last_name}`)}
+                            className="hover:bg-soft grid size-11 shrink-0 place-items-center rounded-full"
+                            onClick={() => run(courses.unwait(course.id, w.id))}
+                          >
+                            <X aria-hidden="true" className="size-5" />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
+              {open?.kind === 'add' && (
+                <AddPeople
+                  courseId={course.id}
+                  staff={all.can_choose_staff}
+                  students={enrolls}
+                  inside={rows
+                    .filter((r) => inside(r) && r.student?.status !== 'ENDED')
+                    .map((r) => r.id)}
+                  onAdded={(added) => {
+                    setResult(added);
+                    refresh();
+                  }}
+                  onClose={() => setOpen(null)}
+                />
+              )}
+              {open?.kind === 'dates' && open.row.student && (
+                <DatesDialog
+                  courseId={course.id}
+                  name={open.row.name}
+                  student={open.row.student}
+                  onSaved={() => {
+                    setOpen(null);
+                    refresh();
+                  }}
+                  onClose={() => setOpen(null)}
+                />
+              )}
+              {open?.kind === 'remove' && (
+                <Confirm
+                  title={t.removeTitle(open.row.name)}
+                  detail={say(open.row.student ? t.removeDetail : t.removeStaffDetail)}
+                  action={t.removeAction}
+                  onConfirm={async () => {
+                    await (open.row.student
+                      ? courses.unenroll(course.id, open.row.id)
+                      : courses.dropStaff(course.id, open.row.id));
+                    setResult(null);
+                    refresh();
+                  }}
+                  onClose={() => setOpen(null)}
+                />
+              )}
+            </section>
+          );
+        }}
+      </Loaded>
+      {data && enrolls && (
+        <Ways
+          course={course}
+          groups={data.groups}
+          onChange={onChange}
+          onLinked={(added) => {
+            setResult({ added, unknown: [] });
             refresh();
           }}
-          onClose={() => setRemoving(null)}
+          onUnlinked={refresh}
         />
       )}
     </div>
   );
 }
+
+function One({
+  row,
+  trackable,
+  menu,
+}: {
+  row: Row;
+  trackable: boolean;
+  menu: { label: string; run: () => void }[];
+}) {
+  const say = useSay();
+  const { student } = row;
+  const pair = (label: string, value: string) => (
+    <span className="min-w-0">
+      <span className="text-muted text-[0.9375rem] xl:sr-only">{label}: </span>
+      {value}
+    </span>
+  );
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <div className="grid min-w-0 flex-1 items-center gap-x-5 gap-y-0.5 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)]">
+        <span className="min-w-0">
+          <span className="block font-semibold break-words">{row.name}</span>
+          <span className="text-muted block text-[0.9375rem] break-all">{row.under}</span>
+        </span>
+        {pair(t.role, say(t.roles[row.role]))}
+        {student ? (
+          pair(t.method, student.method ? t.methods[student.method] : t.unknownMethod)
+        ) : (
+          <span className="max-xl:hidden" />
+        )}
+        {student ? pair(t.period, periodOf(student)) : <span className="max-xl:hidden" />}
+        <span className="flex flex-wrap items-center gap-2 max-xl:mt-1">
+          <Status tone={tones[student?.status ?? 'ACTIVE']}>
+            {t.statuses[student?.status ?? 'ACTIVE']}
+          </Status>
+          {student?.up_to_date === false && <Status tone="warn">{texts.people.behind}</Status>}
+          {student && trackable && student.status !== 'CANCELLED' && (
+            <span className="text-muted text-[0.9375rem] tabular-nums">
+              {texts.people.progress(student.progress)}
+            </span>
+          )}
+        </span>
+      </div>
+      {menu.length > 0 ? (
+        <Menu label={t.actions(row.name)} actions={menu} />
+      ) : (
+        <span className="w-11 shrink-0" />
+      )}
+    </li>
+  );
+}
+
+const periodOf = ({ starts_on, ends_on, since }: Participant) =>
+  starts_on && ends_on
+    ? t.fromTo(briefDay(starts_on), briefDay(ends_on))
+    : ends_on
+      ? t.until(briefDay(ends_on))
+      : t.from(briefDay(starts_on ?? toLocal(since).slice(0, 10)));

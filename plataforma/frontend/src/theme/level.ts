@@ -12,8 +12,10 @@ const seen = new Map<string, Level | null>();
 const show = (level: Level) => (document.documentElement.dataset.level = level);
 
 /** El nivel de la institución: vale en todas las páginas, salvo dentro de un curso que tenga otro. */
-export function applyLevel(level: Level, staff: boolean): void {
+/** @param classic de antes: conserva la letra y los bordes con que venía su tipo */
+export function applyLevel(level: Level, staff: boolean, classic = false): void {
   students = level;
+  document.documentElement.toggleAttribute('data-classic', classic);
   // El personal trabaja con el aspecto de siempre, también en un kinder
   base = staff && level === 'KINDER' ? 'SCHOOL' : level;
   show(base);

@@ -1,0 +1,72 @@
+import { when } from '../dates';
+import type { Conditions, Missing } from './api';
+
+const list = (parts: string[], any: boolean) =>
+  parts.length < 2
+    ? (parts[0] ?? '')
+    : `${parts.slice(0, -1).join(', ')}${any ? ' o ' : ' y '}${parts.at(-1) ?? ''}`;
+
+const grade = (min: number | null, max: number | null) =>
+  min !== null && max !== null
+    ? `entre ${String(min)} y ${String(max)}\u00a0%`
+    : min !== null
+      ? `${String(min)}\u00a0% o más`
+      : `${String(max)}\u00a0% o menos`;
+
+/** «terminar «X» y sacar 70 % o más en «Y»»: lo mismo lo lee quien lo pone y quien lo cumple. */
+const say = (one: Missing): string => {
+  if (one.kind === 'DONE') return `terminar «${one.item ?? ''}»`;
+  if (one.kind === 'GRADE') return `sacar ${grade(one.min, one.max)} en «${one.item ?? ''}»`;
+  if (one.kind === 'FROM') return `llegar el ${when(one.at ?? '')}`;
+  return `ser de la sección ${one.group ?? 'indicada'}`;
+};
+
+export const conditionTexts = {
+  title: 'Condiciones para abrirse',
+  hint: 'Terminar otra actividad, sacar una nota, una fecha o ser de una sección.',
+  add: 'Agregar condición',
+  remove: (n: number) => `Quitar la condición ${String(n)}`,
+  number: (n: number) => `Condición ${String(n)}`,
+  kind: 'Qué se pide',
+  kinds: {
+    DONE: 'Terminar otra',
+    GRADE: 'Sacar una nota',
+    FROM: 'Una fecha',
+    GROUP: 'Una sección',
+  },
+  item: 'Actividad',
+  chooseItem: 'Elige una actividad',
+  min: 'Desde (%)',
+  max: 'Hasta (%), opcional',
+  at: 'Fecha y hora',
+  group: 'Sección',
+  chooseGroup: 'Elige una sección',
+  join: 'Se abre cuando se cumplen',
+  joins: { ALL: 'Todas', ANY: 'Cualquiera de ellas' },
+  ofSection: (title: string) => `Condiciones de «${title}»`,
+  sectionDetail: 'Hasta cumplirlas, el alumno ve la sección cerrada y lee qué le falta.',
+  save: 'Guardar',
+  cancel: 'Cancelar',
+  /** Lo que ve el alumno. */
+  opens: ({ any, missing }: { any: boolean; missing: Missing[] }) =>
+    `Se abre al ${list(missing.map(say), any)}`,
+  /** Lo mismo en el curso de quien enseña. */
+  summary: (
+    set: Conditions,
+    titles: Record<string, string>,
+    groups: Record<string, string>,
+  ): string =>
+    `Se abre al ${list(
+      set.list.map((one) =>
+        say({
+          kind: one.kind,
+          item: one.item ? (titles[one.item] ?? null) : null,
+          min: one.min ?? null,
+          max: one.max ?? null,
+          at: one.at ?? null,
+          group: one.group ? (groups[one.group] ?? null) : null,
+        }),
+      ),
+      set.join === 'ANY',
+    )}`,
+};

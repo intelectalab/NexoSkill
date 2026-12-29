@@ -180,7 +180,7 @@ it('una clave temporal lleva a elegir contraseña y solo sirve a su dueño', fun
     $this->school->call('GET', '/session')->assertExactJson(['data' => null]);
     $this->school->call('POST', '/password', ['password' => 'mi-clave-nueva'])->assertOk();
 
-    expect($this->school->status($ana))->toBe('ACTIVE')->and($this->school->audit($ana))->toBe(['person.activated']);
+    expect($this->school->status($ana))->toBe('ACTIVE')->and($this->school->audit($ana))->toBe(['person.activated', 'session.started']);
     $this->school->signIn('A-10', $key)->assertUnprocessable();
     $this->school->signIn('A-10', 'mi-clave-nueva')->assertOk();
 });

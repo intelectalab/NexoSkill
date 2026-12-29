@@ -46,6 +46,8 @@ return [
     // Preguntas dentro del cuestionario de Moodle: no se ofrece hasta probar el plugin en un Moodle como el del cliente
     'moodle_plugin' => (bool) env('MOODLE_PLUGIN', false),
     // Entrar con Google: las crea NexoSkill en console.cloud.google.com, con la dirección <dominio>/api/v1/google/callback
+    // Entrar con Microsoft 365: se crean en entra.microsoft.com, para cuentas de cualquier organización, con <dominio>/api/v1/microsoft/callback
+    'microsoft' => ['client_id' => (string) env('MICROSOFT_CLIENT_ID', ''), 'client_secret' => (string) env('MICROSOFT_CLIENT_SECRET', '')],
     'google' => ['client_id' => (string) env('GOOGLE_CLIENT_ID', ''), 'client_secret' => (string) env('GOOGLE_CLIENT_SECRET', '')],
     // Bancos de imágenes libres. Wikimedia exige decir quién consulta: un nombre y una dirección de contacto. Sin eso no se ofrece.
     // Openverse da su llave gratis en api.openverse.org; sin ella solo se busca en Wikimedia Commons

@@ -328,4 +328,5 @@ export function applyNeutral(): void {
   apply(brandVariables(NEUTRAL, 'FORMAL'), 'FORMAL');
   document.documentElement.dataset.level = 'COMPANY';
   document.documentElement.dataset.site = 'MAIN';
+  delete document.documentElement.dataset.classic;
 }

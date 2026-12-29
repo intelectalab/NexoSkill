@@ -362,7 +362,7 @@ final readonly class QuestionStore
     {
         DB::table('audit_events')->insert([
             'tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->person->id(), 'action' => $action,
-            'subject_type' => 'question', 'subject_id' => $questionId, 'changes_json' => json_encode($changes, JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT),
+            'ip_address' => request()->ip(), 'subject_type' => 'question', 'subject_id' => $questionId, 'changes_json' => json_encode($changes, JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT),
         ]);
     }
 }

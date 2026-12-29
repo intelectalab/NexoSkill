@@ -43,7 +43,7 @@ final readonly class CopyCourse
             $this->graded->copyGrading($from, $id, $items);
             event(new CourseCopied($from, $id, $map['questions'], $map['topics'], $days));
             DB::table('audit_events')->insert(['tenant_id' => $row['tenant_id'], 'actor_user_id' => $this->context->userId(), 'action' => 'course.copied',
-                'subject_type' => 'course', 'subject_id' => $id, 'changes_json' => json_encode(['from' => $row['title']], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+                'ip_address' => request()->ip(), 'subject_type' => 'course', 'subject_id' => $id, 'changes_json' => json_encode(['from' => $row['title']], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
 
             return $id;
         });
@@ -56,7 +56,7 @@ final readonly class CopyCourse
     private function content(string $from, string $to, array $map, int $days): array
     {
         $moment = fn (?string $at): ?string => $at === null ? null : Carbon::parse($at)->addDays($days)->utc()->toIso8601String();
-        $new = $after = [];
+        $new = $after = $sets = $sections = [];
         foreach ($this->draft->read($from)['sections'] as $section) {
             $sectionId = $this->draft->addSection($to, $section['title']);
             $section['hidden'] && $this->draft->hideSection($sectionId, true);
@@ -64,11 +64,13 @@ final readonly class CopyCourse
             $opens = $moment($section['opens_at']);
             $opens === null || DB::table('course_sections')->where('id', $sectionId)->update(['opens_at' => $opens]);
 
+            $sections[$sectionId] = $section['conditions'];
             foreach ($section['items'] as $item) {
                 if ($item['rule']['after'] !== null) {
                     $after[$item['id']] = $item['rule']['after'];
                 }
                 $new[$item['id']] = $this->copies->copy($item, $to, $sectionId, $map, $days);
+                $sets[$new[$item['id']]] = $item['rule']['conditions'];
             }
         }
         $waiting = [];
@@ -76,6 +78,11 @@ final readonly class CopyCourse
             isset($new[$required]) && $waiting[$new[$item]] = $new[$required];
         }
         $this->copies->conditions($waiting);
+        $of = fn (string $other): ?string => $new[$other] ?? null;
+        $this->copies->access($to, $sets, $of);
+        foreach ($sections as $section => $set) {
+            $this->copies->sectionAccess($to, $section, $set, $of);
+        }
 
         return $new;
     }

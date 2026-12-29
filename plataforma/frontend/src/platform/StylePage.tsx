@@ -33,6 +33,7 @@ export function StylePage({ id }: { id: string }) {
             name={shown.name}
             logo={null}
             level={shown.level}
+            classic={shown.classic_look}
             now={{ brand_color: shown.brand_color, style: shown.style, look: shown.look }}
             onSave={async (draft) => setOne(await stylesApi.put(id, draft))}
             header={

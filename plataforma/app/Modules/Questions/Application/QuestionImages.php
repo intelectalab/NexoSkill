@@ -191,7 +191,7 @@ final readonly class QuestionImages
             $this->images->blank($ids);
             DB::table('audit_events')->insert([
                 'tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->person->id(), 'action' => 'image.withdrawn',
-                'subject_type' => 'file', 'subject_id' => $id, 'changes_json' => json_encode(['name' => $row->alt_text], JSON_THROW_ON_ERROR),
+                'ip_address' => request()->ip(), 'subject_type' => 'file', 'subject_id' => $id, 'changes_json' => json_encode(['name' => $row->alt_text], JSON_THROW_ON_ERROR),
             ]);
         });
     }

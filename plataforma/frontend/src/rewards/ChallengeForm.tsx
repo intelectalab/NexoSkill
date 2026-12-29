@@ -7,6 +7,7 @@ import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
+import { More } from '../ui/More';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useSubmit } from '../ui/useSubmit';
@@ -56,7 +57,12 @@ export function ChallengeForm({
         goal: orNull(goal),
         minutes: orNull(minutes),
         points: orNull(points),
-        badge: { name: badge.name, drawing: badge.drawing, color: badge.color },
+        // Sin nombre propio, la insignia lleva el del reto
+        badge: {
+          name: badge.name.trim() || title.trim().slice(0, 40),
+          drawing: badge.drawing,
+          color: badge.color,
+        },
       }),
     );
   });
@@ -82,13 +88,6 @@ export function ChallengeForm({
           maxLength={50}
           onChange={(x) => setTitle(x.target.value)}
           error={e.title}
-        />
-        <Field
-          label={t.description}
-          value={description}
-          maxLength={120}
-          onChange={(x) => setDescription(x.target.value)}
-          error={e.description}
         />
         <fieldset className="grid gap-2">
           <legend className="mb-1 font-semibold">{t.topics}</legend>
@@ -123,25 +122,6 @@ export function ChallengeForm({
           </div>
           {topicError && <p className="text-bad font-semibold">{topicError}</p>}
         </fieldset>
-        <div className="grid items-start gap-5 sm:grid-cols-2">
-          <Select
-            label={t.level}
-            options={levels}
-            value={level}
-            onChange={(x) => setLevel(Number(x.target.value) as Level)}
-            error={e.level}
-          />
-          <Field
-            label={t.questions}
-            hint={t.questionsHint}
-            type="number"
-            min={3}
-            max={20}
-            value={questions}
-            onChange={(x) => setQuestions(numberOrEmpty(x.target.value))}
-            error={e.questions}
-          />
-        </div>
         {topics.length > 0 && (
           <p
             role="status"
@@ -152,47 +132,84 @@ export function ChallengeForm({
               : t.available(available)}
           </p>
         )}
-        <div className="grid items-start gap-5 sm:grid-cols-3">
+        <Field
+          label={t.goal}
+          type="number"
+          min={10}
+          max={100}
+          value={goal}
+          onChange={(x) => setGoal(numberOrEmpty(x.target.value))}
+          error={e.goal}
+        />
+        <More
+          used={
+            challenge !== null &&
+            (challenge.description !== '' || challenge.level !== 1 || challenge.minutes !== null)
+          }
+          wrong={Object.keys(e).some((key) =>
+            /^(description|level|questions|minutes|points|badge)/.test(key),
+          )}
+        >
           <Field
-            label={t.goal}
-            type="number"
-            min={10}
-            max={100}
-            value={goal}
-            onChange={(x) => setGoal(numberOrEmpty(x.target.value))}
-            error={e.goal}
+            label={t.description}
+            value={description}
+            maxLength={120}
+            onChange={(x) => setDescription(x.target.value)}
+            error={e.description}
           />
-          <Field
-            label={t.minutes}
-            hint={t.minutesHint}
-            type="number"
-            min={1}
-            max={60}
-            value={minutes}
-            onChange={(x) => setMinutes(numberOrEmpty(x.target.value))}
-            error={e.minutes}
-          />
-          <Field
-            label={t.points}
-            type="number"
-            min={0}
-            max={500}
-            value={points}
-            onChange={(x) => setPoints(numberOrEmpty(x.target.value))}
-            error={e.points}
-          />
-        </div>
-        <section className="border-line grid gap-4 border-t pt-5">
-          <h3 className="text-xl font-bold">{t.badge}</h3>
-          <Field
-            label={t.badgeName}
-            value={badge.name}
-            maxLength={40}
-            onChange={(x) => setBadge({ ...badge, name: x.target.value })}
-            error={e['badge.name']}
-          />
-          <MedalPicker look={badge} onChange={(next) => setBadge({ ...badge, ...next })} />
-        </section>
+          <div className="grid items-start gap-5 sm:grid-cols-2">
+            <Select
+              label={t.level}
+              options={levels}
+              value={level}
+              onChange={(x) => setLevel(Number(x.target.value) as Level)}
+              error={e.level}
+            />
+            <Field
+              label={t.questions}
+              hint={t.questionsHint}
+              type="number"
+              min={3}
+              max={20}
+              value={questions}
+              onChange={(x) => setQuestions(numberOrEmpty(x.target.value))}
+              error={e.questions}
+            />
+          </div>
+          <div className="grid items-start gap-5 sm:grid-cols-2">
+            <Field
+              label={t.minutes}
+              hint={t.minutesHint}
+              type="number"
+              min={1}
+              max={60}
+              value={minutes}
+              onChange={(x) => setMinutes(numberOrEmpty(x.target.value))}
+              error={e.minutes}
+            />
+            <Field
+              label={t.points}
+              type="number"
+              min={0}
+              max={500}
+              value={points}
+              onChange={(x) => setPoints(numberOrEmpty(x.target.value))}
+              error={e.points}
+            />
+          </div>
+          <section className="grid gap-4">
+            <h3 className="text-xl font-bold">{t.badge}</h3>
+            <Field
+              label={t.badgeName}
+              hint={t.badgeNameHint}
+              value={badge.name}
+              maxLength={40}
+              onChange={(x) => setBadge({ ...badge, name: x.target.value })}
+              error={e['badge.name']}
+            />
+            <MedalPicker look={badge} onChange={(next) => setBadge({ ...badge, ...next })} />
+          </section>
+        </More>
         {form.message && <Notice>{form.message}</Notice>}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={form.busy}>

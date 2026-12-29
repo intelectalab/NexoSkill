@@ -6,6 +6,7 @@ import { Rows } from '../questions/kinds/rows';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
+import { More } from '../ui/More';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
@@ -229,8 +230,10 @@ function WeightsForm({
         </ul>
       </fieldset>
 
-      <fieldset className="grid gap-4">
-        <legend className="mb-2 text-2xl font-bold">{t.others}</legend>
+      <More
+        used={initial.scale_id !== null || initial.round || initial.pending !== 'EXCLUDE'}
+        wrong={fields.scale_id !== undefined}
+      >
         <Select
           label={t.pending}
           options={t.pendings}
@@ -260,7 +263,7 @@ function WeightsForm({
         <Check checked={value.round} onChange={(e) => change({ round: e.target.checked })}>
           {t.round}
         </Check>
-      </fieldset>
+      </More>
 
       {message && <Notice>{message}</Notice>}
       <div className="flex flex-wrap items-center gap-3">

@@ -56,7 +56,7 @@ final readonly class CourseDraft
         $course = DB::table('courses')->leftJoin('course_versions as v', 'v.id', '=', 'courses.published_version_id')
             ->where('courses.id', $courseId)
             ->sole(['courses.*', 'v.number', 'v.published_at']);
-        $sections = DB::table('course_sections')->where('course_id', $courseId)->orderBy('position')->orderBy('id')->get(['id', 'title', 'is_hidden', 'opens_at', 'opens_with', 'pass_percent']);
+        $sections = DB::table('course_sections')->where('course_id', $courseId)->orderBy('position')->orderBy('id')->get(['id', 'title', 'is_hidden', 'opens_at', 'opens_with', 'pass_percent', 'conditions_json']);
         $items = $this->items($courseId);
 
         return [
@@ -80,7 +80,7 @@ final readonly class CourseDraft
             'offers_scorm' => $this->scorm->offered(),
             'offers_external' => $this->external->offered(),
             'sections' => $sections->map(fn (object $s): array => [
-                'id' => $s->id, 'title' => $s->title, 'hidden' => $s->is_hidden, 'opens_at' => $s->opens_at, 'opens_with' => $s->opens_with, 'pass_percent' => $s->pass_percent, 'items' => array_values(array_filter($items, fn (array $i): bool => $i['section_id'] === $s->id)),
+                'id' => $s->id, 'title' => $s->title, 'hidden' => $s->is_hidden, 'opens_at' => $s->opens_at, 'opens_with' => $s->opens_with, 'pass_percent' => $s->pass_percent, 'conditions' => Conditions::decode($s->conditions_json), 'items' => array_values(array_filter($items, fn (array $i): bool => $i['section_id'] === $s->id)),
             ])->all(),
         ];
     }
@@ -95,7 +95,7 @@ final readonly class CourseDraft
         $rows = DB::table('course_items as i')->leftJoin('course_resources as r', 'r.id', '=', 'i.id')
             ->leftJoin('course_item_rules as x', fn (JoinClause $j) => $j->whereRaw('coalesce(x.resource_id, x.activity_id) = i.id'))
             ->where('i.course_id', $courseId)->whereIn('i.type', array_column(ItemType::cases(), 'value'))->orderBy('i.position')->orderBy('i.id')
-            ->get(['i.id', 'i.section_id', 'i.type', 'i.title', 'r.content_json', 'r.url', 'r.file_id', 'x.id as rule_id', 'x.is_hidden', 'x.is_required', 'x.allows_comments', 'x.completion_rule', 'x.available_from', 'x.available_until', DB::raw('array_to_json(x.only_groups) as only_groups')]);
+            ->get(['i.id', 'i.section_id', 'i.type', 'i.title', 'r.content_json', 'r.url', 'r.file_id', 'x.id as rule_id', 'x.is_hidden', 'x.is_required', 'x.allows_comments', 'x.completion_rule', 'x.available_from', 'x.available_until', 'x.conditions_json', DB::raw('array_to_json(x.only_groups) as only_groups')]);
         $ids = $rows->pluck('id')->all();
 
         $folders = DB::table('resource_files')->whereIn('resource_id', $ids)->orderBy('position')->get(['resource_id', 'file_id'])->groupBy('resource_id');
@@ -144,6 +144,7 @@ final readonly class CourseDraft
                     'opens_at' => $r->available_from,
                     'closes_at' => $r->available_until,
                     'after' => $r->rule_id === null ? null : ($after[$r->rule_id] ?? null),
+                    'conditions' => Conditions::decode($r->conditions_json),
                     'groups' => $r->only_groups === null ? null : json_decode((string) $r->only_groups, true),
                 ],
             ];
@@ -185,6 +186,17 @@ final readonly class CourseDraft
     public function openAs(string $sectionId, ?string $with, int $percent): void
     {
         DB::table('course_sections')->where('id', $sectionId)->update(['opens_with' => $with, 'pass_percent' => $percent]);
+    }
+
+    /** Lo que tiene que pasar para que se abra el módulo entero. */
+    public function setConditions(string $sectionId, mixed $data): void
+    {
+        $courseId = $this->courseOfSection($sectionId);
+        DB::transaction(function () use ($courseId, $sectionId, $data): void {
+            DB::table('course_sections')->where('id', $sectionId)->update(['conditions_json' => Conditions::encode(Conditions::clean($courseId, null, $data, 'conditions'))]);
+            Conditions::refuseCircles($courseId, 'conditions');
+        });
+        $this->touch($courseId);
     }
 
     /** Oculta, no llega a los alumnos nada de lo que lleva. */
@@ -380,7 +392,7 @@ final readonly class CourseDraft
         DB::table('course_activities')->whereIn('id', $ids)->update(['section_id' => null, 'grade_group_id' => null]);
     }
 
-    /** @param array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null} $rule */
+    /** @param array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null, conditions: mixed} $rule */
     private function saveRule(string $courseId, string $itemId, ItemType $type, array $rule): void
     {
         $owner = $type->isActivity() ? 'activity_id' : 'resource_id';
@@ -394,6 +406,7 @@ final readonly class CourseDraft
             'completion_rule' => $rule['completion'],
             'available_from' => $rule['opens_at'],
             'available_until' => $rule['closes_at'],
+            'conditions_json' => Conditions::encode(Conditions::clean($courseId, $itemId, $rule['conditions'], 'rule.conditions')),
         ];
 
         if ($ruleId === null) {
@@ -417,11 +430,12 @@ final readonly class CourseDraft
                     : $e;
             }
         }
+        $values['conditions_json'] === null || Conditions::refuseCircles($courseId, 'rule.conditions');
     }
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{section_id: string, type: string, title: string, text: string|null, new_tab: bool, download: bool, preview: array{title: string, image: string|null}|null, url: string|null, file_id: string|null, file_ids: list<string>, question_ids: list<string>, pages: list<array{title: string, body: string}>, slides: list<array<string, mixed>>, practice: array{topic_id: string, topic: string, level: int}|null, rule: array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null}}
+     * @return array{section_id: string, type: string, title: string, text: string|null, new_tab: bool, download: bool, preview: array{title: string, image: string|null}|null, url: string|null, file_id: string|null, file_ids: list<string>, question_ids: list<string>, pages: list<array{title: string, body: string}>, slides: list<array<string, mixed>>, practice: array{topic_id: string, topic: string, level: int}|null, rule: array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null, conditions: mixed}}
      */
     private function validateItem(string $courseId, ?string $itemId, array $data): array
     {
@@ -464,6 +478,7 @@ final readonly class CourseDraft
             'rule.closes_at' => ['nullable', 'date', 'after:rule.opens_at'],
             'rule.groups' => ['nullable', 'array', 'min:1', 'max:50', ...(self::isForEveryone($type, $data) ? ['prohibited'] : [])],
             'rule.groups.*' => ['uuid', 'distinct', Rule::exists('course_groups', 'group_id')->where('course_id', $courseId)],
+            'rule.conditions' => ['nullable', 'array'],
             'rule.after' => ['nullable', 'uuid', Rule::exists('course_items', 'id')->where('course_id', $courseId), ...($itemId === null ? [] : [Rule::notIn([$itemId])])],
         ], [
             'title.*' => 'Escribe un título, de hasta 160 letras.',
@@ -559,6 +574,7 @@ final readonly class CourseDraft
                 'closes_at' => isset($rule['closes_at']) && $type !== ItemType::Task ? (string) $rule['closes_at'] : null,
                 'after' => isset($rule['after']) ? (string) $rule['after'] : null,
                 'groups' => isset($rule['groups']) ? array_values($rule['groups']) : null,
+                'conditions' => $rule['conditions'] ?? null,
             ],
         ];
     }
