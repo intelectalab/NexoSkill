@@ -11,7 +11,6 @@ export const guideTexts = {
   about: (name: string) => `Cómo funciona: ${name}`,
   example: 'Por ejemplo',
   done: 'Entendido',
-  again: 'Lo encuentras siempre arriba, en «¿Cómo funciona?».',
 };
 
 const bank: HowTo = {

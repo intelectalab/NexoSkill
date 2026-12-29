@@ -1,20 +1,10 @@
 import { Lightbulb } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { guideTexts as t, type HowTo } from './guides';
-
-const seenAt = (person: string, path: string) => `guia:${person}:${path}`;
-function wasSeen(key: string): boolean {
-  try {
-    return localStorage.getItem(key) !== null;
-  } catch {
-    // Sin memoria en el navegador se abriría siempre: mejor solo cuando la pidan
-    return true;
-  }
-}
 
 function Steps({ guide }: { guide: HowTo }) {
   const say = useSay();
@@ -40,7 +30,7 @@ function Steps({ guide }: { guide: HowTo }) {
   );
 }
 
-/** Siempre a mano, arriba. */
+/** Siempre a mano, arriba. Se abre solo cuando la piden: no ocupa la pantalla. */
 export function HowToButton({ guide, name }: { guide: HowTo; name: string }) {
   const say = useSay();
   const [open, setOpen] = useState(false);
@@ -65,43 +55,5 @@ export function HowToButton({ guide, name }: { guide: HowTo; name: string }) {
         </Dialog>
       )}
     </>
-  );
-}
-
-/** La primera vez que alguien entra a la herramienta. */
-export function FirstTime({
-  guide,
-  name,
-  person,
-  path,
-}: {
-  guide: HowTo;
-  name: string;
-  person: string;
-  path: string;
-}) {
-  const say = useSay();
-  const key = seenAt(person, path);
-  const [shown, setShown] = useState(() => !wasSeen(key));
-  // Ya la vio, aunque salga sin tocar «Entendido»
-  useEffect(() => {
-    if (shown) localStorage.setItem(key, '1');
-  }, [key, shown]);
-  if (!shown) return null;
-  const close = () => setShown(false);
-  return (
-    <section
-      aria-label={t.about(say(name))}
-      className="border-line bg-surface mb-7 grid gap-4 rounded-2xl border p-5"
-    >
-      <h2 className="text-xl font-bold">{t.about(say(name))}</h2>
-      <Steps guide={guide} />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button look="plain" onClick={close}>
-          {t.done}
-        </Button>
-        <p className="text-muted">{t.again}</p>
-      </div>
-    </section>
   );
 }

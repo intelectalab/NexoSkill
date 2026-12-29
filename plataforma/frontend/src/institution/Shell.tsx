@@ -29,7 +29,7 @@ import { Create } from './Create';
 import { useFinderKey } from '../ui/FinderBox';
 import { Finder } from './Finder';
 import { guideFor } from './guides';
-import { FirstTime, HowToButton } from './HowTo';
+import { HowToButton } from './HowTo';
 import { type Group, groupIcons, groupName, type MenuItem, menuOf, screensOf } from './menus';
 import { ACCOUNT_PATH, isAccount } from './paths';
 import { texts } from './texts';
@@ -450,19 +450,7 @@ export function Shell({
           <div className="mx-auto w-full max-w-7xl px-4 pt-7 pb-16 lg:px-[5%]">
             <TextToolsContext value={staff ? staffTools : learnerTools}>
               <ScreenIcon value={child || !here ? null : <here.icon />}>
-                <BandSlot value={band}>
-                  {/* A quien aprende no se le abre sola: la tiene arriba si la necesita */}
-                  {staff && guide && (
-                    <FirstTime
-                      key={current}
-                      guide={guide}
-                      name={name}
-                      person={me.id}
-                      path={current}
-                    />
-                  )}
-                  {children}
-                </BandSlot>
+                <BandSlot value={band}>{children}</BandSlot>
               </ScreenIcon>
             </TextToolsContext>
           </div>

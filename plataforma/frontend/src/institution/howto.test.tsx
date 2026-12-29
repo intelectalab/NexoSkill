@@ -3,14 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { guideFor } from './guides';
-import { FirstTime, HowToButton } from './HowTo';
+import { HowToButton } from './HowTo';
 import { screensOf } from './menus';
 import { PLAIN } from '../template';
 
 const guide = guideFor('TEACHER', '/banco');
 
 beforeEach(() => {
-  localStorage.clear();
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
@@ -20,30 +19,17 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it('la primera vez salen los tres pasos y un ejemplo; después, solo si los piden', async () => {
+it('la ayuda está en su botón y se abre solo cuando la piden', async () => {
   const user = userEvent.setup();
   if (!guide) throw new Error('Falta la guía del banco');
-  const page = (person: string) => (
-    <>
-      <HowToButton guide={guide} name="Banco general" />
-      <FirstTime key={person} guide={guide} name="Banco general" person={person} path="/banco" />
-    </>
-  );
-  const view = render(page('ana'));
-  const first = within(screen.getByRole('region', { name: 'Cómo funciona: Banco general' }));
-  expect(first.getAllByRole('listitem')).toHaveLength(3);
-  expect(first.getByText(/Por ejemplo/)).toBeInTheDocument();
-  await user.click(first.getByRole('button', { name: 'Entendido' }));
-  expect(screen.queryByRole('region')).toBeNull();
-
-  // En la misma computadora, otra persona empieza de cero
-  view.rerender(page('luis'));
-  expect(screen.getByRole('region')).toBeInTheDocument();
-  view.rerender(page('ana'));
-  expect(screen.queryByRole('region')).toBeNull();
-
+  render(<HowToButton guide={guide} name="Banco general" />);
+  expect(screen.queryByRole('listitem')).toBeNull();
   await user.click(screen.getByRole('button', { name: '¿Cómo funciona?' }));
-  expect(within(screen.getByRole('dialog')).getAllByRole('listitem')).toHaveLength(3);
+  const steps = within(screen.getByRole('dialog', { name: 'Cómo funciona: Banco general' }));
+  expect(steps.getAllByRole('listitem')).toHaveLength(3);
+  expect(steps.getByText(/Por ejemplo/)).toBeInTheDocument();
+  await user.click(steps.getByRole('button', { name: 'Entendido' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 it('toda entrada del menú tiene su guía, para cada persona y en cada tipo de institución', () => {
