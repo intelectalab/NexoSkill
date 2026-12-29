@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { CertificateSettings } from '../../certificates/CourseCertificate';
 import { Weights } from '../../grades/Weights';
@@ -20,28 +20,35 @@ import { factsOf } from '../facts';
 import { Basic } from './Basic';
 import { Dates } from './Dates';
 import { Entry } from './Entry';
-import { Frame, type Step } from './Frame';
+import { Part } from './Part';
 import { Publish } from './Publish';
 import { Sale } from './Sale';
 import { Study } from './Study';
+import { sumOf } from './sums';
 import { texts } from './texts';
 import { toInput, type Values, valuesOf } from './values';
 
-/** Los siete pasos de un curso. Son los mismos al crearlo y, después, en sus «Ajustes». */
+type Step = keyof typeof texts.names;
+const placeOf = (step: Step) => `ajustes-${step}`;
+
+/** Los «Ajustes» de un curso, en una sola página: cada parte dice lo que tiene puesto y se abre para cambiarla. */
 export function Setup({
   course,
   onSaved,
   onPublished,
-  onLeave,
 }: {
   course: Draft;
   onSaved: (next: Draft) => void;
   onPublished: () => void;
-  onLeave: () => void;
 }) {
   const say = useSay();
-  const [step, setStep] = useState<Step>('basic');
+  const [open, setOpen] = useState<Step[]>(['basic']);
   const [seen, setSeen] = useState<Step[]>(['basic']);
+  /** Se pidió desde otra parte: se abre y se va hasta ella. */
+  const [wanted, setWanted] = useState<Step | null>(null);
+  useEffect(() => {
+    if (wanted) document.getElementById(placeOf(wanted))?.scrollIntoView({ block: 'start' });
+  }, [wanted]);
   const [v, setV] = useState(() => valuesOf(course));
   const auto = useAutosave<Values>(async (change) =>
     onSaved(await courses.settings(course.id, toInput(change))),
@@ -69,17 +76,28 @@ export function Setup({
       (key !== 'sale' || prices) &&
       (key !== 'grades' || (v.mode !== 'MOCKS' && ((weighs && !kids) || certificates))),
   );
-  const go = (next: Step) => {
-    void auto.flush();
-    setStep(next);
-    setSeen(seen.includes(next) ? seen : [...seen, next]);
+  const show = (next: Step[]) => {
+    setOpen(next);
+    setSeen([...new Set([...seen, ...next])]);
   };
-  const at = steps.indexOf(step);
+  const toggle = (key: Step) => {
+    void auto.flush();
+    setWanted(null);
+    show(open.includes(key) ? open.filter((k) => k !== key) : [...open, key]);
+  };
+  const whole = steps.every((key) => open.includes(key));
   const props = { course, v, set, fields: auto.fields, onSaved };
   const pages: Record<Step, () => ReactNode> = {
-    basic: () => <Basic {...props} categories={known?.categories ?? []} />,
+    basic: () => <Basic {...props} categories={known ? (known.categories ?? []) : null} />,
     study: () => (
-      <Study {...props} byPay={offer?.may_modules ? byModules : null} onByPay={() => go('sale')} />
+      <Study
+        {...props}
+        byPay={offer?.may_modules ? byModules : null}
+        onByPay={() => {
+          show([...open, 'sale']);
+          setWanted('sale');
+        }}
+      />
     ),
     dates: () => <Dates {...props} />,
     sale: () =>
@@ -120,95 +138,99 @@ export function Setup({
         before={auto.flush}
         onSaved={onSaved}
         onDone={onPublished}
-        onLeave={onLeave}
       />
     ),
   };
   const onSale = offer?.listed ? offer.price : null;
   return (
-    <Frame
-      steps={steps}
-      step={step}
-      onStep={go}
-      status={
-        <span className="flex flex-wrap items-center gap-3">
-          <span role="status" className={auto.state === 'failed' ? 'text-bad font-semibold' : ''}>
-            {auto.state === 'failed'
-              ? `${texts.states.failed}: ${auto.message ?? ''}`
-              : texts.states[auto.state]}
-          </span>
-          {auto.state === 'failed' && (
-            <Button look="plain" onClick={() => void auto.flush()}>
-              {texts.retry}
-            </Button>
-          )}
-        </span>
-      }
-      preview={
-        <>
-          <CourseCard
-            to={null}
-            course={{
-              id: course.id,
-              title: v.title,
-              category: v.category,
-              cover: course.cover,
-              drawing: v.drawing,
-              world: v.world,
-            }}
-          >
-            <span className="text-[0.9375rem]">
-              {say(
-                factsOf({
-                  sections: course.sections.length,
-                  hours: Number(v.hours),
-                  mode: v.mode,
-                  starts_on: v.starts_on,
-                }),
-              )}
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="grid min-w-0 gap-3">
+        <div className="bg-page sticky top-15 z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-1">
+          <span className="flex flex-wrap items-center gap-3">
+            <span
+              role="status"
+              className={auto.state === 'failed' ? 'text-bad font-semibold' : 'text-muted'}
+            >
+              {auto.state === 'failed'
+                ? `${texts.states.failed}: ${auto.message ?? ''}`
+                : texts.states[auto.state] || texts.autosave}
             </span>
-          </CourseCard>
-          {onSale && (
-            <p>
-              <b>
-                {byModules && offer.modules
-                  ? moduleTexts.from(money(startOf(offer.modules)))
-                  : money(onSale)}
-              </b>
-              {byModules && (
-                <span className="text-muted block text-[0.9375rem]">{moduleTexts.toStart}</span>
-              )}
-              {!byModules && (offer?.parts ?? 1) > 1 && (
-                <span className="text-muted block text-[0.9375rem]">
-                  {texts.sale.each(
-                    offer?.parts ?? 1,
-                    money(eachPart(onSale, offer?.parts ?? 1)[0]),
-                  )}
-                </span>
-              )}
-            </p>
-          )}
-        </>
-      }
-    >
-      {/* Un paso visto sigue montado: lo que tiene su propio botón no se pierde al ir y volver */}
-      {steps
-        .filter((key) => seen.includes(key))
-        .map((key) => (
-          <div key={key} hidden={key !== step} className={key === step ? 'grid gap-5' : ''}>
-            <h2 className="text-2xl font-bold">{texts.names[key]}</h2>
-            {pages[key]()}
-          </div>
-        ))}
-      <div className="flex flex-wrap justify-between gap-3 pt-2">
-        <Button look="plain" disabled={at === 0} onClick={() => go(steps[at - 1] ?? step)}>
-          {texts.back}
-        </Button>
-        {at < steps.length - 1 && (
-          <Button onClick={() => go(steps[at + 1] ?? step)}>{texts.next}</Button>
-        )}
+            {auto.state === 'failed' && (
+              <Button look="plain" onClick={() => void auto.flush()}>
+                {texts.retry}
+              </Button>
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={() => show(whole ? [] : steps)}
+            className="text-brand-ink min-h-11 font-semibold"
+          >
+            {whole ? texts.closeAll : texts.openAll}
+          </button>
+        </div>
+        <div className="border-line bg-surface divide-line divide-y overflow-clip rounded-2xl border">
+          {steps.map((key) => (
+            <Part
+              key={key}
+              id={placeOf(key)}
+              name={texts.names[key]}
+              sum={say(sumOf[key]({ course, v, offer, weighs: weighs && !kids, certificates }))}
+              open={open.includes(key)}
+              onToggle={() => toggle(key)}
+            >
+              {/* Lo que ya se abrió sigue montado: lo que tiene su propio botón no se pierde al cerrarlo */}
+              {seen.includes(key) && pages[key]()}
+            </Part>
+          ))}
+        </div>
       </div>
-    </Frame>
+      <aside
+        aria-label={texts.preview}
+        className="grid max-w-xs gap-3 xl:sticky xl:top-19 xl:max-w-none"
+      >
+        <h2 className="text-lg font-bold">{texts.preview}</h2>
+        <CourseCard
+          to={null}
+          course={{
+            id: course.id,
+            title: v.title,
+            category: v.category,
+            cover: course.cover,
+            drawing: v.drawing,
+            world: v.world,
+          }}
+        >
+          <span className="text-[0.9375rem]">
+            {say(
+              factsOf({
+                sections: course.sections.length,
+                hours: Number(v.hours),
+                mode: v.mode,
+                starts_on: v.starts_on,
+              }),
+            )}
+          </span>
+        </CourseCard>
+        {onSale && (
+          <p>
+            <b>
+              {byModules && offer.modules
+                ? moduleTexts.from(money(startOf(offer.modules)))
+                : money(onSale)}
+            </b>
+            {byModules && (
+              <span className="text-muted block text-[0.9375rem]">{moduleTexts.toStart}</span>
+            )}
+            {!byModules && (offer?.parts ?? 1) > 1 && (
+              <span className="text-muted block text-[0.9375rem]">
+                {texts.sale.each(offer?.parts ?? 1, money(eachPart(onSale, offer?.parts ?? 1)[0]))}
+              </span>
+            )}
+          </p>
+        )}
+      </aside>
+    </div>
   );
 }
 

@@ -131,7 +131,7 @@ it('los módulos se agregan por número y solo se quitan los vacíos del final',
 
 it('con la clave se entra solo, dentro de las fechas y mientras haya cupos', function (): void {
     [$course] = ($this->ready)(['enroll_key' => 'Hilo 2027', 'seats' => 2]);
-    $other = $this->school->call('POST', '/courses', ['title' => 'Otro'])->json('data.id');
+    $other = $this->school->call('POST', '/courses', ['title' => 'Otro', 'category' => ' Arte  y color '])->assertCreated()->assertJsonPath('data.category', 'Arte y color')->json('data.id');
     $this->school->call('PUT', "/courses/$other", ['enroll_key' => 'hilo 2027'])->assertJsonValidationErrorFor('enroll_key');
 
     ($this->as)('beto');

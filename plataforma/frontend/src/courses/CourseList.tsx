@@ -294,7 +294,7 @@ function CopyCourse({ course, onClose }: { course: CourseSummary; onClose: () =>
   const [starts, setStarts] = useState('');
   const form = useSubmit(async () => {
     const { id } = await courses.copy(course.id, title, starts || null);
-    navigate(`/cursos/nuevo/${id}`);
+    navigate(`/cursos/${id}`, { open: 'edit' });
   });
   return (
     <Dialog title={c.title(course.title)} onClose={onClose}>

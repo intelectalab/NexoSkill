@@ -151,7 +151,6 @@ it('la portada parte del nombre del curso, se guarda y se quita', async () => {
   // Los docentes del curso siguen ahí después de guardar
   await userEvent.click(button('Cómo se estudia'));
   expect(screen.getByRole('group', { name: 'Docentes' })).toBeInTheDocument();
-  await userEvent.click(button('Lo básico'));
 
   await userEvent.click(button('Quitar la imagen'));
   await userEvent.click(button('Sí, quitar'));

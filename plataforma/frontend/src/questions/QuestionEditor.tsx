@@ -37,6 +37,7 @@ export function QuestionEditor({
   bank,
   id,
   kind,
+  topic,
   onBank,
   onDone,
   onOther,
@@ -44,8 +45,11 @@ export function QuestionEditor({
   bank: Bank;
   id: string | null;
   kind: string | null;
+  /** El tema de la anterior, o el que se está mirando: una nueva empieza en él. */
+  topic?: string | undefined;
   onBank: (bank: Bank) => void;
-  onDone: () => void;
+  /** Con el tema, si se guardó. */
+  onDone: (topic?: string) => void;
   /** Elegir otro tipo: solo en una nueva. */
   onOther: () => void;
 }) {
@@ -62,6 +66,7 @@ export function QuestionEditor({
       bank={bank}
       question={question}
       code={code}
+      startIn={topic}
       onBank={onBank}
       onDone={onDone}
       onOther={onOther}
@@ -73,6 +78,7 @@ function EditorForm({
   bank,
   question,
   code,
+  startIn,
   onBank,
   onDone,
   onOther,
@@ -80,14 +86,18 @@ function EditorForm({
   bank: Bank;
   question: Question | null;
   code: string;
+  startIn: string | undefined;
   onBank: (bank: Bank) => void;
-  onDone: () => void;
+  /** Con el tema, si se guardó. */
+  onDone: (topic?: string) => void;
   /** Elegir otro tipo: solo en una nueva. */
   onOther: () => void;
 }) {
   const kind = kinds[code] as AnyKind;
   const [topic, setTopic] = useState(
-    question?.topic_id ?? (bank.topics.length === 1 ? (bank.topics[0]?.id ?? '') : ''),
+    question?.topic_id ??
+      (bank.topics.length === 1 ? bank.topics[0] : bank.topics.find((x) => x.id === startIn))?.id ??
+      '',
   );
   const [level, setLevel] = useState<Level>(question?.level ?? 1);
   const [examOnly, setExamOnly] = useState(question?.exam_only ?? false);
@@ -161,7 +171,7 @@ function EditorForm({
       publish: action.current === 'publish',
     };
     await (question ? questions.update(question.id, body) : questions.create(bank.id, body));
-    onDone();
+    onDone(topic);
   });
   const fields = saving.fields;
   const errors = Object.fromEntries(
@@ -185,7 +195,7 @@ function EditorForm({
     <section className="grid gap-6">
       <button
         type="button"
-        onClick={question === null ? onOther : onDone}
+        onClick={question === null ? onOther : () => onDone()}
         className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
       >
         <ArrowLeft aria-hidden="true" className="size-5" /> {question === null ? t.other : t.back}
@@ -383,7 +393,7 @@ function EditorForm({
                 {published ? t.publishChanges : t.publish}
               </Button>
             )}
-            {!readOnly && <Cancel onClose={onDone} dirty={now !== opened} />}
+            {!readOnly && <Cancel onClose={() => onDone()} dirty={now !== opened} />}
             <Button
               type="submit"
               look="plain"

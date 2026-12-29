@@ -331,6 +331,7 @@ export const texts = {
     unit: 'Materia o unidad',
     unitHint: 'Por ejemplo, «Matemática» o «Unidad 1».',
     title: 'Tema',
+    more: 'Más opciones',
     concept: 'La idea principal (opcional)',
     conceptHint: 'Un resumen corto que el alumno podrá leer antes de practicar.',
     before: 'Conviene saber antes (opcional)',

@@ -157,18 +157,17 @@ export const texts = {
   categories: {
     link: 'Categorías',
     title: 'Categorías',
-    detail: 'Con ellas se agrupan los cursos al explorarlos, en este orden.',
-    none: 'Todavía no hay ninguna. También se crean al escribirlas en un curso.',
+    detail: 'Agrupan los cursos del catálogo, en este orden.',
+    none: 'Todavía no hay ninguna. Escribe la primera aquí abajo.',
     courses: (n: number) =>
       n === 0 ? 'Ningún curso' : n === 1 ? '1 curso' : `${String(n)} cursos`,
-    actions: (name: string) => `Opciones de ${name}`,
     edit: 'Cambiar',
     up: 'Subir',
     down: 'Bajar',
     remove: 'Eliminar',
-    add: 'Agregar categoría',
+    fresh: 'Nueva categoría',
+    add: 'Agregar',
     close: 'Cerrar',
-    addTitle: 'Agregar categoría',
     editTitle: 'Cambiar categoría',
     name: 'Nombre',
     nameHint: (n: number) =>

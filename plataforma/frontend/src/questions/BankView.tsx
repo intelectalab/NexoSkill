@@ -65,6 +65,7 @@ export function BankView({
   const [choosing, setChoosing] = useState(false);
   // Aquí y no en la lista: al volver de una pregunta se sigue donde estaba
   const [filter, setFilter] = useState<Filter>({});
+  const [lastTopic, setLastTopic] = useState<string>();
   // Quien acaba de abrir su cuenta llega directo a traer sus preguntas
   useOpening(bank !== null, (what) => {
     if (what === 'import') setTaking(true);
@@ -79,13 +80,15 @@ export function BankView({
         bank={bank}
         id={editing.id}
         kind={editing.kind}
+        topic={filter.topic || lastTopic}
         onBank={setBank}
         onOther={() => {
           setEditing(null);
           setChoosing(true);
           onStarted?.();
         }}
-        onDone={() => {
+        onDone={(topic) => {
+          if (topic) setLastTopic(topic);
           setEditing(null);
           setVersion(version + 1);
           onStarted?.();

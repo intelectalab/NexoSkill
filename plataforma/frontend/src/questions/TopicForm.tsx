@@ -64,39 +64,54 @@ export function TopicForm({
           onChange={(e) => setTitle(e.target.value)}
           error={form.fields.title}
         />
-        <TextEditor
-          size="question"
-          label={t.concept}
-          hint={t.conceptHint}
-          rows={4}
-          maxLength={10000}
-          value={concept}
-          onChange={setConcept}
-          error={form.fields.concept}
-        />
-        {others.length > 0 && (
-          <fieldset className="grid gap-1">
-            <legend className="mb-1 font-semibold">{t.before}</legend>
-            {form.fields.before && <p className="text-bad font-semibold">{form.fields.before}</p>}
-            <div className="border-line max-h-56 overflow-y-auto rounded-xl border px-4 py-2">
-              {others.map((other) => (
-                <Check
-                  key={other.id}
-                  checked={before.includes(other.id)}
-                  onChange={(e) =>
-                    setBefore(
-                      e.target.checked
-                        ? [...before, other.id]
-                        : before.filter((id) => id !== other.id),
-                    )
-                  }
-                >
-                  {other.title} <span className="text-muted">· {other.unit}</span>
-                </Check>
-              ))}
-            </div>
-          </fieldset>
-        )}
+        {/* Con el nombre basta: lo opcional espera cerrado, salvo que ya tenga algo */}
+        <details
+          className="border-line rounded-xl border px-4"
+          open={
+            concept !== '' || before.length > 0 || form.fields.before !== undefined || undefined
+          }
+        >
+          <summary className="min-h-11 cursor-pointer content-center font-semibold">
+            {t.more}
+          </summary>
+          <div className="grid gap-5 pt-2 pb-4">
+            <TextEditor
+              size="question"
+              label={t.concept}
+              hint={t.conceptHint}
+              rows={4}
+              maxLength={10000}
+              value={concept}
+              onChange={setConcept}
+              error={form.fields.concept}
+            />
+            {others.length > 0 && (
+              <fieldset className="grid gap-1">
+                <legend className="mb-1 font-semibold">{t.before}</legend>
+                {form.fields.before && (
+                  <p className="text-bad font-semibold">{form.fields.before}</p>
+                )}
+                <div className="border-line max-h-56 overflow-y-auto rounded-xl border px-4 py-2">
+                  {others.map((other) => (
+                    <Check
+                      key={other.id}
+                      checked={before.includes(other.id)}
+                      onChange={(e) =>
+                        setBefore(
+                          e.target.checked
+                            ? [...before, other.id]
+                            : before.filter((id) => id !== other.id),
+                        )
+                      }
+                    >
+                      {other.title} <span className="text-muted">· {other.unit}</span>
+                    </Check>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+          </div>
+        </details>
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={form.busy}>
             {texts.save}

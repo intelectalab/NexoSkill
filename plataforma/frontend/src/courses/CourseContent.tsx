@@ -1,14 +1,4 @@
-import {
-  ArrowDown,
-  ArrowUp,
-  Copy,
-  EyeOff,
-  GripVertical,
-  Lock,
-  type LucideIcon,
-  Plus,
-  X,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, EyeOff, GripVertical, Lock, Plus, X } from 'lucide-react';
 import { type DragEvent, type ReactNode, useContext, useState } from 'react';
 
 import { WriteMaterial } from '../ai/WriteMaterial';
@@ -19,6 +9,7 @@ import { TemplateContext, useSay } from '../template';
 import type { Level } from '../theme/palette';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
+import { IconButton } from '../ui/IconButton';
 import { Notice } from '../ui/Notice';
 import { RichText } from '../ui/RichText';
 import { AddDialog } from './AddDialog';
@@ -34,31 +25,6 @@ import { addPackage, send } from './uploads';
 const t = texts.editor;
 const MOVING = 'application/x-nexoskill-item';
 const SECTION = 'application/x-nexoskill-section';
-
-function IconButton({
-  label,
-  icon: Icon,
-  onClick,
-  disabled,
-}: {
-  label: string;
-  icon: LucideIcon;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={disabled}
-      className="text-muted hover:bg-soft hover:text-ink grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-30"
-    >
-      <Icon aria-hidden="true" className="size-5" />
-    </button>
-  );
-}
 
 type Section = Draft['sections'][number];
 type Open =

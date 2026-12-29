@@ -19,6 +19,7 @@ import { courses } from '../api';
 import { ArtCredit, CourseArt } from '../CourseArt';
 import { texts as common } from '../texts';
 import { drawingOf, worldColors, worldOf } from '../world';
+import { CategoryField } from './CategoryField';
 import { Pair } from './controls';
 import { CoverEditor } from './CoverEditor';
 import { texts } from './texts';
@@ -30,8 +31,8 @@ export function Basic({
   categories,
   ...step
 }: StepProps & {
-  /** Las que ya se usan en la institución. */
-  categories: string[];
+  /** Las de la institución. Null: todavía no llegan. */
+  categories: string[] | null;
 }) {
   const say = useSay();
   const { v, set, fields } = step;
@@ -46,23 +47,12 @@ export function Basic({
         error={fields.title}
       />
       <Pair>
-        <div>
-          <Field
-            label={t.category}
-            hint={t.categoryHint}
-            list="categorias"
-            value={v.category}
-            maxLength={60}
-            autoComplete="off"
-            onChange={(e) => set({ category: e.target.value })}
-            error={fields.category}
-          />
-          <datalist id="categorias">
-            {categories.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-        </div>
+        <CategoryField
+          value={v.category}
+          known={categories}
+          onChange={(category) => set({ category })}
+          error={fields.category}
+        />
         {!kids && (
           <Select
             label={t.difficulty}

@@ -1436,6 +1436,30 @@ it('el docente crea una pregunta desde el ejemplo y ve los errores en su campo',
   expect(sent[1]).toMatchObject({ publish: false });
 });
 
+it('la siguiente pregunta empieza en el tema de la anterior', async () => {
+  const user = userEvent.setup();
+  routes = {
+    'GET /bank': () =>
+      json({
+        data: { id: 'b', course_id: null, topics: [topic, { ...topic, id: 't2', title: 'Aire' }] },
+      }),
+    'GET /banks/b/questions': () => page(),
+    'POST /banks/b/questions': () => json({ data: {} }, 201),
+  };
+  render(<BankView />);
+  const start = async () => {
+    await user.click(await screen.findByRole('button', { name: 'Crear pregunta' }));
+    await user.click(screen.getByRole('button', { name: 'Crear: Opción múltiple' }));
+    await screen.findByRole('button', { name: 'Publicar' });
+  };
+  await start();
+  expect(screen.getByLabelText('Tema')).toHaveValue('');
+  await user.selectOptions(screen.getByLabelText('Tema'), 't2');
+  await user.click(screen.getByRole('button', { name: 'Publicar' }));
+  await start();
+  expect(screen.getByLabelText('Tema')).toHaveValue('t2');
+});
+
 const taken = (number: number, over: object = {}) => ({
   number,
   line: null,

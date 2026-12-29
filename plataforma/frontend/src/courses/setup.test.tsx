@@ -1,5 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { areaOf, fitsWide } from '../questions/crop';
@@ -7,7 +8,9 @@ import { Office } from '../permissions';
 import { PLAIN, TemplateContext } from '../template';
 import { CourseList } from './CourseList';
 import { MyCourses } from './Learn';
+import type { Draft } from './api';
 import { NewCourse } from './setup/NewCourse';
+import { Setup } from './setup/Setup';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 let routes: Record<string, (body: unknown) => Response>;
@@ -33,7 +36,24 @@ const card = (over: object) => ({
   ...over,
 });
 
+const published = vi.fn();
+/** Los «Ajustes» del curso guardado. */
+function Settings() {
+  const [course, setCourse] = useState(
+    () => ({ ...saved, teachers: [], can_choose_teachers: false }) as unknown as Draft,
+  );
+  return (
+    <Setup
+      course={course}
+      onSaved={(next) => setCourse({ ...course, ...next })}
+      onPublished={published}
+    />
+  );
+}
+
 beforeEach(() => {
+  published.mockClear();
+  Element.prototype.scrollIntoView = () => undefined;
   calls.length = 0;
   saved = {
     id: 'c1',
@@ -140,25 +160,87 @@ it('duplicar pide el nombre y, si el original tenía fecha, la nueva', async () 
   await userEvent.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: 'Duplicar' }),
   );
-  await waitFor(() => expect(location.pathname).toBe('/cursos/nuevo/n1'));
+  await waitFor(() => expect(location.pathname).toBe('/cursos/n1'));
   expect(sent('POST /courses/a/copy')).toEqual([
     { title: 'Costura (copia)', starts_on: '2027-05-01' },
   ]);
 });
 
-it('con solo el nombre ya hay curso', async () => {
+it('con solo el nombre ya hay curso, y se abre para ponerle contenido', async () => {
   routes['POST /courses'] = () => json({ data: saved }, 201);
   render(<NewCourse id={null} />);
-  expect(screen.getByRole('button', { name: 'Fechas' })).toBeDisabled();
-  await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Costura');
-  await userEvent.click(screen.getByRole('button', { name: 'Crear y seguir configurando' }));
-  await waitFor(() => expect(location.pathname).toBe('/cursos/nuevo/c1'));
-  expect(sent('POST /courses')).toEqual([{ title: 'Costura' }]);
+  await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Costura{Enter}');
+  await waitFor(() => expect(location.pathname).toBe('/cursos/c1'));
+  expect(sent('POST /courses')).toEqual([{ title: 'Costura', category: null }]);
+  expect(history.state).toEqual({ open: 'edit' });
 });
 
-it('guarda solo, junta lo que se escribió y se pasa de un paso a otro en cualquier orden', async () => {
+it('la categoría se elige de la lista o se escribe ahí mismo', async () => {
+  routes['POST /courses'] = () => json({ data: saved }, 201);
+  render(<NewCourse id={null} />);
+  await screen.findByRole('option', { name: 'Moda' });
+  await userEvent.selectOptions(screen.getByLabelText('Categoría'), '+ Nueva categoría');
+  expect(screen.getByLabelText('Nueva categoría')).toHaveFocus();
+  await userEvent.type(screen.getByLabelText('Nueva categoría'), 'Arte');
+  await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Bordado');
+  await userEvent.click(screen.getByRole('button', { name: 'Crear curso' }));
+  await waitFor(() =>
+    expect(sent('POST /courses')).toEqual([{ title: 'Bordado', category: 'Arte' }]),
+  );
+});
+
+it('sin categorías todavía, la primera se escribe directamente', async () => {
+  routes['GET /courses'] = () => json({ data: [], categories: [] });
+  routes['POST /courses'] = () => json({ data: saved }, 201);
+  render(<NewCourse id={null} />);
+  await userEvent.type(await screen.findByLabelText('Categoría (opcional)'), 'Arte');
+  await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Bordado{Enter}');
+  await waitFor(() =>
+    expect(sent('POST /courses')).toEqual([{ title: 'Bordado', category: 'Arte' }]),
+  );
+});
+
+it('la dirección de los pasos de antes lleva a los ajustes', () => {
   render(<NewCourse id="c1" />);
-  await userEvent.type(await screen.findByLabelText('Categoría'), 'Moda');
+  expect(location.pathname).toBe('/cursos/c1/ajustes');
+});
+
+it('en los ajustes, una categoría nueva se guarda al terminar de escribirla', async () => {
+  render(<Settings />);
+  await screen.findByRole('option', { name: 'Moda' });
+  await userEvent.selectOptions(screen.getByLabelText('Categoría'), '+ Nueva categoría');
+  await userEvent.type(screen.getByLabelText('Nueva categoría'), 'Art');
+  await new Promise((done) => setTimeout(done, 900));
+  expect(sent('PUT /courses/c1')).toEqual([]);
+  await userEvent.type(screen.getByLabelText('Nueva categoría'), 'e{Enter}');
+  await waitFor(() => expect(sent('PUT /courses/c1')).toEqual([{ category: 'Arte' }]), {
+    timeout: 2000,
+  });
+  expect(screen.getByLabelText('Categoría')).toHaveValue('Arte');
+});
+
+it('cada parte dice lo que tiene puesto, y se abren varias a la vez', async () => {
+  render(<Settings />);
+  const dates = screen.getByRole('button', { name: 'Fechas' });
+  expect(dates).toHaveAttribute('aria-expanded', 'false');
+  expect(dates).toHaveAccessibleDescription('Sin fechas');
+  await userEvent.click(dates);
+  await userEvent.type(await screen.findByLabelText('Empieza'), '2027-01-12');
+  expect(dates).toHaveAccessibleDescription('Desde el 12 de enero de 2027');
+  expect(screen.getByLabelText('Nombre del curso')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir todo' }));
+  expect(screen.getByRole('button', { name: 'Quién entra' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Cerrar todo' }));
+  expect(dates).toHaveAttribute('aria-expanded', 'false');
+});
+
+it('guarda solo, junta lo que se escribió y se abre cualquier parte en cualquier orden', async () => {
+  render(<Settings />);
+  await screen.findByRole('option', { name: 'Moda' });
+  await userEvent.selectOptions(screen.getByLabelText('Categoría'), 'Moda');
   await userEvent.selectOptions(screen.getByLabelText('Nivel'), 'BASIC');
   await userEvent.click(screen.getByRole('button', { name: 'Fechas' }));
   await waitFor(() =>
@@ -179,7 +261,7 @@ it('un dato mal escrito no detiene a los demás', async () => {
           422,
         )
       : json({ data: { ...saved, ...(body as object) } });
-  render(<NewCourse id="c1" />);
+  render(<Settings />);
   await userEvent.click(await screen.findByRole('button', { name: 'Quién entra' }));
   await userEvent.click(screen.getByLabelText('Con una clave de inscripción'));
   await userEvent.type(screen.getByLabelText('Clave'), 'hilo');
@@ -191,7 +273,7 @@ it('un dato mal escrito no detiene a los demás', async () => {
 });
 
 it('escribir el número de módulos no quita ninguno a medio escribir', async () => {
-  render(<NewCourse id="c1" />);
+  render(<Settings />);
   await userEvent.click(await screen.findByRole('button', { name: 'Cómo se estudia' }));
   const field = screen.getByLabelText('Módulos');
   await userEvent.clear(field);
@@ -203,17 +285,17 @@ it('escribir el número de módulos no quita ninguno a medio escribir', async ()
   });
 });
 
-it('al final dice qué falta, y publicar lleva al curso', async () => {
+it('al final dice qué falta, y se publica ahí mismo', async () => {
   routes['POST /courses/c1/publish'] = () => json({ data: { version: 1 } });
-  render(<NewCourse id="c1" />);
+  render(<Settings />);
   await userEvent.click(await screen.findByRole('button', { name: 'Revisar y publicar' }));
   expect(screen.getByText('«Unidad 1» no tiene contenido')).toBeInTheDocument();
   expect(screen.getByText('La fecha de inicio')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Publicar' }));
-  await waitFor(() => expect(location.pathname).toBe('/cursos/c1'));
+  await waitFor(() => expect(published).toHaveBeenCalled());
 });
 
-it('el paso de venta solo está donde se vende, y guarda el precio con sus cuotas', async () => {
+it('la parte de venta solo está donde se vende, y guarda el precio con sus cuotas', async () => {
   const offer = {
     id: 'c1',
     title: 'Costura',
@@ -227,7 +309,7 @@ it('el paso de venta solo está donde se vende, y guarda el precio con sus cuota
   };
   routes['GET /sales/offers/c1'] = () => json({ data: offer });
   routes['PUT /sales/offers/c1'] = () => json({});
-  const { unmount } = render(<NewCourse id="c1" />);
+  const { unmount } = render(<Settings />);
   expect(await screen.findByRole('button', { name: 'Fechas' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Venta y pagos' })).toBeNull();
   unmount();
@@ -235,7 +317,7 @@ it('el paso de venta solo está donde se vende, y guarda el precio con sus cuota
   const teacher = render(
     <Office value={false}>
       <TemplateContext value={{ ...PLAIN, off: [] }}>
-        <NewCourse id="c1" />
+        <Settings />
       </TemplateContext>
     </Office>,
   );
@@ -245,7 +327,7 @@ it('el paso de venta solo está donde se vende, y guarda el precio con sus cuota
 
   render(
     <TemplateContext value={{ ...PLAIN, off: [] }}>
-      <NewCourse id="c1" />
+      <Settings />
     </TemplateContext>,
   );
   await userEvent.click(await screen.findByRole('button', { name: 'Venta y pagos' }));
@@ -337,7 +419,7 @@ it('cada módulo se abre a su manera, y el porcentaje se pide donde sirve', asyn
     ...saved,
     sections: ['Uno', 'Dos', 'Tres'].map((title, i) => ({ id: `s${String(i)}`, title, items: [] })),
   };
-  render(<NewCourse id="c1" />);
+  render(<Settings />);
   await userEvent.click(await screen.findByRole('button', { name: 'Cómo se estudia' }));
   await userEvent.selectOptions(screen.getByLabelText('Los módulos se abren'), 'each');
   // Al elegirlo, uno detrás de otro; el primero no espera a nadie

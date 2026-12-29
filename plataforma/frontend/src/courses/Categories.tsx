@@ -1,5 +1,6 @@
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
+import { ArrowDown, ArrowUp, Pencil, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { asApiError } from '../http';
@@ -11,8 +12,8 @@ import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
+import { IconButton } from '../ui/IconButton';
 import { Loaded } from '../ui/Loaded';
-import { Menu } from '../ui/Menu';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
@@ -21,13 +22,18 @@ import { texts } from './texts';
 
 const t = texts.categories;
 
-/** Con qué se agrupan los cursos: nombre, dibujo y orden. */
+/** Con qué se agrupan los cursos. Todo se hace en la misma lista; el dibujo, al cambiarla. */
 export function Categories({ onClose }: { onClose: () => void }) {
   const say = useSay();
   const [list, error, setList] = useLoad(categories.list, 'categorias');
-  const [editing, setEditing] = useState<Category | 'new' | null>(null);
+  const [editing, setEditing] = useState<Category | null>(null);
   const [removing, setRemoving] = useState<Category | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const add = useSubmit(async () => {
+    setList(await categories.save(null, { name, drawing: null }));
+    setName('');
+  });
   const move = (from: number, to: number) => {
     if (!list) return;
     const next = moved(list, from, to);
@@ -42,7 +48,7 @@ export function Categories({ onClose }: { onClose: () => void }) {
   if (editing !== null)
     return (
       <Edit
-        category={editing === 'new' ? null : editing}
+        category={editing}
         onSaved={(next) => {
           setList(next);
           setEditing(null);
@@ -72,36 +78,65 @@ export function Categories({ onClose }: { onClose: () => void }) {
             ) : (
               <ul className="border-line divide-line divide-y rounded-2xl border">
                 {all.map((c, i) => (
-                  <li key={c.id} className="flex items-center gap-3 px-4 py-2">
-                    <span className="border-line grid size-12 shrink-0 place-items-center rounded-lg border bg-white">
-                      {c.drawing && <img src={drawing(c.drawing).url} alt="" className="size-10" />}
-                    </span>
-                    <span className="min-w-0 flex-1">
+                  <li
+                    key={c.id}
+                    className="flex flex-wrap items-center justify-end gap-x-3 px-4 py-2"
+                  >
+                    {c.drawing && (
+                      <img src={drawing(c.drawing).url} alt="" className="size-10 shrink-0" />
+                    )}
+                    <span className="min-w-40 flex-1">
                       <span className="block font-semibold break-words">{c.name}</span>
                       <span className="text-muted text-[0.9375rem]">
                         {say(t.courses(c.courses))}
                       </span>
                     </span>
-                    <Menu
-                      label={t.actions(c.name)}
-                      actions={[
-                        { label: t.edit, run: () => setEditing(c) },
-                        ...(i > 0 ? [{ label: t.up, run: () => move(i, i - 1) }] : []),
-                        ...(i < all.length - 1
-                          ? [{ label: t.down, run: () => move(i, i + 1) }]
-                          : []),
-                        { label: t.remove, run: () => setRemoving(c) },
-                      ]}
-                    />
+                    <span className="flex">
+                      <IconButton
+                        label={`${t.up}: ${c.name}`}
+                        icon={ArrowUp}
+                        disabled={i === 0}
+                        onClick={() => move(i, i - 1)}
+                      />
+                      <IconButton
+                        label={`${t.down}: ${c.name}`}
+                        icon={ArrowDown}
+                        disabled={i === all.length - 1}
+                        onClick={() => move(i, i + 1)}
+                      />
+                      <IconButton
+                        label={`${t.edit}: ${c.name}`}
+                        icon={Pencil}
+                        onClick={() => setEditing(c)}
+                      />
+                      <IconButton
+                        label={`${t.remove}: ${c.name}`}
+                        icon={X}
+                        onClick={() => setRemoving(c)}
+                      />
+                    </span>
                   </li>
                 ))}
               </ul>
             )
           }
         </Loaded>
-        <div className="flex flex-wrap gap-3">
-          <Button onClick={() => setEditing('new')}>{t.add}</Button>
-        </div>
+        <form onSubmit={add.onSubmit} noValidate className="grid gap-3">
+          {add.message && <Notice>{add.message}</Notice>}
+          <Field
+            label={t.fresh}
+            value={name}
+            maxLength={60}
+            autoComplete="off"
+            onChange={(e) => setName(e.target.value)}
+            error={add.fields.name}
+            suffix={
+              <Button type="submit" disabled={add.busy || name.trim() === ''}>
+                {t.add}
+              </Button>
+            }
+          />
+        </form>
       </div>
     </Dialog>
   );
@@ -112,22 +147,22 @@ function Edit({
   onSaved,
   onClose,
 }: {
-  category: Category | null;
+  category: Category;
   onSaved: (list: Category[]) => void;
   onClose: () => void;
 }) {
   const say = useSay();
-  const [name, setName] = useState(category?.name ?? '');
-  const [picked, setPicked] = useState(category?.drawing ?? null);
+  const [name, setName] = useState(category.name);
+  const [picked, setPicked] = useState(category.drawing);
   const form = useSubmit(async () =>
-    onSaved(await categories.save(category?.id ?? null, { name, drawing: picked })),
+    onSaved(await categories.save(category.id, { name, drawing: picked })),
   );
   return (
-    <Dialog title={category ? t.editTitle : t.addTitle} wide onClose={onClose}>
+    <Dialog title={t.editTitle} wide onClose={onClose}>
       <form onSubmit={form.onSubmit} noValidate className="grid gap-5">
         <Field
           label={t.name}
-          hint={category && category.courses > 0 ? say(t.nameHint(category.courses)) : undefined}
+          hint={category.courses > 0 ? say(t.nameHint(category.courses)) : undefined}
           value={name}
           maxLength={60}
           onChange={(e) => setName(e.target.value)}

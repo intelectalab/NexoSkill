@@ -462,8 +462,8 @@ export const courses = {
   /** Null: ya no se publica solo. */
   schedule: (id: string, at: string | null) =>
     request<Data<Draft>>('PUT', `/courses/${id}/schedule`, { body: { at } }).then(draft),
-  create: (title: string) =>
-    request<Data<Draft>>('POST', '/courses', { body: { title } }).then(draft),
+  create: (title: string, category: string | null) =>
+    request<Data<Draft>>('POST', '/courses', { body: { title, category } }).then(draft),
   get: (id: string, signal?: AbortSignal) =>
     request<Data<Draft>>('GET', `/courses/${id}`, signal ? { signal } : {}).then(draft),
   settings: (id: string, body: SetupInput) =>

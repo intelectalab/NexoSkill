@@ -91,6 +91,8 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
   }, [id, attempt]);
   // Desde el panel se llega directo a la asistencia o a la agenda
   useOpening(course !== null, (what) => {
+    // Recién creado: se abre listo para ponerle contenido
+    if (what === 'edit') return setEditing(true);
     if (what === 'mock') return setCreating(true);
     if (what === 'ai-review') return setReviewing(true);
     // Desde el calendario: «Crear y completar»
@@ -297,7 +299,6 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
             course={course}
             onSaved={setCourse}
             onPublished={() => setNotice(say(setupTexts.publish.done))}
-            onLeave={() => setTab(only ? 'evaluations' : 'content')}
           />
         )}
       </section>

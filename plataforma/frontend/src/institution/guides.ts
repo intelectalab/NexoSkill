@@ -154,7 +154,7 @@ const administrator: Record<string, HowTo> = {
   },
   '/cursos': {
     steps: [
-      'Toca «Crear curso» y sigue los pasos: datos, imagen y docentes.',
+      'Toca «Crear curso», escribe su nombre y empieza a llenarlo. Lo demás está en «Ajustes».',
       'Agrega su contenido y a sus alumnos.',
       'Publícalo: hasta entonces, los alumnos no lo ven.',
     ],
