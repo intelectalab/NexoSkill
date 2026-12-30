@@ -35,6 +35,9 @@ abstract class TestCase extends BaseTestCase
         }
 
         parent::tearDown();
+
+        // Leer un archivo pone un tope de dos minutos, que aquí seguiría contando para todas las pruebas que faltan
+        set_time_limit(0);
     }
 
     private static function rebuildDatabase(): void
