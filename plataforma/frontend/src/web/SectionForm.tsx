@@ -9,7 +9,7 @@ import { TextArea } from '../ui/TextArea';
 import { TextEditor } from '../ui/TextEditor';
 import type { Item, Section } from './api';
 import { ImageField } from './ImageField';
-import { blankItem } from './sections';
+import { blankItem, listed } from './sections';
 import { texts } from './texts';
 
 const t = texts.fields;
@@ -18,6 +18,11 @@ const lists = {
   REVIEWS: [t.reviews, t.review],
   FAQ: [t.questions, t.question],
   GALLERY: [t.gallery, t.addPhoto],
+  WHY: [t.reasons, t.reason],
+  HERO: [t.slides, t.addPhoto],
+  STATS: [t.stats, t.stat],
+  LOGOS: [t.logos, t.logo],
+  EVENTS: [t.events, t.event],
 } as const;
 
 /** Lo que se escribe en una sección. */
@@ -38,7 +43,7 @@ export function SectionForm({
 }) {
   const { kind, items } = section;
   const withButton = kind === 'HERO' || kind === 'WHY' || kind === 'TEXT';
-  const list = kind in lists ? lists[kind as keyof typeof lists] : null;
+  const list = listed(section) ? lists[kind as keyof typeof lists] : null;
   const setItem = (at: number, change: Partial<Item>) =>
     onChange({ items: items.map((item, i) => (i === at ? { ...item, ...change } : item)) });
   const goes = Object.fromEntries(
@@ -93,11 +98,35 @@ export function SectionForm({
             <TextArea label={t.answer} rows={3} {...text('text')} />
           </>
         );
+      case 'WHY':
+        return (
+          <>
+            <Field label={texts.live.reason} {...text('title')} />
+            <TextArea label={texts.live.explain} rows={2} {...text('text')} />
+          </>
+        );
+      case 'STATS':
+        return (
+          <>
+            <Field label={texts.live.number} {...text('title')} />
+            <Field label={texts.live.counts} {...text('detail')} />
+          </>
+        );
+      case 'EVENTS':
+        return (
+          <>
+            <Field label={texts.live.when} {...text('detail')} />
+            <Field label={texts.live.event} {...text('title')} />
+            <TextArea label={t.more} rows={2} {...text('text')} />
+          </>
+        );
       default:
         return (
           <>
             {photo}
-            <Field label={t.shows} {...text('title')} />
+            {kind !== 'HERO' && (
+              <Field label={kind === 'LOGOS' ? texts.live.logoName : t.shows} {...text('title')} />
+            )}
           </>
         );
     }
@@ -121,6 +150,17 @@ export function SectionForm({
         error={error('text')}
         onChange={(text) => onChange({ text })}
       />
+      {kind === 'VIDEO' && (
+        <Field
+          label={texts.live.video}
+          hint={texts.live.videoHint}
+          type="url"
+          maxLength={500}
+          value={section.link ?? ''}
+          error={error('link')}
+          onChange={(e) => onChange({ link: e.target.value || null })}
+        />
+      )}
       {withButton && images && (
         <ImageField
           label={section.image ? t.changeImage : t.image}

@@ -32,6 +32,7 @@ use App\Modules\Sales\Http\OnlineController;
 use App\Modules\Sales\Http\PlanController;
 use App\Modules\Sales\Http\SalesController;
 use App\Modules\Sales\Http\WebController;
+use App\Modules\Sales\Http\WebDesignController;
 use App\Modules\Sales\Http\WebPageController;
 use App\Modules\Sales\Infrastructure\Culqi;
 use App\Modules\Sales\Infrastructure\MercadoPago;
@@ -131,6 +132,9 @@ final class SalesServiceProvider extends ServiceProvider
 
             // Es de toda la institución, venda cursos o no
             Route::prefix('institution/web')->middleware(['person:COORDINATOR', 'may:institution.manage'])->group(function (): void {
+                Route::get('designs', [WebDesignController::class, 'index']);
+                Route::post('designs', [WebDesignController::class, 'store']);
+                Route::delete('designs/{design}', [WebDesignController::class, 'destroy'])->whereUuid('design');
                 Route::get('/', [WebPageController::class, 'show']);
                 Route::put('/', [WebPageController::class, 'save']);
                 Route::put('open', [WebPageController::class, 'turn']);

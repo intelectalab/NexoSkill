@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, EyeOff, GripVertical, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, EyeOff, GripVertical, Palette, Plus, Trash2 } from 'lucide-react';
 import { type DragEvent, type ReactNode, useContext, useState } from 'react';
 
 import { Button } from '../ui/Button';
@@ -8,7 +8,8 @@ import { RichText } from '../ui/RichText';
 import { TextEditor } from '../ui/TextEditor';
 import { TextToolsContext } from '../ui/text/upload';
 import type { Item, Page, Section } from './api';
-import { nameOf } from './sections';
+import { Design } from './Design';
+import { nameOf, ONCE } from './sections';
 import { texts } from './texts';
 
 const t = texts.live;
@@ -28,6 +29,9 @@ export interface PageEdit {
   onHide: (id: string) => void;
   onRemove: (id: string) => void;
   onAdd: (after: string) => void;
+  /** Null: de esta va una sola. */
+  onCopy: ((id: string) => void) | null;
+  onKeep: (id: string) => void;
 }
 
 /** Una sección con sus botones. Se elige al tocarla. */
@@ -45,6 +49,7 @@ export function Around({
   children: ReactNode;
 }) {
   const [over, setOver] = useState(false);
+  const [designing, setDesigning] = useState(false);
   const on = edit.chosen === section.id;
   const name = nameOf(section);
   const act = 'hover:bg-soft grid size-10 place-items-center rounded-full disabled:opacity-30';
@@ -91,6 +96,15 @@ export function Around({
           >
             <GripVertical className="size-5" />
           </span>
+          <button
+            type="button"
+            aria-expanded={designing && on}
+            aria-label={texts.design.of(name)}
+            onClick={() => setDesigning(!(designing && on))}
+            className="text-brand-ink hover:bg-soft flex min-h-10 items-center gap-1.5 rounded-full px-3 font-semibold"
+          >
+            <Palette aria-hidden="true" className="size-5" /> {texts.design.open}
+          </button>
           {(
             [
               [t.up(name), ArrowUp, first, () => edit.onStep(section.id, -1)],
@@ -112,6 +126,17 @@ export function Around({
             </button>
           ))}
         </div>
+      )}
+      {edit.own && on && designing && (
+        <Design
+          section={section}
+          onChange={(change) => edit.onSection(section.id, change)}
+          onCopy={
+            ONCE.includes(section.kind) || !edit.onCopy ? null : () => edit.onCopy?.(section.id)
+          }
+          onKeep={() => edit.onKeep(section.id)}
+          onClose={() => setDesigning(false)}
+        />
       )}
       {edit.own && on && (
         <button

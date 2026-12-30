@@ -9,6 +9,7 @@ import { Link } from '../ui/Link';
 import type { Institution } from './api';
 import { LogoField } from './LogoField';
 import { texts as t } from './lookTexts';
+import { MyStyles } from './MyStyles';
 import { StyleEditor } from './StyleEditor';
 import { texts } from './texts';
 
@@ -83,6 +84,7 @@ function Brand({
           <p className="text-muted max-w-prose text-lg">{t.detail}</p>
         </>
       }
+      ready={(draft, put) => <MyStyles draft={draft} put={put} />}
       bring={({ brand_color, look }, put) => (
         <>
           <LogoField logo={logo} onLogo={(next) => onSaved({ logo: next })} />

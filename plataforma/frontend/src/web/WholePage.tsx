@@ -6,9 +6,10 @@ import { Check } from '../ui/Check';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
+import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { TextEditor } from '../ui/TextEditor';
-import { NETWORKS, type Page } from './api';
+import { type Goes, NETWORKS, type Page } from './api';
 import { ImageField } from './ImageField';
 import { menuName } from './sections';
 import { texts } from './texts';
@@ -34,7 +35,10 @@ export function WholePage({
   const [open, setOpen] = useState<Panel | null>(null);
   const row =
     'border-line hover:bg-soft flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-4 py-2 text-left font-semibold no-underline';
-  const input = (field: keyof Omit<Page, 'sections'>, max: number) => ({
+  const input = (
+    field: keyof Omit<Page, 'sections' | 'float' | 'motion' | 'notice_to'>,
+    max: number,
+  ) => ({
     value: page[field] ?? '',
     maxLength: max,
     error: fields[field],
@@ -75,6 +79,30 @@ export function WholePage({
           <div className="grid gap-5">
             {open === 'menu' && (
               <>
+                <Field label={t.noticeText} hint={t.noticeHint} {...input('notice', 160)} />
+                {page.notice && (
+                  <Select
+                    label={t.noticeTo}
+                    options={{ '': t.noticeStays, ...texts.fields.goes }}
+                    value={page.notice_to ?? ''}
+                    onChange={(e) =>
+                      onChange({ notice_to: (e.target.value || null) as Goes | null })
+                    }
+                  />
+                )}
+                <Check checked={page.float} onChange={(e) => onChange({ float: e.target.checked })}>
+                  {t.float}
+                  {page.float && !page.whatsapp && (
+                    <span className="text-warn block">{t.floatNeeds}</span>
+                  )}
+                </Check>
+                <Check
+                  checked={page.motion}
+                  onChange={(e) => onChange({ motion: e.target.checked })}
+                >
+                  {t.motion}
+                  <span className="text-muted block">{t.motionHint}</span>
+                </Check>
                 {own && (
                   <fieldset>
                     <legend className="mb-1 font-semibold">{t.menuPick}</legend>

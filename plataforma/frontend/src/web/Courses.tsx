@@ -17,16 +17,21 @@ import { texts } from './texts';
 const t = texts.page;
 const box = 'border-line bg-surface grid content-start gap-3 rounded-2xl border p-5';
 const grid = 'grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3';
+/** En una fila que se desliza con el dedo o con las flechas del teclado. */
+export const strip =
+  'flex snap-x gap-4 overflow-x-auto pb-3 *:w-72 *:max-w-[85%] *:shrink-0 *:snap-start';
 export type Wanted = { id: string; title: string; bundle: boolean };
 
 /** Los cursos, los planes y los paquetes que se venden, tal como están en el catálogo. */
 export function Courses({
   stock: { courses, bundles, plans },
   all,
+  look = 'GRID',
   onAsk,
 }: {
   stock: Stock;
   all: boolean;
+  look?: string;
   onAsk: (wanted: Wanted) => void;
 }) {
   const say = useSay();
@@ -34,28 +39,14 @@ export function Courses({
   // Sin ninguno destacado se ven todos: la sección no puede quedar vacía por eso
   const whole = all || featured.length === 0;
   if (courses.length + bundles.length + plans.length === 0) return <p>{say(t.noCourses)}</p>;
-  if (!whole) return <CourseCards title={null} courses={featured} onAsk={onAsk} />;
+  if (!whole) return <CourseCards title={null} look={look} courses={featured} onAsk={onAsk} />;
   return (
     <div className="grid gap-6">
-      <CourseCards title={null} courses={featured} onAsk={onAsk} />
+      <CourseCards title={null} look={look} courses={featured} onAsk={onAsk} />
       {plans.length > 0 && (
         <section className="grid gap-3">
           <h3 className="text-xl font-bold">{sale.catalog.plans}</h3>
-          <ul className={grid}>
-            {plans.map((plan) => (
-              <li key={plan.id} className={box}>
-                <PlanDetail plan={plan} />
-                <Button
-                  look="plain"
-                  className="justify-self-start"
-                  aria-label={`${t.want}: ${plan.title}`}
-                  onClick={() => onAsk({ ...plan, bundle: false })}
-                >
-                  {t.want}
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <PlanCards plans={plans} onAsk={onAsk} />
         </section>
       )}
       {bundles.length > 0 && (
@@ -80,6 +71,7 @@ export function Courses({
         </section>
       )}
       <CourseCards
+        look={look}
         title={
           featured.length > 0
             ? say(sale.catalog.others)
@@ -94,12 +86,43 @@ export function Courses({
   );
 }
 
+/** Los planes por mes, con su precio. */
+export function PlanCards({
+  plans,
+  look = 'GRID',
+  onAsk,
+}: {
+  plans: Stock['plans'];
+  look?: string;
+  onAsk: (wanted: Wanted) => void;
+}) {
+  return (
+    <ul className={look === 'STRIP' ? strip : grid}>
+      {plans.map((plan) => (
+        <li key={plan.id} className={`${box} text-ink text-left`}>
+          <PlanDetail plan={plan} />
+          <Button
+            look="plain"
+            className="justify-self-start"
+            aria-label={`${t.want}: ${plan.title}`}
+            onClick={() => onAsk({ ...plan, bundle: false })}
+          >
+            {t.want}
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Las tarjetas de los cursos, con su portada y su precio. */
 function CourseCards({
   title,
+  look,
   courses,
   onAsk,
 }: {
+  look: string;
   title: string | null;
   courses: WebCourse[];
   onAsk: (wanted: Wanted) => void;
@@ -112,12 +135,12 @@ function CourseCards({
   return (
     <section className="grid gap-3">
       {title && <h3 className="text-xl font-bold">{title}</h3>}
-      <ul className={grid}>
+      <ul className={look === 'STRIP' ? strip : look === 'LIST' ? 'grid gap-4' : grid}>
         {courses.map((course) => (
           <li
             key={course.id}
             id={`curso-${course.id}`}
-            className={`${box} scroll-mt-20 ${course.id === asked ? 'outline-brand-ink outline-3' : ''}`}
+            className={`${box} text-ink text-left scroll-mt-20 ${look === 'LIST' ? '@2xl:grid-cols-[16rem_1fr] @2xl:[&>*:first-child]:row-span-4' : ''} ${course.id === asked ? 'outline-brand-ink outline-3' : ''}`}
           >
             <Cover course={course} />
             {course.summary && (

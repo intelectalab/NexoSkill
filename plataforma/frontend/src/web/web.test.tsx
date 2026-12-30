@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { InstitutionPage } from '../institution/InstitutionPage';
 import { PLAIN } from '../template';
 import type { Page, Section } from './api';
-import { blankItem, newSection } from './sections';
+import { PRESETS, withPreset } from './presets';
+import { blankItem, LOOKS, newSection } from './sections';
 
 const part = (kind: Section['kind'], more: Partial<Section> = {}): Section => ({
   ...newSection(kind, kind.toLowerCase()),
@@ -13,6 +14,10 @@ const part = (kind: Section['kind'], more: Partial<Section> = {}): Section => ({
 });
 const page = (sections: Section[], more: Partial<Page> = {}): Page => ({
   sections,
+  notice: null,
+  notice_to: null,
+  float: false,
+  motion: false,
   foot: null,
   phone: null,
   email: null,
@@ -298,4 +303,119 @@ it('se escribe sobre la misma página, se deshace, y un enlace no saca de la pan
   const plain = within(await edit({ own_brand: false }));
   expect(plain.getByRole('textbox', { name: 'Título de Portada' })).toBeVisible();
   expect(plain.queryByRole('button', { name: /^Quitar la sección/ })).toBeNull();
+});
+
+it('el diseño se cambia en un solo lugar, y se duplica o se guarda la sección', async () => {
+  const why = part('WHY', {
+    title: 'Razones',
+    items: [{ ...blankItem, title: 'Horario flexible' }],
+  });
+  routes = {
+    ...routes,
+    'GET /institution/web': { data: setup({ draft: page([hero, why]) }) },
+    'PUT /institution/web': { data: state },
+    'POST /institution/web/designs': { data: [], shared: [] },
+  };
+  open('/pagina-publica', { role: 'COORDINATOR' });
+  const area = await screen.findByRole('group', { name: 'Sección Por qué estudiar aquí' });
+  // En su forma de siempre no se ven las razones de la lista
+  expect(screen.queryByRole('heading', { name: /Horario flexible/ })).toBeNull();
+  await userEvent.click(
+    within(area).getByRole('button', { name: 'Diseño de Por qué estudiar aquí' }),
+  );
+  const design = within(screen.getByRole('group', { name: 'Diseño de Por qué estudiar aquí' }));
+  await userEvent.click(design.getByRole('button', { name: 'Tarjetas' }));
+  await userEvent.click(design.getByRole('button', { name: 'Tu color' }));
+  await userEvent.click(design.getByRole('button', { name: 'Al centro' }));
+  await waitFor(() =>
+    expect(body('PUT /institution/web').sections?.[1]).toMatchObject({
+      look: 'CARDS',
+      tone: 'BRAND',
+      align: 'CENTER',
+      title: 'Razones',
+    }),
+  );
+  await userEvent.click(design.getByRole('button', { name: 'Duplicar' }));
+  await waitFor(() =>
+    expect(body('PUT /institution/web').sections?.map((s) => s.id)).toEqual([
+      'hero',
+      'why',
+      'why-2',
+    ]),
+  );
+});
+
+it('empezar con un diseño conserva lo escrito y completa lo que falta', () => {
+  const now = page([
+    hero,
+    part('FAQ', { items: [{ ...blankItem, title: '¿Hay beca?', text: 'Sí' }] }),
+    part('TEXT', { title: 'Convenios', text: 'Con tres empresas.' }),
+    part('GALLERY'),
+  ]);
+  const company = PRESETS.find((p) => p.id === 'company');
+  if (!company) throw new Error('Falta');
+  const next = withPreset(now, company, { sells: false });
+  // Sin ventas no hay cursos ni formulario
+  expect(next.map((s) => s.kind)).toEqual([
+    'HERO',
+    'LOGOS',
+    'STATS',
+    'WHY',
+    'REVIEWS',
+    'FAQ',
+    'TEXT',
+    'GALLERY',
+  ]);
+  expect(next[0]).toMatchObject({ title: 'Aprende hoy', button: 'Consultar', look: 'SIDE' });
+  expect(next.find((s) => s.kind === 'TEXT')).toMatchObject({
+    on: true,
+    text: 'Con tres empresas.',
+  });
+  // Vacía y sin lugar en el diseño: queda apagada, no se borra
+  expect(next.find((s) => s.kind === 'GALLERY')).toMatchObject({ on: false });
+  for (const preset of PRESETS) {
+    const all = withPreset(now, preset, { sells: true });
+    expect(new Set(all.map((s) => s.id)).size).toBe(all.length);
+    for (const one of all) expect(LOOKS[one.kind]).toContain(one.look);
+  }
+});
+
+it('el aviso, el botón de WhatsApp y las secciones nuevas se ven en la página', async () => {
+  visit(
+    [
+      hero,
+      part('STATS', { items: [{ ...blankItem, title: '500', detail: 'alumnos' }] }),
+      part('EVENTS', { items: [{ ...blankItem, title: 'Charla', detail: '15 de marzo' }] }),
+      part('MAP'),
+      part('ASK'),
+    ],
+    {
+      notice: 'Matrícula abierta',
+      notice_to: 'CONTACT',
+      float: true,
+      whatsapp: '51999888777',
+      address: 'Av. Perú 123, Lima',
+    },
+  );
+  routes['POST /web/leads'] = new Response(null, { status: 204 });
+  open('/');
+  expect(await screen.findByText('500')).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Charla' })).toBeVisible();
+  expect(screen.getByTitle('Contenido de Google Maps')).toHaveAttribute(
+    'src',
+    'https://www.google.com/maps?q=Av.%20Per%C3%BA%20123%2C%20Lima&output=embed',
+  );
+  expect(screen.getByRole('link', { name: 'Escribir por WhatsApp' })).toHaveAttribute(
+    'href',
+    'https://wa.me/51999888777',
+  );
+  await userEvent.type(screen.getByLabelText('Nombre'), 'Rosa Díaz');
+  await userEvent.type(screen.getByLabelText('Teléfono o WhatsApp'), '987654321');
+  await userEvent.click(screen.getByRole('checkbox'));
+  await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  await waitFor(() =>
+    expect(body('POST /web/leads')).toMatchObject({ name: 'Rosa Díaz', phone_country: 'PE' }),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Matrícula abierta' }));
+  expect(await screen.findByRole('dialog')).toBeVisible();
 });

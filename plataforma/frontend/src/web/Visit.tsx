@@ -59,6 +59,8 @@ function Shown({
         onEnter={onEnter}
         onAsk={(next) => setAsking({ wanted: next })}
         onLegal={setReading}
+        send={(lead) => askInstitution(lead, null)}
+        country={institution.country ?? 'PE'}
       />
       {asking && (
         <Dialog title={wanted ? t.askAbout(wanted.title) : t.ask} onClose={() => setAsking(null)}>

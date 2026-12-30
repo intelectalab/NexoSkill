@@ -78,7 +78,7 @@ final class StyleStore
     public function saved(): array
     {
         return array_values($this->db()->table('platform_styles')->orderByRaw('lower(name)')->limit(200)->get()->map(fn (object $s): array => [
-            'id' => $s->id, 'name' => $s->name, 'brand_color' => $s->brand_color, 'style' => $s->style, 'look' => Look::of($s->look_json),
+            'id' => $s->id, 'name' => $s->name, 'brand_color' => $s->brand_color, 'style' => $s->style, 'look' => Look::of($s->look_json), 'shared' => $s->shared,
         ])->all());
     }
 
@@ -91,6 +91,12 @@ final class StyleStore
                 $this->db()->table('platform_styles')->insert($values);
             }
         });
+    }
+
+    /** Que lo vean todas las instituciones en «Logo y colores». */
+    public function share(string $id, bool $shared): void
+    {
+        abort_if($this->db()->table('platform_styles')->where('id', $id)->update(['shared' => $shared]) === 0, 404);
     }
 
     public function remove(string $id): void

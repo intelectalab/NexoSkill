@@ -411,7 +411,7 @@ export function StyleEditor({
         )}
         <Part title={t.ready} open>
           <p className="text-muted">{t.readyDetail}</p>
-          <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2.5">
             {Object.entries(presets).map(([title, preset]) => (
               <li key={title} className="grid">
                 <StyleCard

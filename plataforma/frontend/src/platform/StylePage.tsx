@@ -5,6 +5,7 @@ import { type Put, StyleCard, StyleEditor } from '../institution/StyleEditor';
 import { texts as look } from '../institution/lookTexts';
 import type { FullStyle } from '../theme/presets';
 import { Button } from '../ui/Button';
+import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
@@ -83,7 +84,7 @@ function Saved({ draft, put }: { draft: FullStyle; put: Put }) {
           all.length === 0 ? (
             <p className="text-muted">{t.none}</p>
           ) : (
-            <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2.5">
               {all.map((one) => (
                 <li key={one.id} className="relative grid">
                   <StyleCard
@@ -96,6 +97,15 @@ function Saved({ draft, put }: { draft: FullStyle; put: Put }) {
                       )
                     }
                   />
+                  <Check
+                    aria-label={t.shareOf(one.name)}
+                    checked={one.shared === true}
+                    onChange={(e) =>
+                      void stylesApi.share(one.id, e.target.checked).then(setList, () => undefined)
+                    }
+                  >
+                    {t.share}
+                  </Check>
                   <button
                     type="button"
                     aria-label={t.remove(one.name)}

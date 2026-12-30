@@ -13,8 +13,21 @@ use Illuminate\Validation\ValidationException;
 /** Lo que lleva la página pública: sus secciones en orden y lo que es de toda la página. Texto simple o con marcas, nunca código. */
 final class WebBody
 {
-    /** Las secciones que puede tener. De texto libre, varias; de las demás, una. */
-    public const array KINDS = ['HERO', 'COURSES', 'WHY', 'TEACHERS', 'REVIEWS', 'FAQ', 'GALLERY', 'CAMPUSES', 'CONTACT', 'TEXT'];
+    /** Las secciones que puede tener. */
+    public const array KINDS = ['HERO', 'COURSES', 'WHY', 'TEACHERS', 'REVIEWS', 'FAQ', 'GALLERY', 'CAMPUSES', 'CONTACT', 'TEXT', 'VIDEO', 'PLANS', 'STATS', 'LOGOS', 'EVENTS', 'MAP', 'ASK'];
+
+    /** De estas, una sola: salen de los datos de la institución o serían la misma dos veces. */
+    private const array ONCE = ['HERO', 'COURSES', 'PLANS', 'CAMPUSES', 'MAP', 'CONTACT', 'ASK'];
+
+    /** Las formas de cada sección. La primera es la de siempre: lo que se armó antes no cambia. */
+    private const array LOOKS = [
+        'HERO' => ['PHOTO', 'SIDE', 'CENTER', 'SLIDES'], 'COURSES' => ['GRID', 'STRIP', 'LIST'], 'WHY' => ['TEXT', 'CARDS', 'CHECKS'], 'TEACHERS' => ['ROW', 'CARDS', 'ROUND'], 'REVIEWS' => ['CARDS', 'QUOTE', 'STRIP'],
+        'FAQ' => ['FOLD', 'OPEN', 'CARDS'], 'GALLERY' => ['GRID', 'MOSAIC', 'STRIP'], 'TEXT' => ['RIGHT', 'LEFT', 'TOP'], 'STATS' => ['ROW', 'CARDS', 'LINES'], 'LOGOS' => ['ROW', 'CARDS', 'STRIP'], 'EVENTS' => ['LIST', 'CARDS', 'LINE'],
+        'VIDEO' => ['WIDE', 'RIGHT', 'LEFT'], 'CONTACT' => ['LIST', 'CARDS'], 'CAMPUSES' => ['GRID', 'CARDS'], 'PLANS' => ['GRID', 'STRIP'], 'MAP' => ['WIDE', 'SIDE'], 'ASK' => ['PLAIN', 'BOX'],
+    ];
+
+    /** AUTO: una clara y otra gris, como siempre. */
+    private const array TONES = ['AUTO', 'PLAIN', 'SOFT', 'TINT', 'BRAND', 'DARK'];
 
     /** A dónde lleva su botón. */
     private const array GOES = ['COURSES', 'CONTACT', 'WHATSAPP', 'ENTER'];
@@ -23,7 +36,7 @@ final class WebBody
     private const array NETWORKS = ['facebook' => 'facebook\.com', 'instagram' => 'instagram\.com', 'tiktok' => 'tiktok\.com', 'youtube' => 'youtube\.com', 'linkedin' => 'linkedin\.com'];
 
     /** Lo que es de toda la página, y cuánto admite cada texto. */
-    private const array TEXTS = ['foot' => 300, 'phone' => 20, 'email' => 254, 'address' => 200, 'seo_title' => 70, 'seo_text' => 170, 'terms' => 20000, 'privacy' => 20000];
+    private const array TEXTS = ['notice' => 160, 'foot' => 300, 'phone' => 20, 'email' => 254, 'address' => 200, 'seo_title' => 70, 'seo_text' => 170, 'terms' => 20000, 'privacy' => 20000];
 
     /**
      * Con lo que empieza quien nunca la editó. Lo que queda vacío no se publica: aquí no se inventa nada de la institución.
@@ -58,8 +71,10 @@ final class WebBody
         foreach ([...array_keys(self::TEXTS), 'whatsapp', 'seo_image', ...array_keys(self::NETWORKS)] as $field) {
             $body[$field] = self::text($saved[$field] ?? null);
         }
+        // A dónde lleva el aviso de arriba, el botón flotante y la animación al bajar
+        $goes = self::text($saved['notice_to'] ?? null);
 
-        return $body;
+        return [...$body, 'notice_to' => in_array($goes, self::GOES, true) ? $goes : null, 'float' => (bool) ($saved['float'] ?? false), 'motion' => (bool) ($saved['motion'] ?? false)];
     }
 
     /**
@@ -72,7 +87,7 @@ final class WebBody
      */
     public static function read(array $sent): array
     {
-        $known = ['sections', 'whatsapp', 'seo_image', ...array_keys(self::TEXTS), ...array_keys(self::NETWORKS)];
+        $known = ['sections', 'whatsapp', 'seo_image', 'notice_to', 'float', 'motion', ...array_keys(self::TEXTS), ...array_keys(self::NETWORKS)];
         $sent = array_intersect_key($sent, array_flip($known));
         if (is_string($sent['whatsapp'] ?? null)) {
             $sent['whatsapp'] = preg_replace('/[^0-9A-Za-z]/', '', $sent['whatsapp']);
@@ -90,6 +105,15 @@ final class WebBody
             'sections.*.image' => ['present', 'nullable', 'uuid'],
             'sections.*.button' => ['present', 'nullable', 'string', 'max:40'],
             'sections.*.to' => ['present', Rule::in(self::GOES)],
+            // Quien tenía abierta la página de antes no los manda
+            'sections.*.look' => ['sometimes', 'nullable', 'string', 'max:10'],
+            'sections.*.tone' => ['sometimes', Rule::in(self::TONES)],
+            'sections.*.size' => ['sometimes', 'in:S,M,L'],
+            'sections.*.align' => ['sometimes', 'in:LEFT,CENTER'],
+            'sections.*.link' => ['sometimes', 'nullable', 'string', 'max:500', 'url:https'],
+            'notice_to' => ['sometimes', 'nullable', Rule::in(self::GOES)],
+            'float' => ['sometimes', 'boolean'],
+            'motion' => ['sometimes', 'boolean'],
             'sections.*.items' => ['present', 'array', 'list', 'max:30'],
             'sections.*.items.*.title' => ['present', 'nullable', 'string', 'max:160'],
             'sections.*.items.*.detail' => ['present', 'nullable', 'string', 'max:160'],
@@ -110,6 +134,7 @@ final class WebBody
         $messages = [
             'sections.min' => 'Deja al menos una sección.', 'sections.max' => 'Admite hasta 20 secciones.',
             'sections.*.title.*' => 'Admite hasta 120 letras.', 'sections.*.text.*' => 'Admite hasta 10 000 letras.', 'sections.*.button.*' => 'Admite hasta 40 letras.',
+            'sections.*.link.*' => 'Pega la dirección del video, que empiece con https://',
             'sections.*.items.max' => 'Admite hasta 30.', 'sections.*.items.*.text.*' => 'Admite hasta 1500 letras.', 'sections.*.items.*.*' => 'Admite hasta 160 letras.',
             'whatsapp.*' => 'Escribe el número con el código del país, por ejemplo 51 999 888 777.', 'email.*' => 'Escribe un correo válido.', 'phone.*' => 'Escribe un teléfono válido, de hasta 20 números.',
         ];
@@ -166,6 +191,10 @@ final class WebBody
             // Las sedes salen de otra parte: si no hay ninguna abierta, la página no pinta la sección
             'HERO', 'CAMPUSES' => true,
             'CONTACT' => $sells || $s['text'] !== null || array_filter([$body['phone'], $body['email'], $body['address'], $body['whatsapp']]) !== [],
+            // Los planes salen de Ventas: si no hay ninguno a la vista, la página no pinta la sección
+            'PLANS', 'ASK' => $sells,
+            'VIDEO' => $s['link'] !== null,
+            'MAP' => $body['address'] !== null,
             default => $s['text'] !== null || $s['image'] !== null || $s['items'] !== [],
         };
 
@@ -221,7 +250,11 @@ final class WebBody
     {
         $items = array_filter(is_array($s['items'] ?? null) ? $s['items'] : [], is_array(...));
 
-        return ['id' => self::text($s['id'] ?? null), 'kind' => self::text($s['kind'] ?? null), 'on' => (bool) ($s['on'] ?? false), 'menu' => (bool) ($s['menu'] ?? false), 'all' => (bool) ($s['all'] ?? true),
+        $kind = self::text($s['kind'] ?? null);
+        $looks = self::LOOKS[$kind] ?? [''];
+        $pick = fn (string $field, array $all): string => in_array($s[$field] ?? null, $all, true) ? (string) $s[$field] : (string) $all[0];
+
+        return ['id' => self::text($s['id'] ?? null), 'kind' => $kind, 'look' => $pick('look', $looks), 'tone' => $pick('tone', self::TONES), 'size' => $pick('size', ['M', 'S', 'L']), 'align' => $pick('align', ['LEFT', 'CENTER']), 'link' => self::text($s['link'] ?? null), 'on' => (bool) ($s['on'] ?? false), 'menu' => (bool) ($s['menu'] ?? false), 'all' => (bool) ($s['all'] ?? true),
             'title' => self::text($s['title'] ?? null), 'text' => self::text($s['text'] ?? null), 'image' => self::text($s['image'] ?? null), 'button' => self::text($s['button'] ?? null), 'to' => self::text($s['to'] ?? null) ?? 'CONTACT',
             'items' => array_values(array_map(fn (array $i): array => ['title' => self::text($i['title'] ?? null), 'detail' => self::text($i['detail'] ?? null), 'text' => self::text($i['text'] ?? null), 'image' => self::text($i['image'] ?? null), 'allowed' => (bool) ($i['allowed'] ?? false)], $items))];
     }
@@ -233,9 +266,9 @@ final class WebBody
 
     private static function once(string $attribute, mixed $value, Closure $fail): void
     {
-        $kinds = array_filter(array_column(is_array($value) ? $value : [], 'kind'), fn (mixed $kind): bool => is_string($kind) && $kind !== 'TEXT');
+        $kinds = array_filter(array_column(is_array($value) ? $value : [], 'kind'), fn (mixed $kind): bool => in_array($kind, self::ONCE, true));
         if (count($kinds) !== count(array_unique($kinds))) {
-            $fail('De cada sección va una sola. Para agregar otra, usa «Texto libre».');
+            $fail('De esa sección va una sola en la página.');
         }
     }
 }

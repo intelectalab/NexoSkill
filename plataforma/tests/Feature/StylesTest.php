@@ -60,6 +60,23 @@ it('guarda estilos para repetirlos: el mismo nombre lo reemplaza', function (): 
     expect(DB::connection('pgsql_platform')->table('platform_styles')->where('id', $kept['id'])->exists())->toBeFalse();
 });
 
+it('el equipo deja un estilo listo para todas las instituciones', function (): void {
+    $name = 'Estilo '.Str::random(6);
+    $made = collect(($this->team)('POST', '/styles', [...$this->style, 'name' => $name])->assertCreated()->json('data'))->firstWhere('name', $name);
+    expect($made['shared'])->toBeFalse();
+    $this->school->person('COORDINATOR', 'admin@ejemplo.test');
+    $seen = function () use ($name): bool {
+        $this->school->signIn('admin@ejemplo.test')->assertOk();
+
+        return collect($this->school->call('GET', '/institution/web/designs')->assertOk()->json('shared'))->contains('name', $name);
+    };
+    expect($seen())->toBeFalse();
+    ($this->team)('PUT', "/styles/{$made['id']}/shared", ['shared' => true])->assertOk();
+    expect($seen())->toBeTrue();
+    ($this->team)('DELETE', "/styles/{$made['id']}")->assertOk();
+    expect($seen())->toBeFalse();
+});
+
 it('quien no puede editar instituciones no toca su estilo', function (string $method, string $path): void {
     ($this->team)($method, str_replace('{id}', $this->school->tenant, $path), $this->style, platformAdmin(role: 'Cobros'))->assertForbidden();
 })->with([['GET', '/institutions/{id}/style'], ['PUT', '/institutions/{id}/style'], ['GET', '/styles'], ['POST', '/styles']]);

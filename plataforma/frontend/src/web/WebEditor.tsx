@@ -19,7 +19,9 @@ import { useSubmit } from '../ui/useSubmit';
 import { type Kind, type Page, type Section, type Setup, type State, web } from './api';
 import { PublicPage } from './PublicPage';
 import { SectionForm } from './SectionForm';
-import { KINDS, nameOf, newSection } from './sections';
+import { KeepSection, MySections } from './MySections';
+import { Ready } from './Ready';
+import { freeId, KINDS, nameOf, newSection, ONCE } from './sections';
 import { texts } from './texts';
 import { Versions } from './Versions';
 import { WholePage } from './WholePage';
@@ -72,7 +74,7 @@ function Editor({
   const [state, setState] = useState<State>(setup);
   const [chosen, setChosen] = useState(setup.draft.sections[0]?.id ?? '');
   const [phone, setPhone] = useState(false);
-  const [open, setOpen] = useState<'versions' | 'add' | 'remove' | null>(null);
+  const [open, setOpen] = useState<'versions' | 'add' | 'remove' | 'ready' | 'keep' | null>(null);
   const [refused, setRefused] = useState<Record<string, string>>({});
   const [done, setDone] = useState(false);
   const form = useRef<HTMLElement>(null);
@@ -131,8 +133,8 @@ function Editor({
   const wrong = Object.keys(fields).some((name) => name.startsWith(`sections.${String(at)}.`));
   const missing = KINDS.filter(
     (kind) =>
-      (kind === 'TEXT' || page.sections.every((s) => s.kind !== kind)) &&
-      (kind !== 'COURSES' || setup.sells),
+      (!ONCE.includes(kind) || page.sections.every((s) => s.kind !== kind)) &&
+      (!['COURSES', 'PLANS', 'ASK'].includes(kind) || setup.sells),
   );
   const edit = (id: string) => {
     setChosen(id);
@@ -141,20 +143,19 @@ function Editor({
   };
   /** Dónde va la que se agrega. Null: al final. */
   const [after, setAfter] = useState<string | null>(null);
-  const add = (kind: Kind) => {
-    const taken = page.sections.map((s) => s.id);
-    let id = kind.toLowerCase();
-    for (let n = 2; taken.includes(id); n++) id = `${kind.toLowerCase()}-${String(n)}`;
-    const place = after === null ? -1 : page.sections.findIndex((s) => s.id === after);
-    const where = place === -1 ? page.sections.length : place + 1;
+  const place = (section: Section, after: string | null) => {
+    const id = freeId(section.kind, page.sections);
+    const at = after === null ? -1 : page.sections.findIndex((s) => s.id === after);
+    const where = at === -1 ? page.sections.length : at + 1;
     setSections([
       ...page.sections.slice(0, where),
-      newSection(kind, id),
+      { ...section, id },
       ...page.sections.slice(where),
     ]);
     setChosen(id);
     setOpen(null);
   };
+  const add = (kind: Kind) => place(newSection(kind, ''), after);
   const icon =
     'hover:bg-soft grid h-6 w-8 shrink-0 place-items-center rounded-md disabled:opacity-30';
 
@@ -184,6 +185,11 @@ function Editor({
               </button>
             ))}
           </div>
+          {own && (
+            <Button look="plain" className="px-4" onClick={() => setOpen('ready')}>
+              {texts.ready.open}
+            </Button>
+          )}
           <Button look="plain" className="px-4" onClick={() => setOpen('versions')}>
             {t.versions}
           </Button>
@@ -402,10 +408,22 @@ function Editor({
                   setAfter(id);
                   setOpen('add');
                 },
+                onCopy:
+                  page.sections.length < 20
+                    ? (id) => {
+                        const one = page.sections.find((s) => s.id === id);
+                        if (one) place(one, id);
+                      }
+                    : null,
+                onKeep: (id) => {
+                  setChosen(id);
+                  setOpen('keep');
+                },
               }}
               owner={institution}
               page={page}
               stock={setup}
+              country={institution.country}
               onAsk={() => undefined}
               onEnter={() => undefined}
               onLegal={() => undefined}
@@ -419,6 +437,11 @@ function Editor({
       )}
       {open === 'add' && (
         <Dialog title={t.add} onClose={() => setOpen(null)}>
+          <MySections
+            sections={page.sections}
+            sells={setup.sells}
+            onPick={(one) => place(one, after)}
+          />
           <ul className="grid gap-2">
             {missing.map((kind) => (
               <li key={kind}>
@@ -434,6 +457,22 @@ function Editor({
             ))}
           </ul>
         </Dialog>
+      )}
+      {open === 'ready' && (
+        <Ready
+          owner={institution}
+          page={page}
+          stock={setup}
+          onUse={(sections) => {
+            setSections(sections);
+            setChosen(sections[0]?.id ?? '');
+            setOpen(null);
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open === 'keep' && section && (
+        <KeepSection section={section} onClose={() => setOpen(null)} />
       )}
       {open === 'remove' && section && (
         <Confirm

@@ -16,6 +16,8 @@ export interface InstitutionStyle extends FullStyle {
 export interface SavedStyle extends FullStyle {
   id: string;
   name: string;
+  /** Lo ven todas las instituciones en «Logo y colores». */
+  shared?: boolean;
 }
 const data = <T>({ data }: { data: T }) => data;
 const of = (id: string) => `/platform/institutions/${id}/style`;
@@ -37,6 +39,10 @@ export const stylesApi = {
     request<{ data: SavedStyle[] }>('POST', '/platform/styles', {
       body: { name, brand_color, style, look },
     }).then(data),
+  share: (id: string, shared: boolean) =>
+    request<{ data: SavedStyle[] }>('PUT', `/platform/styles/${id}/shared`, {
+      body: { shared },
+    }).then(data),
   remove: (id: string) =>
     request<{ data: SavedStyle[] }>('DELETE', `/platform/styles/${id}`).then(data),
 };
@@ -54,6 +60,8 @@ export const stylesTexts = {
   name: 'Nombre del estilo',
   keep: 'Guardar este estilo',
   kept: (name: string) => `«${name}» quedó en tus estilos.`,
+  share: 'Para todas',
+  shareOf: (name: string) => `«${name}» para todas las instituciones`,
   remove: (name: string) => `Quitar «${name}»`,
   removeDetail: 'Las instituciones que ya lo usan no cambian.',
   removeAction: 'Quitar',

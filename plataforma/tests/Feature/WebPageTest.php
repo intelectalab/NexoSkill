@@ -182,3 +182,58 @@ it('Google y quien comparte el enlace reciben su título y su imagen, sin poder 
         $before === null ? unlink($file) : file_put_contents($file, $before);
     }
 });
+
+it('cada sección tiene su forma, y lo de antes se ve como siempre', function (): void {
+    [$hero, , $why] = ($this->draft)()['sections'];
+    // Así quedó guardado antes de que hubiera formas
+    $old = array_diff_key($why, array_flip(['look', 'tone', 'size', 'align', 'link']));
+    ($this->save)(['sections' => [$hero, [...$old, 'text' => 'Hola']]])->assertOk();
+    expect(($this->draft)()['sections'][1])->toMatchArray(['look' => 'TEXT', 'tone' => 'AUTO', 'size' => 'M', 'align' => 'LEFT', 'link' => null]);
+
+    $film = [...$why, 'id' => 'video', 'kind' => 'VIDEO', 'look' => 'WIDE', 'link' => 'https://youtu.be/aqz-KE-bpKQ'];
+    $stats = [...$why, 'id' => 'stats', 'kind' => 'STATS', 'look' => 'CARDS', 'tone' => 'BRAND', 'items' => [[...$this->item, 'title' => '500', 'detail' => 'alumnos']]];
+    ($this->save)(['sections' => [$hero, [...$film, 'link' => 'javascript:alert(1)']]])->assertJsonValidationErrorFor('sections.1.link');
+    ($this->save)(['sections' => [$hero, [...$stats, 'tone' => 'ROJO']]])->assertJsonValidationErrorFor('sections.1.tone');
+    // Una forma que no es de esa sección vuelve a la de siempre
+    ($this->save)(['sections' => [[...$hero, 'look' => 'MOSAIC'], $film, $stats, [...$stats, 'id' => 'stats-2'], [...$why, 'id' => 'mapa', 'kind' => 'MAP']]])->assertOk();
+    expect(array_column(($this->draft)()['sections'], 'look'))->toBe(['PHOTO', 'WIDE', 'CARDS', 'CARDS', 'WIDE']);
+    ($this->save)(['sections' => [$hero, [...$why, 'id' => 'm1', 'kind' => 'MAP'], [...$why, 'id' => 'm2', 'kind' => 'MAP']]])->assertJsonValidationErrorFor('sections');
+
+    ($this->save)(['notice' => 'Matrícula abierta', 'notice_to' => 'CONTACT', 'float' => true, 'motion' => true])->assertOk();
+    ($this->publish)()->assertOk()->assertJsonPath('data.changed', false);
+    // Sin dirección no hay mapa que mostrar
+    expect(($this->kinds)())->toBe(['HERO', 'VIDEO', 'STATS', 'STATS']);
+    $this->school->call('GET', '/web')->assertJsonPath('data.page.notice', 'Matrícula abierta')->assertJsonPath('data.page.float', true);
+    ($this->save)(['address' => 'Av. Perú 123'])->assertOk();
+    ($this->publish)()->assertOk();
+    expect(($this->kinds)())->toBe(['HERO', 'VIDEO', 'STATS', 'STATS', 'MAP']);
+});
+
+it('guarda su página, una sección o su estilo, y los vuelve a usar', function (): void {
+    $keep = fn (string $kind, string $name, array $body) => $this->school->call('POST', '/institution/web/designs', ['kind' => $kind, 'name' => $name, 'body' => $body]);
+    $sections = ($this->draft)()['sections'];
+    $keep('PAGE', '', ['sections' => $sections])->assertJsonValidationErrorFor('name');
+    $keep('PAGE', 'Verano', ['sections' => []])->assertUnprocessable();
+    $keep('PAGE', 'Verano', ['sections' => $sections])->assertCreated();
+    // Con el mismo nombre lo reemplaza
+    $keep('PAGE', 'VERANO', ['sections' => [$sections[0]]])->assertCreated()->assertJsonCount(1, 'data')->assertJsonCount(1, 'data.0.body.sections');
+    $keep('SECTION', 'Portada', ['section' => [...$sections[0], 'look' => 'CENTER']])->assertCreated();
+    $keep('STYLE', 'Rojo', ['brand_color' => 'rojo', 'style' => 'CLEAN', 'look' => []])->assertUnprocessable();
+    $all = $keep('STYLE', 'Azul', ['brand_color' => '#0B5FB3', 'style' => 'CLEAN', 'look' => ['page' => '#FDF6EC']])->assertCreated()->json('data');
+    $by = array_column($all, null, 'kind');
+    expect($by['SECTION']['body']['section']['look'])->toBe('CENTER')->and($by['STYLE']['body'])->toMatchArray(['brand_color' => '#0b5fb3', 'style' => 'CLEAN'])->and($by['STYLE']['body']['look']['page'])->toBe('#fdf6ec');
+
+    $other = new School($this);
+    $other->person('COORDINATOR', 'otro@ejemplo.test');
+    $other->signIn('otro@ejemplo.test')->assertOk();
+    $other->call('GET', '/institution/web/designs')->assertOk()->assertJsonCount(0, 'data');
+    $other->call('DELETE', "/institution/web/designs/{$by['PAGE']['id']}")->assertNotFound();
+    ($this->as)('admin');
+    $this->school->call('DELETE', "/institution/web/designs/{$by['PAGE']['id']}")->assertOk()->assertJsonCount(2, 'data');
+
+    // Sin marca propia no hay qué guardar
+    ($this->set)(['own_brand' => false]);
+    $keep('PAGE', 'Otra', ['sections' => $sections])->assertForbidden();
+    ($this->as)('luis');
+    $this->school->call('GET', '/institution/web/designs')->assertForbidden();
+});

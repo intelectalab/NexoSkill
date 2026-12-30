@@ -53,6 +53,14 @@ final readonly class StyleController
         return $this->index()->setStatusCode(201);
     }
 
+    public function share(Request $request, string $style): JsonResponse
+    {
+        $request->validate(['shared' => ['required', 'boolean']]);
+        $this->styles->share($style, $request->boolean('shared'));
+
+        return $this->index();
+    }
+
     public function destroy(string $style): JsonResponse
     {
         $this->styles->remove($style);

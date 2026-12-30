@@ -1,4 +1,4 @@
-import { Mail, MapPin, Phone, Plus } from 'lucide-react';
+import { MessageCircle, Plus } from 'lucide-react';
 import { type ReactNode, useContext } from 'react';
 
 import { useSay } from '../template';
@@ -7,17 +7,36 @@ import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
 import { RichText } from '../ui/RichText';
 import { fileUrl, TextFiles } from '../ui/text/place';
-import { Check } from '../ui/Check';
 import { Swap } from '../ui/live/Swap';
 import { Words } from '../ui/live/Words';
 import { type Goes, NETWORKS, type Page, type Section, type Stock } from './api';
-import { Courses, type Wanted } from './Courses';
+import type { Wanted } from './Courses';
 import { Around, type PageEdit, Prose, useItems, usePhoto } from './Live';
-import { blankItem, hasContent, LISTED, menuName } from './sections';
+import { Appear, type Ask, Inside, Slides } from './Parts';
+import { blankItem, hasContent, menuName } from './sections';
 import { texts } from './texts';
 
 const t = texts.page;
+const l = texts.live;
 const wide = 'mx-auto w-full max-w-6xl px-5';
+const SIZES: Record<Section['size'], string> = {
+  S: 'py-5',
+  M: 'py-8 @3xl:py-11',
+  L: 'py-12 @3xl:py-20',
+};
+const HEROES: Record<Section['size'], string> = {
+  S: 'py-8 @3xl:min-h-60',
+  M: 'py-12 @3xl:min-h-90 @3xl:py-16',
+  L: 'py-16 @3xl:min-h-130 @3xl:py-24',
+};
+/** Salen de los datos de la institución: aquí no hay nada que escribir. */
+const FILLED: Section['kind'][] = ['CAMPUSES', 'COURSES', 'PLANS', 'MAP', 'ASK'];
+const centered = (s: Section) => s.align === 'CENTER' || (s.kind === 'HERO' && s.look === 'CENTER');
+const beside = (s: Section) => s.kind === 'HERO' && s.look === 'SIDE';
+const slides = (s: Section) =>
+  s.look === 'SLIDES'
+    ? s.items.map((item) => item.image).filter((id): id is string => id !== null)
+    : [];
 const anchor = (section: Section) => `parte-${section.id}`;
 const show = (section: Section | undefined) =>
   section && document.getElementById(anchor(section))?.scrollIntoView({ behavior: 'smooth' });
@@ -28,6 +47,9 @@ export function PublicPage({
   page,
   stock,
   preview = false,
+  thumb = false,
+  send,
+  country,
   edit,
   onAsk,
   onEnter,
@@ -38,6 +60,11 @@ export function PublicPage({
   stock: Stock;
   /** Dice también qué secciones no se publican por estar vacías. */
   preview?: boolean;
+  /** Una muestra chiquita: lo que falta escribir se ve como un bosquejo. */
+  thumb?: boolean;
+  /** Lo que alguien escribe en el formulario de la página. */
+  send?: Ask;
+  country?: string | undefined;
   /** Mientras se arma: se toca cada cosa y se cambia ahí mismo. */
   edit?: PageEdit;
   /** Null: una consulta de cualquier cosa. */
@@ -48,7 +75,6 @@ export function PublicPage({
   const say = useSay();
   const base = useContext(TextFiles);
   const photo = usePhoto();
-  const l = texts.live;
   const shown = page.sections.filter((s) => s.on && (preview || hasContent(s, page, stock)));
   const of = (kind: Section['kind']) => shown.find((s) => s.kind === kind);
   const whatsapp = page.whatsapp && `https://wa.me/${page.whatsapp}`;
@@ -64,7 +90,7 @@ export function PublicPage({
       return (
         ['HERO', 'WHY', 'TEXT'].includes(section.kind) && (
           <span
-            className={`rounded-button min-h-12 max-w-full content-center justify-self-start px-6 font-semibold ${look} ${section.button ? '' : 'opacity-60'}`}
+            className={`rounded-button min-h-12 max-w-full content-center px-6 ${centered(section) ? '' : 'justify-self-start'} font-semibold ${look} ${section.button ? '' : 'opacity-60'}`}
           >
             <Words
               label={l.button}
@@ -82,7 +108,7 @@ export function PublicPage({
         <button
           type="button"
           onClick={press}
-          className={`rounded-button min-h-12 max-w-full justify-self-start px-6 font-semibold break-words hover:brightness-110 ${look}`}
+          className={`rounded-button min-h-12 max-w-full px-6 font-semibold break-words hover:brightness-110 ${centered(section) ? '' : 'justify-self-start'} ${look}`}
         >
           {section.button}
         </button>
@@ -121,7 +147,7 @@ export function PublicPage({
       />
     );
   /** Mientras se arma, cada sección lleva sus botones. */
-  const part = (section: Section, i: number, inside: ReactNode) =>
+  const part = (section: Section, i: number, drawn: ReactNode) =>
     edit ? (
       <Around
         key={section.id}
@@ -130,14 +156,41 @@ export function PublicPage({
         first={i === 0}
         last={i === shown.length - 1}
       >
-        {inside}
+        {drawn}
       </Around>
     ) : (
-      inside
+      // La portada ya está a la vista al abrir
+      <Appear key={section.id} on={page.motion && !preview && i > 0}>
+        {drawn}
+      </Appear>
     );
+  const inside = (section: Section) => (
+    <Inside {...{ section, page, stock, onAsk, edit, send, country }} />
+  );
   const menu = shown.filter((s) => s.menu);
   const social = NETWORKS.flatMap((n) => (page[n] ? [[n, page[n]] as const] : []));
   let band = 0;
+  /** El fondo que se eligió. Sobre un color fuerte, lo de dentro toma la letra de ese color; una tarjeta conserva la suya. */
+  const toneOf = (section: Section) => {
+    const strong =
+      '[&_.text-brand-ink]:text-inherit [&_.text-muted]:text-inherit [&_a]:text-inherit [&_.bg-surface]:text-ink';
+    switch (section.tone) {
+      case 'PLAIN':
+        return '';
+      case 'SOFT':
+        return 'bg-soft';
+      case 'TINT':
+        return 'bg-brand-tint';
+      case 'BRAND':
+        return `bg-brand text-on-brand ${strong}`;
+      case 'DARK':
+        return `bg-frame text-frame-ink ${strong}`;
+      default:
+        return band++ % 2 === 1 ? 'bg-soft' : '';
+    }
+  };
+  const strong = (section: Section) => section.tone === 'BRAND' || section.tone === 'DARK';
+  const goNotice = page.notice_to && go[page.notice_to];
 
   return (
     <div
@@ -153,6 +206,27 @@ export function PublicPage({
         })
       }
     >
+      {(edit ?? page.notice) && (
+        <div className="bg-accent text-on-accent">
+          <p className={`${wide} py-2 text-center font-semibold break-words`}>
+            {edit ? (
+              <Words
+                label={l.notice}
+                placeholder={l.addNotice}
+                value={page.notice ?? ''}
+                maxLength={160}
+                onChange={(notice) => edit.onPage({ notice }, 'notice')}
+              />
+            ) : goNotice ? (
+              <button type="button" onClick={goNotice} className="min-h-11 underline">
+                {page.notice}
+              </button>
+            ) : (
+              page.notice
+            )}
+          </p>
+        </div>
+      )}
       <header className="border-line border-b">
         <div className={`${wide} flex flex-wrap items-center gap-x-6 gap-y-1 py-3`}>
           <span className="flex min-w-0 flex-1 items-center gap-3">
@@ -203,7 +277,10 @@ export function PublicPage({
                 id={anchor(section)}
                 className="bg-hero text-hero-ink relative isolate overflow-hidden"
               >
-                {section.image && (
+                {section.look === 'SLIDES' && slides(section).length > 0 && (
+                  <Slides photos={slides(section)} />
+                )}
+                {section.image && !beside(section) && slides(section).length === 0 && (
                   <>
                     <img
                       src={fileUrl(base, section.image)}
@@ -213,41 +290,62 @@ export function PublicPage({
                     <div className="bg-hero/80 absolute inset-0 -z-10" />
                   </>
                 )}
-                <div className={`${wide} grid content-center gap-4 py-12 @3xl:min-h-90 @3xl:py-16`}>
-                  <h1 className="max-w-[22ch] text-4xl font-bold text-balance break-words @3xl:text-5xl">
-                    {titleOf(section, owner.name)}
-                  </h1>
-                  {(edit ?? section.text) && (
-                    <div className="max-w-prose text-lg [&_a]:text-inherit">
-                      {proseOf(section) ?? <RichText text={section.text ?? ''} />}
-                    </div>
+                <div
+                  className={
+                    beside(section)
+                      ? `${wide} grid items-center gap-8 py-8 @3xl:grid-cols-2`
+                      : 'contents'
+                  }
+                >
+                  <div
+                    className={`${beside(section) ? '' : wide} grid content-center gap-4 ${HEROES[section.size]} ${centered(section) ? 'justify-items-center text-center' : ''}`}
+                  >
+                    <h1 className="max-w-[22ch] text-4xl font-bold text-balance break-words @3xl:text-5xl">
+                      {titleOf(section, owner.name)}
+                    </h1>
+                    {(edit ?? section.text) && (
+                      <div className="max-w-prose text-lg [&_a]:text-inherit">
+                        {proseOf(section) ?? <RichText text={section.text ?? ''} />}
+                      </div>
+                    )}
+                    {call(section, 'bg-accent text-on-accent mt-2')}
+                    {section.look === 'SLIDES'
+                      ? edit?.own && <SlidePhotos section={section} edit={edit} />
+                      : photoOf(section)}
+                  </div>
+                  {beside(section) && section.image && (
+                    <img
+                      src={fileUrl(base, section.image)}
+                      alt=""
+                      className="max-h-110 w-full rounded-2xl object-cover"
+                    />
                   )}
-                  {call(section, 'bg-accent text-on-accent mt-2')}
-                  {photoOf(section)}
                 </div>
               </section>,
             );
           return part(
             section,
             i,
-            <section
-              key={section.id}
-              id={anchor(section)}
-              className={band++ % 2 === 1 ? 'bg-soft' : ''}
-            >
-              <div className={`${wide} grid gap-4 py-8 @3xl:py-11`}>
+            <section key={section.id} id={anchor(section)} className={toneOf(section)}>
+              <div
+                className={`${wide} grid gap-4 ${SIZES[section.size]} ${centered(section) ? 'justify-items-center text-center' : ''}`}
+              >
                 {(edit ?? section.title) && (
                   <h2 className="text-2xl font-bold break-words @3xl:text-3xl">
                     {titleOf(section, l.addTitle)}
                   </h2>
                 )}
-                {full || (edit && section.kind !== 'CAMPUSES' && section.kind !== 'COURSES') ? (
+                {full || (edit && !FILLED.includes(section.kind)) ? (
                   <>
                     <div
                       className={
-                        section.image && section.text
-                          ? 'grid items-start gap-6 @3xl:grid-cols-2'
-                          : 'contents'
+                        section.kind === 'VIDEO' && section.look !== 'WIDE'
+                          ? `grid w-full items-center gap-6 @3xl:grid-cols-2 ${section.look === 'LEFT' ? '@3xl:[&>*:first-child]:order-2' : ''}`
+                          : section.image && (edit ?? section.text) && section.look !== 'TOP'
+                            ? `grid items-start gap-6 @3xl:grid-cols-2 ${section.look === 'LEFT' ? '@3xl:[&>*:first-child]:order-2' : ''}`
+                            : section.look === 'TOP'
+                              ? 'grid gap-4 [&>img]:order-first'
+                              : 'contents'
                       }
                     >
                       {(edit ?? section.text) && (
@@ -260,17 +358,33 @@ export function PublicPage({
                           src={fileUrl(base, section.image)}
                           alt=""
                           loading="lazy"
-                          className="max-h-120 w-full max-w-3xl rounded-2xl object-cover"
+                          className={`max-h-120 w-full rounded-2xl object-cover ${section.look === 'TOP' ? '' : 'max-w-3xl'}`}
                         />
                       )}
+                      {section.kind === 'VIDEO' && inside(section)}
                     </div>
                     {photoOf(section)}
-                    <Inside {...{ section, page, stock, onAsk, edit }} />
-                    {call(section, 'bg-brand text-on-brand')}
+                    {section.kind !== 'VIDEO' && inside(section)}
+                    {call(
+                      section,
+                      strong(section) ? 'bg-accent text-on-accent' : 'bg-brand text-on-brand',
+                    )}
                   </>
+                ) : thumb ? (
+                  <div className="grid w-full gap-4 @xl:grid-cols-3">
+                    {[1, 2, 3].map((n) => (
+                      <span key={n} className="bg-line h-40 rounded-2xl opacity-70" />
+                    ))}
+                  </div>
                 ) : (
                   <p className="border-line text-muted rounded-xl border border-dashed p-4">
-                    {section.kind === 'CAMPUSES' ? t.noCampuses : t.empty}
+                    {section.kind === 'CAMPUSES'
+                      ? t.noCampuses
+                      : section.kind === 'MAP'
+                        ? l.noAddress
+                        : section.kind === 'PLANS'
+                          ? l.noPlans
+                          : t.empty}
                   </p>
                 )}
               </div>
@@ -330,237 +444,53 @@ export function PublicPage({
           </div>
         </div>
       </footer>
+      {page.float && whatsapp && !thumb && (
+        <a
+          href={whatsapp}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t.whatsapp}
+          title={t.whatsapp}
+          className={`bg-brand text-on-brand z-20 grid size-14 place-items-center rounded-full shadow-lg ${preview ? 'sticky bottom-4 ml-auto mr-4' : 'fixed right-4 bottom-4'}`}
+        >
+          <MessageCircle aria-hidden="true" className="size-7" />
+        </a>
+      )}
     </div>
   );
 }
 
-/** Lo propio de cada sección. */
-function Inside({
-  section,
-  page,
-  stock,
-  onAsk,
-  edit,
-}: {
-  section: Section;
-  page: Page;
-  stock: Stock;
-  onAsk: (wanted: Wanted | null) => void;
-  edit: PageEdit | undefined;
-}) {
+/** Las fotos que pasan en la portada, mientras se arma. */
+function SlidePhotos({ section, edit }: { section: Section; edit: PageEdit }) {
   const base = useContext(TextFiles);
-  const { items } = section;
   const own = useItems(section, edit);
-  const l = texts.live;
-  /** Al final de una lista, agregar otro. */
-  const more = edit &&
-    LISTED.includes(section.kind) &&
-    (edit.own || section.kind !== 'GALLERY') && (
-      <button
-        type="button"
-        onClick={() => edit.onSection(section.id, { items: [...items, blankItem] })}
-        disabled={items.length >= 30}
-        className="border-muted text-brand-ink hover:bg-surface flex min-h-20 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 font-semibold"
-      >
-        <Plus aria-hidden="true" className="size-5" />
-        {l.more[section.kind as keyof typeof l.more]}
-      </button>
-    );
-  const three = 'grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3';
-  switch (section.kind) {
-    case 'COURSES':
-      return <Courses stock={stock} all={section.all} onAsk={onAsk} />;
-    case 'TEACHERS':
-      return (
-        <ul className={three}>
-          {items.map((item, i) => (
-            <li key={i} className="relative flex min-w-0 items-start gap-4">
-              {own?.remove(i)}
-              {item.image && (
-                <img
-                  src={fileUrl(base, item.image)}
-                  alt=""
-                  loading="lazy"
-                  className="size-20 shrink-0 rounded-xl object-cover"
-                />
-              )}
-              <div className="min-w-0 break-words">
-                {own ? (
-                  <div className="grid justify-items-start gap-2">
-                    <h3 className="font-bold">{own.words(i, 'title', l.name)}</h3>
-                    <p className="text-muted">{own.words(i, 'detail', l.does)}</p>
-                    <p>{own.words(i, 'text', l.about)}</p>
-                    {own.photo(i)}
-                  </div>
-                ) : (
-                  <>
-                    <h3 className="font-bold">{item.title}</h3>
-                    {item.detail && <p className="text-muted">{item.detail}</p>}
-                    {item.text && <p className="mt-1 whitespace-pre-line">{item.text}</p>}
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
-          {more && <li>{more}</li>}
-        </ul>
-      );
-    case 'REVIEWS':
-      return (
-        <ul className={three}>
-          {items.map((item, i) => (
-            <li key={i} className="relative">
-              {own?.remove(i)}
-              <figure className="border-line bg-surface grid h-full content-between gap-3 rounded-2xl border p-5 break-words">
-                <blockquote className="whitespace-pre-line">
-                  {own?.words(i, 'text', l.said, 'w-full') ?? item.text}
-                </blockquote>
-                <figcaption>
-                  <b>{own?.words(i, 'title', l.who) ?? item.title}</b>
-                  {(own ?? item.detail) && (
-                    <span className="text-muted block">
-                      {own?.words(i, 'detail', l.does) ?? item.detail}
-                    </span>
-                  )}
-                  {own && (
-                    <Check checked={item.allowed} onChange={(e) => own.allow(i, e.target.checked)}>
-                      {l.allowed}
-                    </Check>
-                  )}
-                </figcaption>
-              </figure>
-            </li>
-          ))}
-          {more && <li>{more}</li>}
-        </ul>
-      );
-    case 'FAQ':
-      if (own)
-        return (
-          <div className="grid max-w-3xl gap-4">
-            {items.map((_, i) => (
-              <div key={i} className="border-line relative grid gap-2 rounded-xl border p-4">
-                {own.remove(i)}
-                <p className="font-semibold">{own.words(i, 'title', l.ask, 'w-full')}</p>
-                <p>{own.words(i, 'text', l.answer, 'w-full')}</p>
-              </div>
-            ))}
-            {more}
-          </div>
-        );
-      return (
-        <div className="divide-line border-line max-w-3xl divide-y border-y">
-          {items.map((item, i) => (
-            <details key={i}>
-              <summary className="min-h-12 cursor-pointer content-center py-2 font-semibold break-words">
-                {item.title}
-              </summary>
-              <p className="max-w-prose pb-4 break-words whitespace-pre-line">{item.text}</p>
-            </details>
-          ))}
-        </div>
-      );
-    case 'GALLERY':
-      return (
-        <ul className="grid grid-cols-2 gap-3 @3xl:grid-cols-3">
-          {items.map(
-            (item, i) =>
-              (own ?? item.image) && (
-                <li key={i} className="relative grid content-start gap-2">
-                  {own?.remove(i)}
-                  {item.image ? (
-                    <img
-                      src={fileUrl(base, item.image)}
-                      alt={item.title ?? ''}
-                      loading="lazy"
-                      className="aspect-[4/3] w-full rounded-xl object-cover"
-                    />
-                  ) : (
-                    <span className="bg-line aspect-[4/3] w-full rounded-xl" />
-                  )}
-                  {own?.photo(i)}
-                  {own && <span>{own.words(i, 'title', l.shows)}</span>}
-                </li>
-              ),
+  return (
+    <ul className="flex flex-wrap items-center gap-4">
+      {section.items.map((item, i) => (
+        <li key={i} className="relative grid justify-items-center gap-1">
+          {own?.remove(i)}
+          {item.image ? (
+            <img
+              src={fileUrl(base, item.image)}
+              alt=""
+              className="h-16 w-24 rounded-lg object-cover"
+            />
+          ) : (
+            <span className="h-16 w-24 rounded-lg border-2 border-dashed" />
           )}
-          {more && <li>{more}</li>}
-        </ul>
-      );
-    case 'CAMPUSES':
-      return (
-        <ul className={three}>
-          {stock.campuses.map((campus) => (
-            <li key={campus.name} className="flex min-w-0 gap-3">
-              <MapPin aria-hidden="true" className="text-brand-ink mt-0.5 size-5 shrink-0" />
-              <span className="min-w-0 break-words">
-                <b>{campus.name}</b>
-                {campus.address && <span className="block">{campus.address}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
-      );
-    case 'CONTACT': {
-      const row = 'flex min-h-11 items-center gap-3 min-w-0 break-words';
-      const icon = 'text-brand-ink size-5 shrink-0';
-      if (edit)
-        return (
-          <div className="grid justify-items-start gap-1">
-            {(
-              [
-                ['phone', Phone, 20],
-                ['email', Mail, 254],
-                ['address', MapPin, 200],
-              ] as const
-            ).map(([field, Icon, max]) => (
-              <span key={field} className={row}>
-                <Icon aria-hidden="true" className={icon} />
-                <Words
-                  label={l.contact[field]}
-                  placeholder={l.contact[field]}
-                  value={page[field] ?? ''}
-                  maxLength={max}
-                  onChange={(text) => edit.onPage({ [field]: text }, field)}
-                />
-              </span>
-            ))}
-          </div>
-        );
-      return (
-        <div className="grid justify-items-start gap-1">
-          {page.phone && (
-            <a href={`tel:${page.phone.replace(/[^0-9+]/g, '')}`} className={row}>
-              <Phone aria-hidden="true" className={icon} /> {page.phone}
-            </a>
-          )}
-          {page.email && (
-            <a href={`mailto:${page.email}`} className={row}>
-              <Mail aria-hidden="true" className={icon} />
-              <span className="min-w-0 break-all">{page.email}</span>
-            </a>
-          )}
-          {page.address && (
-            <p className={row}>
-              <MapPin aria-hidden="true" className={icon} /> {page.address}
-            </p>
-          )}
-          <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
-            {stock.sells && <Button onClick={() => onAsk(null)}>{t.ask}</Button>}
-            {page.whatsapp && (
-              <a
-                href={`https://wa.me/${page.whatsapp}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex min-h-11 items-center font-semibold"
-              >
-                {t.whatsapp}
-              </a>
-            )}
-          </div>
-        </div>
-      );
-    }
-    default:
-      return null;
-  }
+          {own?.photo(i)}
+        </li>
+      ))}
+      <li>
+        <button
+          type="button"
+          disabled={section.items.length >= 8}
+          onClick={() => edit.onSection(section.id, { items: [...section.items, blankItem] })}
+          className="flex min-h-11 items-center gap-2 rounded-full border-2 border-dashed px-4 font-semibold"
+        >
+          <Plus aria-hidden="true" className="size-5" /> {l.more.HERO}
+        </button>
+      </li>
+    </ul>
+  );
 }

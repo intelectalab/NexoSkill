@@ -1,4 +1,5 @@
 import { request } from '../http';
+import type { FullStyle } from '../theme/presets';
 import type { PlanOffer, WebBundle, WebCourse } from '../sales/api';
 
 export type Kind =
@@ -11,7 +12,17 @@ export type Kind =
   | 'GALLERY'
   | 'CAMPUSES'
   | 'CONTACT'
-  | 'TEXT';
+  | 'TEXT'
+  | 'VIDEO'
+  | 'PLANS'
+  | 'STATS'
+  | 'LOGOS'
+  | 'EVENTS'
+  | 'MAP'
+  | 'ASK';
+/** El fondo de una sección. AUTO: una clara y otra gris. */
+export type Tone = 'AUTO' | 'PLAIN' | 'SOFT' | 'TINT' | 'BRAND' | 'DARK';
+export type Size = 'S' | 'M' | 'L';
 /** A dónde lleva el botón de una sección. */
 export type Goes = 'COURSES' | 'CONTACT' | 'WHATSAPP' | 'ENTER';
 
@@ -38,11 +49,25 @@ export interface Section {
   button: string | null;
   to: Goes;
   items: Item[];
+  /** Su forma: cada una tiene las suyas (sections.ts). */
+  look: string;
+  tone: Tone;
+  size: Size;
+  align: 'LEFT' | 'CENTER';
+  /** La dirección de un video. */
+  link: string | null;
 }
 export const NETWORKS = ['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin'] as const;
 export type Network = (typeof NETWORKS)[number];
 export type Page = {
   sections: Section[];
+  /** El aviso de arriba y a dónde lleva. */
+  notice: string | null;
+  notice_to: Goes | null;
+  /** El botón de WhatsApp que acompaña al bajar. */
+  float: boolean;
+  /** Las secciones aparecen con suavidad al bajar. */
+  motion: boolean;
   foot: string | null;
   phone: string | null;
   email: string | null;
@@ -74,6 +99,18 @@ export interface Setup extends Stock, State {
   draft: Page;
   own_brand: boolean;
 }
+/** Lo que se guardó con un nombre para volver a usarlo. */
+export type Design = { id: string; name: string } & (
+  | { kind: 'PAGE'; body: { sections: Section[] } }
+  | { kind: 'SECTION'; body: { section: Section } }
+  | { kind: 'STYLE'; body: FullStyle }
+);
+export type NewDesign = Design extends infer D ? (D extends Design ? Omit<D, 'id'> : never) : never;
+/** Los que guardó la institución, y los estilos que NexoSkill dejó para todas. */
+export interface Designs {
+  data: Design[];
+  shared: ({ id: string; name: string } & FullStyle)[];
+}
 export interface Version {
   id: string;
   number: number;
@@ -93,6 +130,9 @@ export const web = {
   save: (change: Partial<Page>) => request<Data<State>>('PUT', at, { body: change }).then(data),
   publish: () => request<Data<State>>('POST', `${at}/publish`).then(data),
   turn: (open: boolean) => request<Data<State>>('PUT', `${at}/open`, { body: { open } }).then(data),
+  designs: (signal: AbortSignal) => request<Designs>('GET', `${at}/designs`, { signal }),
+  keep: (design: NewDesign) => request<Designs>('POST', `${at}/designs`, { body: design }),
+  drop: (id: string) => request<Designs>('DELETE', `${at}/designs/${id}`),
   versions: (signal: AbortSignal) =>
     request<Data<Version[]>>('GET', `${at}/versions`, { signal }).then(data),
   bringBack: (id: string) => request<Data<Setup>>('POST', `${at}/versions/${id}`).then(data),
