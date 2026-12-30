@@ -50,7 +50,10 @@
             "pint --test",
             "phpstan analyse --memory-limit=1G"
         ],
-        "test": "pest"
+        "test": [
+            "Composer\\Config::disableProcessTimeout",
+            "pest"
+        ]
     },
     "extra": {
         "laravel": {

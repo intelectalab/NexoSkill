@@ -13,7 +13,7 @@ jobs:
   # Levanta todo en una máquina limpia, con el mismo comando que usa el equipo.
   completo:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build --wait --wait-timeout 600

@@ -15,7 +15,7 @@ function scene(array $over = []): array
 }
 
 /** Una foto, como la envía la página: con más de lo que se guarda. */
-function photo(string $id): array
+function scenePhoto(string $id): array
 {
     return ['id' => $id, 'ratio' => 1.5, 'url' => 'https://ejemplo.test/x', 'alt' => 'x', 'author' => 'Otro'];
 }
@@ -39,7 +39,7 @@ beforeEach(function (): void {
 
 it('la portada llega al alumno al publicar, y quitarla vuelve a la de siempre', function (): void {
     School::changesWait();
-    $cover = scene(['image' => photo($this->picture)]);
+    $cover = scene(['image' => scenePhoto($this->picture)]);
     $this->school->call('PUT', "{$this->path}/cover", ['cover' => $cover])->assertOk()
         ->assertJsonPath('data.has_changes', true)->assertJsonPath('data.cover.elements.1.text', 'Gato')
         ->assertJsonPath('data.cover.image.author', 'Rosa Quispe')->assertJsonMissingPath('data.cover.elements.0.role');
@@ -61,7 +61,7 @@ it('la portada llega al alumno al publicar, y quitarla vuelve a la de siempre', 
 });
 
 it('las láminas se ven en orden, con su texto, y verlas las completa', function (): void {
-    $made = ($this->slides)([scene() + ['text' => ' El gato maúlla. '], scene(['background' => 'white', 'elements' => [], 'image' => photo($this->picture)])])
+    $made = ($this->slides)([scene() + ['text' => ' El gato maúlla. '], scene(['background' => 'white', 'elements' => [], 'image' => scenePhoto($this->picture)])])
         ->assertCreated()->assertJsonPath('data.sections.0.items.0.slides.0.text', 'El gato maúlla.')
         ->assertJsonPath('data.sections.0.items.0.slides.1.image.alt', 'Un corazón');
     $id = $made->json('data.sections.0.items.0.id');
@@ -82,16 +82,16 @@ it('dice en qué lámina está el problema', function (Closure $slides, string $
     'vacía' => [fn () => [scene(), scene(['elements' => []])], 'slides.1.elements'],
     'sin fondo' => [fn () => [scene(['background' => '../x'])], 'slides.0.background'],
     'un texto vacío' => [fn () => [scene(['elements' => [['type' => 'text', 'text' => '', 'x' => 1, 'y' => 1, 'size' => 9]]])], 'slides.0.elements.0.text'],
-    'una foto que no está' => [fn () => [scene(), scene(['image' => photo('11111111-1111-4111-8111-111111111111')])], 'slides.1.image'],
-    'un dibujo de ejemplo' => [fn () => [scene(['image' => photo('00000000-0000-0000-0000-000000000001')])], 'slides.0.image'],
-    'la foto de otra institución' => [fn ($test) => [scene(['image' => photo(($other = new School($test))->picture($other->person('TEACHER')))])], 'slides.0.image'],
+    'una foto que no está' => [fn () => [scene(), scene(['image' => scenePhoto('11111111-1111-4111-8111-111111111111')])], 'slides.1.image'],
+    'un dibujo de ejemplo' => [fn () => [scene(['image' => scenePhoto('00000000-0000-0000-0000-000000000001')])], 'slides.0.image'],
+    'la foto de otra institución' => [fn ($test) => [scene(['image' => scenePhoto(($other = new School($test))->picture($other->person('TEACHER')))])], 'slides.0.image'],
     'texto muy largo' => [fn () => [scene() + ['text' => str_repeat('a', 601)]], 'slides.0.text'],
     'algo que no es una lámina' => [fn () => ['x'], 'slides.0'],
 ]);
 
 it('una foto que está en un curso no se borra', function (string $where): void {
     School::changesWait();
-    $photo = scene(['image' => photo($this->picture)]);
+    $photo = scene(['image' => scenePhoto($this->picture)]);
     if ($where === 'portada') {
         $this->school->call('PUT', "{$this->path}/cover", ['cover' => $photo])->assertOk();
     } else {
