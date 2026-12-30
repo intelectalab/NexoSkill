@@ -86,6 +86,7 @@ export const texts = {
     open: 'Abrir el menú',
     close: 'Cerrar el menú',
     account: 'Mi cuenta',
+    profile: 'Ver perfil',
     skip: 'Saltar al contenido',
     shrink: 'Encoger',
     grow: 'Ampliar el menú',

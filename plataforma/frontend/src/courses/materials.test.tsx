@@ -132,21 +132,31 @@ it('cada pestaña tiene su dirección, y «Atrás» vuelve a la anterior', async
   vi.stubGlobal('scrollTo', () => undefined);
   history.replaceState(null, '', '/cursos/c1/evaluaciones');
   render(<CourseEditor id="c1" />);
-  const chosen = () => screen.getByRole('tab', { selected: true }).textContent;
   await screen.findByRole('tab', { name: 'Ajustes' });
-  expect(chosen()).toBe('Evaluaciones');
+  // «Evaluaciones» ya no es pestaña: es la vista «Por calificar» dentro de «Calificaciones»
+  expect(screen.queryByRole('tab', { name: 'Evaluaciones' })).toBeNull();
+  expect(screen.getByRole('tab', { name: /^Por calificar/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await userEvent.click(screen.getByRole('tab', { name: 'Ajustes' }));
   expect(location.pathname).toBe('/cursos/c1/ajustes');
   history.back();
-  await waitFor(() => expect(chosen()).toBe('Evaluaciones'));
+  await waitFor(() => expect(location.pathname).toBe('/cursos/c1/evaluaciones'));
   await userEvent.click(screen.getByRole('tab', { name: 'Contenido' }));
   expect(location.pathname).toBe('/cursos/c1');
+  // Las dos caras de las notas conviven en una pestaña, cada una con su dirección
+  await userEvent.click(screen.getByRole('tab', { name: 'Calificaciones' }));
+  expect(location.pathname).toBe('/cursos/c1/calificaciones');
+  await userEvent.click(screen.getByRole('tab', { name: /^Por calificar/ }));
+  expect(location.pathname).toBe('/cursos/c1/evaluaciones');
+  await userEvent.click(screen.getByRole('tab', { name: 'Contenido' }));
   // Lo que se abre cada tanto está en «Más», y abierto se ve arriba
   expect(screen.queryByRole('tab', { name: 'Banco' })).toBeNull();
   await userEvent.click(button('Más'));
   await userEvent.click(screen.getByRole('menuitem', { name: 'Banco' }));
   expect(location.pathname).toBe('/cursos/c1/banco');
-  expect(chosen()).toBe('Banco');
+  expect(screen.getByRole('tab', { name: 'Banco' })).toHaveAttribute('aria-selected', 'true');
 });
 
 it('el docente lee el texto donde lo leerá su alumno', async () => {
@@ -212,10 +222,10 @@ it('la ventana de añadir tiene sus tres grupos, busca sin tildes y muestra lo q
     'Actividades para practicar y evaluar Con o sin nota',
   ]);
   expect(screen.queryByRole('button', { name: /Certificado/ })).toBeNull();
-  expect(button(/Uno de los 58 tipos, sin nota/)).toBeVisible();
+  expect(button(/de 58 tipos, sin nota/)).toBeVisible();
   await userEvent.type(screen.getByLabelText('Buscar'), 'practica');
   expect(names()).toEqual(['Actividades para practicar y evaluar Con o sin nota']);
-  await userEvent.click(button(/Práctica por niveles/));
+  await userEvent.click(button(/^Práctica por niveles/));
   expect(onPick).toHaveBeenCalledWith('PRACTICE');
 });
 
@@ -348,4 +358,63 @@ it('el alumno ve lo nuevo, sus notas y qué le falta para el certificado', async
   expect(screen.getByText('Certificado · opcional')).toBeVisible();
   await userEvent.click(screen.getByRole('tab', { name: 'Certificado' }));
   expect(await screen.findByText(/1 de 2/)).toBeVisible();
+});
+
+it('cada tipo dice cuándo usarlo, y Escape cierra esa ayuda sin cerrar la ventana', async () => {
+  const onClose = vi.fn();
+  render(<AddDialog section="Hoy" level="SCHOOL" taken={[]} onPick={vi.fn()} onClose={onClose} />);
+  const help = button('Cuándo usar Libro');
+  await userEvent.click(help);
+  expect(screen.getByRole('note')).toHaveTextContent(/A diferencia de «Página»/);
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('note')).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it('un juego se elige en la misma ventana; en kinder, solo los que no piden leer', () => {
+  const onGame = vi.fn();
+  const { unmount } = render(
+    <AddDialog
+      section="Hoy"
+      level="SCHOOL"
+      taken={[]}
+      onPick={vi.fn()}
+      onGame={onGame}
+      onClose={vi.fn()}
+    />,
+  );
+  fireEvent.click(button(/^Crucigrama/));
+  expect(onGame).toHaveBeenCalledWith('crossword');
+  unmount();
+  render(
+    <AddDialog
+      section="Hoy"
+      level="KINDER"
+      taken={[]}
+      onPick={vi.fn()}
+      onGame={onGame}
+      onClose={vi.fn()}
+    />,
+  );
+  expect(screen.queryByRole('button', { name: /^Crucigrama/ })).toBeNull();
+  expect(button(/^Memoria/)).toBeVisible();
+});
+
+it('los simulacros siguen teniendo entrada: dentro de Calificaciones, o en su pestaña si no hay notas', async () => {
+  vi.stubGlobal('scrollTo', () => undefined);
+  routes['GET /courses/c1/mocks'] = () => json({ data: [] });
+  history.replaceState(null, '', '/cursos/c1/evaluaciones/simulacros');
+  const { unmount } = render(<CourseEditor id="c1" />);
+  expect(await screen.findByRole('tab', { name: /^Calificaciones/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  unmount();
+  routes['GET /courses/c1'] = () => json({ data: course({ mode: 'MOCKS' }) });
+  render(<CourseEditor id="c1" />);
+  expect(await screen.findByRole('tab', { name: 'Evaluaciones' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  expect(screen.queryByRole('tab', { name: 'Libro de notas' })).toBeNull();
 });

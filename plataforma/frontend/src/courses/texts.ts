@@ -82,7 +82,55 @@ export const texts = {
     placeholder: 'Por ejemplo, video o votar',
     often: 'Lo que más usas',
     nothing: 'No hay nada con ese nombre. Prueba con otra palabra.',
-    activity: (n: number) => `Uno de los ${String(n)} tipos, sin nota`,
+    // La de antes, «Uno de los N tipos», se entendía al revés: parecía uno de N tipos de actividad
+    activity: (n: number) => `Preguntas que eliges de tu banco, de ${String(n)} tipos, sin nota`,
+    games: ['Juegos que enseñan', 'Explorar y decidir'] as string[],
+    gameNote: 'Se arma aquí mismo, sin nota',
+    whenTo: (name: string) => `Cuándo usar ${name}`,
+    /**
+     * Cuándo conviene cada uno y un ejemplo de verdad. Se abre con el botón de información
+     * en «Añadir actividad o recurso»: la línea corta dice qué es, esto dice cuándo usarlo.
+     * Cada texto nombra el tipo con el que se confunde, que es la duda real de un profesor.
+     */
+    help: {
+      LABEL:
+        'Para una nota corta entre dos actividades, sin que el alumno tenga que abrir nada. A diferencia de «Página», que es una lectura con su propia pantalla. Por ejemplo: «Antes de la tarea, repasa el video de arriba».',
+      DOCUMENT:
+        'Para entregar un documento tal cual está. Los PDF y las imágenes se ven dentro del curso; el resto se descarga. A diferencia de «Página», que se escribe aquí y se lee en el celular sin bajar nada. Por ejemplo: el formato oficial de informe que deben usar.',
+      VIDEO:
+        'Para un video con preguntas que aparecen en el camino, y saber quién lo vio entero. A diferencia de «Audio», que es solo sonido. Por ejemplo: la clase grabada, con tres preguntas repartidas para que nadie la deje a la mitad.',
+      AUDIO:
+        'Para una grabación: tu explicación, una pronunciación o una entrevista. A diferencia de «Video», no distrae con imagen y pesa mucho menos. Por ejemplo: cómo se pronuncian las veinte palabras de la semana.',
+      LINK: 'Para mandar a una página de otro sitio. A diferencia de «Herramienta externa», no guarda nota ni sabe si lo hizo. Por ejemplo: la norma técnica publicada en la web del ministerio.',
+      TEXT: 'Para una lectura que el alumno recorre de arriba abajo, con sus apartados. A diferencia de «Archivo», que descarga un documento, esto se lee dentro del curso y se ve bien en el celular. Por ejemplo: la guía de la primera semana, con lo que hay que leer y las fechas.',
+      FOLDER:
+        'Para varios archivos que van juntos y se consultan como un paquete. A diferencia de poner un «Archivo» por cada uno, no llena el módulo de filas. Por ejemplo: las diez cotizaciones de muestra del caso práctico.',
+      BOOK: 'Para un material largo que el alumno consulta por partes y al que vuelve. A diferencia de «Página», que es una sola lectura, el libro tiene índice y el alumno salta al capítulo que busca. Por ejemplo: el manual del curso, con un capítulo por tema.',
+      SLIDES:
+        'Para explicar algo paso a paso con imágenes, donde el alumno avanza de una en una. A diferencia de «Página», que se lee de corrido, y de «Libro», que tiene índice y capítulos. Por ejemplo: las ocho señales de tránsito que entran en el examen, una por lámina.',
+      FORUM:
+        'Para preguntas y respuestas encadenadas, donde unos contestan a otros. A diferencia del «Muro», que son aportes sueltos. Por ejemplo: dudas de la unidad, donde los propios compañeros se ayudan.',
+      WALL: 'Para que cada alumno ponga algo y vea lo de los demás, uno al lado del otro. A diferencia del «Foro», aquí no se discute: se muestra. Por ejemplo: cada uno sube la foto de un puente de su ciudad y dice qué estructura tiene.',
+      CHOICE:
+        'Para decidir algo entre todos o repartir a la clase. A diferencia de «Encuesta», que son varias preguntas de opinión, esto es una sola y se ve cómo va quedando. Por ejemplo: elegir el tema del trabajo final entre cuatro, con cinco cupos cada uno.',
+      SURVEY:
+        'Para recoger opiniones de varias preguntas, sin nota y sin respuesta correcta. A diferencia de «Elección», que decide algo, esto solo escucha. Por ejemplo: qué les costó más de la unidad y a qué ritmo quieren seguir.',
+      GLOSSARY:
+        'Para los términos del curso, y que el alumno también aporte los suyos. A diferencia de ponerlos en una «Página», aquí se buscan por palabra y crecen con el curso. Por ejemplo: el vocabulario técnico que aparece en las normas.',
+      LIVE: 'Para una clase por Zoom, Meet o Teams con su fecha, que queda en el calendario del alumno. A diferencia de pegar el enlace en un «Texto», avisa cuándo es y recuerda que se acerca. Por ejemplo: la asesoría de los miércoles antes del examen.',
+      ACTIVITY:
+        'Para que practiquen lo recién visto con preguntas que eliges tú una por una de tu banco, sin que cuenten para la nota. A diferencia de «Práctica por niveles», donde eliges temas y el alumno decide hasta dónde llegar; y de «Cuestionario», que lleva tiempo, intentos y nota. Por ejemplo: seis preguntas al terminar la clase de fracciones, sin presión.',
+      PRACTICE:
+        'Para que cada alumno practique a su ritmo: eliges el tema y el nivel de partida, y el sistema le sirve preguntas mientras quiera seguir. A diferencia de «Actividad interactiva», donde las preguntas las eliges tú y son las mismas para todos. Por ejemplo: dejar abierto el tema del examen de admisión para que practiquen en vacaciones.',
+      QUIZ: 'Para evaluar con nota, con su tiempo y sus intentos. A diferencia de «Actividad interactiva» y «Práctica», que son para practicar, esto cuenta para el promedio. Por ejemplo: el examen de la unidad, treinta minutos y un solo intento.',
+      TASK: 'Para que entreguen un archivo y tú lo califiques con comentarios. A diferencia del «Cuestionario», que se corrige solo, aquí lees cada trabajo. Por ejemplo: el informe de laboratorio en PDF, con fecha de cierre.',
+      SCORM:
+        'Para contenido hecho en un programa de autor como Storyline o iSpring, que trae su propia nota. A diferencia de «Herramienta externa», el paquete vive aquí dentro. Por ejemplo: el módulo de seguridad que ya tenía la empresa.',
+      EXTERNAL:
+        'Para un laboratorio o simulador de otra plataforma que devuelve la nota al curso. A diferencia de «Enlace», que solo abre una página, esto sí registra lo que hizo. Por ejemplo: el simulador de circuitos del proveedor, con su puntaje.',
+      CERTIFICATE:
+        'Para que el alumno vea qué le falta y reciba su certificado al cumplirlo. La plantilla, la nota mínima y quién firma se eligen en la pestaña «Certificado». Por ejemplo: al final del curso, para que sepa cuánto le queda.',
+    } satisfies Record<ItemType, string>,
     kinder:
       'En un curso de kinder van solo cosas que un niño puede usar sin salir ni escribir a otros: sin foros, enlaces ni exámenes.',
   },
@@ -251,6 +299,8 @@ export const texts = {
   editor: {
     more: 'Más',
     back: 'Mis cursos',
+    // Las caras de las notas, dentro de la misma pestaña
+    views: { waiting: 'Por calificar', book: 'Libro de notas', weights: 'Pesos y reglas' },
     tabs: {
       content: 'Contenido',
       evaluations: 'Evaluaciones',
@@ -265,7 +315,6 @@ export const texts = {
       settings: 'Ajustes',
     },
     share: 'Compartir',
-    marks: { book: 'Libro de notas', weights: 'Pesos y reglas' },
     mode: 'Modo edición',
     publish: 'Publicar',
     publishFirst: 'Cuando esté listo, publícalo para que tus alumnos lo vean.',

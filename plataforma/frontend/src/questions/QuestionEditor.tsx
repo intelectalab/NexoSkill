@@ -38,6 +38,7 @@ export function QuestionEditor({
   id,
   kind,
   topic,
+  inside = false,
   onBank,
   onDone,
   onOther,
@@ -47,9 +48,11 @@ export function QuestionEditor({
   kind: string | null;
   /** El tema de la anterior, o el que se está mirando: una nueva empieza en él. */
   topic?: string | undefined;
+  /** En una ventana, para usarla ahí mismo: su título ya dice de qué tipo es. */
+  inside?: boolean;
   onBank: (bank: Bank) => void;
-  /** Con el tema, si se guardó. */
-  onDone: (topic?: string) => void;
+  /** Con el tema y la pregunta, si se guardó. */
+  onDone: (topic?: string, saved?: Question) => void;
   /** Elegir otro tipo: solo en una nueva. */
   onOther: () => void;
 }) {
@@ -67,6 +70,7 @@ export function QuestionEditor({
       question={question}
       code={code}
       startIn={topic}
+      inside={inside}
       onBank={onBank}
       onDone={onDone}
       onOther={onOther}
@@ -79,6 +83,7 @@ function EditorForm({
   question,
   code,
   startIn,
+  inside,
   onBank,
   onDone,
   onOther,
@@ -87,9 +92,9 @@ function EditorForm({
   question: Question | null;
   code: string;
   startIn: string | undefined;
+  inside: boolean;
   onBank: (bank: Bank) => void;
-  /** Con el tema, si se guardó. */
-  onDone: (topic?: string) => void;
+  onDone: (topic?: string, saved?: Question) => void;
   /** Elegir otro tipo: solo en una nueva. */
   onOther: () => void;
 }) {
@@ -170,8 +175,10 @@ function EditorForm({
       exam_only: examOnly,
       publish: action.current === 'publish',
     };
-    await (question ? questions.update(question.id, body) : questions.create(bank.id, body));
-    onDone(topic);
+    const saved = await (question
+      ? questions.update(question.id, body)
+      : questions.create(bank.id, body));
+    onDone(topic, saved);
   });
   const fields = saving.fields;
   const errors = Object.fromEntries(
@@ -201,10 +208,12 @@ function EditorForm({
         <ArrowLeft aria-hidden="true" className="size-5" /> {question === null ? t.other : t.back}
       </button>
       <header className="grid gap-2">
-        <h2 className="flex items-center gap-3 text-3xl font-bold">
-          <kind.icon aria-hidden="true" className="text-brand-ink size-8 shrink-0" />
-          {question ? t.edit(kind.name) : kind.name}
-        </h2>
+        {!inside && (
+          <h2 className="flex items-center gap-3 text-3xl font-bold">
+            <kind.icon aria-hidden="true" className="text-brand-ink size-8 shrink-0" />
+            {question ? t.edit(kind.name) : kind.name}
+          </h2>
+        )}
         {question === null && <p className="text-lg">{kind.detail}</p>}
         <p className="text-muted">
           {readOnly
@@ -390,7 +399,7 @@ function EditorForm({
                 disabled={saving.busy}
                 onClick={() => (action.current = 'publish')}
               >
-                {published ? t.publishChanges : t.publish}
+                {inside ? t.saveHere : published ? t.publishChanges : t.publish}
               </Button>
             )}
             {!readOnly && <Cancel onClose={() => onDone()} dirty={now !== opened} />}
@@ -402,7 +411,8 @@ function EditorForm({
             >
               {t.preview}
             </Button>
-            {!readOnly && (
+            {/* En borrador no se puede usar: aquí se escribe para usarla ya */}
+            {!readOnly && !inside && (
               <Button
                 type="submit"
                 look="plain"

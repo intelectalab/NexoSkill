@@ -14,6 +14,10 @@ import { type DragEvent, type ReactNode, useContext, useState } from 'react';
 import { WriteMaterial } from '../ai/WriteMaterial';
 import { asApiError } from '../http';
 import { isShared } from '../participation/api';
+import { useMay } from '../permissions';
+import { kinds } from '../questions/kinds';
+import { NewHere } from '../questions/NewHere';
+import type { Picked } from '../questions/QuestionPicker';
 import { isPackage } from '../scorm/api';
 import { TemplateContext, useSay } from '../template';
 import type { Level } from '../theme/palette';
@@ -21,6 +25,7 @@ import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { IconButton } from '../ui/IconButton';
 import { Notice } from '../ui/Notice';
+import { plain } from '../ui/plain';
 import { RichText } from '../ui/RichText';
 import { AddDialog } from './AddDialog';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
@@ -28,6 +33,7 @@ import { BringDialog } from './BringDialog';
 import { conditionTexts } from './conditionTexts';
 import { isMaterial } from './Content';
 import { SectionConditions } from './form/SectionConditions';
+import { startValues, toInput } from './form/values';
 import { columns, CourseIndex, EditBox, ItemLine, SectionBox } from './sections';
 import { readShare } from './share';
 import { ShareBox } from './ShareBox';
@@ -41,8 +47,15 @@ const SECTION = 'application/x-nexoskill-section';
 type Section = Draft['sections'][number];
 type Open =
   | { kind: 'pick'; section: Section }
+  | { kind: 'game'; section: Section; game: string }
   | { kind: 'write' | 'bring' | 'conditions'; section: Section }
   | { kind: 'delete-section' | 'delete-item'; id: string; title: string };
+
+/** Lo que pide, si es corto. Si no, de qué juego se trata. */
+const gameTitle = ({ kind, stem }: Picked) => {
+  const asks = plain(stem).trim();
+  return asks !== '' && asks.length <= 80 ? asks : (kinds[kind]?.name ?? texts.types.ACTIVITY[0]);
+};
 
 /** El contenido del curso para quien lo dicta: se comparte siempre, y con el modo edición se arma. */
 export function CourseContent({
@@ -65,6 +78,7 @@ export function CourseContent({
   onChange: (draft: Draft) => void;
 }) {
   const say = useSay();
+  const writes = useMay('bank.edit');
   const { ai = false } = useContext(TemplateContext);
   const [open, setOpen] = useState<Open | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -449,6 +463,29 @@ export function CourseContent({
             setOpen(null);
             onForm(open.section.id, type, null);
           }}
+          onGame={writes ? (game) => setOpen({ kind: 'game', section: open.section, game }) : null}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open?.kind === 'game' && (
+        <NewHere
+          courseId={course.id}
+          kind={open.game}
+          onSaved={(question) => {
+            const { section } = open;
+            setOpen(null);
+            change(
+              courses.addItem(
+                course.id,
+                toInput('ACTIVITY', {
+                  ...startValues('ACTIVITY', section.id, null),
+                  title: gameTitle(question),
+                  chosen: [question],
+                }),
+              ),
+            );
+          }}
+          onOther={() => setOpen({ kind: 'pick', section: open.section })}
           onClose={() => setOpen(null)}
         />
       )}

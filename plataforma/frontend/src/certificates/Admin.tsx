@@ -18,6 +18,7 @@ import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
+import { More } from '../ui/More';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
@@ -206,7 +207,7 @@ function Editor({
   return (
     <form
       onSubmit={form.onSubmit}
-      className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"
+      className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]"
       noValidate
     >
       {free && (
@@ -242,30 +243,53 @@ function Editor({
           </button>
         </section>
       )}
+      {free === null && (
+        <figure className="grid gap-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Button
+              className="inline-flex items-center gap-2"
+              onClick={() => change(before ?? papers[0]?.make() ?? null)}
+            >
+              <LayoutTemplate aria-hidden="true" className="size-5" /> {t.free.start}
+            </Button>
+            <p className="text-muted text-[0.9375rem]">{t.free.startHint}</p>
+          </div>
+          <div className="shadow-lg">
+            <Paper sample logo={logo} paper={paper} />
+          </div>
+          <figcaption className="text-muted text-[0.9375rem]">{t.keeps}</figcaption>
+        </figure>
+      )}
       <div className="border-box-line bg-box grid gap-4 rounded-2xl border p-5">
         <h2 className="text-xl font-semibold">{free ? t.free.data : t.design}</h2>
         {form.message && <Notice>{form.message}</Notice>}
         <Field {...text('name', 60)} hint={t.nameHint} />
-        <Field {...text('title', 60)} />
-        <Field {...text('body', 200)} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label={t.fields.hours}
-            hint={texts.course.optional}
-            inputMode="numeric"
-            value={values.hours}
-            error={form.fields.hours}
-            onChange={(e) => set({ hours: e.target.value })}
-          />
-          <ColorField
-            names={[t.fields.color]}
-            value={values.color}
-            error={form.fields.color}
-            onChange={(color) => set({ color })}
-          />
-        </div>
-        <Field {...text('signer_name', 120)} hint={texts.course.optional} />
-        <Field {...text('signer_role', 120)} />
+        <More
+          wrong={['title', 'body', 'hours', 'color', 'signer_name', 'signer_role'].some(
+            (name) => name in form.fields,
+          )}
+        >
+          <Field {...text('title', 60)} />
+          <Field {...text('body', 200)} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label={t.fields.hours}
+              hint={texts.course.optional}
+              inputMode="numeric"
+              value={values.hours}
+              error={form.fields.hours}
+              onChange={(e) => set({ hours: e.target.value })}
+            />
+            <ColorField
+              names={[t.fields.color]}
+              value={values.color}
+              error={form.fields.color}
+              onChange={(color) => set({ color })}
+            />
+          </div>
+          <Field {...text('signer_name', 120)} hint={texts.course.optional} />
+          <Field {...text('signer_role', 120)} />
+        </More>
         {design && (
           <p className="text-muted">
             {say(design.courses.length === 0 ? t.unused : t.used(design.courses))}
@@ -285,22 +309,6 @@ function Editor({
           </p>
         </div>
       </div>
-      {free === null && (
-        <figure className="grid gap-2 lg:sticky lg:top-24">
-          <div className="shadow-lg">
-            <Paper sample logo={logo} paper={paper} />
-          </div>
-          <figcaption className="text-muted text-[0.9375rem]">{t.keeps}</figcaption>
-          <Button
-            look="plain"
-            className="inline-flex items-center gap-2 justify-self-start"
-            onClick={() => change(before ?? papers[0]?.make() ?? null)}
-          >
-            <LayoutTemplate aria-hidden="true" className="size-5" /> {t.free.start}
-          </Button>
-          <p className="text-muted text-[0.9375rem]">{t.free.startHint}</p>
-        </figure>
-      )}
       {removing && design && (
         <Confirm
           title={t.removeTitle(design.name)}

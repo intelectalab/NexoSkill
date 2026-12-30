@@ -104,7 +104,9 @@ it('el docente agrega un enlace y ve que hay cambios sin publicar', async () => 
 
   await userEvent.click(screen.getByRole('switch', { name: 'Modo edición' }));
   await userEvent.click(screen.getByRole('button', { name: /^Añadir actividad o recurso: / }));
-  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Enlace/ }));
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: /^Enlace/ }),
+  );
   // Ya no es una ventana: ocupa el lugar del curso
   expect(screen.queryByRole('dialog')).toBeNull();
   await userEvent.type(screen.getByLabelText('Título'), 'Video');

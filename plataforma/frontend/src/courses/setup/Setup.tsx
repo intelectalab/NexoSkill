@@ -25,6 +25,7 @@ import { Publish } from './Publish';
 import { Sale } from './Sale';
 import { Study } from './Study';
 import { sumOf } from './sums';
+import { checks } from './checks';
 import { texts } from './texts';
 import { toInput, type Values, valuesOf } from './values';
 
@@ -141,6 +142,8 @@ export function Setup({
       />
     ),
   };
+  // La misma cuenta que muestra «Revisar y publicar», para decirlo ya en la barra
+  const left = checks(course, offer).filter(([ready]) => !ready).length;
   const onSale = offer?.listed ? offer.price : null;
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
@@ -168,6 +171,18 @@ export function Setup({
           >
             {whole ? texts.closeAll : texts.openAll}
           </button>
+          {/* Publicar es lo que se viene a hacer: va arriba, no al final de la última parte */}
+          {steps.includes('publish') && (
+            <Button
+              look={left === 0 ? 'main' : 'plain'}
+              onClick={() => {
+                show([...new Set([...open, 'publish'])] as typeof open);
+                document.getElementById(placeOf('publish'))?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              {left === 0 ? texts.names.publish : texts.leftToDo(left)}
+            </Button>
+          )}
         </div>
         <div className="border-line bg-surface divide-line divide-y overflow-clip rounded-2xl border">
           {steps.map((key) => (

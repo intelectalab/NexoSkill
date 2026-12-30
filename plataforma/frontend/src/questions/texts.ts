@@ -341,6 +341,8 @@ export const texts = {
   },
   gallery: {
     title: '¿Qué tipo de pregunta?',
+    fresh: (name: string) => `Nueva: ${name}`,
+    here: 'Crear pregunta aquí',
   },
   audio: {
     label: 'Audio',
@@ -515,6 +517,7 @@ export const texts = {
     level: 'Nivel',
     preview: 'Probar como alumno',
     publish: 'Publicar',
+    saveHere: 'Guardar y agregar',
     publishChanges: 'Publicar cambios',
     draft: 'Guardar borrador',
     published:
@@ -1237,6 +1240,14 @@ export const texts = {
     add: 'Agregar afirmación',
   },
   board: {
+    layers: {
+      title: (n: number) => (n === 1 ? '1 elemento' : `${String(n)} elementos`),
+      hint: 'El primero está delante de todos.',
+      up: (name: string) => `Traer adelante: ${name}`,
+      down: (name: string) => `Llevar atrás: ${name}`,
+      copy: (name: string) => `Duplicar: ${name}`,
+      remove: (name: string) => `Quitar: ${name}`,
+    },
     allDrawings: 'Ver todos los dibujos',
     stage: 'Lámina',
     photo: 'Foto',

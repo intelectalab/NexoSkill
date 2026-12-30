@@ -46,7 +46,8 @@ export function StepNav({
   onDone: ((then: LearnItem | null) => void) | null;
   busy: boolean;
 }) {
-  const certificates = useFeature('certificates');
+  // No basta con que la institución dé certificados: este curso tiene que darlo
+  const certificates = useFeature('certificates') && course.gives_certificate === true;
   const { previous, next, nextSection, pending, section } = place;
   const path = (item: LearnItem) => `/cursos/${course.id}/${item.id}`;
   const sectionDone = done && pending.length === 0;
@@ -74,7 +75,7 @@ export function StepNav({
             </p>
             <p>
               {courseDone && next === null
-                ? t.courseDoneDetail
+                ? certificates && t.courseDoneDetail
                 : nextSection && t.comesNext(nextSection.title)}
             </p>
           </div>

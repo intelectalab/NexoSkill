@@ -42,5 +42,9 @@ const forChildren: ItemType[] = [
   'WALL',
   'TASK',
 ];
+/** Los juegos que un niño resuelve sin leer ni escribir. */
+const playable = ['drag_classify', 'memory_pairs', 'find_image'];
+export const gamesFor = (level: Level, kind: string) =>
+  level !== 'KINDER' || playable.includes(kind);
 export const allowedIn = (level: Level, type: ItemType) =>
   level !== 'KINDER' || forChildren.includes(type);

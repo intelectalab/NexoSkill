@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Button } from './Button';
 import { Cancel } from './Cancel';
 import { Dialog } from './Dialog';
+import { useSubmit } from './useSubmit';
 import { Head, PageActions, PageNote, PageTitle } from './PageTitle';
 
 beforeEach(() => {
@@ -108,4 +109,47 @@ it('la nota y los botones de una pantalla van en la fila de su título, y sin el
   view.unmount();
   render(inside);
   expect(screen.getByRole('button', { name: 'Crear un cupón' })).toBeInTheDocument();
+});
+
+it('lo guardado ya no se pregunta al cerrar, y lo que sigue a medias sí', async () => {
+  const onClose = vi.fn();
+  let fails = false;
+  function Part({ name }: { name: string }) {
+    const form = useSubmit(() =>
+      fails ? Promise.reject(new Error('Sin conexión')) : Promise.resolve(),
+    );
+    return (
+      <form onSubmit={form.onSubmit}>
+        <label>
+          {name} <input />
+        </label>
+        <button type="submit">Guardar {name}</button>
+      </form>
+    );
+  }
+  render(
+    <Dialog title="Ficha" onClose={onClose}>
+      <Part name="Datos" />
+      <Part name="Nota" />
+    </Dialog>,
+  );
+  const close = () => userEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  await userEvent.type(screen.getByLabelText('Datos'), 'Ana');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar Datos' }));
+  await close();
+  expect(onClose).toHaveBeenCalledTimes(1);
+
+  // Una parte guardada no limpia la otra
+  await userEvent.type(screen.getByLabelText('Nota'), 'Llamar');
+  await userEvent.type(screen.getByLabelText('Datos'), ' Ruiz');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar Datos' }));
+  await close();
+  expect(onClose).toHaveBeenCalledTimes(1);
+  await userEvent.click(screen.getByRole('button', { name: 'Seguir editando' }));
+
+  // Si no se pudo guardar, sigue sin guardar
+  fails = true;
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar Nota' }));
+  await close();
+  expect(onClose).toHaveBeenCalledTimes(1);
 });

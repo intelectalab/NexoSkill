@@ -69,6 +69,7 @@ export function WholePage({
         <Dialog
           title={t[open]}
           size={open === 'legal' ? 'full' : 'normal'}
+          autosaved
           onClose={() => setOpen(null)}
         >
           <div className="grid gap-5">

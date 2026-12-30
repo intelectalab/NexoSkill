@@ -15,6 +15,7 @@ export const texts = {
     publish: 'Revisar y publicar',
   },
   openAll: 'Abrir todo',
+  leftToDo: (n: number) => `Publicar · faltan ${String(n)}`,
   closeAll: 'Cerrar todo',
   preview: 'Así se verá',
   start: {

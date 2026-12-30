@@ -41,6 +41,7 @@ import { colorOf, inks } from './catalog';
 import { type Draft, newKey, type Piece, type Role, templates } from './draft';
 import type { Template } from './lookOnly';
 import { Fields, type FontKind, isWritten, Look, nameOf, placed, Stage } from './Stage';
+import { Layers } from './Layers';
 import { Tools } from './Tools';
 
 const t = texts.board;
@@ -232,6 +233,14 @@ export function Editor({
   const order = (front: boolean) => {
     const rest = elements.filter((e) => !chosen.includes(e.key));
     setElements(front ? [...rest, ...group] : [...group, ...rest]);
+  };
+
+  /** Un lugar adelante o atrás, en la lista de lo que lleva. */
+  const step = (piece: Piece, by: 1 | -1) => {
+    const from = elements.findIndex((e) => e.key === piece.key);
+    const next = elements.filter((e) => e.key !== piece.key);
+    next.splice(from + by, 0, piece);
+    setElements(next);
   };
 
   /** Sigue al dedo hasta que lo suelta. */
@@ -644,19 +653,33 @@ export function Editor({
             )
           )}
         </div>
-        <Tools
-          draft={value}
-          templates={still?.templates ?? templates}
-          wide={wide}
-          paper={paper}
-          onAdd={add}
-          onDraft={(next, stem) => {
-            change(next);
-            look();
-            if (stem !== undefined || next.elements !== elements) setChosen([]);
-            if (stem !== undefined) onStem?.(stem);
-          }}
-        />
+        <div className="grid min-w-0 gap-4">
+          {still && (
+            <Layers
+              pieces={elements}
+              chosen={chosen}
+              nameOf={(piece) => nameOf(piece, fields)}
+              open={paper}
+              onChoose={(piece) => setChosen([piece.key])}
+              onStep={step}
+              onCopy={(piece) => paste([piece])}
+              onRemove={(piece) => remove([piece])}
+            />
+          )}
+          <Tools
+            draft={value}
+            templates={still?.templates ?? templates}
+            wide={wide}
+            paper={paper}
+            onAdd={add}
+            onDraft={(next, stem) => {
+              change(next);
+              look();
+              if (stem !== undefined || next.elements !== elements) setChosen([]);
+              if (stem !== undefined) onStem?.(stem);
+            }}
+          />
+        </div>
       </div>
     </div>
   );

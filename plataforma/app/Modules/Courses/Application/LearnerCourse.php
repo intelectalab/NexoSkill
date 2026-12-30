@@ -367,6 +367,8 @@ final readonly class LearnerCourse implements CourseItems
             'summary' => $snapshot['course']['summary'],
             'level' => self::level($snapshot),
             'progress' => self::progress($snapshot, $done),
+            // Que la institución tenga certificados no quiere decir que ESTE curso dé uno
+            'gives_certificate' => DB::table('certificate_settings')->where('course_id', $courseId)->where('is_enabled', true)->exists(),
             ...$this->extras($studentId, $courseId, $onTrial || $shut !== null, $snapshot),
             'on_hold' => $hold !== null,
             'hold_month' => $hold === SeatHolds::MONTH,

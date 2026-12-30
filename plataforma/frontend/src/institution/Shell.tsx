@@ -5,7 +5,7 @@ import {
   CircleHelp,
   CircleUserRound,
   LogOut,
-  Menu,
+  Menu as MenuIcon,
   Plus,
   Search,
   X,
@@ -15,13 +15,14 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { grading } from '../grades/api';
 import { Bell } from '../notices/Bell';
 import { EntryNotice } from '../notices/EntryNotice';
-import { usePath } from '../router';
+import { navigate, usePath } from '../router';
 import { sales } from '../sales/api';
 import { institutionBook, institutionDesk } from '../support/api';
 import { texts as support } from '../support/texts';
 import type { Level } from '../theme/level';
 import { initials } from '../ui/initials';
 import { Link } from '../ui/Link';
+import { Menu } from '../ui/Menu';
 import { learnerTools, staffTools, TextToolsContext } from '../ui/text/upload';
 import { useLoad } from '../ui/useLoad';
 import type { Institution, Me } from './api';
@@ -374,7 +375,7 @@ export function Shell({
             aria-expanded={open}
             className="hover:bg-soft grid size-11 shrink-0 place-items-center rounded-full lg:hidden"
           >
-            <Menu aria-hidden="true" />
+            <MenuIcon aria-hidden="true" />
           </button>
           {here && (
             <p className="min-w-0 shrink truncate max-lg:hidden xl:mr-2">
@@ -424,28 +425,32 @@ export function Shell({
               <Bell />
             </>
           )}
-          <Link
-            to={ACCOUNT_PATH}
-            title={me.first_name}
-            aria-current={isAccount(path) ? 'page' : undefined}
-            className="hover:bg-soft aria-[current=page]:bg-soft no-underline flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl xl:px-2"
-          >
-            <span aria-hidden="true" className="grid text-right leading-tight max-xl:hidden">
-              <span className="max-w-40 truncate text-[0.9375rem] font-semibold">
-                {me.first_name} {me.last_name}
-              </span>
-              <span className="text-muted max-w-40 truncate text-sm">
-                {me.role_name ?? texts.roleNames[me.role]}
-              </span>
-            </span>
-            <span
-              aria-hidden="true"
-              className="bg-spark text-label-ink rounded-xl grid size-9 place-items-center text-sm font-bold"
-            >
-              {initials(`${me.first_name} ${me.last_name}`)}
-            </span>
-            <span className="sr-only">{t.account}</span>
-          </Link>
+          <Menu
+            label={t.account}
+            actions={[
+              { label: t.profile, run: () => navigate(ACCOUNT_PATH) },
+              { label: texts.home.signOut, run: onSignOut },
+            ]}
+            triggerClass="hover:bg-soft aria-expanded:bg-soft flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-xl xl:px-2"
+            trigger={
+              <>
+                <span aria-hidden="true" className="grid text-right leading-tight max-xl:hidden">
+                  <span className="max-w-40 truncate text-[0.9375rem] font-semibold">
+                    {me.first_name} {me.last_name}
+                  </span>
+                  <span className="text-muted max-w-40 truncate text-sm">
+                    {me.role_name ?? texts.roleNames[me.role]}
+                  </span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="bg-spark text-label-ink rounded-xl grid size-9 place-items-center text-sm font-bold"
+                >
+                  {initials(`${me.first_name} ${me.last_name}`)}
+                </span>
+              </>
+            }
+          />
         </header>
         <main id="contenido" className="min-w-0">
           <div ref={setBand} />

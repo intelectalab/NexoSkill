@@ -121,14 +121,29 @@ export function Leads({
       ? 'mine'
       : (view?.id ?? 'custom');
   const summary = setup?.summary;
-  const facts: [string, string][] = [
-    [t.summary.today, summary ? String(summary.today) : t.summary.none],
-    [t.summary.open, summary ? words.money(soles(summary.open)) : t.summary.none],
+  const need = t.summary.needs;
+  /** Vacío dice de qué depende: si no, parece que falta algo en la plataforma. */
+  const facts: [name: string, value: string, need: string | false][] = [
+    [
+      t.summary.today,
+      summary ? String(summary.today) : t.summary.none,
+      summary?.today === 0 && need.today,
+    ],
+    [
+      t.summary.open,
+      summary ? words.money(soles(summary.open)) : t.summary.none,
+      summary !== undefined && Number(summary.open) === 0 && need.open,
+    ],
     [
       t.summary.expected(summary?.expected ? monthName(summary.expected.month) : null),
       summary?.expected ? words.money(soles(summary.expected.amount)) : t.summary.none,
+      summary?.expected === null && need.expected,
     ],
-    [t.summary.oneOf, summary?.one_of?.toLocaleString('es-PE') ?? t.summary.none],
+    [
+      t.summary.oneOf,
+      summary?.one_of?.toLocaleString('es-PE') ?? t.summary.none,
+      summary?.one_of === null && need.oneOf,
+    ],
   ];
 
   return (
@@ -150,13 +165,14 @@ export function Leads({
           </div>
         </header>
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {facts.map(([name, value]) => (
+          {facts.map(([name, value, need]) => (
             <div
               key={name}
               className="border-line bg-surface grid content-start gap-1 rounded-xl border p-3 sm:p-4"
             >
               <dt className="text-muted">{name}</dt>
               <dd className="text-xl font-bold break-words">{value}</dd>
+              {need && <dd className="text-muted text-[0.9375rem]">{need}</dd>}
             </div>
           ))}
         </dl>
@@ -253,6 +269,7 @@ export function Leads({
                     whose={whose}
                     path={api.path}
                     onMove={startMove}
+                    first={same(wanted, {})}
                   />
                 );
               case 'list':

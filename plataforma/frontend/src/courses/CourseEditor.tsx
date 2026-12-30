@@ -13,7 +13,7 @@ import { DayAgenda } from '../kinder/DayAgenda';
 import { allows, type Permission, Permissions, within } from '../permissions';
 import { BankView } from '../questions/BankView';
 import { CourseReport } from '../reports/CourseReport';
-import { useOpening } from '../router';
+import { useOpening, usePath } from '../router';
 import { Share } from '../teachers/Share';
 import { TemplateContext, useFeature, useSay } from '../template';
 import { levelOfStudents } from '../theme/level';
@@ -38,7 +38,43 @@ const t = texts.editor;
 type Tab = keyof typeof t.tabs;
 
 /** Lo que se abre cada tanto va en «Más». */
+type View = keyof typeof t.views;
 const ASIDE: Tab[] = ['bank', 'attendance', 'certificate', 'report'];
+
+/** Lo que falta calificar, las notas y con qué peso salen: todo en una sola pestaña, como el libro de calificaciones de Moodle. */
+function Views({
+  now,
+  waiting,
+  onPick,
+}: {
+  now: View;
+  waiting: number;
+  onPick: (next: View) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={t.tabs.grades}
+      className="border-line flex gap-1 overflow-x-auto border-b"
+    >
+      {(Object.keys(t.views) as View[]).map((key) => (
+        <button
+          key={key}
+          type="button"
+          role="tab"
+          aria-selected={now === key}
+          onClick={() => onPick(key)}
+          className="aria-selected:border-brand-ink aria-selected:text-ink text-muted flex min-h-12 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 font-semibold"
+        >
+          {t.views[key]}
+          {key === 'waiting' && waiting > 0 && (
+            <span className="bg-brand text-on-brand rounded-full px-2 text-sm">{waiting}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** Lo que hace falta para abrir cada pestaña. */
 const needs: Partial<Record<Tab, Permission>> = {
@@ -61,6 +97,9 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
   const [error, setError] = useState<string | null>(null);
   const certificates = useFeature('certificates');
   const [pick, setTab] = useCourseTab<Tab>(id);
+  // «/evaluaciones» y sus simulacros siguen valiendo como dirección: abren Calificaciones en «Por calificar»
+  const waitingAddress = usePath().split('/')[3] === 'evaluaciones';
+  const [book, setBook] = useState<Exclude<View, 'waiting'>>('book');
   const [editing, setEditing] = useState(false);
   const [seeing, setSeeing] = useState(false);
   const [form, setForm] = useState<{
@@ -135,9 +174,12 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
   const teachers = (course.teachers ?? []).map((p) => `${p.first_name} ${p.last_name}`.trim());
   // El que es solo de simulacros no tiene clases, notas, asistencia ni certificado
   const only = course.mode === 'MOCKS';
+  // Sin libro de notas que abrir, sus simulacros conservan su pestaña
+  const apart = only || !grades;
   const tabs = (Object.keys(t.tabs) as Tab[])
     .filter((key) => !only || ['evaluations', 'people', 'bank', 'settings'].includes(key))
-    .filter((key) => key !== 'evaluations' || grades || mocks)
+    // Con libro de notas, «Evaluaciones» es una vista dentro de «Calificaciones»
+    .filter((key) => key !== 'evaluations' || (apart && (grades || mocks)))
     .filter((key) => key !== 'certificate' || certificates)
     // Quien ayuda a distancia no ve a nadie ni sus notas
     .filter((key) => !visiting || key === 'content' || key === 'settings')
@@ -152,9 +194,10 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
       key,
       label: personal && key === 'people' ? t.share : t.tabs[key],
       aside: !only && ASIDE.includes(key),
-      ...(key === 'evaluations' ? { count: waiting } : {}),
+      ...(key === 'grades' ? { count: waiting } : {}),
     }));
-  const tab = pick(tabs);
+  const atWaiting = waitingAddress && !apart && !visiting;
+  const tab = atWaiting ? 'grades' : pick(tabs);
 
   // Las etiquetas se leen en el curso y no tienen página propia
   const parts = course.sections.flatMap((s) => s.items.filter((i) => i.type !== 'LABEL'));
@@ -272,24 +315,39 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
               onChange={setCourse}
             />
           )}
-          {tab === 'evaluations' && (
-            <Evaluations
-              course={course}
-              creating={creating}
-              onCreate={
-                edits && course.sections.length > 0
-                  ? (type) =>
-                      setForm({ section: course.sections.at(-1)?.id ?? '', type, item: null })
-                  : null
-              }
-              onEdit={(section, item) => setForm({ section, type: item.type, item })}
-            />
-          )}
-          {tab === 'grades' && (
-            <Marks
-              courseId={id}
-              onSaved={() => void courses.get(id).then(setCourse, () => undefined)}
-            />
+          {(tab === 'grades' || tab === 'evaluations') && (
+            <div className="grid gap-6">
+              {tab === 'grades' && (
+                <Views
+                  now={atWaiting ? 'waiting' : book}
+                  waiting={waiting}
+                  onPick={(next) => {
+                    if (next !== 'waiting') setBook(next);
+                    setTab(next === 'waiting' ? 'evaluations' : 'grades');
+                  }}
+                />
+              )}
+              {atWaiting || tab === 'evaluations' ? (
+                <Evaluations
+                  course={course}
+                  creating={creating}
+                  onCreate={
+                    edits && course.sections.length > 0
+                      ? (type) =>
+                          setForm({ section: course.sections.at(-1)?.id ?? '', type, item: null })
+                      : null
+                  }
+                  onEdit={(section, item) => setForm({ section, type: item.type, item })}
+                />
+              ) : book === 'book' ? (
+                <GradeBook courseId={id} />
+              ) : (
+                <Weights
+                  courseId={id}
+                  onSaved={() => void courses.get(id).then(setCourse, () => undefined)}
+                />
+              )}
+            </div>
           )}
           {tab === 'bank' && <BankView courseId={course.id} />}
           {tab === 'people' &&
@@ -313,31 +371,5 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
         </section>
       </TextCourse>
     </Permissions>
-  );
-}
-
-/** Las notas y, al lado, con qué peso y qué reglas salen. */
-function Marks({ courseId, onSaved }: { courseId: string; onSaved: () => void }) {
-  const [part, setPart] = useState<keyof typeof t.marks>('book');
-  return (
-    <div className="grid gap-5">
-      <div className="flex flex-wrap gap-2">
-        {(Object.keys(t.marks) as (keyof typeof t.marks)[]).map((key) => (
-          <Button
-            key={key}
-            look={part === key ? 'main' : 'plain'}
-            aria-pressed={part === key}
-            onClick={() => setPart(key)}
-          >
-            {t.marks[key]}
-          </Button>
-        ))}
-      </div>
-      {part === 'book' ? (
-        <GradeBook courseId={courseId} />
-      ) : (
-        <Weights courseId={courseId} onSaved={onSaved} />
-      )}
-    </div>
   );
 }

@@ -380,7 +380,9 @@ it('la cuenta es una pantalla con su dirección, y ahí se cambia la contraseña
     'PUT /me/password': () => json(me('TEACHER')),
   };
   render(<InstitutionPage />);
-  await userEvent.click(await screen.findByRole('link', { name: /Mi cuenta/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Mi cuenta' }));
+  expect(screen.getByRole('menuitem', { name: 'Cerrar sesión' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Ver perfil' }));
   expect(location.pathname).toBe('/perfil');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeInTheDocument();

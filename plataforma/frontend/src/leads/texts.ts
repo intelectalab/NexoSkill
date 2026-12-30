@@ -94,6 +94,13 @@ export const texts = {
       month ? `Se espera cerrar en ${month}` : 'Se espera cerrar',
     oneOf: 'Se gana 1 de cada',
     none: '—',
+    /** De qué depende cada uno, mientras está vacío. */
+    needs: {
+      today: 'Pon un próximo paso con fecha en cada interesado.',
+      open: 'Pon el monto en cada interesado, en «Datos».',
+      expected: 'Pon la fecha de «Cierre esperado» en cada ficha.',
+      oneOf: 'Sale solo cuando muevas los primeros a ganado o perdido.',
+    },
   },
   look: 'Cómo verlos',
   looks: { board: 'Tablero', list: 'Lista', calendar: 'Calendario', forecast: 'Pronóstico' },
@@ -138,6 +145,10 @@ export const texts = {
     more: (n: number) => `y ${String(n)} más: míralos en Lista`,
     nobody: 'Sin responsable',
     empty: 'Nadie en esta etapa',
+    first:
+      'Aquí verás a quienes preguntan por tus cursos, y pasarás cada tarjeta de una etapa a otra hasta cerrar la venta. Los que escriben desde tu página llegan solos.',
+    example: 'Así se verá una tarjeta',
+    sample: { name: 'Lucía Ramos', interest: 'Excel desde cero', next: 'Llamar mañana' },
   },
   next: {
     none: 'Sin próximo paso',
@@ -231,8 +242,7 @@ export const texts = {
     owner: 'Responsable',
     closeOn: 'Cierre esperado',
     next: 'Próximo paso',
-    noNext: 'Sin próximo paso. Agrega una tarea para no olvidarlo.',
-    addNext: 'Agregar',
+    addNext: 'Poner el próximo paso',
     uses: (name: string) => `hoy usa ${name}`,
     students: (n: number) => `${n.toLocaleString('es-PE')} alumnos`,
     consented: 'Aceptó que le escriban.',
@@ -254,6 +264,8 @@ export const texts = {
     minutes: 'Minutos',
     tell: 'Avisar a',
     save: 'Guardar',
+    then: 'Qué sigue (opcional)',
+    thenExample: 'Por ejemplo, llamarlo de nuevo',
     lasted: (n: number) => `${String(n)} min`,
     none: 'Todavía no hay actividad.',
     asked: 'Lo que escribió',

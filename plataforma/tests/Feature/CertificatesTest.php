@@ -190,3 +190,20 @@ it('solo quien dicta el curso los configura y los anula', function (): void {
     ($this->as)('admin');
     $this->school->call('GET', "/courses/{$this->course}/certificates")->assertOk();
 });
+
+it('un curso duplicado entrega el mismo certificado, y el alumno sabe si su curso da uno', function (): void {
+    ($this->open)([$this->page], ['needs_pass' => false, 'hours' => 12]);
+    $copy = $this->school->call('POST', "/courses/{$this->course}/copy", ['title' => 'Primeros auxilios, abril'])->assertCreated()->json('data');
+    $this->school->call('GET', "/courses/{$copy['id']}/certificates")->assertJsonPath('data.settings.is_enabled', true)->assertJsonPath('data.settings.hours', 12)->assertJsonPath('data.settings.signer_name', 'Rosa Díaz');
+    $this->school->call('POST', "/courses/{$copy['id']}/participants", ['student_ids' => [$this->ana]])->assertOk();
+    $this->school->call('POST', "/courses/{$copy['id']}/publish")->assertOk();
+    ($this->as)('ana');
+    $this->school->call('GET', "/learn/courses/{$copy['id']}")->assertJsonPath('data.gives_certificate', true);
+    $this->school->call('GET', "/learn/courses/{$copy['id']}/items/{$copy['sections'][0]['items'][0]['id']}")->assertOk();
+    ($this->mine)()->assertJsonCount(1, 'data.issued')->assertJsonPath('data.issued.0.title', 'Primeros auxilios, abril');
+
+    ($this->as)('docente');
+    $this->school->call('PUT', "/courses/{$copy['id']}/certificates", [...$this->settings, 'is_enabled' => false])->assertOk();
+    ($this->as)('ana');
+    $this->school->call('GET', "/learn/courses/{$copy['id']}")->assertJsonPath('data.gives_certificate', false);
+});

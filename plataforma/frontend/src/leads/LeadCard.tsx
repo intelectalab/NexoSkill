@@ -25,7 +25,7 @@ import { texts, type Whose, whatsappUrl } from './texts';
 
 const t = texts.card;
 type Tab = keyof typeof t.tabs;
-type Doing = 'mail' | 'meeting' | 'remove' | 'trial' | 'client' | { lose: string };
+type Doing = 'mail' | 'meeting' | 'next' | 'remove' | 'trial' | 'client' | { lose: string };
 /** Cómo se crea el aula de un prospecto. Solo en NexoSkill. */
 export type MakeClient = (
   lead: OpenLead,
@@ -98,7 +98,7 @@ export function LeadCard({
       />
     );
   return (
-    <Dialog title={lead ? titleOf(lead, whose) : texts.title} size="wide" onClose={onClose}>
+    <Dialog title={lead ? titleOf(lead, whose) : texts.title} size="side" onClose={onClose}>
       <Loaded value={lead} error={error}>
         {(shown) => (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
@@ -205,15 +205,17 @@ export function LeadCard({
                 {!closed && (
                   <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <strong>{t.next}:</strong>
-                    <NextTag step={shown.next} />
-                    {shown.next === null && (
-                      <button
-                        type="button"
-                        onClick={() => setTab('tasks')}
-                        className="text-brand-ink min-h-11 font-semibold underline"
+                    {shown.next === null ? (
+                      // Un estado no se puede tocar; lo que falta hacer, sí
+                      <Button
+                        look="plain"
+                        className="min-h-11! px-4!"
+                        onClick={() => setDoing('next')}
                       >
                         {t.addNext}
-                      </button>
+                      </Button>
+                    ) : (
+                      <NextTag step={shown.next} />
                     )}
                   </p>
                 )}
@@ -246,11 +248,14 @@ export function LeadCard({
             {tab === 'tasks' && <Tasks lead={shown} api={api} onSaved={update} />}
             {tab === 'files' && <FileList lead={shown} />}
             {tab === 'proposals' && <Proposals lead={shown} api={api} onSaved={update} />}
-            <div className="border-line flex flex-wrap justify-between gap-3 border-t pt-4">
-              <Button look="plain" onClick={() => setDoing('remove')}>
-                {texts.remove}
-              </Button>
-            </div>
+            {/* Lejos de «Guardar»: no se toca por error lo que no tiene vuelta */}
+            <button
+              type="button"
+              onClick={() => setDoing('remove')}
+              className="text-bad mt-10 min-h-11 justify-self-end font-semibold underline"
+            >
+              {texts.remove}
+            </button>
             {doing === 'mail' && <Mail lead={shown} api={api} onSaved={update} onClose={done} />}
             {doing === 'meeting' && (
               <TaskForm
@@ -261,6 +266,9 @@ export function LeadCard({
                 onSaved={update}
                 onClose={done}
               />
+            )}
+            {doing === 'next' && (
+              <TaskForm lead={shown} api={api} task={null} onSaved={update} onClose={done} />
             )}
             {typeof doing === 'object' && doing && (
               <Lost
@@ -352,9 +360,18 @@ function NoteForm({
   const [body, setBody] = useState('');
   const [minutes, setMinutes] = useState('');
   const [tell, setTell] = useState<string[]>([]);
-  const form = useSubmit(async () =>
-    onSaved(await api.note(lead.id, { body, kind, minutes, tell })),
-  );
+  /** Qué sigue: se sabe justo al anotar cómo fue. */
+  const [then, setThen] = useState({ title: '', on: '' });
+  const [noted, setNoted] = useState<OpenLead | null>(null);
+  const form = useSubmit(async () => {
+    // Si solo falló lo que sigue, la nota ya está: no se escribe dos veces
+    let next = noted ?? (await api.note(lead.id, { body, kind, minutes, tell }));
+    if (then.title.trim() !== '' || then.on !== '') {
+      setNoted(next);
+      next = await api.put(lead.id, 'tasks', null, { ...then, kind: 'TASK' });
+    }
+    onSaved(next);
+  });
   const others = setup.people.filter((p) => p.id !== setup.me);
   const timed = kind === 'CALL' || kind === 'MEETING';
   return (
@@ -416,6 +433,27 @@ function NoteForm({
               error={form.fields.minutes}
             />
           </div>
+        )}
+        {lead.next === null && (
+          <>
+            <div className="min-w-44 flex-1">
+              <Field
+                label={n.then}
+                maxLength={160}
+                placeholder={n.thenExample}
+                value={then.title}
+                onChange={(e) => setThen({ ...then, title: e.target.value })}
+                error={form.fields.title}
+              />
+            </div>
+            <Field
+              label={texts.todo.on}
+              type="date"
+              value={then.on}
+              onChange={(e) => setThen({ ...then, on: e.target.value })}
+              error={form.fields.on}
+            />
+          </>
         )}
         <Button type="submit" disabled={form.busy || body.trim() === ''}>
           {n.save}

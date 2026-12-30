@@ -18,6 +18,9 @@ const step = (id: string, more: Partial<LearnItem> = {}): LearnItem => ({
   text: null,
   ...more,
 });
+/** Si el curso da certificado o no: lo segundo es lo normal, y entonces no se le menciona al alumno. */
+let gives = true;
+
 const course = (done: string[]): LearnCourse => {
   const at = (id: string, after?: string) =>
     step(id, {
@@ -33,6 +36,7 @@ const course = (done: string[]): LearnCourse => {
     summary: null,
     level: null,
     progress: Math.round((done.length / 3) * 100),
+    gives_certificate: gives,
     sections: [
       { id: 's1', title: 'Textos', items: [step('x', { type: 'LABEL' }), at('a'), at('b', 'a')] },
       { id: 's2', title: 'Hojas', items: [at('c', 'b')] },
@@ -96,6 +100,17 @@ it('al final del curso lleva a los certificados', async () => {
   expect(await screen.findByText('Terminaste el curso «Ofimática»')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Ver mis certificados' }));
   expect(location.pathname).toBe('/certificados');
+});
+
+it('si el curso no da certificado, no se lo nombra al terminar', async () => {
+  gives = false;
+  done = ['a', 'b'];
+  open('c');
+  await userEvent.click(await screen.findByRole('button', { name: 'Marcar como terminado' }));
+  expect(await screen.findByText('Terminaste el curso «Ofimática»')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Ver mis certificados' })).toBeNull();
+  expect(screen.queryByText(/Mis certificados/)).toBeNull();
+  gives = true;
 });
 
 it('si salteó algo, le dice qué falta', async () => {

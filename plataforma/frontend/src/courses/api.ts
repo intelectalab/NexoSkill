@@ -365,6 +365,8 @@ export interface LearnCourse extends WorldLook {
   /** Sus nombres. */
   teachers?: string[];
   progress: number;
+  /** Este curso entrega certificado. Que la institución los tenga no basta. */
+  gives_certificate?: boolean;
   mode?: CourseMode;
   /** Tiene temas para practicar, y simulacros. */
   practice?: boolean;
