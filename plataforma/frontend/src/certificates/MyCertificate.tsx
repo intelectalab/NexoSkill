@@ -11,20 +11,32 @@ import { texts } from './texts';
 const t = texts.mine;
 
 /** El certificado de un curso, dentro del curso: ya lo tiene, o qué le falta para recibirlo. */
-export function MyCertificate({ courseId }: { courseId: string }) {
+export function MyCertificate({
+  courseId,
+  setting = null,
+}: {
+  courseId: string;
+  /** Cuál de los que da el curso. Null: el que haya. */
+  setting?: string | null;
+}) {
   const [mine, error] = useLoad((signal) => certificates.mine(signal), courseId);
   return (
     <Loaded value={mine} error={error}>
       {({ issued, pending }) => {
         // El vigente primero: uno anulado pudo darse de nuevo
-        const own = issued.filter((c) => c.course_id === courseId);
+        const own = issued.filter(
+          (c) => c.course_id === courseId && (setting === null || c.setting === setting),
+        );
         const given = own.find((c) => c.state === 'VALID') ?? own[0];
-        const waiting = pending.find((p) => p.course_id === courseId);
+        const waiting = pending.find(
+          (p) => p.course_id === courseId && (setting === null || p.setting === setting),
+        );
         if (given)
           return (
             <div className="border-line bg-surface grid max-w-xl justify-items-start gap-3 rounded-2xl border p-5 sm:p-8">
               <Award aria-hidden="true" className="text-brand-ink size-9" />
               <h2 className="text-xl font-bold break-words">{given.title}</h2>
+              {given.heading && <p>{given.heading}</p>}
               {given.state !== 'VALID' && <Tag warn>{texts.states[given.state]}</Tag>}
               <p className="text-muted">
                 {t.given(given.issued_at)}

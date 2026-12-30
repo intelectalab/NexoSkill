@@ -1,4 +1,5 @@
 import { PageActions, PageNote } from '../ui/PageTitle';
+import { CourseScope, reached } from './CourseScope';
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
@@ -275,13 +276,15 @@ function Edit({
     price: plan?.price ?? '',
     included: plan ? plan.included : 1,
     listed: plan?.listed ?? true,
-    courses: plan?.courses.map((c) => c.id) ?? [],
+    courses: plan?.loose ?? [],
+    categories: plan?.categories ?? [],
   });
+  const categories = offers?.categories ?? [];
   const change = (next: Partial<PlanInput>) => setDraft((now) => ({ ...now, ...next }));
   const form = useSubmit(async () => onDone(await plans.save(plan?.id ?? null, draft)));
   const problem = form.message ?? error;
   // Lo que ya tenía elegido sigue en la lista aunque ahora haya marcado menos cursos
-  const upTo = Math.min(MOST, Math.max(1, draft.courses.length, draft.included ?? 0));
+  const upTo = Math.min(MOST, Math.max(1, reached(draft, categories).length, draft.included ?? 0));
   return (
     <Dialog title={plan ? t.edit : t.create} onClose={onClose}>
       <form onSubmit={form.onSubmit} noValidate className="grid gap-4">
@@ -310,32 +313,15 @@ function Edit({
           error={form.fields.price}
           onChange={(e) => change({ price: e.target.value })}
         />
-        <fieldset className="grid gap-2">
-          <legend className="font-semibold">{say(t.courses)}</legend>
-          {offers?.data.length === 0 && <p className="text-muted">{say(texts.noCourses)}</p>}
-          <div className="grid max-h-56 gap-1 overflow-y-auto">
-            {offers?.data.map((course) => (
-              <Check
-                key={course.id}
-                checked={draft.courses.includes(course.id)}
-                onChange={(e) =>
-                  change({
-                    courses: e.target.checked
-                      ? [...draft.courses, course.id]
-                      : draft.courses.filter((id) => id !== course.id),
-                  })
-                }
-              >
-                {course.title}
-              </Check>
-            ))}
-          </div>
-          {form.fields.courses && (
-            <p role="alert" className="text-bad font-semibold">
-              {form.fields.courses}
-            </p>
-          )}
-        </fieldset>
+        <CourseScope
+          grows
+          legend={say(t.courses)}
+          courses={offers?.data ?? []}
+          categories={categories}
+          value={draft}
+          error={form.fields.courses ?? form.fields.categories}
+          onChange={change}
+        />
         <Select
           label={say(t.included)}
           options={Object.fromEntries(

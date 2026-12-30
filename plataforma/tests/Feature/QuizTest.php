@@ -328,6 +328,7 @@ it('rechaza un cuestionario mal armado', function (array $graded, string $field)
 ]);
 
 it('un cuestionario con entregas no se quita del curso; sin entregas sí, y sigue vivo hasta publicar', function (): void {
+    School::changesWait();
     $quiz = ($this->quiz)([($this->make)('single')]);
     $this->school->call('DELETE', "/items/{$quiz[1]}")->assertOk()->assertJsonPath('data.sections.0.items', []);
     ($this->as)('ana');
@@ -369,4 +370,22 @@ it('una grabación hecha en el cuestionario la oye y la califica solo un docente
 
     ($this->as)('ana');
     expect(($this->see)($quiz, $attempt['id'])['percent'])->toEqual(100);
+});
+
+it('con «al aprobarlo», quien no llega al mínimo no lo termina, y quien llega sí', function (): void {
+    ($this->as)('docente');
+    $quiz = ($this->quiz)([($this->make)('single')]);
+    $draft = $this->school->call('GET', "/courses/{$quiz[0]}")->json('data.sections.0.items.0');
+    $this->school->call('PUT', "/items/{$quiz[1]}", ['type' => 'QUIZ', 'section_id' => $draft['section_id'], 'title' => $draft['title'], 'graded' => $draft['graded'], 'rule' => [...$draft['rule'], 'completion' => 'PASS', 'min_percent' => 70]])->assertOk()->assertJsonPath('data.sections.0.items.0.rule.min_percent', 70);
+    $done = fn (): bool => $this->school->call('GET', "/learn/courses/{$quiz[0]}")->json('data.sections.0.items.0.done');
+    foreach (['ana' => false, 'beto' => true] as $who => $right) {
+        ($this->as)($who);
+        $attempt = ($this->start)($quiz);
+        foreach ($attempt['questions'] as $q) {
+            $option = collect($q['prompt']['options'])->first(fn (array $o): bool => ($o['text'] === 'Lima') === $right);
+            $this->school->call('PUT', "/quiz-attempts/{$attempt['id']}/questions/{$q['id']}", ['response' => ['selected' => $option['id']]])->assertOk();
+        }
+        $this->school->call('POST', "/quiz-attempts/{$attempt['id']}/finish")->assertSuccessful();
+        expect($done())->toBe($right);
+    }
 });

@@ -30,4 +30,16 @@ interface Placement
      * @return array{sections: list<array{name: string, added: int, created: bool}>, courses: list<array{title: string, added: int}>}
      */
     public function place(array $asked, array $who): array;
+
+    /**
+     * El personal de una lista queda como docente de los cursos que pide su fila.
+     *
+     * @param  array<int, array{section: string, course: string}>  $asked
+     * @param  array<int, string>  $who
+     * @return list<array{title: string, added: int}>
+     */
+    public function teach(array $asked, array $who): array;
+
+    /** @return list<array{id: string, title: string, role: string}> en qué cursos está una persona y con qué papel: TEACHER, ASSISTANT, TUTOR o STUDENT */
+    public function whereIs(string $personId): array;
 }

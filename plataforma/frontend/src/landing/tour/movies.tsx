@@ -57,7 +57,7 @@ function CourseFrame({ t, scorm }: { t: number; scorm: boolean }) {
             <rect x={x} y={y} width="200" height="262" rx="16" className="fill-white" />
             <rect x={x} y={y} width="200" height="12" rx="6" className={SECTION_TONES[i]} />
             <T x={x + 18} y={y + 46} size={20} tone={DEEP} anchor="start" weight={800}>
-              Sección {i + 1}
+              Módulo {i + 1}
             </T>
           </g>
         );
@@ -371,7 +371,7 @@ export function movieFor(name: MovieName, landing: Landing): MovieData {
         seconds: 22,
         still: 17.16,
         captions: [
-          [0, 'Crea el curso y sus secciones.'],
+          [0, 'Crea el curso y sus módulos.'],
           [5, 'Arrastra tus archivos: cada uno se vuelve un material.'],
           [
             11,

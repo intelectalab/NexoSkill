@@ -16,9 +16,15 @@ import { ImportOutcome } from './ImportOutcome';
 const t = texts.import;
 
 export function ImportStudents({
+  staff = false,
+  minors = true,
   onLoaded,
   onClose,
 }: {
+  /** La lista es de docentes y administradores. */
+  staff?: boolean;
+  /** Si se les pide su fecha de nacimiento y, con ella, la autorización. */
+  minors?: boolean;
   onLoaded: () => void;
   onClose: () => void;
 }) {
@@ -30,7 +36,11 @@ export function ImportStudents({
   const form = useSubmit(async () => {
     if (file === null) return;
     try {
-      setResult(await api.importStudents(file, signed, left !== null));
+      setResult(
+        staff
+          ? await api.importStaff(file)
+          : await api.importStudents(file, signed || !minors, left !== null),
+      );
     } catch (e) {
       const { body, code } = asApiError(e);
       if (code === 'PLAN_LIMIT') setLeft((body as { left?: number }).left ?? null);
@@ -40,31 +50,33 @@ export function ImportStudents({
   });
 
   return (
-    <Dialog title={t.title} onClose={onClose}>
+    <Dialog title={staff ? texts.importStaff.title : t.title} onClose={onClose}>
       {result === null ? (
         <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
           <ol className="list-decimal space-y-1 pl-6">
-            {t.steps.map((text) => (
+            {(staff ? texts.importStaff : t).steps.map((text) => (
               <li key={text}>{text}</li>
             ))}
           </ol>
           <a
-            href={hrefOf('/api/v1/people/import/template')}
+            href={hrefOf(`/api/v1/people/import/${staff ? 'staff/' : ''}template`)}
             download
             className="font-semibold underline"
           >
             {t.template}
           </a>
-          <details>
-            <summary className="min-h-11 cursor-pointer py-2 font-semibold">
-              {t.placesTitle}
-            </summary>
-            <ul className="list-disc space-y-1 pl-6">
-              {t.places.map((text) => (
-                <li key={text}>{text}</li>
-              ))}
-            </ul>
-          </details>
+          {!staff && (
+            <details>
+              <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+                {t.placesTitle}
+              </summary>
+              <ul className="list-disc space-y-1 pl-6">
+                {t.places.map((text) => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+            </details>
+          )}
           {form.message && <Notice>{form.message}</Notice>}
           <Field
             label={t.file}
@@ -77,13 +89,15 @@ export function ImportStudents({
             error={form.fields.file}
             className="py-2.5"
           />
-          <Check
-            checked={signed}
-            onChange={(e) => setSigned(e.target.checked)}
-            error={form.fields.signed}
-          >
-            {t.signed}
-          </Check>
+          {!staff && minors && (
+            <Check
+              checked={signed}
+              onChange={(e) => setSigned(e.target.checked)}
+              error={form.fields.signed}
+            >
+              {t.signed}
+            </Check>
+          )}
           <div className="flex flex-wrap gap-3">
             <Button
               type="submit"
@@ -104,7 +118,7 @@ export function ImportStudents({
           said={
             result.known > 0
               ? `${result.created > 0 ? `${t.created(result.created)} ` : ''}${t.known(result.known)}`
-              : t.created(result.created)
+              : (staff ? texts.importStaff : t).created(result.created)
           }
           placed={[
             ...result.sections.map((s) => ({ what: t.section(s.name, s.created), added: s.added })),

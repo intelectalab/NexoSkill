@@ -567,7 +567,7 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
       ) : item.type === 'EXTERNAL' ? (
         <ToolItem courseId={courseId} itemId={itemId} />
       ) : item.type === 'CERTIFICATE' ? (
-        <MyCertificate courseId={courseId} />
+        <MyCertificate courseId={courseId} setting={item.content.certificate_id ?? null} />
       ) : item.content.activity ? (
         <Activity courseId={courseId} itemId={itemId} initial={item.content.activity} />
       ) : (

@@ -83,7 +83,7 @@ function Material({ courseId, item }: { courseId: string; item: DraftItem }) {
           pages: item.pages,
           ...(item.text !== null && { text: item.text }),
           ...(item.url !== null && { url: item.url }),
-          new_tab: item.new_tab ?? true,
+          show: item.show ?? 'TAB',
           ...(item.file && first && { file: first }),
           ...(item.slides && { slides: item.slides }),
         },

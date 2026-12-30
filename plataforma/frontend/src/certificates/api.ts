@@ -5,6 +5,8 @@ export type State = 'VALID' | 'EXPIRED' | 'REVOKED';
 
 export interface Certificate {
   code: string;
+  /** El título del papel: distingue dos del mismo curso. */
+  heading?: string | null;
   student: string;
   title: string;
   grade: string | null;
@@ -37,6 +39,11 @@ export type Missing =
   | { kind: 'GRADE'; grade: string | null; needed: string };
 
 export interface CertificateSettings {
+  id: string;
+  /** Para distinguirlos: «Participación», «Aprobación». */
+  name: string;
+  /** Cuántos se dieron: con alguno, ya no se elimina. */
+  given: number;
   is_enabled: boolean;
   needs_pass: boolean;
   hours: number | null;
@@ -57,6 +64,8 @@ export interface Design {
   signer_name: string | null;
   signer_role: string | null;
   layout?: Scene | null;
+  /** Es de un solo curso. */
+  own?: boolean;
   /** Los cursos que lo entregan. */
   courses: string[];
 }
@@ -73,17 +82,38 @@ export interface IssuedPage {
 export interface CourseCertificates {
   title: string;
   templates: Design[];
-  settings: CertificateSettings;
+  /** Los que da el curso, en su orden. Ninguno: no entrega. */
+  gives: CertificateSettings[];
   /** Con cuánto se aprueba, o null si el curso no tiene nada con nota. */
   pass: string | null;
-  issued: (Certificate & { id: string; student_id: string; reason: string | null })[];
-  waiting: { student_id: string; name: string; missing: Missing[]; revoked: boolean }[];
+  issued: (Certificate & {
+    id: string;
+    student_id: string;
+    setting?: string | null;
+    reason: string | null;
+  })[];
+  waiting: {
+    setting?: string;
+    student_id: string;
+    name: string;
+    missing: Missing[];
+    revoked: boolean;
+  }[];
 }
 
 type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
 
 export const certificates = {
+  /** Una plantilla que solo se ofrece en ese curso. */
+  saveOwn: (course: string, id: string | null, body: DesignInput) =>
+    request<Data<Design[]> & { id: string }>(
+      id === null ? 'POST' : 'PUT',
+      `/courses/${course}/certificate-templates${id === null ? '' : `/${id}`}`,
+      { body },
+    ),
+  removeOwn: (course: string, id: string) =>
+    request<Data<Design[]>>('DELETE', `/courses/${course}/certificate-templates/${id}`).then(data),
   designs: (signal: AbortSignal) =>
     request<Data<Design[]>>('GET', '/certificate-templates', { signal }).then(data),
   /** Null: una nueva. */
@@ -106,14 +136,37 @@ export const certificates = {
   mine: (signal: AbortSignal) =>
     request<
       Data<{
-        issued: (Certificate & { course_id?: string; reason: string | null })[];
-        pending: { course_id: string; title: string; missing: Missing[] }[];
+        issued: (Certificate & {
+          course_id?: string;
+          setting?: string | null;
+          reason: string | null;
+        })[];
+        pending: {
+          course_id: string;
+          setting?: string;
+          name?: string | null;
+          title: string;
+          missing: Missing[];
+        }[];
       }>
     >('GET', '/learn/certificates', { signal }).then(data),
   course: (id: string, signal: AbortSignal) =>
     request<Data<CourseCertificates>>('GET', `/courses/${id}/certificates`, { signal }).then(data),
-  save: (id: string, body: Record<keyof CertificateSettings, string | boolean>) =>
-    request<Data<CourseCertificates>>('PUT', `/courses/${id}/certificates`, { body }).then(data),
+  /** Null: otro más. */
+  save: (
+    id: string,
+    setting: string | null,
+    body: Record<Exclude<keyof CertificateSettings, 'id' | 'given'>, string | boolean>,
+  ) =>
+    request<Data<CourseCertificates>>(
+      setting === null ? 'POST' : 'PUT',
+      `/courses/${id}/certificates${setting === null ? '' : `/${setting}`}`,
+      { body },
+    ).then(data),
+  drop: (id: string, setting: string) =>
+    request<Data<CourseCertificates>>('DELETE', `/courses/${id}/certificates/${setting}`).then(
+      data,
+    ),
   revoke: (id: string, reason: string) =>
     request<Data<CourseCertificates>>('POST', `/issued-certificates/${id}/revoke`, {
       body: { reason },

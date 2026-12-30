@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Courses\Domain\Events\DraftChanged;
 use App\Modules\Courses\Domain\Events\SeatFreed;
 use App\Shared\Tenancy\Level;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -98,10 +100,12 @@ final readonly class CourseSetup
             self::inOrder([...$now, ...array_intersect_key($clean, $now)], array_keys($clean));
             $this->checkKey($courseId, $clean['enroll_key'] ?? null);
             $this->checkShortName($courseId, $clean['short_name'] ?? null);
+            $this->checkWays($courseId, $clean);
 
             if ($clean !== []) {
                 DB::table('courses')->where('id', $courseId)->update([...$clean,
                     ...(array_intersect(array_keys($clean), self::PUBLISHED) === [] ? [] : ['draft_changed_at' => DB::raw('clock_timestamp()')])]);
+                array_intersect(array_keys($clean), self::PUBLISHED) === [] || event(new DraftChanged($courseId));
             }
             if (isset($more['modules'])) {
                 $this->modules($courseId, (int) $more['modules']);
@@ -147,6 +151,51 @@ final readonly class CourseSetup
         }
     }
 
+    /**
+     * Una forma de entrar que la institución no permite no se enciende. Los cursos que ya la usaban siguen igual.
+     *
+     * @param  array<string, mixed>  $clean
+     */
+    public function checkWays(?string $courseId, array $clean): void
+    {
+        $ways = self::ways();
+        $now = $courseId === null ? null : DB::table('courses')->where('id', $courseId)->first(['self_enroll', 'enroll_key']);
+        if (($clean['self_enroll'] ?? false) && ! in_array('SELF', $ways, true) && ! ($now->self_enroll ?? false)) {
+            throw ValidationException::withMessages(['self_enroll' => 'Tu institución no permite que los alumnos se matriculen solos.']);
+        }
+        if (($clean['enroll_key'] ?? null) !== null && ! in_array('KEY', $ways, true) && ($now->enroll_key ?? null) === null) {
+            throw ValidationException::withMessages(['enroll_key' => 'Tu institución no permite entrar con una clave.']);
+        }
+    }
+
+    /** @return list<string> SELF y KEY: las formas de entrar que permite la institución, además de matricular a mano y de vender */
+    public static function ways(): array
+    {
+        $ways = trim((string) (DB::table('tenant_settings')->value('enroll_ways') ?? '{SELF,KEY}'), '{}');
+
+        return $ways === '' ? [] : explode(',', $ways);
+    }
+
+    /** @return array{ways: list<string>, self_first: bool, using: list<array{id: string, title: string, way: string}>} using: los cursos que siguen con una forma que ya no se permite */
+    public function waysSetup(): array
+    {
+        $ways = self::ways();
+        $using = [];
+        foreach (DB::table('courses')->where('status', '<>', 'ARCHIVED')->where(fn (Builder $q) => $q->where('self_enroll', true)->orWhereNotNull('enroll_key'))->orderBy('title')->get(['id', 'title', 'self_enroll', 'enroll_key']) as $c) {
+            foreach (['SELF' => (bool) $c->self_enroll, 'KEY' => $c->enroll_key !== null] as $way => $on) {
+                $on && ! in_array($way, $ways, true) && $using[] = ['id' => (string) $c->id, 'title' => (string) $c->title, 'way' => $way];
+            }
+        }
+
+        return ['ways' => $ways, 'self_first' => (bool) DB::table('tenant_settings')->value('enroll_self_first'), 'using' => $using];
+    }
+
+    /** @param list<string> $ways */
+    public function allowWays(array $ways, bool $selfFirst): void
+    {
+        DB::table('tenant_settings')->update(['enroll_ways' => '{'.implode(',', array_intersect(['SELF', 'KEY'], $ways)).'}', 'enroll_self_first' => $selfFirst && in_array('SELF', $ways, true)]);
+    }
+
     private function checkShortName(string $courseId, ?string $name): void
     {
         if ($name !== null && DB::table('courses')->where('id', '<>', $courseId)->whereRaw('lower(short_name) = lower(?)', [$name])->exists()) {
@@ -160,7 +209,7 @@ final readonly class CourseSetup
         /** @var list<string> $ids */
         $ids = DB::table('course_sections')->where('course_id', $courseId)->orderBy('position')->orderBy('id')->pluck('id')->all();
         for ($n = count($ids) + 1; $n <= $wanted; $n++) {
-            $this->draft->addSection($courseId, "Unidad $n");
+            $this->draft->addSection($courseId, "Módulo $n");
         }
         foreach (array_reverse(array_slice($ids, $wanted)) as $id) {
             if (DB::table('course_items')->where('section_id', $id)->exists()) {
@@ -177,6 +226,7 @@ final readonly class CourseSetup
             DB::table('course_sections')->where('id', $id)->update(['opens_at' => isset($openings[$id]) ? Carbon::parse($openings[$id])->utc() : null]);
         }
         DB::table('courses')->where('id', $courseId)->update(['draft_changed_at' => DB::raw('clock_timestamp()')]);
+        event(new DraftChanged($courseId));
     }
 
     /** @param array<string, array{with: string|null, percent: int|string}> $gates cómo se abre cada módulo; el que no viene, para todos */
@@ -189,6 +239,7 @@ final readonly class CourseSetup
             $this->draft->openAs($id, $n === 0 ? null : ($gates[$id]['with'] ?? null), (int) ($gates[$id]['percent'] ?? 60));
         }
         DB::table('courses')->where('id', $courseId)->update(['draft_changed_at' => DB::raw('clock_timestamp()')]);
+        event(new DraftChanged($courseId));
     }
 
     /** @return list<string> las categorías de la institución, en su orden */

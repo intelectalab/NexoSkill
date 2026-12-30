@@ -25,6 +25,17 @@ const words = {
 export type Whose = keyof typeof words;
 
 export const texts = {
+  firstName: 'Nombres',
+  lastName: 'Apellidos',
+  wants: {
+    label: 'Qué le interesa',
+    none: 'Todavía no se sabe',
+    bundle: (title: string) => `Paquete: ${title}`,
+    other: 'Otro: algo que todavía no ofrecemos',
+    what: '¿Qué está buscando?',
+    whatHint: 'Se junta con lo que piden otros, para que sepas qué curso conviene abrir.',
+  },
+  ownFields: 'Datos que se piden',
   words,
   kinds: {
     company: 'Empresa',
@@ -129,6 +140,8 @@ export const texts = {
     source: 'Origen',
     plan: 'Plan',
     interest: 'Interés',
+    offered: 'Cursos y paquetes',
+    others: 'Lo que piden y no ofreces',
     when: 'Fecha',
     tag: 'Etiqueta',
     me: 'Yo',
@@ -289,6 +302,8 @@ export const texts = {
     saved: 'Guardado.',
   },
   contacts: {
+    others: 'Otros contactos',
+    othersDetail: 'Si es una empresa, con quién más se habla: quien decide, quien coordina.',
     none: 'Agrega a quién más conoces ahí: quien decide, quien paga.',
     add: 'Agregar contacto',
     edit: 'Cambiar contacto',

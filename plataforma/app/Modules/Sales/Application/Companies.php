@@ -30,11 +30,13 @@ final readonly class Companies
     public function __construct(private TenantContext $context, private Offers $offers, private Coverage $coverage, private Calendar $calendar, private StudentIntake $intake, private StudentDirectory $people, private CourseDirectory $courses, private CourseSeats $seats, private CourseStanding $standing, private AuditTrail $audit, private CompanyCharges $charges) {}
 
     /** @return array{data: list<array<string, mixed>>, meta: array{total: int, page: int, pages: int}} */
-    public function page(string $search): array
+    public function page(string $search, string $sort = 'name', bool $down = false): array
     {
         $like = '%'.addcslashes($search, '%_\\').'%';
-        $page = DB::table('sales_companies')->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w->whereLike('name', $like)->orWhereLike('contact', $like)->orWhere('tax_id', $search)))
-            ->orderByRaw('lower(name)')->paginate(25);
+        $page = DB::table('sales_companies')->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w->whereLike('name', $like)->orWhere('tax_id', $search)
+            ->orWhereExists(fn (Builder $k) => $k->from('sales_companies_contacts as k')->whereColumn('k.company_id', 'sales_companies.id')->where(fn (Builder $n) => $n->whereLike('k.name', $like)->orWhereLike('k.email', $like)->orWhereLike('k.phone', $like)))))
+            ->when($sort === 'contact', fn (Builder $q) => $q->orderByRaw('(select lower(k.name) from sales_companies_contacts k where k.company_id = sales_companies.id order by k.position limit 1) '.($down ? 'desc' : 'asc').' nulls last'))
+            ->orderByRaw('lower(name) '.($down && $sort === 'name' ? 'desc' : 'asc'))->paginate(25);
         /** @var list<string> $ids */
         $ids = array_column($page->items(), 'id');
         $workers = DB::table('sales_company_seats as s')->join('sales_company_deals as d', 'd.id', '=', 's.deal_id')->whereIn('d.company_id', $ids)->where('d.status', '<>', 'ANNULLED')
@@ -42,8 +44,10 @@ final readonly class Companies
         $owed = DB::table('sales_company_dues')->whereIn('company_id', $ids)->where('status', 'PENDING')->where('total', '>', 0)
             ->groupBy('company_id')->selectRaw('company_id, sum(total)::text as total, coalesce(bool_or(due_on < ?), false) as late', [$this->calendar->today()])->get()->keyBy('company_id');
 
+        $contacts = $this->contacts($ids);
+
         return [
-            'data' => array_values(array_map(fn (stdClass $c): array => [...self::told($c), 'workers' => (int) ($workers[$c->id] ?? 0), 'owed' => $owed->get($c->id)?->total, 'late' => (bool) $owed->get($c->id)?->late], $page->items())),
+            'data' => array_values(array_map(fn (stdClass $c): array => [...self::told($c, $contacts[$c->id] ?? []), 'workers' => (int) ($workers[$c->id] ?? 0), 'owed' => $owed->get($c->id)?->total, 'late' => (bool) $owed->get($c->id)?->late], $page->items())),
             'meta' => ['total' => $page->total(), 'page' => $page->currentPage(), 'pages' => $page->lastPage()],
         ];
     }
@@ -71,7 +75,7 @@ final readonly class Companies
         $byDeal = $seats->groupBy('deal_id');
         $today = $this->calendar->today();
 
-        return [...self::told($company), 'access' => $company->access_until === null ? null : ['until' => Carbon::parse($company->access_until)->toIso8601String(), 'open' => Carbon::parse($company->access_until)->isFuture(), 'seen_at' => $company->access_seen_at === null ? null : Carbon::parse($company->access_seen_at)->toIso8601String()], 'deals' => array_values($deals->map(function (stdClass $d) use ($items, $byDeal, $people, $seen, $percent, $today, $charges): array {
+        return [...self::told($company, $this->contacts([$company->id])[$company->id] ?? []), 'access' => $company->access_until === null ? null : ['until' => Carbon::parse($company->access_until)->toIso8601String(), 'open' => Carbon::parse($company->access_until)->isFuture(), 'seen_at' => $company->access_seen_at === null ? null : Carbon::parse($company->access_seen_at)->toIso8601String()], 'deals' => array_values($deals->map(function (stdClass $d) use ($items, $byDeal, $people, $seen, $percent, $today, $charges): array {
             $workers = [];
             foreach (($byDeal->get($d->id) ?? collect())->groupBy('student_id') as $student => $own) {
                 // Sin avance: ya no está en ninguno de esos cursos
@@ -88,11 +92,16 @@ final readonly class Companies
         })->all())];
     }
 
-    /** @param array{name: string, tax_id: string|null, contact: string|null, email: string|null, phone: string|null} $data */
-    public function save(?string $id, array $data): string
+    /**
+     * @param  array{name: string, tax_id: string|null, email: string|null, phone: string|null}  $data
+     * @param  list<array{name: string, job: string|null, email: string|null, phone: string|null}>  $contacts  con quiénes se habla; el primero, con quien se coordina
+     */
+    public function save(?string $id, array $data, array $contacts): string
     {
         try {
-            return DB::transaction(function () use ($id, $data): string {
+            return DB::transaction(function () use ($id, $data, $contacts): string {
+                // El nombre del primero queda también en la empresa: lo leen los cobros
+                $data['contact'] = $contacts[0]['name'] ?? null;
                 $key = $id ?? (string) Str::uuid();
                 if ($id === null) {
                     DB::table('sales_companies')->insert([...$data, 'id' => $key, 'tenant_id' => $this->context->tenantId()]);
@@ -101,6 +110,8 @@ final readonly class Companies
                     $company = $this->company($id);
                     DB::table('sales_companies')->where('id', $id)->update([...$data, ...($company->email === $data['email'] ? [] : ['access_hash' => null, 'access_until' => null, 'access_seen_at' => null])]);
                 }
+                DB::table('sales_companies_contacts')->where('company_id', $key)->delete();
+                DB::table('sales_companies_contacts')->insert(array_map(fn (array $c, int $i): array => [...$c, 'tenant_id' => $this->context->tenantId(), 'company_id' => $key, 'position' => $i], $contacts, array_keys($contacts)));
                 $this->audit->note('sale.company_saved', 'company', $key, ['name' => $data['name']]);
 
                 return $key;
@@ -324,9 +335,26 @@ final readonly class Companies
         return $deal;
     }
 
-    /** @return array<string, mixed> */
-    private static function told(stdClass $c): array
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, list<array{name: string, job: string|null, email: string|null, phone: string|null}>>
+     */
+    private function contacts(array $ids): array
     {
-        return ['id' => $c->id, 'name' => $c->name, 'tax_id' => $c->tax_id, 'contact' => $c->contact, 'email' => $c->email, 'phone' => $c->phone];
+        $found = [];
+        foreach (DB::table('sales_companies_contacts')->whereIn('company_id', $ids)->orderBy('position')->get() as $k) {
+            $found[$k->company_id][] = ['name' => $k->name, 'job' => $k->job, 'email' => $k->email, 'phone' => $k->phone];
+        }
+
+        return $found;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $contacts
+     * @return array<string, mixed>
+     */
+    private static function told(stdClass $c, array $contacts): array
+    {
+        return ['contacts' => $contacts, 'id' => $c->id, 'name' => $c->name, 'tax_id' => $c->tax_id, 'contact' => $c->contact, 'email' => $c->email, 'phone' => $c->phone];
     }
 }

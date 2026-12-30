@@ -16,7 +16,7 @@ beforeEach(function (): void {
     $this->items = [];
     $this->course = function (string $title, bool $publish = true): string {
         $id = $this->school->call('POST', '/courses', ['title' => $title])->assertCreated()->json('data.id');
-        $section = $this->school->call('POST', "/courses/$id/sections", ['title' => 'Unidad 1'])->json('data.sections.0.id');
+        $section = $this->school->call('POST', "/courses/$id/sections", ['title' => 'Módulo 1'])->json('data.sections.0.id');
         $this->school->call('POST', "/courses/$id/items", ['section_id' => $section, 'type' => 'LINK', 'title' => 'Uno', 'url' => 'https://ejemplo.test/'])->assertCreated();
         $publish && $this->school->call('POST', "/courses/$id/publish")->assertOk();
         $this->items[$id] = School::db()->table('course_resources')->where('course_id', $id)->value('id');

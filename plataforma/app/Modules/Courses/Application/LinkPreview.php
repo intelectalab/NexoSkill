@@ -22,7 +22,7 @@ final readonly class LinkPreview
 
     public function __construct(private TextFiles $files) {}
 
-    /** @return array{title: string, image: string|null}|null null si el sitio no responde o no se presenta */
+    /** @return array{title: string, image: string|null, frames: bool}|null null si el sitio no responde o no se presenta */
     public function of(string $url): ?array
     {
         try {
@@ -40,7 +40,15 @@ final readonly class LinkPreview
         }
         $image = $said['image'] === '' ? null : self::address($said['image'], $at);
 
-        return ['title' => $title, 'image' => $image === null ? null : $this->files->bring($image)];
+        return ['title' => $title, 'image' => $image === null ? null : $this->files->bring($image), 'frames' => self::frames($page)];
+    }
+
+    /** Si el sitio se deja ver dentro de otra página. Muchos lo prohíben en sus cabeceras. */
+    private static function frames(Response $page): bool
+    {
+        $ancestors = preg_match('/frame-ancestors\s+([^;]+)/i', $page->header('Content-Security-Policy'), $m) === 1 ? preg_split('/\s+/', trim($m[1])) : null;
+
+        return $ancestors ? array_intersect($ancestors, ['*', 'https:']) !== [] : trim($page->header('X-Frame-Options')) === '';
     }
 
     /**

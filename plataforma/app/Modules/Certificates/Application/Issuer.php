@@ -30,15 +30,13 @@ final readonly class Issuer
     /** Da el certificado a quien ya cumple y nunca tuvo uno. A quien se lo anularon, solo su docente puede darle otro. */
     public function issue(string $courseId, ?string $studentId = null): int
     {
-        $settings = $this->settings($courseId);
-        if (! $settings->is_enabled) {
-            return 0;
-        }
-        $had = DB::table('certificates')->where('course_id', $courseId)->when($studentId !== null, fn ($q) => $q->where('student_id', $studentId))->pluck('student_id')->flip();
         $given = 0;
-        foreach ($this->missing($courseId, $studentId) as $student => $missing) {
-            if ($missing['list'] === [] && ! $had->has($student)) {
-                $given += (int) $this->give($courseId, $student, $missing['grade'], $settings);
+        foreach (array_filter($this->all($courseId), fn (stdClass $s): bool => $s->is_enabled) as $settings) {
+            $had = DB::table('certificates')->where('course_id', $courseId)->where('setting_id', $settings->id)->when($studentId !== null, fn ($q) => $q->where('student_id', $studentId))->pluck('student_id')->flip();
+            foreach ($this->missing($courseId, $studentId, $settings->needs_pass) as $student => $missing) {
+                if ($missing['list'] === [] && ! $had->has($student)) {
+                    $given += (int) $this->give($courseId, $student, $missing['grade'], $settings);
+                }
             }
         }
 
@@ -46,11 +44,12 @@ final readonly class Issuer
     }
 
     /** Otro certificado para quien tiene uno anulado, por ejemplo con el nombre corregido. */
-    public function again(string $courseId, string $studentId): bool
+    public function again(string $courseId, string $studentId, ?string $settingId): bool
     {
-        $missing = $this->missing($courseId, $studentId)[$studentId] ?? null;
+        $settings = $this->one($courseId, $settingId);
+        $missing = $settings === null ? null : ($this->missing($courseId, $studentId, $settings->needs_pass)[$studentId] ?? null);
 
-        return $missing !== null && $missing['list'] === [] && $this->give($courseId, $studentId, $missing['grade'], $this->settings($courseId));
+        return $settings !== null && $missing !== null && $missing['list'] === [] && $this->give($courseId, $studentId, $missing['grade'], $settings);
     }
 
     /**
@@ -58,9 +57,8 @@ final readonly class Issuer
      *
      * @return array<string, array{list: list<Missing>, grade: string|null}>
      */
-    public function missing(string $courseId, ?string $studentId = null): array
+    public function missing(string $courseId, ?string $studentId = null, bool $needsPass = true): array
     {
-        $settings = $this->settings($courseId);
         $students = $this->standing->of($courseId, $studentId);
         $passMark = $this->results->passMark($courseId);
         $finals = $passMark === null ? [] : $this->results->finals($courseId, array_column($students, 'student_id'), closing: true);
@@ -77,7 +75,7 @@ final readonly class Issuer
             }
             if (($final['waiting'] ?? 0) > 0) {
                 $list[] = ['kind' => 'REVIEW', 'total' => $final['waiting']];
-            } elseif ($settings->needs_pass && $passMark !== null && ! ($final['passes'] ?? false)) {
+            } elseif ($needsPass && $passMark !== null && ! ($final['passes'] ?? false)) {
                 $list[] = ['kind' => 'GRADE', 'grade' => $final['shown'] ?? null, 'needed' => $passMark];
             }
             // Se lo dijeron antes de comprar: se entrega al completar los pagos
@@ -88,15 +86,22 @@ final readonly class Issuer
         return $missing;
     }
 
-    /** @return stdClass&object{is_enabled: bool, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null} */
-    public function settings(string $courseId): stdClass
+    /** @return list<stdClass&object{id: string, name: string, is_enabled: bool, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null}> los que da el curso, en su orden */
+    public function all(string $courseId): array
     {
-        /** @var stdClass&object{is_enabled: bool, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null} */
-        return DB::table('certificate_settings')->where('course_id', $courseId)->first(['is_enabled', 'needs_pass', 'hours', 'valid_months', 'signer_name', 'signer_role', 'template_id'])
-            ?? (object) ['is_enabled' => false, 'needs_pass' => true, 'hours' => null, 'valid_months' => null, 'signer_name' => null, 'signer_role' => null, 'template_id' => null];
+        /** @var list<stdClass&object{id: string, name: string, is_enabled: bool, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null}> */
+        return array_values(DB::table('certificate_settings')->where('course_id', $courseId)->orderBy('position')->orderBy('id')->get(['id', 'name', 'is_enabled', 'needs_pass', 'hours', 'valid_months', 'signer_name', 'signer_role', 'template_id'])->all());
     }
 
-    /** @param stdClass&object{hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null} $settings  lo que el curso deja vacío sale de su plantilla */
+    /** @return (stdClass&object{id: string, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null})|null */
+    private function one(string $courseId, ?string $id): ?stdClass
+    {
+        $all = $this->all($courseId);
+
+        return array_values(array_filter($all, fn (stdClass $s): bool => $s->id === $id))[0] ?? ($id === null ? $all[0] ?? null : null);
+    }
+
+    /** @param stdClass&object{id: string, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null} $settings  lo que el curso deja vacío sale de su plantilla */
     private function give(string $courseId, string $studentId, ?string $grade, stdClass $settings): bool
     {
         // Un apodo no es a quien se le certifica algo
@@ -111,7 +116,7 @@ final readonly class Issuer
             $look = DB::table('certificate_templates')->where('id', $settings->template_id ?? $this->templates->standard())->sole();
             // La base guarda uno solo vigente: si otra petición llegó antes, esta no inserta nada
             $new = DB::table('certificates')->insertOrIgnore([
-                'tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'student_id' => $studentId, 'code' => $code, 'student_name' => "{$person['first_name']} {$person['last_name']}",
+                'tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'setting_id' => $settings->id, 'student_id' => $studentId, 'code' => $code, 'student_name' => "{$person['first_name']} {$person['last_name']}",
                 'course_title' => $title, 'institution_name' => DB::table('tenants')->value('name'), 'grade' => $grade, 'hours' => $settings->hours ?? $look->hours,
                 'signer_name' => $settings->signer_name ?? $look->signer_name, 'signer_role' => $settings->signer_name === null ? $look->signer_role : $settings->signer_role, 'heading' => $look->title, 'body' => $look->body, 'color' => $look->color, 'layout_json' => $look->layout_json,
                 'issued_at' => now(), 'expires_at' => $settings->valid_months === null ? null : now()->addMonthsNoOverflow($settings->valid_months),

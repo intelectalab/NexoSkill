@@ -42,6 +42,7 @@ export function MyCertificates() {
                       className={`size-8 ${c.state === 'VALID' ? 'text-brand-ink' : 'text-muted'}`}
                     />
                     <h2 className="text-xl font-bold break-words">{c.title}</h2>
+                    {c.heading && <p>{c.heading}</p>}
                     {c.state !== 'VALID' && (
                       <p>
                         <Tag warn>{texts.states[c.state]}</Tag>
@@ -68,12 +69,13 @@ export function MyCertificates() {
                 <h2 className="text-2xl font-bold">{t.pending}</h2>
                 <ul className="sheet divide-line divide-y">
                   {pending.map((p) => (
-                    <li key={p.course_id} className="grid gap-1 px-2 py-4">
+                    <li key={`${p.course_id}${p.setting ?? ''}`} className="grid gap-1 px-2 py-4">
                       <Link
                         to={`/cursos/${p.course_id}`}
                         className="text-lg font-semibold break-words"
                       >
                         {p.title}
+                        {p.name && `: ${p.name}`}
                       </Link>
                       {p.missing.length === 0 ? (
                         <p className="text-ok font-semibold">{t.ready}</p>

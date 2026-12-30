@@ -95,7 +95,8 @@ it('cambia los permisos de un rol y no deja tocar el de administrador', async ()
     await screen.findByText('Siempre puede todo: así nadie se queda sin entrar.'),
   ).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Cambiar: Administrador' })).toBeNull();
-  expect(screen.getByText('3 personas · Puede todo')).toBeVisible();
+  expect(screen.getByRole('button', { name: '3 personas: Docente' })).toBeVisible();
+  expect(screen.getAllByText('Puede todo')[0]).toBeVisible();
 
   await userEvent.click(screen.getByRole('button', { name: 'Cambiar: Docente' }));
   const dialog = screen.getByRole('dialog', { name: 'Permisos de Docente' });

@@ -387,7 +387,7 @@ final readonly class LearnerCourse implements CourseItems
 
                     return [
                         'id' => $item['id'], 'type' => $item['type'], 'title' => $item['title'], 'required' => $item['required'],
-                        'completion' => $item['completion'], 'done' => isset($done[$item['id']]) || ($item['type'] === ItemType::Certificate->value && $this->certificates->has($studentId, $courseId)), 'lock' => $lock,
+                        'completion' => $item['completion'], 'done' => isset($done[$item['id']]) || ($item['type'] === ItemType::Certificate->value && $this->certificates->has($studentId, $courseId, $item['content']['certificate_id'] ?? null)), 'lock' => $lock,
                         'stars' => $stars[$item['id']] ?? null,
                         'new' => self::isNew($item) && ! isset($done[$item['id']]),
                         // El texto a la vista va dentro de la sección; lo demás se abre aparte

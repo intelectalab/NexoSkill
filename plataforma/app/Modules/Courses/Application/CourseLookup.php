@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Courses\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Courses\Domain\Events\DraftChanged;
 use App\Modules\Courses\Domain\ItemType;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -147,5 +148,6 @@ final readonly class CourseLookup implements CourseDirectory
     {
         // La hora de la base, con microsegundos: se compara con la de la publicación
         DB::table('courses')->where('id', $courseId)->update(['draft_changed_at' => DB::raw('clock_timestamp()')]);
+        event(new DraftChanged($courseId));
     }
 }

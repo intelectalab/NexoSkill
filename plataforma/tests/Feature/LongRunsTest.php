@@ -100,7 +100,7 @@ it('en seis meses cada pago abre su módulo y nada más, aunque llegue tarde, ju
         $sections = $this->school->call('POST', "/courses/$course/sections", ['title' => $title])->json('data.sections');
         $this->school->call('POST', "/courses/$course/items", ['section_id' => end($sections)['id'], 'type' => 'LINK', 'title' => "Lectura de $title", 'url' => 'https://ejemplo.test/'])->assertCreated();
     }
-    School::asSystem(fn ($db) => $db->table('course_sections')->where('course_id', $course)->where('title', 'Unidad 1')->delete());
+    School::asSystem(fn ($db) => $db->table('course_sections')->where('course_id', $course)->whereRaw('position = (select min(s.position) from course_sections s where s.course_id = course_sections.course_id)')->delete());
     $this->school->call('PUT', "/sales/offers/$course/modules", ['initial' => '100', 'amounts' => ['150', '150', '150', '150', '150'], 'first_part' => 'NEXT_MONTH', 'first_part_on' => null, 'due_day' => 5, 'full_discount' => 0, 'sells_to' => 'ALL', 'in_order' => false,
         'opens_unpaid' => false, 'paid_certificate' => false, 'initial_opens_first' => false, 'opens' => null, 'listed' => true, 'featured' => false])->assertOk();
     $this->school->call('POST', "/courses/$course/publish")->assertOk();

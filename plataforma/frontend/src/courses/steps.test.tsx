@@ -86,7 +86,7 @@ it('al terminar un paso pasa al siguiente de la sección', async () => {
 it('al terminar la sección lo dice y ofrece la siguiente', async () => {
   done = ['a'];
   open('b');
-  await userEvent.click(await screen.findByRole('button', { name: 'Terminar la sección' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Terminar el módulo' }));
   expect(await screen.findByText('Terminaste «Textos»')).toBeInTheDocument();
   expect(location.pathname).toBe('/');
   await userEvent.click(screen.getByRole('link', { name: 'Pasar a «Hojas»' }));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Modules\Courses\Domain\Events\DraftChanged;
 use App\Modules\Identity\Mail\AccessLink;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Cache;
@@ -134,6 +135,12 @@ final class School
         $mail = Mail::sent(AccessLink::class, fn (AccessLink $m): bool => $m->hasTo($email))->last();
 
         return $mail instanceof AccessLink ? Str::after($mail->url, '#') : null;
+    }
+
+    /** Los cambios de un curso publicado se quedan esperando, como cuando quien edita no puede publicar. */
+    public static function changesWait(): void
+    {
+        app('events')->forget(DraftChanged::class);
     }
 
     /** Los disparadores miran el rol, también cuando escribe la conexión de plataforma. */

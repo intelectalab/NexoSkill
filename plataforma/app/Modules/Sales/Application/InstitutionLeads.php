@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Application;
 
+use App\Modules\Identity\Application\Contracts\OwnFields;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Sales\Domain\Events\LeadNeedsStaff;
 use App\Shared\Leads\LeadSide;
@@ -12,11 +13,12 @@ use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use stdClass;
 
 /** Los prospectos de una institución. NexoSkill no los ve. */
 final readonly class InstitutionLeads implements LeadSide
 {
-    public function __construct(private TenantContext $context, private StudentDirectory $people, private Outbox $outbox) {}
+    public function __construct(private TenantContext $context, private StudentDirectory $people, private Outbox $outbox, private OwnFields $fields) {}
 
     public function db(): Connection
     {
@@ -63,6 +65,17 @@ final readonly class InstitutionLeads implements LeadSide
     public function tell(array $to, string $why, string $leadId, string $lead): void
     {
         DB::afterCommit(fn () => event(new LeadNeedsStaff($leadId, $lead, $to, $why)));
+    }
+
+    public function own(): OwnFields
+    {
+        return $this->fields;
+    }
+
+    public function products(): array
+    {
+        return array_values(DB::table('courses')->where('status', '<>', 'ARCHIVED')->selectRaw('id, title, false as bundle')->unionAll(DB::table('course_bundles')->selectRaw('id, title, true'))
+            ->orderBy('title')->limit(1000)->get()->map(fn (stdClass $p): array => ['id' => $p->id, 'title' => $p->title, 'bundle' => $p->bundle])->all());
     }
 
     public function mail(string $email, string $subject, string $body): void

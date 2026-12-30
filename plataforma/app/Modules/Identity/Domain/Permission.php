@@ -7,7 +7,9 @@ namespace App\Modules\Identity\Domain;
 /** Lo que un rol del personal puede tener o no. Alumnos y familias no tienen permisos que elegir. */
 enum Permission: string
 {
+    case CreateCourses = 'courses.create';
     case EditCourses = 'courses.edit';
+    case PublishCourses = 'courses.publish';
     case Enroll = 'courses.enroll';
     case Groups = 'groups.manage';
     case Attendance = 'attendance.take';
@@ -30,7 +32,9 @@ enum Permission: string
     public function label(): string
     {
         return match ($this) {
-            self::EditCourses => 'Crear, editar y publicar cursos',
+            self::CreateCourses => 'Crear cursos',
+            self::EditCourses => 'Editar los cursos',
+            self::PublishCourses => 'Publicar cursos',
             self::Enroll => 'Inscribir y retirar alumnos',
             self::Groups => 'Crear secciones y elegir a sus alumnos',
             self::Attendance => 'Asistencia, faltas y agenda del aula',
@@ -55,7 +59,7 @@ enum Permission: string
     public function group(): string
     {
         return match ($this) {
-            self::EditCourses, self::Enroll, self::Groups, self::Attendance, self::Calendar => 'Cursos',
+            self::CreateCourses, self::EditCourses, self::PublishCourses, self::Enroll, self::Groups, self::Attendance, self::Calendar => 'Cursos',
             self::Bank, self::Exams, self::Grades => 'Evaluación',
             self::Reports => 'Reportes',
             self::Certificates, self::Rewards => 'Reconocimientos',

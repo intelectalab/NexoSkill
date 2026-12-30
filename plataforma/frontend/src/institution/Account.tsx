@@ -14,7 +14,9 @@ import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { PageNote, PageTitle } from '../ui/PageTitle';
-import type { Me } from './api';
+import { plainDay } from '../dates';
+import { useLoad } from '../ui/useLoad';
+import { api, type Me } from './api';
 import { ChangePassword } from './ChangePassword';
 import { ACCOUNT_PATH } from './paths';
 import { texts } from './texts';
@@ -90,6 +92,10 @@ function Box({ title, children }: { title?: string; children: ReactNode }) {
 function Profile({ me, own }: { me: Me; own: boolean }) {
   const { personal } = useContext(TemplateContext);
   const manages = useMay('people.manage') && me.role === 'COORDINATOR';
+  const [more] = useLoad(
+    (signal) => (own ? api.mineOwn(signal) : Promise.resolve([])),
+    String(own),
+  );
   const name = `${me.first_name} ${me.last_name}`.trim();
   const role = me.role_name ?? t.roles[me.role];
   const locked = { readOnly: true, className: 'read-only:bg-soft read-only:border-line' };
@@ -111,6 +117,14 @@ function Profile({ me, own }: { me: Me; own: boolean }) {
             <Field label={t.lastName} value={me.last_name} {...locked} />
             {me.email && <Field label={t.email} value={me.email} {...locked} />}
             <Field label={t.role} value={role} {...locked} />
+            {(more ?? []).map((f) => (
+              <Field
+                key={f.name}
+                label={f.name}
+                value={f.kind === 'DATE' ? plainDay(f.value) : f.value}
+                {...locked}
+              />
+            ))}
           </div>
           <p className="text-muted">
             {manages ? (

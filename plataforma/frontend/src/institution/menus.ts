@@ -409,8 +409,8 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
     '/usuarios': {
       icon: CircleUserRound,
-      label: 'Todas las cuentas',
-      about: 'Todas las cuentas, también las de la administración.',
+      label: 'Usuarios',
+      about: 'Alumnos, docentes y administración en una sola lista, con sus filtros.',
       need: 'people.manage',
     },
     '/roles': {
@@ -672,7 +672,8 @@ const settings: Entry[] = [
   '/auditoria',
 ];
 const accounts: Entry[] = ['/usuarios', '/roles'];
-const everyone: Entry[] = ['/alumnos', '/docentes', '/familias', '/mensajes', ...accounts];
+// Alumnos y docentes son la misma lista, con otro filtro puesto: sus direcciones abren igual
+const everyone: Entry[] = ['/usuarios', '/familias', '/mensajes', '/roles'];
 const assigning: Entry[] = ['/capacitacion', '/capacitacion/areas'];
 const prizes: Entry[] = ['/certificados', '/retos/insignias'];
 type Office = Record<'academic' | 'people', Entry[]>;

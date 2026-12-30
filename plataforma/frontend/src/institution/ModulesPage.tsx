@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { EnrollWays } from './EnrollWays';
 import { PageNote, PageTitle } from '../ui/PageTitle';
 import { asApiError, request } from '../http';
 import { useMay } from '../permissions';
@@ -76,6 +77,7 @@ export function ModulesPage({
           );
         })}
       </ul>
+      <EnrollWays />
       {leaving && (
         <Confirm
           title={m.ask(t.feature[leaving][0])}

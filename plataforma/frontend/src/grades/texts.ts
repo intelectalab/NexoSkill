@@ -42,7 +42,7 @@ export const texts = {
     empty: 'Este curso todavía no evalúa',
     emptyDetail:
       'Crea un cuestionario o una tarea: aparecerá aquí con su cierre, sus entregas y su peso.',
-    columns: ['Evaluación', 'Sección', 'Cierra', 'Entregas', 'Peso', 'Acciones'],
+    columns: ['Evaluación', 'Módulo', 'Cierra', 'Entregas', 'Peso', 'Acciones'],
     noDate: 'Sin fecha',
     waiting: (n: number) => `${String(n)} por calificar`,
     grade: 'Calificar',

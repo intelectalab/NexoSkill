@@ -6,6 +6,7 @@ namespace App\Modules\Courses\Application;
 
 use App\Modules\Assessment\Application\Contracts\GradedItems;
 use App\Modules\Courses\Domain\Completion;
+use App\Modules\Courses\Domain\Events\DraftChanged;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Files\Application\Contracts\TextFiles;
@@ -29,6 +30,9 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class CourseDraft
 {
+    /** Cómo se abre un enlace: dentro del curso, en una ventana sobre él o en otra pestaña. SAME: sale del curso; solo lo conservan los de antes. */
+    private const array SHOWN = ['PAGE', 'WINDOW', 'TAB', 'SAME'];
+
     public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded, private SharedItems $shared, private Scenes $scenes, private PracticeBank $practice, private ScormItems $scorm, private ExternalItems $external, private TextFiles $texts) {}
 
     /** @return array<string, mixed> el borrador, con enlaces a las fotos para quien lo pide */
@@ -69,7 +73,7 @@ final readonly class CourseDraft
             'world' => $course->world,
             'category' => $course->category, 'difficulty' => $course->difficulty, 'goals' => $course->goals, 'mode' => $course->mode, 'has_practice' => $course->has_practice, 'has_ranking' => $course->has_ranking, 'has_mocks' => $course->has_mocks, 'hours' => $course->hours,
             'starts_on' => $course->starts_on, 'ends_on' => $course->ends_on, 'enroll_from' => $course->enroll_from, 'enroll_until' => $course->enroll_until,
-            'access_days' => $course->access_days, 'after_end' => $course->after_end, 'after_days' => $course->after_days, 'seats' => $course->seats, 'enroll_key' => $course->enroll_key, 'self_enroll' => $course->self_enroll,
+            'access_days' => $course->access_days, 'after_end' => $course->after_end, 'after_days' => $course->after_days, 'seats' => $course->seats, 'enroll_key' => $course->enroll_key, 'ways' => CourseSetup::ways(), 'self_enroll' => $course->self_enroll,
             'publish_at' => $course->publish_at, 'publish_problem' => $course->publish_problem, 'archived' => $course->status === 'ARCHIVED',
             'cover' => $course->cover === null ? null : json_decode($course->cover, true),
             'version' => $course->number,
@@ -95,7 +99,7 @@ final readonly class CourseDraft
         $rows = DB::table('course_items as i')->leftJoin('course_resources as r', 'r.id', '=', 'i.id')
             ->leftJoin('course_item_rules as x', fn (JoinClause $j) => $j->whereRaw('coalesce(x.resource_id, x.activity_id) = i.id'))
             ->where('i.course_id', $courseId)->whereIn('i.type', array_column(ItemType::cases(), 'value'))->orderBy('i.position')->orderBy('i.id')
-            ->get(['i.id', 'i.section_id', 'i.type', 'i.title', 'r.content_json', 'r.url', 'r.file_id', 'x.id as rule_id', 'x.is_hidden', 'x.is_required', 'x.allows_comments', 'x.completion_rule', 'x.available_from', 'x.available_until', 'x.conditions_json', DB::raw('array_to_json(x.only_groups) as only_groups')]);
+            ->get(['i.id', 'i.section_id', 'i.type', 'i.title', 'r.content_json', 'r.url', 'r.file_id', 'x.id as rule_id', 'x.is_hidden', 'x.is_required', 'x.allows_comments', 'x.completion_rule', 'x.min_percent', 'x.available_from', 'x.available_until', 'x.conditions_json', DB::raw('array_to_json(x.only_groups) as only_groups')]);
         $ids = $rows->pluck('id')->all();
 
         $folders = DB::table('resource_files')->whereIn('resource_id', $ids)->orderBy('position')->get(['resource_id', 'file_id'])->groupBy('resource_id');
@@ -113,7 +117,7 @@ final readonly class CourseDraft
         $described = $this->files->describe($fileIds);
 
         return $rows->map(function (object $r) use ($folders, $pages, $after, $described, $chosen, $questions, $graded, $shared, $scorm, $external): array {
-            /** @var array{text?: string, new_tab?: bool, download?: bool, preview?: array{title: string, image: string|null}|null, slides?: list<array<string, mixed>>, practice?: array{topic_id: string, topic: string, level: int}} $content */
+            /** @var array{text?: string, new_tab?: bool, show?: string, certificate_id?: string|null, download?: bool, preview?: array{title: string, image: string|null}|null, slides?: list<array<string, mixed>>, practice?: array{topic_id: string, topic: string, level: int}} $content */
             $content = json_decode((string) ($r->content_json ?? '{}'), true) ?: [];
 
             return [
@@ -122,7 +126,9 @@ final readonly class CourseDraft
                 'type' => $r->type,
                 'title' => $r->title,
                 'text' => $content['text'] ?? null,
-                'new_tab' => $content['new_tab'] ?? true,
+                // Los de antes conservan cómo se abrían
+                'show' => $content['show'] ?? (($content['new_tab'] ?? true) ? 'TAB' : 'SAME'),
+                'certificate_id' => $content['certificate_id'] ?? null,
                 'download' => $content['download'] ?? true,
                 'preview' => $content['preview'] ?? null,
                 'slides' => $content['slides'] ?? [],
@@ -140,6 +146,7 @@ final readonly class CourseDraft
                     'visible' => ! ($r->is_hidden ?? false),
                     'required' => (bool) ($r->is_required ?? true) && ItemType::from($r->type)->counts(),
                     'completion' => $r->completion_rule ?? Completion::View->value,
+                    'min_percent' => ($r->min_percent ?? null) === null ? null : (float) $r->min_percent,
                     'comments' => (bool) ($r->allows_comments ?? false),
                     'opens_at' => $r->available_from,
                     'closes_at' => $r->available_until,
@@ -161,6 +168,7 @@ final readonly class CourseDraft
         DB::transaction(function () use ($courseId, $cover): void {
             $clean = $cover === null ? null : json_encode($this->scenes->clean($cover, 'cover'), JSON_THROW_ON_ERROR);
             DB::table('courses')->where('id', $courseId)->update(['cover' => $clean, 'draft_changed_at' => DB::raw('clock_timestamp()')]);
+            event(new DraftChanged($courseId));
         });
     }
 
@@ -299,9 +307,10 @@ final readonly class CourseDraft
                 ItemType::Text, ItemType::Page => json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR),
                 ItemType::Slides => json_encode(['slides' => $clean['slides']], JSON_THROW_ON_ERROR),
                 ItemType::Practice => json_encode(['practice' => $clean['practice'], 'text' => $clean['text']], JSON_THROW_ON_ERROR),
-                ItemType::Link => json_encode(['text' => $clean['text'], 'new_tab' => $clean['new_tab'], 'preview' => $clean['preview']], JSON_THROW_ON_ERROR),
+                ItemType::Link => json_encode(['text' => $clean['text'], 'show' => $clean['show'], 'preview' => $clean['preview']], JSON_THROW_ON_ERROR),
                 ItemType::File, ItemType::Folder => json_encode(['text' => $clean['text'], 'download' => $clean['download']], JSON_THROW_ON_ERROR),
                 ItemType::Audio => json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR),
+                ItemType::Certificate => json_encode(['certificate_id' => $clean['certificate_id']], JSON_THROW_ON_ERROR),
                 default => null,
             },
             'url' => $type === ItemType::Link ? $clean['url'] : null,
@@ -392,7 +401,7 @@ final readonly class CourseDraft
         DB::table('course_activities')->whereIn('id', $ids)->update(['section_id' => null, 'grade_group_id' => null]);
     }
 
-    /** @param array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null, conditions: mixed} $rule */
+    /** @param array{visible: bool, required: bool, completion: string, min_percent: float|null, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null, conditions: mixed} $rule */
     private function saveRule(string $courseId, string $itemId, ItemType $type, array $rule): void
     {
         $owner = $type->isActivity() ? 'activity_id' : 'resource_id';
@@ -404,6 +413,7 @@ final readonly class CourseDraft
             'only_groups' => $rule['groups'] === null ? null : '{'.implode(',', $rule['groups']).'}',
             'allows_comments' => $type !== ItemType::Text && $rule['comments'],
             'completion_rule' => $rule['completion'],
+            'min_percent' => $rule['min_percent'],
             'available_from' => $rule['opens_at'],
             'available_until' => $rule['closes_at'],
             'conditions_json' => Conditions::encode(Conditions::clean($courseId, $itemId, $rule['conditions'], 'rule.conditions')),
@@ -435,7 +445,7 @@ final readonly class CourseDraft
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{section_id: string, type: string, title: string, text: string|null, new_tab: bool, download: bool, preview: array{title: string, image: string|null}|null, url: string|null, file_id: string|null, file_ids: list<string>, question_ids: list<string>, pages: list<array{title: string, body: string}>, slides: list<array<string, mixed>>, practice: array{topic_id: string, topic: string, level: int}|null, rule: array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null, conditions: mixed}}
+     * @return array{section_id: string, type: string, title: string, text: string|null, show: string, certificate_id: string|null, download: bool, preview: array{title: string, image: string|null, frames: bool|null}|null, url: string|null, file_id: string|null, file_ids: list<string>, question_ids: list<string>, pages: list<array{title: string, body: string}>, slides: list<array<string, mixed>>, practice: array{topic_id: string, topic: string, level: int}|null, rule: array{visible: bool, required: bool, completion: string, min_percent: float|null, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null, conditions: mixed}}
      */
     private function validateItem(string $courseId, ?string $itemId, array $data): array
     {
@@ -450,11 +460,13 @@ final readonly class CourseDraft
             'section_id' => ['required', 'uuid', Rule::exists('course_sections', 'id')->where('course_id', $courseId)],
             'title' => ['required', 'string', 'max:160'],
             'text' => [in_array($type, [ItemType::Text, ItemType::Page], true) ? 'required' : 'nullable', 'string', 'max:20000'],
-            'new_tab' => ['boolean'],
+            'show' => ['nullable', Rule::in(self::SHOWN)],
+            'certificate_id' => ['nullable', 'uuid'],
             'download' => ['boolean'],
-            'preview' => ['nullable', 'array:title,image'],
+            'preview' => ['nullable', 'array:title,image,frames'],
             'preview.title' => ['required_with:preview', 'string', 'max:200'],
             'preview.image' => ['nullable', 'uuid'],
+            'preview.frames' => ['nullable', 'boolean'],
             'url' => [$type === ItemType::Link ? 'required' : 'nullable', 'string', 'max:500', 'url:https'],
             'file_id' => [in_array($type, [ItemType::File, ItemType::Audio], true) ? 'required' : 'nullable', 'uuid'],
             'file_ids' => [$type === ItemType::Folder ? 'required' : 'nullable', 'array', 'max:30'],
@@ -473,7 +485,8 @@ final readonly class CourseDraft
             'rule.visible' => ['boolean'],
             'rule.required' => ['boolean'],
             'rule.comments' => ['boolean'],
-            'rule.completion' => $type?->completion() !== null ? [] : [Rule::enum(Completion::class)->only([Completion::View, Completion::Manual, ...($type === ItemType::Book ? [Completion::Read] : [])])],
+            'rule.min_percent' => ['nullable', 'numeric', 'between:1,100'],
+            'rule.completion' => $type?->canBePassed() === true ? [Rule::enum(Completion::class)] : ($type?->completion() !== null ? [] : [Rule::enum(Completion::class)->only([Completion::View, Completion::Manual, ...($type === ItemType::Book ? [Completion::Read] : [])])]),
             'rule.opens_at' => ['nullable', 'date'],
             'rule.closes_at' => ['nullable', 'date', 'after:rule.opens_at'],
             'rule.groups' => ['nullable', 'array', 'min:1', 'max:50', ...(self::isForEveryone($type, $data) ? ['prohibited'] : [])],
@@ -498,13 +511,14 @@ final readonly class CourseDraft
             'pages.*.title.*' => 'Cada página necesita un título.',
             'topic_id.*' => 'Elige un tema.',
             'level.*' => 'Elige un nivel.',
+            'rule.min_percent.*' => 'Un porcentaje, de 1 a 100, o déjalo vacío.',
             'rule.closes_at.after' => 'El cierre tiene que ser después de la apertura.',
             'rule.groups.min' => 'Elige al menos una sección.',
             'rule.groups.prohibited' => 'Lo que lleva nota lo ven todos los del curso.',
             'rule.groups.*' => 'Elige secciones de este curso.',
             'rule.groups.*.*' => 'Elige secciones de este curso.',
             'rule.after.*' => 'Elige otro elemento de este curso.',
-            'section_id.*' => 'Elige una sección de este curso.',
+            'section_id.*' => 'Elige un módulo de este curso.',
         ]);
         $clean = $validator->validate();
 
@@ -531,10 +545,6 @@ final readonly class CourseDraft
             $slides[] = [...$this->scenes->clean($slide, "slides.$i"), 'text' => trim((string) ($slide['text'] ?? '')) ?: null];
         }
 
-        if ($type === ItemType::Certificate && $itemId === null && DB::table('course_resources')->where('course_id', $courseId)->where('type', $type->value)->exists()) {
-            throw ValidationException::withMessages(['title' => 'Este curso ya muestra su certificado en el contenido.']);
-        }
-
         $practice = null;
         if ($type === ItemType::Practice) {
             $topic = $this->practice->topics([$courseId])[$clean['topic_id']] ?? null;
@@ -543,19 +553,25 @@ final readonly class CourseDraft
             }
             $practice = ['topic_id' => $topic['id'], 'topic' => $topic['title'], 'level' => (int) $clean['level']];
         }
+        if (isset($clean['certificate_id']) && ! DB::table('certificate_settings')->where('id', $clean['certificate_id'])->where('course_id', $courseId)->exists()) {
+            // Al copiarlo de otro curso todavía es el de allá: se enlaza al terminar la copia
+            $clean['certificate_id'] = DB::table('certificate_settings')->where('id', $clean['certificate_id'])->exists() ? $clean['certificate_id'] : null;
+        }
 
         /** @var array<string, mixed> $rule */
         $rule = $clean['rule'] ?? [];
+        $passes = $type?->canBePassed() === true && ($rule['completion'] ?? null) === Completion::Pass->value;
 
         return [
             'section_id' => $clean['section_id'],
             'type' => $clean['type'],
             'title' => trim($clean['title']),
             'text' => $clean['text'] ?? null,
-            'new_tab' => (bool) ($clean['new_tab'] ?? true),
+            'show' => (string) ($clean['show'] ?? 'PAGE'),
+            'certificate_id' => $clean['certificate_id'] ?? null,
             'download' => (bool) ($clean['download'] ?? true),
             // La imagen es de esta institución; en la copia de otra no viene
-            'preview' => isset($clean['preview']) ? ['title' => trim($clean['preview']['title']), 'image' => isset($clean['preview']['image']) && $this->texts->has($clean['preview']['image']) ? (string) $clean['preview']['image'] : null] : null,
+            'preview' => isset($clean['preview']) ? ['title' => trim($clean['preview']['title']), 'image' => isset($clean['preview']['image']) && $this->texts->has($clean['preview']['image']) ? (string) $clean['preview']['image'] : null, 'frames' => $clean['preview']['frames'] ?? null] : null,
             'url' => $clean['url'] ?? null,
             'file_id' => $clean['file_id'] ?? null,
             'file_ids' => array_values($clean['file_ids'] ?? []),
@@ -567,7 +583,8 @@ final readonly class CourseDraft
                 'visible' => (bool) ($rule['visible'] ?? true),
                 // El certificado siempre es opcional: se entrega al cumplir lo demás
                 'required' => $type !== ItemType::Certificate && (bool) ($rule['required'] ?? true),
-                'completion' => $type?->completion()->value ?? (string) ($rule['completion'] ?? Completion::View->value),
+                'completion' => $passes ? Completion::Pass->value : ($type?->completion()->value ?? (string) ($rule['completion'] ?? Completion::View->value)),
+                'min_percent' => $passes && isset($rule['min_percent']) ? round((float) $rule['min_percent'], 2) : null,
                 'comments' => (bool) ($rule['comments'] ?? false),
                 'opens_at' => isset($rule['opens_at']) ? (string) $rule['opens_at'] : null,
                 // Una tarea tiene su propio plazo, que puede aceptar entregas tardías
@@ -594,6 +611,7 @@ final readonly class CourseDraft
     {
         // La hora de la base, con microsegundos: se compara con la de la publicación
         DB::table('courses')->where('id', $courseId)->update(['draft_changed_at' => DB::raw('clock_timestamp()')]);
+        event(new DraftChanged($courseId));
     }
 
     private function tenant(string $courseId): string

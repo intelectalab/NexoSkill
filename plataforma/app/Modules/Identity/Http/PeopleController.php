@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Http;
 
+use App\Modules\Courses\Application\Contracts\Placement;
+use App\Modules\Identity\Application\Contracts\OwnFields;
 use App\Modules\Identity\Application\Families;
+use App\Modules\Identity\Application\ImportStaff;
 use App\Modules\Identity\Application\ImportStudents;
 use App\Modules\Identity\Application\People;
 use App\Modules\Identity\Application\PersonRules;
@@ -19,6 +22,8 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use stdClass;
@@ -27,17 +32,28 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 /** Solo para el administrador de la institución. */
 final readonly class PeopleController
 {
-    public function __construct(private PersonList $list, private People $people, private Families $families, private Roles $roles) {}
+    public function __construct(private PersonList $list, private People $people, private Families $families, private Roles $roles, private OwnFields $own) {}
 
+    /** Todas las personas en una sola lista, con sus filtros. Sin el permiso de roles no se ven las cuentas de administradores. */
     public function index(Request $request): JsonResponse
     {
-        $request->validate(['role' => ['required', Rule::enum(Role::class)], 'q' => ['nullable', 'string', 'max:100'], 'pending' => ['nullable', 'boolean']]);
-        $role = Role::from($request->string('role')->value());
-        $page = $this->list->search($role, $request->string('q')->squish()->value(), $role === Role::Parent && $request->boolean('pending'));
-        $children = $role === Role::Parent ? $this->families->of(array_column($page->items(), 'id')) : [];
+        $request->validate(['role' => ['nullable', Rule::enum(Role::class)], 'q' => ['nullable', 'string', 'max:100'], 'pending' => ['nullable', 'boolean'], 'role_id' => ['nullable', 'uuid'],
+            'status' => ['nullable', 'in:INVITED,ACTIVE,SUSPENDED'], 'seen' => ['nullable', 'in:NEVER,30,90,180'], 'since' => ['nullable', 'date_format:Y-m-d'],
+            'own' => ['nullable', 'array', 'max:20'], 'own.*' => ['string', 'max:100'], 'sort' => ['nullable', Rule::in(array_keys(PersonList::SORTS))], 'down' => ['nullable', 'boolean'], 'per' => ['nullable', 'in:25,200']]);
+        $role = $request->filled('role') ? Role::from($request->string('role')->value()) : null;
+        $text = fn (string $name): ?string => $request->string($name)->value() ?: null;
+        /** @var array<string, string> $own */
+        $own = array_filter((array) $request->input('own', []), fn (mixed $v, mixed $id): bool => is_string($v) && $v !== '' && Str::isUuid($id), ARRAY_FILTER_USE_BOTH);
+        $page = $this->list->search($role, $request->string('q')->squish()->value(), $role === Role::Parent && $request->boolean('pending'), [
+            'role_id' => $text('role_id'), 'status' => $text('status'), 'seen' => $text('seen'), 'since' => $text('since'), 'own' => $own, 'admins' => Authenticate::person($request)->may(Permission::Roles) || $role !== null,
+            'sort' => $text('sort'), 'down' => $request->boolean('down'), 'per' => $request->integer('per', 25),
+        ]);
+        $ids = array_column($page->items(), 'id');
+        $children = $this->families->of(array_column(array_filter($page->items(), fn (stdClass $r): bool => $r->base_role === Role::Parent->value), 'id'));
+        $values = $this->own->of('PERSON', $ids);
 
         return new JsonResponse([
-            'data' => array_map(fn (stdClass $row): array => self::present($row, $children[$row->id] ?? []), $page->items()),
+            'data' => array_map(fn (stdClass $row): array => self::present($row, $children[$row->id] ?? [], $values[$row->id] ?? []), $page->items()),
             'meta' => ['total' => $page->total(), 'page' => $page->currentPage(), 'pages' => $page->lastPage()],
         ]);
     }
@@ -48,21 +64,63 @@ final readonly class PeopleController
         $role = Role::from($request->string('role')->value());
         self::guard($request, $role->value);
         $roleId = $this->chosenRole($request, $role);
-        $person = PersonRules::toPerson(self::clean($request, $role));
+        [$clean, $own] = $this->clean($request, $role, creating: true);
 
-        ['ids' => [$id], 'keys' => $keys] = self::unique(fn (): array => $this->people->create([$person], $role, $roleId));
+        ['ids' => [$id], 'keys' => $keys] = self::unique(fn (): array => DB::transaction(function () use ($clean, $own, $role, $roleId): array {
+            $made = $this->people->create([PersonRules::toPerson($clean)], $role, $roleId);
+            $this->own->save('PERSON', [$made['ids'][0] => $own]);
+
+            return $made;
+        }));
 
         return new JsonResponse(['data' => $this->shown($id), 'key' => $keys[$id] ?? null], 201);
     }
 
     public function update(Request $request, string $person): JsonResponse
     {
-        $role = Role::from($this->get($person)->base_role);
+        $row = $this->get($person);
+        $role = Role::from($row->base_role);
         self::guard($request, $role->value, $person);
-        $data = self::clean($request, $role);
-        self::unique(fn () => $this->people->update($person, $role, $data));
+        // Lo que el formulario no manda se queda como estaba
+        $request->mergeIfMissing(['phone' => $row->phone, 'document_type' => $row->document_type, 'document_number' => $row->document_number]);
+        [$clean, $own] = $this->clean($request, $role);
+        self::unique(fn () => DB::transaction(function () use ($person, $role, $clean, $own): void {
+            $this->people->update($person, $role, $clean);
+            $this->own->save('PERSON', [$person => $own]);
+        }));
 
         return new JsonResponse(['data' => $this->shown($person)]);
+    }
+
+    /** En qué cursos está, y qué es en cada uno. */
+    public function courses(string $person, Placement $placement): JsonResponse
+    {
+        $this->get($person);
+
+        return new JsonResponse(['data' => $placement->whereIs($person)]);
+    }
+
+    public function importStaff(Request $request, ImportStaff $import): JsonResponse
+    {
+        $request->validate(['file' => ['required', 'file', 'max:2048', 'extensions:xlsx,csv']], ['file.*' => 'Sube un archivo de Excel (.xlsx) o CSV, de hasta 2 MB.']);
+        $file = $request->file('file');
+        assert($file instanceof UploadedFile);
+
+        try {
+            return new JsonResponse(['data' => $import($file->getPathname(), mb_strtolower($file->getClientOriginalExtension()))]);
+        } catch (UnreadableFile $e) {
+            throw ValidationException::withMessages(['file' => $e->getMessage()]);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['file' => 'Un correo o un documento de la lista ya lo usa otra persona, o se repite.']);
+        }
+    }
+
+    public function staffTemplate(StudentSheet $sheet): BinaryFileResponse
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'plantilla');
+        $sheet->staffTemplate($path, array_column($this->own->all('PERSON'), 'name'));
+
+        return response()->download($path, 'plantilla-personal.xlsx')->deleteFileAfterSend();
     }
 
     public function suspend(Request $request, string $person): JsonResponse
@@ -177,7 +235,7 @@ final readonly class PeopleController
     public function template(Request $request, StudentSheet $sheet): BinaryFileResponse
     {
         $path = (string) tempnam(sys_get_temp_dir(), 'plantilla');
-        $sheet->template($path, places: $request->query('places') !== '0');
+        $sheet->template($path, places: $request->query('places') !== '0', minors: $this->people->asksBirthDate(), own: array_column($this->own->all('PERSON'), 'name'));
 
         return response()->download($path, 'plantilla-alumnos.xlsx')->deleteFileAfterSend();
     }
@@ -246,12 +304,13 @@ final readonly class PeopleController
         return $this->list->find($id) ?? abort(404);
     }
 
-    /** @return array<string, string|null> */
-    private static function clean(Request $request, Role $role): array
+    /** @return array{array<string, string|null>, array<string, string|null>} sus datos y los propios de la institución */
+    private function clean(Request $request, Role $role, bool $creating = false): array
     {
-        [$clean, $errors] = PersonRules::check($request->all(), $role);
+        [$clean, $errors] = PersonRules::check($request->all(), $role, $this->people->asksBirthDate());
+        [$own, $more] = $this->own->check('PERSON', $request->input('own'), $creating);
 
-        return $errors === [] ? $clean : throw ValidationException::withMessages($errors);
+        return $errors + $more === [] ? [$clean, $own] : throw ValidationException::withMessages($errors + $more);
     }
 
     /**
@@ -267,7 +326,7 @@ final readonly class PeopleController
         } catch (UniqueConstraintViolationException $e) {
             throw ValidationException::withMessages(str_contains($e->getMessage(), 'student_code')
                 ? ['code' => 'Ese código ya lo usa otra persona de la institución.']
-                : ['email' => 'Ese correo ya lo usa otra persona de la institución.']);
+                : (str_contains($e->getMessage(), 'document_number_key') ? ['document_number' => 'Ese documento ya lo tiene otra persona de la institución.'] : ['email' => 'Ese correo ya lo usa otra persona de la institución.']));
         }
     }
 
@@ -276,21 +335,22 @@ final readonly class PeopleController
     {
         $row = $this->get($id);
 
-        return self::present($row, $row->base_role === Role::Parent->value ? $this->families->of([$id])[$id] ?? [] : []);
+        return self::present($row, $row->base_role === Role::Parent->value ? $this->families->of([$id])[$id] ?? [] : [], $this->own->of('PERSON', [$id])[$id] ?? []);
     }
 
     /**
      * @param  list<array<string, mixed>>  $children
+     * @param  array<string, string>  $own
      * @return array<string, mixed>
      */
-    private static function present(stdClass $row, array $children): array
+    private static function present(stdClass $row, array $children, array $own): array
     {
         return [
             'id' => $row->id, 'first_name' => $row->first_name, 'last_name' => $row->last_name, 'email' => $row->email,
             'code' => $row->student_code, 'birth_date' => $row->birth_date, 'role' => $row->base_role, 'role_id' => $row->role_id, 'role_name' => $row->role_name, 'status' => $row->status,
             'needs_authorization' => $row->needs_authorization, 'last_login_at' => $row->last_login_at,
             'guardian' => $row->guardian_name === null ? null : ['name' => $row->guardian_name, 'relationship' => $row->guardian_relationship, 'document' => $row->guardian_document],
-            'children' => $children,
+            'children' => $children, 'phone' => $row->phone, 'document_type' => $row->document_type, 'document_number' => $row->document_number, 'last_seen_at' => $row->last_seen_at, 'created_at' => $row->created_at, 'own' => (object) $own,
         ];
     }
 }

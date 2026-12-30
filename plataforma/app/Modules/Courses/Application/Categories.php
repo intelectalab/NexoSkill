@@ -6,6 +6,7 @@ namespace App\Modules\Courses\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseCategories;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -27,6 +28,18 @@ final readonly class Categories implements CourseCategories
         return array_values(DB::table('course_categories as k')->orderBy('k.position')->orderBy('k.name')
             ->get(['k.id', 'k.name', 'k.drawing', DB::raw('(select count(*) from courses c where c.tenant_id = k.tenant_id and c.category = k.name) as courses')])
             ->map(fn (object $k): array => ['id' => (string) $k->id, 'name' => (string) $k->name, 'drawing' => $k->drawing, 'courses' => (int) $k->courses])->all());
+    }
+
+    public function published(array $ids): array
+    {
+        $found = [];
+        foreach (DB::table('course_categories')->whereIn('id', $ids)->get(['id', 'name']) as $k) {
+            /** @var list<string> $courses */
+            $courses = DB::table('courses')->where('category', $k->name)->where('status', 'PUBLISHED')->whereNotNull('published_version_id')->orderBy('title')->pluck('id')->all();
+            $found[(string) $k->id] = $courses;
+        }
+
+        return $found;
     }
 
     /** @param array{name: string, drawing?: string|null} $data */
@@ -53,10 +66,14 @@ final readonly class Categories implements CourseCategories
         });
     }
 
-    /** Sus cursos quedan sin categoría. */
+    /** Sus cursos quedan sin categoría. La que vende algo no se elimina: dejaría un plan o un paquete vacío sin avisar. */
     public function remove(string $id): void
     {
-        DB::table('course_categories')->where('id', $id)->delete() === 1 || abort(404);
+        try {
+            DB::transaction(fn (): int => DB::table('course_categories')->where('id', $id)->delete()) === 1 || abort(404);
+        } catch (QueryException $e) {
+            throw $e->getCode() === '23503' ? ValidationException::withMessages(['name' => 'Hay planes o paquetes que venden esta categoría. Cámbialos primero en «Ventas y cobros».']) : $e;
+        }
     }
 
     /** @param list<string> $ids todas, en su nuevo orden */

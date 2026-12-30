@@ -455,7 +455,6 @@ export function CourseContent({
           level={level}
           frequent={course.frequent}
           taken={[
-            ...(all.some((i) => i.type === 'CERTIFICATE') ? (['CERTIFICATE'] as const) : []),
             ...(course.offers_scorm === true ? [] : (['SCORM'] as const)),
             ...(course.offers_external === true ? [] : (['EXTERNAL'] as const)),
           ]}

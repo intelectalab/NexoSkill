@@ -174,10 +174,10 @@ final readonly class SalesController
     public function bundle(Request $request, ?string $bundle = null): JsonResponse
     {
         $request->validate(['title' => ['required', 'string', 'max:120'], 'summary' => ['nullable', 'string', 'max:500'], 'price' => self::PRICE, 'parts' => self::PARTS, 'listed' => ['required', 'boolean'],
-            'courses' => ['required', 'array', 'list', 'between:2,30'], 'courses.*' => ['uuid', 'distinct']], self::TEXTS);
+            'courses' => ['present', 'array', 'list', 'max:100'], 'courses.*' => ['uuid', 'distinct'], 'categories' => ['nullable', 'array', 'list', 'max:30'], 'categories.*' => ['uuid', 'distinct']], self::TEXTS);
         /** @var list<string> $courses */
         $courses = $request->input('courses');
-        $this->offers->saveBundle($bundle, ['title' => $request->string('title')->squish()->value(), 'summary' => $request->string('summary')->trim()->value() ?: null, 'price' => $request->string('price')->value(), 'max_parts' => $request->integer('parts', 1) ?: 1, 'listed' => $request->boolean('listed')], $courses);
+        $this->offers->saveBundle($bundle, ['title' => $request->string('title')->squish()->value(), 'summary' => $request->string('summary')->trim()->value() ?: null, 'price' => $request->string('price')->value(), 'max_parts' => $request->integer('parts', 1) ?: 1, 'listed' => $request->boolean('listed')], $courses, array_values($request->array('categories')));
 
         return $this->offers();
     }
@@ -190,10 +190,10 @@ final readonly class SalesController
     public function coupon(Request $request, ?string $coupon = null): JsonResponse
     {
         $request->merge(['code' => mb_strtoupper($request->string('code')->trim()->value())]);
-        $request->validate(['code' => ['required', 'regex:/^[A-Z0-9]{3,20}$/D'], 'percent' => ['required', 'integer', 'between:1,90'], 'course_id' => ['nullable', 'uuid', Rule::in(array_column($this->offers->all()['data'], 'id'))], 'max_uses' => ['required', 'integer', 'between:1,100000'],
+        $request->validate(['code' => ['required', 'regex:/^[A-Z0-9]{3,20}$/D'], 'percent' => ['required', 'integer', 'between:1,90'], 'courses' => ['nullable', 'array', 'list', 'min:1', 'max:200'], 'courses.*' => ['uuid', 'distinct', Rule::in(array_column($this->offers->all()['data'], 'id'))], 'max_uses' => ['required', 'integer', 'between:1,100000'],
             'starts_on' => ['required', 'date_format:Y-m-d'], 'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'], 'active' => ['required', 'boolean']], self::TEXTS);
-        $this->coupons->save($coupon, ['code' => $request->string('code')->value(), 'percent_off' => $request->integer('percent'), 'course_id' => $request->string('course_id')->value() ?: null, 'max_uses' => $request->integer('max_uses'),
-            'starts_on' => $request->string('starts_on')->value(), 'ends_on' => $request->string('ends_on')->value(), 'is_active' => $request->boolean('active')]);
+        $this->coupons->save($coupon, ['code' => $request->string('code')->value(), 'percent_off' => $request->integer('percent'), 'max_uses' => $request->integer('max_uses'),
+            'starts_on' => $request->string('starts_on')->value(), 'ends_on' => $request->string('ends_on')->value(), 'is_active' => $request->boolean('active')], $request->input('courses') === null ? null : array_values($request->array('courses')));
 
         return $this->coupons();
     }

@@ -15,7 +15,7 @@ final class LeadSheet
 {
     /** Cómo puede llamarse cada columna, sin tildes ni mayúsculas. */
     private const array TITLES = [
-        'name' => ['nombre', 'contacto', 'nombre y apellido', 'persona'], 'interest' => ['institucion', 'empresa', 'colegio', 'interes', 'que le interesa', 'curso'], 'email' => ['correo', 'email', 'e mail', 'correo electronico'],
+        'name' => ['nombre', 'nombres', 'contacto', 'nombre y apellido', 'persona'], 'last_name' => ['apellido', 'apellidos'], 'interest' => ['institucion', 'empresa', 'colegio', 'interes', 'que le interesa', 'curso'], 'email' => ['correo', 'email', 'e mail', 'correo electronico'],
         'phone' => ['telefono', 'celular', 'whatsapp', 'telefono o whatsapp'], 'ruc' => ['ruc', 'dni', 'ruc o dni'], 'size' => ['alumnos', 'cuantos alumnos', 'cantidad'], 'city' => ['ciudad'], 'plan' => ['plan'], 'amount' => ['monto', 'al mes', 'precio'], 'message' => ['mensaje', 'nota', 'comentario'],
     ];
 
@@ -40,7 +40,7 @@ final class LeadSheet
     /**
      * @param  array<string, int>  $columns
      * @param  list<string>  $cells
-     * @return array{array{name: string, interest: string|null, email: string|null, phone: string|null, ruc: string|null, size: int|null, city: string|null, plan: string|null, amount: string|null, message: string|null}, string|null}
+     * @return array{array{name: string, last_name: string|null, interest: string|null, email: string|null, phone: string|null, ruc: string|null, size: int|null, city: string|null, plan: string|null, amount: string|null, message: string|null}, string|null}
      */
     public static function lead(array $columns, array $cells, bool $platform): array
     {
@@ -50,7 +50,7 @@ final class LeadSheet
         $ruc = preg_replace('/\D/', '', $cell('ruc', 20) ?? '');
         $amount = str_replace(',', '', trim((string) preg_replace('/^S\/\.?/', '', $cell('amount', 20) ?? '')));
         $size = $cell('size', 9) ?? '';
-        $lead = ['name' => $cell('name', 120) ?? '', 'interest' => $cell('interest', 160), 'email' => $email ?: null, 'phone' => $phone ?: null, 'ruc' => $ruc ?: null, 'size' => ctype_digit($size) && (int) $size > 0 ? (int) $size : null,
+        $lead = ['name' => $cell('name', 120) ?? '', 'last_name' => $cell('last_name', 120), 'interest' => $cell('interest', 160), 'email' => $email ?: null, 'phone' => $phone ?: null, 'ruc' => $ruc ?: null, 'size' => ctype_digit($size) && (int) $size > 0 ? (int) $size : null,
             'city' => $cell('city', 80), 'plan' => $platform ? $cell('plan', 60) : null, 'amount' => $amount ?: null, 'message' => $cell('message', 1000)];
 
         return [$lead, match (true) {
@@ -67,17 +67,18 @@ final class LeadSheet
     /**
      * @param  list<array<string, mixed>>  $leads
      * @param  array<string, stdClass>  $stages
+     * @param  array<string, string>  $own  los datos propios, por su id
      */
-    public static function write(string $path, array $leads, array $stages, bool $platform): void
+    public static function write(string $path, array $leads, array $stages, bool $platform, array $own = []): void
     {
         $writer = new Writer;
         $writer->openToFile($path);
-        $writer->addRow(Row::fromValues(['Nombre', $platform ? 'Institución' : 'Qué le interesa', 'Correo', 'Teléfono', 'Etapa', 'Responsable', ...($platform ? ['Tipo', 'Alumnos', 'Plan'] : []), 'Monto', 'Cierre esperado', 'Próximo paso', 'Fecha', 'Origen', 'Etiquetas', 'No contactar', 'Llegó']));
+        $writer->addRow(Row::fromValues([...($platform ? ['Nombre'] : ['Nombres', 'Apellidos']), $platform ? 'Institución' : 'Qué le interesa', 'Correo', 'Teléfono', 'Etapa', 'Responsable', ...($platform ? ['Tipo', 'Alumnos', 'Plan'] : []), 'Monto', 'Cierre esperado', 'Próximo paso', 'Fecha', 'Origen', 'Etiquetas', 'No contactar', 'Llegó', ...array_values($own)]));
         foreach ($leads as $l) {
-            /** @var array{name: string, interest: string|null, email: string|null, phone: string|null, stage_id: string, owner: string|null, kind: string|null, size: int|null, plan: string|null, amount: string|null, close_on: string|null, next: array{title: string, on: string}|null, source: string, tags: list<string>, no_contact: bool, at: string} $l */
-            $writer->addRow(Row::fromValues(array_map(self::safe(...), [$l['name'], $l['interest'] ?? '', $l['email'] ?? '', $l['phone'] ?? '', $stages[$l['stage_id']]->name ?? '', $l['owner'] ?? '',
+            /** @var array{name: string, first_name: string, last_name: string|null, own: object, interest: string|null, email: string|null, phone: string|null, stage_id: string, owner: string|null, kind: string|null, size: int|null, plan: string|null, amount: string|null, close_on: string|null, next: array{title: string, on: string}|null, source: string, tags: list<string>, no_contact: bool, at: string} $l */
+            $writer->addRow(Row::fromValues(array_map(self::safe(...), [...($platform ? [$l['name']] : [$l['first_name'], $l['last_name'] ?? '']), $l['interest'] ?? '', $l['email'] ?? '', $l['phone'] ?? '', $stages[$l['stage_id']]->name ?? '', $l['owner'] ?? '',
                 ...($platform ? [LeadBook::KINDS[$l['kind']] ?? '', $l['size'] ?? '', $l['plan'] ?? ''] : []), $l['amount'] === null ? '' : (float) $l['amount'], $l['close_on'] ?? '', $l['next']['title'] ?? '', $l['next']['on'] ?? '',
-                LeadBook::SOURCES[$l['source']] ?? '', implode(', ', $l['tags']), $l['no_contact'] ? 'Sí' : '', substr($l['at'], 0, 10)])));
+                LeadBook::SOURCES[$l['source']] ?? '', implode(', ', $l['tags']), $l['no_contact'] ? 'Sí' : '', substr($l['at'], 0, 10), ...array_map(fn (string $id): string => (string) ($l['own']->$id ?? ''), array_keys($own))])));
         }
         $writer->close();
     }

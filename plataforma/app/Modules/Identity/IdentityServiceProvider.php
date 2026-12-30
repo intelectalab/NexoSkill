@@ -13,6 +13,7 @@ use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\Contracts\OnBehalfOf;
 use App\Modules\Identity\Application\Contracts\OutsideStudents;
+use App\Modules\Identity\Application\Contracts\OwnFields;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Application\Contracts\StudentIntake;
 use App\Modules\Identity\Application\Families;
@@ -20,6 +21,7 @@ use App\Modules\Identity\Application\ForgetGuests;
 use App\Modules\Identity\Application\ForgetVisits;
 use App\Modules\Identity\Application\ImportStudents;
 use App\Modules\Identity\Application\InviteAdministrator;
+use App\Modules\Identity\Application\KeepOwnFields;
 use App\Modules\Identity\Application\OpenFirstAccount;
 use App\Modules\Identity\Application\RequestPerson;
 use App\Modules\Identity\Http\AuditController;
@@ -31,6 +33,7 @@ use App\Modules\Identity\Http\GuestLinkController;
 use App\Modules\Identity\Http\InstitutionSession;
 use App\Modules\Identity\Http\KidDeviceController;
 use App\Modules\Identity\Http\MoodleEntryController;
+use App\Modules\Identity\Http\OwnFieldController;
 use App\Modules\Identity\Http\PeopleController;
 use App\Modules\Identity\Http\PersonalAccount;
 use App\Modules\Identity\Http\RequirePermission;
@@ -55,6 +58,7 @@ final class IdentityServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(OwnFields::class, KeepOwnFields::class);
         $this->app->bind(AccountOpener::class, OpenFirstAccount::class);
         $this->app->bind(AdministratorInviter::class, InviteAdministrator::class);
         $this->app->bind(AuditTrail::class, AuditLog::class);
@@ -134,6 +138,7 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::post('password/link', [SessionController::class, 'checkLink']);
             Route::post('password', [SessionController::class, 'choosePassword']);
 
+            Route::middleware(Authenticate::class.':STUDENT,TEACHER,COORDINATOR,PARENT')->get('me/own-fields', [OwnFieldController::class, 'mine']);
             Route::middleware(Authenticate::class.':STUDENT,TEACHER,COORDINATOR,PARENT')->put('me/password', [SessionController::class, 'changePassword']);
 
             Route::middleware(Authenticate::class.':TEACHER,COORDINATOR')->prefix('classrooms')->group(function (): void {
@@ -172,14 +177,23 @@ final class IdentityServiceProvider extends ServiceProvider
                 });
             });
 
+            foreach (['people', 'leads'] as $about) {
+                Route::get("own-fields/$about", [OwnFieldController::class, 'index'])->defaults('about', $about)->middleware(Authenticate::class.':TEACHER,COORDINATOR');
+                Route::put("own-fields/$about", [OwnFieldController::class, 'save'])->defaults('about', $about)->middleware([Authenticate::class.':COORDINATOR', 'may:institution.manage']);
+            }
+            Route::put('people-rules', [OwnFieldController::class, 'rules'])->middleware([Authenticate::class.':COORDINATOR', 'may:institution.manage']);
+
             Route::middleware([Authenticate::class.':COORDINATOR', 'may:people.manage'])->prefix('people')->group(function (): void {
                 Route::get('/', [PeopleController::class, 'index']);
                 Route::post('/', [PeopleController::class, 'store']);
                 Route::post('import', [PeopleController::class, 'import'])->middleware('throttle:uploads');
                 Route::get('import/template', [PeopleController::class, 'template']);
+                Route::post('import/staff', [PeopleController::class, 'importStaff'])->middleware('throttle:uploads');
+                Route::get('import/staff/template', [PeopleController::class, 'staffTemplate']);
 
                 Route::prefix('{person}')->whereUuid('person')->group(function (): void {
                     Route::put('/', [PeopleController::class, 'update']);
+                    Route::get('courses', [PeopleController::class, 'courses']);
                     Route::post('suspend', [PeopleController::class, 'suspend']);
                     Route::post('reactivate', [PeopleController::class, 'reactivate']);
                     Route::post('access', [PeopleController::class, 'renewAccess']);

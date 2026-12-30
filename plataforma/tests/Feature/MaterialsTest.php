@@ -43,6 +43,7 @@ it('compartir en un curso al día llega enseguida, con un solo aviso y la marca 
 });
 
 it('en un borrador, o con otros cambios a medias, no se publica ni se avisa', function (): void {
+    School::changesWait();
     ($this->share)(TWO)->assertCreated()->assertJsonPath('shown', false)->assertJsonPath('data.published', null);
     ($this->publish)();
     ($this->add)(['type' => 'TEXT', 'title' => 'A medias', 'text' => 'Falta']);
@@ -76,6 +77,7 @@ it('no se comparte en la sección de otro curso ni en un curso ajeno', function 
 });
 
 it('una sección oculta no llega al alumno, y al mostrarla lo suyo es nuevo', function (): void {
+    School::changesWait();
     $item = ($this->add)(['type' => 'TEXT', 'title' => 'Lectura', 'text' => 'Hola'])->json('data.sections.0.items.0.id');
     $second = $this->school->call('POST', "/courses/{$this->course}/sections", ['title' => 'Segunda'])->json('data.sections.1.id');
     $this->school->call('POST', "/courses/{$this->course}/items", ['section_id' => $second, 'type' => 'TEXT', 'title' => 'Otra', 'text' => 'Hola']);
@@ -135,10 +137,10 @@ it('la práctica por niveles se completa al practicar ese tema en ese nivel', fu
     $see()->assertJsonPath('data.progress', 100);
 });
 
-it('el certificado va una vez, no cuenta para el avance y se borra como los demás', function (): void {
+it('el certificado puede ir más de una vez, no cuenta para el avance y se borra como los demás', function (): void {
     ($this->add)(['type' => 'TEXT', 'title' => 'Lectura', 'text' => 'Hola']);
     $id = ($this->add)(['type' => 'CERTIFICATE', 'title' => 'Tu certificado'])->assertCreated()->json('data.sections.0.items.1.id');
-    ($this->add)(['type' => 'CERTIFICATE', 'title' => 'Otro'])->assertJsonValidationErrorFor('title');
+    ($this->add)(['type' => 'CERTIFICATE', 'title' => 'Otro'])->assertCreated();
     ($this->publish)();
 
     $this->school->call('PUT', "/courses/{$this->course}/certificates", ['is_enabled' => true, 'needs_pass' => false])->assertOk();
@@ -152,7 +154,7 @@ it('el certificado va una vez, no cuenta para el avance y se borra como los dem�
     $this->school->call('GET', "/learn/courses/{$this->course}")->assertJsonPath('data.progress', 100)->assertJsonPath('data.sections.0.items.1.done', true)->assertJsonPath('data.teachers.0', fn (string $name): bool => $name !== '');
 
     ($this->as)('docente');
-    $this->school->call('DELETE', "/items/$id")->assertOk()->assertJsonCount(1, 'data.sections.0.items');
+    $this->school->call('DELETE', "/items/$id")->assertOk()->assertJsonCount(2, 'data.sections.0.items');
 });
 
 it('al docente se le dicen los tipos que más usa', function (): void {

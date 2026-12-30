@@ -74,7 +74,7 @@ export function Admin() {
                   {t.another}
                 </Pill>
               </div>
-              <Editor
+              <DesignEditor
                 key={at?.id ?? NEW}
                 design={at}
                 // La nueva parte de la principal: casi siempre cambia poco
@@ -98,7 +98,7 @@ export function Admin() {
   );
 }
 
-const BLANK: Omit<Design, 'id' | 'courses'> = {
+export const BLANK: Omit<Design, 'id' | 'courses'> = {
   name: '',
   title: '',
   body: '',
@@ -121,13 +121,16 @@ function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   );
 }
 
-function Editor({
+/** Una plantilla: su hoja, sus datos y su muestra. Con `course`, es solo de ese curso. */
+export function DesignEditor({
+  course,
   design,
   start,
   removable,
   said,
   onSaved,
 }: {
+  course?: string;
   design: Design | null;
   start: Omit<Design, 'id' | 'courses'>;
   removable: boolean;
@@ -158,10 +161,10 @@ function Editor({
     setTouched(true);
   };
   const form = useSubmit(async () => {
-    const saved = await certificates.saveDesign(design?.id ?? null, {
-      ...values,
-      layout: free && toScene(free),
-    });
+    const body = { ...values, layout: free && toScene(free) };
+    const saved = await (course === undefined
+      ? certificates.saveDesign(design?.id ?? null, body)
+      : certificates.saveOwn(course, design?.id ?? null, body));
     setTouched(false);
     onSaved(saved.data, saved.id);
   });
@@ -314,7 +317,14 @@ function Editor({
           title={t.removeTitle(design.name)}
           detail={t.removeDetail}
           action={t.remove}
-          onConfirm={async () => onSaved(await certificates.removeDesign(design.id), null)}
+          onConfirm={async () =>
+            onSaved(
+              await (course === undefined
+                ? certificates.removeDesign(design.id)
+                : certificates.removeOwn(course, design.id)),
+              null,
+            )
+          }
           onClose={() => setRemoving(false)}
         />
       )}

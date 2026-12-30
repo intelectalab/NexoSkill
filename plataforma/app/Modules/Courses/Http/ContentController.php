@@ -71,7 +71,7 @@ final readonly class ContentController
             'items' => ['required', 'array', 'list', 'max:20'],
             'items.*' => ['array'],
             'items.*.type' => ['required', Rule::enum(ItemType::class)->only(ShareMaterial::TYPES)],
-        ], ['section_id.*' => 'Elige una sección de este curso.', 'items.required' => 'Escribe algo o adjunta un archivo.', 'items.max' => 'Comparte hasta 20 cosas a la vez.', 'items.*' => 'Eso no se puede compartir desde aquí.']);
+        ], ['section_id.*' => 'Elige un módulo de este curso.', 'items.required' => 'Escribe algo o adjunta un archivo.', 'items.max' => 'Comparte hasta 20 cosas a la vez.', 'items.*' => 'Eso no se puede compartir desde aquí.']);
         /** @var list<array<string, mixed>> $items */
         $items = $request->input('items');
         $shown = $share($course, $request->string('section_id')->value(), $items, $request->boolean('publish'));
@@ -134,7 +134,7 @@ final readonly class ContentController
             'section_id' => ['required', 'uuid', Rule::exists('course_sections', 'id')->where('course_id', $course)],
             'items' => ['required', 'array', 'list', 'max:50'],
             'items.*' => ['uuid', 'distinct'],
-        ], ['from.*' => 'Elige otro curso.', 'section_id.*' => 'Elige una sección de este curso.', 'items.max' => 'Trae hasta 50 cosas a la vez.', 'items.*' => 'Elige qué traer.']);
+        ], ['from.*' => 'Elige otro curso.', 'section_id.*' => 'Elige un módulo de este curso.', 'items.max' => 'Trae hasta 50 cosas a la vez.', 'items.*' => 'Elige qué traer.']);
         $from = $request->string('from')->value();
         $this->access->authorize($from);
         /** @var list<string> $items */
@@ -231,7 +231,7 @@ final readonly class ContentController
 
     private static function title(Request $request): string
     {
-        $request->validate(['title' => ['required', 'string', 'max:160']], ['title.*' => 'Escribe el nombre de la sección, de hasta 160 letras.']);
+        $request->validate(['title' => ['required', 'string', 'max:160']], ['title.*' => 'Escribe el nombre del módulo, de hasta 160 letras.']);
 
         return $request->string('title')->squish()->value();
     }

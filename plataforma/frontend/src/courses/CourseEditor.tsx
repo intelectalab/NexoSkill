@@ -117,6 +117,7 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
   const permissions = within(mine, course?.my_role);
   const { personal = false, visiting = false, ai = false } = useContext(TemplateContext);
   const edits = allows(permissions, 'courses.edit');
+  const publishes = allows(permissions, 'courses.publish');
   const grades = allows(permissions, 'grades.change');
   const mocks = [useFeature('mocks'), allows(permissions, 'exams.manage')].every(Boolean);
   const [queue] = useLoad(
@@ -263,7 +264,9 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
                   course.version === null
                     ? t.publishFirst
                     : course.has_changes
-                      ? t.changes
+                      ? publishes
+                        ? t.changes
+                        : t.waits
                       : t.upToDate,
                 )}
               </p>
@@ -274,7 +277,7 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
                       {say(t.seeCourse)}
                     </Button>
                   )}
-                  {course.has_changes && (
+                  {course.has_changes && publishes && (
                     <Button onClick={publish.run} disabled={publish.busy}>
                       {t.publish}
                     </Button>

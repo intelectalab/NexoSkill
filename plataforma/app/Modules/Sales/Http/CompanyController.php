@@ -28,7 +28,7 @@ final readonly class CompanyController
     {
         $request->validate(['q' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'between:1,100000']]);
 
-        return new JsonResponse($this->companies->page($request->string('q')->squish()->value()));
+        return new JsonResponse($this->companies->page($request->string('q')->squish()->value(), $request->string('sort')->value() === 'contact' ? 'contact' : 'name', $request->boolean('down')));
     }
 
     public function show(string $company): JsonResponse
@@ -38,12 +38,12 @@ final readonly class CompanyController
 
     public function store(Request $request): JsonResponse
     {
-        return $this->show($this->companies->save(null, self::read($request)))->setStatusCode(201);
+        return $this->show($this->companies->save(null, ...self::read($request)))->setStatusCode(201);
     }
 
     public function update(Request $request, string $company): JsonResponse
     {
-        return $this->show($this->companies->save($company, self::read($request)));
+        return $this->show($this->companies->save($company, ...self::read($request)));
     }
 
     public function destroy(string $company): Response
@@ -109,13 +109,23 @@ final readonly class CompanyController
         return [$students, $file instanceof UploadedFile ? ['path' => $file->getPathname(), 'extension' => mb_strtolower($file->getClientOriginalExtension())] : null];
     }
 
-    /** @return array{name: string, tax_id: string|null, contact: string|null, email: string|null, phone: string|null} */
+    /** @return array{array{name: string, tax_id: string|null, email: string|null, phone: string|null}, list<array{name: string, job: string|null, email: string|null, phone: string|null}>} la empresa y con quiénes se habla */
     private static function read(Request $request): array
     {
-        $request->merge(['tax_id' => preg_replace('/\s+/', '', $request->string('tax_id')->value()) ?: null, 'phone' => preg_replace('/[\s()+-]/', '', $request->string('phone')->value()) ?: null]);
-        $request->validate(['name' => ['required', 'string', 'max:160'], 'tax_id' => ['nullable', 'regex:/^[0-9]{11}$/D'], 'contact' => ['nullable', 'string', 'max:120'], 'email' => ['nullable', 'string', 'email', 'max:254'], 'phone' => ['nullable', 'regex:/^[0-9]{6,15}$/D']], self::TEXTS);
+        $digits = fn (mixed $phone): ?string => is_string($phone) ? (preg_replace('/[\s()+-]/', '', $phone) ?: null) : null;
+        /** @var list<array<string, mixed>> $rows */
+        $rows = array_values(array_filter($request->array('contacts'), is_array(...)));
+        $request->merge(['tax_id' => preg_replace('/\s+/', '', $request->string('tax_id')->value()) ?: null, 'phone' => $digits($request->input('phone')),
+            'contacts' => array_map(fn (array $c): array => [...$c, 'phone' => $digits($c['phone'] ?? null)], $rows)]);
+        $request->validate(['name' => ['required', 'string', 'max:160'], 'tax_id' => ['nullable', 'regex:/^[0-9]{11}$/D'], 'email' => ['nullable', 'string', 'email', 'max:254'], 'phone' => ['nullable', 'regex:/^[0-9]{6,15}$/D'],
+            'contacts' => ['array', 'max:10'], 'contacts.*.name' => ['required', 'string', 'max:120'], 'contacts.*.job' => ['nullable', 'string', 'max:80'], 'contacts.*.email' => ['nullable', 'string', 'email', 'max:254'], 'contacts.*.phone' => ['nullable', 'regex:/^[0-9]{6,15}$/D']],
+            ['contacts.max' => 'Admite hasta 10 contactos.', 'contacts.*.name.*' => 'Escribe su nombre, en hasta 120 letras.', 'contacts.*.job.*' => 'Admite hasta 80 letras.', 'contacts.*.email.*' => 'Escribe un correo válido.', 'contacts.*.phone.*' => 'Escribe solo números.', ...self::TEXTS]);
+        $contacts = [];
+        foreach (array_keys($rows) as $i) {
+            $contacts[] = ['name' => $request->string("contacts.$i.name")->squish()->value(), 'job' => self::text($request, "contacts.$i.job"), 'email' => self::text($request, "contacts.$i.email"), 'phone' => self::text($request, "contacts.$i.phone")];
+        }
 
-        return ['name' => $request->string('name')->squish()->value(), 'tax_id' => self::text($request, 'tax_id'), 'contact' => self::text($request, 'contact'), 'email' => self::text($request, 'email'), 'phone' => self::text($request, 'phone')];
+        return [['name' => $request->string('name')->squish()->value(), 'tax_id' => self::text($request, 'tax_id'), 'email' => self::text($request, 'email'), 'phone' => self::text($request, 'phone')], $contacts];
     }
 
     private static function text(Request $request, string $field): ?string

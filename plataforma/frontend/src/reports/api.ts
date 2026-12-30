@@ -174,10 +174,27 @@ export const reports = {
     request<
       Data<{ courses: ComparedCourse[]; teachers: Record<string, string>; categories: string[] }>
     >('GET', `/reports/courses${query(scope)}`, { signal }).then(data),
-  followUp: (course: string, filter: Filter, page: number, signal: AbortSignal, student = '') =>
+  followUp: (
+    course: string,
+    filter: Filter,
+    page: number,
+    signal: AbortSignal,
+    student = '',
+    own: Record<string, string> = {},
+  ) =>
     request<Data<FollowUp>>(
       'GET',
-      `/follow-up?${new URLSearchParams({ ...(course && { course }), ...(student && { student }), filter, page: String(page) }).toString()}`,
+      `/follow-up?${new URLSearchParams({
+        ...(course && { course }),
+        ...(student && { student }),
+        filter,
+        page: String(page),
+        ...Object.fromEntries(
+          Object.entries(own)
+            .filter(([, v]) => v)
+            .map(([id, v]) => [`own[${id}]`, v]),
+        ),
+      }).toString()}`,
       { signal },
     ).then(data),
   remindAll: (course: string, filter: Filter) =>

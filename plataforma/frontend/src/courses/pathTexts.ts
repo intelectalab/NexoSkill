@@ -23,6 +23,8 @@ export const texts = {
     noneYet: 'Elige el primer curso.',
     add: 'Agregar un curso',
     pick: 'Elige un curso',
+    wholeCategory: (name: string, n: number) =>
+      `Toda la categoría ${name} (${n === 1 ? '1 curso' : `${String(n)} cursos`})`,
     noCourses: 'Primero crea un curso.',
     up: (name: string) => `Subir ${name}`,
     down: (name: string) => `Bajar ${name}`,

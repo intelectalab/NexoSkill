@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\Leads;
 
+use App\Modules\Identity\Application\Contracts\OwnFields;
 use Illuminate\Database\Connection;
 
 /** De quién son los prospectos: de una institución o de NexoSkill. Lo demás del CRM es igual para los dos. */
@@ -37,5 +38,13 @@ interface LeadSide
     public function tell(array $to, string $why, string $leadId, string $lead): void;
 
     /** Un correo para el prospecto. La respuesta le llega a quien lo escribió. */
+    /**
+     * Los datos propios que esta parte pide a sus interesados. Null: no usa (NexoSkill), ni separa nombres de apellidos ni liga lo que interesa a un curso.
+     */
+    public function own(): ?OwnFields;
+
+    /** @return list<array{id: string, title: string, bundle: bool}> lo que se le puede ofrecer: cursos y paquetes */
+    public function products(): array;
+
     public function mail(string $email, string $subject, string $body): void;
 }

@@ -106,6 +106,29 @@ final readonly class PlaceStudents implements Placement
         });
     }
 
+    public function teach(array $asked, array $who): array
+    {
+        $courses = $this->courses();
+        $tenant = DB::table('tenants')->value('id');
+        $added = [];
+        foreach ($who as $row => $id) {
+            foreach ($this->coursesOf($asked[$row]['course'] ?? '', $courses) as $course) {
+                $added[$course] = ($added[$course] ?? 0) + DB::table('course_teachers')->insertOrIgnore(['tenant_id' => $tenant, 'course_id' => $course, 'user_id' => $id]);
+            }
+        }
+
+        return array_map(fn (string $course, int $n): array => ['title' => $courses[$course], 'added' => $n], array_map(strval(...), array_keys($added)), array_values($added));
+    }
+
+    public function whereIs(string $personId): array
+    {
+        $teaches = DB::table('course_teachers as t')->join('courses as c', 'c.id', '=', 't.course_id')->where('t.user_id', $personId)->select(['c.id', 'c.title', 't.role']);
+
+        /** @var list<array{id: string, title: string, role: string}> */
+        return $teaches->unionAll(DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->where('e.student_id', $personId)->where('e.status', 'ACTIVE')->selectRaw("c.id, c.title, 'STUDENT'"))
+            ->orderBy('title')->get()->map(fn (object $c): array => (array) $c)->all();
+    }
+
     /** @return array<string, string> */
     private function sections(): array
     {

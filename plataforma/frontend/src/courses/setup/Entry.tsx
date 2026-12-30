@@ -22,6 +22,8 @@ export function Entry({
   onSale: boolean | null;
 }) {
   const say = useSay();
+  // Lo que la institución no permite no se ofrece; lo que ya estaba puesto se puede quitar
+  const allowed = (way: 'SELF' | 'KEY') => course.ways?.includes(way) !== false;
   const [withKey, setWithKey] = useState(v.enroll_key !== '');
   const row = 'flex min-h-11 items-start gap-3';
   return (
@@ -45,20 +47,22 @@ export function Entry({
             </Link>
           </span>
         </div>
-        {!onSale && (
+        {!onSale && (v.self_enroll || allowed('SELF')) && (
           <Check checked={v.self_enroll} onChange={(e) => set({ self_enroll: e.target.checked })}>
             {say(t.free)}
           </Check>
         )}
-        <Check
-          checked={withKey}
-          onChange={(e) => {
-            setWithKey(e.target.checked);
-            if (!e.target.checked) set({ enroll_key: '' });
-          }}
-        >
-          {t.withKey}
-        </Check>
+        {(withKey || allowed('KEY')) && (
+          <Check
+            checked={withKey}
+            onChange={(e) => {
+              setWithKey(e.target.checked);
+              if (!e.target.checked) set({ enroll_key: '' });
+            }}
+          >
+            {t.withKey}
+          </Check>
+        )}
         {withKey && (
           <Field
             label={t.key}

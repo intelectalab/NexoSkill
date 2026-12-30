@@ -7,7 +7,9 @@ import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useSubmit } from '../ui/useSubmit';
 import type { CrmSetup, LeadChange, LeadsApi, OpenLead } from './api';
+import { OwnInputs } from '../institution/people/OwnInputs';
 import { texts, type Whose } from './texts';
+import { Wants } from './Wants';
 
 const t = texts.data;
 
@@ -26,7 +28,11 @@ export function DataForm({
 }) {
   const platform = whose === 'platform';
   const [draft, setDraft] = useState({
-    name: lead.name,
+    name: platform ? lead.name : (lead.first_name ?? lead.name),
+    last_name: lead.last_name ?? '',
+    product: lead.product ?? '',
+    other: undefined as boolean | undefined,
+    own: lead.own ?? {},
     interest: lead.interest ?? '',
     email: lead.email ?? '',
     phone: lead.phone ?? '',
@@ -43,12 +49,14 @@ export function DataForm({
   });
   const [saved, setSaved] = useState(false);
   const form = useSubmit(async () => {
-    const { kind, tags, ...rest } = draft;
+    const { kind, tags, other, last_name, product, own, ...rest } = draft;
     const list = tags.split(',').map((x) => x.trim());
+    // Eligió «Otro» y no escribió qué: no le interesa nada todavía
+    if (other && !rest.interest.trim()) rest.interest = '';
     const body: LeadChange = {
       ...rest,
       tags: [...new Set(list.filter(Boolean))],
-      ...(platform && { kind }),
+      ...(platform ? { kind } : { last_name, product, own }),
     };
     onSaved(await api.change(lead.id, body));
     setSaved(true);
@@ -57,7 +65,7 @@ export function DataForm({
     setDraft((now) => ({ ...now, ...next }));
     setSaved(false);
   };
-  const field = (name: Exclude<keyof typeof draft, 'no_contact'>) => ({
+  const field = (name: Exclude<keyof typeof draft, 'no_contact' | 'own' | 'other'>) => ({
     value: draft[name],
     error: form.fields[name],
     onChange: (e: { target: { value: string } }) => set({ [name]: e.target.value }),
@@ -67,8 +75,23 @@ export function DataForm({
     <form onSubmit={form.onSubmit} noValidate className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {form.message && <Notice>{form.message}</Notice>}
       <div className="grid items-start gap-4 sm:grid-cols-2">
-        <Field label={t.name} maxLength={120} {...field('name')} />
-        <Field label={texts.words[whose].interest} maxLength={160} {...field('interest')} />
+        {platform ? (
+          <>
+            <Field label={t.name} maxLength={120} {...field('name')} />
+            <Field label={texts.words[whose].interest} maxLength={160} {...field('interest')} />
+          </>
+        ) : (
+          <>
+            <Field label={texts.firstName} maxLength={120} {...field('name')} />
+            <Field label={texts.lastName} maxLength={120} {...field('last_name')} />
+            <Wants
+              setup={setup}
+              value={draft}
+              error={form.fields.product ?? form.fields.interest}
+              onChange={set}
+            />
+          </>
+        )}
         <Field label={t.email} type="email" maxLength={254} {...field('email')} />
         <Field label={t.phone} type="tel" maxLength={20} {...field('phone')} />
         {platform && (
@@ -93,6 +116,12 @@ export function DataForm({
         <Field label={t.city} maxLength={80} {...field('city')} />
         {platform && <Field label={t.uses} maxLength={80} {...field('uses_now')} />}
         <Select label={t.source} options={texts.sources} {...field('source')} />
+        <OwnInputs
+          fields={setup.fields ?? []}
+          value={draft.own}
+          errors={form.fields}
+          onChange={(own) => set({ own })}
+        />
         <Field
           label={t.tags}
           hint={t.tagsHint}

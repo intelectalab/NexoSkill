@@ -114,6 +114,7 @@ it('una pregunta del banco general que el docente trae a su curso trae su tema a
 });
 
 it('no se practica lo que sirve para evaluar, lo que no está publicado ni lo que no se corrige solo', function (): void {
+    School::changesWait();
     ($this->make)(['exam_only' => true]);
     ($this->make)(['publish' => false]);
     foreach (['essay', 'memory_pairs'] as $kind) {

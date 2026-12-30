@@ -2,7 +2,9 @@ import { createContext, useContext } from 'react';
 
 /** Lo que un rol puede tener o no. El servidor lo comprueba siempre; aquí solo se deja de mostrar lo que no serviría. */
 export type Permission =
+  | 'courses.create'
   | 'courses.edit'
+  | 'courses.publish'
   | 'courses.enroll'
   | 'groups.manage'
   | 'attendance.take'
@@ -30,7 +32,9 @@ export const allows = (permissions: Permission[] | null | undefined, permission:
 
 /** Lo que cambia un curso o a su gente. */
 const CHANGES: Permission[] = [
+  'courses.create',
   'courses.edit',
+  'courses.publish',
   'courses.enroll',
   'bank.edit',
   'exams.manage',

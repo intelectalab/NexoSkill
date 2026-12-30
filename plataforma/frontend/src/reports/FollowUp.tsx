@@ -4,6 +4,7 @@ import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
 import { day } from '../dates';
+import { api } from '../institution/api';
 import { panel } from '../panel/api';
 import { useMay } from '../permissions';
 import { useSay } from '../template';
@@ -95,11 +96,11 @@ function Remind({
 }
 
 /** Una fila por persona y curso, de todas las páginas de la lista que se mira. */
-async function sheet(course: string, filter: Filter): Promise<string> {
+async function sheet(course: string, filter: Filter, own: Record<string, string>): Promise<string> {
   const { signal } = new AbortController();
   const people: FollowedPerson[] = [];
   for (let page = 1, pages = 1; page <= pages; page++) {
-    const next = await reports.followUp(course, filter, page, signal);
+    const next = await reports.followUp(course, filter, page, signal, '', own);
     people.push(...next.people);
     pages = next.pages;
   }
@@ -169,18 +170,29 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
   const [course, setCourse] = useState(courseId ?? '');
   const [picked, setFilter] = useState<Filter | null>(null);
   const [page, setPage] = useState(1);
-  const key = `${course}|${picked ?? ''}|${String(page)}`;
+  const [own, setOwn] = useState<Record<string, string>>({});
+  // Los de una institución, para mirar solo una sede o una oficina
+  const [asks] = useLoad(
+    (signal) => (courseId === undefined ? api.ownFields('people', signal) : Promise.resolve(null)),
+    'datos',
+  );
+  const chosen = JSON.stringify(own);
+  const key = `${course}|${picked ?? ''}|${String(page)}|${chosen}`;
   const [data, error, setData] = useLoad(async (signal) => {
     const of = picked ?? 'CALL';
-    const first = await reports.followUp(course, of, page, signal);
+    const first = await reports.followUp(course, of, page, signal, '', own);
     // Al abrir, si no hay a quién llamar se ven todos, y no una lista vacía
     return picked === null && first.counts.CALL === 0 && first.counts.ALL > 0
-      ? { key, of: 'ALL' as Filter, ...(await reports.followUp(course, 'ALL', page, signal)) }
+      ? {
+          key,
+          of: 'ALL' as Filter,
+          ...(await reports.followUp(course, 'ALL', page, signal, '', own)),
+        }
       : { key, of, ...first };
   }, key);
   const filter = picked ?? data?.of ?? 'CALL';
   const [showCourses, setShowCourses] = useState(true);
-  const save = useSubmit(async () => download(t.file, await sheet(course, filter)));
+  const save = useSubmit(async () => download(t.file, await sheet(course, filter, own)));
   const say = useSay();
   const sends = useMay('announcements.send');
   const [asking, setAsking] = useState(false);
@@ -205,14 +217,33 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
             <Empty>{t.noCourses}</Empty>
           ) : (
             <>
-              {courseId === undefined && Object.keys(shown.titles).length > 1 && (
-                <div className="max-w-md">
-                  <Select
-                    label={t.course}
-                    options={{ '': t.allCourses, ...shown.titles }}
-                    value={course}
-                    onChange={(e) => pick(e.target.value)}
-                  />
+              {courseId === undefined && (
+                <div className="tools empty:hidden">
+                  {Object.keys(shown.titles).length > 1 && (
+                    <Select
+                      label={t.course}
+                      options={{ '': t.allCourses, ...shown.titles }}
+                      value={course}
+                      onChange={(e) => pick(e.target.value)}
+                    />
+                  )}
+                  {(asks?.data ?? [])
+                    .filter((f) => f.kind === 'CHOICE')
+                    .map((f) => (
+                      <Select
+                        key={f.id}
+                        label={f.name}
+                        options={{
+                          '': t.any,
+                          ...Object.fromEntries(f.choices.map((c) => [c, c])),
+                        }}
+                        value={own[f.id] ?? ''}
+                        onChange={(e) => {
+                          setOwn({ ...own, [f.id]: e.target.value });
+                          setPage(1);
+                        }}
+                      />
+                    ))}
                 </div>
               )}
               <Counters
@@ -237,7 +268,7 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                       {texts.students(shown.total)}
                     </p>
                     <div className="flex flex-wrap gap-2.5">
-                      {sends && filter !== 'ALL' && (
+                      {sends && filter !== 'ALL' && !Object.values(own).some(Boolean) && (
                         <Button look="plain" onClick={() => setAsking(true)}>
                           {t.remindAll}
                         </Button>
@@ -263,7 +294,7 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                         setData({
                           key,
                           of: filter,
-                          ...(await reports.followUp(course, filter, page, signal)),
+                          ...(await reports.followUp(course, filter, page, signal, '', own)),
                         });
                         setTold({ key: `${course}|${filter}`, sent });
                       }}

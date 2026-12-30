@@ -25,10 +25,16 @@ final readonly class PublishCourse
 {
     public function __construct(private CourseDraft $draft, private TenantContext $context, private GradedItems $graded, private SharedItems $shared, private Levels $levels, private PaidModules $modules, private ScormItems $scorm, private ExternalItems $external) {}
 
-    /** @return int el número de la versión */
-    public function __invoke(string $courseId): int
+    /** Con lo que empieza el aviso de un archivo que todavía se revisa. */
+    public const string SCANNING = 'El antivirus todavía revisa';
+
+    /**
+     * @param  bool  $quiet  se publica solo, por un cambio: en el historial queda una vez por hora y persona, no una por cada toque
+     * @return int el número de la versión
+     */
+    public function __invoke(string $courseId, bool $quiet = false): int
     {
-        return DB::transaction(function () use ($courseId): int {
+        return DB::transaction(function () use ($courseId, $quiet): int {
             // Dos publicaciones a la vez darían el mismo número: la segunda espera a la primera
             $course = DB::table('courses')->where('id', $courseId)->lockForUpdate()->sole(['tenant_id', 'title', 'summary', 'sequential', 'level', 'drawing', 'world', 'category', 'difficulty', 'goals', 'mode', 'hours', 'status', 'published_version_id']);
             if ($course->status === 'ARCHIVED') {
@@ -74,7 +80,7 @@ final readonly class PublishCourse
                         if ($file['status'] !== 'CLEAN') {
                             $problems[] = $file['status'] === 'INFECTED'
                                 ? "«{$item['title']}» tiene un archivo con virus: cámbialo."
-                                : "El antivirus todavía revisa los archivos de «{$item['title']}». Prueba en un minuto.";
+                                : self::SCANNING." los archivos de «{$item['title']}». Prueba en un minuto.";
                         }
                         $files[] = ['item_id' => $item['id'], 'file_id' => $file['id']];
                     }
@@ -115,7 +121,8 @@ final readonly class PublishCourse
 
             // draft_changed_at queda justo antes de la publicación: «sin cambios»
             DB::table('courses')->where('id', $courseId)->update(['published_version_id' => $versionId, 'status' => 'PUBLISHED', 'publish_at' => null, 'publish_by' => null, 'publish_problem' => null, 'draft_changed_at' => DB::raw("now() - interval '1 microsecond'")]);
-            DB::table('audit_events')->insert([
+            $noted = $quiet && $this->context->elevate(fn (): bool => DB::table('audit_events')->where('action', 'course.published')->where('subject_id', $courseId)->where('actor_user_id', $this->context->userId())->where('created_at', '>', now()->subHour())->exists());
+            $noted || DB::table('audit_events')->insert([
                 'tenant_id' => $course->tenant_id, 'actor_user_id' => $this->context->userId(), 'action' => 'course.published',
                 'ip_address' => request()->ip(), 'subject_type' => 'course', 'subject_id' => $courseId, 'changes_json' => json_encode(['version' => $number], JSON_THROW_ON_ERROR),
             ]);
@@ -178,7 +185,7 @@ final readonly class PublishCourse
      */
     private static function itemForStudents(array $item, array $shared): array
     {
-        /** @var array{visible: bool, required: bool, completion: string, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null, conditions: array<string, mixed>|null} $rule */
+        /** @var array{visible: bool, required: bool, completion: string, min_percent: float|null, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null, conditions: array<string, mixed>|null} $rule */
         $rule = $item['rule'];
         $type = ItemType::from($item['type']);
         $file = fn (?array $f): ?array => $f === null ? null : ['id' => $f['id'], 'name' => $f['name'], 'size' => $f['size'], 'mime' => $f['mime']];
@@ -190,6 +197,7 @@ final readonly class PublishCourse
             'hidden' => ! $rule['visible'],
             'required' => $rule['required'],
             'completion' => $rule['completion'],
+            'min_percent' => $rule['min_percent'],
             'comments' => $rule['comments'],
             'opens_at' => $rule['opens_at'],
             'closes_at' => $rule['closes_at'],
@@ -198,7 +206,7 @@ final readonly class PublishCourse
             'conditions' => $rule['conditions'],
             'content' => match ($type) {
                 ItemType::Text, ItemType::Page => ['text' => $item['text']],
-                ItemType::Link => ['url' => $item['url'], 'text' => $item['text'], 'new_tab' => $item['new_tab'], 'preview' => $item['preview']],
+                ItemType::Link => ['url' => $item['url'], 'text' => $item['text'], 'show' => $item['show'], 'preview' => $item['preview']],
                 ItemType::File => ['file' => $file($item['file']), 'text' => $item['text'], 'download' => $item['download']],
                 ItemType::Audio => ['file' => $file($item['file']), 'text' => $item['text']],
                 ItemType::Folder => ['files' => array_map($file, $item['files']), 'text' => $item['text'], 'download' => $item['download']],
@@ -208,7 +216,7 @@ final readonly class PublishCourse
                 ItemType::Quiz, ItemType::Task => GradedItemSnapshot::of($item['graded'] ?? []),
                 ItemType::Forum, ItemType::Wall, ItemType::Choice, ItemType::Survey, ItemType::Glossary, ItemType::Video, ItemType::Live, ItemType::Scorm, ItemType::External => $shared,
                 ItemType::Practice => ['practice' => $item['practice'], 'text' => $item['text']],
-                ItemType::Certificate => [],
+                ItemType::Certificate => ['certificate_id' => $item['certificate_id']],
                 ItemType::Activity => ['question_ids' => array_column($item['questions'], 'id')],
             },
         ];

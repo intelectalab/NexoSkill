@@ -22,7 +22,7 @@ use stdClass;
 /** Lo que se vende: cursos y paquetes, a cuánto y cómo se paga. */
 final readonly class Offers
 {
-    public function __construct(private TenantContext $context, private CourseSeats $seats, private Features $features, private AuditTrail $audit, private CourseDirectory $courses, private ModuleOffers $modules, private Calendar $calendar, private OpenCourses $openCourses, private CourseCategories $categories) {}
+    public function __construct(private TenantContext $context, private CourseSeats $seats, private Features $features, private AuditTrail $audit, private CourseDirectory $courses, private ModuleOffers $modules, private Calendar $calendar, private OpenCourses $openCourses, private CourseCategories $categories, private Scopes $scopes) {}
 
     /**
      * Lo que ve quien puede comprar.
@@ -140,6 +140,7 @@ final readonly class Offers
                 'free' => $offers->get($c['id'])->free_sections ?? 0, 'sections' => count($c['sections']), 'trying' => $trying[$c['id']] ?? 0, 'sells_to' => $offers->get($c['id'])->sells_to ?? 'ALL',
                 'modules' => $offers->get($c['id'])?->mode === 'MODULES' && ($plan = $this->modules->plan($c['id'])) !== null ? [...$this->told($plan), 'ready' => $this->modules->isReady($c['id'])] : null], $this->seats->brochure())),
             'bundles' => $this->bundles(),
+            'categories' => $this->scopes->categories(),
             'instructions' => $settings?->instructions,
             'overdue' => $settings->overdue ?? 'NO_CUT',
             'may_pause' => $this->features->mayPause(),
@@ -170,14 +171,16 @@ final readonly class Offers
     }
 
     /** @param array{title: string, summary: string|null, price: string, max_parts: int, listed: bool} $bundle
-     * @param  list<string>  $courseIds
+     * @param  list<string>  $courseIds  los sueltos
+     * @param  list<string>  $categoryIds  las categorías enteras
      */
-    public function saveBundle(?string $id, array $bundle, array $courseIds): void
+    public function saveBundle(?string $id, array $bundle, array $courseIds, array $categoryIds = []): void
     {
-        if (count($this->seats->brochure($courseIds)) < count($courseIds)) {
-            throw ValidationException::withMessages(['courses' => 'Elige cursos publicados.']);
+        $courses = $this->scopes->resolve($courseIds, $categoryIds);
+        if (count($courses) < 2) {
+            throw ValidationException::withMessages(['courses' => 'Un paquete lleva al menos dos cursos publicados.']);
         }
-        DB::transaction(function () use ($id, $bundle, $courseIds): void {
+        DB::transaction(function () use ($id, $bundle, $courses, $categoryIds): void {
             $tenant = $this->context->tenantId();
             $key = $id ?? (string) Str::uuid();
             if ($id === null) {
@@ -186,7 +189,8 @@ final readonly class Offers
                 abort_if(DB::table('course_bundles')->where('id', $id)->update($bundle) === 0, 404);
                 DB::table('course_bundle_items')->where('bundle_id', $id)->delete();
             }
-            DB::table('course_bundle_items')->insert(array_map(fn (string $course): array => ['tenant_id' => $tenant, 'bundle_id' => $key, 'course_id' => $course], $courseIds));
+            DB::table('course_bundle_items')->insert(array_map(fn (string $course, ?string $category): array => ['tenant_id' => $tenant, 'bundle_id' => $key, 'course_id' => $course, 'category_id' => $category], array_keys($courses), array_values($courses)));
+            $this->scopes->keep('bundle_id', $key, $categoryIds);
             $this->audit->note('sale.bundle_saved', 'bundle', $key, ['name' => $bundle['title'], 'price' => $bundle['price']]);
         });
     }
@@ -235,21 +239,23 @@ final readonly class Offers
         });
     }
 
-    /** @return list<array{id: string, title: string, summary: string|null, price: string, parts: int, listed: bool, ready: bool, courses: list<array{id: string, title: string}>}> ready: todos sus cursos están publicados */
+    /** @return list<array{id: string, title: string, summary: string|null, price: string, parts: int, listed: bool, ready: bool, categories: list<string>, loose: list<string>, courses: list<array{id: string, title: string}>}> ready: todos sus cursos están publicados */
     private function bundles(): array
     {
-        $items = DB::table('course_bundle_items')->get(['bundle_id', 'course_id'])->groupBy('bundle_id');
+        $items = DB::table('course_bundle_items')->get(['bundle_id', 'course_id', 'category_id'])->groupBy('bundle_id');
+        $scopes = $this->scopes->of('bundle_id');
         /** @var list<string> $ids */
         $ids = $items->flatten()->pluck('course_id')->unique()->values()->all();
         $titles = $ids === [] ? [] : array_map(fn (array $c): string => $c['title'], $this->context->elevate(fn (): array => $this->seats->brochure($ids)));
 
-        return array_values(DB::table('course_bundles')->orderBy('title')->get()->map(function (stdClass $b) use ($items, $titles): array {
+        return array_values(DB::table('course_bundles')->orderBy('title')->get()->map(function (stdClass $b) use ($items, $titles, $scopes): array {
             $own = ($items->get($b->id) ?? collect())->pluck('course_id')->map(strval(...))->all();
             $courses = array_intersect_key($titles, array_flip($own));
 
             return ['id' => (string) $b->id, 'title' => (string) $b->title, 'summary' => $b->summary, 'price' => (string) $b->price, 'parts' => (int) $b->max_parts, 'listed' => (bool) $b->listed,
                 // Si se borró un curso y queda uno solo, ya no es un paquete
                 'ready' => count($courses) === count($own) && count($own) > 1,
+                'categories' => $scopes[$b->id] ?? [], 'loose' => array_values(($items->get($b->id) ?? collect())->whereNull('category_id')->pluck('course_id')->map(strval(...))->all()),
                 'courses' => array_map(fn (string $id, string $title): array => ['id' => $id, 'title' => $title], array_keys($courses), array_values($courses))];
         })->all());
     }

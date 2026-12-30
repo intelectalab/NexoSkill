@@ -16,7 +16,9 @@ import { Select } from '../../ui/Select';
 import { fromLocal, toLocal } from '../../dates';
 import { numberOrEmpty } from '../../questions/kinds/define';
 import { TextEditor } from '../../ui/TextEditor';
-import { courses, type ItemType } from '../api';
+import { CertificateSettings } from '../../certificates/CourseCertificate';
+import { useMay } from '../../permissions';
+import { courses, type ItemType, type LinkShow } from '../api';
 import { LinkCard } from '../LinkCard';
 import { PracticeFields } from '../PracticeFields';
 import { SlidesField } from '../SlidesField';
@@ -41,6 +43,7 @@ interface Props {
 
 /** Lo propio de cada tipo. Lo que tienen todos va a la derecha. */
 export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, errors }: Props) {
+  const may = useMay('certificates.manage');
   const set = (next: Partial<Values>) => onChange(() => next);
   const details = (label: string, hint: string, maxLength = 5000) => (
     <TextEditor
@@ -72,9 +75,21 @@ export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, 
         <>
           <LinkAddress courseId={courseId} v={v} onChange={onChange} error={errors.url} />
           {details(t.about, t.linkAbout)}
-          <Check checked={v.newTab} onChange={(e) => set({ newTab: e.target.checked })}>
-            {t.newTab}
-          </Check>
+          <div className="grid gap-1">
+            <Select
+              label={t.show}
+              options={
+                v.show === 'SAME'
+                  ? t.shows
+                  : Object.fromEntries(Object.entries(t.shows).slice(0, 3))
+              }
+              value={v.show}
+              onChange={(e) => set({ show: e.target.value as LinkShow })}
+            />
+            {v.show !== 'TAB' && v.show !== 'SAME' && v.preview?.frames === false && (
+              <p className="text-warn">{t.showRefused}</p>
+            )}
+          </div>
         </>
       );
     case 'DOCUMENT':
@@ -217,7 +232,18 @@ export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, 
         <ToolFields value={v.external} onChange={(external) => set({ external })} errors={errors} />
       );
     case 'CERTIFICATE':
-      return <p className="text-muted">{texts.certificate}</p>;
+      return (
+        <>
+          <p className="text-muted">{texts.certificate}</p>
+          {may && (
+            <CertificateSettings
+              courseId={courseId}
+              chosen={v.certificate}
+              onChoose={(certificate) => set({ certificate })}
+            />
+          )}
+        </>
+      );
     default:
       return (
         isShared(type) &&

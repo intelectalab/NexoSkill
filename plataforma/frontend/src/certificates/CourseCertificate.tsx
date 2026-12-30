@@ -15,7 +15,10 @@ import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { certificates, type CourseCertificates } from './api';
+import { Dialog } from '../ui/Dialog';
+import { Tabs } from '../ui/Tabs';
+import { BLANK, DesignEditor } from './Admin';
+import { certificates, type CertificateSettings as Settings, type CourseCertificates } from './api';
 import { MissingList } from './MyCertificates';
 import { Paper } from './Paper';
 import { Revoke } from './Revoke';
@@ -38,7 +41,7 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
     <Loaded value={data} error={error}>
       {(shown) => (
         <div className="grid gap-8">
-          {edits && <Form courseId={courseId} data={shown} onSaved={setData} />}
+          {edits && <Several courseId={courseId} data={shown} onSaved={setData} />}
           {problem && <Notice>{problem}</Notice>}
           <section className="grid gap-3">
             <h2 className="text-2xl font-bold">{t.issued(shown.issued.length)}</h2>
@@ -53,6 +56,7 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
                         {c.student}
                       </Link>
                       <p className="text-muted text-[0.9375rem]">
+                        {shown.gives.length > 1 && `${nameOf(shown, c.setting)} · `}
                         {day(c.issued_at)}
                         {c.grade !== null && ` · ${c.grade}`} · {c.code}
                       </p>
@@ -77,7 +81,7 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
               </ul>
             )}
           </section>
-          {shown.settings.is_enabled && (
+          {shown.gives.some((g) => g.is_enabled) && (
             <section className="grid gap-3">
               <h2 className="text-2xl font-bold">{t.waiting(shown.waiting.length)}</h2>
               {shown.waiting.length === 0 ? (
@@ -85,14 +89,20 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
               ) : (
                 <ul className="sheet divide-line divide-y">
                   {shown.waiting.map((w) => {
-                    const last = shown.issued.find((c) => c.student_id === w.student_id);
+                    const last = shown.issued.find(
+                      (c) =>
+                        c.student_id === w.student_id && (c.setting ?? w.setting) === w.setting,
+                    );
                     return (
                       <li
-                        key={w.student_id}
+                        key={`${w.student_id}${w.setting ?? ''}`}
                         className="flex flex-wrap items-center gap-3 px-2 py-3"
                       >
                         <div className="min-w-0 flex-1 basis-60">
                           <p className="font-semibold break-words">{w.name}</p>
+                          {shown.gives.length > 1 && (
+                            <p className="text-muted">{nameOf(shown, w.setting)}</p>
+                          )}
                           {w.revoked && <p className="text-warn">{t.revokedBefore}</p>}
                           {w.missing.length > 0 ? (
                             <MissingList missing={w.missing} />
@@ -139,33 +149,136 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
   );
 }
 
-/** Solo lo que se decide: qué diseño da, a quién y por cuánto tiempo. */
-export function CertificateSettings({ courseId }: { courseId: string }) {
+const nameOf = (data: CourseCertificates, id: string | null | undefined) =>
+  data.gives.find((g) => g.id === id)?.name ?? data.gives[0]?.name ?? '';
+
+/** Solo lo que se decide: qué diseño da, a quién y por cuánto tiempo. Con `onChoose`, además cuál muestra una actividad. */
+export function CertificateSettings({
+  courseId,
+  chosen,
+  onChoose,
+}: {
+  courseId: string;
+  chosen?: string | null;
+  onChoose?: (id: string | null) => void;
+}) {
   const [data, error, setData] = useLoad(
     (signal) => certificates.course(courseId, signal),
     courseId,
   );
   return (
     <Loaded value={data} error={error}>
-      {(shown) => <Form courseId={courseId} data={shown} onSaved={setData} />}
+      {(shown) => (
+        <Several
+          courseId={courseId}
+          data={shown}
+          onSaved={setData}
+          chosen={chosen}
+          onChoose={onChoose}
+        />
+      )}
     </Loaded>
+  );
+}
+
+const NEW = 'nuevo';
+
+/** Uno, y al lado los demás que da el curso: «Participación» a quien termina y «Aprobación» a quien aprueba. */
+function Several({
+  courseId,
+  data,
+  onSaved,
+  chosen,
+  onChoose,
+}: {
+  courseId: string;
+  data: CourseCertificates;
+  onSaved: (next: CourseCertificates) => void;
+  chosen?: string | null | undefined;
+  onChoose?: ((id: string | null) => void) | undefined;
+}) {
+  const [at, setAt] = useState(chosen ?? data.gives[0]?.id ?? NEW);
+  const current = data.gives.find((g) => g.id === at) ?? null;
+  const pick = (id: string) => {
+    setAt(id);
+    onChoose?.(id === NEW ? null : id);
+  };
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      {data.gives.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {(data.gives.length > 1 || at === NEW) && (
+            <Tabs
+              label={onChoose ? t.shows : t.which}
+              names={Object.fromEntries([
+                ...data.gives.map((g) => [g.id, g.name]),
+                ...(at === NEW ? [[NEW, t.other]] : []),
+              ])}
+              now={at}
+              onPick={pick}
+            />
+          )}
+          {at !== NEW && data.gives.length < 6 && (
+            <Button look="plain" onClick={() => pick(NEW)}>
+              {t.addOther}
+            </Button>
+          )}
+        </div>
+      )}
+      <Form
+        key={at}
+        courseId={courseId}
+        data={data}
+        current={current}
+        nested={onChoose !== undefined}
+        onSaved={(next, made) => {
+          onSaved(next);
+          if (made) pick(made);
+        }}
+        onDropped={(next) => {
+          onSaved(next);
+          pick(next.gives[0]?.id ?? NEW);
+        }}
+      />
+    </div>
   );
 }
 
 function Form({
   courseId,
   data,
+  current,
+  nested,
   onSaved,
+  onDropped,
 }: {
   courseId: string;
   data: CourseCertificates;
-  onSaved: (next: CourseCertificates) => void;
+  /** Null: otro más. */
+  current: Settings | null;
+  /** Va dentro del formulario de una actividad: ahí no se arman plantillas. */
+  nested: boolean;
+  /** `made`: el que se acaba de crear. */
+  onSaved: (next: CourseCertificates, made: string | null) => void;
+  onDropped: (next: CourseCertificates) => void;
 }) {
-  const s = data.settings;
+  const s: Omit<Settings, 'id' | 'given'> = current ?? {
+    name: data.gives.length === 0 ? t.first : '',
+    is_enabled: data.gives.length > 0,
+    needs_pass: data.gives.length === 0,
+    hours: null,
+    valid_months: null,
+    signer_name: null,
+    signer_role: null,
+    template_id: data.gives.length > 0 ? (data.templates[0]?.id ?? null) : null,
+  };
+  const [drawing, setDrawing] = useState(false);
+  const edits = useMay('courses.edit');
   const say = useSay();
   const { place } = useContext(TemplateContext);
   const [today] = useState(() => new Date().toISOString());
   const [values, setValues] = useState({
+    name: s.name,
     template_id: s.is_enabled ? (s.template_id ?? data.templates[0]?.id ?? '') : '',
     needs_pass: s.needs_pass,
     hours: String(s.hours ?? ''),
@@ -174,6 +287,7 @@ function Form({
     signer_role: s.signer_role ?? '',
   });
   const [saved, setSaved] = useState(false);
+  const [dropping, setDropping] = useState<string | null>(null);
   const set = (change: Partial<typeof values>) => {
     setValues({ ...values, ...change });
     setSaved(false);
@@ -181,25 +295,51 @@ function Form({
   const design = data.templates.find((d) => d.id === values.template_id);
   const hours = Number(values.hours) || (design?.hours ?? null);
   const form = useSubmit(async () => {
-    onSaved(await certificates.save(courseId, { ...values, is_enabled: design !== undefined }));
+    const next = await certificates.save(courseId, current?.id ?? null, {
+      ...values,
+      is_enabled: design !== undefined,
+    });
     setSaved(true);
+    const made = next.gives.find((g) => !data.gives.some((old) => old.id === g.id));
+    onSaved(next, made?.id ?? null);
   });
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
+      <div className="grid gap-5">
         {form.message && <Notice>{form.message}</Notice>}
+        {dropping && <Notice>{dropping}</Notice>}
+        {(data.gives.length > 1 || (current === null && data.gives.length > 0)) && (
+          <Field
+            label={t.name}
+            hint={t.nameHint}
+            maxLength={60}
+            value={values.name}
+            onChange={(e) => set({ name: e.target.value })}
+            error={form.fields.name}
+          />
+        )}
         <div className="grid gap-1">
           <Select
             label={t.gives}
             options={{
               '': say(t.nothing),
-              ...Object.fromEntries(data.templates.map((d) => [d.id, t.template(d.name)])),
+              ...Object.fromEntries(
+                data.templates.map((d) => [
+                  d.id,
+                  d.own ? t.ownTemplate(d.name) : t.template(d.name),
+                ]),
+              ),
             }}
             value={values.template_id}
             onChange={(e) => set({ template_id: e.target.value })}
             error={form.fields.template_id}
           />
           <p className="text-muted">{say(t.enableHint)}</p>
+          {!nested && edits && (
+            <Button look="plain" className="justify-self-start" onClick={() => setDrawing(true)}>
+              {design?.own ? t.editTemplate : t.newTemplate}
+            </Button>
+          )}
         </div>
         {design && (
           <>
@@ -253,14 +393,26 @@ function Form({
           </>
         )}
         <div className="flex flex-wrap items-center gap-4">
-          <Button type="submit" disabled={form.busy}>
-            {t.save}
+          <Button disabled={form.busy} onClick={form.run}>
+            {nested ? t.saveNested : t.save}
           </Button>
+          {current && data.gives.length > 1 && current.given === 0 && (
+            <Button
+              look="plain"
+              onClick={() =>
+                void certificates
+                  .drop(courseId, current.id)
+                  .then(onDropped, (e: unknown) => setDropping(asApiError(e).message))
+              }
+            >
+              {t.drop}
+            </Button>
+          )}
           <p role="status" className={saved ? 'text-ok font-semibold' : 'sr-only'}>
             {saved && (design ? t.saved : t.savedOff)}
           </p>
         </div>
-      </form>
+      </div>
       {design && (
         <div className="shadow-lg">
           <Paper
@@ -288,6 +440,26 @@ function Form({
             }}
           />
         </div>
+      )}
+      {drawing && (
+        <Dialog
+          title={design?.own ? t.editTemplate : t.newTemplate}
+          size="full"
+          onClose={() => setDrawing(false)}
+        >
+          <DesignEditor
+            course={courseId}
+            design={design?.own ? design : null}
+            start={design ?? data.templates[0] ?? BLANK}
+            removable={design?.own === true && design.courses.length === 0}
+            said={null}
+            onSaved={(templates, id) => {
+              onSaved({ ...data, templates }, null);
+              set({ template_id: id ?? '' });
+              setDrawing(false);
+            }}
+          />
+        </Dialog>
       )}
     </div>
   );

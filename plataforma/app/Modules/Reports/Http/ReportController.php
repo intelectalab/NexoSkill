@@ -15,9 +15,9 @@ final readonly class ReportController
 
     public function followUp(Request $request): JsonResponse
     {
-        $request->validate(['course' => ['nullable', 'uuid'], 'filter' => ['nullable', 'in:ALL,CALL,AWAY,BEHIND,FAILING'], 'page' => ['nullable', 'integer', 'between:1,1000'], 'student' => ['nullable', 'uuid']]);
+        $request->validate(['course' => ['nullable', 'uuid'], 'filter' => ['nullable', 'in:ALL,CALL,AWAY,BEHIND,FAILING'], 'own' => ['nullable', 'array', 'max:20'], 'page' => ['nullable', 'integer', 'between:1,1000'], 'student' => ['nullable', 'uuid']]);
 
-        return new JsonResponse(['data' => $this->followUp->show($request->string('course')->value() ?: null, $request->string('filter')->value() ?: 'ALL', max(1, $request->integer('page')), $request->string('student')->value() ?: null)]);
+        return new JsonResponse(['data' => $this->followUp->show($request->string('course')->value() ?: null, $request->string('filter')->value() ?: 'ALL', max(1, $request->integer('page')), $request->string('student')->value() ?: null, $request->array('own'))]);
     }
 
     public function course(string $course): JsonResponse

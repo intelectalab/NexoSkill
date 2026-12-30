@@ -79,7 +79,7 @@ trait AnswersLeads
     public function export(Request $request): BinaryFileResponse
     {
         $path = (string) tempnam(sys_get_temp_dir(), 'prospectos');
-        LeadSheet::write($path, $this->book()->everyone($request), $this->book()->stages->all(), $this->side()->tenantId() === null);
+        LeadSheet::write($path, $this->book()->everyone($request), $this->book()->stages->all(), $this->side()->tenantId() === null, array_column($this->side()->own()?->all('LEAD') ?? [], 'name', 'id'));
 
         return response()->download($path, 'prospectos.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
     }
@@ -126,12 +126,13 @@ trait AnswersLeads
     public function store(Request $request): JsonResponse
     {
         $lead = LeadWork::read($request, fromWeb: false);
+        $more = $this->work()->details($request);
         $twins = $request->boolean('anyway') ? [] : $this->book()->twins((string) $lead['email'] ?: null, (string) $lead['phone'] ?: null, null);
         if ($twins !== []) {
             return new JsonResponse(['code' => 'REPEATED', 'message' => 'Ya hay alguien con ese correo o ese teléfono.', 'twins' => $twins], 409);
         }
 
-        return $this->show($this->work()->add([...$lead, 'owner_id' => $this->side()->me()['id']]))->setStatusCode(201);
+        return $this->show($this->work()->add([...$lead, 'owner_id' => $this->side()->me()['id']], $more))->setStatusCode(201);
     }
 
     public function show(string $lead): JsonResponse

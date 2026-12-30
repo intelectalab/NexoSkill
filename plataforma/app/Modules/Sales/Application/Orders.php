@@ -6,6 +6,8 @@ namespace App\Modules\Sales\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseSeats;
+use App\Modules\Files\Application\Contracts\FileCatalog;
+use App\Modules\Files\Application\Contracts\WorkStore;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -33,7 +35,7 @@ final readonly class Orders
     /** Minutos que se espera antes de dar por perdida la respuesta de un pago en línea. */
     public const int ONLINE_WAIT = 15;
 
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private StudentDirectory $people, private CourseDirectory $courses, private CourseSeats $seats, private AuditTrail $audit, private Offers $offers, private Coupons $coupons, private Calendar $calendar, private Coverage $coverage, private Subscriptions $subscriptions) {}
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private StudentDirectory $people, private CourseDirectory $courses, private CourseSeats $seats, private AuditTrail $audit, private Offers $offers, private Coupons $coupons, private Calendar $calendar, private Coverage $coverage, private Subscriptions $subscriptions, private WorkStore $works, private FileCatalog $files) {}
 
     /** Pedir algo del catálogo. Si ya lo pidió y no lo pagó, es la misma orden, salvo que ahora la quiera de otra forma. */
     public function buy(string $id, bool $isBundle, int $parts, string $coupon): string
@@ -136,14 +138,17 @@ final readonly class Orders
      *
      * @param  int  $parts  cuántas cuotas seguidas pagó en esa sola operación
      */
-    public function report(string $id, string $method, string $reference, int $parts = 1): void
+    public function report(string $id, string $method, string $reference, int $parts = 1, ?string $receipt = null): void
     {
         $this->own($id);
-        $this->context->elevate(fn () => DB::transaction(function () use ($id, $method, $reference, $parts): void {
+        if ($receipt !== null && $this->works->ownWork([$receipt], $this->person->id(), WorkStore::RECEIPT) === []) {
+            throw ValidationException::withMessages(['receipt' => 'Sube el comprobante otra vez.']);
+        }
+        $this->context->elevate(fn () => DB::transaction(function () use ($id, $method, $reference, $parts, $receipt): void {
             $order = $this->leader($this->locked($id, ['PENDING', 'REVIEW']));
             $this->apart($order);
             $rest = $this->next($order, $parts);
-            DB::table('sales_orders')->where('id', $order->id)->update(['status' => 'REVIEW', 'method' => $method, 'reference' => $reference, 'reason' => null, 'reported_at' => now()]);
+            DB::table('sales_orders')->where('id', $order->id)->update(['status' => 'REVIEW', 'method' => $method, 'reference' => $reference, 'reason' => null, 'reported_at' => now(), ...($receipt === null ? [] : ['receipt_file_id' => $receipt])]);
             // El número de operación va en la primera: la misma operación no paga dos órdenes sueltas
             DB::table('sales_orders')->whereIn('id', array_column($rest, 'id'))->update(['status' => 'REVIEW', 'method' => $method, 'reference' => null, 'reason' => null, 'reported_at' => now(), 'paid_with' => $order->id]);
             // Corregir el número mientras espera no avisa otra vez
@@ -608,7 +613,7 @@ final readonly class Orders
             $p = $people[$o->student_id] ?? null;
 
             return [
-                'id' => $o->id, 'number' => $o->number, 'total' => $o->total, 'status' => $o->status, 'method' => $o->method, 'reference' => $o->reference, 'reason' => $o->reason, 'at' => $o->created_at, 'paid_at' => $o->paid_at,
+                'id' => $o->id, 'number' => $o->number, 'total' => $o->total, 'status' => $o->status, 'method' => $o->method, 'reference' => $o->reference, 'receipt' => $this->receipt($o, $names), 'reason' => $o->reason, 'at' => $o->created_at, 'paid_at' => $o->paid_at,
                 'bundle' => $o->bundle_title, 'coupon' => $o->coupon_code, 'discount' => $o->discount, 'plan_id' => $o->plan_id, 'subscription_id' => $o->subscription_id, 'part' => $o->part, 'parts' => $o->parts, 'due_on' => $o->due_on, 'late' => $o->status === 'PENDING' && $o->due_on !== null && $o->due_on < $today,
                 'kind' => $o->kind, 'opens' => array_values(($opens->get($o->id) ?? collect())->pluck('title')->all()), 'paid_with' => $o->paid_with,
                 'together' => ($rest = $with->get($o->id)?->where('status', $o->status)) === null || $rest->isEmpty() ? null : ['parts' => $rest->count() + 1, 'total' => Money::text(Money::cents((string) $o->total) + $rest->sum(fn (stdClass $r): int => Money::cents((string) $r->total)))],
@@ -617,5 +622,16 @@ final readonly class Orders
                 ...($names ? ['who' => $p === null ? '' : "{$p['first_name']} {$p['last_name']}"] : []),
             ];
         }, $rows);
+    }
+
+    /** @return array{name: string, status: string, url: string|null}|null el comprobante que adjuntó; el enlace, cuando el antivirus ya lo revisó */
+    private function receipt(stdClass $order, bool $staff): ?array
+    {
+        if (($order->receipt_file_id ?? null) === null) {
+            return null;
+        }
+        $file = $this->context->elevate(fn (): ?array => $this->files->describe([$order->receipt_file_id])[$order->receipt_file_id] ?? null);
+
+        return $file === null ? null : ['name' => $staff ? $file['name'] : 'Tu comprobante', 'status' => $file['status'], 'url' => $file['status'] === 'CLEAN' ? $this->files->viewLink($order->receipt_file_id, $this->person->id()) : null];
     }
 }

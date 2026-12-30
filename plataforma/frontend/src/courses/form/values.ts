@@ -8,7 +8,7 @@ import type { Picked } from '../../questions/QuestionPicker';
 import { toScene } from '../../questions/board/lookOnly';
 import { emptyScorm, type ScormSettings } from '../../scorm/api';
 import { emptyExternal, type ExternalSettings } from '../../tools/api';
-import type { DraftItem, ItemInput, ItemType, LinkPreview, Page, Rule } from '../api';
+import type { DraftItem, ItemInput, ItemType, LinkPreview, LinkShow, Page, Rule } from '../api';
 import type { PracticeChoice } from '../PracticeFields';
 import { type EditedSlide, startSlides } from '../SlidesField';
 import { texts } from '../texts';
@@ -19,7 +19,9 @@ export interface Values {
   title: string;
   text: string;
   url: string;
-  newTab: boolean;
+  show: LinkShow;
+  /** Cuál de los certificados del curso muestra. */
+  certificate: string | null;
   /** Cómo se presenta el sitio. Un borrador de antes no lo trae. */
   preview?: LinkPreview | null;
   download: boolean;
@@ -53,7 +55,8 @@ export const startValues = (type: ItemType, section: string, item: DraftItem | n
   title: item?.title ?? (type === 'CERTIFICATE' ? texts.types.CERTIFICATE[0] : ''),
   text: item?.text ?? '',
   url: item?.url ?? '',
-  newTab: item?.new_tab ?? true,
+  show: item?.show ?? 'PAGE',
+  certificate: item?.certificate_id ?? null,
   preview: item?.preview ?? null,
   download: item?.download ?? true,
   file: item?.file ?? null,
@@ -85,8 +88,11 @@ export function toInput(type: ItemType, v: Values): ItemInput {
   switch (type) {
     case 'LINK':
       input.url = v.url.trim();
-      input.new_tab = v.newTab;
+      input.show = v.show;
       input.preview = v.preview ?? null;
+      break;
+    case 'CERTIFICATE':
+      input.certificate_id = v.certificate;
       break;
     case 'DOCUMENT':
     case 'AUDIO':

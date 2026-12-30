@@ -10,7 +10,7 @@ const some = (amount: string) => (Number(amount) > 0 ? soles(amount) : '—');
 
 /** Cuánto se espera cobrar cada mes, cuánto demora cada etapa y qué origen trae más clientes. */
 export function Outlook({ forecast }: { forecast: Forecast }) {
-  const { months, stages, sources } = forecast;
+  const { months, stages, sources, others = [] } = forecast;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <div className={box}>
@@ -72,6 +72,18 @@ export function Outlook({ forecast }: { forecast: Forecast }) {
             />
           )}
         </section>
+        {others.length > 0 && (
+          <section className={box}>
+            <h2 className="text-xl font-bold">{texts.filters.others}</h2>
+            <Bars
+              rows={others.map((o) => ({
+                name: o.name,
+                value: o.count,
+                text: String(o.count),
+              }))}
+            />
+          </section>
+        )}
       </div>
     </div>
   );

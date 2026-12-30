@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { fromLocal } from '../../dates';
 import { Tag } from '../../participation/common';
 import type { CourseOffer } from '../../sales/api';
+import { useMay } from '../../permissions';
 import { useSay } from '../../template';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
@@ -33,6 +34,7 @@ export function Publish({
   onDone: () => void;
 }) {
   const say = useSay();
+  const publishes = useMay('courses.publish');
   const [programming, setProgramming] = useState(false);
   const publish = useSubmit(async () => {
     await before();
@@ -79,6 +81,8 @@ export function Publish({
           )}
           {course.version !== null && !course.has_changes ? (
             <p className="text-ok font-semibold">{say(t.upToDate)}</p>
+          ) : !publishes ? (
+            <p>{common.editor.waits}</p>
           ) : (
             <div className="flex flex-wrap gap-3">
               <Button disabled={publish.busy} onClick={publish.run}>

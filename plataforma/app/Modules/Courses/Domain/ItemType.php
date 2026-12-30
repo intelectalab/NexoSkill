@@ -47,6 +47,12 @@ enum ItemType: string
         };
     }
 
+    /** Puede pedir una nota para darse por terminado: lo que tiene su nota en el libro. */
+    public function canBePassed(): bool
+    {
+        return in_array($this, [self::Quiz, self::Task, self::Scorm, self::External], true);
+    }
+
     /** Lo lleva el módulo Participation, con su propia pantalla. */
     public function isShared(): bool
     {

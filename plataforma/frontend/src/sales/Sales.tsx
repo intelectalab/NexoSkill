@@ -29,7 +29,7 @@ import { Plans } from './Plans';
 import { Prices } from './Prices';
 import { Bundles, Coupons } from './Products';
 import { Register } from './Register';
-import { byHand, methods, texts as t } from './texts';
+import { byHand, methods, receipts, texts as t } from './texts';
 
 /** `people`: dónde está la ficha de cada persona. */
 const parts: Record<string, (props: { people: string }) => ReactNode> = {
@@ -242,6 +242,19 @@ function Row({ order, onAsk }: { order: SaleOrder; onAsk: (action: Action) => vo
             {t.number(order.number)} · {when(order.paid_at ?? order.at)}
           </p>
           {method && <p className="break-words">{t.operation(methods[method], order.reference)}</p>}
+          {order.receipt &&
+            (order.receipt.url ? (
+              <a
+                href={order.receipt.url}
+                target="_blank"
+                rel="noopener"
+                className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
+              >
+                {receipts.see}
+              </a>
+            ) : (
+              <p className="text-muted">{receipts.waits}</p>
+            ))}
           {order.coupon && Number(order.discount) > 0 && (
             <p>{t.discount(order.coupon, money(order.discount))}</p>
           )}

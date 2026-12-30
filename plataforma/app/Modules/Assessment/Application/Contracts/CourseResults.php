@@ -44,6 +44,9 @@ interface CourseResults
      */
     public function summary(string $courseId, array $studentIds): ?array;
 
+    /** Con qué porcentaje se aprueba en la escala del curso. */
+    public function passPercent(string $courseId): float;
+
     /** Con qué nota se aprueba, como se muestra. Null si el curso no tiene nada calificado. */
     public function passMark(string $courseId): ?string;
 

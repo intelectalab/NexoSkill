@@ -76,9 +76,9 @@ it('quien no tiene el permiso no puede, y al devolvérselo puede de inmediato', 
     $this->school->call('POST', '/calendar/events', [])->assertForbidden();
 
     ($this->as)('admin');
-    $this->school->call('PUT', "/roles/$id", ['name' => 'Docente titular', 'permissions' => ['courses.edit', 'grades.change', 'people.manage']])->assertOk();
+    $this->school->call('PUT', "/roles/$id", ['name' => 'Docente titular', 'permissions' => ['courses.create', 'courses.edit', 'grades.change', 'people.manage']])->assertOk();
     // Un permiso de administrador no se le puede dar a un docente
-    expect(($this->role)('Docente titular')['permissions'])->toBe(['courses.edit', 'grades.change']);
+    expect(($this->role)('Docente titular')['permissions'])->toBe(['courses.create', 'courses.edit', 'grades.change']);
     ($this->as)('docente');
     $this->school->call('POST', '/courses', ['title' => 'Álgebra'])->assertCreated();
     $this->school->call('GET', '/people?role=STUDENT')->assertForbidden();
@@ -86,7 +86,7 @@ it('quien no tiene el permiso no puede, y al devolvérselo puede de inmediato', 
 
 it('el rol de docente de fábrica también se limita, y encenderlo todo lo deja sin límites', function (): void {
     $docente = ($this->role)('Docente');
-    expect($docente['permissions'])->toHaveCount(12)->and($docente['people'])->toBe(1);
+    expect($docente['permissions'])->toHaveCount(14)->and($docente['people'])->toBe(1);
     $this->school->call('PUT', "/roles/{$docente['id']}", ['name' => 'Otro nombre', 'permissions' => []])->assertOk();
     // Conserva su nombre
     expect(($this->role)('Docente')['permissions'])->toBe([]);
@@ -164,7 +164,7 @@ it('los roles de otra institución no existen aquí', function (): void {
 });
 
 it('la auditoría cuenta con palabras quién hizo qué, y se busca', function (): void {
-    ($this->give)('docente', 'TEACHER', ['courses.edit']);
+    ($this->give)('docente', 'TEACHER', ['courses.create', 'courses.edit', 'courses.publish']);
     ($this->as)('docente');
     $course = $this->school->call('POST', '/courses', ['title' => 'Álgebra'])->json('data');
     $this->school->call('POST', "/courses/{$course['id']}/items", ['section_id' => $course['sections'][0]['id'], 'title' => 'Uno', 'type' => 'TEXT', 'text' => 'x'])->assertCreated();

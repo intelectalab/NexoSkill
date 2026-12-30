@@ -21,7 +21,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { MyPlan } from './MyPlan';
 import { type Method, type Mine, money, type MyOrder, nameOf, type Order, shop } from './api';
 import { texts as moduleTexts } from './moduleTexts';
-import { methods, payPath, remote, texts } from './texts';
+import { methods, payPath, receipts, remote, texts } from './texts';
 
 const t = texts.mine;
 
@@ -320,8 +320,10 @@ function Report({
   const [method, setMethod] = useState<Method>(order.method ?? 'YAPE');
   const [reference, setReference] = useState(order.reference ?? '');
   const [count, setCount] = useState(order.together?.parts ?? 1);
+  const [file, setFile] = useState<File | null>(null);
   const form = useSubmit(async () => {
-    onSent(await shop.report(order.id, method, reference, Math.min(count, next.length)));
+    const receipt = file === null ? null : (await shop.receipt(file)).id;
+    onSent(await shop.report(order.id, method, reference, Math.min(count, next.length), receipt));
     onClose();
   });
   const problem = form.message ?? form.fields.order;
@@ -353,6 +355,15 @@ function Report({
           autoComplete="off"
           error={form.fields.reference}
           onChange={(e) => setReference(e.target.value)}
+        />
+        <Field
+          label={receipts.label}
+          hint={receipts.hint}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          className="py-2.5"
+          error={form.fields.file ?? form.fields.receipt}
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
         />
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={form.busy}>

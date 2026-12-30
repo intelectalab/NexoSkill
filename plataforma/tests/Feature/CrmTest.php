@@ -151,7 +151,7 @@ it('trae un Excel sin repetir a nadie y dice qué filas no entraron', function (
             $rows[] = $row->toArray();
         }
     }
-    expect($rows)->toHaveCount(2)->and($rows[0][0])->toBe('Nombre')->and($rows[1][0])->toBe("'=1+1");
+    expect($rows)->toHaveCount(2)->and($rows[0][0])->toBe('Nombres')->and($rows[1][0])->toBe("'=1+1");
 });
 
 it('una institución no ve ni toca el CRM de otra, y NexoSkill tampoco lo lee', function (): void {
@@ -204,4 +204,32 @@ it('ventas crea solo aulas de prueba, y quien no atiende ventas no entra', funct
     foreach (['', '/board', '/setup', '/export', "/$id"] as $path) {
         $this->getJson(CRM.$path)->assertForbidden();
     }
+});
+
+it('dos personas anotan el mismo curso y queda uno solo; lo que no se ofrece va aparte', function (): void {
+    $course = $this->school->call('POST', '/courses', ['title' => 'Excel básico'])->assertCreated()->json('data.id');
+    $one = ($this->crm)('POST', '', ['name' => 'Rosa', 'last_name' => 'Díaz Soto', 'phone' => '999111222', 'product' => $course, 'contacts' => [['name' => 'Iván Ruiz', 'job' => 'Jefe de capacitación'], ['name' => 'Eva Paz', 'job' => 'Gerente']]])->assertCreated()->json('data');
+    expect($one)->toMatchArray(['name' => 'Rosa Díaz Soto', 'first_name' => 'Rosa', 'last_name' => 'Díaz Soto', 'interest' => 'Excel básico', 'product' => $course])->and(array_column($one['contacts'], 'job'))->toEqualCanonicalizing(['Jefe de capacitación', 'Gerente']);
+    // Escrito a mano y de otra manera, es el mismo curso
+    expect(($this->crm)('POST', '', ['name' => 'Luis Mora', 'phone' => '999111333', 'interest' => 'EXCEL basico'])->json('data'))->toMatchArray(['product' => $course, 'first_name' => 'Luis', 'last_name' => 'Mora']);
+    foreach (['999111444', '999111555'] as $n => $phone) {
+        ($this->crm)('POST', '', ['name' => "Ana $n", 'phone' => $phone, 'interest' => $n === 0 ? 'Power BI' : 'power bi'])->assertCreated()->assertJsonPath('data.product', null);
+    }
+    $setup = ($this->crm)('GET', '/setup')->json('data');
+    expect($setup['interests'])->toBe(['Excel básico'])->and($setup['others'])->toHaveCount(1)->and(array_column($setup['products'], 'id'))->toContain($course);
+    ($this->crm)('GET', '/forecast')->assertJsonPath('data.others.0.count', 2);
+    // Cambiar el nombre del curso no pierde a sus interesados
+    $this->school->call('PUT', "/courses/$course", ['title' => 'Excel desde cero'])->assertOk();
+    expect(($this->crm)('GET', '?plan='.urlencode('Excel desde cero'))->json('meta.total'))->toBe(2);
+    ($this->crm)('POST', '', ['name' => 'X', 'phone' => '999000000', 'product' => (string) Str::uuid()])->assertJsonValidationErrorFor('product');
+});
+
+it('un dato propio del interesado se filtra, se exporta y se importa', function (): void {
+    $this->school->call('PUT', '/own-fields/leads', ['fields' => [['name' => 'País', 'kind' => 'TEXT']]])->assertOk();
+    $country = $this->school->call('GET', '/own-fields/leads')->json('data.0.id');
+    ($this->crm)('POST', '', ['name' => 'Rosa', 'phone' => '999111222', 'own' => [$country => 'México']])->assertCreated()->assertJsonPath("data.own.$country", 'México');
+    $file = UploadedFile::fake()->createWithContent('lista.csv', "Nombres;Apellidos;Teléfono;País\nJuan;Pérez Ruiz;988777666;Colombia");
+    $this->school->call('POST', '/sales/leads/import', ['file' => $file])->assertOk()->assertJsonPath('data.created', 1);
+    $found = ($this->crm)('GET', "?own[$country]=colom")->assertOk()->json('data');
+    expect($found)->toHaveCount(1)->and($found[0])->toMatchArray(['first_name' => 'Juan', 'last_name' => 'Pérez Ruiz']);
 });

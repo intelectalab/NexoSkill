@@ -31,10 +31,10 @@ final readonly class PlanController
     {
         abort_unless($this->plans->areOffered(), 404);
         $request->validate(['title' => ['required', 'string', 'max:120'], 'summary' => ['nullable', 'string', 'max:500'], 'price' => ['required', 'numeric', 'decimal:0,2', 'between:1,99999'], 'included' => ['nullable', 'integer', 'between:1,30'], 'listed' => ['required', 'boolean'],
-            'courses' => ['required', 'array', 'list', 'between:1,100'], 'courses.*' => ['uuid', 'distinct']], self::TEXTS);
+            'courses' => ['present', 'array', 'list', 'max:100'], 'courses.*' => ['uuid', 'distinct'], 'categories' => ['nullable', 'array', 'list', 'max:30'], 'categories.*' => ['uuid', 'distinct']], self::TEXTS);
         /** @var list<string> $courses */
         $courses = $request->input('courses');
-        $this->plans->save($plan, ['title' => $request->string('title')->squish()->value(), 'summary' => $request->string('summary')->trim()->value() ?: null, 'price' => $request->string('price')->value(), 'included' => $request->integer('included') ?: null, 'listed' => $request->boolean('listed')], $courses);
+        $this->plans->save($plan, ['title' => $request->string('title')->squish()->value(), 'summary' => $request->string('summary')->trim()->value() ?: null, 'price' => $request->string('price')->value(), 'included' => $request->integer('included') ?: null, 'listed' => $request->boolean('listed')], $courses, array_values($request->array('categories')));
 
         return $this->index();
     }

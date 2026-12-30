@@ -236,6 +236,7 @@ it('otra institución no alcanza el banco por ninguna ruta', function (): void {
 });
 
 it('una pregunta en uso no se quita; una publicada se archiva y un borrador se borra', function (): void {
+    School::changesWait();
     $id = $this->school->call('POST', "/banks/{$this->bank}/questions", question($this->topic))->json('data.id');
     [$course, $item] = activity($this->school, [$id], $this->ana);
     $this->school->call('DELETE', "/questions/$id")->assertJsonPath('errors.question.0', 'Está en uso. Quítala antes de: «Practica» de «Curso».');

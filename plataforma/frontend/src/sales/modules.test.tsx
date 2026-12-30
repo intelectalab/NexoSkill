@@ -390,6 +390,7 @@ it('la empresa tiene un cobro por todo el grupo, y a quien se va se le retira', 
   const company = {
     id: 'e1',
     name: 'Minera Sur',
+    contacts: [],
     tax_id: null,
     contact: null,
     email: null,

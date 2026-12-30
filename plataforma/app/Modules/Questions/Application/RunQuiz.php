@@ -441,7 +441,7 @@ final readonly class RunQuiz
     private function grade(string $attemptId): void
     {
         $this->asServer(function () use ($attemptId): void {
-            $attempt = DB::table('submissions')->where('id', $attemptId)->lockForUpdate()->first(['user_id', 'status', 'course_id', 'penalty', 'rules_json']);
+            $attempt = DB::table('submissions')->where('id', $attemptId)->lockForUpdate()->first(['user_id', 'status', 'course_id', 'course_item_id', 'penalty', 'rules_json']);
             $rules = $attempt === null ? new ExamRules : self::rules($attempt);
             if ($attempt === null || $attempt->status !== 'IN_REVIEW') {
                 return;
@@ -485,6 +485,8 @@ final readonly class RunQuiz
             $this->attempts->settle($attemptId);
             // Recién ahora hay nota: lo que dependía de ella se vuelve a mirar
             if ($attempt->course_id !== null && DB::table('submissions')->where('id', $attemptId)->value('status') === 'FINISHED') {
+                // El que se completa al aprobarlo espera a tener su nota
+                $attempt->course_item_id === null || $this->progress->complete($attempt->user_id, $attempt->course_id, $attempt->course_item_id);
                 event(new WorkFinished($attempt->course_id, $attempt->user_id));
             }
         });

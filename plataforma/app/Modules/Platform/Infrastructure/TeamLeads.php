@@ -62,6 +62,16 @@ final readonly class TeamLeads implements LeadSide
         }
     }
 
+    public function own(): null
+    {
+        return null;
+    }
+
+    public function products(): array
+    {
+        return [];
+    }
+
     public function mail(string $email, string $subject, string $body): void
     {
         $letter = new LeadLetter($subject, $body, 'NexoSkill', $this->me()['name'], $this->admin?->email);

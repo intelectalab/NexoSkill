@@ -29,7 +29,7 @@ beforeEach(function (): void {
     $this->as = fn (string $who) => $this->school->call('DELETE', '/session') && $this->school->signIn("$who@ejemplo.test")->assertOk();
     ($this->as)('admin');
     $this->course = $this->school->call('POST', '/courses', ['title' => 'Álgebra'])->json('data.id');
-    $section = $this->school->call('POST', "/courses/{$this->course}/sections", ['title' => 'Unidad 1'])->json('data.sections.0.id');
+    $section = $this->school->call('POST', "/courses/{$this->course}/sections", ['title' => 'Módulo 1'])->json('data.sections.0.id');
     $this->school->call('POST', "/courses/{$this->course}/items", ['section_id' => $section, 'type' => 'LINK', 'title' => 'Inicio', 'url' => 'https://ejemplo.test/a'])->assertCreated();
     $this->school->call('POST', "/courses/{$this->course}/publish")->assertOk();
     $this->school->call('PUT', "/sales/offers/{$this->course}", ['price' => '120.50', 'parts' => 3, 'listed' => true])->assertOk();

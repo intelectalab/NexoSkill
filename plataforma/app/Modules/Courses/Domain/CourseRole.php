@@ -12,7 +12,7 @@ enum CourseRole: string
     case Tutor = 'TUTOR';
 
     /** Lo que cambia el curso o a su gente. */
-    private const array CHANGES = ['courses.edit', 'courses.enroll', 'bank.edit', 'exams.manage', 'certificates.manage'];
+    private const array CHANGES = ['courses.create', 'courses.edit', 'courses.publish', 'courses.enroll', 'bank.edit', 'exams.manage', 'certificates.manage'];
 
     /** @param bool $changes la petición cambia algo; mirar se puede siempre */
     public function may(string $permission, bool $changes = true): bool

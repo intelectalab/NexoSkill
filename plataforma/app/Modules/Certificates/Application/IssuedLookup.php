@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\Certificates\Application;
 
 use App\Modules\Certificates\Application\Contracts\IssuedCertificates;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final readonly class IssuedLookup implements IssuedCertificates
 {
-    public function has(string $studentId, string $courseId): bool
+    public function has(string $studentId, string $courseId, ?string $settingId = null): bool
     {
-        return DB::table('certificates')->where('student_id', $studentId)->where('course_id', $courseId)->whereNull('revoked_at')->exists();
+        return DB::table('certificates')->where('student_id', $studentId)->where('course_id', $courseId)->when($settingId !== null, fn (Builder $q) => $q->where('setting_id', $settingId))->whereNull('revoked_at')->exists();
     }
 
     public function holders(array $courseIds): array

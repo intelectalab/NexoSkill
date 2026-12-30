@@ -6,6 +6,7 @@ namespace App\Modules\Reports\Application;
 
 use App\Modules\Assessment\Application\Contracts\CourseResults;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
+use App\Modules\Identity\Application\Contracts\OwnFields;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Practice\Application\Contracts\WeakTopics;
 use App\Modules\Reports\Application\Contracts\NeedsAttention;
@@ -33,13 +34,14 @@ final readonly class FollowUp implements NeedsAttention
 
     private const int PER_PAGE = 50;
 
-    public function __construct(private CourseStanding $standing, private CourseResults $results, private StudentDirectory $people, private WeakTopics $weak) {}
+    public function __construct(private CourseStanding $standing, private CourseResults $results, private StudentDirectory $people, private WeakTopics $weak, private OwnFields $own) {}
 
     /**
      * @param  string  $filter  ALL, CALL (algún motivo), AWAY, BEHIND o FAILING
+     * @param  array<array-key, mixed>  $own  por los datos propios de la institución
      * @return array<string, mixed>
      */
-    public function show(?string $courseId, string $filter, int $page, ?string $studentId = null): array
+    public function show(?string $courseId, string $filter, int $page, ?string $studentId = null, array $own = []): array
     {
         $followed = $this->standing->followed();
         abort_if($courseId !== null && ! isset($followed[$courseId]), 404);
@@ -48,6 +50,8 @@ final readonly class FollowUp implements NeedsAttention
             $rows = array_values(array_filter($rows, fn (array $r): bool => $r['id'] === $studentId));
             abort_if($rows === [], 404);
         }
+        $having = $this->own->having($own);
+        $rows = $having === null ? $rows : array_values(array_filter($rows, fn (array $r): bool => in_array($r['id'], $having, true)));
         $shown = self::only($rows, $filter);
 
         return [

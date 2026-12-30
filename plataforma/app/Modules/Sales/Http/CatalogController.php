@@ -8,6 +8,7 @@ use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseSeats;
 use App\Modules\Courses\Application\Contracts\Waiting;
+use App\Modules\Files\Application\Contracts\WorkStore;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Sales\Application\Offers;
 use App\Modules\Sales\Application\OnlinePayments;
@@ -19,6 +20,7 @@ use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use stdClass;
@@ -139,11 +141,21 @@ final readonly class CatalogController
 
     public function report(Request $request, string $order): JsonResponse
     {
-        $request->validate(['parts' => ['nullable', 'integer', 'between:1,12'], 'method' => ['required', Rule::in(self::REMOTE)], 'reference' => ['required', 'string', 'max:40', 'regex:/^[\p{L}\p{N} .\/-]+$/uD']],
+        $request->validate(['parts' => ['nullable', 'integer', 'between:1,12'], 'method' => ['required', Rule::in(self::REMOTE)], 'reference' => ['required', 'string', 'max:40', 'regex:/^[\p{L}\p{N} .\/-]+$/uD'], 'receipt' => ['nullable', 'uuid']],
             ['parts.*' => 'Elige cuántas cuotas pagaste.', 'method.*' => 'Elige cómo pagaste.', 'reference.*' => 'Escribe el número de operación que aparece en tu constancia.']);
-        $this->orders->report($order, $request->string('method')->value(), $request->string('reference')->squish()->value(), $request->integer('parts', 1) ?: 1);
+        $this->orders->report($order, $request->string('method')->value(), $request->string('reference')->squish()->value(), $request->integer('parts', 1) ?: 1, $request->string('receipt')->value() ?: null);
 
         return $this->purchases();
+    }
+
+    /** La foto o el PDF de su constancia, antes de avisar el pago. */
+    public function receipt(Request $request, WorkStore $works): JsonResponse
+    {
+        $request->validate(['file' => ['required', 'file']], ['file.*' => 'Elige una foto o un PDF de tu comprobante.']);
+        $file = $request->file('file');
+        assert($file instanceof UploadedFile);
+
+        return new JsonResponse(['data' => $works->storeWork($file, ['PDF', 'IMAGE'], 10, WorkStore::RECEIPT)], 201);
     }
 
     public function cancel(string $order): JsonResponse

@@ -6,6 +6,7 @@ export const texts = {
     people: (n: number) => (n === 1 ? '1 persona' : `${String(n)} personas`),
     count: (n: number, of: number) =>
       n === of ? 'Puede todo' : `${String(n)} de ${String(of)} permisos`,
+    group: (name: string, n: number, of: number) => `${name} ${String(n)} de ${String(of)}`,
     kinds: {
       COORDINATOR: 'Administrador',
       TEACHER: 'Docente',

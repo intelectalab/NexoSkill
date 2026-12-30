@@ -59,9 +59,15 @@ export function NextTag({ step }: { step: Step | null }) {
 export function Pick({
   name,
   options,
+  others = [],
   value,
   ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & { name: string; options: [string, string][] }) {
+}: SelectHTMLAttributes<HTMLSelectElement> & {
+  name: string;
+  options: [string, string][];
+  /** Van aparte: lo que piden y no se ofrece. */
+  others?: [string, string][];
+}) {
   return (
     <select
       aria-label={name}
@@ -75,6 +81,15 @@ export function Pick({
           {text}
         </option>
       ))}
+      {others.length > 0 && (
+        <optgroup label={t.filters.others}>
+          {others.map(([key, text]) => (
+            <option key={key} value={key}>
+              {text}
+            </option>
+          ))}
+        </optgroup>
+      )}
     </select>
   );
 }

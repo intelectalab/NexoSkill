@@ -175,15 +175,20 @@ it('el curso elige qué plantilla entrega, o ninguna', async () => {
     data: {
       title: 'Fracciones',
       templates: [usual, diploma],
-      settings: {
-        is_enabled: template_id !== null,
-        template_id,
-        needs_pass: false,
-        hours: null,
-        valid_months: null,
-        signer_name: null,
-        signer_role: null,
-      },
+      gives: [
+        {
+          id: 'g1',
+          name: 'Certificado',
+          given: 0,
+          is_enabled: template_id !== null,
+          template_id,
+          needs_pass: false,
+          hours: null,
+          valid_months: null,
+          signer_name: null,
+          signer_role: null,
+        },
+      ],
       pass: '11',
       issued: [],
       waiting: [],
@@ -191,7 +196,7 @@ it('el curso elige qué plantilla entrega, o ninguna', async () => {
   });
   routes = {
     'GET /courses/c1/certificates': () => course(null),
-    'PUT /courses/c1/certificates': (b: { template_id: string; is_enabled: boolean }) =>
+    'PUT /courses/c1/certificates/g1': (b: { template_id: string; is_enabled: boolean }) =>
       course(b.is_enabled ? b.template_id : null),
   };
   show(<CourseCertificate courseId="c1" />);
@@ -203,7 +208,7 @@ it('el curso elige qué plantilla entrega, o ninguna', async () => {
   expect(screen.getByRole('article')).toHaveTextContent(/Fracciones.*20 horas.*Rosa Díaz/);
   await userEvent.click(screen.getByRole('button', { name: /Guardar/ }));
   await waitFor(() =>
-    expect(body('PUT /courses/c1/certificates')).toMatchObject({
+    expect(body('PUT /courses/c1/certificates/g1')).toMatchObject({
       is_enabled: true,
       template_id: 't2',
       hours: '',

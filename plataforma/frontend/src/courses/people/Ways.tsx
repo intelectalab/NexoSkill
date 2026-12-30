@@ -34,6 +34,7 @@ export function Ways({
   onUnlinked: () => void;
 }) {
   const say = useSay();
+  const allowed = (way: 'SELF' | 'KEY') => course.ways?.includes(way) !== false;
   const edits = useMay('courses.edit');
   const sells = [useFeature('sales'), useMay('sales.manage')].every(Boolean);
   const [known] = useLoad((signal) => allGroups.list(signal), 'groups');
@@ -76,63 +77,67 @@ export function Ways({
       {failed && <Notice>{failed}</Notice>}
       <ul className="sheet divide-line divide-y">
         {way(t.manual, always)}
-        {way(
-          t.self,
-          edits ? (
-            <Switch
-              label={course.self_enroll ? t.on : t.off}
-              name={say(t.self[0] ?? '')}
-              on={course.self_enroll ?? false}
-              onChange={(self_enroll) => send({ self_enroll })}
-            />
-          ) : (
-            course.self_enroll && always
-          ),
-        )}
-        {way(
-          t.key,
-          edits ? (
-            <Switch
-              label={withKey ? t.on : t.off}
-              name={say(t.key[0] ?? '')}
-              on={withKey}
-              onChange={(on) => {
-                setWithKey(on);
-                if (!on) {
-                  setKey('');
-                  if (course.enroll_key) send({ enroll_key: null });
-                }
-              }}
-            />
-          ) : (
-            course.enroll_key && always
-          ),
-          withKey && edits && (
-            <form onSubmit={saveKey.onSubmit} noValidate className="grid max-w-xl gap-2">
-              {saveKey.message && <Notice>{saveKey.message}</Notice>}
-              <Field
-                label={t.keyLabel}
-                hint={t.keyHint}
-                maxLength={40}
-                autoComplete="off"
-                value={key}
-                onChange={(e) => setKey(e.target.value)}
-                error={saveKey.fields.enroll_key}
-                suffix={
-                  <Button
-                    type="submit"
-                    look="plain"
-                    disabled={
-                      saveKey.busy || key.trim() === '' || key.trim() === (course.enroll_key ?? '')
-                    }
-                  >
-                    {t.keySave}
-                  </Button>
-                }
+        {(course.self_enroll || allowed('SELF')) &&
+          way(
+            t.self,
+            edits ? (
+              <Switch
+                label={course.self_enroll ? t.on : t.off}
+                name={say(t.self[0] ?? '')}
+                on={course.self_enroll ?? false}
+                onChange={(self_enroll) => send({ self_enroll })}
               />
-            </form>
-          ),
-        )}
+            ) : (
+              course.self_enroll && always
+            ),
+          )}
+        {(withKey || allowed('KEY')) &&
+          way(
+            t.key,
+            edits ? (
+              <Switch
+                label={withKey ? t.on : t.off}
+                name={say(t.key[0] ?? '')}
+                on={withKey}
+                onChange={(on) => {
+                  setWithKey(on);
+                  if (!on) {
+                    setKey('');
+                    if (course.enroll_key) send({ enroll_key: null });
+                  }
+                }}
+              />
+            ) : (
+              course.enroll_key && always
+            ),
+            withKey && edits && (
+              <form onSubmit={saveKey.onSubmit} noValidate className="grid max-w-xl gap-2">
+                {saveKey.message && <Notice>{saveKey.message}</Notice>}
+                <Field
+                  label={t.keyLabel}
+                  hint={t.keyHint}
+                  maxLength={40}
+                  autoComplete="off"
+                  value={key}
+                  onChange={(e) => setKey(e.target.value)}
+                  error={saveKey.fields.enroll_key}
+                  suffix={
+                    <Button
+                      type="submit"
+                      look="plain"
+                      disabled={
+                        saveKey.busy ||
+                        key.trim() === '' ||
+                        key.trim() === (course.enroll_key ?? '')
+                      }
+                    >
+                      {t.keySave}
+                    </Button>
+                  }
+                />
+              </form>
+            ),
+          )}
         {way(
           t.group,
           groups.length > 0 && always,

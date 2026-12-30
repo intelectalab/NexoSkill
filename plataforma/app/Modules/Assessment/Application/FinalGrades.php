@@ -84,6 +84,11 @@ final readonly class FinalGrades implements CourseResults
             'pass' => $scale->show($scale->passPercent), 'bands' => $bands];
     }
 
+    public function passPercent(string $courseId): float
+    {
+        return (float) ($this->book->rules($courseId)['scale']->passPercent ?? 60.0);
+    }
+
     public function passMark(string $courseId): ?string
     {
         $rules = $this->book->rules($courseId);

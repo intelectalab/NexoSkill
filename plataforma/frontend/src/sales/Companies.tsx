@@ -8,6 +8,7 @@ import { Tag } from '../participation/common';
 import { Pager } from '../support/Tabs';
 import { Bar } from '../ui/Bar';
 import { Button } from '../ui/Button';
+import { ContactRows } from '../ui/ContactRows';
 import { Confirm } from '../ui/Confirm';
 import { csv, download } from '../ui/csv';
 import { Dialog } from '../ui/Dialog';
@@ -52,9 +53,11 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
+  const [sort, setSort] = useState<'name' | 'contact'>('name');
+  const [down, setDown] = useState(false);
   const [shown, error] = useLoad(
-    (signal) => companies.list(query, page, signal),
-    `${query}/${String(page)}`,
+    (signal) => companies.list(query, page, signal, sort, down),
+    `${query}/${String(page)}/${sort}/${String(down)}`,
   );
   return (
     <div className="grid gap-6">
@@ -80,11 +83,36 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
             {data.length === 0 ? (
               <Empty>{query.trim() === '' ? t.empty : t.noMatch}</Empty>
             ) : (
-              <ul className="sheet divide-line divide-y">
-                {data.map((company) => (
-                  <Row key={company.id} company={company} onOpen={() => onOpen(company.id)} />
-                ))}
-              </ul>
+              <div className="sheet">
+                <div
+                  className={`text-muted border-line hidden gap-4 border-b px-6 py-1 text-[0.9375rem] lg:grid ${columns}`}
+                >
+                  {(['name', 'contact'] as const).map((by) => (
+                    <button
+                      key={by}
+                      type="button"
+                      aria-pressed={sort === by}
+                      aria-label={t.sortBy(t.columns[by])}
+                      onClick={() => {
+                        setSort(by);
+                        setDown(sort === by && !down);
+                        setPage(1);
+                      }}
+                      className="hover:text-ink aria-pressed:text-ink min-h-9 text-left font-semibold"
+                    >
+                      {t.columns[by]} {sort === by && (down ? '↓' : '↑')}
+                    </button>
+                  ))}
+                  <span className="self-center">{t.columns.reach}</span>
+                  <span className="self-center">{t.columns.tax}</span>
+                  <span className="self-center">{t.columns.workers}</span>
+                </div>
+                <ul className="divide-line divide-y">
+                  {data.map((company) => (
+                    <Row key={company.id} company={company} onOpen={() => onOpen(company.id)} />
+                  ))}
+                </ul>
+              </div>
             )}
             <Pager page={meta.page} pages={meta.pages} onChange={setPage} />
           </>
@@ -101,22 +129,55 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
+const columns =
+  'lg:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1.6fr)]';
+
+/** Todo lo que se puede buscar está a la vista: contacto, teléfono, correo y RUC. */
 function Row({ company, onOpen }: { company: CompanyRow; onOpen: () => void }) {
+  const [first, ...rest] = company.contacts;
+  const reach = [company.phone ?? first?.phone, company.email ?? first?.email].filter(Boolean);
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 py-4">
-      <div className="grid min-w-0 flex-1 basis-56 gap-1">
-        <h2 className="text-xl font-bold break-words">{company.name}</h2>
-        <p className="text-muted">{t.workers(company.workers)}</p>
-      </div>
-      {company.owed !== null && (
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold">{t.owes(money(company.owed))}</span>
-          {company.late && <Tag bad>{t.late}</Tag>}
+    <li>
+      <button
+        type="button"
+        aria-label={`${t.see}: ${company.name}`}
+        onClick={onOpen}
+        className={`hover:bg-soft grid w-full items-center gap-x-4 gap-y-1 px-3 py-3 text-left ${columns}`}
+      >
+        <span className="font-semibold break-words">{company.name}</span>
+        <span className="grid break-words">
+          {first && <span>{first.name}</span>}
+          {(first?.job ?? rest.length > 0) && (
+            <span className="text-muted text-[0.9375rem]">
+              {[first?.job, rest.length > 0 && t.moreContacts(rest.length)]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          )}
         </span>
-      )}
-      <Button look="plain" aria-label={`${t.see}: ${company.name}`} onClick={onOpen}>
-        {t.see}
-      </Button>
+        <span className="text-muted grid break-all">
+          {reach.map((x) => (
+            <span key={x}>{x}</span>
+          ))}
+        </span>
+        <span className="tabular-nums">
+          {company.tax_id && (
+            <>
+              <span className="lg:hidden">{t.columns.tax} </span>
+              {company.tax_id}
+            </>
+          )}
+        </span>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="text-muted">{t.workers(company.workers)}</span>
+          {company.owed !== null && (
+            <>
+              <span className="font-semibold">{t.owes(money(company.owed))}</span>
+              {company.late && <Tag bad>{t.late}</Tag>}
+            </>
+          )}
+        </span>
+      </button>
     </li>
   );
 }
@@ -147,7 +208,6 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
               <div className="grid min-w-0 flex-1 basis-64 gap-1">
                 <h2 className="text-3xl font-bold break-words">{shown.name}</h2>
                 {shown.tax_id && <p className="text-muted">{t.ruc(shown.tax_id)}</p>}
-                {shown.contact && <p className="break-words">{shown.contact}</p>}
                 {shown.email && (
                   <a
                     href={`mailto:${shown.email}`}
@@ -157,6 +217,18 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
                   </a>
                 )}
                 {shown.phone && <p>{shown.phone}</p>}
+                {shown.contacts.length > 0 && (
+                  <ul className="mt-1 grid gap-1">
+                    {shown.contacts.map((c, i) => (
+                      <li key={i} className="break-words">
+                        <b>{c.name}</b>
+                        <span className="text-muted">
+                          {[c.job, c.phone, c.email].filter(Boolean).map((x) => ` · ${x ?? ''}`)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
               <div className="flex flex-wrap gap-3">
                 <Button onClick={() => setAsking({ what: 'enroll' })}>{t.enroll}</Button>
@@ -527,12 +599,22 @@ function Edit({
   const [draft, setDraft] = useState<CompanyInput>({
     name: company?.name ?? '',
     tax_id: company?.tax_id ?? '',
-    contact: company?.contact ?? '',
     email: company?.email ?? '',
     phone: company?.phone ?? '',
+    contacts: (company?.contacts ?? []).map((c) => ({
+      name: c.name,
+      job: c.job ?? '',
+      email: c.email ?? '',
+      phone: c.phone ?? '',
+    })),
   });
   const form = useSubmit(async () => onDone(await companies.save(company?.id ?? null, draft)));
-  const field = (name: keyof CompanyInput, label: string, maxLength: number, more = {}) => (
+  const field = (
+    name: Exclude<keyof CompanyInput, 'contacts'>,
+    label: string,
+    maxLength: number,
+    more = {},
+  ) => (
     <Field
       label={label}
       value={draft[name]}
@@ -549,9 +631,15 @@ function Edit({
         {form.message && <Notice>{form.message}</Notice>}
         {field('name', t.name, 160)}
         {field('tax_id', t.taxId, 14, { inputMode: 'numeric' })}
-        {field('contact', t.contact, 120)}
         {field('email', t.email, 254, { type: 'email' })}
         {field('phone', t.phone, 20, { type: 'tel' })}
+        <ContactRows
+          title={t.contacts}
+          detail={t.contactsDetail}
+          rows={draft.contacts}
+          errors={form.fields}
+          onChange={(contacts) => setDraft((now) => ({ ...now, contacts }))}
+        />
         <Buttons yes={t.save} busy={form.busy} onClose={onClose} />
       </form>
     </Dialog>

@@ -68,6 +68,7 @@ it('un docente crea su curso y solo él y el administrador lo editan', function 
 });
 
 it('el alumno no ve nada hasta que se publica, y no ve lo cambiado hasta que se publica otra vez', function (): void {
+    School::changesWait();
     [$course, $section] = courseWithItems($this->school);
     $this->school->call('POST', "/courses/$course/participants", ['student_ids' => [$this->ana, $this->beto, $this->teacher]])->assertJsonPath('data.added', 2);
 
@@ -290,6 +291,7 @@ it('un elemento cerrado sigue pidiendo lo anterior', function (): void {
 });
 
 it('un curso puede tener otro nivel que su institución, y el alumno lo ve al publicar', function (): void {
+    School::changesWait();
     [$course,, $items] = courseWithItems($this->school);
     $this->school->call('POST', "/courses/$course/participants", ['student_ids' => [$this->ana]]);
     $this->school->call('POST', "/courses/$course/publish")->assertOk();

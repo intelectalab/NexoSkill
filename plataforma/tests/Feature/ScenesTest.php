@@ -38,6 +38,7 @@ beforeEach(function (): void {
 });
 
 it('la portada llega al alumno al publicar, y quitarla vuelve a la de siempre', function (): void {
+    School::changesWait();
     $cover = scene(['image' => photo($this->picture)]);
     $this->school->call('PUT', "{$this->path}/cover", ['cover' => $cover])->assertOk()
         ->assertJsonPath('data.has_changes', true)->assertJsonPath('data.cover.elements.1.text', 'Gato')
@@ -89,6 +90,7 @@ it('dice en qué lámina está el problema', function (Closure $slides, string $
 ]);
 
 it('una foto que está en un curso no se borra', function (string $where): void {
+    School::changesWait();
     $photo = scene(['image' => photo($this->picture)]);
     if ($where === 'portada') {
         $this->school->call('PUT', "{$this->path}/cover", ['cover' => $photo])->assertOk();

@@ -428,7 +428,7 @@ function Material({ type, values: v }: { type: ItemType; values: Values }) {
         content: {
           text: v.text,
           url: v.url,
-          new_tab: v.newTab,
+          show: v.show,
           preview: v.preview ?? null,
           files: own.map((file) => ({ ...file, url: v.download ? '#' : null })),
           ...(type !== 'FOLDER' &&

@@ -18,7 +18,7 @@ beforeEach(function (): void {
     // Un curso publicado, con precio si se dice
     $this->course = function (string $title, ?string $price = '120.50', bool $listed = true): string {
         $id = $this->school->call('POST', '/courses', ['title' => $title])->assertCreated()->json('data.id');
-        $section = $this->school->call('POST', "/courses/$id/sections", ['title' => 'Unidad 1'])->json('data.sections.0.id');
+        $section = $this->school->call('POST', "/courses/$id/sections", ['title' => 'Módulo 1'])->json('data.sections.0.id');
         $this->school->call('POST', "/courses/$id/items", ['section_id' => $section, 'type' => 'LINK', 'title' => 'Bienvenida', 'url' => 'https://ejemplo.test/reservado'])->assertCreated();
         $this->school->call('POST', "/courses/$id/publish")->assertOk();
         $price === null || $this->school->call('PUT', "/sales/offers/$id", ['price' => $price, 'listed' => $listed])->assertOk();
@@ -40,8 +40,8 @@ it('quien compra entra al curso solo cuando la institución confirma el pago', f
     $this->school->call('PUT', '/sales/instructions', ['instructions' => 'Yape al 999 888 777'])->assertOk()->assertJsonPath('instructions', 'Yape al 999 888 777');
 
     ($this->as)('luis');
-    $catalog = $this->school->call('GET', '/catalog')->assertOk()->assertJsonPath('data.0.price', '120.50')->assertJsonPath('data.0.enrolled', false)->assertJsonPath('data.0.sections', [['title' => 'Unidad 1', 'items' => 1]]);
-    expect($catalog->getContent())->toContain('Unidad 1')->not->toContain('reservado')->not->toContain('Bienvenida');
+    $catalog = $this->school->call('GET', '/catalog')->assertOk()->assertJsonPath('data.0.price', '120.50')->assertJsonPath('data.0.enrolled', false)->assertJsonPath('data.0.sections', [['title' => 'Módulo 1', 'items' => 1]]);
+    expect((string) json_encode($catalog->json(), JSON_UNESCAPED_UNICODE))->toContain('Módulo 1')->not->toContain('reservado')->not->toContain('Bienvenida');
     $order = ($this->buy)($course);
     // Pedirlo otra vez no abre otra orden
     expect(($this->buy)($course))->toBe($order)->and(($this->inside)('luis', $course))->toBeFalse();

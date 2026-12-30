@@ -262,7 +262,7 @@ it('pone el precio de un curso y cómo se paga', async () => {
   expect(screen.getByText('2 personas lo están probando')).toBeVisible();
   await userEvent.selectOptions(
     screen.getByLabelText('Se puede probar gratis: Álgebra'),
-    'Las 2 primeras secciones',
+    'Los 2 primeros módulos',
   );
   await userEvent.click(screen.getByRole('button', { name: 'Guardar: Álgebra' }));
   await waitFor(() =>
@@ -369,6 +369,7 @@ it('crea un paquete y un cupón', async () => {
       parts: 1,
       listed: true,
       courses: ['c1', 'c2'],
+      categories: [],
     }),
   );
 
@@ -381,7 +382,7 @@ it('crea un paquete y un cupón', async () => {
     expect(body('POST /sales/coupons')).toMatchObject({
       code: 'VERANO',
       percent: '10',
-      course_id: '',
+      courses: null,
       max_uses: '50',
       active: true,
     }),
@@ -473,7 +474,7 @@ it('prueba gratis un curso desde el catálogo y ve qué se abre al comprarlo', a
     },
   };
   open('STUDENT', '/catalogo');
-  expect(await screen.findByText('La primera sección es gratis')).toBeVisible();
+  expect(await screen.findByText('El primer módulo es gratis')).toBeVisible();
   expect(screen.getByRole('link', { name: 'Seguir probando: Física' })).toHaveAttribute(
     'href',
     '/cursos/c2',
@@ -520,7 +521,7 @@ const company = (deals: unknown[] = [deal()]) => ({
   id: 'e1',
   name: 'Minera Sur',
   tax_id: '20123456789',
-  contact: null,
+  contacts: [],
   email: null,
   phone: null,
   deals,
@@ -801,6 +802,8 @@ it('la institución crea un plan y deja de renovar una suscripción', async () =
     ready: true,
     people: 1,
     courses: [{ id: 'c1', title: 'Álgebra' }],
+    categories: [],
+    loose: ['c1'],
   };
   const person = {
     id: 's1',
@@ -838,6 +841,7 @@ it('la institución crea un plan y deja de renovar una suscripción', async () =
     included: 1,
     listed: true,
     courses: ['c1'],
+    categories: [],
   });
 
   routes['POST /sales/subscriptions/s1/cancel'] = new Response(null, { status: 204 });

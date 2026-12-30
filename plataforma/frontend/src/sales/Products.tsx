@@ -1,4 +1,5 @@
 import { PageActions, PageNote } from '../ui/PageTitle';
+import { CourseScope, type ScopeCategory } from './CourseScope';
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
@@ -90,6 +91,7 @@ export function Bundles() {
         <BundleForm
           bundle={editing === 'new' ? null : editing}
           courses={offers.data}
+          categories={offers.categories ?? []}
           onSaved={(next) => {
             setOffers(next);
             setEditing(null);
@@ -104,11 +106,13 @@ export function Bundles() {
 function BundleForm({
   bundle,
   courses,
+  categories,
   onSaved,
   onClose,
 }: {
   bundle: Bundle | null;
   courses: Offers['data'];
+  categories: ScopeCategory[];
   onSaved: (next: Offers) => void;
   onClose: () => void;
 }) {
@@ -119,7 +123,8 @@ function BundleForm({
     price: bundle?.price ?? '',
     parts: bundle?.parts ?? 1,
     listed: bundle?.listed ?? true,
-    courses: bundle?.courses.map((c) => c.id) ?? [],
+    courses: bundle?.loose ?? [],
+    categories: bundle?.categories ?? [],
   });
   const form = useSubmit(async () => onSaved(await sales.bundle(bundle?.id ?? null, draft)));
   const change = (next: Partial<BundleInput>) => setDraft((now) => ({ ...now, ...next }));
@@ -142,32 +147,15 @@ function BundleForm({
           error={form.fields.summary}
           onChange={(e) => change({ summary: e.target.value })}
         />
-        <fieldset className="grid gap-2">
-          <legend className="font-semibold">{say(t.bundleCourses)}</legend>
-          {courses.length === 0 && <p className="text-muted">{say(t.noCourses)}</p>}
-          <div className="grid max-h-56 gap-1 overflow-y-auto">
-            {courses.map((course) => (
-              <Check
-                key={course.id}
-                checked={draft.courses.includes(course.id)}
-                onChange={(e) =>
-                  change({
-                    courses: e.target.checked
-                      ? [...draft.courses, course.id]
-                      : draft.courses.filter((id) => id !== course.id),
-                  })
-                }
-              >
-                {course.title}
-              </Check>
-            ))}
-          </div>
-          {form.fields.courses && (
-            <p role="alert" className="text-bad font-semibold">
-              {form.fields.courses}
-            </p>
-          )}
-        </fieldset>
+        <CourseScope
+          grows
+          legend={say(t.bundleCourses)}
+          courses={courses}
+          categories={categories}
+          value={draft}
+          error={form.fields.courses ?? form.fields.categories}
+          onChange={change}
+        />
         <Field
           label={t.bundlePrice}
           inputMode="decimal"
@@ -204,8 +192,11 @@ export function Coupons() {
   const [offers] = useLoad(sales.offers, 'offers');
   const [editing, setEditing] = useState<Coupon | 'new' | null>(null);
   useOpening(true, () => setEditing('new'));
-  const titleOf = (id: string | null) =>
-    id === null ? say(t.everything) : (offers?.data.find((c) => c.id === id)?.title ?? '');
+  const titleOf = (ids: string[] | null) => {
+    if (ids === null) return say(t.everything);
+    const names = ids.map((id) => offers?.data.find((c) => c.id === id)?.title ?? '');
+    return names.length > 3 ? say(t.manyCourses(names.length)) : names.join(', ');
+  };
   const problemOf = (coupon: Coupon) =>
     !coupon.active
       ? t.couponOff
@@ -232,7 +223,7 @@ export function Coupons() {
                     <div className="grid min-w-0 flex-1 basis-56 gap-1">
                       <h2 className="text-xl font-bold break-all">{coupon.code}</h2>
                       <p className="break-words">
-                        {t.percentOff(coupon.percent)} · {titleOf(coupon.course_id)}
+                        {t.percentOff(coupon.percent)} · {titleOf(coupon.courses)}
                       </p>
                       <p className="text-muted">
                         {t.dates(plainDay(coupon.starts_on), plainDay(coupon.ends_on))}
@@ -259,6 +250,7 @@ export function Coupons() {
         <CouponForm
           coupon={editing === 'new' ? null : editing}
           courses={offers.data}
+          categories={offers.categories ?? []}
           onSaved={(next) => {
             setList(next);
             setEditing(null);
@@ -282,11 +274,13 @@ const dayFromNow = (days: number) => {
 function CouponForm({
   coupon,
   courses,
+  categories,
   onSaved,
   onClose,
 }: {
   coupon: Coupon | null;
   courses: Offers['data'];
+  categories: ScopeCategory[];
   onSaved: (next: Coupon[]) => void;
   onClose: () => void;
 }) {
@@ -294,7 +288,7 @@ function CouponForm({
   const [draft, setDraft] = useState<CouponInput>(() => ({
     code: coupon?.code ?? '',
     percent: String(coupon?.percent ?? 10),
-    course_id: coupon?.course_id ?? '',
+    courses: coupon?.courses ?? null,
     max_uses: String(coupon?.max_uses ?? 50),
     starts_on: coupon?.starts_on ?? dayFromNow(0),
     ends_on: coupon?.ends_on ?? dayFromNow(30),
@@ -323,18 +317,25 @@ function CouponForm({
         <Field label={t.endsOn} type="date" {...field('ends_on')} />
         <More
           used={coupon !== null}
-          wrong={['course_id', 'max_uses', 'starts_on'].some((name) => form.fields[name])}
+          wrong={['courses', 'max_uses', 'starts_on'].some((name) => form.fields[name])}
         >
           <Select
             label={t.validFor}
-            options={{
-              '': say(t.everything),
-              ...Object.fromEntries(courses.map((c) => [c.id, c.title])),
-            }}
-            value={draft.course_id}
-            error={form.fields.course_id}
-            onChange={(e) => change({ course_id: e.target.value })}
+            options={{ '': say(t.everything), SOME: say(t.someCourses) }}
+            value={draft.courses === null ? '' : 'SOME'}
+            onChange={(e) => change({ courses: e.target.value === '' ? null : [] })}
           />
+          {draft.courses !== null && (
+            <CourseScope
+              grows={false}
+              legend={say(t.couponCourses)}
+              courses={courses}
+              categories={categories}
+              value={{ courses: draft.courses, categories: [] }}
+              error={form.fields.courses}
+              onChange={({ courses: next }) => change({ courses: next })}
+            />
+          )}
           <Field label={t.maxUses} inputMode="numeric" maxLength={6} {...field('max_uses')} />
           <Field label={t.startsOn} type="date" {...field('starts_on')} />
           <Check checked={draft.active} onChange={(e) => change({ active: e.target.checked })}>

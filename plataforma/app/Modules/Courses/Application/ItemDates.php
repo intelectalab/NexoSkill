@@ -6,6 +6,7 @@ namespace App\Modules\Courses\Application;
 
 use App\Modules\Assessment\Application\Contracts\GradedItems;
 use App\Modules\Courses\Application\Contracts\DatedItems;
+use App\Modules\Courses\Domain\Events\DraftChanged;
 use App\Modules\Courses\Domain\Events\ItemMoved;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Participation\Application\Contracts\SharedItems;
@@ -109,6 +110,7 @@ final readonly class ItemDates implements DatedItems
                 DB::table('courses')->where('id', $courseId)->update(['published_version_id' => $version, 'draft_changed_at' => DB::raw($changes ? 'clock_timestamp()' : "now() - interval '1 microsecond'")]);
             } elseif ($shown === null) {
                 DB::table('courses')->where('id', $courseId)->update(['draft_changed_at' => DB::raw('clock_timestamp()')]);
+                event(new DraftChanged($courseId));
             }
             DB::table('audit_events')->insert(['tenant_id' => $course->tenant_id, 'actor_user_id' => $this->context->userId(), 'action' => 'course.date_moved',
                 'ip_address' => request()->ip(), 'subject_type' => 'course', 'subject_id' => $courseId, 'changes_json' => json_encode(['name' => $item->title, 'from' => $before, 'to' => $to->toIso8601String()], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);

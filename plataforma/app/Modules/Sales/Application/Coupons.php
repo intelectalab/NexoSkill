@@ -23,25 +23,33 @@ final readonly class Coupons
     public function all(): array
     {
         $used = $this->used();
+        $courses = DB::table('sales_coupon_courses')->get(['coupon_id', 'course_id'])->groupBy('coupon_id');
 
         return array_values(DB::table('sales_coupons')->orderByDesc('created_at')->orderBy('code')->get()->map(fn (stdClass $c): array => [
-            'id' => $c->id, 'code' => $c->code, 'percent' => $c->percent_off, 'course_id' => $c->course_id, 'max_uses' => $c->max_uses, 'used' => $used[$c->id] ?? 0,
+            'id' => $c->id, 'code' => $c->code, 'percent' => $c->percent_off, 'courses' => $c->some_courses ? array_values(($courses->get($c->id) ?? collect())->pluck('course_id')->all()) : null, 'max_uses' => $c->max_uses, 'used' => $used[$c->id] ?? 0,
             'starts_on' => $c->starts_on, 'ends_on' => $c->ends_on, 'active' => $c->is_active, 'expired' => $c->ends_on < $this->calendar->today(),
         ])->all());
     }
 
-    /** @param array{code: string, percent_off: int, course_id: string|null, max_uses: int, starts_on: string, ends_on: string, is_active: bool} $coupon */
-    public function save(?string $id, array $coupon): void
+    /**
+     * @param  array{code: string, percent_off: int, max_uses: int, starts_on: string, ends_on: string, is_active: bool}  $coupon
+     * @param  list<string>|null  $courseIds  null: vale para todo
+     */
+    public function save(?string $id, array $coupon, ?array $courseIds): void
     {
         if (DB::table('sales_coupons')->where('code', $coupon['code'])->when($id !== null, fn ($q) => $q->where('id', '<>', $id))->exists()) {
             throw ValidationException::withMessages(['code' => 'Ya existe un cupón con ese código.']);
         }
-        DB::transaction(function () use ($id, $coupon): void {
+        $coupon['some_courses'] = $courseIds !== null;
+        DB::transaction(function () use ($id, $coupon, $courseIds): void {
             if ($id === null) {
                 DB::table('sales_coupons')->insert([...$coupon, 'id' => $new = (string) Str::uuid(), 'tenant_id' => $this->context->tenantId()]);
             } else {
                 abort_if(DB::table('sales_coupons')->where('id', $id)->update($coupon) === 0, 404);
             }
+            $key = $id ?? $new;
+            DB::table('sales_coupon_courses')->where('coupon_id', $key)->delete();
+            DB::table('sales_coupon_courses')->insert(array_map(fn (string $course): array => ['tenant_id' => $this->context->tenantId(), 'coupon_id' => $key, 'course_id' => $course], $courseIds ?? []));
             $this->audit->note('sale.coupon_saved', 'sale', $id ?? $new, ['name' => $coupon['code'], 'percent' => $coupon['percent_off']]);
         });
     }
@@ -64,7 +72,7 @@ final readonly class Coupons
             $coupon === null || ! $coupon->is_active => 'Ese cupón no existe.',
             $coupon->starts_on > $today => 'Ese cupón todavía no empieza.',
             $coupon->ends_on < $today => 'Ese cupón ya venció.',
-            $coupon->course_id !== null && ($product->isBundle || $coupon->course_id !== $product->id) => 'Ese cupón es para otro curso.',
+            $coupon->some_courses && ($product->isBundle || ! DB::table('sales_coupon_courses')->where('coupon_id', $coupon->id)->where('course_id', $product->id)->exists()) => 'Ese cupón es para otro curso.',
             ($this->used($coupon->id)[$coupon->id] ?? 0) >= $coupon->max_uses => 'Ese cupón ya se agotó.',
             default => null,
         };

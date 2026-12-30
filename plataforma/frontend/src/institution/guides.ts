@@ -99,10 +99,10 @@ const teacher: Record<string, HowTo> = {
   '/cursos': {
     steps: [
       'Entra a un curso tocando su imagen o su nombre.',
-      'En «Contenido», agrega secciones y dentro sus materiales, tareas y cuestionarios.',
+      'En «Contenido», agrega módulos y dentro sus materiales, tareas y cuestionarios.',
       'Publica: hasta entonces, tus alumnos no ven los cambios.',
     ],
-    example: 'Sección «Semana 1»: una lectura, un video y un cuestionario de 5 preguntas.',
+    example: 'Módulo «Semana 1»: una lectura, un video y un cuestionario de 5 preguntas.',
   },
   '/aulas': {
     steps: [
@@ -229,7 +229,7 @@ const administrator: Record<string, HowTo> = {
   },
   '/usuarios': {
     steps: [
-      'Busca a alguien por su nombre, correo o código.',
+      'Busca a alguien por su nombre, correo, código o documento, o mira solo alumnos o docentes.',
       'Toca «Ver» para cambiar sus datos o ayudarle a entrar.',
       'Si ya no debe entrar, suspende su cuenta: sus cursos y notas se conservan.',
     ],

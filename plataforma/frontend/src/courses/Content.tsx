@@ -1,4 +1,4 @@
-import { Download, ExternalLink, Eye, FileText, Printer } from 'lucide-react';
+import { Download, Eye, FileText, Printer } from 'lucide-react';
 
 import { useState } from 'react';
 
@@ -7,6 +7,7 @@ import { SceneView } from '../questions/board/SceneView';
 import { Button } from '../ui/Button';
 import { plain } from '../ui/plain';
 import { RichText } from '../ui/RichText';
+import { LinkOpener } from './LinkOpener';
 import type { ItemType, OpenItem } from './api';
 import { hostOf, LinkCard } from './LinkCard';
 import { PdfView, showsPdf } from './PdfView';
@@ -104,18 +105,12 @@ export function Content({
             <p className="text-muted break-all">{hostOf(content.url ?? '')}</p>
           )}
           {about}
-          <a
-            href={content.url}
-            {...(content.new_tab !== false && { target: '_blank' })}
-            rel="noopener noreferrer"
-            className="bg-brand text-on-brand flex min-h-12 items-center gap-2 rounded-full px-6 font-semibold no-underline"
-          >
-            {content.new_tab === false ? t.openHere : t.openLink}{' '}
-            <ExternalLink aria-hidden="true" className="size-5" />
-          </a>
-          <p className="text-muted text-[0.9375rem]">
-            {content.new_tab === false ? t.linkHere : t.linkNote}
-          </p>
+          <LinkOpener
+            url={content.url ?? ''}
+            title={content.preview?.title ?? item.title}
+            show={content.show ?? (content.new_tab === false ? 'SAME' : 'TAB')}
+            refused={content.preview?.frames === false}
+          />
         </div>
       );
     case 'AUDIO':

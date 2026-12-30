@@ -58,7 +58,11 @@ it('lo creado desde el calendario nace en borrador y no se publica incompleto', 
 it('mover una fecha la cambia para los alumnos, les avisa y no publica lo demás', function (): void {
     [$task, $page] = ($this->publish)($this->task, ['type' => 'TEXT', 'section_id' => $this->section, 'title' => 'Lectura', 'text' => 'x', 'rule' => ['opens_at' => '2026-12-22T10:00:00Z', 'closes_at' => '2026-12-30T10:00:00Z']]);
     $move = fn (string $entry, string $at) => $this->school->call('POST', '/calendar/move', ['entry' => $entry, 'at' => $at, 'course_id' => $this->course['id']]);
-    $this->school->call('PUT', "/sections/{$this->section}", ['title' => 'Sin publicar']);
+    // Algo que quedó esperando: quien lo cambió no podía publicar
+    School::asSystem(function ($db): void {
+        $db->table('course_sections')->where('id', $this->section)->update(['title' => 'Sin publicar']);
+        $db->table('courses')->where('id', $this->course['id'])->update(['draft_changed_at' => $db->raw('clock_timestamp()')]);
+    });
     $entry = collect(($this->month)())->firstWhere('kind', 'DUE');
     expect($entry)->toMatchArray(['id' => "DUE:$task", 'movable' => true, 'tells' => true, 'group' => 'DUE']);
 

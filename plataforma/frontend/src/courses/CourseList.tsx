@@ -54,6 +54,7 @@ export function CourseList({
   const [grouping, setGrouping] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const edits = useMay('courses.edit');
+  const creates = useMay('courses.create');
   const say = useSay();
   const { personal = false, visiting = false, ai = false } = useContext(TemplateContext);
   // Quien enseña aquí y tiene además su cuenta personal puede traer lo que armó en ella
@@ -128,12 +129,12 @@ export function CourseList({
               {teacherTexts.carry.bring}
             </a>
           )}
-          {edits && ai && !visiting && (
+          {creates && ai && !visiting && (
             <Button look="plain" onClick={() => navigate('/cursos/crear-con-ia')}>
               {courseTexts.open}
             </Button>
           )}
-          {edits && !visiting && (
+          {creates && !visiting && (
             <Button onClick={() => navigate('/cursos/nuevo')}>{say(t.create)}</Button>
           )}
         </div>
@@ -185,7 +186,7 @@ export function CourseList({
                           label: t.editIt,
                           run: () => navigate(`/cursos/${course.id}/ajustes`),
                         },
-                        { label: t.duplicate, run: () => setCopying(course) },
+                        ...(creates ? [{ label: t.duplicate, run: () => setCopying(course) }] : []),
                         course.archived
                           ? {
                               label: t.restore,

@@ -44,12 +44,12 @@ const all: {
   ai?: true;
   only?: Role;
 }[] = [
-  { kind: 'course', icon: BookOpen, path: '/cursos/nuevo', need: 'courses.edit' },
+  { kind: 'course', icon: BookOpen, path: '/cursos/nuevo', need: 'courses.create' },
   {
     kind: 'aiCourse',
     icon: Sparkles,
     path: '/cursos/crear-con-ia',
-    need: 'courses.edit',
+    need: 'courses.create',
     ai: true,
   },
   {

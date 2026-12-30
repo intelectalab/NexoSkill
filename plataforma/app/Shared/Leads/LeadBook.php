@@ -9,6 +9,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use stdClass;
 
@@ -41,7 +42,11 @@ final readonly class LeadBook
             'stages' => array_values($this->stages->all()),
             'people' => array_map(fn (string $id, string $name): array => ['id' => $id, 'name' => $name], array_keys($staff), $staff),
             'plans' => $this->query()->whereNotNull('l.plan')->distinct()->orderBy('l.plan')->limit(50)->pluck('l.plan')->all(),
-            'interests' => $this->side->tenantId() === null ? [] : $this->query()->whereNotNull('l.interest')->distinct()->orderBy('l.interest')->limit(100)->pluck('l.interest')->all(),
+            // Lo que se ofrece va por su curso o paquete; lo que piden y no hay, aparte
+            'interests' => $this->side->own() === null ? [] : $this->query()->whereNotNull('l.interest')->whereRaw('num_nonnulls(l.course_id, l.bundle_id) = 1')->distinct()->orderBy('l.interest')->limit(300)->pluck('l.interest')->all(),
+            'others' => $this->side->own() === null ? [] : $this->wished()->limit(100)->pluck('interest')->all(),
+            'products' => $this->side->products(),
+            'fields' => $this->side->own()?->all('LEAD') ?? [],
             'tags' => $this->query()->selectRaw('DISTINCT unnest(l.tags) AS tag')->orderBy('tag')->limit(200)->pluck('tag')->all(),
             'views' => $this->views(),
             'summary' => $this->summary(),
@@ -105,6 +110,7 @@ final readonly class LeadBook
         return [
             'months' => array_values($months->map(fn (int|string $m): array => ['month' => $m === '' ? null : (string) $m, 'open' => (string) ($open[$m]->open ?? '0'), 'likely' => (string) ($open[$m]->likely ?? '0'), 'count' => (int) ($open[$m]->n ?? 0), 'won' => (string) ($won[$m] ?? '0')])->all()),
             'stages' => array_values(array_map(fn (stdClass $s): array => ['id' => $s->id, 'name' => $s->name, 'days' => isset($times[$s->id]) ? (float) $times[$s->id] : null], array_filter($this->stages->all(), fn (stdClass $s): bool => ! in_array($s->kind, ['WON', 'LOST'], true)))),
+            'others' => $this->side->own() === null ? [] : array_values($this->wished()->limit(15)->get()->map(fn (stdClass $o): array => ['name' => $o->interest, 'count' => (int) $o->n])->all()),
             'sources' => array_values($closed->sortByDesc('won')->map(fn (stdClass $r): array => ['source' => $r->source, 'closed' => (int) $r->n, 'won' => (int) $r->won])->all()),
         ];
     }
@@ -180,8 +186,14 @@ final readonly class LeadBook
     {
         return [
             'owner' => ['nullable', 'string', 'regex:/^(me|none|[0-9a-f-]{36})$/D'], 'stage' => ['nullable', 'uuid'], 'kind' => ['nullable', Rule::in(array_keys(self::KINDS))], 'source' => ['nullable', Rule::in(array_keys(self::SOURCES))],
-            'plan' => ['nullable', 'string', 'max:160'], 'tag' => ['nullable', 'string', 'max:30'], 'when' => ['nullable', Rule::in(self::WHEN)], 'q' => ['nullable', 'string', 'max:100'],
+            'plan' => ['nullable', 'string', 'max:160'], 'tag' => ['nullable', 'string', 'max:30'], 'when' => ['nullable', Rule::in(self::WHEN)], 'q' => ['nullable', 'string', 'max:100'], 'own' => ['nullable', 'array', 'max:20'], 'own.*' => ['nullable', 'string', 'max:100'],
         ];
+    }
+
+    /** Lo que la gente pide y no se ofrece, de lo más pedido a lo menos. */
+    private function wished(): Builder
+    {
+        return $this->query()->whereNotNull('l.interest')->whereNull('l.course_id')->whereNull('l.bundle_id')->groupByRaw('lower(l.interest)')->selectRaw('min(l.interest) AS interest, count(*) AS n')->orderByDesc('n')->orderBy('interest');
     }
 
     private function filtered(Request $request): Builder
@@ -208,11 +220,15 @@ final readonly class LeadBook
             default => null,
         };
 
+        foreach ($platform ? [] : $request->array('own') as $field => $value) {
+            is_string($value) && trim($value) !== '' && Str::isUuid($field) && $query->whereExists(fn (Builder $v) => $v->from('own_values as v')->whereColumn('v.lead_id', 'l.id')->where('v.field_id', $field)->whereLike('v.value', '%'.addcslashes(trim($value), '%_\\').'%'));
+        }
+
         return $query->when($is('stage') !== '', fn (Builder $q) => $q->where('l.stage_id', $is('stage')))
             ->when($platform && $is('kind') !== '', fn (Builder $q) => $q->where('l.kind', $is('kind')))
             ->when($is('source') !== '', fn (Builder $q) => $q->where('l.source', $is('source')))
             // Una institución no vende planes de NexoSkill: filtra por lo que le interesa a la persona
-            ->when($is('plan') !== '', fn (Builder $q) => $q->where($platform ? 'l.plan' : 'l.interest', $is('plan')))
+            ->when($is('plan') !== '', fn (Builder $q) => $q->whereRaw($platform ? 'l.plan = ?' : 'lower(l.interest) = lower(?)', [$is('plan')]))
             ->when($is('tag') !== '', fn (Builder $q) => $q->whereRaw('? = ANY (l.tags)', [$is('tag')]))
             ->when($search !== '%%', fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('l.name', 'ilike', $search)->orWhere('l.email', 'ilike', $search)->orWhere('l.phone', 'like', $search)->orWhere('l.interest', 'ilike', $search)->orWhere('l.ruc', 'like', $search)));
     }
@@ -245,8 +261,10 @@ final readonly class LeadBook
     private function shown(Collection $rows): array
     {
         $staff = $this->side->staff();
+        $own = $this->side->own()?->of('LEAD', array_values($rows->pluck('id')->all())) ?? [];
 
         return array_values($rows->map(fn (stdClass $l): array => [
+            'first_name' => $l->first_name ?? $l->name, 'last_name' => $l->last_name ?? null, 'product' => $l->course_id ?? $l->bundle_id ?? null, 'own' => (object) ($own[$l->id] ?? []),
             'id' => $l->id, 'name' => $l->name, 'email' => $l->email, 'phone' => $l->phone, 'interest' => $l->interest, 'size' => $l->size, 'source' => $l->source, 'kind' => $l->kind ?? null,
             'stage_id' => $l->stage_id, 'owner_id' => $l->owner_id, 'owner' => $l->owner_id === null ? null : ($staff[$l->owner_id] ?? 'Ya no atiende'), 'amount' => $l->amount, 'close_on' => $l->close_on, 'plan' => $l->plan,
             'tags' => TicketFlow::words($l->tags), 'no_contact' => $l->no_contact, 'client_id' => $l->client_id ?? null, 'trial_until' => $l->trial_until ?? null, 'at' => $l->created_at, 'last_at' => $l->last_at,

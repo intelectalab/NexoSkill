@@ -59,7 +59,16 @@ final class CertificatesServiceProvider extends ServiceProvider
             });
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
                 Route::get('courses/{course}/certificates', [CertificateController::class, 'index'])->whereUuid('course');
-                Route::put('courses/{course}/certificates', [CertificateController::class, 'configure'])->whereUuid('course')->middleware(['may:certificates.manage', 'plan:CERTIFICATES']);
+                Route::prefix('courses/{course}')->whereUuid(['course', 'setting', 'template'])->middleware('may:certificates.manage')->group(function (): void {
+                    Route::post('certificates', [CertificateController::class, 'configure'])->middleware('plan:CERTIFICATES');
+                    // Sin decir cuál: el primero, que casi siempre es el único
+                    Route::put('certificates', [CertificateController::class, 'configureFirst'])->middleware('plan:CERTIFICATES');
+                    Route::put('certificates/{setting}', [CertificateController::class, 'configure'])->middleware('plan:CERTIFICATES');
+                    Route::delete('certificates/{setting}', [CertificateController::class, 'drop']);
+                    Route::post('certificate-templates', [TemplateController::class, 'saveOwn'])->middleware(['may:courses.edit', 'plan:CERTIFICATES']);
+                    Route::put('certificate-templates/{template}', [TemplateController::class, 'saveOwn'])->middleware('may:courses.edit');
+                    Route::delete('certificate-templates/{template}', [TemplateController::class, 'destroyOwn'])->middleware('may:courses.edit');
+                });
                 Route::post('issued-certificates/{certificate}/revoke', [CertificateController::class, 'revoke'])->whereUuid('certificate')->middleware('may:certificates.manage');
                 Route::post('issued-certificates/{certificate}/reissue', [CertificateController::class, 'reissue'])->whereUuid('certificate')->middleware('may:certificates.manage');
             });

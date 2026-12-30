@@ -115,6 +115,41 @@ export interface Person {
   guardian: { name: string; relationship: string; document: string } | null;
   /** Solo en la cuenta de una familia. */
   children: Child[];
+  phone: string | null;
+  document_type: DocumentType | null;
+  document_number: string | null;
+  last_seen_at: string | null;
+  created_at: string;
+  /** Los datos que agregó la institución: id del campo → valor. */
+  own: Record<string, string>;
+}
+export type DocumentType = 'DNI' | 'CE' | 'PASSPORT';
+/** Un dato que la institución pide a sus personas o a sus interesados. */
+export interface OwnField {
+  id: string;
+  name: string;
+  kind: 'TEXT' | 'NUMBER' | 'DATE' | 'CHOICE';
+  choices: string[];
+  required: boolean;
+  /** Lo ve la propia persona. */
+  seen: boolean;
+}
+export interface OwnFieldsPage {
+  data: OwnField[];
+  asks_birth_date: boolean;
+}
+/** Vacío: no se filtra por eso. */
+export interface PeopleFilter {
+  role: Role | '';
+  role_id: string;
+  q: string;
+  status: '' | Person['status'];
+  seen: '' | 'NEVER' | '30' | '90' | '180';
+  since: string;
+  own: Record<string, string>;
+  pending: boolean;
+  sort: 'name' | 'seen' | 'since' | 'status';
+  down: boolean;
 }
 
 export interface PersonInput {
@@ -123,6 +158,10 @@ export interface PersonInput {
   email: string;
   code: string;
   birth_date: string;
+  phone: string;
+  document_type: DocumentType;
+  document_number: string;
+  own: Record<string, string>;
 }
 
 export interface GuardianInput {
@@ -193,12 +232,40 @@ export const api = {
   changePassword: (current: string, password: string) =>
     request<Data<Me>>('PUT', '/me/password', { body: { current, password } }).then(data),
 
-  people: (role: Role, q: string, page: number, signal: AbortSignal, pending = false) =>
-    request<PersonPage>(
+  people: (filter: PeopleFilter, page: number, signal: AbortSignal, per = 25) => {
+    const { own, pending, down, ...rest } = filter;
+    const chosen = Object.entries({ ...rest, page: String(page), per: String(per) }).filter(
+      ([, value]) => value !== '',
+    );
+    const query = new URLSearchParams(chosen);
+    for (const [id, value] of Object.entries(own)) if (value) query.set(`own[${id}]`, value);
+    if (pending) query.set('pending', '1');
+    if (down) query.set('down', '1');
+    return request<PersonPage>('GET', `/people?${query.toString()}`, { signal });
+  },
+  personCourses: (id: string, signal: AbortSignal) =>
+    request<
+      Data<{ id: string; title: string; role: 'TEACHER' | 'ASSISTANT' | 'TUTOR' | 'STUDENT' }[]>
+    >('GET', `/people/${id}/courses`, { signal }).then(data),
+  ownFields: (about: 'people' | 'leads', signal?: AbortSignal) =>
+    request<OwnFieldsPage>('GET', `/own-fields/${about}`, signal ? { signal } : {}),
+  saveOwnFields: (about: 'people' | 'leads', fields: (Omit<OwnField, 'id'> & { id?: string })[]) =>
+    request<OwnFieldsPage>('PUT', `/own-fields/${about}`, { body: { fields } }),
+  mineOwn: (signal: AbortSignal) =>
+    request<Data<{ name: string; value: string; kind: OwnField['kind'] }[]>>(
       'GET',
-      `/people?${new URLSearchParams({ role, q, page: String(page), ...(pending ? { pending: '1' } : {}) }).toString()}`,
-      { signal },
-    ),
+      '/me/own-fields',
+      {
+        signal,
+      },
+    ).then(data),
+  askBirthDate: (asks_birth_date: boolean) =>
+    request<OwnFieldsPage>('PUT', '/people-rules', { body: { asks_birth_date } }),
+  importStaff: (file: File) => {
+    const body = new FormData();
+    body.set('file', file);
+    return request<Data<ImportResult>>('POST', '/people/import/staff', { body }).then(data);
+  },
   create: (role: Role, input: PersonInput, role_id?: string) =>
     request<{ data: Person; key: string | null }>('POST', '/people', {
       body: { role, ...input, ...(role_id ? { role_id } : {}) },

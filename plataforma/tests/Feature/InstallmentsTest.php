@@ -21,7 +21,7 @@ beforeEach(function (): void {
     $this->as = fn (string $who) => $this->school->call('DELETE', '/session') && $this->school->signIn("$who@ejemplo.test")->assertOk();
     $this->course = function (string $title, string $price = '100', int $parts = 3): string {
         $id = $this->school->call('POST', '/courses', ['title' => $title])->assertCreated()->json('data.id');
-        $section = $this->school->call('POST', "/courses/$id/sections", ['title' => 'Unidad 1'])->json('data.sections.0.id');
+        $section = $this->school->call('POST', "/courses/$id/sections", ['title' => 'Módulo 1'])->json('data.sections.0.id');
         foreach (['Uno', 'Dos'] as $item) {
             $this->school->call('POST', "/courses/$id/items", ['section_id' => $section, 'type' => 'LINK', 'title' => $item, 'url' => 'https://ejemplo.test/'])->assertCreated();
         }
@@ -31,7 +31,7 @@ beforeEach(function (): void {
         return $id;
     };
     $this->bundle = fn (array $courses, string $price = '150', int $parts = 1) => $this->school->call('POST', '/sales/bundles', ['title' => 'Todo ciencias', 'summary' => '', 'price' => $price, 'parts' => $parts, 'listed' => true, 'courses' => $courses]);
-    $this->coupon = fn (array $change = []) => $this->school->call('POST', '/sales/coupons', ['code' => 'verano27', 'percent' => 15, 'course_id' => null, 'max_uses' => 1, 'starts_on' => '2027-01-01', 'ends_on' => '2027-01-31', 'active' => true, ...$change]);
+    $this->coupon = fn (array $change = []) => $this->school->call('POST', '/sales/coupons', ['code' => 'verano27', 'percent' => 15, 'courses' => null, 'max_uses' => 1, 'starts_on' => '2027-01-01', 'ends_on' => '2027-01-31', 'active' => true, ...$change]);
     $this->inside = fn (string $who): array => School::db()->table('enrollments')->where('student_id', $this->$who)->where('status', 'ACTIVE')->pluck('course_id')->sort()->values()->all();
     $this->orders = fn (string $status): array => $this->school->call('GET', "/sales?status=$status")->assertOk()->json('data');
     // Luis compra en tres cuotas y la institución confirma la primera
@@ -180,13 +180,13 @@ it('un cupón descuenta, tiene límite y vuelve a servir si la orden se anula', 
 it('rechaza un cupón que no corresponde', function (array $change, string $day): void {
     $course = ($this->course)('Álgebra');
     $other = ($this->course)('Biología');
-    ($this->coupon)(($change['course_id'] ?? null) === 'otro' ? ['course_id' => $other] : $change)->assertOk();
+    ($this->coupon)(($change['courses'] ?? null) === 'otro' ? ['courses' => [$other]] : $change)->assertOk();
     $this->travelTo("$day 10:00:00");
     ($this->as)('luis');
     $this->school->call('POST', "/catalog/$course", ['coupon' => 'VERANO27'])->assertJsonValidationErrorFor('coupon');
     // Sin él, se compra igual
     $this->school->call('POST', "/catalog/$course")->assertCreated()->assertJsonPath('data.total', '100.00');
-})->with([[['active' => false], '2027-01-31'], [[], '2027-02-01'], [['starts_on' => '2027-01-31'], '2027-01-30'], [['course_id' => 'otro'], '2027-01-31']]);
+})->with([[['active' => false], '2027-01-31'], [[], '2027-02-01'], [['starts_on' => '2027-01-31'], '2027-01-30'], [['courses' => 'otro'], '2027-01-31']]);
 
 it('quien compra no ve la lista de cupones', function (): void {
     ($this->coupon)();

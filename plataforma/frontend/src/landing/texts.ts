@@ -114,7 +114,7 @@ export const texts = {
       {
         name: 'Organiza tu curso',
         title: 'Seguridad en el trabajo',
-        text: 'Crea secciones y combina materiales.',
+        text: 'Crea módulos y combina materiales.',
         list: [
           'Video con preguntas',
           'Guía en PDF',

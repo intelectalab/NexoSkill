@@ -20,6 +20,9 @@ final readonly class WriteCourse implements AuthoredCourses
     public function create(array $about, array $sections): array
     {
         $data = $this->setup->read($about, isNew: true);
+        $this->setup->checkWays(null, $data);
+        // Con qué forma de entrar nace lo decide la institución
+        $data += DB::table('tenant_settings')->value('enroll_self_first') ? ['self_enroll' => true] : [];
         $id = (string) Str::uuid7();
 
         return DB::transaction(function () use ($id, $data, $sections): array {

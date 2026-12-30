@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses;
 
+use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Courses\Application\AdvanceWaitlists;
 use App\Modules\Courses\Application\CarryCourse;
 use App\Modules\Courses\Application\Categories;
+use App\Modules\Courses\Application\ChangedCourses;
 use App\Modules\Courses\Application\CompletePractice;
 use App\Modules\Courses\Application\Completions;
 use App\Modules\Courses\Application\Contracts\AuthoredCourses;
@@ -36,15 +38,18 @@ use App\Modules\Courses\Application\Standings;
 use App\Modules\Courses\Application\TurnEnrollments;
 use App\Modules\Courses\Application\Waitlist;
 use App\Modules\Courses\Application\WriteCourse;
+use App\Modules\Courses\Domain\Events\DraftChanged;
 use App\Modules\Courses\Domain\Events\SeatFreed;
 use App\Modules\Courses\Http\CategoryController;
 use App\Modules\Courses\Http\ContentController;
 use App\Modules\Courses\Http\CourseController;
 use App\Modules\Courses\Http\GroupController;
+use App\Modules\Courses\Http\KeepPublished;
 use App\Modules\Courses\Http\LearnController;
 use App\Modules\Courses\Http\ParticipantController;
 use App\Modules\Courses\Http\PathController;
 use App\Modules\Practice\Domain\Events\PracticeFinished;
+use App\Modules\Questions\Domain\Events\AnswersGraded;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
@@ -83,6 +88,11 @@ final class CoursesServiceProvider extends ServiceProvider
         RateLimiter::for('join-course', fn (Request $request): Limit => Limit::perMinute(10)->by('join-course|'.$request->session()->getId()));
         Event::listen(PracticeFinished::class, [CompletePractice::class, 'handle']);
 
+        // Un curso ya publicado se publica solo con cada cambio, al terminar la petición que lo cambió
+        $this->app->scoped(ChangedCourses::class);
+        Event::listen(DraftChanged::class, fn (DraftChanged $e) => app(ChangedCourses::class)->add($e->courseId));
+        Route::pushMiddlewareToGroup('institution', KeepPublished::class);
+        Event::listen([GradeChanged::class, AnswersGraded::class], [Progress::class, 'whenGraded']);
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::middleware('person:STUDENT')->prefix('learn/courses')->group(function (): void {
                 Route::get('/', [LearnController::class, 'index']);
@@ -119,19 +129,19 @@ final class CoursesServiceProvider extends ServiceProvider
 
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
                 Route::get('courses', [CourseController::class, 'index']);
-                Route::post('courses', [CourseController::class, 'store'])->middleware('may:courses.edit');
+                Route::post('courses', [CourseController::class, 'store'])->middleware('may:courses.create');
                 Route::get('course-people', [CourseController::class, 'people']);
                 Route::get('groups', [GroupController::class, 'index']);
 
                 Route::prefix('courses/{course}')->whereUuid('course')->group(function (): void {
                     Route::get('/', [CourseController::class, 'show']);
                     Route::put('/', [CourseController::class, 'update'])->middleware('may:courses.edit');
-                    Route::post('copy', [CourseController::class, 'copy'])->middleware('may:courses.edit');
+                    Route::post('copy', [CourseController::class, 'copy'])->middleware('may:courses.create');
                     Route::put('archived', [CourseController::class, 'archive'])->middleware('may:courses.edit');
                     Route::delete('/', [CourseController::class, 'destroy'])->middleware('may:courses.edit');
-                    Route::put('schedule', [CourseController::class, 'schedule'])->middleware('may:courses.edit');
+                    Route::put('schedule', [CourseController::class, 'schedule'])->middleware('may:courses.publish');
                     Route::put('cover', [CourseController::class, 'cover'])->middleware('may:courses.edit');
-                    Route::post('publish', [CourseController::class, 'publish'])->middleware('may:courses.edit');
+                    Route::post('publish', [CourseController::class, 'publish'])->middleware('may:courses.publish');
                     Route::put('teachers', [CourseController::class, 'teachers'])->middleware('may:courses.edit');
                     Route::get('files/{file}', [CourseController::class, 'fileLink'])->whereUuid('file');
                     Route::post('sections', [ContentController::class, 'addSection'])->middleware('may:courses.edit');
@@ -167,6 +177,11 @@ final class CoursesServiceProvider extends ServiceProvider
                     Route::post('move', [ContentController::class, 'moveItem'])->middleware('may:courses.edit');
                     Route::post('copy', [ContentController::class, 'copyItem'])->middleware('may:courses.edit');
                 });
+            });
+
+            Route::middleware(['person:COORDINATOR', 'may:institution.manage'])->group(function (): void {
+                Route::get('enroll-ways', [CourseController::class, 'ways']);
+                Route::put('enroll-ways', [CourseController::class, 'allowWays']);
             });
 
             Route::middleware(['person:COORDINATOR', 'may:courses.edit'])->prefix('course-categories')->group(function (): void {

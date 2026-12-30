@@ -157,6 +157,7 @@ it('cambiar una nota exige un motivo y guarda la anterior', function (): void {
 });
 
 it('los pesos y los grupos cambian el promedio solo al publicar, y antes dice a cuántos', function (): void {
+    School::changesWait();
     $course = ($this->course)($this->task, $this->task);
     ($this->as)('docente');
     foreach ([1 => '10', 2 => '20'] as $n => $grade) {

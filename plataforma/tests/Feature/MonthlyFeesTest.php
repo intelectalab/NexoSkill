@@ -23,7 +23,7 @@ beforeEach(function (): void {
     $this->level = fn (string $level) => School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['level' => $level]);
     ($this->as)('admin');
     $this->course = $this->school->call('POST', '/courses', ['title' => 'Álgebra'])->json('data.id');
-    $section = $this->school->call('POST', "/courses/{$this->course}/sections", ['title' => 'Unidad 1'])->json('data.sections.0.id');
+    $section = $this->school->call('POST', "/courses/{$this->course}/sections", ['title' => 'Módulo 1'])->json('data.sections.0.id');
     $this->school->call('POST', "/courses/{$this->course}/items", ['section_id' => $section, 'type' => 'LINK', 'title' => 'Inicio', 'url' => 'https://ejemplo.test/a'])->assertCreated();
     $this->school->call('POST', "/courses/{$this->course}/publish")->assertOk();
     foreach ([$this->luis, $this->eva] as $student) {

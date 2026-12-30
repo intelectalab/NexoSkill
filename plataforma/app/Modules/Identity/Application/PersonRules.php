@@ -24,17 +24,21 @@ final class PersonRules
         'birth_date.*' => 'La fecha de nacimiento no es válida. Usa día/mes/año.',
         'guardian_name.*' => 'Escribe el nombre del apoderado, en hasta 120 letras.',
         'guardian_relationship.*' => 'El parentesco es madre, padre o tutor.',
+        'phone.*' => 'El teléfono lleva de 6 a 20 números; puede empezar con +.',
+        'document_type.*' => 'Elige qué documento es.',
+        'document_number.*' => 'El documento lleva de 6 a 20 letras o números. Un DNI, 8 números.',
         'guardian_document.*' => 'Escribe el documento del apoderado, en hasta 20 letras o números.',
     ];
 
     /**
      * @param  array<string, mixed>  $data
+     * @param  bool  $birth  si la institución exige la fecha de nacimiento
      * @return array{array<string, string|null>, array<string, string>} datos limpios y el primer error de cada campo
      */
-    public static function check(array $data, Role $role): array
+    public static function check(array $data, Role $role, bool $birth = true): array
     {
         $clean = [];
-        foreach (['first_name', 'last_name', 'email', 'code', 'birth_date', 'guardian_name', 'guardian_relationship', 'guardian_document'] as $field) {
+        foreach (['first_name', 'last_name', 'email', 'code', 'birth_date', 'guardian_name', 'guardian_relationship', 'guardian_document', 'phone', 'document_type', 'document_number'] as $field) {
             $value = $data[$field] ?? null;
             $value = is_scalar($value) ? trim((string) preg_replace('/\s+/u', ' ', (string) $value)) : '';
             $clean[$field] = $value === '' ? null : $value;
@@ -43,6 +47,11 @@ final class PersonRules
         $clean['email'] = $clean['email'] === null ? null : mb_strtolower($clean['email']);
         $clean['code'] = $clean['code'] === null ? null : mb_strtoupper($clean['code']);
         $clean['guardian_relationship'] = $clean['guardian_relationship'] === null ? null : mb_strtoupper($clean['guardian_relationship']);
+
+        $clean['phone'] = $clean['phone'] === null ? null : preg_replace('/[\s().-]/', '', $clean['phone']);
+        $clean['document_number'] = $clean['document_number'] === null ? null : mb_strtoupper($clean['document_number']);
+        // En una lista solo viene el número: ocho cifras son un DNI
+        $clean['document_type'] = $clean['document_number'] === null ? null : ($clean['document_type'] ?? (preg_match('/^\d{8}$/', $clean['document_number']) === 1 ? 'DNI' : 'CE'));
 
         $student = $role === Role::Student;
         if (! $student) {
@@ -54,7 +63,10 @@ final class PersonRules
             'last_name' => ['required', 'string', 'max:80'],
             'email' => [$student ? 'required_without:code' : 'required', 'nullable', 'string', 'email', 'max:254'],
             'code' => ['nullable', 'string', 'regex:/^[A-Z0-9][A-Z0-9._-]{2,39}$/D'],
-            'birth_date' => [$student ? 'required' : 'nullable', 'nullable', 'date_format:Y-m-d', 'before:today', 'after:1900-01-01'],
+            'birth_date' => [$student && $birth ? 'required' : 'nullable', 'nullable', 'date_format:Y-m-d', 'before:today', 'after:1900-01-01'],
+            'phone' => ['nullable', 'string', 'regex:/^\+?\d{6,19}$/D'],
+            'document_type' => ['nullable', Rule::in(['DNI', 'CE', 'PASSPORT'])],
+            'document_number' => ['nullable', 'string', $clean['document_type'] === 'DNI' ? 'regex:/^\d{8}$/D' : 'regex:/^[A-Z0-9-]{6,20}$/D'],
             // Los tres datos del apoderado, o ninguno
             'guardian_name' => ['nullable', 'required_with:guardian_relationship,guardian_document', 'string', 'max:120'],
             'guardian_relationship' => ['nullable', 'required_with:guardian_name,guardian_document', Rule::in(Guardian::RELATIONSHIPS)],
@@ -70,6 +82,7 @@ final class PersonRules
         return new NewPerson(
             (string) $clean['first_name'], (string) $clean['last_name'], $clean['email'], $clean['code'], $clean['birth_date'],
             $clean['guardian_name'] === null ? null : new Guardian($clean['guardian_name'], (string) $clean['guardian_relationship'], (string) $clean['guardian_document']),
+            $clean['phone'], $clean['document_type'], $clean['document_number'],
         );
     }
 }

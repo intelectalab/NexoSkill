@@ -5,7 +5,10 @@ import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { Notice } from '../../ui/Notice';
 import { useSubmit } from '../../ui/useSubmit';
-import { type AccessKey, api, type Person } from '../api';
+import { Link } from '../../ui/Link';
+import { useLoad } from '../../ui/useLoad';
+import { useSay } from '../../template';
+import { type AccessKey, api, type OwnFieldsPage, type Person } from '../api';
 import { texts } from '../texts';
 import { Authorization } from './Authorization';
 import { Children } from './Children';
@@ -19,11 +22,13 @@ export function PersonDialog({
   person: initial,
   isNew = false,
   isMe,
+  asks,
   onChanged,
   onKey,
   onClose,
 }: {
   person: Person;
+  asks: OwnFieldsPage | null;
   /** Se acaba de crear: falta agregar a sus alumnos. */
   isNew?: boolean;
   isMe: boolean;
@@ -32,6 +37,7 @@ export function PersonDialog({
   onClose: () => void;
 }) {
   const [person, setPerson] = useState(initial);
+  const [where] = useLoad((signal) => api.personCourses(initial.id, signal), initial.id);
   const [notice, setNotice] = useState<string | null>(
     isNew ? texts.family.created(initial.email ?? '') : null,
   );
@@ -41,6 +47,10 @@ export function PersonDialog({
     email: initial.email ?? '',
     code: initial.code ?? '',
     birth_date: initial.birth_date ?? '',
+    phone: initial.phone ?? '',
+    document_type: initial.document_type ?? 'DNI',
+    document_number: initial.document_number ?? '',
+    own: initial.own,
   });
 
   const changed = (next: Person, message: string | null) => {
@@ -70,6 +80,7 @@ export function PersonDialog({
     changed(await api.changeStatus(person.id, action), null);
   });
 
+  const say = useSay();
   const setsRoles = useMay('roles.manage');
   const suspended = person.status === 'SUSPENDED';
   const problem = details.message ?? access.message ?? phone.message ?? status.message;
@@ -95,12 +106,36 @@ export function PersonDialog({
             role={person.role}
             value={input}
             errors={details.fields}
+            asks={asks}
             onChange={setInput}
           />
           <Button type="submit" disabled={details.busy} className="justify-self-start">
             {t.save}
           </Button>
         </form>
+
+        {person.role !== 'PARENT' && where !== null && (
+          <section className="border-line grid gap-2 border-t pt-5">
+            <h3 className="text-xl font-bold">{t.courses}</h3>
+            {where.length === 0 ? (
+              <p className="text-muted">{t.noCourses}</p>
+            ) : (
+              <ul className="divide-line grid divide-y">
+                {where.map((c) => (
+                  <li
+                    key={`${c.id}${c.role}`}
+                    className="flex flex-wrap items-center justify-between gap-x-4 py-1"
+                  >
+                    <Link to={`/cursos/${c.id}`} className="min-w-0 py-2 break-words">
+                      {c.title}
+                    </Link>
+                    <span className="text-muted">{say(t.courseRoles[c.role])}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
         {!isMe && setsRoles && (person.role === 'TEACHER' || person.role === 'COORDINATOR') && (
           <RolePicker key={person.role_id} person={person} onChanged={changed} />

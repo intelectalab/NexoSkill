@@ -4,6 +4,7 @@ import { PageNote, PageTitle } from '../../ui/PageTitle';
 import { useState } from 'react';
 
 import type { Permission } from '../../permissions';
+import { navigate } from '../../router';
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
 import { Confirm } from '../../ui/Confirm';
@@ -26,6 +27,19 @@ const forKind = (all: PermissionInfo[], kind: string) =>
     : kind === 'TEACHER'
       ? all.filter((p) => !p.only_administrators)
       : [];
+
+/** «Cursos 7 de 9 · Ventas 0 de 1»: dónde está recortado. */
+const byGroup = (options: PermissionInfo[], role: RoleInfo) =>
+  [...new Set(options.map((p) => p.group))]
+    .map((group) => {
+      const all = options.filter((p) => p.group === group);
+      return t.group(
+        group,
+        all.filter((p) => role.permissions.includes(p.code)).length,
+        all.length,
+      );
+    })
+    .join(' · ');
 
 export function Roles() {
   const [page, error, setPage] = useLoad((signal) => roles.list(signal), 'roles');
@@ -58,12 +72,16 @@ export function Roles() {
                     <p className="text-muted">
                       {[
                         !role.system && t.kinds[role.base_role],
-                        t.people(role.people),
                         of > 0 && t.count(role.permissions.length, of),
                       ]
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
+                    {of > 0 && role.permissions.length < of && (
+                      <p className="text-muted text-[0.9375rem]">
+                        {byGroup(forKind(permissions, role.base_role), role)}
+                      </p>
+                    )}
                     {(role.locked || role.mine) && (
                       <p className="text-muted text-[0.9375rem]">
                         {!role.locked
@@ -74,6 +92,18 @@ export function Roles() {
                       </p>
                     )}
                   </div>
+                  {role.people > 0 ? (
+                    <button
+                      type="button"
+                      aria-label={`${t.people(role.people)}: ${role.name}`}
+                      onClick={() => navigate('/usuarios', { open: `role:${role.id}` })}
+                      className="text-brand-ink min-h-11 font-semibold underline"
+                    >
+                      {t.people(role.people)}
+                    </button>
+                  ) : (
+                    <span className="text-muted">{t.people(0)}</span>
+                  )}
                   {!role.locked && !role.mine && (
                     <Button
                       look="plain"

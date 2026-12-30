@@ -129,6 +129,7 @@ it('la prórroga de una persona vale para su grupo, y devolver el trabajo se lo 
 });
 
 it('cambiar la rúbrica después no cambia lo ya calificado', function (): void {
+    School::changesWait();
     $at = ($this->publish)(['criteria' => $this->rubric]);
     foreach (['ana', 'beto'] as $who) {
         ($this->as)($who);

@@ -9,4 +9,15 @@ interface CourseCategories
 {
     /** @return list<array{name: string, drawing: string|null}> en el orden que eligió la institución */
     public function shown(): array;
+
+    /** @return list<array{id: string, name: string, drawing: string|null, courses: int}> */
+    public function all(): array;
+
+    /**
+     * Los cursos publicados de cada categoría. La que no existe no viene.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, list<string>>
+     */
+    public function published(array $ids): array;
 }

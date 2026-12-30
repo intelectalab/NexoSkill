@@ -147,7 +147,10 @@ describe('certificados', () => {
       courses: [],
     };
     const course = { title: 'Fracciones', templates: [design], pass: '11' };
-    const settings = {
+    const setting = {
+      id: 'g1',
+      name: 'Certificado',
+      given: 1,
       is_enabled: true,
       template_id: 't1',
       needs_pass: true,
@@ -159,13 +162,13 @@ describe('certificados', () => {
     const one = { ...certificate, id: 'k1', student_id: 'a1', reason: null };
     const revoked = {
       ...course,
-      settings,
+      gives: [setting],
       issued: [{ ...one, state: 'REVOKED', reason: 'Nombre mal escrito' }],
       waiting: [{ student_id: 'a1', name: 'Ana Prueba', missing: [], revoked: true }],
     };
     routes = {
       'GET /courses/c1/certificates': () =>
-        json({ ...course, settings, issued: [one], waiting: [] }),
+        json({ ...course, gives: [setting], issued: [one], waiting: [] }),
       'POST /issued-certificates/k1/revoke': () => json(revoked),
       'POST /issued-certificates/k1/reissue': () =>
         json({ message: 'Todavía no cumple.', code: 'NOT_READY' }, 409),

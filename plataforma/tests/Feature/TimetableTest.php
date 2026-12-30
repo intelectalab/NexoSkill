@@ -29,6 +29,7 @@ beforeEach(function (): void {
 });
 
 it('el docente arma su semana, y la ven sus alumnos y sus familias', function (): void {
+    School::changesWait();
     ($this->put)()->assertCreated()->assertJsonPath('data.0.name', 'Álgebra')->assertJsonPath('data.0.starts', '08:00')->assertJsonPath('data.0.ends', '09:30');
     ($this->put)(['course_id' => null, 'title' => 'Reunión de tutores', 'weekday' => 2])->assertCreated()->assertJsonCount(2, 'data');
     // El nombre que se cambia en el borrador no se adelanta

@@ -70,7 +70,7 @@ it('la base no acepta un segundo certificado vigente', function (): void {
     ($this->as)('ana');
     ($this->read)();
     // La otra petición, la que llega al mismo tiempo y no vio al primero
-    $second = app(TenantContext::class)->runForTenant($this->school->tenant, fn () => app(TenantContext::class)->elevate(fn () => app(Issuer::class)->again($this->course, $this->ana)));
+    $second = app(TenantContext::class)->runForTenant($this->school->tenant, fn () => app(TenantContext::class)->elevate(fn () => app(Issuer::class)->again($this->course, $this->ana, null)));
     expect($second)->toBeFalse()->and(($this->given)())->toBe(1);
 });
 
@@ -118,7 +118,7 @@ it('cualquiera con el código lo comprueba sin cuenta, y no ve nada más', funct
 
     $seen = $this->school->call('GET', '/certificates/'.strtolower($code))->assertOk()->assertHeader('X-Robots-Tag', 'noindex')
         ->assertJsonPath('data.student', 'Ana Prueba')->assertJsonPath('data.title', 'Primeros auxilios')->assertJsonPath('data.hours', 40)->assertJsonPath('data.signer.name', 'Rosa Díaz');
-    expect(array_keys($seen->json('data')))->toBe(['code', 'student', 'title', 'grade', 'issued_at', 'expires_at', 'revoked_at', 'state', 'institution', 'hours', 'heading', 'body', 'color', 'layout', 'signer', 'qr'])
+    expect(array_keys($seen->json('data')))->toBe(['code', 'heading', 'student', 'title', 'grade', 'issued_at', 'expires_at', 'revoked_at', 'state', 'institution', 'hours', 'body', 'color', 'layout', 'signer', 'qr'])
         ->and(json_encode($seen->json()))->not->toContain('ana@ejemplo.test')->not->toContain($this->ana);
     $this->school->call('GET', '/certificates/ZZZZ-ZZZZ-ZZZZ')->assertNotFound();
 
@@ -194,7 +194,7 @@ it('solo quien dicta el curso los configura y los anula', function (): void {
 it('un curso duplicado entrega el mismo certificado, y el alumno sabe si su curso da uno', function (): void {
     ($this->open)([$this->page], ['needs_pass' => false, 'hours' => 12]);
     $copy = $this->school->call('POST', "/courses/{$this->course}/copy", ['title' => 'Primeros auxilios, abril'])->assertCreated()->json('data');
-    $this->school->call('GET', "/courses/{$copy['id']}/certificates")->assertJsonPath('data.settings.is_enabled', true)->assertJsonPath('data.settings.hours', 12)->assertJsonPath('data.settings.signer_name', 'Rosa Díaz');
+    $this->school->call('GET', "/courses/{$copy['id']}/certificates")->assertJsonPath('data.gives.0.is_enabled', true)->assertJsonPath('data.gives.0.hours', 12)->assertJsonPath('data.gives.0.signer_name', 'Rosa Díaz');
     $this->school->call('POST', "/courses/{$copy['id']}/participants", ['student_ids' => [$this->ana]])->assertOk();
     $this->school->call('POST', "/courses/{$copy['id']}/publish")->assertOk();
     ($this->as)('ana');
@@ -206,4 +206,21 @@ it('un curso duplicado entrega el mismo certificado, y el alumno sabe si su curs
     $this->school->call('PUT', "/courses/{$copy['id']}/certificates", [...$this->settings, 'is_enabled' => false])->assertOk();
     ($this->as)('ana');
     $this->school->call('GET', "/learn/courses/{$copy['id']}")->assertJsonPath('data.gives_certificate', false);
+});
+
+it('un curso da dos: uno por terminar y otro por aprobar, con su plantilla propia; y la copia los da igual', function (): void {
+    $this->course = $this->school->call('POST', '/courses', ['title' => 'Primeros auxilios'])->json('data.id');
+    $own = $this->school->call('POST', "/courses/{$this->course}/certificate-templates", ['name' => 'Aprobación', 'title' => 'Aprobó', 'body' => 'por aprobar el curso', 'color' => '#123456'])->assertOk()->json('id');
+    $all = $this->school->call('POST', "/courses/{$this->course}/certificates", ['name' => 'Participación', 'is_enabled' => true, 'needs_pass' => false])->assertOk()->json('data');
+    $all = $this->school->call('POST', "/courses/{$this->course}/certificates", ['name' => 'Aprobación', 'is_enabled' => true, 'needs_pass' => true, 'template_id' => $own])->assertOk()->json('data');
+    expect(array_column($all['gives'], 'name'))->toBe(['Participación', 'Aprobación'])->and($all['templates'][0])->toMatchArray(['id' => $own, 'own' => true]);
+    // La plantilla de un curso no se ofrece en otro ni en la lista de la institución
+    $other = $this->school->call('POST', '/courses', ['title' => 'Otro'])->json('data.id');
+    expect(array_column($this->school->call('GET', "/courses/$other/certificates")->json('data.templates'), 'id'))->not->toContain($own);
+    $this->school->call('POST', "/courses/$other/certificates", ['name' => 'X', 'is_enabled' => true, 'needs_pass' => false, 'template_id' => $own])->assertJsonValidationErrorFor('template_id');
+    $copy = $this->school->call('POST', "/courses/{$this->course}/copy", ['title' => 'Copia'])->assertCreated()->json('data.id');
+    $gives = $this->school->call('GET', "/courses/$copy/certificates")->json('data');
+    expect(array_column($gives['gives'], 'name'))->toBe(['Participación', 'Aprobación'])->and($gives['gives'][1]['template_id'])->toBe($gives['templates'][0]['id'])->not->toBe($own)->and($gives['templates'][0]['title'])->toBe('Aprobó');
+    // Con uno dado ya no se elimina; sin ninguno, sí
+    $this->school->call('DELETE', "/courses/$copy/certificates/{$gives['gives'][0]['id']}")->assertOk()->assertJsonCount(1, 'data.gives');
 });

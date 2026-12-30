@@ -27,7 +27,7 @@ beforeEach(function (): void {
     $this->as = fn (string $who) => $this->school->call('DELETE', '/session') && $this->school->signIn("$who@ejemplo.test")->assertOk();
     $this->course = function (string $title): string {
         $id = $this->school->call('POST', '/courses', ['title' => $title])->assertCreated()->json('data.id');
-        $section = $this->school->call('POST', "/courses/$id/sections", ['title' => 'Unidad 1'])->json('data.sections.0.id');
+        $section = $this->school->call('POST', "/courses/$id/sections", ['title' => 'Módulo 1'])->json('data.sections.0.id');
         $this->school->call('POST', "/courses/$id/items", ['section_id' => $section, 'type' => 'LINK', 'title' => 'Uno', 'url' => 'https://ejemplo.test/'])->assertCreated();
         $this->school->call('POST', "/courses/$id/publish")->assertOk();
 

@@ -64,7 +64,9 @@ export interface Missing {
 export interface Rule {
   visible: boolean;
   required: boolean;
-  completion: 'VIEW' | 'MANUAL' | 'READ' | 'SUBMIT' | 'POST' | 'WATCH';
+  completion: 'VIEW' | 'MANUAL' | 'READ' | 'SUBMIT' | 'POST' | 'WATCH' | 'PASS';
+  /** Con PASS: el porcentaje que se pide. Null: la nota de aprobar del curso. */
+  min_percent?: number | null;
   comments?: boolean;
   opens_at: string | null;
   closes_at: string | null;
@@ -87,8 +89,10 @@ export interface DraftItem {
   type: ItemType;
   title: string;
   text: string | null;
-  /** Un enlace, en otra pestaña. */
-  new_tab?: boolean;
+  /** Cómo se abre un enlace. */
+  show?: LinkShow;
+  /** Cuál de los certificados del curso muestra. Null: el primero. */
+  certificate_id?: string | null;
   /** Cómo se presenta el sitio de un enlace. */
   preview?: LinkPreview | null;
   /** Un archivo, si se ofrece descargarlo. */
@@ -162,6 +166,7 @@ export type SetupInput = Partial<
   }
 >;
 
+/** `sections`: lo que en pantalla se llama «módulo». Unidad, sección y módulo son lo mismo. */
 export interface Draft {
   id: string;
   /** Las secciones que puede tener cada elemento. */
@@ -205,6 +210,8 @@ export interface Draft {
   enroll_key?: string | null;
   /** Gratuito: cualquiera de la institución se inscribe por su cuenta. */
   self_enroll?: boolean;
+  /** Las formas de entrar que permite la institución. */
+  ways?: ('SELF' | 'KEY')[];
   /** Se publica solo en ese momento. */
   publish_at?: string | null;
   /** Por qué no pudo. */
@@ -258,7 +265,8 @@ export interface ItemInput {
   type: ItemType;
   title: string;
   text?: string;
-  new_tab?: boolean;
+  show?: LinkShow;
+  certificate_id?: string | null;
   preview?: LinkPreview | null;
   download?: boolean;
   url?: string;
@@ -286,10 +294,14 @@ export interface ShareInput extends Pick<
   type: 'LABEL' | 'LINK' | 'VIDEO' | 'DOCUMENT' | 'AUDIO';
 }
 
+/** Dentro del curso, en una ventana sobre él, en otra pestaña o, solo en los de antes, saliendo del curso. */
+export type LinkShow = 'PAGE' | 'WINDOW' | 'TAB' | 'SAME';
 export interface LinkPreview {
   title: string;
   /** Una copia guardada en la institución. */
   image: string | null;
+  /** Si el sitio se deja ver dentro de otra página. */
+  frames?: boolean | null;
 }
 
 export interface Category {
@@ -444,7 +456,10 @@ export interface OpenItem {
   content: {
     text?: string;
     preview?: LinkPreview | null;
+    show?: LinkShow;
+    /** Lo que se publicó antes de que hubiera `show`. */
     new_tab?: boolean;
+    certificate_id?: string | null;
     download?: boolean;
     url?: string;
     file?: FileInfo;

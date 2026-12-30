@@ -32,7 +32,7 @@ beforeEach(function (): void {
         $id = $this->school->call('POST', '/courses', ['title' => 'Seguridad'])->assertCreated()->json('data.id');
         ($this->section)($id, 'Bienvenida');
         // La que trae todo curso nuevo
-        School::asSystem(fn ($db) => $db->table('course_sections')->where('course_id', $id)->where('title', 'Unidad 1')->delete());
+        School::asSystem(fn ($db) => $db->table('course_sections')->where('course_id', $id)->whereRaw('position = (select min(s.position) from course_sections s where s.course_id = course_sections.course_id)')->delete());
         foreach (range(1, $modules) as $n) {
             ($this->section)($id, "Módulo $n");
         }
@@ -191,7 +191,7 @@ it('pagando todo junto hay descuento y se abre todo', function (): void {
 
 it('un cupón baja cada pago y la suma cuadra', function (): void {
     $course = ($this->course)(['initial' => '99.99']);
-    $this->school->call('POST', '/sales/coupons', ['code' => 'VERANO', 'percent' => 15, 'course_id' => null, 'max_uses' => 5, 'starts_on' => '2027-01-01', 'ends_on' => '2027-02-28', 'active' => true])->assertOk();
+    $this->school->call('POST', '/sales/coupons', ['code' => 'VERANO', 'percent' => 15, 'courses' => null, 'max_uses' => 5, 'starts_on' => '2027-01-01', 'ends_on' => '2027-02-28', 'active' => true])->assertOk();
     ($this->as)('luis');
     $quote = $this->school->call('POST', '/catalog/quote', ['id' => $course, 'bundle' => false, 'coupon' => 'verano'])->assertOk()->json('data');
     $this->school->call('POST', "/catalog/$course", ['parts' => 6, 'coupon' => 'verano'])->assertCreated();

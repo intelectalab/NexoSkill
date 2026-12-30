@@ -18,4 +18,6 @@ enum Completion: string
     case Post = 'POST';
     /** Al ver el video hasta el final */
     case Watch = 'WATCH';
+    /** Al sacar la nota que se pide */
+    case Pass = 'PASS';
 }

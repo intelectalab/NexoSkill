@@ -174,7 +174,7 @@ it('en modo edición la sección se renombra, se oculta y sus elementos se arras
   routes['POST /items/a/move'] = () => json({ data: course() });
   render(<CourseEditor id="c1" />);
   await userEvent.click(await screen.findByRole('switch', { name: 'Modo edición' }));
-  const name = screen.getByLabelText('Nombre de la sección: Unidad 1');
+  const name = screen.getByLabelText('Nombre del módulo: Unidad 1');
   await userEvent.clear(name);
   await userEvent.type(name, 'El agua{Enter}');
   await waitFor(() => expect(sent('PUT /sections/s1')).toEqual({ title: 'El agua' }));

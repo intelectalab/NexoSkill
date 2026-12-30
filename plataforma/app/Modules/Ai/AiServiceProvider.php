@@ -44,11 +44,11 @@ final class AiServiceProvider extends ServiceProvider
             Route::middleware('may:courses.edit')->group(function (): void {
                 Route::post('materials', [WriterController::class, 'material'])->middleware('throttle:40,1');
                 Route::get('course', [CourseWriterController::class, 'show']);
-                Route::post('course', [CourseWriterController::class, 'start'])->middleware('throttle:20,1');
+                Route::post('course', [CourseWriterController::class, 'start'])->middleware(['may:courses.create', 'throttle:20,1']);
                 Route::post('course/example', [CourseWriterController::class, 'example'])->middleware('throttle:20,1');
                 Route::post('course/write', [CourseWriterController::class, 'write'])->middleware('throttle:20,1');
                 Route::post('course/retry', [CourseWriterController::class, 'retry'])->middleware('throttle:20,1');
-                Route::post('course/finish', [CourseWriterController::class, 'finish']);
+                Route::post('course/finish', [CourseWriterController::class, 'finish'])->middleware('may:courses.create');
                 Route::delete('course', [CourseWriterController::class, 'discard']);
                 Route::get('courses/{course}/review', [CourseWriterController::class, 'review'])->whereUuid('course');
                 Route::post('review/{item}', [CourseWriterController::class, 'approve'])->whereUuid('item');

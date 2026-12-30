@@ -271,9 +271,9 @@ export function Home({
         return <MyCourses />;
       }
       if (courseId === 'rutas' && may('courses.edit')) return <Paths />;
-      if (courseId === 'nuevo' && allows(me.permissions, 'courses.edit'))
+      if (courseId === 'nuevo' && allows(me.permissions, 'courses.create'))
         return <NewCourse key={itemId ?? 'nuevo'} id={itemId ?? null} />;
-      if (courseId === 'crear-con-ia' && allows(me.permissions, 'courses.edit') && template.ai)
+      if (courseId === 'crear-con-ia' && allows(me.permissions, 'courses.create') && template.ai)
         return <CourseList admin={me.role === 'COORDINATOR'} creating />;
       if (courseId === 'escala' && may('institution.manage')) return <ScalesPage />;
       if (courseId && itemId && !isTab(itemId))

@@ -47,6 +47,7 @@ it('basta el nombre, y lo demás se guarda por partes sin tocar lo que no viene'
 });
 
 it('las fechas rigen al guardarlas; lo que describe al curso espera a publicarse', function (): void {
+    School::changesWait();
     [$course] = ($this->ready)();
     $this->school->call('PUT', "/courses/$course", ['starts_on' => '2027-03-12'])->assertJsonPath('data.has_changes', false);
     ($this->as)('ana');
@@ -109,6 +110,7 @@ it('sin fecha de fin, cada persona tiene sus días desde que entra', function ()
 });
 
 it('un módulo que se abre en su fecha cierra lo que lleva dentro', function (): void {
+    School::changesWait();
     [$course, $item] = ($this->ready)();
     $section = $this->school->call('GET', "/courses/$course")->json('data.sections.0.id');
     $this->school->call('PUT', "/courses/$course", ['openings' => [$section => '2027-03-15T13:00:00Z']])->assertOk()->assertJsonPath('data.has_changes', true);
@@ -121,7 +123,7 @@ it('un módulo que se abre en su fecha cierra lo que lleva dentro', function ():
 
 it('los módulos se agregan por número y solo se quitan los vacíos del final', function (): void {
     [$course] = ($this->ready)();
-    $this->school->call('PUT', "/courses/$course", ['modules' => 4])->assertJsonCount(4, 'data.sections')->assertJsonPath('data.sections.3.title', 'Unidad 4');
+    $this->school->call('PUT', "/courses/$course", ['modules' => 4])->assertJsonCount(4, 'data.sections')->assertJsonPath('data.sections.3.title', 'Módulo 4');
     $section = $this->school->call('GET', "/courses/$course")->json('data.sections.1.id');
     $this->school->call('POST', "/courses/$course/items", ['section_id' => $section, 'type' => 'LABEL', 'title' => 'Aviso', 'text' => 'Hola']);
     $this->school->call('PUT', "/courses/$course", ['modules' => 2])->assertJsonCount(2, 'data.sections');

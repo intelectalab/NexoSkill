@@ -1,4 +1,5 @@
 import { asApiError, request } from '../http';
+import type { OwnField } from '../institution/api';
 import type { SolutionKind } from '../landing/api';
 
 export type Origin = 'DEMO' | 'CONTACT' | 'TRIAL' | 'TEACHER' | 'PRESENT';
@@ -35,7 +36,14 @@ export type Todo = Task & { lead: { id: string; name: string; interest: string |
 
 export interface Lead {
   id: string;
+  /** El nombre completo. Una institución guarda además nombres y apellidos por separado. */
   name: string;
+  first_name?: string;
+  last_name?: string | null;
+  /** El curso o el paquete que le interesa. Null: `interest` es algo que pidió y no se ofrece. */
+  product?: string | null;
+  /** Los datos que agregó la institución: id del campo → valor. */
+  own?: Record<string, string>;
   email: string | null;
   phone: string | null;
   /** El curso que le interesa o, en NexoSkill, su institución. */
@@ -112,6 +120,8 @@ export interface Filters {
   tag?: string;
   when?: string;
   q?: string;
+  /** Por un dato propio: id del campo → lo que contiene. */
+  own?: Record<string, string>;
 }
 export interface SavedView {
   id: string;
@@ -126,6 +136,10 @@ export interface CrmSetup {
   people: { id: string; name: string }[];
   plans: string[];
   interests: string[];
+  /** Lo que pidieron y no se ofrece. */
+  others?: string[];
+  products?: { id: string; title: string; bundle: boolean }[];
+  fields?: OwnField[];
   tags: string[];
   views: SavedView[];
   summary: {
@@ -149,6 +163,7 @@ export interface Forecast {
   months: { month: string | null; open: string; likely: string; count: number; won: string }[];
   stages: { id: string; name: string; days: number | null }[];
   sources: { source: Source; closed: number; won: number }[];
+  others?: { name: string; count: number }[];
 }
 export interface LeadInput {
   name: string;
@@ -159,7 +174,18 @@ export interface LeadInput {
   message: string;
   consent: boolean;
 }
+/** Lo que anota además una institución. */
+export interface LeadDetails {
+  last_name: string;
+  /** Vacío: `interest` es un texto. */
+  product: string;
+  own: Record<string, string>;
+  contacts: { name: string; job: string; email: string; phone: string }[];
+}
 export type LeadChange = Partial<{
+  last_name: string;
+  product: string;
+  own: Record<string, string>;
   name: string;
   email: string;
   phone: string;
@@ -202,8 +228,14 @@ interface Data<T> {
   data: T;
 }
 const data = <T>(r: Data<T>) => r.data;
-const query = (filters: Filters, more: Record<string, string> = {}) =>
-  new URLSearchParams([...Object.entries(filters), ...Object.entries(more)].filter(([, v]) => v));
+const query = ({ own = {}, ...filters }: Filters, more: Record<string, string> = {}) =>
+  new URLSearchParams(
+    [
+      ...(Object.entries(filters) as [string, string][]),
+      ...Object.entries(own).map(([id, value]): [string, string] => [`own[${id}]`, value]),
+      ...Object.entries(more),
+    ].filter(([, v]) => v),
+  );
 
 /** Los de una institución y los de NexoSkill se atienden igual. */
 const leadsAt = (base: string, path: string) => {
@@ -236,7 +268,7 @@ const leadsAt = (base: string, path: string) => {
     },
     open: (id: string, signal: AbortSignal) => get<OpenLead>(id, signal),
     /** Si ya hay alguien con ese correo o teléfono, responde quiénes son en vez de repetirlo. */
-    add: (body: LeadInput & { source: Source }, anyway: boolean) =>
+    add: (body: LeadInput & { source: Source } & Partial<LeadDetails>, anyway: boolean) =>
       request<Data<OpenLead>>('POST', base, { body: { ...body, anyway } }).then(
         data,
         (e: unknown) => {

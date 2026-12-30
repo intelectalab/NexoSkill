@@ -50,7 +50,7 @@ it('un módulo se abre al aprobar el anterior, y reprobarlo no lo abre', functio
     ($this->as)('ana');
     $s = ($this->seen)();
     // El primero nunca espera a nadie; el tercero está abierto para todos
-    expect($s[0]['module'])->toBe(['reason' => 'OPEN'])->and($s[1]['module'])->toBe(['reason' => 'PREVIOUS', 'item' => 'Unidad 1', 'percent' => 60])->and($s[2]['module'])->toBe(['reason' => 'OPEN']);
+    expect($s[0]['module'])->toBe(['reason' => 'OPEN'])->and($s[1]['module'])->toBe(['reason' => 'PREVIOUS', 'item' => 'Módulo 1', 'percent' => 60])->and($s[2]['module'])->toBe(['reason' => 'OPEN']);
     ($this->open)($this->read[1])->assertStatus(423)->assertDontSee('reservado');
     ($this->open)($this->read[2])->assertOk();
 
@@ -79,7 +79,7 @@ it('quien lo prueba gratis abre el siguiente aprobando el anterior, o lo compra'
     ($this->as)('beto');
     $this->school->call('POST', "/catalog/$this->id/trial")->assertNoContent();
     $s = ($this->seen)();
-    expect($s[1]['earn'])->toBe(['item' => 'Unidad 1', 'percent' => null])->and($s[1]['items'][0]['lock'])->toBe(['reason' => 'TRIAL'])->and($s[2]['earn'])->toBeNull();
+    expect($s[1]['earn'])->toBe(['item' => 'Módulo 1', 'percent' => null])->and($s[1]['items'][0]['lock'])->toBe(['reason' => 'TRIAL'])->and($s[2]['earn'])->toBeNull();
     ($this->open)($this->read[1])->assertStatus(423)->assertDontSee('reservado');
     ($this->open)($this->read[0])->assertOk();
     ($this->open)($this->read[1])->assertOk();

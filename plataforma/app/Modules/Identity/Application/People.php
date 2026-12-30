@@ -51,6 +51,7 @@ final readonly class People
             foreach (array_chunk($byId, 500, true) as $chunk) {
                 DB::table('users')->insert(array_map(fn (string $id, NewPerson $p): array => [
                     'id' => $id, 'tenant_id' => $tenant, 'first_name' => $p->firstName, 'last_name' => $p->lastName, 'email' => $p->email, 'status' => 'INVITED',
+                    'phone' => $p->phone, 'document_type' => $p->documentType, 'document_number' => $p->documentNumber,
                 ], array_keys($chunk), $chunk));
                 DB::table('user_roles')->insert(array_map(fn (string $id): array => ['tenant_id' => $tenant, 'user_id' => $id, 'role_id' => $roleId], array_keys($chunk)));
             }
@@ -72,7 +73,8 @@ final readonly class People
     {
         DB::transaction(function () use ($id, $role, $data): void {
             $before = DB::table('users')->where('id', $id)->lockForUpdate()->sole(['email', 'status']);
-            DB::table('users')->where('id', $id)->update(['first_name' => $data['first_name'], 'last_name' => $data['last_name'], 'email' => $data['email']]);
+            DB::table('users')->where('id', $id)->update(['first_name' => $data['first_name'], 'last_name' => $data['last_name'], 'email' => $data['email'],
+                'phone' => $data['phone'], 'document_type' => $data['document_type'], 'document_number' => $data['document_number']]);
 
             if ($role === Role::Student) {
                 $this->saveLearnerData([$id => ['birth_date' => $data['birth_date'], 'code' => $data['code']]]);
@@ -86,6 +88,12 @@ final readonly class People
 
             $this->audit->record('person.updated', [$id]);
         });
+    }
+
+    /** Si a cada alumno se le exige su fecha de nacimiento: lo decide la institución, o su tipo. */
+    public function asksBirthDate(): bool
+    {
+        return (bool) DB::scalar('select app.asks_birth_date()');
     }
 
     public function suspend(string $id): void

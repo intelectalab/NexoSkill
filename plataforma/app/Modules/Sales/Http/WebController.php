@@ -125,6 +125,12 @@ final readonly class WebController
         return $files->open($file) ?? abort(404);
     }
 
+    /** Un plan se pide por su nombre: no es un curso ni un paquete. */
+    private function isOffered(string $id): bool
+    {
+        return in_array($id, array_column($this->leads->products(), 'id'), true);
+    }
+
     public function store(Request $request): Response
     {
         // Sin ventas no hay Prospectos donde llegue
@@ -137,7 +143,7 @@ final readonly class WebController
             $wanted = $request->string('product_id')->value();
             $title = $wanted === '' ? null : ($this->offers->listed($wanted, $request->boolean('bundle'))->title ?? array_column($this->plans->listed(), 'title', 'id')[$wanted] ?? null);
             $lead['interest'] = $title === null ? null : mb_substr($title, 0, 160);
-            $id = (new LeadWork(new LeadBook($this->leads)))->add($lead);
+            $id = (new LeadWork(new LeadBook($this->leads)))->add($lead, ['product' => $title !== null && $this->isOffered($wanted) ? $wanted : null]);
             DB::afterCommit(fn () => event(new LeadArrived($id, (string) $lead['name'], $lead['interest'])));
         }));
 

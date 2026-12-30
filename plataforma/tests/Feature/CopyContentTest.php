@@ -28,6 +28,7 @@ beforeEach(function (): void {
 });
 
 it('duplica un elemento debajo del original, con sus ajustes y su condición, y sin lo de los alumnos', function (): void {
+    School::changesWait();
     $course = ($this->course)('Costura');
     $page = ($this->add)($course, ['type' => 'TEXT', 'title' => 'Telas', 'text' => '**Algodón**']);
     $quiz = ($this->add)($course, [...($this->quiz)(($this->question)($course['id'], '¿Encoge?')), 'rule' => ['after' => $page['id'], 'required' => false]]);
@@ -45,7 +46,7 @@ it('duplica un elemento debajo del original, con sus ajustes y su condición, y 
     $this->school->signIn('docente@ejemplo.test')->assertOk();
 
     $draft = $this->school->call('POST', "/items/{$quiz['id']}/copy")->assertCreated()->assertJsonPath('data.has_changes', true)->json('data');
-    expect(($this->titles)($draft))->toBe([['Unidad 1', ['Telas', 'Prueba', 'Prueba (copia)', 'Molde']]]);
+    expect(($this->titles)($draft))->toBe([['Módulo 1', ['Telas', 'Prueba', 'Prueba (copia)', 'Molde']]]);
     $copy = $draft['sections'][0]['items'][2];
     expect($copy['graded'])->toEqual([...$quiz['graded'], 'weight' => 5])->and($copy['rule'])->toMatchArray(['after' => $page['id'], 'required' => false]);
     $groups = $this->school->call('GET', "/courses/{$course['id']}/weights")->json('data.items');
@@ -60,10 +61,10 @@ it('duplica una sección entera, menos el certificado, y lo que esperaba dentro 
     $page = ($this->add)($course, ['type' => 'TEXT', 'title' => 'Telas', 'text' => 'Algodón']);
     ($this->add)($course, ['type' => 'TEXT', 'title' => 'Hilos', 'text' => 'Seda', 'rule' => ['after' => $page['id'], 'visible' => false]]);
     ($this->add)($course, ['type' => 'CERTIFICATE', 'title' => 'Certificado']);
-    $this->school->call('POST', "/courses/{$course['id']}/sections", ['title' => 'Unidad 2'])->assertCreated();
+    $this->school->call('POST', "/courses/{$course['id']}/sections", ['title' => 'Módulo 2'])->assertCreated();
 
     $draft = $this->school->call('POST', "/sections/{$course['sections'][0]['id']}/copy")->assertCreated()->json('data');
-    expect(($this->titles)($draft))->toBe([['Unidad 1', ['Telas', 'Hilos', 'Certificado']], ['Unidad 1 (copia)', ['Telas', 'Hilos']], ['Unidad 2', []]]);
+    expect(($this->titles)($draft))->toBe([['Módulo 1', ['Telas', 'Hilos', 'Certificado']], ['Módulo 1 (copia)', ['Telas', 'Hilos']], ['Módulo 2', []]]);
     [$telas, $hilos] = $draft['sections'][1]['items'];
     expect($hilos['rule'])->toMatchArray(['after' => $telas['id'], 'visible' => false])->and($telas['id'])->not->toBe($page['id']);
     $this->school->call('POST', "/items/{$draft['sections'][0]['items'][2]['id']}/copy")->assertJsonValidationErrorFor('copy');
@@ -71,13 +72,13 @@ it('duplica una sección entera, menos el certificado, y lo que esperaba dentro 
 
 it('una sección se suelta en su lugar con un solo pedido', function (): void {
     $course = ($this->course)('Costura');
-    foreach (['Unidad 2', 'Unidad 3'] as $title) {
+    foreach (['Módulo 2', 'Módulo 3'] as $title) {
         $draft = $this->school->call('POST', "/courses/{$course['id']}/sections", ['title' => $title])->json('data');
     }
     $moved = $this->school->call('POST', "/sections/{$draft['sections'][2]['id']}/move", ['position' => 0])->assertOk()->json('data');
-    expect(array_column($moved['sections'], 'title'))->toBe(['Unidad 3', 'Unidad 1', 'Unidad 2']);
+    expect(array_column($moved['sections'], 'title'))->toBe(['Módulo 3', 'Módulo 1', 'Módulo 2']);
     $moved = $this->school->call('POST', "/sections/{$moved['sections'][0]['id']}/move", ['position' => 9])->assertOk()->json('data');
-    expect(array_column($moved['sections'], 'title'))->toBe(['Unidad 1', 'Unidad 2', 'Unidad 3']);
+    expect(array_column($moved['sections'], 'title'))->toBe(['Módulo 1', 'Módulo 2', 'Módulo 3']);
     $this->school->call('POST', "/sections/{$moved['sections'][0]['id']}/move", ['position' => -1])->assertJsonValidationErrorFor('position');
 });
 

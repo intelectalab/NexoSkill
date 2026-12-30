@@ -7,6 +7,7 @@ namespace App\Modules\Identity\Application;
 use App\Modules\Billing\Application\Contracts\Plan;
 use App\Modules\Courses\Application\Contracts\Placement;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Modules\Identity\Application\Contracts\OwnFields;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Application\Contracts\StudentIntake;
 use App\Modules\Identity\Domain\Permission;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 /** Carga una lista: las filas correctas entran juntas y de las demás se dice qué corregir. */
 final readonly class ImportStudents implements StudentIntake
 {
-    public function __construct(private StudentSheet $sheet, private People $people, private StudentDirectory $directory, private CurrentPerson $person, private Plan $plan, private Placement $placement) {}
+    public function __construct(private StudentSheet $sheet, private People $people, private StudentDirectory $directory, private CurrentPerson $person, private Plan $plan, private Placement $placement, private OwnFields $own) {}
 
     /**
      * Quien ya tiene cuenta y trae sección o curso no se repite: solo se le matricula.
@@ -28,7 +29,7 @@ final readonly class ImportStudents implements StudentIntake
      */
     public function __invoke(string $path, string $extension, bool $onlyFit = false): array
     {
-        $rows = $this->sheet->read($path, $extension);
+        $rows = $this->sheet->read($path, $extension, array_column($this->own->all('PERSON'), 'name', 'id'), birth: $this->people->asksBirthDate());
 
         return DB::transaction(function () use ($rows, $onlyFit): array {
             $asked = array_filter(array_map(fn (array $r): array => ['section' => self::tidy($r['section'] ?? ''), 'course' => trim($r['course'] ?? '')], $rows),
@@ -63,7 +64,7 @@ final readonly class ImportStudents implements StudentIntake
 
     public function fromSheet(string $path, string $extension): array
     {
-        $rows = $this->sheet->read($path, $extension);
+        $rows = $this->sheet->read($path, $extension, array_column($this->own->all('PERSON'), 'name', 'id'), birth: $this->people->asksBirthDate());
         $mayCreate = $this->person->may(Permission::People->value);
         [$known, $others] = $this->known($rows);
         $errors = [];
@@ -140,10 +141,13 @@ final readonly class ImportStudents implements StudentIntake
     private function check(array $rows, array $problems = []): array
     {
         $good = $errors = [];
+        $birth = $this->people->asksBirthDate();
 
         foreach ($rows as $number => $data) {
-            [$clean, $wrong] = PersonRules::check($data, Role::Student);
-            $wrong = [...array_values($wrong), ...$problems[$number] ?? []];
+            [$clean, $wrong] = PersonRules::check($data, Role::Student, $birth);
+            [$own, $more] = $this->own->check('PERSON', self::ownOf($data), creating: true);
+            $clean += ['own' => json_encode($own, JSON_THROW_ON_ERROR)];
+            $wrong = [...array_values($wrong), ...array_values($more), ...$problems[$number] ?? []];
 
             if ($wrong === []) {
                 $good[$number] = $clean;
@@ -196,6 +200,7 @@ final readonly class ImportStudents implements StudentIntake
         $numbers = array_keys($good);
         $good = array_values($good);
         $result = $this->people->create(array_map(PersonRules::toPerson(...), $good), Role::Student);
+        $this->own->save('PERSON', array_combine($result['ids'], array_map(fn (array $g): array => json_decode((string) $g['own'], true, flags: JSON_THROW_ON_ERROR), $good)));
         ksort($errors);
 
         $ids = $keys = [];
@@ -207,6 +212,20 @@ final readonly class ImportStudents implements StudentIntake
         }
 
         return ['ids' => $ids, 'errors' => array_values($errors), 'keys' => $keys];
+    }
+
+    /**
+     * @param  array<string, string>  $data
+     * @return array<string, string> los datos propios de una fila, por su id
+     */
+    public static function ownOf(array $data): array
+    {
+        $own = [];
+        foreach ($data as $key => $value) {
+            str_starts_with($key, 'own.') && $own[substr($key, 4)] = $value;
+        }
+
+        return $own;
     }
 
     private static function tidy(string $text): string

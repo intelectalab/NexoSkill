@@ -13,8 +13,6 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class StoreWork implements WorkStore
 {
-    private const string PURPOSE = 'task_work';
-
     private const array GROUPS = [
         'application/pdf' => 'PDF',
         'image/jpeg' => 'IMAGE', 'image/png' => 'IMAGE', 'image/webp' => 'IMAGE',
@@ -27,7 +25,7 @@ final readonly class StoreWork implements WorkStore
 
     public function __construct(private TenantContext $context, private StoreUpload $store, private StoreImage $images) {}
 
-    public function storeWork(UploadedFile $upload, array $types, int $maxMegabytes): array
+    public function storeWork(UploadedFile $upload, array $types, int $maxMegabytes, string $purpose = WorkStore::WORK): array
     {
         $size = (int) $upload->getSize();
         $group = self::GROUPS[(string) (new \finfo(FILEINFO_MIME_TYPE))->file($upload->getPathname())] ?? null;
@@ -41,14 +39,14 @@ final readonly class StoreWork implements WorkStore
             throw ValidationException::withMessages(['file' => $problem]);
         }
 
-        return $group === 'IMAGE' ? $this->images->storePhoto($upload, self::PURPOSE)
-            : DB::transaction(fn (): array => ($this->store)($upload, FileKind::Work, self::PURPOSE));
+        return $group === 'IMAGE' ? $this->images->storePhoto($upload, $purpose)
+            : DB::transaction(fn (): array => ($this->store)($upload, FileKind::Work, $purpose));
     }
 
-    public function ownWork(array $ids, string $personId): array
+    public function ownWork(array $ids, string $personId, string $purpose = WorkStore::WORK): array
     {
         /** @var list<string> */
-        return $this->context->elevate(fn (): array => DB::table('files')->whereIn('id', $ids)->where('purpose', self::PURPOSE)->where('uploaded_by', $personId)
+        return $this->context->elevate(fn (): array => DB::table('files')->whereIn('id', $ids)->where('purpose', $purpose)->where('uploaded_by', $personId)
             ->where('scan_status', '<>', 'INFECTED')->pluck('id')->all());
     }
 }

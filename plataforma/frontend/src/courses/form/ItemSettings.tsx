@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { fromLocal, toLocal } from '../../dates';
 import type { SharedSettings } from '../../participation/api';
@@ -50,6 +50,17 @@ export function ItemSettings({
   const others = course.sections
     .flatMap((s) => s.items)
     .filter((i) => i.id !== item?.id && i.type !== 'LABEL' && i.type !== 'CERTIFICATE');
+  const [conditioned] = useState(Boolean(rule.conditions));
+  const conditions = (
+    <ConditionFields
+      course={course}
+      without={item ? [item.id] : []}
+      value={rule.conditions ?? null}
+      onChange={(next) => set({ conditions: next })}
+      errors={errors}
+      prefix="rule.conditions"
+    />
+  );
   return (
     <aside
       aria-label={t.settings}
@@ -115,14 +126,16 @@ export function ItemSettings({
           {groupError && <p className="text-bad font-semibold">{groupError}</p>}
         </div>
       )}
+      {/* Si ya tiene condiciones, están a la vista: es lo primero que se busca al no poder abrirlo */}
+      {conditioned && conditions}
       <More
         used={
           rule.opens_at !== null ||
           rule.after !== null ||
-          Boolean(rule.conditions) ||
           rule.comments === true ||
           (counts && type !== 'LIVE' && !rule.required) ||
-          rule.completion === 'MANUAL'
+          rule.completion === 'MANUAL' ||
+          rule.completion === 'PASS'
         }
         wrong={Object.keys(errors).some((key) => /^rule\.(opens_at|after|conditions)/.test(key))}
       >
@@ -144,14 +157,7 @@ export function ItemSettings({
           onChange={(e) => set({ after: e.target.value || null })}
           error={errors['rule.after']}
         />
-        <ConditionFields
-          course={course}
-          without={item ? [item.id] : []}
-          value={rule.conditions ?? null}
-          onChange={(conditions) => set({ conditions })}
-          errors={errors}
-          prefix="rule.conditions"
-        />
+        {!conditioned && conditions}
         {counts && (
           <div>
             {counts && only === null && (
@@ -223,6 +229,34 @@ function Completion({
     );
   }
   const fixed = t.fixedCompletions[type];
+  if (['QUIZ', 'TASK', 'SCORM', 'EXTERNAL'].includes(type)) {
+    const passes = v.rule.completion === 'PASS';
+    return (
+      <div className="grid gap-3">
+        <Select
+          label={t.completion}
+          options={{ SUBMIT: fixed ?? t.sent, PASS: t.passes }}
+          value={passes ? 'PASS' : 'SUBMIT'}
+          onChange={(e) =>
+            set({ completion: e.target.value as Rule['completion'], min_percent: null })
+          }
+        />
+        {passes && (
+          <Field
+            label={t.minPercent}
+            hint={t.minPercentHint}
+            inputMode="numeric"
+            maxLength={3}
+            value={v.rule.min_percent ?? ''}
+            onChange={(e) => {
+              const n = Number(e.target.value.replace(/\D/g, ''));
+              set({ min_percent: n === 0 ? null : Math.min(100, n) });
+            }}
+          />
+        )}
+      </div>
+    );
+  }
   if (fixed)
     return (
       <p>

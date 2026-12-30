@@ -1,3 +1,5 @@
+import type { ScopeCategory } from './CourseScope';
+import type { ContactRow } from '../ui/ContactRows';
 import type { Difficulty } from '../courses/api';
 import type { ActivityQuestion } from '../questions/api';
 import type { Scene } from '../questions/board/draft';
@@ -19,6 +21,8 @@ export interface Order {
   status: OrderStatus;
   method: Method | null;
   reference: string | null;
+  /** La constancia que adjuntó. Sin enlace: el antivirus todavía la revisa. */
+  receipt?: { name: string; status: string; url: string | null } | null;
   reason: string | null;
   at: string;
   paid_at: string | null;
@@ -256,24 +260,27 @@ export interface Bundle {
   /** Todos sus cursos están publicados. */
   ready: boolean;
   courses: { id: string; title: string }[];
+  /** Las categorías que lleva enteras, y los cursos elegidos uno por uno. */
+  categories: string[];
+  loose: string[];
 }
-export type BundleInput = Omit<Bundle, 'id' | 'ready' | 'courses' | 'summary'> & {
+export type BundleInput = Omit<Bundle, 'id' | 'ready' | 'courses' | 'summary' | 'loose'> & {
   summary: string;
   courses: string[];
 };
 export interface CouponInput {
   code: string;
   percent: string;
-  course_id: string;
+  /** Null: vale para todo. */
+  courses: string[] | null;
   max_uses: string;
   starts_on: string;
   ends_on: string;
   active: boolean;
 }
-export interface Coupon extends Omit<CouponInput, 'percent' | 'course_id' | 'max_uses'> {
+export interface Coupon extends Omit<CouponInput, 'percent' | 'max_uses'> {
   id: string;
   percent: number;
-  course_id: string | null;
   max_uses: number;
   used: number;
   expired: boolean;
@@ -302,6 +309,9 @@ export type Plan = Omit<PlanOffer, 'courses'> & {
   /** Sus cursos publicados alcanzan para lo que incluye. */
   ready: boolean;
   courses: Title[];
+  /** Las categorías que lleva enteras, y los cursos elegidos uno por uno. */
+  categories: string[];
+  loose: string[];
   /** Cuántos lo tienen hoy. */
   people: number;
 };
@@ -312,6 +322,7 @@ export interface PlanInput {
   included: number | null;
   listed: boolean;
   courses: string[];
+  categories: string[];
 }
 export interface Plans {
   data: Plan[];
@@ -338,6 +349,7 @@ export interface Mine {
   instructions: string | null;
 }
 export interface Offers {
+  categories?: ScopeCategory[];
   data: Offer[];
   bundles: Bundle[];
   overdue: Overdue;
@@ -348,13 +360,19 @@ export interface Offers {
 export interface CompanyInput {
   name: string;
   tax_id: string;
-  contact: string;
   email: string;
   phone: string;
+  contacts: ContactRow[];
 }
-export type Company = { id: string; name: string } & {
-  [K in Exclude<keyof CompanyInput, 'name'>]: string | null;
-};
+export interface Company {
+  id: string;
+  name: string;
+  tax_id: string | null;
+  email: string | null;
+  phone: string | null;
+  /** Con quiénes se habla. El primero es con quien se coordina. */
+  contacts: { name: string; job: string | null; email: string | null; phone: string | null }[];
+}
 export type CompanyRow = Company & {
   workers: number;
   /** Lo que falta que pague; null si no debe nada. */
@@ -489,10 +507,10 @@ function workersForm(
 }
 
 export const companies = {
-  list: (q: string, page: number, signal: AbortSignal) =>
+  list: (q: string, page: number, signal: AbortSignal, sort = 'name', down = false) =>
     request<{ data: CompanyRow[]; meta: SalesPage['meta'] }>(
       'GET',
-      `/sales/companies?${new URLSearchParams({ q, page: String(page) }).toString()}`,
+      `/sales/companies?${new URLSearchParams({ q, page: String(page), sort, ...(down && { down: '1' }) }).toString()}`,
       { signal },
     ),
   open: (id: string, signal: AbortSignal) =>
@@ -580,10 +598,17 @@ export const shop = {
   leaveWait: (id: string) => request<undefined>('DELETE', `/learn/courses/${id}/wait`),
   tryOut: (id: string) => request<null>('POST', `/catalog/${id}/trial`),
   mine: (signal: AbortSignal) => request<Mine>('GET', '/purchases', { signal }),
-  report: (id: string, method: Method, reference: string, parts: number) =>
+  report: (id: string, method: Method, reference: string, parts: number, receipt: string | null) =>
     request<Mine>('POST', `/purchases/${id}/payment`, {
-      body: { method, reference, ...(parts > 1 ? { parts } : {}) },
+      body: { method, reference, ...(parts > 1 ? { parts } : {}), ...(receipt && { receipt }) },
     }),
+  receipt: (file: File) => {
+    const body = new FormData();
+    body.set('file', file);
+    return request<Data<{ id: string; name: string }>>('POST', '/purchases/receipts', {
+      body,
+    }).then(data);
+  },
   cancel: (id: string) => request<Mine>('POST', `/purchases/${id}/cancel`),
   /** parts: cuántas cuotas seguidas se pagan en una sola operación. */
   payForm: (id: string, parts: number, signal: AbortSignal) =>

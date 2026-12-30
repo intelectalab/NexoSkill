@@ -84,7 +84,7 @@ it('un enlace muestra el título y la imagen de su sitio, copiada aquí, y sigue
     $ask = fn (string $url) => $this->school->call('POST', "/courses/$course/link-preview", ['url' => $url]);
     $preview = $ask('https://sitio.test/viejo')->assertOk()->assertJsonPath('data.title', 'Guía de señales')->json('data');
     $this->school->call('GET', "/text-files/{$preview['image']}")->assertOk()->assertHeader('Content-Type', 'image/webp');
-    $ask('https://simple.test/')->assertJsonPath('data', ['title' => 'Solo título', 'image' => null]);
+    $ask('https://simple.test/')->assertJsonPath('data', ['title' => 'Solo título', 'image' => null, 'frames' => true]);
     // Nunca se llega a la red interna, tampoco por una redirección
     $ask('https://dentro.test/')->assertOk()->assertJsonPath('data', null);
     $ask('https://10.0.0.1/')->assertOk()->assertJsonPath('data', null);

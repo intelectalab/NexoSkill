@@ -52,7 +52,7 @@ final class World
 
         // Curso con Ana matriculada; Beto está en la institución, pero no en el curso
         $this->add('courses', 'curso', ['title' => 'Matemática', 'status' => 'PUBLISHED']);
-        $this->add('course_categories', null, ['name' => 'Matemática']);
+        $this->add('course_categories', 'categoria', ['name' => 'Matemática']);
         $this->add('course_sections', 'unidad', ['course_id' => $this->id['curso'], 'title' => 'Unidad 1']);
         $this->add('course_editions', 'seccion', ['course_id' => $this->id['curso'], 'name' => 'A', 'period' => '2027-I']);
         $this->add('enrollments', 'matricula', ['course_id' => $this->id['curso'], 'student_id' => $this->id['ana'], 'edition_id' => $this->id['seccion']]);
@@ -120,7 +120,7 @@ final class World
         $this->add('attendance_sheets', 'lista', [...$inCourse, 'held_on' => '2026-12-21', 'taken_by' => $this->id['docente']]);
         $this->add('attendance_marks', null, [...$inCourse, 'sheet_id' => $this->id['lista'], 'student_id' => $this->id['ana'], 'status' => 'PRESENT']);
         $this->add('certificate_templates', 'plantilla', ['name' => 'Del curso', 'title' => 'Certificado', 'body' => 'por terminar', 'color' => '#33415c']);
-        $this->add('certificate_settings', null, [...$inCourse, 'is_enabled' => true, 'template_id' => $this->id['plantilla']]);
+        $this->add('certificate_settings', 'ajuste_certificado', [...$inCourse, 'is_enabled' => true, 'template_id' => $this->id['plantilla']]);
         $this->add('reminder_rules', null, ['kind' => 'DUE']);
         $plan = $this->platform()->table('plans')->where('code', 'PROFESIONAL')->first();
         $team = platformAdmin()->id;
@@ -228,7 +228,9 @@ final class World
             $add('web_pages', null, ['draft_json' => '{"sections":[]}']);
             $add('web_page_versions', null, ['number' => 1, 'body_json' => '{"sections":[]}']);
             $add('sales_leads_stages', 'etapa', ['name' => 'Nuevo', 'kind' => 'NEW']);
-            $add('sales_leads', 'interesado', ['name' => 'Rocío', 'phone' => '999', 'source' => 'WEB', 'stage_id' => $this->id['etapa'], 'owner_id' => $this->id['docente']]);
+            $add('sales_leads', 'interesado', ['name' => 'Rocío', 'first_name' => 'Rocío', 'phone' => '999', 'source' => 'WEB', 'stage_id' => $this->id['etapa'], 'owner_id' => $this->id['docente']]);
+            $add('own_fields', 'dato_propio', ['about' => 'PERSON', 'name' => 'Sede']);
+            $add('own_values', null, ['field_id' => $this->id['dato_propio'], 'user_id' => $this->id['ana'], 'value' => 'Norte']);
             $add('sales_leads_notes', null, ['lead_id' => $this->id['interesado'], 'author' => 'x', 'body' => 'x']);
             $add('sales_leads_tasks', null, ['lead_id' => $this->id['interesado'], 'title' => 'Llamar', 'due_on' => '2026-12-21']);
             $add('sales_leads_contacts', null, ['lead_id' => $this->id['interesado'], 'name' => 'Rosa']);
@@ -256,8 +258,10 @@ final class World
             $add('course_offer_modules', null, ['course_id' => $course, 'section_id' => $section, 'part' => 0]);
             $add('course_bundles', 'paquete_venta', ['title' => 'Dos cursos', 'price' => 150]);
             $add('course_bundle_items', null, ['bundle_id' => $this->id['paquete_venta'], 'course_id' => $course]);
-            $add('sales_coupons', null, ['code' => 'VERANO', 'percent_off' => 10, 'max_uses' => 5, 'starts_on' => '2026-12-01', 'ends_on' => '2027-01-01']);
+            $add('sales_coupons', 'cupon', ['code' => 'VERANO', 'percent_off' => 10, 'max_uses' => 5, 'starts_on' => '2026-12-01', 'ends_on' => '2027-01-01']);
             $add('sales_plans', 'plan_mes', ['title' => 'Mensual', 'price' => 30]);
+            $add('sales_scopes', null, ['category_id' => $this->id['categoria'], 'plan_id' => $this->id['plan_mes']]);
+            $add('sales_coupon_courses', null, ['coupon_id' => $this->id['cupon'], 'course_id' => $this->id['curso']]);
             $add('sales_plan_courses', null, ['plan_id' => $this->id['plan_mes'], 'course_id' => $course]);
             $add('sales_subscriptions', 'suscripcion', ['student_id' => $ana, 'plan_id' => $this->id['plan_mes'], 'title' => 'Mensual', 'price' => 30]);
             $add('sales_subscription_courses', null, ['subscription_id' => $this->id['suscripcion'], 'course_id' => $course, 'chosen_on' => '2026-12-21']);
@@ -265,6 +269,7 @@ final class World
             $add('sales_order_items', null, ['order_id' => $this->id['orden'], 'course_id' => $course, 'title' => 'Matemática', 'price' => 90]);
             $add('sales_order_modules', null, ['order_id' => $this->id['orden'], 'section_id' => $section, 'title' => 'Unidad 1']);
             $add('sales_companies', 'empresa', ['name' => 'Constructora']);
+            $add('sales_companies_contacts', null, ['company_id' => $this->id['empresa'], 'name' => 'Alex']);
             $add('sales_company_deals', 'convenio', ['company_id' => $this->id['empresa'], 'title' => 'Seguridad', 'total' => 500]);
             $add('sales_company_items', null, ['deal_id' => $this->id['convenio'], 'course_id' => $course, 'title' => 'Matemática']);
             $add('sales_company_seats', null, ['deal_id' => $this->id['convenio'], 'course_id' => $course, 'student_id' => $ana]);

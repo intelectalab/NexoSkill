@@ -14,5 +14,8 @@ final readonly class NewPerson
         public ?string $code = null,
         public ?string $birthDate = null,
         public ?Guardian $guardian = null,
+        public ?string $phone = null,
+        public ?string $documentType = null,
+        public ?string $documentNumber = null,
     ) {}
 }

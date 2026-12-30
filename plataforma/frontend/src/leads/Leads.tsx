@@ -19,11 +19,13 @@ import { List } from './List';
 import { Lost } from './Lost';
 import { monthName, Pick, soles } from './look';
 import { Outlook } from './Outlook';
+import { OwnFieldsDialog } from '../institution/people/OwnFieldsDialog';
+import { useMay } from '../permissions';
 import { Add, Import, SaveView, Stages } from './Panels';
 import { texts as t, type Whose } from './texts';
 
 type Look = keyof typeof t.looks;
-type Showing = 'add' | 'import' | 'stages' | 'view' | 'unview';
+type Showing = 'add' | 'import' | 'stages' | 'view' | 'unview' | 'fields';
 const action =
   'rounded-button border-line hover:bg-soft inline-flex min-h-12 items-center border-2 px-6 font-semibold no-underline';
 const same = (a: Filters, b: Filters) => {
@@ -63,6 +65,7 @@ export function Leads({
   const [losing, setLosing] = useState<{ lead: Lead; stage: string } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const setsFields = useMay('institution.manage');
   const [setup, setupError, setSetup] = useLoad((s) => api.setup(s), String(changes));
 
   const wanted: Filters = { ...filters, ...(search && { q: search }) };
@@ -231,6 +234,16 @@ export function Leads({
                 {t.views.remove}
               </Button>
             )}
+            {whose !== 'platform' && setsFields && (
+              <button
+                type="button"
+                disabled={setup === null}
+                onClick={() => setShowing('fields')}
+                className="text-brand-ink min-h-11 px-2 font-semibold underline"
+              >
+                {t.ownFields}
+              </button>
+            )}
             {look === 'board' && (
               <button
                 type="button"
@@ -317,6 +330,7 @@ export function Leads({
           <Add
             api={api}
             whose={whose}
+            setup={setup}
             onDone={(id, isNew) => {
               setShowing(null);
               if (isNew) reload();
@@ -334,6 +348,17 @@ export function Leads({
             stages={setup.stages}
             onDone={(next) => {
               setSetup(next);
+              setShowing(null);
+              reload();
+            }}
+            onClose={() => setShowing(null)}
+          />
+        )}
+        {showing === 'fields' && setup && (
+          <OwnFieldsDialog
+            about="leads"
+            page={{ data: setup.fields ?? [], asks_birth_date: true }}
+            onSaved={() => {
               setShowing(null);
               reload();
             }}
@@ -395,10 +420,16 @@ function FilterRow({
 }) {
   const f = t.filters;
   const [open, setOpen] = useState(false);
-  const pick = (name: keyof Filters, label: string, options: [string, string][]) => (
+  const pick = (
+    name: Exclude<keyof Filters, 'own'>,
+    label: string,
+    options: [string, string][],
+    others: [string, string][] = [],
+  ) => (
     <Pick
       name={label}
       options={options}
+      others={others}
       value={filters[name] ?? ''}
       onChange={(e) => onChange({ ...filters, [name]: e.target.value })}
     />
@@ -447,7 +478,31 @@ function FilterRow({
         {pick('source', f.source, Object.entries(t.sources))}
         {whose === 'platform'
           ? pick('plan', f.plan, plain(setup?.plans ?? []))
-          : pick('plan', f.interest, plain(setup?.interests ?? []))}
+          : pick('plan', f.interest, plain(setup?.interests ?? []), plain(setup?.others ?? []))}
+        {(setup?.fields ?? []).map((field) => {
+          const value = filters.own?.[field.id] ?? '';
+          const set = (next: string) =>
+            onChange({ ...filters, own: { ...filters.own, [field.id]: next } });
+          return field.kind === 'CHOICE' ? (
+            <Pick
+              key={field.id}
+              name={field.name}
+              options={plain(field.choices)}
+              value={value}
+              onChange={(e) => set(e.target.value)}
+            />
+          ) : (
+            <input
+              key={field.id}
+              aria-label={field.name}
+              placeholder={field.name}
+              value={value}
+              maxLength={100}
+              onChange={(e) => set(e.target.value)}
+              className="border-line bg-surface min-h-11 rounded-xl border px-3 sm:w-36"
+            />
+          );
+        })}
         {pick('when', f.when, Object.entries(t.whens))}
         {(setup?.tags.length ?? 0) > 0 && pick('tag', f.tag, plain(setup?.tags ?? []))}
       </div>

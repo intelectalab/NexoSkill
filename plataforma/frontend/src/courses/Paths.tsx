@@ -145,6 +145,10 @@ function Edit({
   const known = new Map(path?.courses.map((c) => [c.id, c] as const));
   for (const c of all ?? []) known.set(c.id, c);
   const rest = (all ?? []).filter((c) => !draft.courses.includes(c.id));
+  // Una categoría pone de una vez los cursos que tiene hoy: después se ordenan a mano
+  const categories = [...new Set(rest.map((c) => c.category).filter((c) => c != null))].map(
+    (name): [string, string[]] => [name, rest.filter((c) => c.category === name).map((c) => c.id)],
+  );
   const move = (from: number, by: number) => {
     const next = [...draft.courses];
     next.splice(from + by, 0, ...next.splice(from, 1));
@@ -226,10 +230,27 @@ function Edit({
           {rest.length > 0 && (
             <Select
               label={say(t.add)}
-              options={{ '': say(t.pick), ...Object.fromEntries(rest.map((c) => [c.id, c.title])) }}
+              options={{
+                '': say(t.pick),
+                ...Object.fromEntries(
+                  categories.map(([name, ids]) => [
+                    `cat:${name}`,
+                    say(t.wholeCategory(name, ids.length)),
+                  ]),
+                ),
+                ...Object.fromEntries(rest.map((c) => [c.id, c.title])),
+              }}
               value=""
               onChange={(e) =>
-                e.target.value && change({ courses: [...draft.courses, e.target.value] })
+                e.target.value &&
+                change({
+                  courses: [
+                    ...draft.courses,
+                    ...(categories.find(([name]) => `cat:${name}` === e.target.value)?.[1] ?? [
+                      e.target.value,
+                    ]),
+                  ],
+                })
               }
             />
           )}

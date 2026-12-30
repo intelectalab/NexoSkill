@@ -19,6 +19,7 @@ export const texts = {
     person: 'Ficha',
     course: 'Curso',
     allCourses: 'Todos los cursos',
+    any: 'Todos',
     noCourses: 'Todavía no hay cursos publicados con alumnos.',
     byCourse: 'Por curso',
     call: (n: number) => (n === 0 ? 'Nadie por llamar' : `${String(n)} por llamar`),

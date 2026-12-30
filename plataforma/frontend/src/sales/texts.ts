@@ -127,9 +127,20 @@ export const texts = {
     name: 'Nombre de la empresa',
     taxId: 'RUC (opcional)',
     ruc: (n: string) => `RUC ${n}`,
-    contact: 'Con quién coordinas (opcional)',
-    email: 'Correo (opcional)',
-    phone: 'Teléfono (opcional)',
+    contacts: 'Contactos',
+    contactsDetail:
+      'Con quiénes hablas ahí, cada uno con su cargo. El primero es con quien coordinas.',
+    moreContacts: (n: number) => `y ${String(n)} más`,
+    columns: {
+      name: 'Empresa',
+      contact: 'Contacto',
+      reach: 'Teléfono y correo',
+      tax: 'RUC',
+      workers: 'Trabajadores',
+    },
+    sortBy: (name: string) => `Ordenar por ${name.toLowerCase()}`,
+    email: 'Correo de la empresa (opcional)',
+    phone: 'Teléfono de la empresa (opcional)',
     save: 'Guardar',
     remove: 'Eliminar empresa',
     removeAsk: '¿Eliminar esta empresa?',
@@ -333,6 +344,9 @@ export const texts = {
   percent: 'Descuento, en porcentaje',
   percentOff: (n: number) => `${String(n)} % menos`,
   validFor: 'Vale para',
+  someCourses: 'Solo estos cursos',
+  manyCourses: (n: number) => `${String(n)} cursos`,
+  couponCourses: 'En qué cursos vale',
   everything: 'Todos los cursos y paquetes',
   maxUses: 'Cuántas veces se puede usar',
   startsOn: 'Desde',
@@ -353,10 +367,10 @@ export const texts = {
   featured: 'Destacarlo: va primero en tu página de cursos',
   free: 'Se puede probar gratis',
   freeOption: (n: number) =>
-    n === 0 ? 'No' : n === 1 ? 'La primera sección' : `Las ${String(n)} primeras secciones`,
+    n === 0 ? 'No' : n === 1 ? 'El primer módulo' : `Los ${String(n)} primeros módulos`,
   freeHint:
     'En la parte gratis se abren las lecturas, los videos y las actividades. Las tareas, los cuestionarios y los foros se abren al comprar.',
-  freeNeeds: 'Para dejar probar gratis este curso, necesita dos secciones con contenido.',
+  freeNeeds: 'Para dejar probar gratis este curso, necesita dos módulos con contenido.',
   trying: (n: number) =>
     n === 1 ? '1 persona lo está probando' : `${String(n)} personas lo están probando`,
   shopBlock: {
@@ -420,7 +434,7 @@ export const texts = {
         : `Te avisaremos cuando haya un cupo. Hay ${String(place - 1)} antes que tú.`,
     keepTrying: 'Seguir probando',
     free: (n: number) =>
-      n === 1 ? 'La primera sección es gratis' : `Las ${String(n)} primeras secciones son gratis`,
+      n === 1 ? 'El primer módulo es gratis' : `Los ${String(n)} primeros módulos son gratis`,
     pay: 'Ver cómo pagar',
     review: 'Estamos confirmando tu pago',
     content: 'Qué trae',
@@ -555,6 +569,10 @@ export const texts = {
     report: 'Ya pagué',
     reportTitle: 'Avisar que ya pagué',
     method: 'Cómo pagaste',
+    receipt: 'Comprobante (opcional)',
+    receiptHint: 'Una foto de la constancia o su PDF, de hasta 10 MB.',
+    seeReceipt: 'Ver comprobante',
+    receiptWaits: 'Comprobante en revisión',
     reference: 'Número de operación',
     referenceHint: 'Está en la constancia de tu pago.',
     send: 'Enviar',
@@ -571,4 +589,12 @@ export const texts = {
     cancelYes: 'Anular compra',
     cancelNo: 'Volver',
   },
+};
+
+/** La constancia que adjunta quien paga. */
+export const receipts = {
+  label: 'Comprobante (opcional)',
+  hint: 'Una foto de la constancia o su PDF, de hasta 10 MB.',
+  see: 'Ver comprobante',
+  waits: 'El antivirus revisa su comprobante.',
 };

@@ -37,7 +37,25 @@ final readonly class CourseController
 
     public function store(Request $request, WriteCourse $write): JsonResponse
     {
-        return new JsonResponse(['data' => $this->draft->show($write->create($request->all(), ['Unidad 1'])['id'])], 201);
+        // En el código, «section»; en pantalla, siempre «módulo». Unidad, sección y módulo son lo mismo
+        return new JsonResponse(['data' => $this->draft->show($write->create($request->all(), ['Módulo 1'])['id'])], 201);
+    }
+
+    /** Qué formas de matrícula permite la institución, y qué cursos siguen con una que ya no. */
+    public function ways(CourseSetup $setup): JsonResponse
+    {
+        return new JsonResponse(['data' => $setup->waysSetup()]);
+    }
+
+    public function allowWays(Request $request, CourseSetup $setup): JsonResponse
+    {
+        $request->validate(['ways' => ['present', 'array', 'list'], 'ways.*' => ['in:SELF,KEY', 'distinct'], 'self_first' => ['required', 'boolean']]);
+        /** @var list<string> $ways */
+        $ways = $request->array('ways');
+        $setup->allowWays($ways, $request->boolean('self_first'));
+        $this->audit->note('institution.enroll_ways', 'institution', (string) DB::table('tenants')->value('id'));
+
+        return $this->ways($setup);
     }
 
     /** Empezar desde otro curso. */

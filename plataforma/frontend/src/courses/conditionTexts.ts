@@ -44,7 +44,7 @@ export const conditionTexts = {
   join: 'Se abre cuando se cumplen',
   joins: { ALL: 'Todas', ANY: 'Cualquiera de ellas' },
   ofSection: (title: string) => `Condiciones de «${title}»`,
-  sectionDetail: 'Hasta cumplirlas, el alumno ve la sección cerrada y lee qué le falta.',
+  sectionDetail: 'Hasta cumplirlas, el alumno ve el módulo cerrado y lee qué le falta.',
   save: 'Guardar',
   cancel: 'Cancelar',
   /** Lo que ve el alumno. */
