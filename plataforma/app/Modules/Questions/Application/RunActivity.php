@@ -98,7 +98,7 @@ final readonly class RunActivity implements ActivityRunner
             }
             $outcome = $this->outcome($attempt->id, $result ?? []);
 
-            return ['board' => $board, 'result' => $result, 'finished' => $outcome['finished'], 'percent' => $outcome['percent']];
+            return ['board' => $board, 'result' => $this->attempts->result($result, $studentId), 'finished' => $outcome['finished'], 'percent' => $outcome['percent']];
         });
     }
 

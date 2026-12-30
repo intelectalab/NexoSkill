@@ -65,7 +65,7 @@ final readonly class WebCourses
     private function facts(array $ids): array
     {
         return $this->context->elevate(function () use ($ids): array {
-            $given = DB::table('certificate_settings')->whereIn('course_id', $ids)->where('is_enabled', true)->pluck('course_id')->flip();
+            $given = DB::table('certificate_settings')->whereIn('course_id', $ids)->where('is_enabled', true)->whereIn('audience', ['ALL', 'STUDENTS'])->pluck('course_id')->flip();
 
             return DB::table('courses')->whereIn('id', $ids)->get(['id', 'access_days', 'ends_on'])
                 ->mapWithKeys(fn (stdClass $c): array => [(string) $c->id => ['access_days' => $c->access_days === null ? null : (int) $c->access_days, 'ends_on' => $c->ends_on === null ? null : (string) $c->ends_on, 'certificate' => $given->has($c->id)]])->all();

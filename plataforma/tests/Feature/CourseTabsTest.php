@@ -57,6 +57,7 @@ it('cada curso muestra sus temas, sus errores y sus simulacros; Mi ruta reúne l
     $general = $this->school->call('GET', '/bank')->json('data.id');
     $loose = ($this->topic)($general, 'Capitales');
     ($this->ask)($general, $loose);
+    $this->school->call('PUT', "/topics/$loose/practice", ['open' => true])->assertOk();
     foreach (['Incas' => $history, 'Notas' => $music] as $title => $course) {
         $bank = ($this->bankOf)($course);
         $topic[$title] = ($this->topic)($bank, $title);

@@ -7,7 +7,7 @@ namespace App\Modules\Ai\Application;
 /** Las instrucciones para el modelo. Al cambiarlas sube el número, que queda junto al costo de cada llamada. */
 final class Prompts
 {
-    public const int VERSION = 3;
+    public const int VERSION = 4;
 
     private const array LEVELS = [1 => 'para empezar: reconocer y recordar', 2 => 'básico: aplicar en un caso directo', 3 => 'intermedio: aplicar en un caso con más de un paso', 4 => 'avanzado: analizar y decidir', 5 => 'reto: combinar varias ideas en una situación nueva'];
 

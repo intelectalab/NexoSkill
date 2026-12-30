@@ -14,35 +14,34 @@ use Random\Randomizer;
 /** Memoria: cartas boca abajo que se juntan de dos en dos. Completa al terminar; si se rinde, vale lo que encontró. */
 final class MemoryPairs implements Game
 {
-    use Played;
+    use Faces, Played;
+
+    private const array SAY = ['few' => 'Escribe de 3 a 8 parejas.', 'side' => 'Completa esta carta con un texto de hasta 80 letras o una imagen.'];
 
     public function build(array $content, Ids $ids): Built
     {
-        $clean = self::check($content, [
-            'pairs' => ['required', 'array', 'list', 'min:3', 'max:8'],
-            'pairs.*.a' => ['required', 'string', 'max:80'],
-            'pairs.*.b' => ['required', 'string', 'max:80'],
-        ], [
-            'pairs.*' => 'Escribe de 3 a 8 parejas.',
-            'pairs.*.a.*' => 'Completa esta carta, de hasta 80 letras.',
-            'pairs.*.b.*' => 'Completa esta carta, de hasta 80 letras.',
-        ]);
-        $pairs = array_map(fn (array $p): array => ['a' => self::text($p['a']), 'b' => self::text($p['b'])], $clean['pairs']);
+        $pairs = self::readFaces($content, 'pairs', ['a', 'b'], 8, 80, self::SAY);
         foreach (['a', 'b'] as $side) {
-            self::distinct(array_column($pairs, $side), "pairs.%d.$side", 'Esta carta está repetida.');
+            self::distinct(self::looks($pairs, $side), "pairs.%d.$side", 'Esta carta está repetida.');
+        }
+        // Dos imágenes iguales que no son pareja confunden, aunque estén en lados distintos
+        foreach (self::looks($pairs, 'b') as $i => $look) {
+            if (! str_ends_with($look, "\0") && in_array($look, self::looks($pairs, 'a'), true)) {
+                self::fail("pairs.$i.b", 'Esta carta está repetida.');
+            }
         }
 
-        return new Built(['total' => count($pairs)], ['pairs' => $pairs]);
+        return new Built(['total' => count($pairs), ...self::withPictures($pairs)], ['pairs' => $pairs]);
     }
 
     public function form(array $prompt, array $secret, array $feedback): array
     {
-        return ['pairs' => array_map(fn (array $p): array => ['a' => $p['a'], 'b' => $p['b']], $secret['pairs'])];
+        return ['pairs' => $secret['pairs']];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
     {
-        return ['total' => $prompt['total']];
+        return ['total' => $prompt['total'], ...(isset($prompt['pictures']) ? ['pictures' => true] : [])];
     }
 
     /** Cada carta es un número: la 2n y la 2n+1 son pareja. «order» dice cuál quedó en cada lugar. */
@@ -80,8 +79,15 @@ final class MemoryPairs implements Game
     {
         return ['tries' => $state['tries'], 'found' => count($state['found']), 'cards' => array_map(function (int $card, int|string $place) use ($secret, $state): array {
             $found = in_array(intdiv($card, 2), $state['found'], true);
+            // Tapada, de una carta no sale nada: ni si lleva imagen
+            if (! $found && ! in_array($place, $state['up'], true)) {
+                return ['found' => false, 'text' => null];
+            }
+            $pair = $secret['pairs'][intdiv($card, 2)];
+            $side = $card % 2 === 0 ? 'a' : 'b';
+            $image = self::faceImage($pair, $side);
 
-            return ['found' => $found, 'text' => $found || in_array($place, $state['up'], true) ? $secret['pairs'][intdiv($card, 2)][$card % 2 === 0 ? 'a' : 'b'] : null];
+            return ['found' => $found, 'text' => $pair[$side], ...($image === null ? [] : ['image' => self::small($image)])];
         }, $state['order'], array_keys($state['order']))];
     }
 
@@ -92,6 +98,6 @@ final class MemoryPairs implements Game
 
     public function solution(array $secret): array
     {
-        return ['pairs' => $secret['pairs']];
+        return ['pairs' => self::smallFaces($secret['pairs'])];
     }
 }

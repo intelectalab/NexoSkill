@@ -19,6 +19,24 @@ export interface Topic {
   /** El nivel que le toca. */
   next: Level;
   levels: { level: Level; state: State | 'EMPTY' }[];
+  /** Cuántas preguntas tiene para practicar. */
+  questions?: number;
+  /** Sin empezar y con una prueba de nivel hecha: por cuál propuso empezar. */
+  proposed?: Level | null;
+  /** Puede rendir su prueba de nivel. */
+  test?: boolean;
+}
+
+/** Un paso de la prueba de nivel de un tema. */
+export interface TopicStep {
+  id: string;
+  topic?: string;
+  total: number;
+  answered: number;
+  /** La que toca; null: ya respondió todas. */
+  question: ActivityQuestion | null;
+  /** Sin nivel: cerraron el tema mientras la rendía. */
+  result?: { right: number; level?: Level } | null;
 }
 
 /** «Mi ruta» y «Practicar» muestran esto mismo. */
@@ -94,6 +112,10 @@ export const practice = {
   remove: (topic: string) => send<LearningMap>('DELETE', `/topics/${topic}`),
   start: (topic_id: string, level: Level) =>
     send<PracticeSession>('POST', '/sessions', { topic_id, level }),
+  /** Empieza la prueba de nivel de un tema, o sigue la que dejó. */
+  level: (topic: string) => send<TopicStep>('POST', `/topics/${topic}/level`),
+  answerLevel: (id: string, question: string, key: string, response: unknown) =>
+    send<TopicStep>('POST', `/level/${id}/questions/${question}`, { key, response }),
   drill: (course: string | null) => send<PracticeSession>('POST', `/errors/sessions${of(course)}`),
   open: (id: string, signal?: AbortSignal) => get<PracticeSession>(`/sessions/${id}`, signal),
   answer: (id: string, question: string, key: string, response: unknown) =>

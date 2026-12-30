@@ -218,3 +218,23 @@ it('el alumno recibe el criterio y dónde escribir, y nunca la respuesta', funct
     $prompt = $this->school->call('GET', "/learn/courses/$course/items/$item")->assertOk()->json('data.content.activity.questions.0.prompt');
     expect($prompt)->toMatchArray(['letters' => ['x'], 'criterion' => 'exact', 'field' => 'plain'])->and(json_encode($prompt))->not->toContain('x-7');
 });
+
+it('el mensaje de un error típico llega al cerrar la pregunta, con el número de cada quien, y no antes', function (): void {
+    $content = ['variables' => [['name' => 'a', 'from' => 3, 'to' => 9, 'step' => 1]], 'rules' => '', 'formula' => '3*a', 'unit' => '', 'others' => [], 'tolerance' => '',
+        'wrong' => [['formula' => '3+a', 'message' => 'Sumaste 3 y {a}.'], ['formula' => 'a/3', 'message' => 'Dividiste.'], ['formula' => 'a^3', 'message' => 'Elevaste.']]];
+    $id = ($this->create)('quantity', ['stem' => 'El triple de {a}', 'explanation' => '[[video:https://www.youtube.com/watch?v=aqz-KE-bpKQ]]', 'content' => $content])->assertCreated()->assertJsonPath('data.content.wrong.1.message', 'Dividiste.')->json('data.id');
+    ($this->create)('quantity', ['content' => [...$content, 'wrong' => [['formula' => 'a + 6', 'message' => 'Igual si a = 3']]]])->assertJsonValidationErrorFor('content.wrong.0.formula');
+    [$course, $item] = activity($this->school, [$id], $this->ana);
+    ($this->as)('ana@ejemplo.test');
+    $path = "/learn/courses/$course/items/$item";
+    $shown = $this->school->call('GET', $path);
+    $q = $shown->json('data.content.activity.questions.0');
+    expect($shown->getContent())->not->toContain('Sumaste')->not->toContain('Dividiste');
+
+    $a = (int) filter_var($q['prompt']['stem'], FILTER_SANITIZE_NUMBER_INT);
+    $falls = ['value' => (string) (3 + $a), 'unit' => ''];
+    expect(($this->answer)($path, $q['id'], $falls)->assertJsonPath('data.result.state', 'RETRY')->getContent())->not->toContain('Sumaste');
+    ($this->answer)($path, $q['id'], $falls)->assertJsonPath('data.result.state', 'WRONG')->assertJsonPath('data.result.feedback', ["Sumaste 3 y $a."])->assertJsonPath('data.result.explanation', '[[video:https://www.youtube.com/watch?v=aqz-KE-bpKQ]]');
+    // Al volver a mirarla sigue ahí
+    expect($this->school->call('GET', $path)->json('data.content.activity.questions.0.result.feedback'))->toBe(["Sumaste 3 y $a."]);
+});

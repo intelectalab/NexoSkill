@@ -42,6 +42,16 @@ final readonly class BankController
         return $this->respond($bank);
     }
 
+    /** Abre o cierra la categoría para practicar sin estar en un curso. */
+    public function openTopic(Request $request, string $topic): JsonResponse
+    {
+        $request->validate(['open' => ['required', 'boolean']]);
+        $bank = $this->banks->authorizeTopic($topic);
+        $this->banks->openForPractice($topic, $request->boolean('open'));
+
+        return $this->respond($bank);
+    }
+
     /** Con «to» se dice a dónde pasa lo que tiene. */
     public function deleteTopic(Request $request, string $topic): JsonResponse
     {

@@ -6,6 +6,7 @@ import { learn } from '../courses/api';
 import { PathLine } from '../courses/MyPaths';
 import { myPaths, stepNow } from '../courses/pathsApi';
 import { today as todayName } from '../dates';
+import { LiveNow } from '../live/LiveNow';
 import { LatestAnnouncements } from '../notices/Announcements';
 import { texts as panelTexts } from '../panel/texts';
 import { type LearningMap, practice, type Topic } from '../practice/api';
@@ -109,6 +110,7 @@ export function StudentHome({ me }: { me: Me }) {
         </p>
       </header>
       <Welcome />
+      <LiveNow />
       <div className="grid gap-x-8 gap-y-7 lg:grid-cols-2">
         {parts.map((part, i) => (
           <div key={part} className={`min-w-0 empty:hidden ${wide[i] ? 'lg:col-span-2' : ''}`}>

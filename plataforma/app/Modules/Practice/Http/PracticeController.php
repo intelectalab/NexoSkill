@@ -6,6 +6,7 @@ namespace App\Modules\Practice\Http;
 
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Modules\Practice\Application\Contracts\LevelTests;
 use App\Modules\Practice\Application\ErrorNotebook;
 use App\Modules\Practice\Application\LearningMap;
 use App\Modules\Practice\Application\Practice;
@@ -61,6 +62,21 @@ final readonly class PracticeController
         $response = $request->input('response');
 
         return new JsonResponse(['data' => $this->practice->answer($this->person->id(), $practice, $question, $request->string('key')->value(), $response)]);
+    }
+
+    /** La prueba de nivel de un tema: por dónde empezar. */
+    public function level(string $topic, LevelTests $tests): JsonResponse
+    {
+        return new JsonResponse(['data' => $tests->startTopic($this->person->id(), $topic)]);
+    }
+
+    public function answerLevel(Request $request, string $test, string $question, LevelTests $tests): JsonResponse
+    {
+        $request->validate(['key' => ['required', 'uuid'], 'response' => ['present', 'array']]);
+        /** @var array<array-key, mixed> $response */
+        $response = $request->input('response');
+
+        return new JsonResponse(['data' => $tests->answer($this->person->id(), $test, $question, $request->string('key')->value(), $response)]);
     }
 
     public function history(PracticeBank $bank): JsonResponse

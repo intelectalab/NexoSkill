@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application;
 
+use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Questions\Domain\KindCatalog;
 use Illuminate\Database\Query\Builder;
@@ -13,7 +14,7 @@ use stdClass;
 /** Las preguntas que se pueden practicar: publicadas, que se corrigen solas y que no sirven para evaluar. */
 final readonly class PracticeQuestions
 {
-    public function __construct(private CourseDirectory $courses) {}
+    public function __construct(private CourseDirectory $courses, private ChildClassrooms $classrooms) {}
 
     /**
      * Cuántas hay, por tema y nivel.
@@ -41,6 +42,36 @@ final readonly class PracticeQuestions
     public function withoutLevel(?array $courseIds): int
     {
         return $this->query($courseIds, exam: true)->where('q.exam_only', false)->whereNull('q.complexity_level')->count();
+    }
+
+    /**
+     * Las que practica quien está en esos cursos. Del banco general, solo lo que sus docentes trajeron o mandaron
+     * practicar y las categorías abiertas: lo demás puede ser de un examen.
+     *
+     * @param  list<string>  $courseIds
+     */
+    public function forStudent(array $courseIds): Builder
+    {
+        return $this->query($courseIds)->where(fn (Builder $q) => $q->whereIn('b.course_id', $courseIds)
+            ->orWhereIn('q.id', DB::table('course_bank_questions')->whereIn('course_id', $courseIds)->select('question_id'))
+            ->orWhereIn('t.id', array_keys($this->courses->practiceTopics($courseIds)))
+            ->when($this->opens($courseIds), fn (Builder $w) => $w->orWhere(fn (Builder $o) => $o->whereNull('b.course_id')->where('t.practice_open', true))));
+    }
+
+    /**
+     * En kinder nadie busca temas: allí se juega.
+     *
+     * @param  list<string>  $courseIds
+     */
+    private function opens(array $courseIds): bool
+    {
+        return self::canOpen() && ($courseIds === [] || count($this->classrooms->kinderOf($courseIds)) < count($courseIds));
+    }
+
+    /** ¿Esta institución puede abrir categorías para practicar? */
+    public static function canOpen(): bool
+    {
+        return DB::table('tenant_settings')->value('level') !== 'KINDER';
     }
 
     /**

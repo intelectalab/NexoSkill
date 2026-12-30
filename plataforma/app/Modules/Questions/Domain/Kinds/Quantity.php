@@ -18,23 +18,28 @@ final class Quantity implements Explains, Kind
     use Common;
     use Formulas;
     use Varies;
+    use WrongRows;
 
     public function build(array $content, Ids $ids): Built
     {
-        $clean = self::check($content, [...self::VARIABLE_RULES, ...self::amountRules()], [...self::VARIABLE_MESSAGES, ...self::amountMessages()]);
+        $clean = self::check($content, [...self::VARIABLE_RULES, ...self::amountRules(), ...self::WRONG_RULES], [...self::VARIABLE_MESSAGES, ...self::amountMessages(), ...self::WRONG_MESSAGES]);
         $varied = self::variants($clean, $ids);
         $amount = self::amount($clean, $ids);
         $values = array_column($varied['variants'], 'values');
-        foreach (self::results($amount['secret']['formula'], array_column($varied['variables'], 'name'), $values, 'formula') as $i => $answer) {
+        $names = array_column($varied['variables'], 'name');
+        $answers = self::results($amount['secret']['formula'], $names, $values, 'formula');
+        foreach ($answers as $i => $answer) {
             $varied['variants'][$i]['answer'] = $answer;
         }
+        [$errors, $messages] = self::wrongRows($clean, $values);
+        self::keepWrong($errors, $names, $values, fn (float $v, int $n): bool => abs($v - $answers[$n]) <= self::allowed($answers[$n], $amount['secret']));
 
-        return new Built($amount['prompt'], [...$amount['secret'], ...$varied]);
+        return new Built($amount['prompt'], [...$amount['secret'], ...$errors, ...$varied], $messages);
     }
 
     public function form(array $prompt, array $secret, array $feedback): array
     {
-        return [...self::variantsForm($secret), ...self::amountForm($secret)];
+        return [...self::variantsForm($secret), ...self::amountForm($secret), ...self::wrongForm($secret, $feedback)];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
@@ -50,6 +55,20 @@ final class Quantity implements Explains, Kind
     public function grade(array $prompt, array $secret, array $response): float
     {
         return self::amountRight($secret['answer'], $secret, ['value' => $response['value'], 'unit' => $response['unit']]) ? 1 : 0;
+    }
+
+    public function mistakes(array $secret, array $response): array
+    {
+        $given = ['value' => $response['value'], 'unit' => $response['unit']];
+        if (self::amountRight($secret['answer'], $secret, $given)) {
+            return [];
+        }
+
+        return self::firstWrong($secret, function (string $text) use ($secret, $given): bool {
+            $value = self::wrongValue($text, $secret['values']);
+
+            return $value !== null && self::amountRight($value, $secret, $given);
+        });
     }
 
     public function explain(array $prompt, array $secret, array $response): array

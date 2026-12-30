@@ -11,12 +11,14 @@ namespace App\Modules\Questions\Application\Contracts;
 interface PracticeBank
 {
     /**
-     * Los temas con algo que practicar: los de esos cursos y los del banco general.
+     * Los temas con algo que practicar para quien está en esos cursos: los suyos, lo que sus docentes trajeron del
+     * banco general y lo que la institución dejó abierto. Lo demás del banco general no sale.
      *
      * @param  list<string>  $courseIds
-     * @return array<string, array{id: string, unit: string, title: string, path: string, course_id: string|null, brought_by: list<string>, before: list<string>, levels: list<int>}> en el orden del docente
+     * @param  bool  $all  para el personal, que elige: todo el banco general
+     * @return array<string, array{id: string, unit: string, title: string, path: string, course_id: string|null, brought_by: list<string>, before: list<string>, levels: list<int>, questions: int}> en el orden del docente
      */
-    public function topics(array $courseIds): array;
+    public function topics(array $courseIds, bool $all = false): array;
 
     /**
      * Cuántas quedan fuera solo porque no tienen nivel: se dice al elegir, para que nadie las busque.

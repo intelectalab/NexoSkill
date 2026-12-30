@@ -14,6 +14,8 @@ use Random\Randomizer;
 final class Balance implements Kind
 {
     use Common;
+    use Formulas;
+    use WrongRows;
 
     public function build(array $content, Ids $ids): Built
     {
@@ -22,7 +24,8 @@ final class Balance implements Kind
         $clean = self::check($content, [
             'left' => ['required', 'array'], 'right' => ['required', 'array'],
             'left.boxes' => $count, 'left.weights' => $weights, 'right.boxes' => $count, 'right.weights' => $weights,
-        ], ['*.boxes.*' => 'De 0 a 12 cajas.', '*.weights.*' => 'De 0 a 30 pesas.']);
+            ...self::WRONG_RULES,
+        ], [...self::WRONG_MESSAGES, '*.boxes.*' => 'De 0 a 12 cajas.', '*.weights.*' => 'De 0 a 30 pesas.']);
 
         $side = fn (string $s): array => ['boxes' => (int) $clean[$s]['boxes'], 'weights' => (int) $clean[$s]['weights']];
         [$left, $right] = [$side('left'), $side('right')];
@@ -35,12 +38,22 @@ final class Balance implements Kind
             self::fail('left.weights', 'Así cada caja no pesa un número entero mayor que cero. Cambia las pesas.');
         }
 
-        return new Built(['left' => $left, 'right' => $right], ['value' => intdiv($weights, $boxes)]);
+        $value = intdiv($weights, $boxes);
+        [$errors, $messages] = self::wrongRows($clean, [[]]);
+        self::keepWrong($errors, [], [[]], fn (float $v): bool => abs($v - $value) < 1e-9);
+        foreach ($errors['errors'] ?? [] as $i => $text) {
+            $bad = self::wrongValue($text, []) ?? 0.0;
+            if ($bad < 1 || $bad > 1000 || fmod($bad, 1) !== 0.0) {
+                self::fail("wrong.$i.formula", 'Escribe un número entero de 1 a 1000.');
+            }
+        }
+
+        return new Built(['left' => $left, 'right' => $right], ['value' => $value, ...$errors], $messages);
     }
 
     public function form(array $prompt, array $secret, array $feedback): array
     {
-        return ['left' => $prompt['left'], 'right' => $prompt['right']];
+        return ['left' => $prompt['left'], 'right' => $prompt['right'], ...self::wrongForm($secret, $feedback)];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
@@ -61,6 +74,11 @@ final class Balance implements Kind
     public function grade(array $prompt, array $secret, array $response): float
     {
         return $response['value'] === $secret['value'] ? 1 : 0;
+    }
+
+    public function mistakes(array $secret, array $response): array
+    {
+        return $response['value'] === $secret['value'] ? [] : self::firstWrong($secret, fn (string $text): bool => (int) self::wrongValue($text, []) === $response['value']);
     }
 
     public function solution(array $secret): array

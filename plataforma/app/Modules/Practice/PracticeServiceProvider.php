@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\Practice;
 
 use App\Modules\Practice\Application\Contracts\LevelTests;
+use App\Modules\Practice\Application\Contracts\OwnPractice;
 use App\Modules\Practice\Application\Contracts\WeakTopics;
 use App\Modules\Practice\Application\PlacementTests;
+use App\Modules\Practice\Application\ReadOwnPractice;
 use App\Modules\Practice\Application\ReadWeakTopics;
 use App\Modules\Practice\Http\PracticeController;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +21,7 @@ final class PracticeServiceProvider extends ServiceProvider
     {
         $this->app->bind(LevelTests::class, PlacementTests::class);
         $this->app->bind(WeakTopics::class, ReadWeakTopics::class);
+        $this->app->bind(OwnPractice::class, ReadOwnPractice::class);
     }
 
     public function boot(): void
@@ -27,6 +30,8 @@ final class PracticeServiceProvider extends ServiceProvider
             Route::get('/', [PracticeController::class, 'map']);
             Route::put('topics/{topic}', [PracticeController::class, 'add'])->whereUuid('topic');
             Route::delete('topics/{topic}', [PracticeController::class, 'remove'])->whereUuid('topic');
+            Route::post('topics/{topic}/level', [PracticeController::class, 'level'])->whereUuid('topic');
+            Route::post('level/{test}/questions/{question}', [PracticeController::class, 'answerLevel'])->whereUuid(['test', 'question']);
             Route::get('errors', [PracticeController::class, 'errors']);
             Route::get('errors/{question}', [PracticeController::class, 'error'])->whereUuid('question');
             Route::get('history', [PracticeController::class, 'history']);

@@ -13,12 +13,18 @@ import {
   noAmount,
 } from './amount';
 import { define, removeAt, replaceAt, under } from './define';
+import { MistakesMore, PartNote, type WithMistakes } from './mistakes';
 import { moved, Rows } from './rows';
 import { fixed, VariablesForm, type Varied } from './variables';
 
 const t = texts.stages;
 
-export const quantity = define<Varied & Amount, AmountPrompt, Given, { text: string }>({
+export const quantity = define<
+  Varied & Amount & WithMistakes,
+  AmountPrompt,
+  Given,
+  { text: string }
+>({
   name: 'Número con unidad',
   detail: 'Un resultado con su medida: 20 m/s, 5 kg',
   icon: Ruler,
@@ -53,6 +59,11 @@ export const quantity = define<Varied & Amount, AmountPrompt, Given, { text: str
         onChange={(next) => onChange({ ...value, ...next })}
         errors={errors}
       />
+      <MistakesMore
+        value={value.wrong}
+        onChange={(change) => onChange({ ...value, ...change })}
+        errors={errors}
+      />
     </>
   ),
   Answer: ({ prompt, value, onChange, disabled }) => (
@@ -69,7 +80,7 @@ export const quantity = define<Varied & Amount, AmountPrompt, Given, { text: str
   Solution: ({ solution }) => <p className="text-xl font-semibold">{solution.text}</p>,
 });
 
-type Stage = Amount & { text: string };
+type Stage = Amount & WithMistakes & { text: string };
 const noStage: Stage = { text: '', ...noAmount };
 
 export const multiStage = define<
@@ -136,6 +147,7 @@ export const multiStage = define<
                 errors={mine}
                 hint={i === 0 ? t.first : t.previous(i)}
               />
+              <MistakesMore value={row.wrong} onChange={put} errors={mine} />
             </>
           );
         }}
@@ -147,7 +159,7 @@ export const multiStage = define<
       />
     </>
   ),
-  Answer: ({ prompt, value, onChange, disabled }) => (
+  Answer: ({ prompt, value, onChange, disabled, notes }) => (
     <ol className="grid gap-5">
       {prompt.stages.map((stage, i) => (
         <li key={stage.id} className="border-line grid gap-2 border-l-4 pl-4">
@@ -162,6 +174,7 @@ export const multiStage = define<
             disabled={disabled}
             onChange={(next) => onChange({ stages: { ...value?.stages, [stage.id]: next } })}
           />
+          <PartNote text={notes?.[stage.id]} />
         </li>
       ))}
     </ol>

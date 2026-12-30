@@ -12,6 +12,7 @@ use App\Modules\Family\FamilyServiceProvider;
 use App\Modules\Files\FilesServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Kinder\KinderServiceProvider;
+use App\Modules\LiveGames\LiveGamesServiceProvider;
 use App\Modules\Lti\LtiServiceProvider;
 use App\Modules\Messages\MessagesServiceProvider;
 use App\Modules\MockExams\MockExamsServiceProvider;
@@ -49,6 +50,7 @@ return [
     NoticesServiceProvider::class,
     AgendaServiceProvider::class,
     KinderServiceProvider::class,
+    LiveGamesServiceProvider::class,
     LtiServiceProvider::class,
     AiServiceProvider::class,
     MessagesServiceProvider::class,

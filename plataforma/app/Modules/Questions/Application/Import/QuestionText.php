@@ -6,7 +6,7 @@ namespace App\Modules\Questions\Application\Import;
 
 use App\Shared\Files\UnreadableFile;
 
-/** Preguntas en un texto, pegado o de un archivo .txt. Reconoce solo si es formato fácil, Aiken o GIFT. */
+/** Preguntas en un texto, pegado o de un archivo .txt. Reconoce solo si es formato fácil, Aiken, GIFT o el propio de NexoSkill. */
 final class QuestionText
 {
     public const string NO_REASON = 'No traía explicación. Si quieres, escribe por qué es esa la respuesta.';
@@ -18,8 +18,12 @@ final class QuestionText
      */
     public static function read(string $bytes): array
     {
+        $text = self::decoded($bytes);
+        if (NativeFile::looksLike($text)) {
+            return NativeFile::read($text);
+        }
         $people = false;
-        $text = PeopleList::without(self::decoded($bytes), $people);
+        $text = PeopleList::without($text, $people);
         $found = Gift::looksLike($text) ? Gift::read($text) : EasyText::read($text);
 
         return $people ? self::warned($found) : $found;

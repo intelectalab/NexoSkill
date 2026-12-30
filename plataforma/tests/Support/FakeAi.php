@@ -9,6 +9,7 @@ use App\Modules\Ai\Application\AiProvider;
 use App\Modules\Ai\Application\Answer;
 use App\Modules\Ai\Application\Ask;
 use App\Modules\Ai\Application\Spent;
+use App\Modules\Ai\Domain\AccountProblem;
 use Closure;
 
 /** Una IA que contesta lo que diga la prueba. */
@@ -28,6 +29,24 @@ final class FakeAi implements AiProvider
     public function isOpen(): bool
     {
         return $this->open;
+    }
+
+    /** @var list<string> con qué pedidos se pagó */
+    public array $paid = [];
+
+    /** Lo que diría el proveedor al probar una llave. */
+    public ?AccountProblem $trouble = null;
+
+    public function for(string $jobId): self
+    {
+        $this->paid[] = $jobId;
+
+        return $this;
+    }
+
+    public function tryKey(string $key): ?AccountProblem
+    {
+        return $this->trouble;
     }
 
     public function ask(Ask $ask): Answer

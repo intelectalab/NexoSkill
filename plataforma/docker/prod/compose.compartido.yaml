@@ -19,6 +19,7 @@ services:
   app: { <<: *ultimo, mem_limit: 900m }
   horizon: { <<: *ultimo, mem_limit: 600m }
   programador: { <<: *ultimo, mem_limit: 256m }
+  reverb: { <<: *ultimo, mem_limit: 192m }
   vigilante: { <<: *ultimo, mem_limit: 256m }
   web:
     <<: *ultimo

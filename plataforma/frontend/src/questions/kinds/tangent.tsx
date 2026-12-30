@@ -7,6 +7,7 @@ import { Select } from '../../ui/Select';
 import { texts } from '../texts';
 import { define, numberOrEmpty } from './define';
 import { onDrag } from './drag';
+import { MistakesMore, type WithMistakes } from './mistakes';
 import { lineThrough, Plane } from './Plane';
 import { Slide } from './Slide';
 
@@ -82,7 +83,7 @@ function Drawing({
 }
 
 export const tangent = define<
-  {
+  WithMistakes & {
     curve: string;
     size: number;
     slope: number | '';
@@ -145,6 +146,12 @@ export const tangent = define<
       >
         {t.show}
       </Check>
+      <MistakesMore
+        hint={texts.typical.wrongPointHint}
+        value={value.wrong}
+        onChange={(change) => onChange({ ...value, ...change })}
+        errors={errors}
+      />
     </div>
   ),
   Answer: ({ prompt, value, onChange, disabled }) => {

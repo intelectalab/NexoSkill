@@ -4,23 +4,28 @@ declare(strict_types=1);
 
 namespace App\Modules\Ai;
 
+use App\Modules\Ai\Application\Accounts;
 use App\Modules\Ai\Application\AiProvider;
+use App\Modules\Ai\Application\Contracts\AiAccess;
 use App\Modules\Ai\Application\TendCredits;
 use App\Modules\Ai\Http\CourseWriterController;
 use App\Modules\Ai\Http\CreditController;
 use App\Modules\Ai\Http\ExamReaderController;
+use App\Modules\Ai\Http\OwnKeyController;
+use App\Modules\Ai\Http\TutorController;
 use App\Modules\Ai\Http\WriterController;
 use App\Modules\Ai\Infrastructure\AnthropicProvider;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
-/** Crear con IA: los créditos de cada institución y lo que se escribe con ellos. El alumno no ve nada de esto. */
+/** Crear con IA: los créditos de cada institución y lo que se escribe con ellos. El alumno solo ve la ayuda para estudiar, si su institución la enciende. */
 final class AiServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         $this->app->bind(AiProvider::class, AnthropicProvider::class);
+        $this->app->bind(AiAccess::class, Accounts::class);
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->job(new TendCredits)->everyFiveMinutes();
             $schedule->job(new TendCredits(daily: true))->dailyAt('05:20');
@@ -54,6 +59,17 @@ final class AiServiceProvider extends ServiceProvider
                 Route::post('review/{item}', [CourseWriterController::class, 'approve'])->whereUuid('item');
                 Route::delete('review/{item}', [CourseWriterController::class, 'reject'])->whereUuid('item');
             });
+        });
+        // Aparte de lo de arriba: aquí solo entra quien estudia
+        Route::prefix('api/v1/ai/tutor')->middleware(['institution', 'person:STUDENT'])->group(function (): void {
+            Route::get('/', [TutorController::class, 'state']);
+            Route::post('/', [TutorController::class, 'ask'])->middleware('throttle:10,1');
+            Route::get('jobs/{job}', [TutorController::class, 'show'])->whereUuid('job');
+        });
+        Route::prefix('api/v1/institution/ai-key')->middleware(['institution', 'person:COORDINATOR', 'may:institution.manage'])->group(function (): void {
+            Route::get('/', [OwnKeyController::class, 'show']);
+            Route::put('/', [OwnKeyController::class, 'connect'])->middleware('throttle:10,10');
+            Route::delete('/', [OwnKeyController::class, 'disconnect']);
         });
         Route::prefix('api/v1/institution/credits')->middleware(['institution', 'person:COORDINATOR', 'may:institution.manage'])->group(function (): void {
             Route::get('/', [CreditController::class, 'shop']);

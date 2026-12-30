@@ -3,16 +3,18 @@ import { type ReactNode, useState } from 'react';
 import { PageNote, PageTitle } from '../ui/PageTitle';
 import { day } from '../dates';
 import { useMay } from '../permissions';
-import { navigate } from '../router';
+import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
+import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { Switch } from '../ui/Switch';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { ai, type Credits, type MaybeCredits } from './api';
-import { courseTexts } from './courseTexts';
 import { goBuy, useBuys } from './Short';
+import { Tasks } from './Tasks';
 import { credits, many, texts as t } from './texts';
 
 const WEEK = 7 * 86_400_000;
@@ -46,7 +48,6 @@ const Box = ({ title, children }: { title: string; children: ReactNode }) => (
 
 function Shown({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => void }) {
   const buys = useBuys();
-  const edits = useMay('courses.edit');
   const manages = useMay('institution.manage') && now.people !== undefined;
   const [asked, setAsked] = useState(now.asked);
   const ask = useSubmit(async () => {
@@ -64,26 +65,24 @@ function Shown({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => vo
         <div className="grid gap-2">
           <PageTitle>{t.title}</PageTitle>
           <PageNote>
-            {t.about} {now.monthly !== null && t.monthly(now.monthly)}
+            {t.about} {!now.own && now.monthly !== null && t.monthly(now.monthly)}
           </PageNote>
         </div>
-        <div className="flex flex-wrap gap-3">
-          {buys ? (
-            <Button onClick={goBuy}>{t.buy}</Button>
-          ) : (
-            now.people === undefined &&
-            !asked && (
-              <Button disabled={ask.busy} onClick={ask.run}>
-                {t.askMore}
-              </Button>
-            )
-          )}
-          {edits && (
-            <Button look="plain" onClick={() => navigate('/cursos/crear-con-ia')}>
-              {courseTexts.open}
-            </Button>
-          )}
-        </div>
+        {/* Con la cuenta de la institución no hay créditos que comprar ni que pedir */}
+        {!now.own && (
+          <div className="flex flex-wrap gap-3">
+            {buys ? (
+              <Button onClick={goBuy}>{t.buy}</Button>
+            ) : (
+              now.people === undefined &&
+              !asked && (
+                <Button disabled={ask.busy} onClick={ask.run}>
+                  {t.askMore}
+                </Button>
+              )
+            )}
+          </div>
+        )}
       </header>
       {ask.message && <Notice>{ask.message}</Notice>}
       {asked && !buys && (
@@ -91,7 +90,7 @@ function Shown({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => vo
           {t.asked}
         </p>
       )}
-      {ending.length > 0 && (
+      {!now.own && ending.length > 0 && (
         <p className="bg-warn-soft rounded-xl p-4">
           {t.ends(
             ending.reduce((n, l) => n + l.remaining, 0),
@@ -100,21 +99,28 @@ function Shown({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => vo
         </p>
       )}
       <dl className="border-line bg-surface grid gap-6 rounded-2xl border p-6 sm:grid-cols-2">
-        <div className="grid content-start gap-1">
-          <dt className="text-muted">{t.left}</dt>
-          <dd className="text-5xl font-bold tabular-nums">{many(now.balance)}</dd>
-          <dd>
-            {now.lots.length === 0 ? (
-              t.none
-            ) : (
-              <ul>
-                {now.lots.map((l) => (
-                  <li key={`${l.source}${l.expires_at}`}>{t.lot(l)}</li>
-                ))}
-              </ul>
-            )}
-          </dd>
-        </div>
+        {now.own ? (
+          <div className="grid content-start gap-1">
+            <dt className="text-xl font-bold">{t.own.paid}</dt>
+            <dd>{t.own.paidDetail}</dd>
+          </div>
+        ) : (
+          <div className="grid content-start gap-1">
+            <dt className="text-muted">{t.left}</dt>
+            <dd className="text-5xl font-bold tabular-nums">{many(now.balance)}</dd>
+            <dd>
+              {now.lots.length === 0 ? (
+                t.none
+              ) : (
+                <ul>
+                  {now.lots.map((l) => (
+                    <li key={`${l.source}${l.expires_at}`}>{t.lot(l)}</li>
+                  ))}
+                </ul>
+              )}
+            </dd>
+          </div>
+        )}
         <div className="grid content-start gap-1">
           <dt className="text-muted">{manages ? t.used : t.yours}</dt>
           <dd className="text-5xl font-bold tabular-nums">{many(now.used)}</dd>
@@ -123,6 +129,7 @@ function Shown({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => vo
           )}
         </div>
       </dl>
+      <Tasks />
       {manages && now.requests && now.requests.length > 0 && (
         <Box title={t.requests}>
           <ul className="divide-line divide-y">
@@ -185,6 +192,7 @@ function Shown({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => vo
           <p className="text-muted">{t.notCharged}</p>
         </Box>
         {manages && <Control now={now} onNow={onNow} />}
+        {manages && now.helps?.can && <Helps now={now} helps={now.helps} onNow={onNow} />}
       </div>
       <section className="grid gap-3">
         <h2 className="text-2xl font-bold">{t.movements}</h2>
@@ -198,6 +206,7 @@ function Shown({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => vo
                   <span className="font-semibold break-words">{m.detail}</span>
                   <span className="text-muted">
                     {day(m.at)}, {m.who}
+                    {m.own && `, ${t.own.each}`}
                   </span>
                 </span>
                 <strong className={`shrink-0 tabular-nums ${m.credits > 0 ? 'text-ok' : ''}`}>
@@ -255,6 +264,74 @@ function Control({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => 
           {saved && <span role="status">{t.saved}</span>}
         </div>
       </form>
+      <Link
+        to="/integraciones/ia"
+        className="text-brand-ink inline-flex min-h-11 items-center justify-self-start font-semibold underline"
+      >
+        {now.own ? t.own.manage : t.own.offer}
+      </Link>
+    </Box>
+  );
+}
+
+/** La ayuda para quien estudia: apagada hasta que la administración la enciende, y siempre con un máximo. */
+function Helps({
+  now,
+  helps,
+  onNow,
+}: {
+  now: Credits;
+  helps: NonNullable<Credits['helps']>;
+  onNow: (next: MaybeCredits) => void;
+}) {
+  const say = useSay();
+  const [limit, setLimit] = useState(String(helps.limit));
+  const [saved, setSaved] = useState(false);
+  const save = async (on: boolean) => {
+    setSaved(false);
+    onNow(
+      await ai.configure(now.low_balance, now.teacher_limit, {
+        student_on: on,
+        student_limit: Number(limit),
+      }),
+    );
+    setSaved(true);
+  };
+  const turn = useSubmit(() => save(!helps.on));
+  const form = useSubmit(() => save(helps.on));
+  return (
+    <Box title={say(t.helps.title)}>
+      <p>{t.helps.about}</p>
+      <Switch
+        label={helps.on ? t.helps.on : t.helps.off}
+        name={say(t.helps.title)}
+        on={helps.on}
+        onChange={turn.run}
+      />
+      {(turn.message ?? form.message) && <Notice>{turn.message ?? form.message}</Notice>}
+      <form onSubmit={form.onSubmit} noValidate className="grid gap-4">
+        <Field
+          label={say(t.helps.limit)}
+          hint={t.helps.limitHint}
+          type="number"
+          min={1}
+          max={1000}
+          inputMode="numeric"
+          value={limit}
+          error={form.fields.student_limit ?? turn.fields.student_limit}
+          onChange={(e) => {
+            setSaved(false);
+            setLimit(e.target.value);
+          }}
+        />
+        <div className="flex items-center gap-4">
+          <Button type="submit" look="plain" disabled={form.busy || turn.busy}>
+            {t.save}
+          </Button>
+          {saved && <span role="status">{t.saved}</span>}
+        </div>
+      </form>
+      <p className="text-muted">{say(t.helps.used(helps.used, helps.students))}</p>
     </Box>
   );
 }

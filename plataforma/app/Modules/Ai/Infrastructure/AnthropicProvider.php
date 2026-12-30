@@ -13,13 +13,18 @@ use Anthropic\Beta\Messages\BetaTextBlockParam;
 use Anthropic\Beta\Messages\BetaUsage;
 use Anthropic\Client;
 use Anthropic\Core\Exceptions\APIException;
+use App\Modules\Ai\Application\Account;
+use App\Modules\Ai\Application\Accounts;
 use App\Modules\Ai\Application\AiFailed;
 use App\Modules\Ai\Application\AiProvider;
 use App\Modules\Ai\Application\Answer;
 use App\Modules\Ai\Application\Ask;
 use App\Modules\Ai\Application\Spent;
+use App\Modules\Ai\Domain\AccountProblem;
 use GuzzleHttp\Client as Http;
 use JsonException;
+use LogicException;
+use SensitiveParameter;
 
 /** La API de Claude, con su paquete oficial. */
 final readonly class AnthropicProvider implements AiProvider
@@ -30,28 +35,49 @@ final readonly class AnthropicProvider implements AiProvider
     /** Copiar un examen entero tarda más, y va sin reintento. */
     private const float LONG_WAIT = 600.0;
 
+    public function __construct(private Accounts $accounts, private ?Account $account = null) {}
+
     public function isOpen(): bool
     {
-        return config()->string('services.ai.key') !== '';
+        return $this->accounts->isOpen();
+    }
+
+    public function for(string $jobId): self
+    {
+        return new self($this->accounts, $this->accounts->of($jobId));
+    }
+
+    public function tryKey(#[SensitiveParameter] string $key): ?AccountProblem
+    {
+        try {
+            // Que conteste basta: también dice si hay saldo y si puede usar el modelo que escribe
+            $this->client($key, false)->beta->messages->create(maxTokens: 16, messages: [['role' => 'user', 'content' => 'Hola']], model: config()->string('services.ai.model'), outputConfig: ['effort' => 'low']);
+        } catch (APIException $e) {
+            return self::problem($e) ?? throw new AiFailed('El proveedor de IA no contestó: '.$e::class);
+        }
+
+        return null;
     }
 
     public function ask(Ask $ask): Answer
     {
+        // Sin decir de quién es el pedido no se paga con ninguna cuenta: la de la plataforma no es la de repuesto
+        $account = $this->account ?? throw new LogicException('Primero se dice para qué pedido es.');
         $model = config()->string($ask->task === 'CHECK' ? 'services.ai.check_model' : 'services.ai.model');
         try {
-            $message = $this->client($ask->task === 'READ')->beta->messages->create(
+            $message = $this->client($account->key, $ask->task === 'READ')->beta->messages->create(
                 maxTokens: $ask->maxTokens,
                 messages: [['role' => 'user', 'content' => self::content($ask)]],
                 model: $model,
                 // Si el modelo se niega por precaución, contesta otro del mismo proveedor
                 fallbacks: 'default',
-                outputConfig: ['effort' => 'medium', 'format' => ['type' => 'json_schema', 'schema' => $ask->schema]],
+                outputConfig: ['effort' => $ask->task === 'TUTOR' ? 'low' : 'medium', 'format' => ['type' => 'json_schema', 'schema' => $ask->schema]],
                 system: $ask->system,
                 betas: ['server-side-fallback-2026-07-01'],
             );
         } catch (APIException $e) {
             // Sin el cuerpo del pedido: puede llevar material del docente
-            throw new AiFailed('El proveedor de IA no contestó: '.$e::class);
+            throw new AiFailed('El proveedor de IA no contestó: '.$e::class, say: $account->isOwn ? self::problem($e)?->said() : null);
         }
 
         $answered = (string) $message->model;
@@ -88,9 +114,14 @@ final readonly class AnthropicProvider implements AiProvider
         ];
     }
 
-    private function client(bool $isLong): Client
+    private static function problem(APIException $e): ?AccountProblem
     {
-        return new Client(apiKey: config()->string('services.ai.key'), requestOptions: ['transporter' => new Http(['timeout' => $isLong ? self::LONG_WAIT : self::WAIT, 'connect_timeout' => 10]), 'maxRetries' => $isLong ? 0 : 1]);
+        return AccountProblem::from($e->status, (string) json_encode($e->body, JSON_PARTIAL_OUTPUT_ON_ERROR));
+    }
+
+    private function client(#[SensitiveParameter] string $key, bool $isLong): Client
+    {
+        return new Client(apiKey: $key, requestOptions: ['transporter' => new Http(['timeout' => $isLong ? self::LONG_WAIT : self::WAIT, 'connect_timeout' => 10]), 'maxRetries' => $isLong ? 0 : 1]);
     }
 
     /** En dólares. De un modelo sin precio anotado se supone el más caro: el tope del día nunca se queda corto. */

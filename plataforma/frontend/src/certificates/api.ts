@@ -35,9 +35,16 @@ export type Missing =
   | { kind: 'EMPTY' }
   /** Se vendió por módulos y faltan pagos. */
   | { kind: 'PAYMENT' }
+  /** Se entrega ese día. */
+  | { kind: 'DATE'; on: string }
   | { kind: 'ITEMS'; done: number; total: number }
   | { kind: 'REVIEW'; total: number }
   | { kind: 'GRADE'; grade: string | null; needed: string };
+
+/** Para quién es: todos, un papel en el curso o una sección. */
+export type Audience = 'ALL' | 'STUDENTS' | 'STAFF' | 'GROUP';
+/** Al terminar el curso, en una fecha o a mano. */
+export type Delivery = 'FINISH' | 'DATE' | 'HAND';
 
 export interface CertificateSettings {
   id: string;
@@ -54,6 +61,14 @@ export interface CertificateSettings {
   signer_name: string | null;
   signer_role: string | null;
   template_id: string | null;
+  audience?: Audience;
+  /** Con GROUP. Null: esa sección ya no existe. */
+  group_id?: string | null;
+  delivery?: Delivery;
+  /** Con DATE: «2026-12-21». */
+  give_on?: string | null;
+  /** Por qué no le llega a nadie: su sección no está en el curso, o la fecha ya había pasado al copiarlo. */
+  problem?: 'GROUP' | 'DATE' | null;
 }
 
 /** Un diseño de certificado de la institución. */
@@ -90,6 +105,8 @@ export interface CourseCertificates {
   /** Con cuánto se aprueba, o null si el curso no tiene nada con nota. */
   pass: string | null;
   scale: ShownScale;
+  /** Las secciones del curso. */
+  groups?: { id: string; name: string }[];
   issued: (Certificate & {
     id: string;
     student_id: string;
@@ -160,13 +177,23 @@ export const certificates = {
   save: (
     id: string,
     setting: string | null,
-    body: Record<Exclude<keyof CertificateSettings, 'id' | 'given'>, string | boolean>,
+    body: Record<Exclude<keyof CertificateSettings, 'id' | 'given' | 'problem'>, string | boolean>,
   ) =>
     request<Data<CourseCertificates>>(
       setting === null ? 'POST' : 'PUT',
       `/courses/${id}/certificates${setting === null ? '' : `/${setting}`}`,
       { body },
     ).then(data),
+  /** Entre dos secciones con el suyo, quien está en las dos recibe el que va antes. */
+  putFirst: (id: string, setting: string) =>
+    request<Data<CourseCertificates>>('PUT', `/courses/${id}/certificates/${setting}/first`).then(
+      data,
+    ),
+  /** Lo entrega quien lleva el curso, sin esperar a que terminen. */
+  give: (id: string, setting: string, people: string[]) =>
+    request<Data<CourseCertificates>>('POST', `/courses/${id}/certificates/${setting}/give`, {
+      body: { people },
+    }).then(data),
   drop: (id: string, setting: string) =>
     request<Data<CourseCertificates>>('DELETE', `/courses/${id}/certificates/${setting}`).then(
       data,

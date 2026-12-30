@@ -5,6 +5,7 @@ import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { texts } from '../texts';
 import { define, numberOrEmpty } from './define';
+import { MistakesMore, type WithMistakes } from './mistakes';
 
 const t = texts.balance;
 
@@ -104,7 +105,12 @@ function Drawing({ left, right, full }: Pans<Side> & { full: Pans<Side> }) {
   );
 }
 
-export const balance = define<Pans<Pan>, Pans<Side>, { value: number }, { value: number }>({
+export const balance = define<
+  Pans<Pan> & WithMistakes,
+  Pans<Side>,
+  { value: number },
+  { value: number }
+>({
   name: 'Balanza',
   detail: 'Descubrir cuánto pesa una caja con la balanza en equilibrio',
   icon: Scale,
@@ -142,6 +148,11 @@ export const balance = define<Pans<Pan>, Pans<Side>, { value: number }, { value:
           </fieldset>
         ))}
       </div>
+      <MistakesMore
+        value={value.wrong}
+        onChange={(change) => onChange({ ...value, ...change })}
+        errors={errors}
+      />
     </div>
   ),
   Answer: function Answer({ prompt, value, onChange, disabled }) {

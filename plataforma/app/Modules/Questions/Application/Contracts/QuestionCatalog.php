@@ -38,4 +38,7 @@ interface QuestionCatalog
 
     /** Un juego o un caso por pasos necesita su propia pantalla: no cabe en la pausa de un video. */
     public function fitsInVideo(string $kind): bool;
+
+    /** Lo que está mal en las fórmulas de un texto con formato, si hay algo: la misma revisión que la explicación de una pregunta. */
+    public function textProblem(string $text): ?string;
 }

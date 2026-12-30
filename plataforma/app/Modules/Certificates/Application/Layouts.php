@@ -16,8 +16,8 @@ final readonly class Layouts implements ImageUse
     /** Lo que cambia con cada certificado, o sale de su plantilla. */
     private const array FIELDS = ['title', 'grants', 'student', 'body', 'course', 'facts', 'signer', 'role', 'logo', 'qr', 'code'];
 
-    /** Sin esto no dice a quién, por qué, ni se puede comprobar. */
-    private const array ALWAYS = ['student' => 'el nombre de la persona', 'course' => 'el curso', 'qr' => 'el código QR', 'code' => 'el código escrito'];
+    /** Sin esto no dice a quién ni se puede comprobar. El curso puede venir ya impreso en el diseño. */
+    private const array ALWAYS = ['student' => 'el nombre de la persona', 'qr' => 'el código QR', 'code' => 'el código escrito'];
 
     public function __construct(private Scenes $scenes, private TenantContext $context) {}
 

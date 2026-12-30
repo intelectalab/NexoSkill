@@ -9,72 +9,13 @@ import { RichText } from '../../ui/RichText';
 import { TextArea } from '../../ui/TextArea';
 import { texts } from '../texts';
 import { type Compared, ComplexCheck, CriterionSelect, howToWrite, PlaceSelect } from './choices';
-import { type Chip, define, removeAt, replaceAt } from './define';
+import { type Chip, define } from './define';
+import { type Mistake, Mistakes, noMistake } from './mistakes';
 import { Chosen, OptionsAnswer } from './options';
-import { Rows } from './rows';
 import { Pair } from './trueFalse';
 import { fixed, VariablesForm, type Varied } from './variables';
 
 const t = texts.typical;
-
-interface Mistake {
-  formula: string;
-  message: string;
-}
-const noMistake: Mistake = { formula: '', message: '' };
-
-/** Los cálculos equivocados más comunes, con lo que se le dice a quien cae en uno. */
-function Mistakes({
-  value,
-  onChange,
-  errors,
-  min,
-  hint,
-}: {
-  value: Mistake[];
-  onChange: (next: Mistake[]) => void;
-  errors: Record<string, string>;
-  min: number;
-  hint: string;
-}) {
-  return (
-    <Rows
-      label={t.wrong}
-      hint={hint}
-      error={errors.wrong}
-      count={value.length}
-      min={min}
-      max={5}
-      add={t.add}
-      onAdd={() => onChange([...value, noMistake])}
-      onRemove={(i) => onChange(removeAt(value, i))}
-    >
-      {(i) => {
-        const row = value[i] ?? noMistake;
-        const set = (change: Partial<Mistake>) =>
-          onChange(replaceAt(value, i, { ...row, ...change }));
-        return (
-          <>
-            <FormulaField
-              compact
-              label={t.formula(i + 1)}
-              value={row.formula}
-              onValue={(formula) => set({ formula })}
-              error={errors[`wrong.${String(i)}.formula`]}
-            />
-            <Field
-              label={t.message}
-              value={row.message}
-              maxLength={500}
-              onChange={(e) => set({ message: e.target.value })}
-              error={errors[`wrong.${String(i)}.message`]}
-            />
-          </>
-        );
-      }}
-    </Rows>
-  );
-}
 
 export const typicalOptions = define<
   Varied & { formula: string; unit: string; wrong: Mistake[] },

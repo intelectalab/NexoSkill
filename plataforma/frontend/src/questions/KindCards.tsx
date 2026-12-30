@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react';
 import { useState } from 'react';
 
 import { asApiError } from '../http';
@@ -6,6 +7,7 @@ import { Notice } from '../ui/Notice';
 import { type Board, type Prompt, type QuestionInput, questions } from './api';
 import { groups } from './kinds';
 import type { AnyKind } from './kinds/define';
+import { hasTemplate, takeTemplate } from './import/template';
 import { newSeed, Preview } from './Preview';
 import { texts } from './texts';
 
@@ -43,8 +45,18 @@ export function KindCards({
     }
   };
 
+  const take = async (code: string, kind: AnyKind) => {
+    setError(null);
+    try {
+      await takeTemplate(code, kind);
+    } catch (e) {
+      setError(asApiError(e).message);
+    }
+  };
+
   return (
     <div className="grid gap-7">
+      <p className="text-muted">{t.templateHint}</p>
       {error && <Notice>{error}</Notice>}
       {groups
         .map(({ name, kinds }) => ({
@@ -87,6 +99,17 @@ export function KindCards({
                     >
                       {t.use}
                     </Button>
+                    {hasTemplate(kind) && (
+                      <button
+                        type="button"
+                        className="text-brand-ink inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-semibold underline underline-offset-4"
+                        aria-label={`${t.template}: ${kind.name}`}
+                        onClick={() => void take(code, kind)}
+                      >
+                        <Download aria-hidden="true" className="size-4 shrink-0" />
+                        {t.template}
+                      </button>
+                    )}
                   </div>
                 </li>
               ))}

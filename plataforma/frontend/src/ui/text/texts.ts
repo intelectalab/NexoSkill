@@ -145,6 +145,7 @@ export const texts = {
     previous: 'Anterior',
     next: 'Siguiente',
     chosen: 'Elegida:',
+    unnamed: 'la imagen',
   },
   links: {
     title: 'Enlace',

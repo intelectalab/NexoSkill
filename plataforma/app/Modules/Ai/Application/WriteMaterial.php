@@ -30,11 +30,11 @@ final class WriteMaterial implements ShouldBeEncrypted, ShouldQueue
         $context->runForTenant($this->tenantId, fn () => $context->elevate(function () use ($provider, $credits): void {
             $string = ['type' => 'string'];
             try {
-                $answer = $provider->ask(new Ask('WRITE', Prompts::document($this->order, Place::here()), Prompts::materialOrder($this->order), QuestionShapes::object(['title' => $string, 'text' => $string, ...($this->order->drawings === [] ? [] : ['drawing' => ['type' => 'string', 'enum' => array_keys($this->order->drawings)]])])));
+                $answer = $provider->for($this->jobId)->ask(new Ask('WRITE', Prompts::document($this->order, Place::here()), Prompts::materialOrder($this->order), QuestionShapes::object(['title' => $string, 'text' => $string, ...($this->order->drawings === [] ? [] : ['drawing' => ['type' => 'string', 'enum' => array_keys($this->order->drawings)]])])));
             } catch (AiFailed $e) {
                 $e->spent && $credits->note($this->jobId, 'WRITE', $e->spent, Prompts::VERSION);
                 report($e);
-                $credits->settle($this->jobId, [], null, $e->refused ? WriteQuestions::REFUSED : WriteQuestions::FAILED);
+                $credits->settle($this->jobId, [], null, $e->said());
 
                 return;
             }

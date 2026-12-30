@@ -5,9 +5,9 @@ import { Dialog } from '../ui/Dialog';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useSubmit } from '../ui/useSubmit';
-import { type Exported, type ExportFormat, type Filter, questions } from './api';
+import type { ExportFormat, Filter } from './api';
 import { kinds } from './kinds';
-import { takeOut } from './takeOut';
+import { takeAll } from './takeOut';
 import { texts } from './texts';
 
 const t = texts.export;
@@ -25,11 +25,9 @@ export function Export({
   onClose: () => void;
 }) {
   const [format, setFormat] = useState<ExportFormat>('xml');
-  const [done, setDone] = useState<Exported | null>(null);
+  const [done, setDone] = useState<Awaited<ReturnType<typeof takeAll>> | null>(null);
   const form = useSubmit(async () => {
-    const file = await questions.export(bank, format, filter);
-    takeOut(file, format);
-    setDone(file);
+    setDone(await takeAll(bank, format, filter));
   });
   const left = Object.entries(done?.left_out ?? {});
   return (
@@ -47,7 +45,9 @@ export function Export({
         />
         <div role="status" className="grid gap-2 empty:hidden">
           {done && (
-            <p className="text-ok font-semibold">{texts.import.guide.exported(done.count)}</p>
+            <p className="text-ok font-semibold">
+              {texts.import.guide.exported(done.count, done.files)}
+            </p>
           )}
           {left.length > 0 && (
             <p className="text-warn">

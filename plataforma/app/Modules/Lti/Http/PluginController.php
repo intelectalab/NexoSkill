@@ -90,7 +90,7 @@ final readonly class PluginController
         $request->validate(['question' => ['required', 'uuid'], 'ref' => ['required', 'regex:/^[0-9a-f]{40}$/'], 'response' => ['present', 'array']]);
         $graded = $this->asked->grade($site->id, $request->string('question')->value(), $request->string('ref')->value(), $request->array('response'), keep: true);
 
-        return new JsonResponse(['data' => ['fraction' => $graded['fraction'], 'feedback' => $graded['result']['feedback'] ?? []]]);
+        return new JsonResponse(['data' => ['fraction' => $graded['fraction'], 'feedback' => [...$graded['result']['feedback'] ?? [], ...array_values($graded['result']['notes'] ?? [])]]]);
     }
 
     /** La interfaz, con permiso para verse dentro de ese Moodle y de ningún otro sitio. En desarrollo la sirve Vite. */

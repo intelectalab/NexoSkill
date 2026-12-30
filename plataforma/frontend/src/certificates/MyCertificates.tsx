@@ -21,7 +21,7 @@ export function MissingList({ missing }: { missing: Missing[] }) {
   );
 }
 
-export function MyCertificates() {
+export function MyCertificates({ teaches = false }: { teaches?: boolean }) {
   const [mine, error] = useLoad((signal) => certificates.mine(signal), 'mine');
   return (
     <section className="grid gap-6">
@@ -29,7 +29,7 @@ export function MyCertificates() {
       <Loaded value={mine} error={error}>
         {({ issued, pending }) => (
           <>
-            {issued.length === 0 && <Empty>{t.empty}</Empty>}
+            {issued.length === 0 && <Empty>{teaches ? t.emptyStaff : t.empty}</Empty>}
             {issued.length > 0 && (
               <ul className="grid gap-4 sm:grid-cols-2">
                 {issued.map((c) => (

@@ -156,6 +156,7 @@ function One({
           }}
           disabled={asked.review}
           discarded={[]}
+          notes={result?.notes}
         />
       )}
       {result && <Closed view={view} prompt={prompt} result={result} />}

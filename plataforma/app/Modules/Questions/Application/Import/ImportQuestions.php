@@ -8,8 +8,10 @@ use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Application\Banks;
 use App\Modules\Questions\Application\Judge;
 use App\Modules\Questions\Application\ProveWritten;
+use App\Modules\Questions\Application\QuestionAudio;
 use App\Modules\Questions\Application\QuestionImages;
 use App\Modules\Questions\Application\QuestionStore;
+use App\Modules\Questions\Domain\Formula;
 use App\Modules\Questions\Domain\FormulaText;
 use App\Modules\Questions\Domain\KindCatalog;
 use App\Modules\Questions\Domain\Variants;
@@ -27,6 +29,7 @@ use Throwable;
  * revisa y las publica. Una con problemas no detiene a las demás, y una que ya está no entra dos veces.
  *
  * @phpstan-import-type Data from Found
+ * @phpstan-import-type Picture from Found
  * @phpstan-import-type Version from Judge
  */
 final readonly class ImportQuestions
@@ -37,7 +40,7 @@ final readonly class ImportQuestions
     /** Cuántas se muestran como las verá el alumno. */
     private const int PREVIEWS = 30;
 
-    public function __construct(private Banks $banks, private QuestionStore $questions, private QuestionImages $images, private Judge $judge, private TenantContext $context, private CurrentPerson $person) {}
+    public function __construct(private Banks $banks, private QuestionStore $questions, private QuestionImages $images, private QuestionAudio $audios, private Judge $judge, private TenantContext $context, private CurrentPerson $person) {}
 
     /**
      * @return list<Found>
@@ -50,6 +53,7 @@ final readonly class ImportQuestions
             'xml' => MoodleXml::read($path),
             'txt' => QuestionText::read((string) file_get_contents($path)),
             'docx' => QuestionWord::read($path),
+            'json' => NativeFile::read((string) file_get_contents($path)),
             default => QuestionSheet::read($path, $extension),
         };
     }
@@ -107,7 +111,7 @@ final readonly class ImportQuestions
         }
         $places = [];
         $known = $this->known($bankId, $found);
-        $ready = $errors = $new = $repeats = $prints = $done = $live = [];
+        $ready = $errors = $new = $repeats = $prints = $done = $live = $sounds = [];
         $replaced = 0;
 
         foreach ($found as $one) {
@@ -125,18 +129,24 @@ final readonly class ImportQuestions
                 }
                 $data = self::arranged($one, $wanted);
                 $version = $this->questions->compose($data, $one->number, explained: false)['version'];
+                if ($one->native) {
+                    // Escrito a mano puede traer de más o de menos: de aquí en adelante vale como lo entendió su tipo
+                    $data['content'] = KindCatalog::get($data['kind'])->form($version['prompt'], $version['secret'], $version['feedback']);
+                }
             } catch (NotConverted $e) {
                 $wrong($e->getMessage());
 
                 continue;
             } catch (ValidationException $e) {
-                $wrong((string) collect($e->errors())->flatten()->first());
+                $message = (string) collect($e->errors())->flatten()->first();
+                // En el archivo se busca por el nombre del campo
+                $wrong($one->native ? '«'.preg_replace('/^content\./', '', (string) array_key_first($e->errors()))."»: $message" : $message);
 
                 continue;
             }
 
-            $pictures = array_map(fn (array $p): string => substr(hash('sha256', $p['bytes']), 0, 16), $one->pictures);
-            $print = self::print($data['kind'], $data['stem'], $data['content'], $pictures);
+            $pictures = array_map(fn (array $p): string => $p['print'] ?? substr(hash('sha256', $p['bytes']), 0, 16), $one->pictures);
+            $print = self::print($data['kind'], $data['stem'], self::described($data['content'], array_map(fn (array $p): string => $p['alt'], $one->media)), $pictures);
             $before = $known[$print] ?? null;
             $replaces = $before !== null && $wanted->repeated === 'replace' && $before['id'] !== '';
             if ($before !== null && $wanted->repeated !== 'keep' && ! $replaces) {
@@ -151,13 +161,17 @@ final readonly class ImportQuestions
             }
             $known[$print] ??= ['id' => '', 'course' => null, 'author' => null];
             $replaced += (int) $replaces;
-            $prints = [...$prints, ...array_fill_keys($pictures, true)];
+            // Las que ya dicen quién las hizo no preguntan nada
+            $prints = [...$prints, ...array_fill_keys(array_map(fn (array $p): string => hash('sha256', $p['bytes']), array_filter([...$one->pictures, ...array_values($one->media)], fn (array $p): bool => ! isset($p['about']))), true)];
 
             $notes = array_values(array_diff($one->notes, [PeopleList::NOTE]));
-            foreach ($one->pictures as $picture) {
+            foreach ([...$one->pictures, ...array_values($one->media)] as $picture) {
                 if ($picture['alt'] === '') {
                     $notes[] = 'Una imagen no traía descripción. Escríbela en la biblioteca: la oye quien no puede verla.';
                 }
+            }
+            if ($one->audio !== null) {
+                $notes[] = 'Trae un audio: queda en borrador mientras se revisa. Publícala después.';
             }
             $topicId = $wanted->topicId;
             if ($topicId === null) {
@@ -181,13 +195,21 @@ final readonly class ImportQuestions
             if ($wanted->save) {
                 $figures = [];
                 foreach ($one->pictures as $i => $picture) {
-                    $figures[] = ['image' => $stored[$pictures[$i]] ??= $this->store($picture, $one, $wanted), 'print' => $pictures[$i]];
+                    $figures[] = ['image' => $stored[self::fileOf($picture)] ??= $this->store($picture, $one, $wanted), 'print' => $pictures[$i]];
                 }
+                $real = [];
+                foreach ($one->media as $id => $picture) {
+                    $real[$id] = $stored[self::fileOf($picture)] ??= $this->store($picture, $one, $wanted);
+                }
+                if ($one->audio !== null) {
+                    $real[$one->audio['id']] = ['id' => $sounds[hash('sha256', $one->audio['bytes'])] ??= $this->audio($one->audio)];
+                }
+                $data['content'] = self::settled($data['content'], $real);
                 $saved = $this->questions->save($bankId, $replaces ? $before['id'] : null, [...$data, 'figures' => $figures, 'topic_id' => $topicId, 'level' => $one->level ?? $wanted->level], explained: false);
                 $replaces || DB::table('questions')->where('id', $saved)->update(['import_id' => $importId]);
                 $done[] = $saved;
                 // Una fórmula de la IA se revisa otra vez antes de que la vea un alumno
-                if ($wanted->byAi ? ! in_array($data['kind'], ProveWritten::KINDS, true) : $wanted->publish) {
+                if ($wanted->byAi ? ! in_array($data['kind'], ProveWritten::KINDS, true) : $wanted->publish && $one->audio === null) {
                     $live[] = $saved;
                 }
                 if ($wanted->byAi) {
@@ -197,7 +219,7 @@ final readonly class ImportQuestions
             $ready[] = [
                 'number' => $one->number, 'line' => $one->line, 'name' => $one->name, 'kind' => $data['kind'], 'id' => $saved, 'stem' => $data['stem'],
                 'topic' => $wanted->topicId === null ? $title : (string) DB::table('skills')->where('id', $wanted->topicId)->value('title'),
-                'notes' => array_values(array_unique($notes)), 'before' => $one->before, 'kept' => $one->kept, 'images' => count($one->pictures),
+                'notes' => array_values(array_unique($notes)), 'before' => $one->before, 'kept' => $one->kept, 'images' => count($one->pictures) + count($one->media),
                 'traits' => Traits::of($data), 'print' => $print, 'shown' => self::shown($data),
                 'preview' => ! $wanted->save && count($ready) < self::PREVIEWS ? $this->preview($version, $one) : null,
             ];
@@ -236,7 +258,7 @@ final readonly class ImportQuestions
             $data['case'] = $wanted->case;
         }
         if (in_array($one->number, $wanted->openings, true)) {
-            if ($data['kind'] === 'tf') {
+            if ($data['kind'] === 'tf' && ! self::isSeries($data)) {
                 $data['content']['statements'][0]['text'] = Traits::opened($data['content']['statements'][0]['text']);
             } else {
                 $data['stem'] = Traits::opened($data['stem']);
@@ -247,20 +269,91 @@ final readonly class ImportQuestions
     }
 
     /**
-     * @param  array{name: string, bytes: string, alt: string}  $picture
+     * Un verdadero o falso con varias afirmaciones: solo llega en el formato propio.
+     *
+     * @param  Data  $data
+     */
+    private static function isSeries(array $data): bool
+    {
+        return $data['kind'] === 'tf' && count($data['content']['statements']) > 1;
+    }
+
+    /**
+     * Lo que hace de una imagen la misma: su contenido y, si lo dice, qué se ve y a quién se debe.
+     *
+     * @param  Picture  $picture
+     */
+    private static function fileOf(array $picture): string
+    {
+        return hash('sha256', $picture['bytes'].(isset($picture['about']) ? json_encode([$picture['alt'], $picture['about']], JSON_THROW_ON_ERROR) : ''));
+    }
+
+    /**
+     * El contenido con los archivos ya guardados aquí, en lugar de los identificadores de paso.
+     *
+     * @param  array<array-key, mixed>  $content
+     * @param  array<string, array<string, mixed>>  $real
+     * @return array<array-key, mixed>
+     */
+    private static function settled(array $content, array $real): array
+    {
+        foreach ($content as $key => $value) {
+            if (is_array($value)) {
+                $content[$key] = ($key === 'image' || $key === 'audio') && isset($value['id'], $real[$value['id']]) ? [...$value, ...$real[$value['id']]] : self::settled($value, $real);
+            }
+        }
+
+        return $content;
+    }
+
+    /**
+     * El contenido para compararlo: cada imagen por lo que se ve en ella y cada audio por su nombre, porque su identificador
+     * cambia de una institución a otra.
+     *
+     * @param  array<array-key, mixed>  $content
+     * @param  array<string, string>  $alts  por identificador
+     * @return array<array-key, mixed>
+     */
+    private static function described(array $content, array $alts): array
+    {
+        foreach ($content as $key => $value) {
+            if (is_array($value)) {
+                $content[$key] = match (true) {
+                    $key === 'image' && is_string($value['id'] ?? null) => 'imagen: '.($alts[$value['id']] ?? ''),
+                    $key === 'audio' && is_string($value['id'] ?? null) => 'audio: '.($value['name'] ?? ''),
+                    default => self::described($value, $alts),
+                };
+            }
+        }
+
+        return $content;
+    }
+
+    /** @param array{id: string, name: string, bytes: string} $audio */
+    private function audio(array $audio): string
+    {
+        try {
+            return $this->audios->addFrom($audio['bytes'], $audio['name']);
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages(['file' => "El audio «{$audio['name']}» no se puede guardar. ".collect($e->errors())->flatten()->first()]);
+        }
+    }
+
+    /**
+     * @param  Picture  $picture
      * @return array{id: string, ratio: float}
      */
     private function store(array $picture, Found $one, Wanted $wanted): array
     {
         try {
-            return $this->images->addFrom($picture['bytes'], ['alt' => self::alt($picture, $one), 'author' => $wanted->imageAuthor, 'license' => $wanted->imageLicense, 'source' => $wanted->source]);
+            return $this->images->addFrom($picture['bytes'], ['alt' => self::alt($picture, $one), ...($picture['about'] ?? ['author' => $wanted->imageAuthor, 'license' => $wanted->imageLicense, 'source' => $wanted->source])]);
         } catch (ValidationException $e) {
             $names = ['author' => 'image_author', 'license' => 'image_license'];
             throw ValidationException::withMessages(collect($e->errors())->mapWithKeys(fn (array $m, string $field): array => [$names[$field] ?? 'file' => $m])->all());
         }
     }
 
-    /** @param array{name: string, bytes: string, alt: string} $picture */
+    /** @param Picture $picture */
     private static function alt(array $picture, Found $one): string
     {
         return $picture['alt'] !== '' ? $picture['alt'] : Str::limit('Figura de: '.$one->name, 295);
@@ -270,14 +363,32 @@ final readonly class ImportQuestions
      * Como la recibirá el alumno, sin la respuesta.
      *
      * @param  Version  $version
-     * @return array{kind: string, prompt: array<string, mixed>}
+     * @return array{kind: string, prompt: array<string, mixed>, board?: array<string, mixed>}
      */
     private function preview(array $version, Found $one): array
     {
         $version = Variants::pick($version, $one->number);
         $figures = array_map(fn (array $p): array => ['image' => $this->images->shownFrom($p['bytes'], self::alt($p, $one))], $one->pictures);
 
-        return ['kind' => $version['kind'], 'prompt' => [...$this->judge->present($version, $one->number), ...($figures === [] ? [] : ['figures' => $figures])]];
+        $shown = $this->drawn($this->judge->present($version, $one->number), $one);
+        if ($one->audio !== null) {
+            // Todavía no está guardado: no hay enlace para oírlo
+            $shown = [...$shown, 'audio' => null];
+        }
+
+        return ['kind' => $version['kind'], 'prompt' => [...$shown, ...($figures === [] ? [] : ['figures' => $figures])],
+            ...(Judge::isGame($version) ? ['board' => ['turn' => 0, ...$this->drawn($this->judge->play($version, null, null, $one->number, 0)['view'], $one)]] : [])];
+    }
+
+    /**
+     * Las imágenes del contenido, chicas y dentro de la misma respuesta.
+     *
+     * @param  array<string, mixed>  $shown
+     * @return array<string, mixed>
+     */
+    private function drawn(array $shown, Found $one): array
+    {
+        return self::settled($shown, array_map(fn (array $p): array => $this->images->shownFrom($p['bytes'], self::alt($p, $one)), $one->media));
     }
 
     /**
@@ -294,7 +405,7 @@ final readonly class ImportQuestions
         /** @var list<array{text: string, right: bool|null, to?: string}> $lines */
         $lines = match ($data['kind']) {
             'single', 'multi' => array_map(fn (array $o): array => $line($o['text'], $o['correct']), $content['options']),
-            'tf' => [$line('Verdadero', $content['statements'][0]['value']), $line('Falso', ! $content['statements'][0]['value'])],
+            'tf' => self::isSeries($data) ? array_map(fn (array $s): array => [...$line($s['text']), 'to' => $s['value'] ? 'Verdadero' : 'Falso'], $content['statements']) : [$line('Verdadero', $content['statements'][0]['value']), $line('Falso', ! $content['statements'][0]['value'])],
             'short_text' => [$line(implode(' o ', $content['accepted']), true)],
             'numeric' => [$line($content['value'].(($content['tolerance'] ?? '') === '' ? '' : " ± {$content['tolerance']}"), true)],
             'quantity' => [$line(trim("{$content['formula']} {$content['unit']}"), true)],
@@ -307,10 +418,19 @@ final readonly class ImportQuestions
             'match' => array_map(fn (array $p): array => [...$line($p['left']), 'to' => $p['right']], $content['pairs']),
             'order' => array_map(fn (string $text): array => $line($text), $content['items']),
             'drag_words' => [$line($content['text'])],
+            'split_quantity' => [$line(trim("{$content['formula']} {$content['unit']}"), true)],
+            'time_function' => [$line("Empieza en {$content['start']} y llega a {$content['end']}, con constante de tiempo {$content['tau']} s", true)],
+            'satisfies' => [...array_map(fn (string $text): array => $line($text), [$content['equation'], ...$content['conditions']]), $line($content['expected'], true)],
+            'tangent' => [$line("Pendiente {$content['slope']} en {$content['curve']}", true)],
+            'crossword' => array_map(fn (array $w): array => [...$line($w['clue']), 'to' => $w['answer']], $content['words']),
+            'memory_pairs' => array_map(fn (array $p): array => [...$line($p['a'] ?: 'Imagen'), 'to' => $p['b'] ?: 'Imagen'], $content['pairs']),
+            'recall_cards' => array_map(fn (array $c): array => [...$line($c['front'] ?: 'Imagen'), 'to' => $c['back'] ?: 'Imagen'], $content['cards']),
+            'timeline' => array_map(fn (array $e): array => [...$line($e['text']), 'to' => (string) $e['year']], $content['events']),
+            'build_chart' => array_map(fn (array $b): array => [...$line($b['label']), 'to' => trim(Formula::show((float) $b['value'])." {$content['unit']}")], $content['bars']),
             default => [],
         };
 
-        return ['stem' => $data['kind'] === 'tf' ? (string) $content['statements'][0]['text'] : $data['stem'], 'case' => $data['case'] ?? '', 'explanation' => $data['explanation'], 'lines' => $lines];
+        return ['stem' => $data['kind'] === 'tf' && ! self::isSeries($data) ? (string) $content['statements'][0]['text'] : $data['stem'], 'case' => $data['case'] ?? '', 'explanation' => $data['explanation'], 'lines' => $lines];
     }
 
     /** @return array{array<string, string>, array<string, string>} por su camino y por su nombre, sin tildes ni mayúsculas */
@@ -358,9 +478,13 @@ final readonly class ImportQuestions
         foreach ($same->chunk(500) as $ids) {
             $rows = $query()->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')->whereIn('v.id', $ids->all())
                 ->get(['q.id', 'q.created_by', 'b.course_id', 'v.kind', 'v.prompt_json', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
-            foreach ($rows as $row) {
-                $version = QuestionStore::decode($row);
-                $print = self::print($version['kind'], $version['prompt']['stem'], KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback']), array_column($version['prompt']['figures'] ?? [], 'print'));
+            $versions = $rows->map(fn (stdClass $row): array => QuestionStore::decode($row));
+            $contents = $versions->map(fn (array $v): array => KindCatalog::get($v['kind'])->form($v['prompt'], $v['secret'], $v['feedback']));
+            $alts = $this->images->alts($contents->all());
+            $sums = $this->images->prints(array_values($versions->flatMap(fn (array $v): array => array_filter($v['prompt']['figures'] ?? [], fn (array $f): bool => ! isset($f['print'])))->map(fn (array $f): string => $f['image']['id'])->all()));
+            foreach ($rows as $i => $row) {
+                $version = $versions[$i];
+                $print = self::print($version['kind'], $version['prompt']['stem'], self::described($contents[$i], $alts), array_map(fn (array $f): string => $f['print'] ?? $sums[$f['image']['id']] ?? '', $version['prompt']['figures'] ?? []));
                 $known[$print] = ['id' => $row->id, 'course' => $row->course_id, 'author' => $row->created_by];
             }
         }

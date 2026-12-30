@@ -7,6 +7,7 @@ namespace App\Modules\Questions\Application;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
+use App\Modules\Questions\Domain\FormulaText;
 use App\Modules\Questions\Domain\Game;
 use App\Modules\Questions\Domain\KindCatalog;
 use App\Shared\Tenancy\TenantContext;
@@ -84,6 +85,11 @@ final readonly class QuestionList implements QuestionCatalog
     {
         return $query->where('t.bank_id', $bankId)
             ->when($course === null && ! $this->person->isAdministrator(), fn (Builder $w) => $w->where('q.created_by', $this->person->id()));
+    }
+
+    public function textProblem(string $text): ?string
+    {
+        return FormulaText::problem($text);
     }
 
     public function usable(string $courseId, array $ids): array

@@ -25,7 +25,9 @@ final class CreditStore
     public function all(): array
     {
         $config = $this->db()->table('ai_credit_config')->first() ?? abort(500);
-        $spent = $this->db()->table('ai_usage as u')->join('ai_jobs as j', fn ($on) => $on->on('j.tenant_id', '=', 'u.tenant_id')->on('j.id', '=', 'u.job_id'));
+        $spent = $this->db()->table('ai_usage as u')->join('ai_jobs as j', fn ($on) => $on->on('j.tenant_id', '=', 'u.tenant_id')->on('j.id', '=', 'u.job_id'))
+            // Lo que una institución paga con su propia cuenta no le cuesta a la plataforma
+            ->where('j.own_key', false);
 
         return [
             'ready' => config()->string('services.ai.key') !== '',
@@ -35,14 +37,14 @@ final class CreditStore
             'today_usd' => round((float) $spent->clone()->whereRaw('u.created_at >= '.self::TODAY)->sum('u.cost_usd'), 2),
             'today_free_usd' => round((float) $spent->clone()->whereRaw('u.created_at >= '.self::TODAY)->where('j.is_free', true)->sum('u.cost_usd'), 2),
             'month_usd' => round((float) $spent->clone()->whereRaw('u.created_at >= '.self::MONTH)->sum('u.cost_usd'), 2),
-            'month_credits' => (int) $this->db()->table('ai_jobs')->whereRaw('created_at >= '.self::MONTH)->sum('charged'),
+            'month_credits' => (int) $this->db()->table('ai_jobs')->where('own_key', false)->whereRaw('created_at >= '.self::MONTH)->sum('charged'),
             'purchases' => $this->db()->table('ai_credit_purchases as p')->join('tenants as t', 't.id', '=', 'p.tenant_id')
                 ->leftJoin('ai_credit_lots as l', fn ($on) => $on->on('l.tenant_id', '=', 'p.tenant_id')->on('l.purchase_id', '=', 'p.id'))
                 ->orderByRaw("p.status <> 'PENDING'")->orderByDesc('p.created_at')->limit(300)
                 ->get(['p.id', 't.name as client', 'p.credits', 'p.amount', 'p.status', 'p.method', 'p.reference', 'p.note', 'p.created_at', 'p.paid_at', 'l.remaining'])->map(fn (stdClass $p): array => [...(array) $p, 'amount' => (float) $p->amount])->all(),
             'clients' => $this->db()->select('select t.id, t.name, coalesce((select sum(l.remaining) from ai_credit_lots l where l.tenant_id = t.id and l.expires_at > now()), 0)::int as balance,
-                coalesce((select sum(j.charged) from ai_jobs j where j.tenant_id = t.id and j.created_at >= '.self::MONTH.'), 0)::int as used,
-                coalesce((select sum(u.cost_usd) from ai_usage u where u.tenant_id = t.id and u.created_at >= '.self::MONTH.'), 0)::float as usd from tenants t order by t.name'),
+                coalesce((select sum(j.charged) from ai_jobs j where j.tenant_id = t.id and not j.own_key and j.created_at >= '.self::MONTH.'), 0)::int as used,
+                coalesce((select sum(u.cost_usd) from ai_usage u join ai_jobs j on j.tenant_id = u.tenant_id and j.id = u.job_id where not j.own_key and u.tenant_id = t.id and u.created_at >= '.self::MONTH.'), 0)::float as usd from tenants t order by t.name'),
         ];
     }
 

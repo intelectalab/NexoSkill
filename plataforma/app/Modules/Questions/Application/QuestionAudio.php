@@ -9,6 +9,7 @@ use App\Modules\Files\Application\Contracts\AudioStore;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -53,6 +54,31 @@ final readonly class QuestionAudio
         return isset($shown['audio'])
             ? [...$shown, 'audio' => $shown['audio'] === self::SAMPLE ? null : $this->files->temporaryLink($shown['audio'], $personId)]
             : $shown;
+    }
+
+    /** Su contenido, para llevarlo a otra institución. Null si no está o no pasó el antivirus. Quien llama ya comprobó el banco. */
+    public function content(string $fileId): ?string
+    {
+        $file = $this->audios->find($fileId);
+
+        return $file === null || $file['purpose'] !== AudioStore::QUESTION || $file['status'] !== 'CLEAN' ? null : $this->audios->content($fileId);
+    }
+
+    /**
+     * Uno que venía dentro de otro archivo. Pasa por el antivirus como cualquiera que se sube.
+     *
+     * @return string identificador del archivo
+     */
+    public function addFrom(string $bytes, string $name): string
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'audio');
+        try {
+            file_put_contents($path, $bytes);
+
+            return $this->audios->storeQuestionAudio(new UploadedFile($path, $name === '' ? 'audio' : $name, test: true));
+        } finally {
+            @unlink($path);
+        }
     }
 
     /** Para que el docente oiga en el formulario el audio que ya tiene la pregunta. */

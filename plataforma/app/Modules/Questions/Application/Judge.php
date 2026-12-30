@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Questions\Application;
 
 use App\Modules\Questions\Domain\Calculated;
+use App\Modules\Questions\Domain\ErrorKey;
 use App\Modules\Questions\Domain\Explains;
 use App\Modules\Questions\Domain\FormulaError;
 use App\Modules\Questions\Domain\Game;
@@ -131,7 +132,12 @@ final readonly class Judge
     {
         $kind = KindCatalog::get($version['kind']);
         $fraction = $kind->grade($version['prompt'], $version['secret'], $response);
-        $feedback = array_values(array_intersect_key($version['feedback'], array_flip($kind->mistakes($version['secret'], $response))));
+        $said = array_intersect_key($version['feedback'], array_flip($kind->mistakes($version['secret'], $response)));
+        // El mensaje de un error típico espera a que la pregunta se cierre; el de una etapa o un inciso se muestra en su sitio
+        $late = array_filter($said, ErrorKey::waits(...), ARRAY_FILTER_USE_KEY);
+        $notes = array_filter($late, fn (string $key): bool => ErrorKey::part($key) !== null, ARRAY_FILTER_USE_KEY);
+        $notes = array_combine(array_map(fn (string $key): string => (string) ErrorKey::part($key), array_keys($notes)), $notes);
+        $feedback = array_values(array_diff_key($said, $late));
         if ($kind instanceof Explains && ($fraction === null || $fraction < 1)) {
             $feedback = [...$feedback, ...$kind->explain($version['prompt'], $version['secret'], $response)];
         }
@@ -152,7 +158,8 @@ final readonly class Judge
                 default => 'WRONG',
             },
             'fraction' => $fraction === null ? null : round($fraction, 5),
-            'feedback' => $feedback,
+            'feedback' => [...array_values(array_filter($late, fn (string $key): bool => ErrorKey::part($key) === null, ARRAY_FILTER_USE_KEY)), ...$feedback],
+            ...($notes === [] ? [] : ['notes' => $notes]),
             'solution' => $kind->solution($version['secret']),
             'explanation' => $version['explanation'],
         ]];

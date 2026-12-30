@@ -188,7 +188,9 @@ export const texts = {
     sourcePlaceholder: 'Pega tu texto y la IA usará solo eso.',
     privacy: 'No pegues nombres, notas ni datos de alumnos.',
     cost: (n: number, left: number) =>
-      `Cuesta ${credits(n)}. Después quedarán ${left.toLocaleString('es-PE')}.`,
+      left === Infinity
+        ? 'Se paga con la cuenta de IA de tu institución. No gasta créditos.'
+        : `Cuesta ${credits(n)}. Después quedarán ${left.toLocaleString('es-PE')}.`,
     short: (n: number, left: number) => `Cuesta ${credits(n)} y quedan ${credits(left)}.`,
     create: 'Crear borrador',
     writing: 'Escribiendo…',

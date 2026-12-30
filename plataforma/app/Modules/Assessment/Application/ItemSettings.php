@@ -161,7 +161,7 @@ final readonly class ItemSettings implements GradedItems
             'partial' => ['boolean'],
             'bands' => ['array', 'max:8'],
             'bands.*.from' => ['required', 'integer', 'between:0,100', 'distinct'],
-            'bands.*.text' => ['required', 'string', 'max:500'],
+            'bands.*.text' => ['required', 'string', 'max:4000'],
             'picks' => ['array', 'max:30'],
             'picks.*.topic' => ['required', 'uuid'],
             'picks.*.subs' => ['boolean'],
@@ -185,6 +185,7 @@ final readonly class ItemSettings implements GradedItems
             'delay.*' => 'De 0 a 10 080 minutos (7 días).',
             'wrong_penalty.*' => 'De 0 a 100 %.',
             'bands.*.from.*' => 'De 0 a 100 %, sin repetir.',
+            'bands.*.text.max' => 'El mensaje admite hasta 4000 letras.',
             'bands.*.text.*' => 'Escribe el mensaje.',
             'bands.max' => 'Hasta 8 mensajes.',
             'picks.*.topic.*' => 'Elige una categoría.',
@@ -195,6 +196,12 @@ final readonly class ItemSettings implements GradedItems
             'networks.max' => 'Hasta 20 redes.',
             'max_exits.*' => 'De 1 a 20 salidas, o vacío para solo registrarlas.',
         ]);
+        foreach (array_values($clean['bands']) as $i => $band) {
+            $problem = $this->questions->textProblem($band['text']);
+            if ($problem !== null) {
+                throw ValidationException::withMessages(["graded.bands.$i.text" => $problem]);
+            }
+        }
         /** @var list<array{topic: string, subs?: bool, level?: int|string|null, count: int|string, points: int|float|string}> $picks */
         $picks = array_values($clean['picks']);
         $picks = array_map(fn (array $p): array => ['topic' => $p['topic'], ...(($p['subs'] ?? true) ? [] : ['subs' => false]), 'level' => ($p['level'] ?? null) === null ? null : (int) $p['level'], 'count' => (int) $p['count'], 'points' => (float) $p['points']], $picks);

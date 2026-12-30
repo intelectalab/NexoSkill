@@ -33,7 +33,7 @@ export const placesOf = ({ places }: Settings) =>
 
 export const MAX_FILES = 50;
 export const MAX_BYTES = 20 * 1024 * 1024;
-export const ACCEPT = '.docx,.xml,.txt,.xlsx,.csv';
+export const ACCEPT = '.docx,.xml,.txt,.xlsx,.csv,.json';
 /** Además, si la institución crea con IA. */
 export const WITH_AI = '.pdf,.jpg,.jpeg,.png,.webp';
 const AI_BYTES = 10 * 1024 * 1024;

@@ -21,12 +21,18 @@ export interface Topic {
   all?: number;
   before: string[];
   can_change: boolean;
+  /** Solo en el banco general: cualquiera la practica sin estar en un curso. */
+  practice_open?: boolean;
+  /** Cuántas suyas están en un cuestionario con nota o en un simulacro. */
+  tested?: number;
 }
 
 export interface Bank {
   id: string;
   course_id: string | null;
   topics: Topic[];
+  /** Es el general y sus categorías se pueden abrir para practicar. */
+  can_open?: boolean;
   /** Los archivos que subió y todavía no guarda. */
   readings?: number;
   /** Lo que esta persona trajo hace poco y todavía puede deshacer. */
@@ -157,6 +163,8 @@ export type Result =
       state: 'CORRECT' | 'PARTIAL' | 'WRONG' | 'SENT';
       fraction: number | null;
       feedback: string[];
+      /** El mensaje de una etapa o un inciso, que se muestra en su sitio. */
+      notes?: Record<string, string>;
       solution: unknown;
       explanation: string;
     };
@@ -257,7 +265,7 @@ export interface ReadyQuestion {
   /** La misma en dos archivos lleva la misma huella. */
   print: string;
   shown: Shown;
-  preview: { kind: string; prompt: Prompt } | null;
+  preview: { kind: string; prompt: Prompt; board?: Board } | null;
 }
 export interface UnreadQuestion {
   number: number;
@@ -311,7 +319,7 @@ export interface ImportOptions {
   publish?: boolean;
 }
 
-export type ExportFormat = 'xml' | 'xlsx' | 'aiken';
+export type ExportFormat = 'json' | 'xml' | 'xlsx' | 'aiken';
 export interface Exported {
   name: string;
   /** Un Excel no es texto: viene en base64. */
@@ -320,6 +328,8 @@ export interface Exported {
   count: number;
   /** Cuántas no caben en ese formato, por tipo. */
   left_out: Record<string, number>;
+  /** Desde cuál sigue el archivo que viene, si no cupieron todas en este. */
+  next?: number | null;
 }
 
 type Data<T> = { data: T };
@@ -336,6 +346,8 @@ export const questions = {
     request<Data<Bank> & { topic_id: string }>('POST', `/banks/${bank}/topics`, { body }),
   updateTopic: (id: string, body: TopicInput) =>
     request<Data<Bank>>('PUT', `/topics/${id}`, { body }).then(data),
+  openTopic: (id: string, open: boolean) =>
+    request<Data<Bank>>('PUT', `/topics/${id}/practice`, { body: { open } }).then(data),
   /** `to`: a dónde pasa lo que tiene. */
   deleteTopic: (id: string, to: string | null) =>
     request<Data<Bank>>('DELETE', `/topics/${id}`, { body: { to } }).then(data),
@@ -431,10 +443,16 @@ export const questions = {
     if (!response?.ok) throw asApiError(null);
     return new File([await response.blob()], name);
   },
-  export: (bank: string, format: ExportFormat, filter: Filter = {}) =>
+  export: (bank: string, format: ExportFormat, filter: Filter = {}, from = 0) =>
     request<Data<Exported>>(
       'GET',
-      `/banks/${bank}/export?${queryOf({ ...filter, page: 1 }).toString()}&format=${format}`,
+      `/banks/${bank}/export?${queryOf({ ...filter, page: 1 }).toString()}&format=${format}${from > 0 ? `&from=${String(from)}` : ''}`,
+    ).then(data),
+  /** Qué campos lleva un tipo y qué se comprueba en ellos. */
+  kindRules: (kind: string) =>
+    request<Data<{ fields: Record<string, string>; rules: string[] }>>(
+      'GET',
+      `/questions/kinds/${kind}/rules`,
     ).then(data),
   remove: (id: string) => request<undefined>('DELETE', `/questions/${id}`),
   restore: (id: string) => request<undefined>('POST', `/questions/${id}/restore`),

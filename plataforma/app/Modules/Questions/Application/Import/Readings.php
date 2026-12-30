@@ -44,11 +44,13 @@ final readonly class Readings
         }
         $id = (string) Str::uuid7();
         $tenant = (string) $this->context->tenantId();
+        $extension = mb_strtolower($file->getClientOriginalExtension());
         self::disk()->putFileAs("$tenant/".self::FOLDER, $file, $id);
         try {
             DB::table('question_readings')->insert([
                 'id' => $id, 'tenant_id' => $tenant, 'bank_id' => $bankId, 'user_id' => $this->context->userId(), 'batch_id' => $batchId, 'batch_size' => $size,
-                'name' => Str::limit($file->getClientOriginalName(), 200, ''), 'extension' => mb_strtolower($file->getClientOriginalExtension()),
+                'name' => Str::limit($file->getClientOriginalName(), 200, ''), // Un JSON es un texto: el lector lo reconoce por dentro
+                'extension' => $extension === 'json' ? 'txt' : $extension,
             ]);
             dispatch(new ReadQuestionFile($tenant, $id));
         } catch (Throwable $e) {

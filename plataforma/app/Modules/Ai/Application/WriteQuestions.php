@@ -54,11 +54,11 @@ final class WriteQuestions implements ShouldBeEncrypted, ShouldQueue
         $public = $context->elevate(fn (): string => (string) DB::table('tenant_settings')->value('level'));
         $at = $context->elevate(Place::here(...));
         try {
-            $answer = $provider->ask(new Ask('WRITE', Prompts::questions($this->order->kinds, $at), Prompts::questionOrder($this->order, $public), QuestionShapes::schema($this->order->kinds)));
+            $answer = $provider->for($this->jobId)->ask(new Ask('WRITE', Prompts::questions($this->order->kinds, $at), Prompts::questionOrder($this->order, $public), QuestionShapes::schema($this->order->kinds)));
         } catch (AiFailed $e) {
             $e->spent && $credits->note($this->jobId, 'WRITE', $e->spent, Prompts::VERSION);
             report($e);
-            $credits->settle($this->jobId, [], null, $e->refused ? self::REFUSED : self::FAILED);
+            $credits->settle($this->jobId, [], null, $e->said());
 
             return;
         }

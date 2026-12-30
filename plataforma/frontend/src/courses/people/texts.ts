@@ -68,6 +68,7 @@ export const peopleTexts = {
   actions: (name: string) => `Opciones de ${name}`,
   makeIt: (role: string) => `Poner como ${role.toLowerCase()}`,
   dates: 'Cambiar fechas',
+  certificate: 'Entregar certificado',
   remove: 'Dar de baja',
   back: 'Volver a inscribir',
   removeTitle: (name: string) => `Dar de baja a ${name}`,

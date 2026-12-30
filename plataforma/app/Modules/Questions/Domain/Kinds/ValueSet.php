@@ -22,8 +22,10 @@ use Random\Randomizer;
 final class ValueSet implements Explains, Kind
 {
     use Common;
+    use Formulas;
     use Nearly;
     use Varies;
+    use WrongRows;
 
     private const array USUAL = ['ordered' => false, 'repeats' => true];
 
@@ -35,7 +37,8 @@ final class ValueSet implements Explains, Kind
             'items.*' => ['required', 'string', 'max:100'],
             'ordered' => ['boolean'],
             'repeats' => ['boolean'],
-        ], [...self::VARIABLE_MESSAGES, 'items' => 'Escribe de 1 a 6 valores.', 'items.*' => 'Escribe este valor, como 3 o -1 + 2i.']);
+            ...self::WRONG_RULES,
+        ], [...self::VARIABLE_MESSAGES, ...self::WRONG_MESSAGES, 'items' => 'Escribe de 1 a 6 valores.', 'items.*' => 'Escribe este valor, como 3 o -1 + 2i.']);
         $varied = self::variants($clean, $ids);
         foreach ($varied['variables'] as $i => $v) {
             if (in_array($v['name'], ['i', 'j'], true)) {
@@ -57,13 +60,30 @@ final class ValueSet implements Explains, Kind
 
         $own = self::changed($clean, self::USUAL);
 
+        [$errors, $messages] = self::wrongRows($clean, array_column($varied['variants'], 'values'));
+        foreach ($errors['errors'] ?? [] as $i => $text) {
+            foreach ($varied['variants'] as $variant) {
+                try {
+                    $bad = ComplexText::list($text, $variant['values']);
+                } catch (FormulaError $e) {
+                    self::fail("wrong.$i.formula", $e->getMessage().' Separa los valores con punto y coma.');
+                }
+                if ($bad === []) {
+                    self::fail("wrong.$i.formula", 'Escribe la respuesta equivocada.');
+                }
+                if (self::isAll([...$own, 'numbers' => $variant['numbers']], $bad)) {
+                    self::isRight("wrong.$i.formula", count($varied['variants']));
+                }
+            }
+        }
+
         // Al alumno solo se le dice lo que tiene que cuidar
-        return new Built(array_filter(['ordered' => $own['ordered'] ?? false, 'repeats' => (bool) ($clean['repeats'] ?? false)]), [...$varied, 'items' => $items, ...$own]);
+        return new Built(array_filter(['ordered' => $own['ordered'] ?? false, 'repeats' => (bool) ($clean['repeats'] ?? false)]), [...$varied, 'items' => $items, ...$own, ...$errors], $messages);
     }
 
     public function form(array $prompt, array $secret, array $feedback): array
     {
-        return [...self::variantsForm($secret), 'items' => $secret['items'], ...array_intersect_key($secret, self::USUAL)];
+        return [...self::variantsForm($secret), 'items' => $secret['items'], ...array_intersect_key($secret, self::USUAL), ...self::wrongForm($secret, $feedback)];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
@@ -89,17 +109,24 @@ final class ValueSet implements Explains, Kind
 
     public function grade(array $prompt, array $secret, array $response): float
     {
-        [$hits, $extra] = self::compare($secret, $response);
+        [$hits, $extra] = self::compare($secret, ComplexText::list($response['text']));
 
         return max(0, $hits - $extra) / count(self::counted($secret, $secret['numbers']));
     }
 
+    public function mistakes(array $secret, array $response): array
+    {
+        $given = ComplexText::list($response['text']);
+
+        return self::isAll($secret, $given) ? [] : self::firstWrong($secret, fn (string $text): bool => self::isAll([...$secret, 'numbers' => ComplexText::list($text, $secret['values'])], $given));
+    }
+
     public function explain(array $prompt, array $secret, array $response): array
     {
-        [$hits, $extra] = self::compare($secret, $response);
+        [$hits, $extra] = self::compare($secret, ComplexText::list($response['text']));
 
         // Los mismos valores, en otro orden
-        if (($secret['ordered'] ?? false) && self::compare(['ordered' => false] + $secret, $response) === [count(self::counted($secret, $secret['numbers'])), 0]) {
+        if (($secret['ordered'] ?? false) && self::isAll(['ordered' => false] + $secret, ComplexText::list($response['text']))) {
             return ['Los valores están bien. Revisa en qué orden van.'];
         }
 
@@ -116,14 +143,25 @@ final class ValueSet implements Explains, Kind
     }
 
     /**
+     * ¿Están todos y no sobra ninguno?
+     *
      * @param  array<string, mixed>  $secret
-     * @param  array<string, mixed>  $response
+     * @param  list<array{float, float}>  $given
+     */
+    private static function isAll(array $secret, array $given): bool
+    {
+        return self::compare($secret, $given) === [count(self::counted($secret, $secret['numbers'])), 0];
+    }
+
+    /**
+     * @param  array<string, mixed>  $secret
+     * @param  list<array{float, float}>  $written
      * @return array{int, int} aciertos y sobrantes
      */
-    private static function compare(array $secret, array $response): array
+    private static function compare(array $secret, array $written): array
     {
         $left = self::counted($secret, $secret['numbers']);
-        $given = self::counted($secret, ComplexText::list($response['text']));
+        $given = self::counted($secret, $written);
         $all = count($left);
         foreach ($given as $place => $number) {
             $at = ($secret['ordered'] ?? false) ? (isset($left[$place]) && self::same($left[$place], $number) ? $place : null)

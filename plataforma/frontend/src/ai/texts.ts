@@ -13,10 +13,69 @@ const sources: Record<Lot['source'], [one: string, several: string]> = {
   GIFT: ['de regalo', 'de regalo'],
 };
 
+export const OWN_COST = 'Se paga con la cuenta de IA de tu institución. No gasta créditos.';
+
 export const texts = {
-  title: 'Créditos de IA',
-  about:
-    'Para crear cursos, contenidos y preguntas con inteligencia artificial. Tus alumnos no los ven.',
+  title: 'Inteligencia artificial',
+  about: 'Lo que la IA hace por ti y los créditos que quedan. Tus alumnos no ven los créditos.',
+  tasks: {
+    title: 'Qué puedes hacer',
+    list: {
+      course: [
+        'Crear un curso',
+        'Dices el tema y propone los módulos, las lecciones y sus preguntas.',
+      ],
+      questions: ['Escribir preguntas', 'En el banco, con el botón «Crear con IA».'],
+      exam: ['Leer un examen', 'Sube un PDF, un Word o una foto y copia sus preguntas al banco.'],
+      material: [
+        'Escribir material',
+        'Abre un curso y usa «Crear con IA» en la sección que quieras.',
+      ],
+      review: [
+        'Revisar un curso creado con IA',
+        'Ábrelo: cada lección y cada pregunta espera tu visto bueno.',
+      ],
+    } satisfies Record<string, [string, string]>,
+  },
+  own: {
+    back: 'Volver a Conexiones',
+    title: 'Cuenta de IA propia',
+    about:
+      'Conecta la cuenta de tu institución en Anthropic y la IA se paga desde ahí, sin gastar créditos. Es opcional.',
+    where:
+      'La llave se crea en la página de Anthropic, en «API keys». Al guardarla se prueba con un mensaje muy corto, que cobra tu proveedor.',
+    key: 'Llave de la cuenta',
+    keyHint: 'Empieza con «sk-ant-». Se guarda cifrada y no se vuelve a mostrar.',
+    limitHint:
+      'Para que nadie gaste de más. Una pregunta cuenta 1; un curso, según sus temas. 0 es sin límite.',
+    connect: 'Probar y guardar',
+    trying: 'Probando…',
+    ends: (last: string) => `Conectada. La llave termina en ${last}.`,
+    since: (on: string) => `Desde el ${on}.`,
+    now: 'Mientras esté conectada, la IA no gasta los créditos de tu plan.',
+    change: 'Cambiar la llave',
+    off: 'Quitar',
+    offTitle: '¿Quitar la cuenta de IA?',
+    offDetail: 'La llave se borra. La IA vuelve a gastar los créditos de tu plan.',
+    paid: 'Con la cuenta de tu institución',
+    paidDetail: 'No gasta créditos. Lo que se usa lo cobra su proveedor de IA.',
+    manage: 'Cambiar o quitar la cuenta',
+    offer: '¿Tu institución ya tiene una cuenta de IA? Úsala aquí',
+    each: 'con la cuenta propia',
+  },
+  helps: {
+    title: 'Ayuda con IA para tus alumnos',
+    about:
+      'Al practicar pueden pedir que les explique una pregunta que fallaron, por dónde empezar un tema o qué llevan flojo. No da respuestas y no aparece durante un examen.',
+    on: 'Encendida',
+    off: 'Apagada',
+    limit: 'Ayudas al mes por alumno',
+    limitHint: 'Cada ayuda gasta lo mismo que una pregunta. Las paga tu institución.',
+    used: (n: number, students: number) =>
+      n === 0
+        ? 'Este mes nadie la usó.'
+        : `Este mes: ${n === 1 ? '1 ayuda' : `${many(n)} ayudas`} a ${students === 1 ? '1 alumno' : `${many(students)} alumnos`}.`,
+  },
   monthly: (n: number) => `Tu plan trae ${credits(n)} cada mes.`,
   closed: 'La creación con IA no está disponible por ahora.',
   left: 'Créditos disponibles',
@@ -55,8 +114,11 @@ export const texts = {
   saved: 'Guardado.',
   movements: 'Movimientos',
   noMovements: 'Todavía no hay movimientos.',
+  /** Con la cuenta de la institución no hay saldo que se acabe: `left` es infinito. */
   cost: (n: number, left: number) =>
-    `Cuesta ${credits(n)}. ${left >= n ? `Después quedarán ${many(left - n)}.` : `Solo ${left === 1 ? 'queda' : 'quedan'} ${many(left)}.`}`,
+    left === Infinity
+      ? OWN_COST
+      : `Cuesta ${credits(n)}. ${left >= n ? `Después quedarán ${many(left - n)}.` : `Solo ${left === 1 ? 'queda' : 'quedan'} ${many(left)}.`}`,
   short: 'No alcanzan los créditos',
   overLimit: 'Llegaste a tu límite del mes',
   askAdmin: 'Pedir a la administración',
@@ -74,9 +136,10 @@ export const texts = {
     count: 'Cantidad',
     amount: (n: number) => `${String(n)} preguntas`,
     kinds: 'Tipos de pregunta',
-    math: 'Matemáticas: fórmulas, intervalos, matrices…',
+    math: 'Matemáticas: fórmulas, etapas, integrales, matrices…',
     mathHint:
       'Pueden llevar números distintos para cada alumno. El sistema comprueba cada respuesta y quedan en borrador para que las revises.',
+    games: 'Juegos, líneas del tiempo y gráficos',
     oneKind: 'Elige al menos un tipo.',
     material: 'Material de apoyo (opcional)',
     materialHint: 'Pega tu texto y la IA usará solo eso.',
@@ -119,7 +182,9 @@ export const texts = {
     most: 'Preguntas por archivo',
     upTo: (n: number) => `Hasta ${String(n)}`,
     cost: (each: number, most: number, left: number) =>
-      `Se cobra ${credits(each)} por pregunta encontrada: ${credits(most)} como máximo. Tienes ${String(left)}.`,
+      left === Infinity
+        ? OWN_COST
+        : `Se cobra ${credits(each)} por pregunta encontrada: ${credits(most)} como máximo. Tienes ${String(left)}.`,
     short: (most: number, left: number) =>
       `Se necesitan hasta ${credits(most)} y tienes ${String(left)}. También puedes elegir menos preguntas.`,
     privacy:

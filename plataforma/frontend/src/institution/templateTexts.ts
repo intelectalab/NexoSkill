@@ -82,6 +82,10 @@ export const texts = {
         'Cobro en línea',
         'Tus alumnos pagan en línea y el dinero entra a tu cuenta de Culqi o Mercado Pago.',
       ],
+      ai: [
+        'Inteligencia artificial',
+        'La cuenta de IA de tu institución, para no gastar los créditos del plan.',
+      ],
       moodle: ['Moodle', 'El alumno entra desde su curso de siempre y la nota vuelve sola.'],
       tools: ['Herramientas externas', 'Laboratorios y simuladores que se abren desde un curso.'],
       google: [

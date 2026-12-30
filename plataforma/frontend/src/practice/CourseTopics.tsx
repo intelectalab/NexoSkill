@@ -5,12 +5,11 @@ import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
-import { plain } from '../ui/finds';
 import { useLoad } from '../ui/useLoad';
 import { type LearningMap, practice, type State } from './api';
 import { Parts } from './place';
 import { texts } from './texts';
-import { FEW, LevelButtons, looks, useStart } from './topics';
+import { isAbout, LevelButtons, looks, TopicFacts, useStart } from './topics';
 
 const t = texts.course;
 type Source = keyof typeof t.sources;
@@ -34,9 +33,14 @@ function Topics({ map }: { map: LearningMap }) {
   const own = map.topics.filter((topic) => topic.course !== null);
   const general = map.topics.filter((topic) => topic.course === null);
   const [source, setSource] = useState<Source>(own.length > 0 ? 'own' : 'general');
-  const all = source === 'own' ? own : general;
-  const wanted = plain(search.trim());
-  const shown = all.filter((x) => plain(`${x.title} ${x.unit}`).includes(wanted));
+  // Al buscar no importa de dónde sale: se mira en todos
+  const wanted = search.trim();
+  const shown =
+    wanted === ''
+      ? source === 'own'
+        ? own
+        : general
+      : map.topics.filter((x) => isAbout(x, wanted));
   const going = shown.some((topic) => topic.levels.some((l) => l.state === 'STARTED'));
   const legend: State[] = ['MASTERED', 'REVIEW', ...(going ? (['STARTED'] as const) : []), 'NONE'];
 
@@ -47,7 +51,7 @@ function Topics({ map }: { map: LearningMap }) {
         <h2 className="text-xl font-bold">{t.title}</h2>
         <p>{t.about}</p>
       </div>
-      {own.length > 0 && general.length > 0 && (
+      {wanted === '' && own.length > 0 && general.length > 0 && (
         <div role="group" aria-label={t.source} className="flex flex-wrap gap-2.5">
           {(Object.keys(t.sources) as Source[]).map((key) => (
             <button
@@ -62,14 +66,12 @@ function Topics({ map }: { map: LearningMap }) {
           ))}
         </div>
       )}
-      {all.length > FEW && (
-        <Field
-          label={texts.practice.search}
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      )}
+      <Field
+        label={texts.practice.search}
+        type="search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
       <ul aria-label={t.legend} className="flex flex-wrap gap-x-5 gap-y-2">
         {legend.map((state) => {
           const { icon: Icon, box } = looks[state];
@@ -107,6 +109,7 @@ function Topics({ map }: { map: LearningMap }) {
                 <p className="text-muted break-words">
                   {topic.unit} · {t.sofar(topic.mastered, topic.total)}
                 </p>
+                <TopicFacts topic={topic} />
               </div>
               <LevelButtons topic={topic} busy={busy} onStart={(level) => start(topic.id, level)} />
               <Button

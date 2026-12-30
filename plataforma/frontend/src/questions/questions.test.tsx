@@ -1466,6 +1466,31 @@ it('la siguiente pregunta empieza en el tema de la anterior', async () => {
   expect(screen.getByLabelText('Categoría')).toHaveValue('t2');
 });
 
+it('abre una categoría para practicar y avisa si tiene preguntas de examen', async () => {
+  const user = userEvent.setup();
+  const bank = (over: object) => ({
+    id: 'b',
+    course_id: null,
+    can_open: true,
+    topics: [{ ...topic, practice_open: false, tested: 2, ...over }],
+  });
+  routes = {
+    'GET /bank': () => json({ data: bank({}) }),
+    'GET /banks/b/questions': () => page(),
+    'PUT /topics/t1/practice': () => json({ data: bank({ practice_open: true }) }),
+  };
+  render(<BankView />);
+  await user.click(await screen.findByRole('tab', { name: 'Categorías' }));
+  expect(screen.getByText(/No abras las categorías de examen/)).toBeInTheDocument();
+  expect(screen.queryByText(/^Ojo/)).not.toBeInTheDocument();
+  const open = screen.getByRole('checkbox', { name: 'Abierto para practicar: El cuerpo' });
+  expect(open).not.toBeChecked();
+  await user.click(open);
+  expect(await screen.findByText(/^Ojo: 2 preguntas están/)).toBeInTheDocument();
+  expect(open).toBeChecked();
+  expect(calls.find((c) => c.key === 'PUT /topics/t1/practice')?.body).toEqual({ open: true });
+});
+
 const taken = (number: number, over: object = {}) => ({
   number,
   line: null,

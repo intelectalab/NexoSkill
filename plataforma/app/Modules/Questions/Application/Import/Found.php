@@ -10,7 +10,8 @@ use Illuminate\Support\Str;
 /**
  * Una pregunta que venía en un archivo o en un texto pegado: lista para guardar, o con el motivo por el que no se puede.
  *
- * @phpstan-type Data array{kind: string, stem: string, hint: string, explanation: string, content: array<string, mixed>, case?: string}
+ * @phpstan-type Data array{kind: string, stem: string, hint: string, explanation: string, content: array<array-key, mixed>, case?: string, exam_only?: bool}
+ * @phpstan-type Picture array{name: string, bytes: string, alt: string, about?: array{author: string, license: string, source: string}, print?: string}
  */
 final readonly class Found
 {
@@ -24,9 +25,12 @@ final readonly class Found
      * @param  list<string>  $notes  lo que conviene revisar antes de publicarla
      * @param  string  $before  cómo venía escrita, sin etiquetas
      * @param  list<string>  $kept  FORMULA, IMAGE, TABLE, UNIT o VARIABLES: lo que se conservó
-     * @param  list<array{name: string, bytes: string, alt: string}>  $pictures  las del enunciado, en orden
+     * @param  list<Picture>  $pictures  las del enunciado, en orden
      * @param  int|null  $line  en un texto, dónde está
      * @param  list<string>  $path  todas las categorías hasta la suya, si el archivo las trae una dentro de otra
+     * @param  bool  $native  vino en el formato propio: su contenido puede ser de cualquier tipo y estar escrito a mano
+     * @param  array<string, Picture>  $media  las imágenes de su contenido, por el identificador de paso que llevan ahí
+     * @param  array{id: string, name: string, bytes: string}|null  $audio  el de su contenido
      */
     public function __construct(
         public int $number,
@@ -42,6 +46,9 @@ final readonly class Found
         public array $pictures = [],
         public ?int $line = null,
         public array $path = [],
+        public bool $native = false,
+        public array $media = [],
+        public ?array $audio = null,
     ) {}
 
     /** @param array<string, mixed> $changes por el nombre de cada dato */

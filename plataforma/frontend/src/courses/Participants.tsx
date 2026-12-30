@@ -1,6 +1,7 @@
 import { UserPlus, X } from 'lucide-react';
 import { useState } from 'react';
 
+import { GiveByHand } from '../certificates/GiveByHand';
 import { briefDay, day, toLocal } from '../dates';
 import { asApiError } from '../http';
 import { useMay } from '../permissions';
@@ -62,10 +63,11 @@ export function Participants({
   const [filter, setFilter] = useState({ q: '', role: '', status: 'IN' });
   const [result, setResult] = useState<AddResult | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [open, setOpen] = useState<{ kind: 'add' } | { kind: 'dates' | 'remove'; row: Row } | null>(
-    null,
-  );
+  const [open, setOpen] = useState<
+    { kind: 'add' } | { kind: 'dates' | 'remove' | 'certificate'; row: Row } | null
+  >(null);
   const enrolls = useMay('courses.enroll');
+  const certifies = useMay('certificates.manage');
   const [ask, asking] = useByHand(data?.in_parts, course.id);
   const refresh = () => setVersion((n) => n + 1);
   const run = (work: Promise<unknown>) => {
@@ -191,7 +193,19 @@ export function Participants({
                       key={`${row.role}/${row.id}`}
                       row={row}
                       trackable={course.version !== null}
-                      menu={actionsOf(row)}
+                      menu={[
+                        ...(all.hands_certificate &&
+                        certifies &&
+                        ['ACTIVE', 'ENDED'].includes(row.student?.status ?? 'ACTIVE')
+                          ? [
+                              {
+                                label: t.certificate,
+                                run: () => setOpen({ kind: 'certificate', row }),
+                              },
+                            ]
+                          : []),
+                        ...actionsOf(row),
+                      ]}
                     />
                   ))}
                 </ul>
@@ -255,6 +269,9 @@ export function Participants({
                   }}
                   onClose={() => setOpen(null)}
                 />
+              )}
+              {open?.kind === 'certificate' && (
+                <GiveByHand courseId={course.id} person={open.row} onClose={() => setOpen(null)} />
               )}
               {open?.kind === 'remove' && (
                 <Confirm

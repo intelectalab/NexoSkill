@@ -32,6 +32,17 @@ final class CreditProblem extends RuntimeException
         return new self('AI_TEACHER_LIMIT', 'Puedes gastar '.self::credits($limit).' al mes y ya usaste '.number_format($used).'.', 403, ['need' => $need, 'used' => $used, 'limit' => $limit]);
     }
 
+    /** A un alumno no se le habla de créditos: solo de cuántas ayudas le quedan. */
+    public static function overHelps(int $limit): self
+    {
+        return new self('AI_STUDENT_LIMIT', "Ya usaste tus $limit ayudas con IA de este mes.", 403, ['limit' => $limit]);
+    }
+
+    public static function resting(): self
+    {
+        return new self('AI_UNAVAILABLE', 'La ayuda con IA no está disponible por ahora. Intenta más tarde.', 503);
+    }
+
     public static function from(QueryException $e): ?self
     {
         $figures = [];
@@ -44,6 +55,7 @@ final class CreditProblem extends RuntimeException
         return match ($e->getCode()) {
             'NX412' => self::short($figures['need'] ?? 0, $figures['have'] ?? 0),
             'NX403' => self::overLimit($figures['need'] ?? 0, $figures['used'] ?? 0, $figures['limit'] ?? 0),
+            'NX429' => self::overHelps($figures['limit'] ?? 0),
             'NX503' => self::closed(),
             default => null,
         };

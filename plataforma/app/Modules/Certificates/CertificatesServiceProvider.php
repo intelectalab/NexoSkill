@@ -9,6 +9,7 @@ use App\Modules\Certificates\Application\CarryCertificates;
 use App\Modules\Certificates\Application\Contracts\CertificateParcels;
 use App\Modules\Certificates\Application\Contracts\IssuedCertificates;
 use App\Modules\Certificates\Application\CopySettings;
+use App\Modules\Certificates\Application\GiveOnDate;
 use App\Modules\Certificates\Application\IssuedLookup;
 use App\Modules\Certificates\Application\Layouts;
 use App\Modules\Certificates\Application\WhenSomethingChanges;
@@ -21,6 +22,7 @@ use App\Modules\Questions\Application\Contracts\ImageUse;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Sales\Domain\Events\PaymentsCompleted;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -43,6 +45,7 @@ final class CertificatesServiceProvider extends ServiceProvider
             Event::listen($event, [WhenSomethingChanges::class, 'handle']);
         }
 
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new GiveOnDate)->hourly());
         Event::listen(CourseCopied::class, [CopySettings::class, 'handle']);
 
         // Con nombre propio: un «throttle:60,1» sumaría en la misma cuenta que el resto de peticiones del colegio
@@ -52,7 +55,7 @@ final class CertificatesServiceProvider extends ServiceProvider
             // Sin cuenta. El límite es por dirección: alcanza para comprobar y no para adivinar códigos
             Route::get('certificates/{code}', [CertificateController::class, 'verify'])->where('code', '[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}')->middleware('throttle:certificates');
             Route::get('certificates/{code}/pictures/{picture}', [CertificateController::class, 'picture'])->where('code', '[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}')->whereUuid('picture')->middleware('throttle:certificates');
-            Route::middleware('person:STUDENT')->get('learn/certificates', [CertificateController::class, 'mine']);
+            Route::middleware('person:STUDENT,TEACHER,COORDINATOR')->get('learn/certificates', [CertificateController::class, 'mine']);
             Route::middleware(['person:COORDINATOR', 'may:certificates.manage'])->group(function (): void {
                 Route::get('certificate-templates', [TemplateController::class, 'index']);
                 Route::post('certificate-templates', [TemplateController::class, 'save'])->middleware('plan:CERTIFICATES');
@@ -67,6 +70,8 @@ final class CertificatesServiceProvider extends ServiceProvider
                     // Sin decir cuál: el primero, que casi siempre es el único
                     Route::put('certificates', [CertificateController::class, 'configureFirst'])->middleware('plan:CERTIFICATES');
                     Route::put('certificates/{setting}', [CertificateController::class, 'configure'])->middleware('plan:CERTIFICATES');
+                    Route::put('certificates/{setting}/first', [CertificateController::class, 'putFirst']);
+                    Route::post('certificates/{setting}/give', [CertificateController::class, 'give'])->middleware('plan:CERTIFICATES');
                     Route::delete('certificates/{setting}', [CertificateController::class, 'drop']);
                     Route::post('certificate-templates', [TemplateController::class, 'saveOwn'])->middleware(['may:courses.edit', 'plan:CERTIFICATES']);
                     Route::put('certificate-templates/{template}', [TemplateController::class, 'saveOwn'])->middleware('may:courses.edit');

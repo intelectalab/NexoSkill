@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application;
 
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Shared\Tenancy\TenantContext;
 use Closure;
@@ -17,25 +18,28 @@ final readonly class RunPractice implements PracticeBank
 {
     private const int HISTORY = 20;
 
-    public function __construct(private TenantContext $context, private PracticeQuestions $bank, private Attempts $attempts) {}
+    public function __construct(private TenantContext $context, private PracticeQuestions $bank, private Attempts $attempts, private CourseDirectory $courses) {}
 
-    public function topics(array $courseIds): array
+    public function topics(array $courseIds, bool $all = false): array
     {
-        return $this->asServer(function () use ($courseIds): array {
-            $levels = $this->bank->query($courseIds)->distinct()->get(['t.id', 'q.complexity_level'])->groupBy('id');
+        return $this->asServer(function () use ($courseIds, $all): array {
+            $levels = ($all ? $this->bank->query($courseIds) : $this->bank->forStudent($courseIds))->groupBy('t.id', 'q.complexity_level')->selectRaw('t.id, q.complexity_level, count(*) as n')->get()->groupBy('id');
             $ids = $levels->keys()->all();
             $before = DB::table('skill_prerequisites')->whereIn('skill_id', $ids)->get(['skill_id', 'prerequisite_skill_id'])->groupBy('skill_id');
             // Una del banco general que el docente trajo a su curso trae su tema
             $brought = DB::table('course_bank_questions as cb')->join('questions as q', 'q.id', '=', 'cb.question_id')->whereIn('cb.course_id', $courseIds)
                 ->whereIn('q.skill_id', $ids)->distinct()->get(['q.skill_id', 'cb.course_id'])->groupBy('skill_id');
+            // Y el que un curso manda practicar es también de ese curso
+            $asked = $this->courses->practiceTopics($courseIds);
 
             return DB::table('skills as t')->join('question_banks as b', 'b.id', '=', 't.bank_id')->whereIn('t.id', $ids)
                 ->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('t.title')->get(['t.id', 't.unit_title', 't.title', 'b.course_id', DB::raw(Banks::PATH)])
                 ->mapWithKeys(fn (stdClass $t): array => [$t->id => [
                     'id' => $t->id, 'unit' => $t->unit_title, 'title' => $t->title, 'path' => $t->path, 'course_id' => $t->course_id,
-                    'brought_by' => array_values($brought->get($t->id)?->pluck('course_id')->all() ?? []),
+                    'brought_by' => array_values(array_unique([...$brought->get($t->id)?->pluck('course_id')->all() ?? [], ...$asked[$t->id] ?? []])),
                     'before' => array_values($before->get($t->id)?->pluck('prerequisite_skill_id')->all() ?? []),
                     'levels' => array_values($levels->get($t->id)?->pluck('complexity_level')->sort()->all() ?? []),
+                    'questions' => (int) $levels->get($t->id)?->sum('n'),
                 ]])->all();
         });
     }
@@ -52,7 +56,7 @@ final readonly class RunPractice implements PracticeBank
 
     public function usable(array $questionIds, array $courseIds): array
     {
-        return $this->asServer(fn (): array => $this->bank->query($courseIds)->whereIn('q.id', $questionIds)
+        return $this->asServer(fn (): array => $this->bank->forStudent($courseIds)->whereIn('q.id', $questionIds)
             ->get(['q.id', 'q.skill_id', 't.title', 'q.complexity_level', DB::raw("v.prompt_json->>'stem' as stem")])
             ->mapWithKeys(fn (stdClass $q): array => [$q->id => ['id' => $q->id, 'topic_id' => $q->skill_id, 'topic' => $q->title, 'level' => $q->complexity_level, 'stem' => $q->stem]])->all());
     }
@@ -66,7 +70,7 @@ final readonly class RunPractice implements PracticeBank
             }
             $last = DB::table('submission_items as i')->join('question_versions as v', 'v.id', '=', 'i.question_version_id')
                 ->where('i.user_id', $studentId)->whereNotNull('i.answered_at')->groupBy('v.question_id')->selectRaw('v.question_id, max(i.answered_at) as at');
-            $from = fn (): Builder => $this->bank->query($courseIds)->leftJoinSub($last, 'l', 'l.question_id', '=', 'q.id')->select(['q.id', 'v.id as version_id', 'v.max_points', 'l.at']);
+            $from = fn (): Builder => $this->bank->forStudent($courseIds)->leftJoinSub($last, 'l', 'l.question_id', '=', 'q.id')->select(['q.id', 'v.id as version_id', 'v.max_points', 'l.at']);
             unset($known[$topicId]);
             $before = $due === [] && $known === [] ? collect() : $from()->where('q.skill_id', '<>', $topicId)->where(function (Builder $q) use ($due, $known): void {
                 $q->whereIn('q.id', $due);

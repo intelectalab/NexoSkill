@@ -44,7 +44,9 @@ final readonly class ParticipantController
         $staff = array_map(fn (string $id, string $role): array => ['id' => $id, ...($names[$id] ?? ['first_name' => '', 'last_name' => '', 'email' => null, 'code' => null]), 'role' => $role], array_keys($roles), $roles);
         usort($staff, fn (array $a, array $b): int => mb_strtolower("{$a['last_name']} {$a['first_name']}") <=> mb_strtolower("{$b['last_name']} {$b['first_name']}"));
 
-        return new JsonResponse(['data' => ['staff' => $staff, 'can_choose_staff' => $this->access->person()->isAdministrator(), 'students' => $students, 'groups' => $groups, 'waiting' => $this->waitlist->shown($course), 'in_parts' => $this->sales->inParts([$course])[$course] ?? null]]);
+        return new JsonResponse(['data' => ['staff' => $staff, 'can_choose_staff' => $this->access->person()->isAdministrator(), 'students' => $students, 'groups' => $groups, 'waiting' => $this->waitlist->shown($course), 'in_parts' => $this->sales->inParts([$course])[$course] ?? null,
+            // Si alguno se entrega a mano, se da desde aquí
+            'hands_certificate' => DB::table('certificate_settings')->where('course_id', $course)->where('is_enabled', true)->where('delivery', 'HAND')->exists()]]);
     }
 
     /** Agrega a alguien del personal o le cambia el papel. Solo el administrador: nadie se agrega solo a un curso ajeno. */

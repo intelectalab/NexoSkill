@@ -14,25 +14,26 @@ final class IntervalText
     private const string HELP = 'Escribe un intervalo: [2, 4) o 2 <= x < 4.';
 
     /**
+     * @param  array<string, float>  $values  las variables del docente
      * @return Interval un extremo null no tiene fin
      *
      * @throws FormulaError
      */
-    public static function read(string $text): array
+    public static function read(string $text, array $values = []): array
     {
         $text = (string) preg_replace('/\s+/', '', strtr($text, ['−' => '-', '–' => '-', '≤' => '<=', '≥' => '>=', '∞' => 'inf']));
         if (preg_match('/^([\[(\]])(.+)[;,](.+)([\])\[])$/', $text, $m) === 1) {
-            return self::make($m[2], $m[3], $m[1] === '[', $m[4] === ']');
+            return self::make($m[2], $m[3], $m[1] === '[', $m[4] === ']', $values);
         }
         if (preg_match('/^([^<>=]+)(<=?)[a-zA-Z](<=?)([^<>=]+)$/', $text, $m) === 1) {
-            return self::make($m[1], $m[4], $m[2] === '<=', $m[3] === '<=');
+            return self::make($m[1], $m[4], $m[2] === '<=', $m[3] === '<=', $values);
         }
         if (preg_match('/^([^<>=]+)(>=?)[a-zA-Z](>=?)([^<>=]+)$/', $text, $m) === 1) {
-            return self::make($m[4], $m[1], $m[3] === '>=', $m[2] === '>=');
+            return self::make($m[4], $m[1], $m[3] === '>=', $m[2] === '>=', $values);
         }
         if (preg_match('/^(?:\||abs\()[a-zA-Z](?:([+-])([^|<>=]+?))?(?:\||\))(<=?)([^<>=]+)$/', $text, $m) === 1) {
-            $center = $m[2] === '' ? 0.0 : self::number($m[2]) * ($m[1] === '-' ? 1 : -1);
-            $reach = self::number($m[4]);
+            $center = $m[2] === '' ? 0.0 : self::number($m[2], $values) * ($m[1] === '-' ? 1 : -1);
+            $reach = self::number($m[4], $values);
             if ($reach <= 0) {
                 throw new FormulaError(self::HELP);
             }
@@ -40,7 +41,7 @@ final class IntervalText
             return ['low' => $center - $reach, 'high' => $center + $reach, 'with_low' => $m[3] === '<=', 'with_high' => $m[3] === '<='];
         }
         if (preg_match('/^[a-zA-Z]([<>])(=?)([^<>=]+)$/', $text, $m) === 1) {
-            return $m[1] === '<' ? self::make('-inf', $m[3], false, $m[2] !== '') : self::make($m[3], 'inf', $m[2] !== '', false);
+            return $m[1] === '<' ? self::make('-inf', $m[3], false, $m[2] !== '', $values) : self::make($m[3], 'inf', $m[2] !== '', false, $values);
         }
         throw new FormulaError(self::HELP);
     }
@@ -58,14 +59,17 @@ final class IntervalText
         return preg_match('/^\s*([+-]?)\s*(?:inf|infinito|∞|oo)\s*$/iu', strtr($text, ['−' => '-']), $m) === 1 ? ($m[1] === '-' ? -1 : 1) : null;
     }
 
-    /** @return Interval */
-    private static function make(string $low, string $high, bool $withLow, bool $withHigh): array
+    /**
+     * @param  array<string, float>  $values
+     * @return Interval
+     */
+    private static function make(string $low, string $high, bool $withLow, bool $withHigh, array $values): array
     {
         [$from, $to] = [self::endless($low), self::endless($high)];
         if ($from === 1 || $to === -1) {
             throw new FormulaError(self::HELP);
         }
-        $out = ['low' => $from === null ? self::number($low) : null, 'high' => $to === null ? self::number($high) : null,
+        $out = ['low' => $from === null ? self::number($low, $values) : null, 'high' => $to === null ? self::number($high, $values) : null,
             'with_low' => $withLow && $from === null, 'with_high' => $withHigh && $to === null];
         if ($out['low'] !== null && $out['high'] !== null && $out['low'] > $out['high']) {
             throw new FormulaError('El primer número del intervalo va antes que el segundo.');
@@ -74,8 +78,9 @@ final class IntervalText
         return $out;
     }
 
-    private static function number(string $text): float
+    /** @param array<string, float> $values */
+    private static function number(string $text, array $values): float
     {
-        return Formula::parse($text, [])->value([]) ?? throw new FormulaError(self::HELP);
+        return Formula::parse($text, array_map(strval(...), array_keys($values)))->value($values) ?? throw new FormulaError(self::HELP);
     }
 }

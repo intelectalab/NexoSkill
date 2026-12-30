@@ -83,7 +83,7 @@ final readonly class ContentController
     public function practiceTopics(string $course, PracticeBank $bank): JsonResponse
     {
         $this->access->authorize($course);
-        $topics = collect($bank->topics([$course]))->sortByDesc(fn (array $t): bool => $t['course_id'] !== null || $t['brought_by'] !== []);
+        $topics = collect($bank->topics([$course], all: true))->sortByDesc(fn (array $t): bool => $t['course_id'] !== null || $t['brought_by'] !== []);
 
         return new JsonResponse(['data' => $topics->map(fn (array $t): array => ['id' => $t['id'], 'unit' => $t['unit'], 'title' => $t['title'], 'path' => $t['path'], 'levels' => $t['levels']])->values()->all(), 'without_level' => $bank->withoutLevel([$course])]);
     }

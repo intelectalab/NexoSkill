@@ -8,6 +8,7 @@ use App\Modules\Billing\Application\Contracts\Plan;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -22,7 +23,7 @@ use stdClass;
 final readonly class Banks
 {
     /** Cuántas categorías caben una dentro de otra. */
-    private const int DEPTH = 6;
+    public const int DEPTH = 6;
 
     /** Donde queda una pregunta guardada sin elegir categoría. */
     public const string NONE = 'Sin categoría';
@@ -76,6 +77,10 @@ final readonly class Banks
         $course = $this->authorize($bankId);
         $topics = $this->tree($bankId);
         $before = DB::table('skill_prerequisites')->whereIn('skill_id', array_column($topics, 'id'))->get(['skill_id', 'prerequisite_skill_id'])->groupBy('skill_id');
+        // Las de un curso ya son de quienes están en él: solo se abren las del banco general
+        $canOpen = $course === null && PracticeQuestions::canOpen();
+        $open = $canOpen ? DB::table('skills')->where('bank_id', $bankId)->where('practice_open', true)->pluck('id')->flip() : collect();
+        $tested = $canOpen ? $this->tested($bankId) : [];
 
         return [
             'id' => $bankId,
@@ -88,12 +93,36 @@ final readonly class Banks
             'imports' => DB::table('question_imports as i')->where('i.bank_id', $bankId)->where('i.user_id', $this->context->userId())->where('i.created_at', '>', now()->subDays(30))->orderByDesc('i.created_at')->limit(5)
                 ->get(['i.id', 'i.name', 'i.created_at', DB::raw('(select count(*) from questions q where q.tenant_id = i.tenant_id and q.import_id = i.id) as questions')])
                 ->map(fn (stdClass $i): array => ['id' => $i->id, 'name' => $i->name, 'at' => $i->created_at, 'questions' => (int) $i->questions])->where('questions', '>', 0)->values()->all(),
+            'can_open' => $canOpen,
             'topics' => array_map(fn (array $t): array => [
                 ...array_diff_key($t, ['created_by' => true]),
                 'before' => $before->get($t['id'])?->pluck('prerequisite_skill_id')->values()->all() ?? [],
                 'can_change' => $this->canChange($course, $t['created_by']),
+                ...($canOpen ? ['practice_open' => $open->has($t['id']), 'tested' => $tested[$t['id']] ?? 0] : []),
             ], $topics),
         ];
+    }
+
+    /**
+     * Abre o cierra una categoría del banco general para practicar sin estar en un curso, con las que tiene dentro y esta
+     * persona puede cambiar. No se hereda después: una nueva nace cerrada, y cada una se cambia aparte.
+     */
+    public function openForPractice(string $topicId, bool $open): void
+    {
+        $general = DB::table('skills as t')->join('question_banks as b', 'b.id', '=', 't.bank_id')->where('t.id', $topicId)->whereNull('b.course_id')->exists();
+        abort_unless($general && PracticeQuestions::canOpen(), 409, 'Solo se abren para practicar las categorías del banco general.');
+        $mine = array_filter(DB::table('skills')->whereIn('id', $this->branch([$topicId]))->pluck('created_by', 'id')->all(), fn (?string $author): bool => $this->canChange(null, $author));
+        DB::table('skills')->whereIn('id', array_keys($mine))->update(['practice_open' => $open]);
+    }
+
+    /** @return array<string, int> por categoría, cuántas preguntas suyas están en un cuestionario con nota o pueden salir en un simulacro */
+    private function tested(string $bankId): array
+    {
+        return DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->where('t.bank_id', $bankId)->where('q.status', 'PUBLISHED')
+            ->where(fn (Builder $w) => $w->whereIn('q.id', $this->courses->quizQuestions())
+                ->orWhereIn('q.id', DB::table('mock_area_questions')->select('question_id'))
+                ->orWhereIn('q.skill_id', DB::table('mock_area_topics')->select('skill_id')))
+            ->groupBy('q.skill_id')->selectRaw('q.skill_id, count(*) as n')->pluck('n', 'skill_id')->map(fn (mixed $n): int => (int) $n)->all();
     }
 
     /**

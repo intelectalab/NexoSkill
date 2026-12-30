@@ -22,7 +22,9 @@ final class Stages implements Explains, Kind
     use Amounts;
     use Common;
     use Formulas;
+    use PartMistakes;
     use Varies;
+    use WrongRows;
 
     public function build(array $content, Ids $ids): Built
     {
@@ -31,35 +33,44 @@ final class Stages implements Explains, Kind
             'stages' => ['required', 'array', 'list', 'min:2', 'max:8'],
             'stages.*.text' => ['required', 'string', 'max:500'],
             ...self::amountRules('stages.*.'),
-        ], [...self::VARIABLE_MESSAGES, 'stages.*.text.*' => 'Escribe qué se pide en esta etapa.', ...self::amountMessages('stages.*.'), 'stages.*' => 'Escribe de 2 a 8 etapas.']);
+            ...self::inside('stages.*.', self::WRONG_RULES),
+        ], [...self::VARIABLE_MESSAGES, 'stages.*.text.*' => 'Escribe qué se pide en esta etapa.', ...self::amountMessages('stages.*.'), ...self::inside('stages.*.', self::WRONG_MESSAGES), 'stages.*' => 'Escribe de 2 a 8 etapas.']);
 
         $varied = self::variants($clean, $ids);
         $names = array_column($varied['variables'], 'name');
         $rows = array_column($varied['variants'], 'values');
         $texts = $rows;
-        [$shown, $hidden] = [[], []];
+        [$shown, $hidden, $messages] = [[], [], []];
         foreach (array_values($clean['stages']) as $i => $stage) {
             $problem = Variants::problem($stage['text'], $texts);
             if ($problem !== null) {
                 self::fail("stages.$i.text", $problem);
             }
             $amount = self::amount($stage, $ids, "stages.$i.");
-            foreach (self::results($amount['secret']['formula'], $names, $rows, "stages.$i.formula") as $n => $answer) {
+            $id = $ids->next();
+            [$errors, $said] = self::wrongRows($stage, $texts, "stages.$i.", $id);
+            $messages = [...$messages, ...$said];
+            $answers = self::results($amount['secret']['formula'], $names, $rows, "stages.$i.formula");
+            self::keepWrong($errors, $names, $rows, fn (float $v, int $n): bool => abs($v - $answers[$n]) <= self::allowed($answers[$n], $amount['secret']), "stages.$i.");
+            foreach ($answers as $n => $answer) {
                 $varied['variants'][$n]['answers'][$i] = $answer;
                 $rows[$n]['r'.($i + 1)] = $answer;
             }
             $names[] = 'r'.($i + 1);
-            $shown[] = ['id' => $ids->next(), 'text' => self::text($stage['text']), ...$amount['prompt']];
-            $hidden[] = $amount['secret'];
+            $shown[] = ['id' => $id, 'text' => self::text($stage['text']), ...$amount['prompt']];
+            $hidden[] = [...$amount['secret'], ...$errors];
+        }
+        if ($messages !== []) {
+            $hidden = array_map(fn (array $h, array $s): array => [...$h, 'id' => $s['id']], $hidden, $shown);
         }
 
-        return new Built(['stages' => $shown], ['stages' => $hidden, ...$varied]);
+        return new Built(['stages' => $shown], ['stages' => $hidden, ...$varied], $messages);
     }
 
     public function form(array $prompt, array $secret, array $feedback): array
     {
         return [...self::variantsForm($secret),
-            'stages' => array_map(fn (array $p, array $s): array => ['text' => $p['text'], ...self::amountForm($s)], $prompt['stages'], $secret['stages'])];
+            'stages' => array_map(fn (array $p, array $s): array => ['text' => $p['text'], ...self::amountForm($s), ...self::wrongForm($s, $feedback, $p['id'])], $prompt['stages'], $secret['stages'])];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
@@ -91,6 +102,13 @@ final class Stages implements Explains, Kind
     public function grade(array $prompt, array $secret, array $response): float
     {
         return array_sum($this->scores($prompt, $secret, $response)) / count($prompt['stages']);
+    }
+
+    public function mistakes(array $secret, array $response): array
+    {
+        // Sin errores típicos no se guardó de quién es cada etapa
+        return isset($secret['stages'][0]['id'])
+            ? self::partMistakes($secret['stages'], $secret['answers'], $secret['values'], $response['stages'], $this->scores(['stages' => $secret['stages']], $secret, $response)) : [];
     }
 
     public function explain(array $prompt, array $secret, array $response): array

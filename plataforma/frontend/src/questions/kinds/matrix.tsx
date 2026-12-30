@@ -6,6 +6,7 @@ import { Select } from '../../ui/Select';
 import { texts } from '../texts';
 import { ComplexCheck } from './choices';
 import { define, removeAt, replaceAt, under } from './define';
+import { MistakesMore, type WithMistakes } from './mistakes';
 import { Rows } from './rows';
 import { fixed, VariablesForm, type Varied } from './variables';
 
@@ -126,7 +127,13 @@ const errorsOf = (errors: Record<string, string>, at: string) =>
   );
 
 export const matrix = define<
-  Varied & { operation: Operation; given: { cells: Cells }[]; result: Cells; complex?: boolean },
+  Varied &
+    WithMistakes & {
+      operation: Operation;
+      given: { cells: Cells }[];
+      result: Cells;
+      complex?: boolean;
+    },
   { rows: number; columns: number; given: Cells[]; operation: Operation; complex?: boolean },
   { cells: Cells },
   { cells: Cells }
@@ -215,6 +222,12 @@ export const matrix = define<
       <VariablesForm
         value={value}
         onChange={(next) => onChange({ ...value, ...next })}
+        errors={errors}
+      />
+      <MistakesMore
+        hint={texts.typical.wrongMatrixHint}
+        value={value.wrong}
+        onChange={(change) => onChange({ ...value, ...change })}
         errors={errors}
       />
       <More used={value.complex ?? false}>

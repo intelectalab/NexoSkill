@@ -19,7 +19,7 @@ final readonly class Credits
 
     private const array SOURCES = ['PURCHASE' => 'Compra de créditos', 'PLAN' => 'Créditos básicos de tu plan', 'WELCOME' => 'De bienvenida, para probar', 'GIFT' => 'De regalo'];
 
-    public function __construct(private TenantContext $context, private AiProvider $provider) {}
+    public function __construct(private TenantContext $context, private AiProvider $provider, private Accounts $accounts) {}
 
     /**
      * Aparta los créditos de un pedido. El precio sale de la tarifa guardada, nunca de quien lo pide.
@@ -47,13 +47,18 @@ final readonly class Credits
     public function demand(CurrentPerson $me, array $items): void
     {
         $this->provider->isOpen() || throw CreditProblem::closed();
-        DB::scalar('select app.ai_grant()');
+        $isOwn = $this->accounts->isOwn();
+        $isOwn || DB::scalar('select app.ai_grant()');
         $tariff = json_decode((string) DB::scalar('select app.ai_tariff()'), true);
         $need = array_sum(array_map(fn (string $code, int $n): int => $tariff[$code] * $n, array_keys($items), $items));
         $limit = $me->isAdministrator() ? 0 : (int) DB::table('ai_credit_settings')->value('teacher_limit');
         $used = $limit > 0 ? $this->used($me->id()) : 0;
         if ($limit > 0 && $used + $need > $limit) {
             throw CreditProblem::overLimit($need, $used, $limit);
+        }
+        // Con su propia cuenta no gasta créditos: solo cuenta el máximo de cada docente
+        if ($isOwn) {
+            return;
         }
         $have = (int) DB::scalar('select app.ai_balance()');
         $have >= $need || throw CreditProblem::short($need, $have);
@@ -76,7 +81,7 @@ final readonly class Credits
                     'result_json' => $result === null ? null : json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'problem' => $problem,
                 ]);
             });
-            $this->warnLow();
+            $this->accounts->isOwn() || $this->warnLow();
         });
     }
 
@@ -112,6 +117,8 @@ final readonly class Credits
 
         return [
             'open' => true,
+            // Paga la cuenta de la institución: el saldo de la plataforma no se toca
+            'own' => $this->accounts->isOwn(),
             'balance' => (int) DB::scalar('select app.ai_balance()'),
             'lots' => DB::table('ai_credit_lots')->where('remaining', '>', 0)->where('expires_at', '>', now())->orderBy('expires_at')->get(['source', 'remaining', 'expires_at'])->all(),
             'tariff' => json_decode((string) DB::scalar('select app.ai_tariff()'), true),
@@ -120,7 +127,7 @@ final readonly class Credits
             'low_balance' => $settings->low_balance ?? 20,
             'teacher_limit' => $settings->teacher_limit ?? 0,
             'asked' => ! $all && DB::table('ai_credit_requests')->where('user_id', $me->id())->whereNull('closed_at')->exists(),
-            ...($all ? ['people' => $this->people(), 'requests' => $this->requests()] : []),
+            ...($all ? ['people' => $this->people(), 'requests' => $this->requests(), 'helps' => $this->helps($settings)] : []),
             'movements' => $this->movements($all),
         ];
     }
@@ -141,9 +148,22 @@ final readonly class Credits
     /** @return list<array{name: string, used: int}> */
     private function people(): array
     {
-        return array_values(DB::table('ai_jobs as j')->leftJoin('users as u', 'u.id', '=', 'j.user_id')->whereRaw('j.created_at >= '.self::MONTH)->where(DB::raw('coalesce(j.charged, j.reserved)'), '>', 0)
+        return array_values(DB::table('ai_jobs as j')->leftJoin('users as u', 'u.id', '=', 'j.user_id')->whereRaw('j.created_at >= '.self::MONTH)->where('j.purpose', '<>', 'TUTOR')->where(DB::raw('coalesce(j.charged, j.reserved)'), '>', 0)
             ->groupBy('j.user_id', 'u.first_name', 'u.last_name')->orderByDesc('used')->limit(100)->get([DB::raw("trim(concat(u.first_name, ' ', u.last_name)) as name"), DB::raw('sum(coalesce(j.charged, j.reserved))::int as used')])
             ->map(fn (stdClass $r): array => ['name' => $r->name ?: 'Cuenta retirada', 'used' => $r->used])->all());
+    }
+
+    /**
+     * La ayuda con IA para los alumnos: si está encendida y cuánto se usó este mes, sin decir qué preguntó cada quien.
+     *
+     * @return array{can: bool, on: bool, limit: int, used: int, students: int}
+     */
+    private function helps(?stdClass $settings): array
+    {
+        /** @var stdClass $month */
+        $month = DB::table('ai_jobs')->where('purpose', 'TUTOR')->whereRaw('created_at >= '.self::MONTH)->where(DB::raw('coalesce(charged, reserved)'), '>', 0)->first([DB::raw('count(*)::int as used'), DB::raw('count(distinct user_id)::int as students')]);
+
+        return ['can' => ! in_array(DB::table('tenant_settings')->value('level'), Tutor::TOO_YOUNG, true), 'on' => (bool) ($settings->student_on ?? false), 'limit' => (int) ($settings->student_limit ?? Tutor::MOST), 'used' => (int) $month->used, 'students' => (int) $month->students];
     }
 
     /** @return array<int, stdClass> */
@@ -153,13 +173,13 @@ final readonly class Credits
             ->get(['r.id', 'r.needed', 'r.created_at', DB::raw("trim(concat(u.first_name, ' ', u.last_name)) as name")])->all();
     }
 
-    /** @return list<array{at: string, detail: string, who: string, credits: int}> lo último primero */
+    /** @return list<array{at: string, detail: string, who: string, credits: int, own?: bool}> lo último primero. `own`: lo pagó la cuenta de la institución */
     private function movements(bool $all): array
     {
-        $jobs = DB::table('ai_jobs as j')->leftJoin('users as u', 'u.id', '=', 'j.user_id')->where('j.charged', '>', 0)->orderByDesc('j.created_at')->limit(200)
+        $jobs = DB::table('ai_jobs as j')->leftJoin('users as u', 'u.id', '=', 'j.user_id')->where('j.charged', '>', 0)->where('j.purpose', '<>', 'TUTOR')->orderByDesc('j.created_at')->limit(200)
             ->when(! $all, fn ($q) => $q->where('j.user_id', $this->context->userId()))
-            ->get(['j.created_at', 'j.description', 'j.charged', DB::raw("trim(concat(u.first_name, ' ', u.last_name)) as name")])
-            ->map(fn (stdClass $j): array => ['at' => (string) $j->created_at, 'detail' => (string) $j->description, 'who' => (string) ($j->name ?: 'Cuenta retirada'), 'credits' => -(int) $j->charged])->all();
+            ->get(['j.created_at', 'j.description', 'j.charged', 'j.own_key', DB::raw("trim(concat(u.first_name, ' ', u.last_name)) as name")])
+            ->map(fn (stdClass $j): array => ['at' => (string) $j->created_at, 'detail' => (string) $j->description, 'who' => (string) ($j->name ?: 'Cuenta retirada'), 'credits' => -(int) $j->charged, ...($j->own_key ? ['own' => true] : [])])->all();
         if (! $all) {
             return array_values($jobs);
         }
@@ -185,7 +205,7 @@ final readonly class Credits
         DB::table('ai_credit_requests')->where('id', $id)->whereNull('closed_at')->update(['closed_at' => now()]);
     }
 
-    /** @param array{low_balance: int, teacher_limit: int} $values */
+    /** @param non-empty-array<'low_balance'|'teacher_limit'|'student_on'|'student_limit', int|bool> $values */
     public function configure(array $values): void
     {
         DB::table('ai_credit_settings')->upsert([['tenant_id' => $this->context->tenantId(), ...$values]], ['tenant_id'], array_keys($values));
@@ -198,7 +218,8 @@ final readonly class Credits
      */
     public function shop(): array
     {
-        return $this->context->elevate(fn (): array => $this->provider->isOpen() ? [
+        // Con su propia cuenta no hay nada que comprar: lo que tenga queda guardado para cuando la quite
+        return $this->context->elevate(fn (): array => $this->provider->isOpen() && ! $this->accounts->isOwn() ? [
             'packs' => json_decode((string) DB::scalar('select app.ai_packs()'), true),
             'question' => json_decode((string) DB::scalar('select app.ai_tariff()'), true)['QUESTION'],
             'balance' => (int) DB::scalar('select app.ai_balance()'),

@@ -13,8 +13,6 @@ use Illuminate\Support\Str;
 
 final readonly class RunLevelTest implements LevelBank
 {
-    private const int SIZE = 5;
-
     public function __construct(private TenantContext $context, private PracticeQuestions $bank, private Attempts $attempts) {}
 
     public function hasEnough(array $courseIds): bool
@@ -22,10 +20,11 @@ final readonly class RunLevelTest implements LevelBank
         return $this->asServer(fn (): bool => $this->of($courseIds)->count() >= self::SIZE);
     }
 
-    public function start(string $studentId, array $courseIds): string
+    public function start(string $studentId, array $courseIds, ?string $topicId = null): string
     {
-        return $this->asServer(function () use ($studentId, $courseIds): string {
-            $all = $this->of($courseIds)->get(['v.id as version_id', 'v.max_points', 'q.complexity_level'])->shuffle()->sortBy('complexity_level')->values();
+        return $this->asServer(function () use ($studentId, $courseIds, $topicId): string {
+            $from = $topicId === null ? $this->of($courseIds) : $this->bank->forStudent($courseIds)->where('t.id', $topicId);
+            $all = $from->get(['v.id as version_id', 'v.max_points', 'q.complexity_level'])->shuffle()->sortBy('complexity_level')->values();
             if ($all->count() < self::SIZE) {
                 Attempts::refuse('NOTHING_TO_PRACTICE', 'Todavía no hay preguntas suficientes para esta prueba.');
             }

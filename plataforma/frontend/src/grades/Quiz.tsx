@@ -10,6 +10,7 @@ import { Stem } from '../questions/Stem';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { RichText } from '../ui/RichText';
 import { useSubmit } from '../ui/useSubmit';
 import { type EndReason, quiz, type QuizAttempt, type QuizCover, type QuizQuestion } from './api';
 import { examTexts } from './examTexts';
@@ -148,7 +149,11 @@ export function Cover({
           </ul>
         </section>
       )}
-      {cover.message && <p className="bg-soft rounded-xl p-4 text-lg">{cover.message}</p>}
+      {cover.message && (
+        <div className="bg-soft rounded-xl p-4 text-lg">
+          <RichText text={cover.message} />
+        </div>
+      )}
       {can && cover.outside && <Notice>{x.outside}</Notice>}
       {can && cover.next_at && <p className="font-semibold">{x.next(when(cover.next_at))}</p>}
       {start.message && <Notice>{start.message}</Notice>}
@@ -224,7 +229,11 @@ function Finished({ attempt }: { attempt: QuizAttempt }) {
         {attempt.reason && examTexts.reasons[attempt.reason] && (
           <p>{examTexts.reasons[attempt.reason]}</p>
         )}
-        {attempt.message && <p className="text-lg">{attempt.message}</p>}
+        {attempt.message && (
+          <div className="text-lg">
+            <RichText text={attempt.message} />
+          </div>
+        )}
         {!attempt.answers_shown && attempt.reason !== 'DISCARDED' && (
           <p className="text-muted">{t.hidden[attempt.answers]}</p>
         )}
@@ -273,6 +282,7 @@ export function Seen({
             onChange={() => undefined}
             disabled
             discarded={[]}
+            notes={result && result.state !== 'RETRY' ? result.notes : undefined}
           />
         )}
         {result && result.state !== 'RETRY' && (

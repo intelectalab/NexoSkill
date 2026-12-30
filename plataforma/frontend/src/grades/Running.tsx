@@ -530,6 +530,9 @@ function Answering({
         onChange={onChange}
         disabled={disabled}
         discarded={question.result?.state === 'RETRY' ? question.result.discarded : []}
+        notes={
+          question.result && question.result.state !== 'RETRY' ? question.result.notes : undefined
+        }
       />
     </>
   );

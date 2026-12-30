@@ -15,6 +15,7 @@ import { onSent } from '../http';
 import { isShared, roomOf } from '../participation/api';
 import { ItemComments } from '../participation/Comments';
 import { SharedView } from '../participation/SharedView';
+import { CodeButton, LiveNow } from '../live/LiveNow';
 import { MyMocks } from '../mocks/MyMocks';
 import { inCourse, PlaceContext } from '../practice/place';
 import { PracticePages } from '../practice/PracticePages';
@@ -74,6 +75,7 @@ export function MyCourses() {
         <PageTitle>{say(t.title)}</PageTitle>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <PathsLink />
+          {list !== null && list.length > 0 && <CodeButton />}
           {shown?.can_join && !guest && (
             <Button look="plain" onClick={() => setJoining(true)}>
               {t.join}
@@ -304,6 +306,9 @@ export function CourseView({ id }: { id: string }) {
         tab={tab}
         onTab={setTab}
       />
+      <div className="mb-5 empty:hidden">
+        <LiveNow course={id} />
+      </div>
       {tab === 'content' && <LearnerContent course={shown} />}
       {tab === 'practice' && <PracticePages place={inCourse(id)} />}
       {tab === 'mocks' && (

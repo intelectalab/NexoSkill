@@ -80,6 +80,18 @@ final readonly class CourseLookup implements CourseDirectory
         )->pluck('question_id')->all());
     }
 
+    public function practiceTopics(array $courseIds): array
+    {
+        $rows = $courseIds === [] ? [] : DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->whereIn('c.id', $courseIds)->distinct()
+            ->selectRaw("c.id, jsonb_path_query(v.snapshot, '$.sections[*].items[*].content.practice.topic_id') #>> '{}' as topic")->get();
+        $topics = [];
+        foreach ($rows as $row) {
+            $row->topic === null || $topics[(string) $row->topic][] = (string) $row->id;
+        }
+
+        return $topics;
+    }
+
     public function taught(?string $teacherId = null): array
     {
         /** @var array<string, string> */

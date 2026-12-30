@@ -111,8 +111,8 @@ const timetable: Screen = {
 
 const credits: Screen = {
   icon: Sparkles,
-  label: 'Créditos de IA',
-  about: 'Cuántos quedan para crear preguntas con IA, y en qué se usaron.',
+  label: 'Inteligencia artificial',
+  about: 'Crear cursos, material y preguntas con IA, y los créditos que quedan.',
   ai: true,
 };
 
@@ -217,6 +217,12 @@ const screens: Record<Role, Record<string, Screen>> = {
       label: 'Presentar a mi institución',
       about: 'Una página con lo que lograste con tus alumnos.',
       only: 'personal',
+    },
+    '/certificados': {
+      icon: Award,
+      label: 'Mis certificados',
+      about: 'Los que recibiste por tu trabajo en un curso.',
+      feature: 'certificates',
     },
     '/llevar-cursos': {
       icon: PackageOpen,

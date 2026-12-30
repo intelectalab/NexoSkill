@@ -19,12 +19,13 @@ import {
   type ShownCriterion,
 } from './criteria';
 import { define, numberOrEmpty, replaceAt } from './define';
+import { MistakesMore, type WithMistakes } from './mistakes';
 import { fixed, VariablesForm, type Varied } from './variables';
 
 const t = texts.formulas;
 
 export const symbolic = define<
-  Varied & Compared & { expected: string; positive: boolean; constant: boolean },
+  Varied & Compared & WithMistakes & { expected: string; positive: boolean; constant: boolean },
   Compared & { letters: string[]; constant: boolean },
   { text: string },
   { formula: string }
@@ -64,6 +65,12 @@ export const symbolic = define<
       <VariablesForm
         value={value}
         onChange={(next) => onChange({ ...value, ...next })}
+        errors={errors}
+      />
+      <MistakesMore
+        hint={texts.typical.wrongOwnHint}
+        value={value.wrong}
+        onChange={(change) => onChange({ ...value, ...change })}
         errors={errors}
       />
       <More

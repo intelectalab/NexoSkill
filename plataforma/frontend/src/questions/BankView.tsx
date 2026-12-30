@@ -899,6 +899,15 @@ function ToGeneral({
 function Topics({ bank, onBank }: { bank: Bank; onBank: (bank: Bank) => void }) {
   const [open, setOpen] = useState<{ topic: Topic | null; inside?: string } | null>(null);
   const [removing, setRemoving] = useState<Topic | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const toggle = async (topic: Topic, on: boolean) => {
+    setProblem(null);
+    try {
+      onBank(await questions.openTopic(topic.id, on));
+    } catch (e) {
+      setProblem(asApiError(e).message);
+    }
+  };
   const names = Object.fromEntries(bank.topics.map((x) => [x.id, x.title]));
   const icon =
     'text-muted hover:text-ink hover:bg-soft grid size-11 place-items-center rounded-full disabled:opacity-30';
@@ -911,60 +920,81 @@ function Topics({ bank, onBank }: { bank: Bank; onBank: (bank: Bank) => void }) 
       {bank.topics.length === 0 ? (
         <Empty>{texts.topics.empty}</Empty>
       ) : (
-        <ul className="sheet divide-line divide-y">
-          {bank.topics.map((topic) => (
-            <li
-              key={topic.id}
-              className="flex items-center gap-2 py-1.5 pr-2"
-              style={{ paddingLeft: `${String(1 + (topic.depth ?? 0) * 1.5)}rem` }}
-            >
-              <div className="min-w-0 flex-1">
-                <p className={`break-words ${topic.depth ? '' : 'text-lg font-bold'}`}>
-                  {topic.title}
-                </p>
-                <p className="text-muted flex flex-wrap gap-x-4 text-[0.9375rem]">
-                  <span>{t.count(topic.all ?? topic.questions)}</span>
-                  {topic.before.length > 0 && (
-                    <span>
-                      {texts.topics.beforeList(topic.before.map((id) => names[id]).join(', '))}
-                    </span>
+        <>
+          {bank.can_open && <p className="bg-soft rounded-xl p-4">{texts.topics.openHint}</p>}
+          {problem && <Notice>{problem}</Notice>}
+          <ul className="sheet divide-line divide-y">
+            {bank.topics.map((topic) => (
+              <li
+                key={topic.id}
+                className="flex items-center gap-2 py-1.5 pr-2"
+                style={{ paddingLeft: `${String(1 + (topic.depth ?? 0) * 1.5)}rem` }}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className={`break-words ${topic.depth ? '' : 'text-lg font-bold'}`}>
+                    {topic.title}
+                  </p>
+                  <p className="text-muted flex flex-wrap gap-x-4 text-[0.9375rem]">
+                    <span>{t.count(topic.all ?? topic.questions)}</span>
+                    {topic.before.length > 0 && (
+                      <span>
+                        {texts.topics.beforeList(topic.before.map((id) => names[id]).join(', '))}
+                      </span>
+                    )}
+                  </p>
+                  {bank.can_open &&
+                    (topic.can_change ? (
+                      <Check
+                        checked={topic.practice_open ?? false}
+                        aria-label={texts.topics.openOf(topic.title)}
+                        onChange={(e) => void toggle(topic, e.target.checked)}
+                      >
+                        {texts.topics.open}
+                      </Check>
+                    ) : (
+                      topic.practice_open && <p className="font-semibold">{texts.topics.open}</p>
+                    ))}
+                  {topic.practice_open && (topic.tested ?? 0) > 0 && (
+                    <p role="status" className="text-warn font-semibold">
+                      {texts.topics.tested(topic.tested ?? 0)}
+                    </p>
                   )}
-                </p>
-              </div>
-              <div className="flex shrink-0">
-                <button
-                  type="button"
-                  className={icon}
-                  aria-label={texts.topics.inside(topic.title)}
-                  title={texts.topics.inside(topic.title)}
-                  onClick={() => setOpen({ topic: null, inside: topic.id })}
-                >
-                  <FolderPlus aria-hidden="true" className="size-5" />
-                </button>
-                {topic.can_change && (
-                  <>
-                    <button
-                      type="button"
-                      className={icon}
-                      aria-label={`${texts.topics.edit}: ${topic.title}`}
-                      onClick={() => setOpen({ topic })}
-                    >
-                      <Pencil aria-hidden="true" className="size-5" />
-                    </button>
-                    <button
-                      type="button"
-                      className={icon}
-                      aria-label={`${texts.topics.remove}: ${topic.title}`}
-                      onClick={() => setRemoving(topic)}
-                    >
-                      <Trash2 aria-hidden="true" className="size-5" />
-                    </button>
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+                </div>
+                <div className="flex shrink-0">
+                  <button
+                    type="button"
+                    className={icon}
+                    aria-label={texts.topics.inside(topic.title)}
+                    title={texts.topics.inside(topic.title)}
+                    onClick={() => setOpen({ topic: null, inside: topic.id })}
+                  >
+                    <FolderPlus aria-hidden="true" className="size-5" />
+                  </button>
+                  {topic.can_change && (
+                    <>
+                      <button
+                        type="button"
+                        className={icon}
+                        aria-label={`${texts.topics.edit}: ${topic.title}`}
+                        onClick={() => setOpen({ topic })}
+                      >
+                        <Pencil aria-hidden="true" className="size-5" />
+                      </button>
+                      <button
+                        type="button"
+                        className={icon}
+                        aria-label={`${texts.topics.remove}: ${topic.title}`}
+                        onClick={() => setRemoving(topic)}
+                      >
+                        <Trash2 aria-hidden="true" className="size-5" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {open && (
         <TopicForm

@@ -15,6 +15,7 @@ use App\Modules\Questions\Application\Contracts\ChallengeBank;
 use App\Modules\Questions\Application\Contracts\GroupFigures;
 use App\Modules\Questions\Application\Contracts\ImageParcels;
 use App\Modules\Questions\Application\Contracts\LevelBank;
+use App\Modules\Questions\Application\Contracts\LiveBank;
 use App\Modules\Questions\Application\Contracts\MockBank;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
@@ -34,6 +35,7 @@ use App\Modules\Questions\Application\ReceiveWritten;
 use App\Modules\Questions\Application\RunActivity;
 use App\Modules\Questions\Application\RunChallenge;
 use App\Modules\Questions\Application\RunLevelTest;
+use App\Modules\Questions\Application\RunLive;
 use App\Modules\Questions\Application\RunMock;
 use App\Modules\Questions\Application\RunPractice;
 use App\Modules\Questions\Console\ListMixedOptions;
@@ -66,6 +68,7 @@ final class QuestionsServiceProvider extends ServiceProvider
         $this->app->bind(ActivityRunner::class, RunActivity::class);
         $this->app->bind(PracticeBank::class, RunPractice::class);
         $this->app->bind(LevelBank::class, RunLevelTest::class);
+        $this->app->bind(LiveBank::class, RunLive::class);
         $this->app->bind(ChallengeBank::class, RunChallenge::class);
         $this->app->bind(MockBank::class, RunMock::class);
         $this->app->bind(BankParcels::class, CarryBank::class);
@@ -155,6 +158,7 @@ final class QuestionsServiceProvider extends ServiceProvider
                 Route::get('export', [ImportController::class, 'export'])->middleware('plan:EXPORT');
             });
             Route::put('topics/{topic}', [BankController::class, 'updateTopic'])->whereUuid('topic')->middleware('may:bank.edit');
+            Route::put('topics/{topic}/practice', [BankController::class, 'openTopic'])->whereUuid('topic')->middleware('may:bank.edit');
             Route::delete('topics/{topic}', [BankController::class, 'deleteTopic'])->whereUuid('topic')->middleware('may:bank.edit');
 
             Route::get('question-audio/{file}', [AudioController::class, 'question'])->whereUuid('file');
@@ -168,6 +172,7 @@ final class QuestionsServiceProvider extends ServiceProvider
             Route::put('images/{image}', [ImageController::class, 'update'])->whereUuid('image')->middleware('may:bank.edit');
             Route::delete('images/{image}', [ImageController::class, 'destroy'])->whereUuid('image')->middleware('may:bank.edit');
             Route::get('questions/import/template', [ImportController::class, 'template']);
+            Route::get('questions/kinds/{kind}/rules', [ImportController::class, 'rules']);
             Route::post('questions/publish', [QuestionController::class, 'publishMany'])->middleware('may:bank.edit');
             Route::post('questions/preview', [QuestionController::class, 'preview']);
             Route::prefix('questions/{question}')->whereUuid('question')->group(function (): void {

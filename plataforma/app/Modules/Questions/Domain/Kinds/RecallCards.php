@@ -17,33 +17,26 @@ use Random\Randomizer;
  */
 final class RecallCards implements Game
 {
-    use Played;
+    use Faces, Played;
+
+    private const array SAY = ['few' => 'Escribe de 3 a 20 tarjetas.', 'side' => 'Completa este lado con un texto de hasta 300 letras o una imagen.'];
 
     public function build(array $content, Ids $ids): Built
     {
-        $clean = self::check($content, [
-            'cards' => ['required', 'array', 'list', 'min:3', 'max:20'],
-            'cards.*.front' => ['required', 'string', 'max:300'],
-            'cards.*.back' => ['required', 'string', 'max:300'],
-        ], [
-            'cards.*' => 'Escribe de 3 a 20 tarjetas.',
-            'cards.*.front.*' => 'Escribe este lado, de hasta 300 letras.',
-            'cards.*.back.*' => 'Escribe este lado, de hasta 300 letras.',
-        ]);
-        $cards = array_map(fn (array $c): array => ['front' => self::text($c['front']), 'back' => self::text($c['back'])], $clean['cards']);
-        self::distinct(array_column($cards, 'front'), 'cards.%d.front', 'Esta tarjeta está repetida.');
+        $cards = self::readFaces($content, 'cards', ['front', 'back'], 20, 300, self::SAY);
+        self::distinct(self::looks($cards, 'front'), 'cards.%d.front', 'Esta tarjeta está repetida.');
 
-        return new Built(['total' => count($cards)], ['cards' => $cards]);
+        return new Built(['total' => count($cards), ...self::withPictures($cards)], ['cards' => $cards]);
     }
 
     public function form(array $prompt, array $secret, array $feedback): array
     {
-        return $this->solution($secret);
+        return ['cards' => $secret['cards']];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
     {
-        return ['total' => $prompt['total']];
+        return ['total' => $prompt['total'], ...(isset($prompt['pictures']) ? ['pictures' => true] : [])];
     }
 
     public function start(array $secret, int $seed): array
@@ -75,8 +68,10 @@ final class RecallCards implements Game
     public function view(array $prompt, array $secret, array $state, int $seed, int $now): array
     {
         $card = $state['over'] ? null : $secret['cards'][$state['queue'][0]];
+        $shown = ['known' => $state['known'], 'front' => $card['front'] ?? null, 'back' => $state['flipped'] ? ($card['back'] ?? null) : null];
+        $pictures = array_intersect_key($card['pictures'] ?? [], $state['flipped'] ? ['front' => 1, 'back' => 1] : ['front' => 1]);
 
-        return ['known' => $state['known'], 'front' => $card['front'] ?? null, 'back' => $state['flipped'] ? ($card['back'] ?? null) : null];
+        return $pictures === [] ? $shown : [...$shown, 'pictures' => array_map(fn (array $p): array => ['image' => self::small($p['image'])], $pictures)];
     }
 
     public function grade(array $prompt, array $secret, array $response): float
@@ -86,6 +81,6 @@ final class RecallCards implements Game
 
     public function solution(array $secret): array
     {
-        return ['cards' => array_map(fn (array $c): array => ['front' => $c['front'], 'back' => $c['back']], $secret['cards'])];
+        return ['cards' => self::smallFaces($secret['cards'])];
     }
 }

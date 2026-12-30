@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\LiveGames;
+
+use App\Modules\LiveGames\Http\HostController;
+use App\Modules\LiveGames\Http\PlayerController;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ServiceProvider;
+
+/** Partidas en vivo: todo el curso juega a la vez. No pone nota. Las preguntas las entrega y corrige Questions. */
+final class LiveGamesServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        Route::prefix('api/v1')->group(function (): void {
+            Route::middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
+                Route::get('courses/{course}/live-games', [HostController::class, 'index'])->whereUuid('course');
+                // Es llevar la clase, no cambiar el curso: también la abre un asistente
+                Route::post('courses/{course}/live-games', [HostController::class, 'store'])->whereUuid('course')->middleware('may:attendance.take');
+                Route::prefix('live-games/{game}')->whereUuid('game')->group(function (): void {
+                    Route::get('host', [HostController::class, 'show']);
+                    Route::post('next', [HostController::class, 'next'])->middleware('may:attendance.take');
+                    Route::post('close', [HostController::class, 'close'])->middleware('may:attendance.take');
+                    Route::post('finish', [HostController::class, 'finish'])->middleware('may:attendance.take');
+                });
+            });
+
+            Route::middleware(['institution', 'person:STUDENT'])->prefix('live-games')->group(function (): void {
+                Route::get('/', [PlayerController::class, 'index']);
+                Route::post('code', [PlayerController::class, 'find']);
+                Route::prefix('{game}')->whereUuid('game')->group(function (): void {
+                    Route::get('/', [PlayerController::class, 'show']);
+                    Route::post('players', [PlayerController::class, 'join']);
+                    Route::post('answers', [PlayerController::class, 'answer']);
+                });
+            });
+
+            Route::middleware(['institution', 'person:STUDENT,TEACHER,COORDINATOR'])->get('live-games/{game}/channel', [PlayerController::class, 'channel'])->whereUuid('game');
+        });
+    }
+}

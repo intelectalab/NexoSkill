@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Tenancy\Http;
 
+use App\Modules\Ai\Application\Contracts\AiAccess;
 use App\Modules\Files\Application\Contracts\UploadLimits;
 use App\Modules\Tenancy\Application\Contracts\EmbedSites;
 use App\Modules\Tenancy\Application\Contracts\Features;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 /** Lo que ve cualquiera que abre la dirección, antes de ingresar. */
 final class InstitutionController
 {
-    public function __invoke(Features $features, UploadLimits $limits): JsonResponse
+    public function __invoke(Features $features, UploadLimits $limits, AiAccess $ai): JsonResponse
     {
         // Sin filtro por institución: la base solo muestra la de esta petición.
         $institution = DB::table('tenants')
@@ -51,8 +52,8 @@ final class InstitutionController
             'signup' => $features->opensSignup(),
             'google' => $features->entersWithGoogle(),
             'microsoft' => $features->microsoftTenant() !== null,
-            // Sin la llave del proveedor, nada de la IA aparece
-            'ai' => config()->string('services.ai.key') !== '',
+            // Sin una llave del proveedor, de la plataforma o suya, nada de la IA aparece
+            'ai' => $ai->isOpen(),
             // Un colegio con su salón de kinder también las tiene
             'kid_doors' => $institution->kind === 'TEACHER' ? null : DetailsController::doors($institution->kid_doors),
             'idle_minutes' => $institution->idle_minutes,

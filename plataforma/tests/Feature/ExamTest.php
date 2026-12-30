@@ -258,6 +258,25 @@ it('entre un intento y otro hay que esperar, y según la nota le dice algo', fun
     ($this->start)($at);
 });
 
+it('el mensaje según la nota admite imagen y video, y sale al terminar y en la portada', function (): void {
+    $video = "Mira esto antes de seguir:\n\n[[video:https://www.youtube.com/watch?v=aqz-KE-bpKQ]]";
+    $at = ($this->exam)([($this->make)()], ['bands' => [['from' => 0, 'text' => "  $video  "], ['from' => 50, 'text' => 'Vas bien'], ['from' => 90, 'text' => '¡Excelente!']]]);
+    ($this->as)('ana');
+    $id = ($this->start)($at)['id'];
+    expect(json_encode(($this->see)($at, $id)))->not->toContain('Excelente');
+    ($this->finish)($id);
+    expect(($this->see)($at, $id)['message'])->toBe($video)->and(($this->cover)($at)['message'])->toBe($video);
+});
+
+it('el mensaje según la nota se revisa igual que una explicación', function (): void {
+    $course = $this->school->call('POST', '/courses', ['title' => 'Curso'])->json('data');
+    $question = ($this->make)();
+    foreach (['\\(\\href{x}{y}\\)', str_repeat('a', 4001), ' '] as $text) {
+        $this->school->call('POST', "/courses/{$course['id']}/items", ['section_id' => $course['sections'][0]['id'], 'type' => 'QUIZ', 'title' => 'Parcial', 'graded' => ($this->settings)([$question], ['bands' => [['from' => 0, 'text' => 'Hola'], ['from' => 90, 'text' => $text]]])])
+            ->assertJsonValidationErrorFor('graded.bands.1.text');
+    }
+});
+
 it('el análisis dice cuánto se acierta, si distingue y la opción más elegida, recién con diez respuestas', function (): void {
     $at = ($this->exam)([($this->make)(), ($this->make)()]);
     ($this->as)('ana');

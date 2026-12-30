@@ -53,7 +53,7 @@ final readonly class WriterController
         /** @var list<string> $kinds */
         $kinds = array_values($request->array('kinds'));
         // Antes de pedirlas: si no, se cobrarían y no se podrían guardar
-        if (array_intersect($kinds, ['quantity', ...array_diff(QuestionShapes::MATH, ['numeric'])]) !== [] && ! $this->plan->allows('MATH')) {
+        if (array_intersect($kinds, ['quantity', ...array_diff(QuestionShapes::MATH, ['numeric', 'tangent'])]) !== [] && ! $this->plan->allows('MATH')) {
             throw ValidationException::withMessages(['kinds' => 'Tu plan no incluye las preguntas de matemáticas. Elige otros tipos.']);
         }
         $order = new QuestionOrder($request->string('bank_id')->value(), $topicId, $topic, $request->integer('level'), $request->integer('count'), $kinds, $request->string('material')->value());

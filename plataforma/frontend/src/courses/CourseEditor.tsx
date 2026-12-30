@@ -10,6 +10,7 @@ import { Weights } from '../grades/Weights';
 import { asApiError } from '../http';
 import { Areas } from '../kinder/Areas';
 import { DayAgenda } from '../kinder/DayAgenda';
+import { StartButton } from '../live/StartGame';
 import { Announcements } from '../notices/Announcements';
 import { allows, type Permission, Permissions, within } from '../permissions';
 import { BankView } from '../questions/BankView';
@@ -175,6 +176,13 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
 
   const problem = show.fields.publish ?? show.message;
   const level = course.level ?? levelOfStudents();
+  // En kínder no hay partidas en vivo
+  const plays =
+    course.version !== null &&
+    level !== 'KINDER' &&
+    !visiting &&
+    course.mode !== 'MOCKS' &&
+    allows(permissions, 'attendance.take');
   const waiting = (queue ?? []).filter((p) => p.course.id === id).length;
   const teachers = (course.teachers ?? []).map((p) => `${p.first_name} ${p.last_name}`.trim());
   // El que es solo de simulacros no tiene clases, notas, asistencia ni certificado
@@ -264,12 +272,13 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
             }}
           />
 
-          {tab === (only ? 'evaluations' : 'content') && edits && (
+          {tab === (only ? 'evaluations' : 'content') && (edits || plays) && (
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-              <Visible brief course={course} onSaved={setCourse} />
+              {edits && <Visible brief course={course} onSaved={setCourse} />}
               {!seeing && (
                 <div className="flex flex-wrap gap-3">
-                  {!only && (
+                  {plays && <StartButton course={id} />}
+                  {!only && edits && (
                     <Button look="plain" onClick={() => setSeeing(true)}>
                       {say(t.seeCourse)}
                     </Button>

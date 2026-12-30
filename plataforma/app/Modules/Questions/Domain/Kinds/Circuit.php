@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Domain\Kinds;
 
+use App\Modules\Questions\Domain\Alike;
 use App\Modules\Questions\Domain\Built;
 use App\Modules\Questions\Domain\Calculated;
 use App\Modules\Questions\Domain\Explains;
@@ -25,7 +26,9 @@ final class Circuit implements Calculated, Explains
     use Amounts;
     use Common;
     use Formulas;
+    use PartMistakes;
     use Varies;
+    use WrongRows;
 
     /** Cada versión se resuelve entera: con más, publicar tardaría demasiado. */
     private const int MAX_VARIANTS = 30;
@@ -65,7 +68,8 @@ final class Circuit implements Calculated, Explains
             'parts.*.tolerance' => ['nullable', 'numeric', 'between:0,1000000000'],
             'parts.*.tolerance_type' => ['nullable', 'in:absolute,percent'],
             'parts.*.points' => ['required', 'integer', 'between:1,20'],
-        ], [...self::VARIABLE_MESSAGES,
+            ...self::inside('parts.*.', self::WRONG_RULES),
+        ], [...self::VARIABLE_MESSAGES, ...self::inside('parts.*.', self::WRONG_MESSAGES),
             'elements.*.name.*' => 'Una letra y hasta 4 letras o números más, como R1.', 'elements.*.value.*' => 'Escribe el valor.', 'elements.*' => 'Dibuja de 2 a 40 elementos.',
             'terminals.*' => 'Coloca los dos bornes.',
             'parts.*.text.*' => 'Escribe qué se pide.', 'parts.*.tolerance.*' => 'Escribe el margen con un número, sin signo menos.', 'parts.*.tolerance_type.*' => 'Elige cómo se mide el margen.', 'parts.*.points.*' => 'De 1 a 20 puntos.', 'parts.*' => 'Escribe de 1 a 8 incisos.',
@@ -83,16 +87,27 @@ final class Circuit implements Calculated, Explains
             self::fail('terminals', 'Los bornes van sobre un punto del circuito.');
         }
 
-        [$shown, $hidden] = [[], []];
+        [$shown, $hidden, $messages] = [[], [], []];
         foreach (array_values($clean['parts']) as $i => $part) {
-            [$shown[], $hidden[]] = self::part($part, $i, $ids, $elements, $terminals, [...$names, ...self::earlier($hidden)], $rows);
+            $known = [...$names, ...self::earlier($hidden)];
+            [$seen, $rules] = self::part($part, $i, $ids, $elements, $terminals, $known, $rows);
+            [$errors, $said] = self::wrongRows($part, $rows, "parts.$i.", $seen['id']);
+            foreach ($errors['errors'] ?? [] as $n => $text) {
+                // Como la fórmula propia: su valor se compara después de resolver el circuito
+                self::results("0*($text)+1", $seen['wave'] ? [...$names, 't'] : $known, [], "parts.$i.wrong.$n.formula");
+            }
+            $messages = [...$messages, ...$said];
+            [$shown[], $hidden[]] = [$seen, [...$rules, ...$errors]];
+        }
+        if ($messages !== []) {
+            $hidden = array_map(fn (array $h, array $s): array => [...$h, 'id' => $s['id']], $hidden, $shown);
         }
         foreach ($varied['variants'] as $n => $variant) {
             $varied['variants'][$n]['circuit'] = array_map(fn (array $e): array => $e[$n], $solved);
         }
 
         return new Built(['elements' => $drawn, 'terminals' => $terminals, 'parts' => $shown],
-            ['elements' => $elements, 'parts' => $hidden, 'ports' => $terminals === null ? null : array_map(fn (array $p): ?string => self::node($nodes, $p), $terminals), ...$varied],
+            ['elements' => $elements, 'parts' => $hidden, 'ports' => $terminals === null ? null : array_map(fn (array $p): ?string => self::node($nodes, $p), $terminals), ...$varied], $messages,
             maxPoints: array_sum(array_column($shown, 'points')));
     }
 
@@ -100,7 +115,7 @@ final class Circuit implements Calculated, Explains
     {
         return [...self::variantsForm($secret), 'elements' => $secret['elements'], 'terminals' => $prompt['terminals'],
             'parts' => array_map(fn (array $p, array $s): array => ['ask' => $s['ask'], 'text' => $p['text'], 'element' => $s['element'], 'formula' => $s['formula'], 'unit' => $s['unit'],
-                'show_unit' => $p['unit'] !== 'write', ...self::marginForm($s), 'points' => $p['points']], $prompt['parts'], $secret['parts'])];
+                'show_unit' => $p['unit'] !== 'write', ...self::marginForm($s), 'points' => $p['points'], ...self::wrongForm($s, $feedback, $p['id'])], $prompt['parts'], $secret['parts'])];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
@@ -139,6 +154,7 @@ final class Circuit implements Calculated, Explains
             self::fail('elements', $all === 1 ? 'No se puede resolver: '.lcfirst($why)
                 : ($all - count($good))." de las $all combinaciones de valores no sirven. ".ucfirst($why).' Cambia los valores o agrega una condición.');
         }
+        self::keepWrongParts($secret['parts'], $good);
         $secret['variants'] = $good;
 
         return $secret;
@@ -193,6 +209,17 @@ final class Circuit implements Calculated, Explains
         $points = array_column($prompt['parts'], 'points');
 
         return array_sum(array_map(fn (float $score, int $points): float => $score * $points, $this->scores($prompt, $secret, $response), $points)) / array_sum($points);
+    }
+
+    public function mistakes(array $secret, array $response): array
+    {
+        // Sin errores típicos no se guardó de quién es cada inciso
+        if (! isset($secret['parts'][0]['id'])) {
+            return [];
+        }
+        $parts = array_map(fn (array $p): array => ['id' => $p['id'], 'wave' => self::isWave($p)], $secret['parts']);
+
+        return self::partMistakes($secret['parts'], $secret['answers'], $secret['values'], $response['parts'], $this->scores(['parts' => $parts], $secret, $response));
     }
 
     public function explain(array $prompt, array $secret, array $response): array
@@ -271,6 +298,42 @@ final class Circuit implements Calculated, Explains
     }
 
     /**
+     * Ningún error típico puede valer lo mismo que su respuesta, en ninguna versión.
+     *
+     * @param  list<array<string, mixed>>  $parts
+     * @param  list<array{values: array<string, float>, answers: list<mixed>}>  $variants
+     */
+    private static function keepWrongParts(array $parts, array $variants): void
+    {
+        foreach ($variants as ['values' => $values, 'answers' => $answers]) {
+            $known = $values;
+            foreach ($parts as $i => $part) {
+                $answer = $answers[$i];
+                foreach ($part['errors'] ?? [] as $n => $text) {
+                    if (is_array($answer)) {
+                        $isRight = Alike::inTime($text, $answer['text'], (float) $answer['horizon'], $values);
+                    } else {
+                        $value = self::wrongValue($text, $known) ?? self::fail("parts.$i.wrong.$n.formula", 'No se puede calcular con algunos valores.');
+                        $isRight = abs($value - (float) $answer) <= self::allowed((float) $answer, $part);
+                    }
+                    if ($isRight) {
+                        self::isRight("parts.$i.wrong.$n.formula", count($variants));
+                    }
+                }
+                if (! is_array($answer)) {
+                    $known['r'.($i + 1)] = (float) $answer;
+                }
+            }
+        }
+    }
+
+    /** @param array<string, mixed> $part */
+    private static function isWave(array $part): bool
+    {
+        return $part['ask'] === 'vt' || $part['ask'] === 'it';
+    }
+
+    /**
      * Los nombres con que un inciso puede usar los anteriores. Una función del tiempo no es un número.
      *
      * @param  list<array<string, mixed>>  $parts
@@ -317,7 +380,7 @@ final class Circuit implements Calculated, Explains
                 self::fail("parts.$i.unit", 'No conocemos esa unidad. Escríbela como m/s, kg o N·m.');
             }
         }
-        $wave = $ask === 'vt' || $ask === 'it';
+        $wave = self::isWave($part);
 
         return [
             ['id' => $ids->next(), 'text' => self::text($part['text']), 'points' => (int) $part['points'], 'wave' => $wave,

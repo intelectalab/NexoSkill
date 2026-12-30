@@ -7,18 +7,11 @@ namespace App\Modules\Questions\Domain\Kinds;
 /** Una fórmula que se corrige junto con sus errores típicos: si cae en uno, se le dice cuál. Va junto a Common y Formulas. */
 trait TypicalErrors
 {
-    private const array ERROR_RULES = [
-        'wrong' => ['nullable', 'array', 'list', 'max:5'],
-        'wrong.*.formula' => ['required', 'string', 'max:200'],
-        'wrong.*.message' => ['required', 'string', 'max:500'],
-        'positive' => ['boolean'],
-    ];
+    use WrongRows;
 
-    private const array ERROR_MESSAGES = [
-        'wrong.*' => 'Agrega hasta 5 errores.',
-        'wrong.*.formula.*' => 'Escribe la respuesta equivocada.',
-        'wrong.*.message.*' => 'Escribe qué hizo mal, de hasta 500 letras.',
-    ];
+    private const array ERROR_RULES = [...self::WRONG_RULES, 'positive' => ['boolean']];
+
+    private const array ERROR_MESSAGES = self::WRONG_MESSAGES;
 
     /**
      * @param  array<string, mixed>  $clean

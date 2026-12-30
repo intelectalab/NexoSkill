@@ -7,6 +7,7 @@ namespace App\Modules\Questions\Domain\Kinds;
 use App\Modules\Questions\Domain\Built;
 use App\Modules\Questions\Domain\Calculated;
 use App\Modules\Questions\Domain\Equation;
+use App\Modules\Questions\Domain\ErrorKey;
 use App\Modules\Questions\Domain\Explains;
 use App\Modules\Questions\Domain\FormulaError;
 use App\Modules\Questions\Domain\FormulaShape;
@@ -26,6 +27,7 @@ final class SymbolicFormula implements Calculated, Explains
     use Compared;
     use Formulas;
     use Varies;
+    use WrongRows;
 
     public function build(array $content, Ids $ids): Built
     {
@@ -36,7 +38,8 @@ final class SymbolicFormula implements Calculated, Explains
             'constant' => ['boolean'],
             ...self::COMPARED_RULES,
             'criterion' => ['nullable', 'in:equivalent,exact,equation'],
-        ], [...self::VARIABLE_MESSAGES, ...self::COMPARED_MESSAGES, 'expected.*' => 'Escribe la respuesta correcta.']);
+            ...self::WRONG_RULES,
+        ], [...self::VARIABLE_MESSAGES, ...self::COMPARED_MESSAGES, ...self::WRONG_MESSAGES, 'expected.*' => 'Escribe la respuesta correcta.']);
 
         $varied = self::variants($clean, $ids);
         $own = self::changed($clean, self::COMPARED);
@@ -44,7 +47,16 @@ final class SymbolicFormula implements Calculated, Explains
             self::keepImaginary($varied['variables']);
         }
         $isEquation = ($own['criterion'] ?? '') === 'equation';
-        $letters = self::lettersIn($clean['expected'], array_column($varied['variables'], 'name'), $isEquation, isset($own['complex']));
+        $variables = array_column($varied['variables'], 'name');
+        $letters = self::lettersIn($clean['expected'], $variables, $isEquation, isset($own['complex']));
+        [$errors, $messages] = self::wrongRows($clean, array_column($varied['variants'], 'values'));
+        foreach ($errors['errors'] ?? [] as $i => $text) {
+            $more = array_diff(self::lettersIn($text, $variables, $isEquation, isset($own['complex']), "wrong.$i.formula"), $letters);
+            if ($more !== [] && ($isEquation || in_array('C', $more, true))) {
+                self::fail("wrong.$i.formula", $isEquation ? 'Usa las mismas letras que la ecuación correcta.' : 'Escríbela sin la «C».');
+            }
+            $letters = [...$letters, ...array_values($more)];
+        }
         if (count($letters) > 5) {
             self::fail('expected', 'La respuesta admite hasta 5 letras distintas.');
         }
@@ -53,19 +65,19 @@ final class SymbolicFormula implements Calculated, Explains
             self::fail('expected', 'Escríbela sin la «C»: ya marcaste que lleva la constante.');
         }
 
-        $secret = ['expected' => trim($clean['expected']), 'letters' => $letters, 'positive' => (bool) ($clean['positive'] ?? false), 'constant' => $constant, ...$own, ...$varied];
+        $secret = ['expected' => trim($clean['expected']), 'letters' => $letters, 'positive' => (bool) ($clean['positive'] ?? false), 'constant' => $constant, ...$own, ...$errors, ...$varied];
 
-        return new Built(['letters' => $letters, 'constant' => $constant, ...$own], $isEquation ? self::solvable($secret) : $secret);
+        return new Built(['letters' => $letters, 'constant' => $constant, ...$own], $isEquation ? self::solvable($secret) : $secret, $messages);
     }
 
     /**
      * @param  list<string>  $variables
      * @return list<string>
      */
-    private static function lettersIn(string $text, array $variables, bool $isEquation, bool $imaginary): array
+    private static function lettersIn(string $text, array $variables, bool $isEquation, bool $imaginary, string $field = 'expected'): array
     {
         if (! $isEquation) {
-            return self::lettersOf($text, $variables, 'expected', $imaginary);
+            return self::lettersOf($text, $variables, $field, $imaginary);
         }
         if ($imaginary) {
             self::fail('criterion', 'Las ecuaciones equivalentes se comparan con números reales. Quita «Con números complejos» o cambia el criterio.');
@@ -73,11 +85,11 @@ final class SymbolicFormula implements Calculated, Explains
         try {
             $sides = Equation::sides($text);
         } catch (FormulaError $e) {
-            self::fail('expected', $e->getMessage());
+            self::fail($field, $e->getMessage());
         }
-        $letters = array_values(array_unique(array_merge(...array_map(fn (string $side): array => self::lettersOf($side, $variables, 'expected'), $sides))));
+        $letters = array_values(array_unique(array_merge(...array_map(fn (string $side): array => self::lettersOf($side, $variables, $field), $sides))));
 
-        return $letters === [] ? self::fail('expected', 'A la ecuación le falta una letra, como x.') : $letters;
+        return $letters === [] ? self::fail($field, 'A la ecuación le falta una letra, como x.') : $letters;
     }
 
     /**
@@ -95,6 +107,15 @@ final class SymbolicFormula implements Calculated, Explains
             if (! Equation::read($secret['expected'], $secret['letters'], $variant['values'])->hasSolutions($secret['letters'], $secret['positive'])) {
                 self::fail('expected', 'Con '.($secret['variables'] === [] ? 'esos números' : 'algunos valores').' la ecuación no tiene soluciones reales, o vale para cualquier número: no se podría comparar.');
             }
+            foreach ($secret['errors'] ?? [] as $n => $text) {
+                $bad = Equation::read($text, $secret['letters'], $variant['values']);
+                if (! $bad->hasSolutions($secret['letters'], $secret['positive'])) {
+                    self::fail("wrong.$n.formula", 'Esa ecuación no tiene soluciones reales, o vale para cualquier número: no se podría comparar.');
+                }
+                if ($bad->isLike(Equation::read($secret['expected'], $secret['letters'], $variant['values']), $secret['letters'], $secret['positive'])) {
+                    self::isRight("wrong.$n.formula", count($secret['variants']));
+                }
+            }
             $secret['variants'][$i]['answer'] = $variant['values'] === [] ? $secret['expected']
                 : implode(' = ', array_map(fn (string $side): string => FormulaShape::of($side, $secret['letters'], $variant['values'])->text(), Equation::sides($secret['expected'])));
         }
@@ -105,7 +126,7 @@ final class SymbolicFormula implements Calculated, Explains
     public function form(array $prompt, array $secret, array $feedback): array
     {
         return [...self::variantsForm($secret), 'expected' => $secret['expected'], 'positive' => $secret['positive'], 'constant' => $secret['constant'],
-            ...array_intersect_key($secret, self::COMPARED)];
+            ...array_intersect_key($secret, self::COMPARED), ...self::wrongForm($secret, $feedback)];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
@@ -119,13 +140,16 @@ final class SymbolicFormula implements Calculated, Explains
             return [];
         }
 
-        return ['expected' => ['prepare', ['expected' => $secret['expected'], 'letters' => $secret['letters'], 'values' => self::exactValues($secret), 'domain' => self::domain($secret), ...self::onPlane($secret)]]];
+        $data = ['expected' => $secret['expected'], 'letters' => $secret['letters'], 'values' => self::exactValues($secret), 'domain' => self::domain($secret), ...self::onPlane($secret)];
+
+        return ['expected' => isset($secret['errors']) ? ['prepare-among', [...$data, 'wrong' => $secret['errors']]] : ['prepare', $data]];
     }
 
     public function prepared(array $secret, array $results): array
     {
         foreach ($results['expected'] ?? [] as $i => $answer) {
-            $secret['variants'][$i]['answer'] = $answer;
+            // Con errores típicos vuelve también cada uno, ya con sus números
+            $secret['variants'][$i] = [...$secret['variants'][$i], ...(is_array($answer) ? $answer : ['answer' => $answer])];
         }
 
         return $secret;
@@ -148,13 +172,19 @@ final class SymbolicFormula implements Calculated, Explains
 
     public function toCheck(array $prompt, array $secret, array $response): array
     {
-        return self::asksEquation($secret) ? [] : ['' => ['check', ['given' => $response['text'], 'expected' => $secret['answer'], 'variables' => $secret['letters'],
-            'domain' => self::domain($secret), 'plus_constant' => $secret['constant'], ...self::onPlane($secret)]]];
+        if (self::asksEquation($secret)) {
+            return [];
+        }
+        $data = ['given' => $response['text'], 'expected' => $secret['answer'], 'domain' => self::domain($secret), 'plus_constant' => $secret['constant'], ...self::onPlane($secret)];
+
+        return ['' => isset($secret['errors']) ? ['check-among', [...$data, 'wrong' => $secret['wrong'], 'letters' => $secret['letters']]] : ['check', [...$data, 'variables' => $secret['letters']]]];
     }
 
     public function checked(array $response, array $results): array
     {
-        return [...$response, 'right' => ($results[''] ?? null) === true];
+        $said = $results[''] ?? null;
+
+        return [...$response, 'right' => is_array($said) ? $said['right'] === true : $said === true, ...(is_int($said['error'] ?? null) ? ['error' => $said['error']] : [])];
     }
 
     public function grade(array $prompt, array $secret, array $response): float
@@ -164,6 +194,17 @@ final class SymbolicFormula implements Calculated, Explains
         }
 
         return $response['right'] && self::hasForm($secret, $response) ? 1 : 0;
+    }
+
+    public function mistakes(array $secret, array $response): array
+    {
+        if (! self::asksEquation($secret)) {
+            return isset($response['error']) ? [ErrorKey::of($response['error'])] : [];
+        }
+        $given = Equation::read($response['text'], $secret['letters']);
+        $is = fn (string $text): bool => Equation::read($text, $secret['letters'], $secret['values'])->isLike($given, $secret['letters'], $secret['positive']);
+
+        return $is($secret['expected']) ? [] : self::firstWrong($secret, $is);
     }
 
     public function explain(array $prompt, array $secret, array $response): array

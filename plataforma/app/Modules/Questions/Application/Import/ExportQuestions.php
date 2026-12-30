@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Las preguntas de un banco en Moodle XML, en Aiken o en el Excel que se vuelve a traer igual, para que nadie quede encerrado aquí. Lo que no cabe en ese
+ * Las preguntas de un banco en el formato propio, en Moodle XML, en Aiken o en el Excel que se vuelve a traer igual, para que nadie quede encerrado aquí. Lo que no cabe en ese
  * formato se cuenta por tipo: nada se omite en silencio.
  *
  * @phpstan-import-type Version from Judge
@@ -24,20 +24,24 @@ use Illuminate\Support\Str;
  */
 final readonly class ExportQuestions
 {
-    public function __construct(private ImageStore $images, private QuestionList $list, private Banks $banks) {}
+    public function __construct(private ImageStore $images, private QuestionList $list, private Banks $banks, private NativeExport $native) {}
 
     /**
      * @param  Filter  $filter
-     * @return array{name: string, text: string, count: int, left_out: array<string, int>, base64: bool}
+     * @param  int  $from  desde cuál, en el formato propio
+     * @return array{name: string, text: string, count: int, left_out: array<string, int>, base64: bool, next?: int|null}
      */
-    public function __invoke(string $bankId, string $format, array $filter): array
+    public function __invoke(string $bankId, string $format, array $filter, int $from = 0): array
     {
         $rows = DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')
             ->join('question_versions as v', fn ($j) => $j->on('v.question_id', '=', 'q.id')->whereRaw('v.version_number = (select max(x.version_number) from question_versions x where x.question_id = q.id)'))
             ->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')
             ->whereIn('q.id', $this->list->matching($bankId, $filter)->select('q.id'))->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('q.created_at')->orderBy('q.id')
-            ->get(['t.id as topic', 'q.complexity_level as level', 'v.kind', 'v.prompt_json', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
+            ->get(['t.id as topic', 'q.complexity_level as level', 'q.exam_only', 'v.kind', 'v.prompt_json', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
 
+        if ($format === 'json') {
+            return ($this->native)($rows, $from);
+        }
         [$out, $count, $left, $place, $paths, $sheet] = ['', 0, [], '', [], []];
         $names = [];
         foreach ($rows as $row) {

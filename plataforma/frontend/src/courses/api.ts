@@ -658,6 +658,8 @@ export const courses = {
         students: Participant[];
         groups: { id: string; name: string }[];
         in_parts?: InParts;
+        /** Alguno de sus certificados se entrega a mano. */
+        hands_certificate?: boolean;
         /** Quien espera un cupo, por orden. `told_at`: ya se le avisó y falta que compre. */
         waiting?: {
           id: string;

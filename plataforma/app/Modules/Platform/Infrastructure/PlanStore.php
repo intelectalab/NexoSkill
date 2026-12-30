@@ -127,7 +127,7 @@ final readonly class PlanStore
         $rows = $this->db()->select("select s.plan_id, k.key, app.plan_cap(s.tenant_id, k.key) as cap, app.plan_used(s.tenant_id, k.key) as used
             from tenant_subscriptions s cross join unnest(array['STUDENTS','TEACHERS','COURSES','QUESTIONS','STORAGE_MB','EXAM_AT_ONCE']) as k(key) where app.plan_state(s.tenant_id) <> 'ENDED'");
         $paid = $this->db()->table('tenant_payments')->whereNull('voided_at')->whereRaw("(before_json ->> 'is_trial')::boolean")->selectRaw("before_json ->> 'plan_id' as plan, count(distinct tenant_id) as n")->groupByRaw('1')->pluck('n', 'plan');
-        $ai = $this->db()->table('ai_usage as u')->join('tenant_subscriptions as s', 's.tenant_id', '=', 'u.tenant_id')->whereRaw("u.created_at >= date_trunc('month', now() at time zone 'America/Lima') at time zone 'America/Lima'")->groupBy('s.plan_id')->selectRaw('s.plan_id, sum(u.cost_usd) as usd')->pluck('usd', 'plan_id');
+        $ai = $this->db()->table('ai_usage as u')->join('ai_jobs as j', fn ($on) => $on->on('j.tenant_id', '=', 'u.tenant_id')->on('j.id', '=', 'u.job_id'))->where('j.own_key', false)->join('tenant_subscriptions as s', 's.tenant_id', '=', 'u.tenant_id')->whereRaw("u.created_at >= date_trunc('month', now() at time zone 'America/Lima') at time zone 'America/Lima'")->groupBy('s.plan_id')->selectRaw('s.plan_id, sum(u.cost_usd) as usd')->pluck('usd', 'plan_id');
         foreach ($rows as $r) {
             $use = $found[$r->plan_id] ?? ['accounts' => 0, 'storage_mb' => 0, 'paid' => (int) ($paid[$r->plan_id] ?? 0), 'near' => [], 'full' => [], 'ai_usd' => (float) ($ai[$r->plan_id] ?? 0), 'storage_usd' => null];
             if ($r->key === 'STORAGE_MB') {

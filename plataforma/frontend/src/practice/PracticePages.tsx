@@ -10,10 +10,12 @@ import { MyPath } from './MyPath';
 import { PlaceContext, type PracticePlace } from './place';
 import { Practice } from './Practice';
 import { Session } from './Session';
+import { TopicLevel } from './TopicLevel';
 
 /** Una práctica, un reto o una pregunta por revisar ocupan toda la página, sin la cabecera del curso. */
 export const isWhole = ([part, id]: string[]) =>
   part === 'sesion' ||
+  part === 'nivel' ||
   (part === 'errores' && Boolean(id)) ||
   (part === 'retos' && id === 'intento');
 
@@ -24,6 +26,7 @@ export function PracticePages({ place, title = '' }: { place: PracticePlace; tit
     .split('/');
   const page = (): ReactNode => {
     if (part === 'sesion' && id) return <Session key={id} id={id} />;
+    if (part === 'nivel' && id) return <TopicLevel key={id} topic={id} />;
     if (part === 'errores') return id ? <ErrorReview key={id} id={id} /> : <Errors />;
     if (part === 'retos')
       return id === 'intento' && attempt ? (

@@ -83,7 +83,8 @@ describe('certificados', () => {
   it('se comprueba sin cuenta, y ningún buscador debe listarlo', async () => {
     await open({});
     expect(screen.getByRole('status')).toHaveTextContent('auténtico y está vigente');
-    expect(screen.getByText('Fracciones')).toBeInTheDocument();
+    // En lo que se confirma y en la hoja
+    expect(screen.getAllByText('Fracciones')).toHaveLength(2);
     expect(screen.queryByLabelText('Contraseña')).not.toBeInTheDocument();
     expect(document.querySelector('meta[name=robots]')).toHaveAttribute('content', 'noindex');
   });

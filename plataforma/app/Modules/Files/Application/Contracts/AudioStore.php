@@ -23,6 +23,18 @@ interface AudioStore
      */
     public function storeRecording(UploadedFile $upload): string;
 
+    /**
+     * Guarda el audio de una pregunta y lo manda al antivirus.
+     *
+     * @return string identificador del archivo
+     *
+     * @throws ValidationException en el campo «file»
+     */
+    public function storeQuestionAudio(UploadedFile $upload): string;
+
+    /** Lo que hay dentro. Quien llama ya comprobó que puede oírlo. Null si no está. */
+    public function content(string $fileId): ?string;
+
     /** @return array{purpose: string, uploaded_by: string|null, status: string}|null */
     public function find(string $fileId): ?array;
 }

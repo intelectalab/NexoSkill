@@ -34,6 +34,9 @@ export interface Picked {
   stem: string;
 }
 
+/** Los que se juegan: dicen al momento si acertó. */
+const playable = Object.keys(kinds).filter((code) => kinds[code]?.Play !== undefined);
+
 /** Elige y ordena las preguntas de una actividad, del banco del curso o del general. */
 export function QuestionPicker({
   courseId,
@@ -362,7 +365,7 @@ export function QuestionPicker({
           {writing && bank !== null && (
             <WriteQuestions
               bank={bank}
-              without={without}
+              without={games ? without : [...without, ...playable]}
               onClose={() => setWriting(false)}
               onSaved={(saved) => {
                 setWriting(false);

@@ -16,4 +16,20 @@ final class Placement
             default => 'ADVANCED',
         };
     }
+
+    /**
+     * Por cuál de los niveles que tiene un tema conviene empezar.
+     *
+     * @param  non-empty-list<int>  $levels  de menor a mayor
+     */
+    public static function level(int $right, array $levels): int
+    {
+        $last = count($levels) - 1;
+
+        return $levels[match (self::of($right)) {
+            'BASIC' => 0,
+            'MIDDLE' => intdiv($last, 2),
+            'ADVANCED' => $last,
+        }];
+    }
 }

@@ -553,7 +553,7 @@ final readonly class CourseDraft
 
         $practice = null;
         if ($type === ItemType::Practice) {
-            $topic = $this->practice->topics([$courseId])[$clean['topic_id']] ?? null;
+            $topic = $this->practice->topics([$courseId], all: true)[$clean['topic_id']] ?? null;
             if ($topic === null || ! in_array((int) $clean['level'], $topic['levels'], true)) {
                 throw ValidationException::withMessages([$topic === null ? 'topic_id' : 'level' => 'Ahí no hay preguntas publicadas para practicar.']);
             }

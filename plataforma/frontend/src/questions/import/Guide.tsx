@@ -8,9 +8,9 @@ import { Dialog } from '../../ui/Dialog';
 import { Notice } from '../../ui/Notice';
 import { WithFormulas } from '../../ui/RichText';
 import { useSubmit } from '../../ui/useSubmit';
-import { type Bank, type Exported, type ExportFormat, questions } from '../api';
+import type { Bank, ExportFormat } from '../api';
 import { kinds } from '../kinds';
-import { takeOut } from '../takeOut';
+import { takeAll } from '../takeOut';
 import { texts } from '../texts';
 import { examples } from './examples';
 
@@ -167,24 +167,26 @@ export function Guide({
 
 /** Lo que entra también puede salir. */
 function Exports({ bank, closed }: { bank: string; /** Su plan no lo trae. */ closed: boolean }) {
-  const [done, setDone] = useState<Exported | null>(null);
+  const [done, setDone] = useState<Awaited<ReturnType<typeof takeAll>> | null>(null);
   const take = async (format: ExportFormat) => {
     setDone(null);
-    const out = await questions.export(bank, format);
-    takeOut(out, format);
-    setDone(out);
+    setDone(await takeAll(bank, format));
   };
+  const json = useSubmit(() => take('json'));
   const xml = useSubmit(() => take('xml'));
   const xlsx = useSubmit(() => take('xlsx'));
   const aiken = useSubmit(() => take('aiken'));
-  const busy = xml.busy || xlsx.busy || aiken.busy;
+  const busy = json.busy || xml.busy || xlsx.busy || aiken.busy;
   const left = Object.entries(done?.left_out ?? {});
-  const problem = xml.message ?? xlsx.message ?? aiken.message;
+  const problem = json.message ?? xml.message ?? xlsx.message ?? aiken.message;
   return (
     <section className={card}>
       <h2 className="text-xl font-bold">{t.exports}</h2>
       <p>{closed ? texts.export.notInPlan : t.exportsDetail}</p>
       <div className="flex flex-wrap gap-3">
+        <Button look="plain" disabled={busy || closed} onClick={json.run}>
+          {t.json}
+        </Button>
         <Button look="plain" disabled={busy || closed} onClick={xml.run}>
           {t.xml}
         </Button>
@@ -196,7 +198,7 @@ function Exports({ bank, closed }: { bank: string; /** Su plan no lo trae. */ cl
         </Button>
       </div>
       <div role="status" className="empty:hidden">
-        {done && <p>{t.exported(done.count)}</p>}
+        {done && <p>{t.exported(done.count, done.files)}</p>}
         {left.length > 0 && (
           <p className="text-warn">
             {t.leftOut(left.map(([k, n]) => `${kinds[k]?.name ?? k} (${String(n)})`).join(', '))}

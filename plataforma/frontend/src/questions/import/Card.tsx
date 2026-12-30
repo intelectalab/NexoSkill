@@ -126,6 +126,7 @@ export function Compared({
             <Player
               kind={q.preview.kind}
               prompt={q.preview.prompt}
+              board={q.preview.board}
               response={null}
               result={null}
               still

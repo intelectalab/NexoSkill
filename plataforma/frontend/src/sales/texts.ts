@@ -422,8 +422,6 @@ export const texts = {
     testTitle: (area: string) => `Tu nivel en ${area}`,
     noMark: 'No es una nota y no cambia tu avance. Si no sabes una, responde lo que te parezca.',
     leave: 'Seguir después',
-    at: (n: number, total: number) => `Pregunta ${String(n)} de ${String(total)}`,
-    answered: 'Preguntas respondidas',
     result: (level: string) => `Tu nivel: ${level}`,
     right: (n: number, total: number) => `Acertaste ${String(n)} de ${String(total)}.`,
     guide: 'Es una guía: puedes empezar por el curso que quieras.',

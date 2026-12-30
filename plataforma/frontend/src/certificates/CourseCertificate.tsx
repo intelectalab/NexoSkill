@@ -9,9 +9,11 @@ import { useMay } from '../permissions';
 import { TemplateContext, useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
+import { Confirm } from '../ui/Confirm';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
+import { More } from '../ui/More';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
@@ -19,7 +21,13 @@ import { useSubmit } from '../ui/useSubmit';
 import { Dialog } from '../ui/Dialog';
 import { Tabs } from '../ui/Tabs';
 import { BLANK, DesignEditor } from './Admin';
-import { certificates, type CertificateSettings as Settings, type CourseCertificates } from './api';
+import {
+  type Audience,
+  certificates,
+  type CertificateSettings as Settings,
+  type CourseCertificates,
+  type Delivery,
+} from './api';
 import { MissingList } from './MyCertificates';
 import { Paper } from './Paper';
 import { Revoke } from './Revoke';
@@ -82,14 +90,26 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
               </ul>
             )}
           </section>
-          {shown.gives.some((g) => g.is_enabled) && (
+          {shown.gives
+            .filter((g) => g.is_enabled && !finishes(g))
+            .map((g) => (
+              <ToGive
+                key={g.id}
+                courseId={courseId}
+                setting={g}
+                waiting={shown.waiting.filter((w) => w.setting === g.id)}
+                edits={edits}
+                onGiven={setData}
+              />
+            ))}
+          {shown.gives.some((g) => g.is_enabled && finishes(g)) && (
             <section className="grid gap-3">
-              <h2 className="text-2xl font-bold">{t.waiting(shown.waiting.length)}</h2>
-              {shown.waiting.length === 0 ? (
+              <h2 className="text-2xl font-bold">{t.waiting(byFinishing(shown).length)}</h2>
+              {byFinishing(shown).length === 0 ? (
                 <Empty>{t.noneWaiting}</Empty>
               ) : (
                 <ul className="sheet divide-line divide-y">
-                  {shown.waiting.map((w) => {
+                  {byFinishing(shown).map((w) => {
                     const last = shown.issued.find(
                       (c) =>
                         c.student_id === w.student_id && (c.setting ?? w.setting) === w.setting,
@@ -147,6 +167,85 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
         </div>
       )}
     </Loaded>
+  );
+}
+
+const finishes = (g: Settings) => (g.delivery ?? 'FINISH') === 'FINISH';
+/** A quienes les falta algo del curso para recibirlo. */
+const byFinishing = (data: CourseCertificates) =>
+  data.waiting.filter((w) => {
+    const setting = data.gives.find((g) => g.id === w.setting);
+    return !setting || finishes(setting);
+  });
+
+/** Uno que no espera a que terminen: a quién le falta, y darlo a una persona o a todas. */
+function ToGive({
+  courseId,
+  setting,
+  waiting,
+  edits,
+  onGiven,
+}: {
+  courseId: string;
+  setting: Settings;
+  waiting: CourseCertificates['waiting'];
+  edits: boolean;
+  onGiven: (next: CourseCertificates) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const ready = waiting.filter((w) => !w.missing.some((m) => m.kind === 'PAYMENT'));
+  const give = (people: string[]) => certificates.give(courseId, setting.id, people).then(onGiven);
+  if (waiting.length === 0) return null;
+  return (
+    <section className="grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="min-w-0 text-2xl font-bold break-words">
+          {t.toGive(setting.name, waiting.length)}
+        </h2>
+        {edits && ready.length > 1 && (
+          <Button onClick={() => setAsking(true)}>{t.giveAll(ready.length)}</Button>
+        )}
+      </div>
+      {problem && <Notice>{problem}</Notice>}
+      <ul className="sheet divide-line divide-y">
+        {waiting.map((w) => (
+          <li key={w.student_id} className="flex flex-wrap items-center gap-3 px-2 py-3">
+            <div className="min-w-0 flex-1 basis-60">
+              <p className="font-semibold break-words">{w.name}</p>
+              {w.revoked && <p className="text-warn">{t.revokedBefore}</p>}
+              <MissingList missing={w.missing} />
+            </div>
+            {edits && ready.includes(w) && (
+              <Button
+                look="plain"
+                disabled={busy}
+                aria-label={t.giveTo(w.name)}
+                onClick={() => {
+                  setProblem(null);
+                  setBusy(true);
+                  give([w.student_id])
+                    .catch((e: unknown) => setProblem(asApiError(e).message))
+                    .finally(() => setBusy(false));
+                }}
+              >
+                {t.give}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {asking && (
+        <Confirm
+          title={t.giveAllTitle(ready.length)}
+          detail={t.giveAllDetail}
+          action={t.give}
+          onConfirm={() => give(ready.map((w) => w.student_id))}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </section>
   );
 }
 
@@ -281,13 +380,17 @@ function Form({
   const [today] = useState(() => new Date().toISOString());
   const [values, setValues] = useState({
     name: s.name,
-    template_id: s.is_enabled ? (s.template_id ?? data.templates[0]?.id ?? '') : '',
+    template_id: s.is_enabled || s.problem ? (s.template_id ?? data.templates[0]?.id ?? '') : '',
     needs_pass: s.needs_pass,
     pass_grade: s.pass_grade ?? '',
     hours: String(s.hours ?? ''),
     valid_months: String(s.valid_months ?? ''),
     signer_name: s.signer_name ?? '',
     signer_role: s.signer_role ?? '',
+    audience: s.audience ?? ('ALL' as Audience),
+    group_id: s.problem === 'GROUP' ? '' : (s.group_id ?? ''),
+    delivery: s.delivery ?? ('FINISH' as Delivery),
+    give_on: s.problem === 'DATE' ? '' : (s.give_on ?? ''),
   });
   const [saved, setSaved] = useState(false);
   const [dropping, setDropping] = useState<string | null>(null);
@@ -296,6 +399,16 @@ function Form({
     setSaved(false);
   };
   const design = data.templates.find((d) => d.id === values.template_id);
+  const groups = Object.fromEntries((data.groups ?? []).map((g) => [g.id, g.name]));
+  const staff = values.audience === 'STAFF';
+  const atEnd = values.delivery === 'FINISH';
+  // Solo hace falta decir cuál va antes si otra sección ya tiene el suyo
+  const behind =
+    current !== null &&
+    current.audience === 'GROUP' &&
+    data.gives
+      .slice(0, data.gives.indexOf(current))
+      .some((g) => g.audience === 'GROUP' && g.group_id !== current.group_id);
   const hours = Number(values.hours) || (design?.hours ?? null);
   const form = useSubmit(async () => {
     const next = await certificates.save(courseId, current?.id ?? null, {
@@ -311,6 +424,7 @@ function Form({
       <div className="grid gap-5">
         {form.message && <Notice>{form.message}</Notice>}
         {dropping && <Notice>{dropping}</Notice>}
+        {current?.problem && !saved && <Notice>{t.problems[current.problem]}</Notice>}
         {(data.gives.length > 1 || (current === null && data.gives.length > 0)) && (
           <Field
             label={t.name}
@@ -323,7 +437,7 @@ function Form({
         )}
         <div className="grid gap-1">
           <Select
-            label={t.gives}
+            label={atEnd ? t.gives : t.givesOther}
             options={{
               '': say(t.nothing),
               ...Object.fromEntries(
@@ -337,7 +451,9 @@ function Form({
             onChange={(e) => set({ template_id: e.target.value })}
             error={form.fields.template_id}
           />
-          <p className="text-muted">{say(t.enableHint)}</p>
+          <p className="text-muted">
+            {say(atEnd ? t.enableHint : values.delivery === 'DATE' ? t.dateHint : t.handHint)}
+          </p>
           {!nested && edits && (
             <Button look="plain" className="justify-self-start" onClick={() => setDrawing(true)}>
               {design?.own ? t.editTemplate : t.newTemplate}
@@ -346,7 +462,79 @@ function Form({
         </div>
         {design && (
           <>
-            {data.pass === null ? (
+            <More
+              used={
+                current === null
+                  ? data.gives.length > 0
+                  : data.gives.length > 1 || (s.audience ?? 'ALL') !== 'ALL' || !finishes(current)
+              }
+              wrong={['audience', 'group_id', 'delivery', 'give_on'].some((f) => f in form.fields)}
+            >
+              <Select
+                label={t.who}
+                options={{
+                  ...(values.audience === 'GROUP' &&
+                    !(values.group_id in groups) && { '': t.pickSection }),
+                  ...Object.fromEntries(
+                    Object.entries(t.whoAre).map(([key, name]) => [key, say(name)]),
+                  ),
+                  ...((data.groups ?? []).length > 0 && { [t.sections]: groups }),
+                }}
+                value={values.audience === 'GROUP' ? values.group_id : values.audience}
+                onChange={(e) => {
+                  const who = e.target.value;
+                  const kind = who in t.whoAre ? (who as Audience) : 'GROUP';
+                  set({
+                    audience: kind,
+                    group_id: kind === 'GROUP' ? who : '',
+                    ...(kind === 'STAFF' && atEnd && { delivery: 'HAND' as const }),
+                  });
+                }}
+                hint={
+                  values.audience !== 'ALL' || data.gives.length > 1 ? say(t.whoHint) : undefined
+                }
+                error={form.fields.audience ?? form.fields.group_id}
+              />
+              <Select
+                label={t.when}
+                options={
+                  staff
+                    ? { DATE: t.whens.DATE, HAND: t.whens.HAND }
+                    : (t.whens as Record<string, string>)
+                }
+                value={values.delivery}
+                onChange={(e) => set({ delivery: e.target.value as Delivery })}
+                hint={staff ? say(t.whenStaff) : undefined}
+                error={form.fields.delivery}
+              />
+              {values.delivery === 'DATE' && (
+                <Field
+                  label={t.on}
+                  type="date"
+                  value={values.give_on}
+                  onChange={(e) => set({ give_on: e.target.value })}
+                  error={form.fields.give_on}
+                />
+              )}
+              {!atEnd && <p className="text-muted">{t.words}</p>}
+              {behind && (
+                <div>
+                  <Button
+                    look="plain"
+                    onClick={() =>
+                      void certificates.putFirst(courseId, current.id).then(
+                        (next) => onSaved(next, null),
+                        (e: unknown) => setDropping(asApiError(e).message),
+                      )
+                    }
+                  >
+                    {t.putFirst}
+                  </Button>
+                  <p className="text-muted">{t.putFirstHint}</p>
+                </div>
+              )}
+            </More>
+            {!atEnd ? null : data.pass === null ? (
               <p className="text-muted">{t.noGrades}</p>
             ) : (
               <div>
@@ -424,7 +612,14 @@ function Form({
             </Button>
           )}
           <p role="status" className={saved ? 'text-ok font-semibold' : 'sr-only'}>
-            {saved && (design ? t.saved : t.savedOff)}
+            {saved &&
+              (!design
+                ? t.savedOff
+                : atEnd
+                  ? t.saved
+                  : values.delivery === 'DATE'
+                    ? t.savedDate(values.give_on)
+                    : t.savedHand)}
           </p>
         </div>
       </div>

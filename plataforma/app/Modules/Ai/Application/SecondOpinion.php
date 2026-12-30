@@ -27,6 +27,8 @@ final readonly class SecondOpinion
         'numeric' => 'Responde solo con el número.', 'interval' => 'Responde con un intervalo, como [2, 5) o (-inf, 3].', 'value_set' => 'Responde con los valores, separados por punto y coma.',
         'matrix' => 'Responde con la matriz: cada fila separada por punto y coma, y sus números por comas, como 1, 2; 3, 4.',
         'symbolic' => 'Responde solo con la expresión, en una línea, como x^2 + 2*x.', 'letter_formula' => 'Responde solo con la fórmula, en una línea y sin el signo igual, como m*g*h.', 'integral' => 'Responde solo con la expresión, en una línea, como x^2/2 + C.',
+        'multi_stage' => 'Responde con el resultado de cada etapa, en orden y separados por punto y coma: solo los números.', 'split_quantity' => 'Responde solo con el número.', 'time_function' => 'Responde solo con la función de t, en una línea, como 12 - 12*e^(-t/2).',
+        'satisfies' => 'Responde solo con la función, en una línea, como e^(3*x).', 'tangent' => 'Responde solo con el valor de x de uno de los puntos.',
     ];
 
     public function __construct(private WrittenQuestions $questions) {}
@@ -101,7 +103,7 @@ final readonly class SecondOpinion
      */
     private function sheet(array $q): array
     {
-        /** @var array{statements: list<array{text: string, value: bool}>, text: string, distractors: list<string>, items: list<string>, pairs: list<array{left: string, right: string}>, options: list<array{text: string, correct: bool}>} $c según el tipo, solo lo suyo */
+        /** @var array{statements: list<array{text: string, value: bool}>, text: string, distractors: list<string>, items: list<string>, cards: list<array{front: string, back: string}>, words: list<array{answer: string, clue: string}>, events: list<array{text: string, year: int}>, margin: int, bars: list<array{label: string, value: float}>, step: float, pairs: list<array{left: string, right: string}>, options: list<array{text: string, correct: bool}>} $c según el tipo, solo lo suyo */
         $c = $q['content'];
         $letters = range('A', 'Z');
         if (isset(self::HOW[$q['kind']])) {
@@ -131,6 +133,17 @@ final readonly class SecondOpinion
                 $left = implode("\n", array_map(fn (array $p, int $i): string => ($i + 1).'. '.$p['left'], $c['pairs'], array_keys($c['pairs'])));
 
                 return [$q['stem']."\n".$left."\n".$lines."\nResponde con la letra que va con cada número, en orden: 1, 2, 3…, solo las letras.", implode('', array_map(fn (int $i): string => $letters[$at[$i]], array_keys($c['pairs'])))];
+            case 'memory_pairs':
+                return $this->sheet([...$q, 'kind' => 'match', 'content' => ['pairs' => array_map(fn (array $p): array => ['left' => $p['a'], 'right' => $p['b']], $q['content']['pairs'])]]);
+            case 'recall_cards':
+                // Se contesta con una oración: no hay con qué compararla. Quien resuelve dice si alguna está mal
+                return [$q['stem']."\n".implode("\n", array_map(fn (array $c): string => "- {$c['front']} → {$c['back']}", $c['cards']))."\nRevisa si cada respuesta es correcta. Si alguna no lo es, dilo en «problem». En «answer» escribe: listo.", fn (string $answer): bool => true];
+            case 'crossword':
+                return [$q['stem']."\n".implode("\n", array_map(fn (array $w, int $i): string => ($i + 1).". {$w['clue']} (".mb_strlen($w['answer']).' letras)', $c['words'], array_keys($c['words'])))."\nResponde con la palabra de cada pista, en orden, separadas por comas.", implode(',', array_column($c['words'], 'answer'))];
+            case 'timeline':
+                return [$q['stem']."\n".implode("\n", array_map(fn (array $e, int $i): string => ($i + 1).". {$e['text']}", $c['events'], array_keys($c['events'])))."\nResponde con el año de cada hecho, en orden, separados por punto y coma. Antes de Cristo, con menos.", self::near(array_column($c['events'], 'year'), (float) $c['margin'])];
+            case 'build_chart':
+                return [$q['stem']."\n".implode("\n", array_map(fn (array $b, int $i): string => ($i + 1).". {$b['label']}", $c['bars'], array_keys($c['bars'])))."\nResponde con el valor de cada barra, en orden, separados por punto y coma: solo los números.", self::near(array_column($c['bars'], 'value'), $c['step'] / 2)];
             default:
                 $key = '';
                 $lines = [];
@@ -141,6 +154,21 @@ final readonly class SecondOpinion
 
                 return [$q['stem']."\n".implode("\n", $lines)."\n".($q['kind'] === 'multi' ? 'Responde con las letras de todas las correctas, en orden alfabético.' : 'Responde con la letra de la correcta.'), $key];
         }
+    }
+
+    /**
+     * Una lista de números que puede alejarse un poco.
+     *
+     * @param  list<int|float>  $values
+     * @return Closure(string): bool
+     */
+    private static function near(array $values, float $margin): Closure
+    {
+        return function (string $answer) use ($values, $margin): bool {
+            $given = array_map(trim(...), explode(';', $answer));
+
+            return count($given) === count($values) && array_all($values, fn (int|float $v, int $i): bool => is_numeric($given[$i]) && abs((float) $given[$i] - $v) <= $margin);
+        };
     }
 
     /**

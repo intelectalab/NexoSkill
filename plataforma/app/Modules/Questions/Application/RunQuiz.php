@@ -327,7 +327,7 @@ final readonly class RunQuiz
                 $played['closed']['fraction'] === null || $this->weigh($item, $rules);
             }
 
-            return ['board' => $played['board'], 'result' => $played['closed']['result'] ?? null];
+            return ['board' => $played['board'], 'result' => $this->attempts->result($played['closed']['result'] ?? null, $studentId)];
         });
     }
 
@@ -571,7 +571,7 @@ final readonly class RunQuiz
     /** @return array<string, mixed> */
     private function draftOf(stdClass $item, string $studentId, ?stdClass $answer): array
     {
-        $result = $answer === null ? null : json_decode($answer->response_body, true, flags: JSON_THROW_ON_ERROR);
+        $result = $this->attempts->result($answer === null ? null : json_decode($answer->response_body, true, flags: JSON_THROW_ON_ERROR), $studentId);
         if ($item->answered_at !== null && $answer !== null) {
             return ['response' => $this->attempts->response(json_decode($answer->response_json, true, flags: JSON_THROW_ON_ERROR), $studentId), 'answered' => true, 'problem' => null, 'result' => $result];
         }
@@ -596,7 +596,7 @@ final readonly class RunQuiz
             default => null,
         };
 
-        return ['response' => is_array($response) ? $this->attempts->response($response, $studentId) : null, 'answered' => $answer !== null, 'problem' => null, 'result' => $result, 'review' => $review];
+        return ['response' => is_array($response) ? $this->attempts->response($response, $studentId) : null, 'answered' => $answer !== null, 'problem' => null, 'result' => $this->attempts->result($result, $studentId), 'review' => $review];
     }
 
     /** @return Collection<int, stdClass> los intentos de este alumno, en orden */

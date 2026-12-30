@@ -62,7 +62,7 @@ final readonly class Preview
                 $played = $this->judge->play($version, $played['state'], $move['move'], $seed, (int) $move['at']);
             }
 
-            return [...$shown, 'board' => ['turn' => count($moves), ...$link($played['view'])], 'result' => $played['over'] ? $this->judge->verdict($version, $played['state'], 1)['result'] : null];
+            return [...$shown, 'board' => ['turn' => count($moves), ...$link($played['view'])], 'result' => $played['over'] ? $link($this->judge->verdict($version, $played['state'], 1)['result']) : null];
         }
 
         /** @var array<array-key, mixed>|null $response */

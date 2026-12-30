@@ -75,6 +75,8 @@ it('una hoja libre se guarda con lo que no puede faltar, y el papel dado conserv
     $this->school->call('POST', '/certificate-templates', [...$this->look, 'layout' => [...$sheet, 'elements' => array_slice($sheet['elements'], 0, 4)]])
         ->assertUnprocessable()->assertJsonPath('errors', ['layout.elements' => ['Falta el código QR, el código escrito. Agrégalo desde «Datos».']]);
     $this->school->call('POST', '/certificate-templates', [...$this->look, 'layout' => [...$sheet, 'elements' => [...$sheet['elements'], $at('email', 5)]]])->assertUnprocessable();
+    // El nombre del curso puede venir ya impreso en el diseño
+    $this->school->call('POST', '/certificate-templates', [...$this->look, 'name' => 'Sin curso', 'layout' => [...$sheet, 'elements' => array_values(array_filter($sheet['elements'], fn (array $e): bool => ($e['field'] ?? '') !== 'course'))]])->assertOk();
     $diploma = $this->school->call('POST', '/certificate-templates', [...$this->look, 'layout' => $sheet])->assertOk()->json('id');
     $saved = collect($this->school->call('GET', '/certificate-templates')->json('data'))->firstWhere('id', $diploma);
     expect($saved['layout']['elements'][0])->toMatchArray(['shape' => 'frame', 'color' => '#1f7347', 'tall' => 0.7])

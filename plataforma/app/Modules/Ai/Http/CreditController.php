@@ -41,8 +41,10 @@ final readonly class CreditController
 
     public function configure(Request $request): JsonResponse
     {
-        $request->validate(['low_balance' => ['required', 'integer', 'between:0,1000000'], 'teacher_limit' => ['required', 'integer', 'between:0,1000000']], ['low_balance.*' => 'Escribe un número de 0 a 1,000,000.', 'teacher_limit.*' => 'Escribe un número de 0 a 1,000,000. 0 es sin límite.']);
-        $this->credits->configure(['low_balance' => $request->integer('low_balance'), 'teacher_limit' => $request->integer('teacher_limit')]);
+        $request->validate(['low_balance' => ['required', 'integer', 'between:0,1000000'], 'teacher_limit' => ['required', 'integer', 'between:0,1000000'], 'student_on' => ['sometimes', 'boolean'], 'student_limit' => ['sometimes', 'integer', 'between:1,1000']], [
+            'student_limit.*' => 'Escribe un número de 1 a 1,000.', 'low_balance.*' => 'Escribe un número de 0 a 1,000,000.', 'teacher_limit.*' => 'Escribe un número de 0 a 1,000,000. 0 es sin límite.']);
+        $this->credits->configure(['low_balance' => $request->integer('low_balance'), 'teacher_limit' => $request->integer('teacher_limit'),
+            ...($request->has('student_on') ? ['student_on' => $request->boolean('student_on')] : []), ...($request->has('student_limit') ? ['student_limit' => $request->integer('student_limit')] : [])]);
 
         return $this->show();
     }

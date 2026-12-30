@@ -1,4 +1,4 @@
-import { day } from '../dates';
+import { day, plainDay } from '../dates';
 import type { Certificate, Missing } from './api';
 
 export const texts = {
@@ -9,6 +9,8 @@ export const texts = {
         return 'El curso todavía no tiene actividades obligatorias.';
       case 'PAYMENT':
         return 'Completar los pagos del curso.';
+      case 'DATE':
+        return `Se entrega el ${plainDay(m.on)}.`;
       case 'ITEMS':
         return `Terminar las ${String(m.total)} actividades obligatorias: ${String(m.done)} de ${String(m.total)}.`;
       case 'REVIEW':
@@ -67,6 +69,8 @@ export const texts = {
       },
     },
     keeps: 'Los certificados que ya diste no cambian.',
+    noCourse:
+      'Este certificado no muestra el nombre del curso. Compruébalo si el diseño no lo trae impreso.',
     sample: { student: 'Nombre del alumno', course: 'Nombre del curso' },
     save: 'Guardar',
     create: 'Crear plantilla',
@@ -104,8 +108,10 @@ export const texts = {
   mine: {
     title: 'Mis certificados',
     empty: 'Todavía no tienes certificados. Aparecen aquí cuando terminas un curso que los da.',
+    emptyStaff: 'Todavía no tienes certificados. Aparecen aquí cuando te dan uno por tu trabajo.',
     pending: 'En camino',
     notGiven: 'Este curso no entrega certificado.',
+    notYours: 'Todavía no tienes este certificado.',
     see: 'Ver certificado',
     given: (iso: string) => `Lo recibiste el ${day(iso)}`,
     reason: (r: string) => `Motivo: ${r}`,
@@ -117,6 +123,10 @@ export const texts = {
     missing: 'No encontramos este certificado',
     missingDetail:
       'Revisa que el código esté bien escrito. Tiene 12 letras y números, como ABCD-EFGH-JKMN.',
+    person: 'Persona',
+    course: 'Curso',
+    date: 'Fecha',
+    institution: 'Institución',
     grants: (institution: string) => `${institution} otorga el presente a`,
     finished: 'por completar satisfactoriamente el curso',
     grade: (g: string) => `Nota final: ${g}`,
@@ -130,7 +140,6 @@ export const texts = {
     void: 'ANULADO',
   },
   course: {
-    first: 'Certificado',
     which: 'Certificados del curso',
     shows: 'Cuál muestra esta actividad',
     other: 'Otro',
@@ -147,6 +156,27 @@ export const texts = {
     template: (name: string) => `Plantilla: ${name}`,
     fromTemplate: (value: string) => `Vacío: ${value}, como en la plantilla.`,
     enableHint: 'Se entrega solo, una vez por alumno, al terminar todo lo obligatorio.',
+    givesOther: 'Qué se entrega',
+    dateHint: 'Se entrega solo ese día, una vez por persona, sin pedir que terminen.',
+    handHint: 'Lo entregas tú, desde aquí o desde Participantes.',
+    who: 'Para quién es',
+    whoAre: { ALL: 'Todos', STUDENTS: 'Solo los alumnos', STAFF: 'Solo los docentes y tutores' },
+    sections: 'Una sección',
+    pickSection: 'Elige una sección',
+    whoHint: 'Quien tiene uno para su sección o su papel recibe ese, y no el de todos.',
+    when: 'Cuándo se entrega',
+    whens: { FINISH: 'Al terminar el curso', DATE: 'En una fecha', HAND: 'A mano' },
+    whenStaff: 'Un docente no termina el curso: va en una fecha o a mano.',
+    words: 'Revisa el texto de la plantilla: el de siempre dice que completó el curso.',
+    on: 'Fecha de entrega',
+    problems: {
+      GROUP:
+        'Es para una sección que no está en este curso, así que no le llega a nadie. Elige otra.',
+      DATE: 'Está apagado: su fecha ya había pasado. Elige otra y guarda.',
+    },
+    first: 'Certificado',
+    putFirst: 'Poner antes que los de otras secciones',
+    putFirstHint: 'Quien está en dos secciones recibe el que va antes.',
     pass: 'Además, pedir una nota',
     passGrade: 'Desde qué nota',
     passEmpty: (p: string) => `Vacío: ${p}, con lo que se aprueba el curso.`,
@@ -160,12 +190,25 @@ export const texts = {
     role: 'Cargo de quien firma',
     save: 'Guardar',
     saved: 'Guardado. Quien ya cumple lo recibe ahora.',
+    savedDate: (iso: string) => `Guardado. Se entrega el ${plainDay(iso)}.`,
+    savedHand: 'Guardado. Ya puedes entregarlo.',
     savedOff: 'Guardado. Este curso no da certificado.',
     note: 'Un certificado ya dado no cambia aunque cambies el curso.',
     issued: (n: number) => (n === 1 ? '1 certificado' : `${String(n)} certificados`),
     noneIssued: 'Todavía nadie recibió su certificado.',
     waiting: (n: number) => (n === 1 ? 'A 1 alumno le falta' : `A ${String(n)} alumnos les falta`),
     noneWaiting: 'Todos los alumnos del curso ya tienen el suyo.',
+    toGive: (name: string, n: number) =>
+      `${name}: ${n === 1 ? 'falta 1 persona' : `faltan ${String(n)} personas`}`,
+    give: 'Entregar',
+    giveTo: (name: string) => `Entregar a ${name}`,
+    giveAll: (n: number) => `Entregar a las ${String(n)}`,
+    giveAllTitle: (n: number) => `Entregar a ${String(n)} personas`,
+    giveAllDetail: 'Cada una recibe su certificado y un aviso ahora mismo.',
+    handTitle: (name: string) => `Certificado para ${name}`,
+    handed: 'Entregado.',
+    handNone: 'Ya tiene los que se entregan a mano, o no son para esta persona.',
+    close: 'Listo',
     revoke: 'Anular',
     revokeTitle: (name: string) => `Anular el certificado de ${name}`,
     revokeDetail:

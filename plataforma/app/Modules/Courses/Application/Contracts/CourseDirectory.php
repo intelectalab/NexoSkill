@@ -46,6 +46,14 @@ interface CourseDirectory
     public function quizQuestions(): array;
 
     /**
+     * Los temas que esos cursos mandan a practicar, según lo publicado.
+     *
+     * @param  list<string>  $courseIds
+     * @return array<string, list<string>> cursos por tema
+     */
+    public function practiceTopics(array $courseIds): array;
+
+    /**
      * Los cursos que dicta una persona. Sin decir quién, quien hace la petición.
      *
      * @return array<string, string> título por curso

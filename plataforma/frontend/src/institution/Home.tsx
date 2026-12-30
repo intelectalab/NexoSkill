@@ -34,6 +34,8 @@ import { texts as reportTexts } from '../reports/texts';
 import { Manage } from '../rewards/Manage';
 import { MyPaths } from '../courses/MyPaths';
 import { Paths } from '../courses/Paths';
+import { HostGame } from '../live/HostGame';
+import { PlayGame } from '../live/PlayGame';
 import { MockRun } from '../mocks/MockRun';
 import { Catalog } from '../sales/Catalog';
 import { LevelTest } from '../sales/LevelTest';
@@ -68,6 +70,7 @@ import { BeyondPlan } from './BeyondPlan';
 import { IntegrationsPage } from './IntegrationsPage';
 import { ModulesPage } from './ModulesPage';
 import { CreditsPage } from '../ai/CreditsPage';
+import { OwnKey } from '../ai/OwnKey';
 import { PlanPage } from '../billing/PlanPage';
 import { MoodlePage } from '../moodle/MoodlePage';
 import { PickForMoodle } from '../moodle/PickForMoodle';
@@ -172,7 +175,9 @@ export function Home({
 
   // Una práctica es una cosa a la vez: sin menú ni encabezado
   const bare =
-    me.role === 'STUDENT' && /^\/(mi-ruta|cursos\/[^/]+\/practicar)\/sesion\/[^/]+$/.test(path);
+    (me.role === 'STUDENT' && /^\/(mi-ruta|cursos\/[^/]+\/practicar)\/sesion\/[^/]+$/.test(path)) ||
+    // Una partida en vivo ocupa toda la pantalla, también la del docente: se proyecta
+    /^\/cursos\/[^/]+\/en-vivo\/[^/]+/.test(path);
 
   const page = (() => {
     if (moved !== null) return null;
@@ -221,7 +226,8 @@ export function Home({
     if (at === '/institucion') return <DetailsPage onSaved={onLook} />;
     if (at === '/capacitacion') return courseId === 'areas' ? <Areas /> : <Assignments />;
     if (at === '/modulos') return <ModulesPage institution={institution} onSaved={onLook} />;
-    if (at === '/integraciones') return <IntegrationsPage />;
+    if (at === '/integraciones')
+      return courseId === 'ia' ? <OwnKey onOpen={onLook} /> : <IntegrationsPage />;
     if (at === '/sedes') return <Campuses />;
     if (at === '/plantilla') return <TemplatePage institution={institution} onSaved={onLook} />;
     if (at === '/roles') return <Roles />;
@@ -235,7 +241,11 @@ export function Home({
       return <Catalog area={courseId === 'area' && itemId ? decodeURIComponent(itemId) : null} />;
     }
     if (at === '/certificados')
-      return me.role === 'COORDINATOR' ? <CertificatesAdmin /> : <MyCertificates />;
+      return me.role === 'COORDINATOR' ? (
+        <CertificatesAdmin />
+      ) : (
+        <MyCertificates teaches={me.role === 'TEACHER'} />
+      );
     if (at === '/correos') return <Mails />;
     if (at === '/plan-y-consumo') return <PlanPage personal={personal} />;
     if (at === '/creditos-ia') return <CreditsPage />;
@@ -265,6 +275,8 @@ export function Home({
           return <PracticePages place={inCourse(courseId)} />;
         if (courseId && itemId === 'simulacros' && rest[0])
           return <MockRun key={rest[0]} course={courseId} id={rest[0]} />;
+        if (courseId && itemId === 'en-vivo' && rest[0])
+          return <PlayGame key={rest[0]} course={courseId} id={rest[0]} />;
         if (courseId && itemId && !isTab(itemId))
           return <ItemView key={itemId} courseId={courseId} itemId={itemId} />;
         if (courseId) return <CourseView key={courseId} id={courseId} />;
@@ -276,6 +288,10 @@ export function Home({
       if (courseId === 'crear-con-ia' && allows(me.permissions, 'courses.create') && template.ai)
         return <CourseList admin={me.role === 'COORDINATOR'} creating />;
       if (courseId === 'escala' && may('institution.manage')) return <ScalesPage />;
+      if (courseId && itemId === 'en-vivo' && rest[0])
+        return (
+          <HostGame key={path} course={courseId} id={rest[0]} screen={rest[1] === 'pantalla'} />
+        );
       if (courseId && itemId && !isTab(itemId))
         return <StaffItem key={itemId} courseId={courseId} itemId={itemId} />;
       return courseId ? (

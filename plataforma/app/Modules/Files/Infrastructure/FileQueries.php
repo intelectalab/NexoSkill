@@ -50,9 +50,9 @@ final readonly class FileQueries implements FileCatalog
         return URL::temporarySignedRoute('files.text', now()->addMinutes(10), ['file' => $fileId, 'person' => $personId], absolute: false);
     }
 
-    public function pictureLink(string $fileId, string $personId): string
+    public function pictureLink(string $fileId, string $personId, bool $small = false): string
     {
-        return self::link($fileId, $personId, now()->startOfHour()->addHours(5));
+        return self::link($fileId, $personId, now()->startOfHour()->addHours(5), $small ? ['small' => 1] : []);
     }
 
     public function zip(array $files, string $name): Response

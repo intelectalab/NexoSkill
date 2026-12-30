@@ -108,7 +108,7 @@ export const texts = {
       many: {
         tag: 'Lo más rápido',
         title: 'Tengo muchos archivos',
-        text: 'Word, Moodle XML, TXT, Excel o CSV: hasta 50 a la vez.',
+        text: 'Word, Moodle XML, TXT, Excel, CSV o el de NexoSkill: hasta 50 a la vez.',
         action: 'Subir archivos',
       },
       easy: 'El formato fácil, en cuatro reglas',
@@ -129,16 +129,18 @@ export const texts = {
       template: 'Descargar plantilla',
       upload: 'Subir mi archivo',
       exports: 'Llévate tus preguntas',
-      exportsDetail: 'Tus preguntas son tuyas: descárgalas para usarlas en otra plataforma.',
+      exportsDetail:
+        'Tus preguntas son tuyas. «Para otra institución» lleva todos los tipos con sus imágenes y sirve de respaldo; los demás son para otras plataformas.',
+      json: 'Descargar para otra institución',
       xml: 'Descargar en Moodle XML',
       xlsx: 'Descargar en Excel',
       aiken: 'Descargar en Aiken',
-      exported: (n: number) =>
+      exported: (n: number, files = 1) =>
         n === 0
           ? 'No hay preguntas para descargar.'
           : n === 1
             ? 'Se descargó 1 pregunta.'
-            : `Se descargaron ${String(n)} preguntas.`,
+            : `Se descargaron ${String(n)} preguntas${files > 1 ? ` en ${String(files)} archivos` : ''}.`,
       leftOut: (names: string) => `No caben en ese formato: ${names}.`,
     },
     sources: {
@@ -177,6 +179,34 @@ export const texts = {
       },
     },
     templateFile: 'plantilla-preguntas.txt',
+    /** Lo que va dentro del archivo que se le da a una IA. */
+    template: {
+      file: (kind: string) => `plantilla-${kind}.json`,
+      how: (name: string, kind: string) => [
+        `Escribe preguntas del tipo «${name}» para NexoSkill, con esta misma forma.`,
+        'Responde solo con un JSON que tenga «format», «version», «questions» y, si aquí viene, «files». No repitas «instructions», «fields» ni «rules».',
+        `Cada pregunta va en «questions», con «kind»: "${kind}". Lo que trae es un ejemplo: reemplázalo por las tuyas.`,
+        'Hasta 500 preguntas por archivo. Guárdalo como .json y súbelo en «Traer preguntas», o pégalo ahí.',
+      ],
+      pictures:
+        'Las imágenes van en «files». Usa las del ejemplo con su mismo nombre y copia «files» tal cual: el docente las cambia después.',
+      fields: {
+        kind: 'obligatorio, el código del tipo',
+        category:
+          'opcional, lista de textos: la categoría y sus subcategorías, de fuera hacia dentro',
+        level: 'opcional, número entero, de 1 a 5',
+        case: 'opcional, texto, hasta 4000 letras: lo que se lee antes de la pregunta',
+        stem: 'obligatorio, texto, hasta 4000 letras: la pregunta',
+        hint: 'opcional, texto, hasta 1000 letras: la pista si falla',
+        explanation: 'opcional, texto, hasta 4000 letras: lo que lee al terminar',
+        content: 'obligatorio, objeto: lo propio de este tipo',
+      },
+      rules: [
+        'Las fórmulas en los textos van en LaTeX entre \\( y \\), con cada barra escrita dos veces.',
+        'Si hay «variables», en los textos cada una va entre llaves: {a}. También se puede calcular ahí: {a*b}.',
+        'Sin HTML ni enlaces.',
+      ],
+    },
     write: {
       title: 'Escribe o pega aquí',
       label: 'Preguntas',
@@ -228,7 +258,7 @@ export const texts = {
     },
     upload: {
       drop: 'Arrastra aquí tus archivos',
-      limits: 'Hasta 50 archivos de 20 MB: Word, Moodle XML, TXT, Excel o CSV',
+      limits: 'Hasta 50 archivos de 20 MB: Word, Moodle XML, TXT, Excel, CSV o NexoSkill (.json)',
       withAi: 'PDF, foto o Word sin formato: se leen con IA y ves el costo antes. Hasta 10 MB.',
       sizeAi: 'Pesa más de 10 MB. Divídelo en varios.',
       choose: 'Elegir archivos',
@@ -244,7 +274,7 @@ export const texts = {
       privacy:
         'No subas exámenes con nombres o notas de alumnos: si los traen, no se copian. Tus archivos se borran al guardar las preguntas, o a los 7 días.',
       tooMany: 'Son más de 50 archivos. Se tomaron los primeros 50.',
-      kind: 'Ese archivo no se puede leer. Usa Word (.docx), Moodle XML, TXT, Excel (.xlsx) o CSV.',
+      kind: 'Ese archivo no se puede leer. Usa Word (.docx), Moodle XML, TXT, Excel (.xlsx), CSV o el de NexoSkill (.json).',
       oldWord: 'Es un Word antiguo (.doc). Ábrelo y guárdalo como .docx.',
       size: 'Pesa más de 20 MB. Divídelo en varios.',
     },
@@ -369,6 +399,14 @@ export const texts = {
     before: 'Conviene saber antes (opcional)',
     beforeHint: 'En la ruta de cada alumno, estas van antes.',
     beforeList: (names: string) => `Antes: ${names}`,
+    open: 'Abierto para practicar',
+    openOf: (name: string) => `Abierto para practicar: ${name}`,
+    openHint:
+      'Lo que abras lo practica cualquier alumno, aunque no esté en un curso. No abras las categorías de examen: verían sus preguntas y respuestas. Al abrir una se abren las que tiene dentro.',
+    tested: (n: number) =>
+      n === 1
+        ? 'Ojo: 1 pregunta está en un cuestionario con nota o en un simulacro.'
+        : `Ojo: ${String(n)} preguntas están en un cuestionario con nota o en un simulacro.`,
     remove: 'Quitar categoría',
     removeDetail: 'Está vacía: se quita y no se pierde nada.',
     removeFull: (n: number) =>
@@ -431,6 +469,7 @@ export const texts = {
         : `Se descargan las ${String(n)} que estás viendo. Para llevarte menos, usa los filtros.`,
     format: 'Formato',
     formats: {
+      json: 'NexoSkill: todos los tipos, para otra institución o como respaldo',
       xml: 'Moodle XML: lo más completo',
       xlsx: 'Excel: para corregirlas y traerlas otra vez',
       aiken: 'Aiken: solo opción múltiple y verdadero o falso',
@@ -547,6 +586,15 @@ export const texts = {
     remove: (word: string) => `Quitar ${word}`,
     grid: 'Sopa de letras',
   },
+  faces: {
+    optional: (label: string) => `${label} (opcional)`,
+    add: 'Poner imagen',
+    addTo: (label: string) => `Poner imagen: ${label}`,
+    change: 'Cambiar',
+    changeOf: (label: string) => `Cambiar la imagen: ${label}`,
+    takeOut: 'Quitar',
+    takeOutOf: (label: string) => `Quitar la imagen: ${label}`,
+  },
   memory: {
     label: 'Parejas',
     a: (n: number) => `Carta ${String(n)}`,
@@ -555,6 +603,7 @@ export const texts = {
     help: 'Voltea dos cartas. Si van juntas, se quedan a la vista.',
     card: (n: number, text: string | null) => `Carta ${String(n)}: ${text ?? 'tapada'}`,
     found: 'encontrada',
+    sources: 'De quién son las imágenes:',
     progress: (n: number, total: number, tries: number) =>
       `${String(n)} de ${String(total)} parejas · ${plural(tries, 'intento', 'intentos')}`,
     stop: 'Rendirme',
@@ -595,6 +644,9 @@ export const texts = {
     detail: 'Toca «Probar» para responder como alumno. No se guarda nada.',
     try: 'Probar',
     use: 'Crear',
+    template: 'Descargar la plantilla',
+    templateHint:
+      '¿Usas una IA? Dale la plantilla de un tipo, pídele tus preguntas y trae lo que te responda en «Traer preguntas».',
     pending: 'Pronto',
   },
   editor: {
@@ -1201,6 +1253,21 @@ export const texts = {
     wrongHint:
       'De cada cálculo equivocado sale una opción. Si con algún número da igual que otra, esa no se muestra.',
     wrongFormulaHint: 'Si el alumno responde esto, recibe tu mensaje.',
+    fold: 'Errores típicos (opcional)',
+    foldLabel: 'Respuestas equivocadas que ya conoces',
+    wrongValueHint:
+      'Escribe la cuenta equivocada o su resultado. Quien responda eso lee tu mensaje al terminar la pregunta.',
+    wrongOwnHint: 'Quien responda esto lee tu mensaje al terminar la pregunta.',
+    wrongMatrixHint:
+      'Escribe la matriz equivocada con una coma entre casillas y punto y coma entre filas: 1, 2; 3, 4. Quien la responda lee tu mensaje al terminar.',
+    wrongSetHint:
+      'Escribe la respuesta equivocada, con los valores separados por punto y coma: 2; -2. Quien la responda lee tu mensaje al terminar.',
+    wrongIntervalHint:
+      'Escribe el intervalo equivocado, como (2, 4]. Quien lo responda lee tu mensaje al terminar.',
+    wrongWaveHint:
+      'Escribe la función equivocada, como 12*e^(-t/2). Quien la responda lee tu mensaje al terminar.',
+    wrongPointHint:
+      'Escribe el valor de x donde se suele equivocar. Quien deje ahí el punto lee tu mensaje al terminar.',
     formula: (n: number) => `Error ${String(n)}`,
     message: 'Qué hizo mal',
     add: 'Agregar error',

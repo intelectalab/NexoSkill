@@ -121,7 +121,7 @@ it('una ruta vacía dice cómo se llena', async () => {
   render(<MyPath title="Mi ruta" />);
   expect(await screen.findByText('Tu ruta todavía está vacía.')).toBeInTheDocument();
   expect(screen.queryByText('Tema a')).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Agregar temas' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Buscar un tema' })).toHaveAttribute(
     'href',
     '/mi-ruta/temas',
   );
@@ -468,4 +468,74 @@ it('cada público tiene al menos doce frases de cada caso, y en una sesión no s
       const said = Array.from({ length: 12 }, (_, i) => phraseFor(phrases, 'sesion', i, 'Ríos'));
       expect(new Set(said).size).toBe(12);
     }
+});
+
+it('cada tema dice cuántas preguntas tiene, en qué niveles y de dónde sale', async () => {
+  routes = {
+    'GET ': data(
+      map([
+        topic('a', { title: 'Álgebra', questions: 12 }),
+        topic('b', { mine: false, course: null, questions: 1, test: true }),
+        topic('c', { added: true, course: null, proposed: 2 }),
+      ]),
+    ),
+  };
+  render(<Practice />);
+  expect(
+    await screen.findByText('12 preguntas · niveles 1 y 2 · De tu curso Historia'),
+  ).toBeInTheDocument();
+  expect(screen.getByText('1 pregunta · niveles 1 y 2 · Del banco general')).toBeInTheDocument();
+  expect(screen.getByText('Agregado por ti')).toBeInTheDocument();
+  expect(screen.getByText('Tu prueba propone empezar por el nivel 2.')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: '¿Por dónde empiezo?: Tema b' })).toHaveAttribute(
+    'href',
+    '/mi-ruta/nivel/b',
+  );
+  // Con pocos temas también se busca, sin importar las tildes
+  await userEvent.type(screen.getByLabelText('Buscar tema'), 'algebra');
+  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+    'Álgebra',
+  ]);
+});
+
+it('en el curso, buscar mira también en los temas abiertos', async () => {
+  const own = topic('a', { title: 'Incas' });
+  const open = topic('b', { title: 'Ecuaciones', mine: false, course: null });
+  routes = { 'GET ?course=c': data(map([own, open])) };
+  history.replaceState(null, '', '/cursos/c/practicar');
+  render(<PracticePages place={inCourse('c')} />);
+  expect(await screen.findByRole('heading', { name: 'Incas' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Ecuaciones' })).not.toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Buscar tema'), 'ecuacion');
+  expect(screen.getByRole('heading', { name: 'Ecuaciones' })).toBeInTheDocument();
+});
+
+it('la prueba de nivel de un tema propone un nivel y lo abre', async () => {
+  const question = {
+    id: 'q',
+    kind: 'short_text',
+    prompt: { stem: '¿Capital del Perú?', max_length: 80 },
+    response: null,
+    result: null,
+  };
+  routes = {
+    'POST /topics/a/level': data({ id: 'n', topic: 'Capitales', total: 5, answered: 4, question }),
+    'POST /level/n/questions/q': data({
+      id: 'n',
+      total: 5,
+      answered: 5,
+      question: null,
+      result: { right: 3, difficulty: 'MIDDLE', level: 3 },
+    }),
+    'POST /sessions': data(session()),
+  };
+  history.replaceState(null, '', '/mi-ruta/nivel/a');
+  render(<PracticePages place={{ base: '/mi-ruta', course: null }} />);
+  expect(await screen.findByRole('heading', { name: 'Tu nivel en Capitales' })).toBeInTheDocument();
+  await userEvent.type(await screen.findByRole('textbox'), 'Lima{Enter}');
+  expect(
+    await screen.findByRole('heading', { name: 'Empieza por el nivel 3' }),
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Practicar nivel 3' }));
+  expect(sent('POST /sessions')).toEqual([{ topic_id: 'a', level: 3 }]);
 });

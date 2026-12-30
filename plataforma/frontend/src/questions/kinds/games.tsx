@@ -5,8 +5,11 @@ import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Select } from '../../ui/Select';
+import type { Image } from '../images';
+import { Credit, Picture } from '../Picture';
 import { texts } from '../texts';
 import { defineGame, numberOrEmpty, removeAt, replaceAt } from './define';
+import { type Face, faceLabel, FaceEditor, FaceText, FaceView } from './faces';
 import { Rows } from './rows';
 
 const m = texts.memory;
@@ -16,10 +19,32 @@ const a = texts.attack;
 interface Sides {
   a: string;
   b: string;
+  /** Solo si alguno de los dos lados lleva una. */
+  pictures?: { a?: { image: Image }; b?: { image: Image } };
 }
 const noSides: Sides = { a: '', b: '' };
 
-/** Parejas o tarjetas: dos textos por fila. */
+/** Cambia un lado y, si no queda ninguna imagen, no deja su sitio vacío. */
+function withFace(row: Sides, side: 'a' | 'b', face: Face): Sides {
+  const other = side === 'a' ? 'b' : 'a';
+  const kept = row.pictures?.[other];
+  const pictures = {
+    ...(kept && { [other]: kept }),
+    ...(face.image && { [side]: { image: face.image } }),
+  };
+  return {
+    a: row.a,
+    b: row.b,
+    [side]: face.text,
+    ...(Object.keys(pictures).length > 0 ? { pictures } : {}),
+  };
+}
+const faceOf = (row: Sides, side: 'a' | 'b'): Face => ({
+  text: row[side],
+  image: row.pictures?.[side]?.image,
+});
+
+/** Parejas o tarjetas: dos lados por fila, cada uno con texto, imagen o las dos cosas. */
 function SidesForm({
   field,
   names,
@@ -55,20 +80,20 @@ function SidesForm({
         const row = value[i] ?? noSides;
         return (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field
-              label={labels.a(i + 1)}
-              value={row.a}
-              maxLength={maxLength}
-              onChange={(e) => onChange(replaceAt(value, i, { ...row, a: e.target.value }))}
-              error={errors[`${field}.${String(i)}.${names[0]}`]}
-            />
-            <Field
-              label={labels.b(i + 1)}
-              value={row.b}
-              maxLength={maxLength}
-              onChange={(e) => onChange(replaceAt(value, i, { ...row, b: e.target.value }))}
-              error={errors[`${field}.${String(i)}.${names[1]}`]}
-            />
+            {(['a', 'b'] as const).map((side, s) => {
+              const at = `${field}.${String(i)}`;
+              const name = names[s] ?? side;
+              return (
+                <FaceEditor
+                  key={side}
+                  label={labels[side](i + 1)}
+                  value={faceOf(row, side)}
+                  maxLength={maxLength}
+                  onChange={(face) => onChange(replaceAt(value, i, withFace(row, side, face)))}
+                  error={errors[`${at}.${name}`] ?? errors[`${at}.pictures.${name}.image`]}
+                />
+              );
+            })}
           </div>
         );
       }}
@@ -76,12 +101,16 @@ function SidesForm({
   );
 }
 
-function PairList({ rows }: { rows: [string, string][] }) {
+function PairList({ rows }: { rows: Sides[] }) {
   return (
     <ul className="grid gap-1">
-      {rows.map(([left, right]) => (
-        <li key={left}>
-          {left} → <strong>{right}</strong>
+      {rows.map((row, i) => (
+        <li key={i} className="flex flex-wrap items-center gap-x-2">
+          <FaceText face={faceOf(row, 'a')} />
+          <span>→</span>
+          <strong>
+            <FaceText face={faceOf(row, 'b')} />
+          </strong>
         </li>
       ))}
     </ul>
@@ -98,11 +127,33 @@ const Stop = ({ onStop, children }: { onStop: () => void; children: ReactNode })
   </button>
 );
 
+/** Las que son de otro llevan a la vista a quién se deben. */
+function Owed({ images }: { images: Image[] }) {
+  const owed = images.filter((x, i) => {
+    const first = images.findIndex((y) => y.id === x.id) === i;
+    return first && x.author && x.license !== 'OWN';
+  });
+  if (owed.length === 0) return null;
+  return (
+    <div className="text-muted grid gap-1">
+      <p>{m.sources}</p>
+      {owed.map((image) => (
+        <Credit key={image.id} image={image} />
+      ))}
+    </div>
+  );
+}
+
 export const memoryPairs = defineGame<
   { pairs: Sides[] },
-  { total: number },
+  { total: number; pictures?: true },
   { pairs: Sides[] },
-  { tries: number; found: number; cards: { found: boolean; text: string | null }[] }
+  {
+    tries: number;
+    found: number;
+    /** Tapada, solo llega que está tapada. */
+    cards: { found: boolean; text: string | null; image?: Image }[];
+  }
 >({
   name: 'Memoria',
   detail: 'Voltear cartas y juntar parejas',
@@ -137,18 +188,29 @@ export const memoryPairs = defineGame<
   Play: ({ prompt, board, onMove, closed }) => (
     <div className="grid gap-4">
       {!closed && <p className="text-muted">{m.help}</p>}
-      <ul className="grid grid-cols-2 gap-2 min-[340px]:grid-cols-3 sm:grid-cols-4 sm:gap-3">
+      <ul
+        className={
+          prompt.pictures
+            ? `grid w-full max-w-lg gap-2 sm:grid-cols-4 sm:gap-3 ${board.cards.length > 12 ? 'grid-cols-4' : 'grid-cols-3'}`
+            : 'grid auto-rows-fr grid-cols-2 gap-2 min-[340px]:grid-cols-3 sm:grid-cols-4 sm:gap-3'
+        }
+      >
         {board.cards.map((card, i) => (
-          <li key={i}>
+          // Con imágenes, la carta mide lo mismo tapada que abierta, lleve lo que lleve
+          <li key={i} className={prompt.pictures ? 'relative aspect-[4/5]' : ''}>
             <button
               type="button"
               // Sin «disabled»: quien usa teclado perdería el lugar al voltearla
               aria-disabled={closed || card.text !== null}
-              aria-label={`${m.card(i + 1, card.text)}${card.found ? `, ${m.found}` : ''}`}
+              aria-label={`${m.card(i + 1, card.text === null ? null : faceLabel(card.text, card.image))}${card.found ? `, ${m.found}` : ''}`}
               onClick={() => {
                 if (!closed && card.text === null) onMove({ card: i });
               }}
-              className={`grid min-h-24 w-full place-items-center rounded-2xl border-2 p-2 text-center text-[0.9375rem] font-semibold break-words hyphens-auto sm:min-h-28 sm:text-base ${
+              className={`grid w-full place-items-center rounded-2xl border-2 text-center font-semibold break-words hyphens-auto ${
+                prompt.pictures
+                  ? 'absolute inset-0 overflow-hidden p-1'
+                  : 'h-full min-h-24 p-2 text-[0.9375rem] sm:min-h-28 sm:text-base'
+              } ${
                 card.found
                   ? 'border-ok bg-ok-soft text-ok'
                   : card.text === null
@@ -156,7 +218,13 @@ export const memoryPairs = defineGame<
                     : 'border-brand-ink bg-surface'
               }`}
             >
-              {card.text ?? <span className="text-3xl">?</span>}
+              {card.text === null ? (
+                <span className="text-3xl">?</span>
+              ) : prompt.pictures ? (
+                <FaceView text={card.text} image={card.image} />
+              ) : (
+                card.text
+              )}
             </button>
           </li>
         ))}
@@ -164,25 +232,51 @@ export const memoryPairs = defineGame<
       <p role="status" className="font-semibold">
         {m.progress(board.found, prompt.total, board.tries)}
       </p>
+      <Owed images={board.cards.flatMap((card) => card.image ?? [])} />
       {!closed && <Stop onStop={() => onMove({ stop: true })}>{m.stop}</Stop>}
     </div>
   ),
-  Solution: ({ solution }) => (
-    <PairList rows={solution.pairs.map((p): [string, string] => [p.a, p.b])} />
-  ),
+  Solution: ({ solution }) => <PairList rows={solution.pairs} />,
 });
 
 interface Card {
   front: string;
   back: string;
+  pictures?: { front?: { image: Image }; back?: { image: Image } };
 }
 const noCard: Card = { front: '', back: '' };
+const asSides = ({ front, back, pictures: p }: Card): Sides => ({
+  a: front,
+  b: back,
+  ...(p && {
+    pictures: { ...(p.front && { a: p.front }), ...(p.back && { b: p.back }) },
+  }),
+});
+const asCard = ({ a: front, b: back, pictures: p }: Sides): Card => ({
+  front,
+  back,
+  ...(p && { pictures: { ...(p.a && { front: p.a }), ...(p.b && { back: p.b }) } }),
+});
+
+/** La imagen de un lado: entera, y baja para que las dos quepan en un teléfono. */
+const CardSide = ({ image }: { image: Image | undefined }) =>
+  image ? (
+    <div className="grid w-full max-w-72 justify-items-center [&>figure]:justify-items-center">
+      <Picture key={image.id} image={image} tall="11rem" />
+    </div>
+  ) : null;
 
 export const recallCards = defineGame<
   { cards: Card[] },
-  { total: number },
+  { total: number; pictures?: true },
   { cards: Card[] },
-  { turn: number; known: number; front: string | null; back: string | null }
+  {
+    turn: number;
+    known: number;
+    front: string | null;
+    back: string | null;
+    pictures?: Card['pictures'];
+  }
 >({
   name: 'Tarjetas',
   detail: 'Recordar, voltear y repasar lo que falta',
@@ -206,8 +300,8 @@ export const recallCards = defineGame<
     <SidesForm
       field="cards"
       names={['front', 'back']}
-      value={value.cards.map((x) => ({ a: x.front, b: x.back }))}
-      onChange={(rows) => onChange({ cards: rows.map((x) => ({ front: x.a, back: x.b })) })}
+      value={value.cards.map(asSides)}
+      onChange={(rows) => onChange({ cards: rows.map(asCard) })}
       errors={errors}
       labels={{ ...c, a: c.front, b: c.back }}
       max={20}
@@ -230,11 +324,19 @@ export const recallCards = defineGame<
             <div
               ref={card}
               tabIndex={-1}
-              className="border-brand-ink bg-soft grid min-h-48 place-content-center gap-4 rounded-3xl border-2 p-6 text-center break-words"
+              className={`border-brand-ink bg-soft grid justify-items-center gap-4 rounded-3xl border-2 text-center break-words ${
+                prompt.pictures
+                  ? 'min-h-72 content-center p-4'
+                  : 'min-h-48 place-content-center p-6'
+              }`}
             >
-              <p className="text-3xl font-bold">{board.front}</p>
+              <CardSide image={board.pictures?.front?.image} />
+              {board.front !== '' && <p className="text-3xl font-bold">{board.front}</p>}
               {board.back !== null && (
-                <p className="border-line border-t-2 pt-4 text-2xl">{board.back}</p>
+                <div className="border-line grid w-full justify-items-center gap-4 border-t-2 pt-4">
+                  <CardSide image={board.pictures?.back?.image} />
+                  {board.back !== '' && <p className="text-2xl">{board.back}</p>}
+                </div>
               )}
             </div>
             <div className="flex flex-wrap gap-3">
@@ -258,9 +360,7 @@ export const recallCards = defineGame<
       </div>
     );
   },
-  Solution: ({ solution }) => (
-    <PairList rows={solution.cards.map((x): [string, string] => [x.front, x.back])} />
-  ),
+  Solution: ({ solution }) => <PairList rows={solution.cards.map(asSides)} />,
 });
 
 type Operation = keyof typeof a.names;

@@ -27,8 +27,8 @@ export const texts = {
     done: 'Dominaste todos los temas de tu ruta. Puedes repasar cualquiera o agregar otros.',
     empty: 'Tu ruta todavía está vacía.',
     emptyDetail:
-      'Los temas de tus cursos aparecen solos cuando tus docentes publican preguntas. También puedes agregar temas del banco general.',
-    addMore: 'Agregar temas',
+      'Los temas de tus cursos aparecen solos cuando tus docentes publican preguntas. También puedes buscar un tema y practicarlo.',
+    addMore: 'Buscar un tema',
     levels: (mastered: number, total: number) =>
       `${String(mastered)} de ${plural(total, 'nivel', 'niveles')}`,
   },
@@ -59,11 +59,37 @@ export const texts = {
     history: 'Ver tus últimas prácticas',
     empty: 'Todavía no hay temas para practicar. Aparecen cuando tus docentes publican preguntas.',
     search: 'Buscar tema',
+    searchHint: 'Por ejemplo, «ecuaciones». No importan las tildes.',
     noResults: 'Ningún tema coincide.',
     noQuestions: 'sin preguntas',
+    /** «12 preguntas · niveles 1 a 3» */
+    has: (questions: number, levels: number[]) =>
+      `${plural(questions, 'pregunta', 'preguntas')} · ${
+        levels.length === 1
+          ? `nivel ${String(levels[0])}`
+          : `niveles ${levels.slice(0, -1).join(', ')} y ${String(levels.at(-1))}`
+      }`,
+    from: {
+      course: (name: string) => `De tu curso ${name}`,
+      general: 'Del banco general',
+      added: 'Agregado por ti',
+    },
+    test: '¿Por dónde empiezo?',
+    testOf: (topic: string) => `¿Por dónde empiezo?: ${topic}`,
+    proposed: (level: number) => `Tu prueba propone empezar por el nivel ${String(level)}.`,
     add: 'Agregar a mi ruta',
     remove: 'Quitar de mi ruta',
     of: (action: string, topic: string) => `${action}: ${topic}`,
+  },
+  levelTest: {
+    title: '¿Por dónde empiezo?',
+    of: (topic: string) => `Tu nivel en ${topic}`,
+    noMark: 'No es una nota y no cambia tu avance. Si no sabes una, responde lo que te parezca.',
+    at: (n: number, total: number) => `Pregunta ${String(n)} de ${String(total)}`,
+    answered: 'Preguntas respondidas',
+    start: (level: number) => `Empieza por el nivel ${String(level)}`,
+    right: (n: number, total: number) => `Acertaste ${String(n)} de ${String(total)}.`,
+    closed: 'Este tema ya no está abierto para practicar',
   },
   session: {
     back: 'Volver a Practicar',

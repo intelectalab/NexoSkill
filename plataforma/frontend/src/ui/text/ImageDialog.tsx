@@ -10,6 +10,7 @@ import { Check } from '../Check';
 import { Dialog } from '../Dialog';
 import { DropImage } from '../DropImage';
 import { Field } from '../Field';
+import { LocalImage } from '../LocalImage';
 import { Notice } from '../Notice';
 import { Select } from '../Select';
 import { useLoad } from '../useLoad';
@@ -187,10 +188,13 @@ export function ImageDialog({
           />
         )}
         {(file ?? shown) && (
-          <p className="flex min-w-0 items-center gap-3">
+          <p className="flex min-w-0 flex-wrap items-center gap-3">
             <span className="font-semibold">{t.chosen}</span>
             {file ? (
-              <span className="min-w-0 break-words">{file.name}</span>
+              <>
+                <LocalImage file={file} />
+                <span className="min-w-0 break-words">{file.name}</span>
+              </>
             ) : (
               <img src={shown ?? ''} alt="" className="bg-soft h-20 rounded-lg object-contain" />
             )}
@@ -247,7 +251,13 @@ export function ImageDialog({
               if (ready) done.run();
             }}
           >
-            {done.busy ? texts.uploading('') : editing ? texts.save : texts.insert}
+            {done.busy
+              ? file
+                ? texts.uploading(file.name || t.unnamed)
+                : questionTexts.images.saving
+              : editing
+                ? texts.save
+                : texts.insert}
           </Button>
           <Button look="plain" onClick={onClose}>
             {texts.cancel}

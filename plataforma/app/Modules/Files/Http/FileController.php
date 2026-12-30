@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -27,6 +28,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class FileController
 {
+    /** El lado más largo de una imagen que se ve chica, en puntos: el doble de lo que mide en pantalla. */
+    private const int SMALL = 480;
+
     /** Sube un material de curso o el audio de una pregunta. Solo el personal. */
     public function store(Request $request, StoreUpload $store, UploadLimits $limits): JsonResponse
     {
@@ -82,7 +86,30 @@ final readonly class FileController
             return new BinaryFileResponse($disk->path($row->path), 200, $headers, false);
         }
 
+        if ($row->mime_type === 'image/webp' && $request->boolean('small')) {
+            return new HttpResponse(self::small($row), 200, $headers);
+        }
+
         return $disk->response($row->path, $row->original_name, $headers, $inline ? 'inline' : 'attachment');
+    }
+
+    /** Se achica una vez. La clave es su contenido: si la retiran y queda en blanco, la de antes ya no se usa. */
+    private static function small(stdClass $row): string
+    {
+        return Cache::remember('picture-small:'.self::SMALL.":{$row->checksum}", now()->addDay(), function () use ($row): string {
+            $bytes = (string) Storage::disk($row->disk)->get($row->path);
+            $image = @imagecreatefromstring($bytes);
+            if ($image === false || max(imagesx($image), imagesy($image)) <= self::SMALL) {
+                return $bytes;
+            }
+            $scale = self::SMALL / max(imagesx($image), imagesy($image));
+            $small = imagescale($image, max(1, (int) round(imagesx($image) * $scale)), max(1, (int) round(imagesy($image) * $scale))) ?: $image;
+            imagesavealpha($small, true);
+            ob_start();
+            imagewebp($small, null, 82);
+
+            return (string) ob_get_clean();
+        });
     }
 
     /** Un Word, para leerlo en la página: su texto con sus títulos, listas y tablas. */
@@ -111,7 +138,7 @@ final readonly class FileController
     private static function asked(Request $request, string $file, CurrentPerson $person, TenantContext $context): stdClass|JsonResponse
     {
         abort_unless($request->query('person') === $person->id(), 403, 'Este enlace es de otra persona.');
-        $row = $context->elevate(fn () => DB::table('files')->where('id', $file)->first(['disk', 'path', 'original_name', 'mime_type', 'scan_status']));
+        $row = $context->elevate(fn () => DB::table('files')->where('id', $file)->first(['disk', 'path', 'original_name', 'mime_type', 'scan_status', 'checksum']));
         abort_if($row === null, 404);
 
         return $row->scan_status === 'CLEAN' ? $row : new JsonResponse(['code' => 'FILE_NOT_READY', 'message' => $row->scan_status === 'INFECTED'

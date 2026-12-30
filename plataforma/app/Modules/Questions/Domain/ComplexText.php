@@ -10,11 +10,12 @@ final class ComplexText
     /**
      * Varios, separados por punto y coma. «-1 ± 2i» son dos.
      *
+     * @param  array<string, float>  $values  las variables del docente
      * @return list<array{float, float}> parte real y parte imaginaria
      *
      * @throws FormulaError
      */
-    public static function list(string $text): array
+    public static function list(string $text, array $values = []): array
     {
         $out = [];
         foreach (preg_split('/;|\n|\s+(?:y|o)\s+/u', $text) ?: [] as $part) {
@@ -22,7 +23,7 @@ final class ComplexText
                 continue;
             }
             foreach (str_contains($part, '±') ? [str_replace('±', '+', $part), str_replace('±', '-', $part)] : [$part] as $one) {
-                $out[] = self::one($one);
+                $out[] = self::one($one, $values);
             }
         }
 

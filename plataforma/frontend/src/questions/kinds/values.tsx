@@ -10,13 +10,14 @@ import { texts } from '../texts';
 import { AmountForm, AmountInput, type AmountPrompt, type Given, isGiven } from './amount';
 import { type Compared, marginField, MarginSelect, type MarginType, PlaceSelect } from './choices';
 import { define, numberOrEmpty, removeAt, replaceAt } from './define';
+import { MistakesMore, type WithMistakes } from './mistakes';
 import { Rows } from './rows';
 import { fixed, VariablesForm, type Varied } from './variables';
 
 const v = texts.values;
 
 export const valueSet = define<
-  Varied & { items: string[]; ordered?: boolean; repeats?: boolean },
+  Varied & WithMistakes & { items: string[]; ordered?: boolean; repeats?: boolean },
   { ordered?: boolean; repeats?: boolean },
   { text: string },
   { text: string }
@@ -85,6 +86,12 @@ export const valueSet = define<
         onChange={(next) => onChange({ ...value, ...next })}
         errors={errors}
       />
+      <MistakesMore
+        hint={texts.typical.wrongSetHint}
+        value={value.wrong}
+        onChange={(change) => onChange({ ...value, ...change })}
+        errors={errors}
+      />
     </>
   ),
   Answer: ({ prompt, value, onChange, disabled }) => (
@@ -121,7 +128,7 @@ export const valueSet = define<
 const n = texts.interval;
 
 export const interval = define<
-  Varied & { low: string; high: string; with_low: boolean; with_high: boolean },
+  Varied & WithMistakes & { low: string; high: string; with_low: boolean; with_high: boolean },
   object,
   { text: string },
   { text: string }
@@ -182,6 +189,12 @@ export const interval = define<
         onChange={(next) => onChange({ ...value, ...next })}
         errors={errors}
       />
+      <MistakesMore
+        hint={texts.typical.wrongIntervalHint}
+        value={value.wrong}
+        onChange={(change) => onChange({ ...value, ...change })}
+        errors={errors}
+      />
     </>
   ),
   Answer: ({ value, onChange, disabled }) => (
@@ -208,14 +221,15 @@ export const interval = define<
 const s = texts.split;
 
 export const splitQuantity = define<
-  Varied & {
-    formula: string;
-    unit: string;
-    others: string[];
-    decimals: number | '';
-    tolerance?: number | '';
-    tolerance_type?: MarginType;
-  },
+  Varied &
+    WithMistakes & {
+      formula: string;
+      unit: string;
+      others: string[];
+      decimals: number | '';
+      tolerance?: number | '';
+      tolerance_type?: MarginType;
+    },
   AmountPrompt & { decimals: number },
   Given,
   { text: string }
@@ -264,6 +278,11 @@ export const splitQuantity = define<
       <VariablesForm
         value={value}
         onChange={(next) => onChange({ ...value, ...next })}
+        errors={errors}
+      />
+      <MistakesMore
+        value={value.wrong}
+        onChange={(change) => onChange({ ...value, ...change })}
         errors={errors}
       />
       <More used={(value.tolerance ?? '') !== ''} wrong={errors.tolerance !== undefined}>
@@ -342,7 +361,7 @@ const listError = (errors: Record<string, string>, name: string) =>
   errors[name] ?? Object.entries(errors).find(([key]) => key.startsWith(`${name}.`))?.[1];
 
 export const equationFunction = define<
-  Equation & Pick<Compared, 'field'> & { expected: string },
+  Equation & Pick<Compared, 'field'> & WithMistakes & { expected: string },
   Equation & Pick<Compared, 'field'>,
   { text: string },
   { formula: string }
@@ -437,6 +456,12 @@ export const equationFunction = define<
           value={value.expected}
           onValue={(expected) => set({ expected })}
           error={errors.expected}
+        />
+        <MistakesMore
+          hint={texts.typical.wrongOwnHint}
+          value={value.wrong}
+          onChange={set}
+          errors={errors}
         />
         <More used={(value.field ?? 'inline') !== 'inline'} wrong={errors.field !== undefined}>
           <PlaceSelect value={value.field} onChange={(field) => set({ field })} />

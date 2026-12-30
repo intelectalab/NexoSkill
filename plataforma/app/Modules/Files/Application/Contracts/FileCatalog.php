@@ -30,8 +30,10 @@ interface FileCatalog
     /**
      * Enlace para ver una imagen o un video durante una clase larga. Solo le sirve a esa persona, y es el mismo durante
      * una hora: la página no la vuelve a pedir en cada jugada.
+     *
+     * @param  bool  $small  una imagen que se ve chica, como en una carta: llega achicada
      */
-    public function pictureLink(string $fileId, string $personId): string;
+    public function pictureLink(string $fileId, string $personId, bool $small = false): string;
 
     /**
      * Varios archivos en un zip. Quien llama ya comprobó que esa persona puede descargar cada uno.

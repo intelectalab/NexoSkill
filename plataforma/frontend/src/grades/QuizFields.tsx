@@ -12,6 +12,7 @@ import { Field } from '../ui/Field';
 import { More } from '../ui/More';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
+import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { exam, type QuizSettings } from './api';
 import { type Mode, modeOf, modes, pointsIn, preset, summary, warnings, type Window } from './exam';
@@ -501,7 +502,7 @@ function Bands({ value, set, errors }: PartProps) {
       {(i) => {
         const band = value.bands[i] ?? { from: 0, text: '' };
         return (
-          <div className="grid items-start gap-3 sm:grid-cols-[8rem_1fr]">
+          <div className="grid items-start gap-3 lg:grid-cols-[8rem_minmax(0,1fr)]">
             <Field
               label={t.from}
               type="number"
@@ -518,13 +519,12 @@ function Bands({ value, set, errors }: PartProps) {
               }
               error={errors[`graded.bands.${String(i)}.from`]}
             />
-            <Field
+            <TextEditor
               label={t.message}
-              maxLength={500}
+              rows={2}
+              maxLength={4000}
               value={band.text}
-              onChange={(e) =>
-                set({ bands: replaceAt(value.bands, i, { ...band, text: e.target.value }) })
-              }
+              onChange={(text) => set({ bands: replaceAt(value.bands, i, { ...band, text }) })}
               error={errors[`graded.bands.${String(i)}.text`]}
             />
           </div>

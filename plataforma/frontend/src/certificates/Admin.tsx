@@ -293,6 +293,9 @@ export function DesignEditor({
           <Field {...text('signer_name', 120)} hint={texts.course.optional} />
           <Field {...text('signer_role', 120)} />
         </More>
+        {free && !free.elements.some((e) => e.field === 'course') && (
+          <p className="bg-warn-soft text-warn rounded-xl p-4">{t.noCourse}</p>
+        )}
         {design && (
           <p className="text-muted">
             {say(design.courses.length === 0 ? t.unused : t.used(design.courses))}

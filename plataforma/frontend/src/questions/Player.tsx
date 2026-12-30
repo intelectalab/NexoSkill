@@ -165,6 +165,7 @@ export function Player({
         }}
         disabled={closed || busy}
         discarded={discarded}
+        notes={result === null || result.state === 'RETRY' ? undefined : result.notes}
       />
 
       <div ref={panel} tabIndex={-1} className="grid scroll-mb-28 gap-4 outline-none empty:hidden">
@@ -205,6 +206,7 @@ const spokenResult = (result: Result) =>
   [
     kidsTexts.answers[result.state],
     ...result.feedback,
+    ...(result.state === 'RETRY' ? [] : Object.values(result.notes ?? {})),
     plain(result.state === 'RETRY' ? (result.hint ?? '') : result.explanation),
   ].join(' ');
 

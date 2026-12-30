@@ -136,6 +136,7 @@ final class World
         $this->add('ai_credit_entries', null, ['lot_id' => $this->id['lote'], 'job_id' => $this->id['pedido_ia'], 'delta' => -5]);
         $this->add('ai_usage', null, ['job_id' => $this->id['pedido_ia'], 'task' => 'WRITE', 'model' => 'x', 'prompt_version' => 1, 'input_tokens' => 1, 'output_tokens' => 1, 'cost_usd' => 0.01]);
         $this->add('ai_credit_settings', null, ['low_balance' => 20]);
+        $this->add('ai_own_keys', null, ['secret_enc' => 'x', 'secret_last' => 'x']);
         $this->add('ai_credit_requests', null, ['user_id' => $this->id['docente'], 'needed' => 5]);
         $this->add('automatic_mails', null, ['kind' => 'GRADE', 'is_on' => false]);
         $this->add('certificates', 'certificado', [...$inCourse, 'student_id' => $this->id['ana'], 'code' => 'AAAA-BBBB-CCCC', 'student_name' => 'Ana Prueba', 'course_title' => 'Matemática', 'institution_name' => 'x']);
@@ -170,6 +171,10 @@ final class World
         $this->add('question_versions', 'version', ['question_id' => $this->id['pregunta'], 'version_number' => 1, 'kind' => 'single', 'prompt_json' => '{}']);
         $this->add('question_version_secrets', null, ['question_version_id' => $this->id['version'], 'answer_key_json' => '{"correct":"c"}', 'explanation_text' => 'x']);
         $this->platform()->table('question_versions')->where('id', $this->id['version'])->update(['is_frozen' => true]);
+        $this->add('live_games', 'partida', ['course_id' => $this->id['curso'], 'host_id' => $this->id['docente'], 'code' => '123456', 'title' => 'Partida', 'seconds' => 20]);
+        $this->add('live_game_questions', 'pregunta_partida', ['game_id' => $this->id['partida'], 'position' => 1, 'question_version_id' => $this->id['version'], 'seed' => 1]);
+        $this->add('live_game_players', null, ['game_id' => $this->id['partida'], 'user_id' => $this->id['ana']]);
+        $this->add('live_game_answers', null, ['game_id' => $this->id['partida'], 'question_id' => $this->id['pregunta_partida'], 'user_id' => $this->id['ana'], 'response_json' => '{}', 'fraction' => 1, 'spent_ms' => 900, 'points' => 900]);
         $this->platform()->table('questions')->where('id', $this->id['pregunta'])->update(['current_version_id' => $this->id['version'], 'status' => 'PUBLISHED']);
         $this->add('course_bank_questions', null, ['course_id' => $this->id['curso'], 'question_id' => $this->id['pregunta']]);
         $this->add('course_resources', 'actividad', ['course_id' => $this->id['curso'], 'section_id' => $this->id['unidad'], 'type' => 'ACTIVITY', 'title' => 'Actividad']);

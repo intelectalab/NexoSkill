@@ -23,7 +23,7 @@ final readonly class CheckQuestions
     {
         try {
             [$ask, $keys] = $this->second->ask($good);
-            $answer = $this->provider->ask($ask);
+            $answer = $this->provider->for($jobId)->ask($ask);
         } catch (AiFailed $e) {
             // Las preguntas ya están: se entregan, y se dice que nadie más las resolvió
             $e->spent && $this->credits->note($jobId, 'CHECK', $e->spent, Prompts::VERSION);

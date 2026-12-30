@@ -7,12 +7,14 @@ namespace App\Modules\Questions\Http;
 use App\Modules\Questions\Application\Banks;
 use App\Modules\Questions\Application\Import\ExportQuestions;
 use App\Modules\Questions\Application\Import\ImportQuestions;
+use App\Modules\Questions\Application\Import\KindRules;
 use App\Modules\Questions\Application\Import\QuestionSheet;
 use App\Modules\Questions\Application\Import\QuestionText;
 use App\Modules\Questions\Application\Import\Readings;
 use App\Modules\Questions\Application\Import\Wanted;
 use App\Modules\Questions\Application\Import\WordTemplate;
 use App\Modules\Questions\Application\QuestionImages;
+use App\Modules\Questions\Domain\KindCatalog;
 use App\Shared\Files\UnreadableFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,9 +28,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 final readonly class ImportController
 {
     /** Lo que admite un archivo de preguntas. */
-    public const array FILE = ['required', 'file', 'max:20480', 'extensions:xml,txt,docx,xlsx,csv'];
+    public const array FILE = ['required', 'file', 'max:20480', 'extensions:xml,txt,docx,xlsx,csv,json'];
 
-    public const string WHICH = 'Sube un archivo de Moodle (.xml), Word (.docx), de texto (.txt), Excel (.xlsx) o CSV, de hasta 20 MB.';
+    public const string WHICH = 'Sube un archivo de Moodle (.xml), Word (.docx), de texto (.txt), Excel (.xlsx), CSV o el de NexoSkill (.json), de hasta 20 MB.';
 
     /** Sin «save» solo dice qué pasaría: el docente lo ve antes de aceptar. */
     public function store(Request $request, string $bank, Banks $banks, ImportQuestions $import, Readings $readings): JsonResponse
@@ -118,9 +120,17 @@ final readonly class ImportController
     public function export(Request $request, string $bank, Banks $banks, ExportQuestions $export): JsonResponse
     {
         $banks->authorize($bank);
-        $request->validate(['format' => ['required', Rule::in(['xml', 'xlsx', 'aiken'])]], ['format.*' => 'Elige Moodle XML, Excel o Aiken.']);
+        $request->validate(['format' => ['required', Rule::in(['json', 'xml', 'xlsx', 'aiken'])], 'from' => ['integer', 'between:0,1000000']], ['format.*' => 'Elige NexoSkill, Moodle XML, Excel o Aiken.']);
 
-        return new JsonResponse(['data' => $export($bank, $request->string('format')->value(), QuestionController::filter($request))]);
+        return new JsonResponse(['data' => $export($bank, $request->string('format')->value(), QuestionController::filter($request), $request->integer('from'))]);
+    }
+
+    /** Lo que comprueba un tipo, para la plantilla que arma el navegador. Sale de su propia clase: no hay otra lista que mantener. */
+    public function rules(string $kind, KindRules $rules): JsonResponse
+    {
+        abort_unless(in_array($kind, KindCatalog::codes(), true), 404);
+
+        return new JsonResponse(['data' => $rules->of($kind)]);
     }
 
     public function template(Request $request): BinaryFileResponse

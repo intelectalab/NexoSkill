@@ -51,7 +51,8 @@ export function MyCertificate({
               </Link>
             </div>
           );
-        if (!waiting) return <p className="text-muted text-lg">{t.notGiven}</p>;
+        if (!waiting)
+          return <p className="text-muted text-lg">{setting === null ? t.notGiven : t.notYours}</p>;
         return (
           <div className="border-line bg-surface grid max-w-xl gap-3 rounded-2xl border p-5 sm:p-8">
             <h2 className="text-xl font-bold">{t.pending}</h2>

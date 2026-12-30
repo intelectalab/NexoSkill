@@ -18,6 +18,12 @@ export default defineConfig({
         target: process.env.API_URL ?? 'http://localhost:8180',
         changeOrigin: false,
       },
+      // El canal de las partidas en vivo
+      '/tiempo-real': {
+        target: process.env.API_URL ? 'ws://reverb:8080' : 'ws://localhost:8181',
+        ws: true,
+        rewrite: (path) => path.replace(/^\/tiempo-real/, ''),
+      },
     },
   },
   // 15 s: las pruebas largas de pantalla pasan de los 5 de fábrica en una computadora ocupada.

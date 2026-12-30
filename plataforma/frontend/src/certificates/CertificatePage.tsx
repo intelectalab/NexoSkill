@@ -1,6 +1,7 @@
 import { ArrowLeft, BadgeCheck, CircleX, Clock, Printer } from 'lucide-react';
 import { useEffect } from 'react';
 
+import { day } from '../dates';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Link } from '../ui/Link';
@@ -78,6 +79,23 @@ export function CertificatePage({
           <Icon aria-hidden="true" className="size-7 shrink-0" />
           {texts.verdict(found)}
         </p>
+        {/* Lo que confirma quien escanea el QR, aunque el diseño de la hoja no lo diga */}
+        <div className="border-line bg-surface flex flex-wrap items-center gap-5 rounded-2xl border p-5">
+          {logo && <img src={logo} alt="" className="max-h-16 max-w-40 object-contain" />}
+          <dl className="grid min-w-0 flex-1 basis-60 gap-x-6 gap-y-3 sm:grid-cols-2">
+            {[
+              [t.person, found.student],
+              [t.course, found.title],
+              [t.date, day(found.issued_at)],
+              [t.institution, found.institution],
+            ].map(([name, value]) => (
+              <div key={name} className="min-w-0">
+                <dt className="text-muted text-[0.9375rem]">{name}</dt>
+                <dd className="font-semibold break-words">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </div>
       <Paper paper={{ ...found, void: found.state === 'REVOKED' }} logo={logo} />
       <div className="flex flex-wrap items-center gap-4 print:hidden">

@@ -56,9 +56,9 @@ const badges: HowTo = {
 };
 const credits: HowTo = {
   steps: [
+    'Elige qué quieres hacer con la IA: cada tarjeta te lleva al lugar.',
     'Mira cuántos créditos te quedan y cuándo vencen.',
-    'Al crear con IA ves el costo antes de aceptar: solo se cobra lo que se entrega.',
-    'Abajo está en qué se usaron, uno por uno.',
+    'Ves el costo antes de aceptar, y solo se cobra lo que se entrega.',
   ],
   example: 'Pides 10 preguntas, salen 9 bien y se cobran 9.',
 };
@@ -515,6 +515,14 @@ const byRole: Record<Role, Record<string, HowTo>> = {
   STUDENT: student,
   PARENT: parent,
   TEACHER: {
+    '/certificados': {
+      steps: [
+        'Mira aquí los certificados que te dieron por dictar o acompañar un curso.',
+        'Ábrelo para descargarlo.',
+        'Comparte su código: cualquiera puede comprobarlo.',
+      ],
+      example: 'Tu certificado como ponente, listo para tu hoja de vida.',
+    },
     ...teacher,
     '/mensajes': messages,
     '/creditos-ia': credits,

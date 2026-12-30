@@ -8,6 +8,7 @@ import { Select } from '../../ui/Select';
 import { texts } from '../texts';
 import { define } from './define';
 import { DragSvg } from './DragSvg';
+import { MistakesMore, type WithMistakes } from './mistakes';
 import { Slide } from './Slide';
 import { fixed, VariablesForm, type Varied } from './variables';
 
@@ -137,14 +138,15 @@ function Graph({
 }
 
 export const timeFunction = define<
-  Varied & {
-    ask: Prompt['ask'];
-    name: string;
-    unit: string;
-    start: string;
-    end: string;
-    tau: string;
-  },
+  Varied &
+    WithMistakes & {
+      ask: Prompt['ask'];
+      name: string;
+      unit: string;
+      start: string;
+      end: string;
+      tau: string;
+    },
   Prompt,
   Partial<Shape> & { text?: string },
   Shape & { formula: string }
@@ -217,6 +219,14 @@ export const timeFunction = define<
         onChange={(next) => onChange({ ...value, ...next })}
         errors={errors}
       />
+      {value.ask !== 'graph' && (
+        <MistakesMore
+          hint={texts.typical.wrongWaveHint}
+          value={value.wrong}
+          onChange={(change) => onChange({ ...value, ...change })}
+          errors={errors}
+        />
+      )}
     </>
   ),
   Answer: ({ prompt, value, onChange, disabled }) => {

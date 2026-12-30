@@ -6,14 +6,22 @@ import { useState } from 'react';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
-import { plain } from '../ui/finds';
 import { useLoad } from '../ui/useLoad';
 import { asApiError } from '../http';
 import type { Level } from '../questions/api';
 import { practice, type Topic } from './api';
 import { texts } from './texts';
 import { Back } from './place';
-import { byPlace, FEW, LevelButtons, looks, UnitBox, useStart } from './topics';
+import {
+  byPlace,
+  FEW,
+  isAbout,
+  LevelButtons,
+  looks,
+  TopicFacts,
+  UnitBox,
+  useStart,
+} from './topics';
 
 const t = texts.practice;
 
@@ -36,8 +44,8 @@ export function Practice() {
   };
 
   const all = map?.topics ?? [];
-  const wanted = plain(search.trim());
-  const shown = all.filter((x) => plain(`${x.title} ${x.unit}`).includes(wanted));
+  const wanted = search.trim();
+  const shown = all.filter((x) => isAbout(x, wanted));
 
   return (
     <section className="grid gap-6">
@@ -73,9 +81,10 @@ export function Practice() {
             </Link>
           </div>
           {all.length === 0 && <Empty>{t.empty}</Empty>}
-          {all.length > FEW && (
+          {all.length > 0 && (
             <Field
               label={t.search}
+              hint={t.searchHint}
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -150,6 +159,7 @@ function Row({
           <Icon aria-hidden="true" className="size-4 shrink-0" />
           {texts.states[topic.state]}
         </p>
+        <TopicFacts topic={topic} added={added} />
         {(topic.added || !topic.mine) && (
           <button
             type="button"

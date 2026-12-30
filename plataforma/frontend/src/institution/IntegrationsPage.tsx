@@ -1,6 +1,7 @@
-import { CreditCard, FlaskConical, KeyRound, Link2, type LucideIcon } from 'lucide-react';
+import { CreditCard, FlaskConical, KeyRound, Link2, type LucideIcon, Sparkles } from 'lucide-react';
 
 import { PageNote, PageTitle } from '../ui/PageTitle';
+import { ownKey } from '../ai/api';
 import { request } from '../http';
 import { moodle } from '../moodle/api';
 import { Tag } from '../participation/common';
@@ -34,6 +35,7 @@ export function IntegrationsPage() {
       }>('GET', '/institution/details', { signal }),
     'google',
   );
+  const [ai, aiError] = useLoad(ownKey.show, 'ai');
   const open = links?.filter((m) => m.open).length ?? 0;
   const used = outside?.tools.length ?? 0;
   return (
@@ -65,6 +67,13 @@ export function IntegrationsPage() {
           to="/herramientas"
           error={outsideError}
           state={outside && (used > 0 ? i.connected(used) : i.off)}
+        />
+        <One
+          icon={Sparkles}
+          of={i.list.ai}
+          to="/integraciones/ia"
+          error={aiError}
+          state={ai && (ai.data ? i.on : i.off)}
         />
         {details?.google_ready !== false && (
           <One

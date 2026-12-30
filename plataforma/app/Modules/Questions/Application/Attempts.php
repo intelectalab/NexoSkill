@@ -60,6 +60,17 @@ final readonly class Attempts
     }
 
     /**
+     * El resultado guardado, con las imágenes de su solución enlazadas para esa persona. Se guarda sin enlaces, porque vencen.
+     *
+     * @param  array<string, mixed>|null  $result
+     * @return array<string, mixed>|null
+     */
+    public function result(?array $result, string $personId): ?array
+    {
+        return $result === null ? null : $this->images->linked($result, $personId);
+    }
+
+    /**
      * Las preguntas de un intento. Primero sus filas y después las respuestas.
      *
      * @param  list<stdClass>  $rows
@@ -133,7 +144,7 @@ final readonly class Attempts
                 'kind' => $item->kind,
                 'prompt' => $this->prompt($item, $studentId),
                 'response' => $this->response($last === null ? null : json_decode($last->response_json, true, flags: JSON_THROW_ON_ERROR), $studentId),
-                'result' => $last === null ? null : json_decode($last->response_body, true, flags: JSON_THROW_ON_ERROR),
+                'result' => $this->result($last === null ? null : json_decode($last->response_body, true, flags: JSON_THROW_ON_ERROR), $studentId),
                 'review' => $reviews[$item->id] ?? null,
             ];
         })->all());

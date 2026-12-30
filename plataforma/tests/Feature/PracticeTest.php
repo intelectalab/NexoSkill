@@ -18,7 +18,13 @@ beforeEach(function (): void {
     $this->as = fn (string $who) => $this->school->call('DELETE', '/session') && $this->school->signIn("$who@ejemplo.test")->assertOk();
     ($this->as)('docente');
     $this->bank = $this->school->call('GET', '/bank')->json('data.id');
-    $this->addTopic = fn (string $title, array $before = [], ?string $bank = null): string => $this->school->call('POST', '/banks/'.($bank ?? $this->bank).'/topics', ['unit' => 'Geografía', 'title' => $title, 'before' => $before])->assertCreated()->json('topic_id');
+    // Los del banco general quedan abiertos para practicar: cerrados están en OpenTopicsTest
+    $this->addTopic = function (string $title, array $before = [], ?string $bank = null): string {
+        $id = $this->school->call('POST', '/banks/'.($bank ?? $this->bank).'/topics', ['unit' => 'Geografía', 'title' => $title, 'before' => $before])->assertCreated()->json('topic_id');
+        $bank === null && $this->school->call('PUT', "/topics/$id/practice", ['open' => true])->assertOk();
+
+        return $id;
+    };
     $this->topic = ($this->addTopic)('Capitales');
     $this->make = fn (array $over = [], string $kind = 'single', ?string $topic = null, ?string $bank = null): string => $this->school->call('POST', '/banks/'.($bank ?? $this->bank).'/questions', question($topic ?? $this->topic, $kind, $over))->assertCreated()->json('data.id');
 

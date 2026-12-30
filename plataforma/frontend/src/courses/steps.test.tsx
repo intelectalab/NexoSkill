@@ -50,7 +50,8 @@ beforeEach(() => {
   history.replaceState(null, '', '/');
   vi.stubGlobal('scrollTo', () => undefined);
   vi.stubGlobal('fetch', (url: string, { method }: RequestInit) => {
-    if (url.endsWith('/attendance')) return new Promise(() => undefined);
+    if (url.endsWith('/attendance') || url.endsWith('/live-games'))
+      return new Promise(() => undefined);
     const [, id = '', mark] = /items\/(\w+)(\/done)?/.exec(url) ?? [];
     if (method === 'POST' && (mark || url.endsWith('/responder'))) done.push(id || 'a');
     const data =

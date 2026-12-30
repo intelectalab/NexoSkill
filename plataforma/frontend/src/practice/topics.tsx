@@ -4,6 +4,8 @@ import { type ReactNode, useState } from 'react';
 import { asApiError } from '../http';
 import type { Level } from '../questions/api';
 import { navigate } from '../router';
+import { finds } from '../ui/finds';
+import { Link } from '../ui/Link';
 import { practice, type State, type Topic } from './api';
 import { usePlace } from './place';
 import { texts } from './texts';
@@ -68,6 +70,37 @@ export function UnitBox({
       </summary>
       {children}
     </details>
+  );
+}
+
+/** El tema tiene esa palabra, sin importar tildes, mayúsculas ni una letra cambiada. */
+export const isAbout = (topic: Topic, search: string) =>
+  finds(`${topic.title} ${topic.unit}`, search);
+
+/** Cuántas preguntas tiene, en qué niveles y de dónde sale; y, si no sabe por dónde empezar, su prueba de nivel. */
+export function TopicFacts({ topic, added = topic.added }: { topic: Topic; added?: boolean }) {
+  const { base } = usePlace();
+  const t = texts.practice;
+  const levels = topic.levels.filter((l) => l.state !== 'EMPTY').map((l) => l.level);
+  const from =
+    topic.course !== null ? t.from.course(topic.course) : added ? t.from.added : t.from.general;
+  return (
+    <>
+      <p className="text-muted text-[0.9375rem] break-words">
+        {topic.questions !== undefined && `${t.has(topic.questions, levels)} · `}
+        {from}
+      </p>
+      {topic.proposed && <p className="text-[0.9375rem]">{t.proposed(topic.proposed)}</p>}
+      {topic.test && (
+        <Link
+          to={`${base}/nivel/${topic.id}`}
+          aria-label={t.testOf(topic.title)}
+          className="text-brand-ink mr-5 inline-flex min-h-11 items-center font-semibold underline"
+        >
+          {t.test}
+        </Link>
+      )}
+    </>
   );
 }
 

@@ -97,7 +97,7 @@ final readonly class WhenToNotify
     public function certificate(CertificateIssued|CertificateRevoked $event): void
     {
         $event instanceof CertificateIssued
-            ? $this->notifier->send([$event->studentId], 'CERTIFICATE', "Terminaste «{$event->courseTitle}»", 'Tu certificado ya está listo. Puedes verlo y descargarlo.', "/certificado/{$event->code}", "certificate:{$event->code}", mail: AutomaticMail::Certificate, values: ['curso' => $event->courseTitle])
+            ? $this->notifier->send([$event->studentId], 'CERTIFICATE', $event->finished ? "Terminaste «{$event->courseTitle}»" : "Recibiste un certificado de «{$event->courseTitle}»", 'Tu certificado ya está listo. Puedes verlo y descargarlo.', "/certificado/{$event->code}", "certificate:{$event->code}", mail: AutomaticMail::Certificate, values: ['curso' => $event->courseTitle])
             : $this->notifier->send([$event->studentId], 'CERTIFICATE', "Se anuló tu certificado de «{$event->courseTitle}»", "Motivo: {$event->reason}", '/certificados', "revoked:{$event->code}");
     }
 

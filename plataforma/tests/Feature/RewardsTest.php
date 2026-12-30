@@ -18,6 +18,7 @@ beforeEach(function (): void {
     ($this->as)('docente');
     $this->bank = $this->school->call('GET', '/bank')->json('data.id');
     $this->topic = $this->school->call('POST', "/banks/{$this->bank}/topics", ['unit' => 'Geografía', 'title' => 'Capitales', 'before' => []])->assertCreated()->json('topic_id');
+    $this->school->call('PUT', "/topics/{$this->topic}/practice", ['open' => true])->assertOk();
     $this->make = fn (int $times = 1, array $over = [], ?string $topic = null, ?string $bank = null): array => array_map(
         fn (): string => $this->school->call('POST', '/banks/'.($bank ?? $this->bank).'/questions', question($topic ?? $this->topic, 'single', $over))->assertCreated()->json('data.id'), range(1, $times));
     $this->data = fn (array $over = []): array => [

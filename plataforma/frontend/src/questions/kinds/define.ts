@@ -31,6 +31,8 @@ export interface KindView<C, P, R, S, B = never> {
     onChange: (next: R) => void;
     disabled: boolean;
     discarded: string[];
+    /** Qué decirle en cada etapa o inciso, cuando la pregunta ya se cerró. */
+    notes?: Record<string, string> | undefined;
   }>;
   /** Con qué respuesta empieza. Sin esto, vacía. */
   start?: (prompt: P) => R;

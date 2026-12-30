@@ -1,6 +1,7 @@
 import { Star } from 'lucide-react';
 import { useState } from 'react';
 
+import { AskHelp } from '../ai/tutor/AskHelp';
 import { dayOf, plainDay } from '../dates';
 import { SayButton } from '../kids/parts';
 import { QuestionRun } from '../questions/QuestionRun';
@@ -70,6 +71,7 @@ function Run({
                 <p className="text-muted text-base">{t.leave}</p>
               </div>
               {concept !== '' && <Idea concept={concept} />}
+              {topic && <AskHelp order={{ task: 'START', topic: topic.id }} />}
             </>
           ),
           aside: (id) => {
@@ -115,12 +117,17 @@ function Run({
           return outcome.result;
         }}
         note={(question) => (
-          <Counted
-            session={session}
-            question={question}
-            outcomes={outcomes}
-            hasIdea={concept !== ''}
-          />
+          <>
+            <Counted
+              session={session}
+              question={question}
+              outcomes={outcomes}
+              hasIdea={concept !== ''}
+            />
+            {['WRONG', 'PARTIAL'].includes(
+              session.questions.find((q) => q.id === question)?.result?.state ?? '',
+            ) && <AskHelp order={{ task: 'EXPLAIN', question }} />}
+          </>
         )}
       >
         {(go) => <Done session={session} onReview={() => go(0)} />}

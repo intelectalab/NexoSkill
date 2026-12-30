@@ -398,7 +398,9 @@ function Pages({ onSites }: { onSites: (sites: Site[]) => void }) {
         key={code}
         code={code}
         logo={institution.logo}
-        signedIn={view.kind === 'home' && view.me.role === 'STUDENT'}
+        signedIn={
+          view.kind === 'home' && (view.me.role === 'STUDENT' || view.me.role === 'TEACHER')
+        }
       />
     );
 

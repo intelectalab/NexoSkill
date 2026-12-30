@@ -33,7 +33,13 @@ const MATH = [
   'value_set',
   'matrix',
   'integral',
+  'multi_stage',
+  'split_quantity',
+  'time_function',
+  'satisfies',
+  'tangent',
 ];
+const GAMES = ['memory_pairs', 'recall_cards', 'crossword', 'timeline', 'build_chart'];
 const MATERIAL = 12000;
 const EVERY = 2500;
 const OTHER = '';
@@ -99,6 +105,7 @@ export function WriteQuestions({
                 credits={now}
                 kinds={KINDS.filter((k) => !without.includes(k))}
                 math={MATH.filter((k) => !without.includes(k))}
+                games={GAMES.filter((k) => !without.includes(k))}
                 order={order}
                 failed={failed}
                 onOrder={setOrder}
@@ -120,6 +127,7 @@ function Order({
   credits,
   kinds,
   math,
+  games,
   order,
   failed,
   onOrder,
@@ -129,6 +137,7 @@ function Order({
   credits: Credits;
   kinds: string[];
   math: string[];
+  games: string[];
   order: QuestionOrder;
   failed: string | null;
   onOrder: (next: QuestionOrder) => void;
@@ -230,6 +239,17 @@ function Order({
             </summary>
             <p className="text-muted">{t.mathHint}</p>
             <div className="grid gap-x-6 sm:grid-cols-2">{math.map(choice)}</div>
+          </details>
+        )}
+        {games.length > 0 && (
+          <details
+            className="sm:col-span-2"
+            open={order.kinds.some((k) => games.includes(k)) || undefined}
+          >
+            <summary className="min-h-11 cursor-pointer content-center font-semibold">
+              {t.games}
+            </summary>
+            <div className="grid gap-x-6 sm:grid-cols-2">{games.map(choice)}</div>
           </details>
         )}
         {(order.kinds.length === 0 || wrongKinds) && (

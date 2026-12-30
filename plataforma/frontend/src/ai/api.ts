@@ -10,6 +10,8 @@ export interface Lot {
 }
 export interface Credits {
   open: true;
+  /** Paga la cuenta de IA de la institución: `balance` es infinito. */
+  own?: boolean;
   balance: number;
   lots: Lot[];
   tariff: Tariff;
@@ -25,7 +27,9 @@ export interface Credits {
   /** Solo para la administración. */
   people?: { name: string; used: number }[];
   requests?: { id: string; name: string; needed: number | null; created_at: string }[];
-  movements: { at: string; detail: string; who: string; credits: number }[];
+  movements: { at: string; detail: string; who: string; credits: number; own?: boolean }[];
+  /** Solo para la administración: la ayuda con IA para quien estudia. */
+  helps?: { can: boolean; on: boolean; limit: number; used: number; students: number };
 }
 /** Sin la llave del proveedor no hay nada que mostrar. */
 export type MaybeCredits = Credits | { open: false };
@@ -78,18 +82,25 @@ interface Data<T> {
   data: T;
 }
 const only = <T>({ data }: Data<T>) => data;
+/** Con cuenta propia no hay saldo que alcance o no: ninguna pantalla frena por eso. */
+const shown = ({ data }: Data<MaybeCredits>): MaybeCredits =>
+  data.open && data.own ? { ...data, balance: Infinity } : data;
 
 export const ai = {
   credits: (signal?: AbortSignal) =>
-    request<Data<MaybeCredits>>('GET', '/ai/credits', signal ? { signal } : {}).then(only),
+    request<Data<MaybeCredits>>('GET', '/ai/credits', signal ? { signal } : {}).then(shown),
   askForMore: (needed: number | null) =>
     request<undefined>('POST', '/ai/credits/requests', { body: { needed } }),
   answer: (id: string) =>
-    request<Data<MaybeCredits>>('POST', `/ai/credits/requests/${id}/answer`).then(only),
-  configure: (low_balance: number, teacher_limit: number) =>
+    request<Data<MaybeCredits>>('POST', `/ai/credits/requests/${id}/answer`).then(shown),
+  configure: (
+    low_balance: number,
+    teacher_limit: number,
+    students?: { student_on: boolean; student_limit: number },
+  ) =>
     request<Data<MaybeCredits>>('PUT', '/ai/credits/settings', {
-      body: { low_balance, teacher_limit },
-    }).then(only),
+      body: { low_balance, teacher_limit, ...students },
+    }).then(shown),
   /** La misma `key` dos veces es el mismo pedido: no se cobra otra vez. */
   write: (key: string, order: QuestionOrder) =>
     request<Data<{ id: string }>>('POST', '/ai/questions', { body: { key, ...order } }).then(only),
@@ -126,6 +137,20 @@ export const ai = {
     request<Data<{ questions: SavedQuestion[] }>>('POST', `/ai/jobs/${id}/questions`, {
       body: { numbers },
     }).then(({ data }) => data.questions),
+};
+
+/** La cuenta de IA de la institución. La llave se manda y no vuelve. */
+export interface OwnKey {
+  data: { secret_last: string; connected_at: string } | null;
+  /** Hay IA en la institución, con esa llave o con la de la plataforma. */
+  open: boolean;
+}
+export const ownKey = {
+  show: (signal?: AbortSignal) =>
+    request<OwnKey>('GET', '/institution/ai-key', signal ? { signal } : {}),
+  connect: (secret_key: string, teacher_limit: number) =>
+    request<OwnKey>('PUT', '/institution/ai-key', { body: { secret_key, teacher_limit } }),
+  disconnect: () => request<OwnKey>('DELETE', '/institution/ai-key'),
 };
 
 export interface Pack {

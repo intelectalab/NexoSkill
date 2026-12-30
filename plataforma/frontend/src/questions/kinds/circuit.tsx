@@ -13,6 +13,7 @@ import { AmountInput, type AmountPrompt, type Given } from './amount';
 import { CircuitDrawing, type Drawn, type ElementType, type Point } from './CircuitDrawing';
 import { marginField, MarginMore, type MarginType } from './choices';
 import { define, numberOrEmpty, removeAt, replaceAt, under } from './define';
+import { MistakesMore, PartNote, type WithMistakes } from './mistakes';
 import { moved, Rows } from './rows';
 import { fixed, VariablesForm, type Varied } from './variables';
 
@@ -28,7 +29,7 @@ interface Element {
   control: string;
 }
 type Ask = keyof typeof t.asks;
-interface Part {
+interface Part extends WithMistakes {
   ask: Ask;
   text: string;
   element: string;
@@ -381,6 +382,12 @@ function PartForm({
           error={errors.tolerance_type}
         />
       )}
+      <MistakesMore
+        {...(isWave && { hint: texts.typical.wrongWaveHint })}
+        value={value.wrong}
+        onChange={onChange}
+        errors={errors}
+      />
     </>
   );
 }
@@ -463,7 +470,7 @@ export const circuit = define<
       </>
     );
   },
-  Answer: ({ prompt, value, onChange, disabled }) => (
+  Answer: ({ prompt, value, onChange, disabled, notes }) => (
     <div className="grid gap-5">
       <CircuitDrawing elements={prompt.elements} terminals={prompt.terminals} />
       {!disabled && prompt.parts.length > 1 && <p className="text-muted">{t.anyPart}</p>}
@@ -497,6 +504,7 @@ export const circuit = define<
                   onChange={put}
                 />
               )}
+              <PartNote text={notes?.[part.id]} />
             </li>
           );
         })}

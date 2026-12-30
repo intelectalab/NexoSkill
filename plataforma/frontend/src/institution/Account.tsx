@@ -1,6 +1,7 @@
 import { Check, LogOut } from 'lucide-react';
 import { type ReactNode, useContext, useState } from 'react';
 
+import { texts as certificateTexts } from '../certificates/texts';
 import { texts as moodleTexts } from '../moodle/texts';
 import { EmailChoice } from '../notices/EmailChoice';
 import { useMay } from '../permissions';
@@ -68,6 +69,11 @@ export function Account({
         <>
           <Profile me={me} own={own} />
           <Scheme />
+          {own && me.role === 'TEACHER' && (
+            <Link to="/certificados" className="text-brand-ink font-semibold">
+              {certificateTexts.mine.title}
+            </Link>
+          )}
         </>
       )}
       {shown === 'avisos' && (

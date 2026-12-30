@@ -12,7 +12,7 @@ use stdClass;
 
 final readonly class CarryCertificates implements CertificateParcels
 {
-    public function __construct(private TenantContext $context, private Plan $plan, private Layouts $layouts) {}
+    public function __construct(private TenantContext $context, private Plan $plan, private Layouts $layouts, private Issuer $issuer) {}
 
     public function pack(string $courseId): array
     {
@@ -48,7 +48,14 @@ final readonly class CarryCertificates implements CertificateParcels
         }
         foreach ($parcel['settings'] as $s) {
             $certificates[(string) $s['id']] = $id = $newId((string) $s['id']);
-            DB::table('certificate_settings')->insert([...$s, ...$own, 'id' => $id, 'template_id' => $s['template_id'] === null ? null : $templates[(string) $s['template_id']]]);
+            // Sus secciones son de allá, y una fecha que ya pasó lo repartiría sin que nadie lo pida
+            $why = match (true) {
+                ($s['audience'] ?? 'ALL') === 'GROUP' => 'era para una sección de allá: queda apagado hasta que elijas para quién es.',
+                ($s['give_on'] ?? null) !== null && (string) $s['give_on'] < $this->issuer->today() => 'su fecha de entrega ya pasó: queda apagado hasta que elijas otra.',
+                default => null,
+            };
+            $why !== null && $s['is_enabled'] && $left[] = "El certificado «{$s['name']}» $why";
+            DB::table('certificate_settings')->insert([...$s, ...$own, 'group_id' => null, 'dated_at' => null, 'is_enabled' => $s['is_enabled'] && $why === null, 'id' => $id, 'template_id' => $s['template_id'] === null ? null : $templates[(string) $s['template_id']]]);
         }
 
         return ['certificates' => $certificates, 'left' => $left];

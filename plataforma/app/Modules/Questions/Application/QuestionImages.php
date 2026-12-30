@@ -241,6 +241,31 @@ final readonly class QuestionImages
     }
 
     /**
+     * Qué se ve en cada imagen que lleva ese contenido.
+     *
+     * @param  array<array-key, mixed>  $content
+     * @return array<string, string> por su identificador
+     */
+    public function alts(array $content): array
+    {
+        $ids = array_unique(array_filter(self::find($content, ''), Str::isUuid(...)));
+
+        /** @var array<string, string> */
+        return $ids === [] ? [] : DB::table('file_annotations')->whereIn('file_id', $ids)->pluck('alt_text', 'file_id')->all();
+    }
+
+    /**
+     * La huella de cada imagen guardada, como la que lleva la figura que vino en un archivo.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, string> por su identificador
+     */
+    public function prints(array $ids): array
+    {
+        return $ids === [] ? [] : array_map(fn (mixed $sum): string => substr((string) $sum, 0, 16), DB::table('files')->whereIn('id', $ids)->pluck('checksum', 'id')->all());
+    }
+
+    /**
      * Completa cada imagen con su enlace para esta persona, su descripción y a quién se debe. Sin persona, con el de la
      * página de cursos que cualquiera abre.
      *
@@ -269,7 +294,7 @@ final readonly class QuestionImages
         foreach ($data as $key => $value) {
             if ($key === 'image' && is_string($value['id'] ?? null)) {
                 $row = $known[$value['id']] ?? null;
-                $data[$key] = $row === null ? [...$value, 'url' => null] : $this->shown($row, $personId);
+                $data[$key] = $row === null ? [...$value, 'url' => null] : $this->shown($row, $personId, ($value['small'] ?? false) === true);
             } elseif (is_array($value)) {
                 $data[$key] = $this->fill($value, $known, $personId);
             }
@@ -302,10 +327,13 @@ final readonly class QuestionImages
         return [...$this->shown(DB::table('file_annotations')->where('file_id', $id)->sole(), $this->person->id()), 'can_change' => true];
     }
 
-    /** @return array<string, mixed> */
-    private function shown(stdClass $row, ?string $personId): array
+    /**
+     * @param  bool  $small  se ve chica, como en una carta: baja achicada
+     * @return array<string, mixed>
+     */
+    private function shown(stdClass $row, ?string $personId, bool $small = false): array
     {
-        return ['id' => $row->file_id, 'ratio' => (float) $row->ratio, 'url' => $personId === null ? "/api/v1/web/pictures/{$row->file_id}" : $this->files->pictureLink($row->file_id, $personId),
+        return ['id' => $row->file_id, 'ratio' => (float) $row->ratio, 'url' => $personId === null ? "/api/v1/web/pictures/{$row->file_id}" : $this->files->pictureLink($row->file_id, $personId, $small),
             'alt' => $row->alt_text, 'author' => $row->withdrawn_at === null ? $row->author : '', 'license' => $row->license, 'license_url' => $row->license_url, 'source' => $row->source, 'free' => $row->origin === 'COMMONS' || $row->origin === 'OPENVERSE'];
     }
 

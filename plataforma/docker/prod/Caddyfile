@@ -142,6 +142,13 @@ http://127.0.0.1:8081 {
 	@www host www.{$APP_DOMAIN}
 	redir @www https://{$APP_DOMAIN}{uri} permanent
 
+	# El canal de las partidas en vivo. Solo escuchar: publicar en él no se puede desde fuera
+	@vivo path /tiempo-real/app/*
+	handle @vivo {
+		uri strip_prefix /tiempo-real
+		reverse_proxy reverb:8080
+	}
+
 	# También <dominio>/colegio/api/…
 	@api path_regexp ^(/[a-z0-9-]+)?/api/
 	handle @api {

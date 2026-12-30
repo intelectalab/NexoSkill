@@ -23,6 +23,8 @@ final readonly class WhenSomethingChanges
         $student = $event instanceof CoursePublished ? null : $event->studentId;
         // Casi siempre no hay nada que mirar: se sabe con una consulta, sin encolar
         $waits = $this->context->elevate(fn (): bool => DB::table('certificate_settings as s')->where('s.course_id', $event->courseId)->where('s.is_enabled', true)
+            // A mano o en una fecha no depende de esto; ya repartido, sí le toca a quien termina de pagar
+            ->where(fn (Builder $q) => $q->where('s.delivery', 'FINISH')->when($event instanceof PaymentsCompleted, fn (Builder $o) => $o->orWhereNotNull('s.dated_at')))
             ->when($student !== null, fn (Builder $q) => $q->whereNotExists(fn (Builder $c) => $c->from('certificates as c')->whereColumn('c.setting_id', 's.id')->where('c.student_id', $student)))->exists());
 
         if ($waits) {

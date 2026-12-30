@@ -488,6 +488,28 @@ const form = (start: Partial<QuizSettings>, errors: Record<string, string> = {})
   render(<Form />);
   return now;
 };
+
+it('el mensaje según la nota se escribe con el editor y conserva los textos de antes', async () => {
+  const now = form({ bands: [{ from: 0, text: 'Repasa el capítulo 2' }] });
+  await userEvent.click(screen.getByText('Más opciones'));
+  const box = await screen.findByLabelText('Mensaje');
+  expect(box.localName).toBe('textarea');
+  expect(box).toHaveValue('Repasa el capítulo 2');
+  await userEvent.type(box, ' **hoy**');
+  expect(now.value.bands).toEqual([{ from: 0, text: 'Repasa el capítulo 2 **hoy**' }]);
+});
+
+it('al terminar y al volver, el mensaje según la nota sale con su formato', async () => {
+  const message = 'Ánimo, **sigue**.\n\n[[imagen:11111111-1111-4111-8111-111111111111|Un sendero]]';
+  running({}, { running: false, reason: null, percent: 40, message, questions: [] });
+  render(<Quiz courseId="c" itemId="i" />);
+  expect((await screen.findByText('sigue')).localName).toBe('strong');
+  cleanup();
+  routes = { [`GET ${path}`]: data(cover({}, { message: 'Sin formato', percent: 40 })) };
+  render(<Quiz courseId="c" itemId="i" />);
+  expect(await screen.findByText('Sin formato')).toBeVisible();
+});
+
 const picks = (...points: number[]) =>
   points.map((n, i) => ({
     id: `q${String(i)}`,

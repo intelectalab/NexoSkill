@@ -8,6 +8,7 @@ import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { DropImage } from '../ui/DropImage';
 import { Field } from '../ui/Field';
+import { LocalImage } from '../ui/LocalImage';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
@@ -443,8 +444,10 @@ function AboutForm({
             }}
           />
           {file && !cut && (
-            <p className="min-w-0 break-words">
-              <strong>{t.chosenFile}</strong> {file.name}
+            <p className="flex min-w-0 flex-wrap items-center gap-3">
+              <strong>{t.chosenFile}</strong>
+              <LocalImage file={file} />
+              <span className="min-w-0 break-words">{file.name}</span>
             </p>
           )}
           {e.file && <Notice>{e.file}</Notice>}

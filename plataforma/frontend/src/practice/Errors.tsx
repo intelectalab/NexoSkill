@@ -1,3 +1,4 @@
+import { AskHelp } from '../ai/tutor/AskHelp';
 import { Empty } from '../ui/Empty';
 import { ChevronRight } from 'lucide-react';
 
@@ -37,6 +38,7 @@ export function Errors() {
           <Button className="justify-self-start" disabled={busy} onClick={drill}>
             {t.start(Math.min(list.length, SIZE))}
           </Button>
+          <AskHelp order={{ task: 'WEAK', course }} />
           <ul className="sheet divide-line divide-y">
             {list.map((e) => (
               <li key={e.id}>
@@ -93,6 +95,7 @@ export function ErrorReview({ id }: { id: string }) {
               result={question.result}
               onCheck={() => Promise.reject(new Error('Ya está cerrada'))}
             />
+            <AskHelp order={{ task: 'EXPLAIN', question: question.id }} />
           </StageContext>
         </Sheet>
       )}

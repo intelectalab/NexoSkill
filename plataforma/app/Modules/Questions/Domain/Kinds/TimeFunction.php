@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Domain\Kinds;
 
+use App\Modules\Questions\Domain\Alike;
 use App\Modules\Questions\Domain\Built;
 use App\Modules\Questions\Domain\Calculated;
 use App\Modules\Questions\Domain\Explains;
@@ -21,16 +22,22 @@ final class TimeFunction implements Calculated, Explains
     use Common;
     use Formulas;
     use Varies;
+    use WrongRows;
 
     public function build(array $content, Ids $ids): Built
     {
+        // Los errores se reconocen en la función escrita: si solo se dibuja, no hay cuál comparar
+        if (($content['ask'] ?? '') === 'graph') {
+            unset($content['wrong']);
+        }
         $clean = self::check($content, [
             ...self::VARIABLE_RULES,
             'ask' => ['required', 'in:both,formula,graph'],
             'name' => ['required', 'string', 'regex:/^[A-Za-z]$/'],
             'unit' => ['nullable', 'string', 'max:20'],
             'start' => ['required', 'string', 'max:200'], 'end' => ['required', 'string', 'max:200'], 'tau' => ['required', 'string', 'max:200'],
-        ], [...self::VARIABLE_MESSAGES, 'ask.*' => 'Elige qué se pide.', 'name.*' => 'Una letra, como v o T.', 'unit.*' => 'Admite hasta 20 letras.', 'start.*' => 'Escribe cuánto vale al inicio.', 'end.*' => 'Escribe a cuánto llega.', 'tau.*' => 'Escribe la constante de tiempo, en segundos.']);
+            ...self::WRONG_RULES,
+        ], [...self::VARIABLE_MESSAGES, ...self::WRONG_MESSAGES, 'ask.*' => 'Elige qué se pide.', 'name.*' => 'Una letra, como v o T.', 'unit.*' => 'Admite hasta 20 letras.', 'start.*' => 'Escribe cuánto vale al inicio.', 'end.*' => 'Escribe a cuánto llega.', 'tau.*' => 'Escribe la constante de tiempo, en segundos.']);
         $varied = self::variants($clean, $ids);
         [$names, $rows] = [array_column($varied['variables'], 'name'), array_column($varied['variants'], 'values')];
         [$start, $end, $tau] = array_map(fn (string $k): array => self::results($clean[$k], $names, $rows, $k), ['start', 'end', 'tau']);
@@ -44,13 +51,23 @@ final class TimeFunction implements Calculated, Explains
             $varied['variants'][$n] = [...$variant, 'begins' => $start[$n], 'ends' => $end[$n], 'constant' => $tau[$n], 'axis' => self::axis($start[$n], $end[$n], $tau[$n])];
         }
 
+        [$errors, $messages] = self::wrongRows($clean, $rows);
+        $errors = $errors === [] ? [] : ['errors' => array_map(self::bare(...), $errors['errors'])];
+        // Que se pueda calcular a mitad de camino, y que no sea la correcta en todo el recorrido
+        self::keepWrong($errors, [...$names, 't'], array_map(fn (array $row, float $at): array => [...$row, 't' => $at], $rows, $tau), fn (): bool => false);
+        foreach ($errors['errors'] ?? [] as $i => $text) {
+            if (array_any($varied['variants'], fn (array $v): bool => Alike::inTime($text, self::formula($v), 6 * $v['constant'], $v['values']))) {
+                self::isRight("wrong.$i.formula", count($rows));
+            }
+        }
+
         return new Built(['ask' => $clean['ask'], 'name' => $clean['name'], 'unit' => self::text($clean['unit'] ?? null)],
-            [...$varied, 'ask' => $clean['ask'], 'start' => trim($clean['start']), 'end' => trim($clean['end']), 'tau' => trim($clean['tau'])]);
+            [...$varied, ...$errors, 'ask' => $clean['ask'], 'start' => trim($clean['start']), 'end' => trim($clean['end']), 'tau' => trim($clean['tau'])], $messages);
     }
 
     public function form(array $prompt, array $secret, array $feedback): array
     {
-        return [...self::variantsForm($secret), 'ask' => $prompt['ask'], 'name' => $prompt['name'], 'unit' => $prompt['unit'], 'start' => $secret['start'], 'end' => $secret['end'], 'tau' => $secret['tau']];
+        return [...self::variantsForm($secret), 'ask' => $prompt['ask'], 'name' => $prompt['name'], 'unit' => $prompt['unit'], 'start' => $secret['start'], 'end' => $secret['end'], 'tau' => $secret['tau'], ...self::wrongForm($secret, $feedback)];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
@@ -74,7 +91,7 @@ final class TimeFunction implements Calculated, Explains
         if ($prompt['ask'] !== 'graph') {
             $text = self::readFormula($response);
             if ($text !== null) {
-                $out['text'] = trim((string) preg_replace('/^\s*[A-Za-z]\s*\(\s*t\s*\)\s*=/', '', $text));
+                $out['text'] = self::bare($text);
             }
         }
         if ($prompt['ask'] !== 'formula' && isset($response['start'], $response['end'], $response['tau'])) {
@@ -109,6 +126,12 @@ final class TimeFunction implements Calculated, Explains
             'graph' => $graph,
             default => ($formula + $graph) / 2,
         };
+    }
+
+    public function mistakes(array $secret, array $response): array
+    {
+        return $response['right'] || ! isset($response['text']) ? []
+            : self::firstWrong($secret, fn (string $text): bool => Alike::inTime($response['text'], $text, 6 * $secret['constant'], $secret['values']));
     }
 
     public function explain(array $prompt, array $secret, array $response): array
@@ -146,6 +169,12 @@ final class TimeFunction implements Calculated, Explains
             'el final' => abs($response['end'] - $secret['ends']) > $near,
             'la rapidez' => abs($response['tau'] - $secret['constant']) > 0.12 * $secret['constant'],
         ]));
+    }
+
+    /** Sin el «v(t) =» del comienzo. */
+    private static function bare(string $text): string
+    {
+        return trim((string) preg_replace('/^\s*[A-Za-z]\s*\(\s*t\s*\)\s*=/', '', $text));
     }
 
     /** @param array<string, mixed> $secret */
