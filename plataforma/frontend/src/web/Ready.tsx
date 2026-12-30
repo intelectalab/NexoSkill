@@ -50,6 +50,7 @@ function Small({ owner, page, stock }: { owner: Institution; page: Page; stock: 
           page={page}
           stock={stock}
           onAsk={() => undefined}
+          onBuy={() => undefined}
           onEnter={() => undefined}
           onLegal={() => undefined}
         />

@@ -181,6 +181,7 @@ function ByModules({ offer, plan }: { offer: Offer; plan: NonNullable<Offer['mod
       </p>
       {!plan.ready && <Notice>{moduleTexts.prices.unready}</Notice>}
       {!offer.listed && <p>{t.notListed}</p>}
+      <WithoutOrder offer={offer} />
       <Link
         to={`/cursos/${offer.id}/ajustes`}
         aria-label={`${moduleTexts.prices.change}: ${offer.title}`}
@@ -189,6 +190,25 @@ function ByModules({ offer, plan }: { offer: Offer; plan: NonNullable<Offer['mod
         {moduleTexts.prices.change}
       </Link>
     </div>
+  );
+}
+
+/** Quienes están en el curso sin haberlo comprado: lo que falta para cuadrar la caja. */
+function WithoutOrder({ offer }: { offer: Offer }) {
+  const say = useSay();
+  const { without_order = 0 } = offer;
+  if (without_order === 0) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-3">
+      {say(t.withoutOrder(without_order))}
+      <Link
+        to={`/cursos/${offer.id}/participantes`}
+        aria-label={`${t.seeWho}: ${offer.title}`}
+        className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
+      >
+        {t.seeWho}
+      </Link>
+    </p>
   );
 }
 
@@ -274,6 +294,7 @@ function Price({ offer }: { offer: Offer }) {
         <p className="text-muted">{t.freeNeeds}</p>
       )}
       {offer.trying > 0 && <p>{t.trying(offer.trying)}</p>}
+      <WithoutOrder offer={offer} />
       <div className="flex flex-wrap items-center gap-4">
         <Button
           type="submit"

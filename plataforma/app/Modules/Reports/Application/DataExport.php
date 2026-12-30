@@ -20,7 +20,7 @@ final readonly class DataExport
 
     private const array STATES = ['ACTIVE' => 'Activa', 'INVITED' => 'Invitada', 'SUSPENDED' => 'Suspendida'];
 
-    private const array COURSES = ['DRAFT' => 'Sin publicar', 'PUBLISHED' => 'Publicado', 'ARCHIVED' => 'Archivado'];
+    private const array COURSES = ['DRAFT' => 'Oculto', 'PUBLISHED' => 'Visible', 'ARCHIVED' => 'Archivado'];
 
     public function __construct(private TenantContext $context, private CourseStanding $standing, private CourseResults $results, private AuditTrail $audit) {}
 
@@ -58,7 +58,7 @@ final readonly class DataExport
     private function courses(Writer $writer, array $names): void
     {
         $teachers = DB::table('course_teachers')->get(['course_id', 'user_id'])->groupBy('course_id');
-        $courses = DB::table('courses')->orderBy('title')->orderBy('id')->get(['id', 'title', 'status', 'starts_on', 'ends_on', 'published_version_id']);
+        $courses = DB::table('courses')->orderBy('title')->orderBy('id')->get(['id', 'title', 'status', 'starts_on', 'ends_on', DB::raw('exists (select 1 from course_versions v where v.tenant_id = courses.tenant_id and v.course_id = courses.id) as shown')]);
         $standings = [];
 
         $writer->addNewSheetAndMakeItCurrent()->setName('Cursos');
@@ -74,7 +74,7 @@ final readonly class DataExport
         $marks = $writer->addNewSheetAndMakeItCurrent()->setName('Notas');
         self::row($writer, ['Curso', 'Apellidos', 'Nombres', 'Correo o código', 'Actividad', 'Nota']);
         foreach ($courses as $c) {
-            if ($c->published_version_id === null || $standings[$c->id] === []) {
+            if (! $c->shown || $standings[$c->id] === []) {
                 continue;
             }
             $table = $this->results->table((string) $c->id, array_column($standings[$c->id], 'student_id'));

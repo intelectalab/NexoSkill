@@ -27,10 +27,11 @@ final class SendAnnouncement implements ShouldQueue
     {
         $context->runForTenant($this->tenantId, fn () => $context->elevate(function () use ($notifier, $recipients): void {
             $a = DB::table('announcements')->where('id', $this->id)->first();
-            if ($a === null) {
+            // El que se retiró, y el que todavía no toca: ese tiene su propio envío para su hora
+            if ($a === null || DB::table('announcements')->where('id', $this->id)->whereRaw('publish_at > now()')->exists()) {
                 return;
             }
-            $notifier->send(array_values(array_diff($recipients->of($a->audience, $a->course_id), [$a->author_id])), 'ANNOUNCEMENT', $a->title, Str::limit(Marks::plain($a->body), 600), '/anuncios', self::key($a->id), $a->by_email);
+            $notifier->send(array_values(array_diff($recipients->of($a->audience, $a->course_id, $a->category_id), [$a->author_id])), 'ANNOUNCEMENT', $a->title, Str::limit(Marks::plain($a->body), 600), '/anuncios', self::key($a->id), $a->by_email);
         }));
     }
 }

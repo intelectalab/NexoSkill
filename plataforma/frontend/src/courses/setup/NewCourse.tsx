@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { useMay } from '../../permissions';
 import { navigate } from '../../router';
 import { useSay } from '../../template';
 import { Button } from '../../ui/Button';
@@ -9,6 +10,7 @@ import { Link } from '../../ui/Link';
 import { Notice } from '../../ui/Notice';
 import { PageNote, PageTitle } from '../../ui/PageTitle';
 import { Select } from '../../ui/Select';
+import { Switch } from '../../ui/Switch';
 import { useLoad } from '../../ui/useLoad';
 import { useSubmit } from '../../ui/useSubmit';
 import { courses } from '../api';
@@ -19,7 +21,7 @@ import { texts } from './texts';
 
 const t = texts.start;
 
-/** «Curso nuevo»: nombre, categoría y listo. Queda en borrador y se abre para ponerle contenido. */
+/** «Curso nuevo»: con el nombre basta. Nace visible, como en Moodle, y se abre para ponerle contenido. */
 export function NewCourse({ id }: { id: string | null }) {
   // La dirección que usaban los pasos de antes
   useEffect(() => {
@@ -31,15 +33,21 @@ export function NewCourse({ id }: { id: string | null }) {
 function Start() {
   const say = useSay();
   const [title, setTitle] = useState('');
+  const [short, setShort] = useState('');
   const [category, setCategory] = useState('');
   const [from, setFrom] = useState('');
   const [starts, setStarts] = useState('');
   const [list] = useLoad((signal) => courses.cards('', signal), 'desde');
   const source = list?.data.find((c) => c.id === from);
+  const shows = useMay('courses.publish');
+  const [picked, setPicked] = useState<boolean | null>(null);
+  // Una copia trae contenido y fechas de otra edición: si no se dice otra cosa, primero se revisa
+  const visible = shows && (picked ?? from === '');
   const form = useSubmit(async () => {
+    const short_name = short.trim() || null;
     const { id } = await (from
-      ? courses.copy(from, title, starts || null)
-      : courses.create(title, category || null));
+      ? courses.copy(from, title, starts || null, { short_name, visible })
+      : courses.create({ title, short_name, category: category || null, visible }));
     navigate(`/cursos/${id}`, { replace: true, open: 'edit' });
   });
   return (
@@ -68,6 +76,15 @@ function Start() {
             autoFocus
             onChange={(e) => setTitle(e.target.value)}
             error={form.fields.title}
+          />
+          <Field
+            label={texts.basic.short}
+            hint={texts.basic.shortHint}
+            value={short}
+            maxLength={30}
+            autoComplete="off"
+            onChange={(e) => setShort(e.target.value)}
+            error={form.fields.short_name}
           />
           {/* La copia trae la suya */}
           {!source && (
@@ -104,6 +121,18 @@ function Start() {
             />
           )}
         </Pair>
+        <div>
+          {shows && <Switch label={say(texts.visible.label)} on={visible} onChange={setPicked} />}
+          <p className="text-muted">
+            {say(
+              !shows
+                ? texts.visible.newWaits
+                : visible
+                  ? texts.visible.newOn
+                  : texts.visible.newOff,
+            )}
+          </p>
+        </div>
         <div className="flex flex-wrap items-start gap-3">
           <Button
             type="submit"

@@ -47,6 +47,20 @@ export const peopleTexts = {
     moodle: 'Desde Moodle',
     trial: 'Prueba gratis',
   },
+  noOrder: 'Sin orden',
+  byHand: {
+    title: '¿Matricular sin pago?',
+    detail: {
+      MODULES:
+        'Este curso se vende por módulos. Matriculado a mano, el alumno tendrá todos los módulos abiertos sin pagar.',
+      PARTS:
+        'Este curso se vende en cuotas. Matriculado a mano, el alumno lo tendrá todo abierto sin pagar.',
+    },
+    section: (titles: string[]) =>
+      `Esta sección lleva a ${titles.map((c) => `«${c}»`).join(', ')}, que se paga por partes. Quien entre a la sección lo tendrá todo abierto sin pagar.`,
+    yes: 'Matricular sin pagar',
+    sell: 'Crear la orden de venta',
+  },
   period: 'Fechas',
   from: (a: string) => `Desde el ${a}`,
   until: (b: string) => `Hasta el ${b}`,

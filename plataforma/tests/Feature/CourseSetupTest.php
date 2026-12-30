@@ -221,7 +221,7 @@ it('archivar lo saca de los activos y del catálogo, y sus alumnos lo conservan'
     $this->school->call('GET', '/courses')->assertJsonPath('data.0.state', 'ACTIVE');
 });
 
-it('se publica solo en su fecha, a nombre de quien lo programó; si algo falta, lo dice', function (): void {
+it('se muestra solo en su fecha, a nombre de quien lo programó; lo que no se puede mostrar, lo dice', function (): void {
     $course = $this->school->call('POST', '/courses', ['title' => 'Bordado'])->json('data.id');
     $run = fn () => (new PublishScheduled)->handle(app(TenantContext::class), app(PublishCourse::class));
     $this->school->call('PUT', "/courses/$course/schedule", ['at' => '2027-03-10T10:00:00Z'])->assertJsonValidationErrorFor('publish_at');
@@ -241,7 +241,7 @@ it('se publica solo en su fecha, a nombre de quien lo programó; si algo falta, 
     $run();
     $this->school->signIn('docente@ejemplo.test');
     $after = $this->school->call('GET', "/courses/{$broken['id']}")->json('data');
-    expect($after['version'])->toBeNull()->and($after['publish_at'])->toBeNull()->and($after['publish_problem'])->toContain('Afuera');
+    expect($after['version'])->toBe(1)->and($after['publish_at'])->toBeNull()->and($after['publish_problem'])->toContain('Afuera');
 });
 
 it('el avance del grupo promedia lo obligatorio', function (): void {

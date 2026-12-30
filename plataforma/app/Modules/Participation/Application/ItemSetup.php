@@ -56,7 +56,7 @@ final readonly class ItemSetup implements SharedItems
         $row = DB::table('course_activities')->where('id', $itemId)->sole(['tenant_id', 'settings_json']);
         /** @var array<string, mixed> $before */
         $before = json_decode($row->settings_json, true, flags: JSON_THROW_ON_ERROR);
-        $settings = $this->form->read($type, $data, array_values(array_filter([$before, Rooms::contents($this->courses->published($courseId))[$itemId] ?? null])));
+        $settings = $this->form->read($type, $data, array_values(array_filter([$before, Rooms::contents($this->courses->lastPublished($courseId))[$itemId] ?? null])));
 
         if ($type === 'LIVE') {
             $class = $settings['class'];
@@ -119,9 +119,9 @@ final readonly class ItemSetup implements SharedItems
     public function publish(string $courseId, array $items): array
     {
         $problems = $content = [];
-        $published = Rooms::contents($this->courses->published($courseId));
+        $published = Rooms::contents($this->courses->lastPublished($courseId));
 
-        foreach ($items as $id => ['type' => $type, 'title' => $title, 'settings' => $settings]) {
+        foreach ($items as $id => ['type' => $type, 'settings' => $settings]) {
             unset($settings['waiting'], $settings['weight'], $settings['file']);
             if ($type === 'WALL' && $this->classrooms->isKinderCourse($courseId)) {
                 // Entre niños pequeños nada se muestra sin que su docente lo haya visto
@@ -142,7 +142,9 @@ final readonly class ItemSetup implements SharedItems
                 default => null,
             };
             if ($problem !== null) {
-                $problems[] = "«{$title}»: $problem";
+                $problems[$id] = $problem;
+
+                continue;
             }
             if (in_array($type, ['FORUM', 'WALL', 'GLOSSARY', 'CHOICE'], true)) {
                 DB::table('activity_sharing')->upsert([
@@ -160,11 +162,7 @@ final readonly class ItemSetup implements SharedItems
             };
         }
 
-        if ($problems !== []) {
-            throw ValidationException::withMessages(['publish' => implode(' ', $problems)]);
-        }
-
-        return $content;
+        return ['content' => $content, 'problems' => $problems];
     }
 
     /**

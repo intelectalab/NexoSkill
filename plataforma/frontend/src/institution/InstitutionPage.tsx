@@ -15,6 +15,7 @@ import { landingUrl } from '../place';
 import { currentPath, hrefOf, navigate, usePath } from '../router';
 import { fileToInstitution } from '../support/api';
 import { CompanyDoorPage } from '../sales/CompanyDoor';
+import { forgetBuy, keepBuy, pendingBuy } from '../sales/pendingBuy';
 import { DOOR_PATH, WEB_PATH } from '../sales/texts';
 import { Visit } from '../web/Visit';
 import { BookPage } from '../support/Book';
@@ -24,7 +25,7 @@ import { GuestDoor } from '../teachers/GuestDoor';
 import { PresentationPage } from '../teachers/PresentationPage';
 import { texts as teacherTexts } from '../teachers/texts';
 import { applyBrand, applyNeutral } from '../theme/brand';
-import { applyLevel } from '../theme/level';
+import { applyAges, applyLevel } from '../theme/level';
 import { applyTab } from '../theme/tab';
 import { childLook, drawnAs } from '../theme/look';
 import { Button } from '../ui/Button';
@@ -293,6 +294,7 @@ function Pages({ onSites }: { onSites: (sites: Site[]) => void }) {
   }, [name, logo, brand_color]);
   useLayoutEffect(() => {
     if (look === null) return;
+    applyAges(look.level, look.other_ages);
     // «Crea tu sitio» va en neutro: los colores de la institución se ven solo en la muestra
     if (setup) return applyNeutral();
     // La pantalla de los niños conserva su letra y sus formas
@@ -309,6 +311,16 @@ function Pages({ onSites }: { onSites: (sites: Site[]) => void }) {
       history.replaceState(null, '', hrefOf('/'));
     setView(next);
   }, []);
+  // Quien quiso comprar sin haber ingresado sigue con esa compra, no con el inicio
+  useEffect(() => {
+    if (state.kind !== 'ready' || view.kind !== 'home' || !['/', DOOR_PATH].includes(currentPath()))
+      return;
+    const { role, child, visit } = view.me;
+    const course = role === 'STUDENT' && !child && !visit ? pendingBuy() : null;
+    if (course === null) return;
+    forgetBuy();
+    navigate('/catalogo', { replace: true, open: course });
+  }, [state.kind, view]);
   const web = look?.web === true;
   /** En la dirección principal se vería la página pública: quien sale o quiere entrar va a la puerta. */
   const toDoor = useCallback(() => {
@@ -397,7 +409,22 @@ function Pages({ onSites }: { onSites: (sites: Site[]) => void }) {
   // La dirección principal es la página pública para quien no ingresó; un enlace a otra pantalla sigue pidiendo ingresar
   const outside = view.kind === 'garden' || (view.kind === 'sign-in' && !view.problem);
   if (institution.web && (path === WEB_PATH || (path === '/' && outside)))
-    return <Visit institution={institution} onEnter={() => navigate(DOOR_PATH)} />;
+    return (
+      <Visit
+        institution={institution}
+        onEnter={() => navigate(DOOR_PATH)}
+        onBuy={
+          view.kind !== 'home'
+            ? (course) => {
+                keepBuy(course);
+                navigate(DOOR_PATH);
+              }
+            : view.me.role === 'STUDENT' && !view.me.child
+              ? (course) => navigate('/catalogo', { open: course })
+              : undefined
+        }
+      />
+    );
 
   if (path === BOOK_PATH)
     return (

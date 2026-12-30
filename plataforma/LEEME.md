@@ -96,7 +96,7 @@ docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh
 - Al pie de cada elemento, el alumno pasa al siguiente y, al cerrar una sección, a la próxima (`courses/StepNav.tsx`; el orden está en `courses/steps.ts`).
 - Una institución es `KINDER`, `PRIMARY`, `SCHOOL`, `HIGHER`, `ACADEMY`, `CENTER` o `COMPANY` (`tenant_settings.level`), y un curso puede usar otro (`courses.level`; vacío es el de la institución).
 - La interfaz pone el nivel en `data-level` y `index.css` cambia los valores: letra, tamaños, colores y formas. Casi ningún componente pregunta en qué nivel está. Los colores están también en `theme/palette.ts`, y una prueba revisa su contraste.
-- La excepción es la pantalla de los niños (`frontend/src/kids`): la ve el alumno cuyos cursos son todos de kinder (`child` en `/session`). Lo que puede llevar un curso de kinder está en `ItemType::isForChildren()`, y publicar lo comprueba.
+- La excepción es la pantalla de los niños (`frontend/src/kids`): la ve el alumno cuyos cursos son todos de kinder (`child` en `/session`). Lo que puede llevar un curso de kinder está en `ItemType::isForChildren()`, y lo demás no se muestra.
 - Con el ingreso por dibujo la sesión solo llega a sus cursos y a sus archivos (`Authenticate`). Si agregas una ruta que un niño necesita, permítela ahí. El ingreso abierto de cada sección está en `classroom_doors`.
 
 ## Archivos
@@ -105,7 +105,7 @@ Se guardan en `storage/app/files`, fuera de la carpeta pública y con un nombre 
 Hay un tope por día para cada persona (300 MB un alumno, 3 GB el personal) y otro por institución (20 GB, `INSTITUCION_GB` en producción). Lo que se subió y nadie llegó a usar se borra solo cada madrugada. Si agregas una tabla que guarda archivos, inclúyela en `app.files_unused`: si no, se borrarían.
 
 ## Cursos
-El docente arma un borrador; los alumnos ven la última versión publicada, que es una foto del curso (`course_versions`). Las condiciones (fechas, orden, «después de») se comprueban cada vez que el alumno abre algo.
+No hay botón de publicar: un curso está visible u oculto. Visible, cada cambio saca solo una foto (`course_versions`), que es lo que ven los alumnos; lo que está a medio escribir sigue como lo veían, o no aparece. Oculto, `published_version_id` queda vacío y nadie lo encuentra; el personal sigue leyendo la última foto (`LastVersion`). Las condiciones (fechas, orden, «después de») se comprueban cada vez que el alumno abre algo.
 
 ## Preguntas y actividades
 - Hay un banco general por institución y uno por curso; se crean solos. Una pregunta del general se usa en un curso sin copiarla.
@@ -161,7 +161,7 @@ Tarea: texto o archivos de hasta 25 MB, con plazo. Tarde puede no aceptarse, ace
 Notas:
 - Se guardan en porcentaje. Solo `GradingScale` las convierte a la escala, y solo `CourseGrade` calcula el promedio. Si una pantalla necesita una nota, se la pide a ellos.
 - Cambiar una nota a mano exige un motivo. Se inserta en `gradebook_overrides` o `grade_overrides` junto con la anterior; nada se edita ni se borra.
-- El administrador elige la escala de la institución en *Cursos*. Un curso puede usar otra. Pesos y grupos están en la pestaña *Evaluaciones*, y el alumno los ve al publicar.
+- El administrador elige la escala de la institución en *Cursos*. Un curso puede usar otra. Pesos y grupos están en la pestaña *Evaluaciones*, y el alumno los ve al guardar.
 - Un cuestionario o una tarea con entregas no se puede quitar del curso.
 
 ## Practicar y Mi ruta

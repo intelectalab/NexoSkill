@@ -106,6 +106,19 @@ final readonly class QuestionList implements QuestionCatalog
             ->mapWithKeys(fn (object $q): array => [$q->id => ['id' => $q->id, 'kind' => $q->kind, 'stem' => $q->stem]])->all();
     }
 
+    /**
+     * Con qué se reconoce cada una, publicada o no.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, string>
+     */
+    public function stems(array $ids): array
+    {
+        /** @var array<string, string> */
+        return $ids === [] ? [] : DB::table('question_versions as v')->whereIn('v.question_id', $ids)->orderBy('v.version_number')
+            ->pluck(DB::raw(self::TITLE.' as stem'), 'v.question_id')->all();
+    }
+
     public function bring(string $courseId, array $ids): void
     {
         $this->courses->authorize($courseId);

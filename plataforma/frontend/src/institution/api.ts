@@ -34,6 +34,8 @@ export interface Institution {
   look?: Look;
   /** Existía antes de la letra y los bordes de ahora: conserva los suyos. */
   classic_look?: boolean;
+  /** También da cursos para otras edades: al armarlos se ofrecen todos los aspectos. */
+  other_ages?: boolean;
   template?: Template;
   /** Su administrador todavía no pasó por «Crea tu sitio». */
   needs_setup?: boolean;
@@ -303,11 +305,12 @@ export const api = {
     request<Data<Person>>('POST', `/people/${id}/children/${student}/confirm`).then(data),
   removeChild: (id: string, student: string) =>
     request<Data<Person>>('DELETE', `/people/${id}/children/${student}`).then(data),
-  importStudents: (file: File, signed: boolean, onlyFit: boolean) => {
+  importStudents: (file: File, signed: boolean, onlyFit: boolean, free = false) => {
     const body = new FormData();
     body.set('file', file);
     if (signed) body.set('signed', '1');
     if (onlyFit) body.set('only_fit', '1');
+    if (free) body.set('free', '1');
     return request<Data<ImportResult>>('POST', '/people/import', { body }).then(data);
   },
 };

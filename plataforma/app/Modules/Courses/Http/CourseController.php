@@ -35,10 +35,18 @@ final readonly class CourseController
         return new JsonResponse(['data' => $cards->of($request->string('q')->squish()->value(), $person->isAdministrator() ? null : $person->id()), 'categories' => $setup->categories()]);
     }
 
-    public function store(Request $request, WriteCourse $write): JsonResponse
+    public function store(Request $request, WriteCourse $write, PublishCourse $publish): JsonResponse
     {
+        $request->validate(['visible' => ['boolean']]);
         // En el código, «section»; en pantalla, siempre «módulo». Unidad, sección y módulo son lo mismo
-        return new JsonResponse(['data' => $this->draft->show($write->create($request->all(), ['Módulo 1'])['id'])], 201);
+        $id = DB::transaction(function () use ($request, $write, $publish): string {
+            $id = $write->create($request->all(), ['Módulo 1'])['id'];
+            $this->showIfAsked($request, $id, $publish);
+
+            return $id;
+        });
+
+        return new JsonResponse(['data' => $this->draft->show($id)], 201);
     }
 
     /** Qué formas de matrícula permite la institución, y qué cursos siguen con una que ya no. */
@@ -59,11 +67,18 @@ final readonly class CourseController
     }
 
     /** Empezar desde otro curso. */
-    public function copy(Request $request, string $course, CopyCourse $copy): JsonResponse
+    public function copy(Request $request, string $course, CopyCourse $copy, CourseSetup $setup, PublishCourse $publish): JsonResponse
     {
         $this->access->authorize($course);
-        $request->validate(['title' => ['required', 'string', 'max:160'], 'starts_on' => ['nullable', 'date_format:Y-m-d']], ['title.*' => 'Escribe el nombre del curso, de hasta 160 letras.', 'starts_on.*' => 'Elige una fecha.']);
-        $id = $copy($course, $request->string('title')->squish()->value(), $request->string('starts_on')->value() ?: null, teaches: ! $this->access->person()->isAdministrator());
+        $request->validate(['title' => ['required', 'string', 'max:160'], 'starts_on' => ['nullable', 'date_format:Y-m-d'], 'visible' => ['boolean']], ['title.*' => 'Escribe el nombre del curso, de hasta 160 letras.', 'starts_on.*' => 'Elige una fecha.']);
+        $id = DB::transaction(function () use ($request, $course, $copy, $setup, $publish): string {
+            $id = $copy($course, $request->string('title')->squish()->value(), $request->string('starts_on')->value() ?: null, teaches: ! $this->access->person()->isAdministrator());
+            // El del original no se copia: es único
+            $request->filled('short_name') && $setup->save($id, $request->only('short_name'));
+            $this->showIfAsked($request, $id, $publish);
+
+            return $id;
+        });
 
         return new JsonResponse(['data' => $this->draft->show($id)], 201);
     }
@@ -158,12 +173,28 @@ final readonly class CourseController
         return new JsonResponse(['data' => $this->draft->show($course)]);
     }
 
+    /** «Visible para los estudiantes». */
+    public function visible(Request $request, string $course, CourseSetup $setup, PublishCourse $publish): JsonResponse
+    {
+        $this->access->authorize($course);
+        $request->validate(['visible' => ['required', 'boolean']]);
+        $request->boolean('visible') ? $publish($course) : $setup->hide($course);
+
+        return new JsonResponse(['data' => $this->draft->show($course)]);
+    }
+
+    /** Muestra ya lo que dejó quien edita y no puede mostrarlo, o lo que se corrigió fuera del curso. */
     public function publish(string $course, PublishCourse $publish): JsonResponse
     {
         $this->access->authorize($course);
-        $number = $publish($course);
 
-        return new JsonResponse(['data' => ['version' => $number]]);
+        return new JsonResponse(['data' => $publish($course)]);
+    }
+
+    /** Quien no puede mostrar cursos los crea ocultos. */
+    private function showIfAsked(Request $request, string $courseId, PublishCourse $publish): void
+    {
+        $request->boolean('visible') && $this->access->person()->may('courses.publish') && $publish($courseId);
     }
 
     /** Solo el administrador elige a los docentes: nadie se agrega solo a un curso ajeno. */

@@ -32,7 +32,7 @@ export function Check({
         </p>
       )}
       {error && (
-        <p id={id} className="text-bad font-semibold">
+        <p id={id} className="text-bad">
           {error}
         </p>
       )}

@@ -51,7 +51,7 @@ final readonly class GuestLinks
     {
         $this->courses->authorize($courseId);
         if ($this->courses->published($courseId) === null) {
-            throw ValidationException::withMessages(['course_id' => 'Publica el curso antes de compartirlo: tus alumnos ven solo lo publicado.']);
+            throw ValidationException::withMessages(['course_id' => 'Este curso está oculto. Muéstralo a tus alumnos antes de compartirlo.']);
         }
         if (! $this->plan->fits('STUDENTS')) {
             throw ValidationException::withMessages(['max_guests' => 'Tus enlaces abiertos ya llenaron el límite de alumnos de tu cuenta. Cierra uno para abrir otro.']);

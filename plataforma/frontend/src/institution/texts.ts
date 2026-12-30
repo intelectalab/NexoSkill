@@ -24,6 +24,8 @@ export const texts = {
     password: 'Contraseña',
     submit: 'Ingresar',
     detail: 'Usa los datos que te dio tu institución.',
+    toBuy: 'Ingresa para seguir con tu compra.',
+    toBuyNew: 'Para seguir con tu compra, ingresa o crea tu cuenta.',
     noAccount: '¿Todavía no tienes cuenta? Pídela a tu institución.',
     other: 'Ir a otra institución',
     forgot: 'Olvidé mi contraseña',
@@ -541,6 +543,7 @@ export const texts = {
     file: 'Archivo de Excel o CSV',
   },
   import: {
+    enterFree: 'Cargar y matricular sin pagar',
     onlyFirst: (n: number) =>
       n === 1 ? 'Agregar solo el primero' : `Agregar los primeros ${String(n)}`,
     title: 'Cargar lista de alumnos',

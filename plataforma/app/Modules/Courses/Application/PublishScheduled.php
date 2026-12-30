@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
-/** Publica los cursos que llegaron a su fecha, a nombre de quien los programó. Correr dos veces no repite nada. */
+/** Muestra los cursos ocultos que llegaron a su fecha, a nombre de quien los programó. Correr dos veces no repite nada. */
 final class PublishScheduled implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
@@ -39,7 +39,7 @@ final class PublishScheduled implements ShouldBeUnique, ShouldQueue
                         $this->giveUp((string) $course->id, implode(' ', $e->errors()['publish'] ?? [$e->getMessage()]));
                     } catch (Throwable $e) {
                         report($e);
-                        $this->giveUp((string) $course->id, 'Ocurrió un problema al publicar. Publícalo a mano.');
+                        $this->giveUp((string) $course->id, 'Ocurrió un problema al mostrarlo. Muéstralo a mano.');
                     }
                 }
             });

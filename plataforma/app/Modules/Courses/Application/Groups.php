@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Courses\Application\Contracts\CourseSales;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Shared\Tenancy\TenantContext;
@@ -13,20 +14,22 @@ use Illuminate\Support\Str;
 /** Secciones de alumnos, como «4.º A 2027». Quien entra a una sección entra a sus cursos. */
 final readonly class Groups
 {
-    public function __construct(private AuditTrail $audit, private TenantContext $context, private StudentDirectory $students, private Enrollments $enrollments) {}
+    public function __construct(private AuditTrail $audit, private TenantContext $context, private StudentDirectory $students, private Enrollments $enrollments, private CourseSales $sales) {}
 
     /** @return array<int, array<string, mixed>> */
     public function list(): array
     {
         $courses = DB::table('course_groups as g')->join('courses as c', 'c.id', '=', 'g.course_id')->orderBy('c.title')
-            ->get(['g.group_id', 'c.id', 'c.title'])->groupBy('group_id');
+            ->get(['g.group_id', 'c.id', 'c.title']);
+        $sold = $this->sales->inParts(array_values(array_map(strval(...), $courses->pluck('id')->unique()->all())));
+        $courses = $courses->groupBy('group_id');
 
         return DB::table('groups')->leftJoin('group_members as m', 'm.group_id', '=', 'groups.id')
             ->groupBy('groups.id', 'groups.name')->orderBy('groups.name')
             ->get(['groups.id', 'groups.name', DB::raw('count(m.user_id) as members')])
             ->map(fn (object $g): array => [
                 'id' => $g->id, 'name' => $g->name, 'members' => (int) $g->members,
-                'courses' => $courses->get($g->id)?->map(fn (object $c): array => ['id' => $c->id, 'title' => $c->title])->values()->all() ?? [],
+                'courses' => $courses->get($g->id)?->map(fn (object $c): array => ['id' => $c->id, 'title' => $c->title, 'in_parts' => $sold[$c->id] ?? null])->values()->all() ?? [],
             ])->values()->all();
     }
 

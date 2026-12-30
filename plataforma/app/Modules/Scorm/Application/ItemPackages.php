@@ -90,7 +90,7 @@ final readonly class ItemPackages implements ScormItems
     {
         return match ($settings['package']['status'] ?? null) {
             'READY' => null,
-            'CHECKING' => 'todavía se está revisando su paquete. Prueba en un minuto.',
+            'CHECKING' => 'todavía se está revisando su paquete.',
             default => 'le falta el paquete, o no se admitió. Sube otro.',
         };
     }

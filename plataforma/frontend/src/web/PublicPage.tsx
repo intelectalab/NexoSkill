@@ -52,6 +52,7 @@ export function PublicPage({
   country,
   edit,
   onAsk,
+  onBuy,
   onEnter,
   onLegal,
 }: {
@@ -69,6 +70,8 @@ export function PublicPage({
   edit?: PageEdit;
   /** Null: una consulta de cualquier cosa. */
   onAsk: (wanted: Wanted | null) => void;
+  /** Sin él no se ofrece comprar: quien mira ya ingresó y no es alumno. */
+  onBuy?: ((course: string) => void) | undefined;
   onEnter: () => void;
   onLegal: (which: 'terms' | 'privacy') => void;
 }) {
@@ -165,7 +168,7 @@ export function PublicPage({
       </Appear>
     );
   const inside = (section: Section) => (
-    <Inside {...{ section, page, stock, onAsk, edit, send, country }} />
+    <Inside {...{ section, page, stock, onAsk, onBuy, edit, send, country }} owner={owner.name} />
   );
   const menu = shown.filter((s) => s.menu);
   const social = NETWORKS.flatMap((n) => (page[n] ? [[n, page[n]] as const] : []));

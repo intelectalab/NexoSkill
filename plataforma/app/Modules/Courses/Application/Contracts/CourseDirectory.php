@@ -31,6 +31,14 @@ interface CourseDirectory
     public function questionsInUse(array $questionIds): array;
 
     /**
+     * Dónde se usa cada una, también en los simulacros. Sin ninguna, no sale.
+     *
+     * @param  list<string>  $questionIds
+     * @return array<string, list<string>>
+     */
+    public function whereUsed(array $questionIds): array;
+
+    /**
      * Las preguntas que están en algún cuestionario, en borrador o publicado. Nadie las ve antes de rendirlo.
      *
      * @return list<string>
@@ -67,11 +75,21 @@ interface CourseDirectory
     public function items(array $itemIds): array;
 
     /**
-     * La foto publicada, o null si todavía no se publicó.
+     * La foto publicada, o null si está oculto.
      *
      * @return array<string, mixed>|null
      */
     public function published(string $courseId): ?array;
+
+    /**
+     * Para el personal: la foto publicada o, si el curso está oculto, la última que tuvo. A un alumno, solo la publicada.
+     *
+     * @return array<string, mixed>|null null: nunca se mostró
+     */
+    public function lastPublished(string $courseId): ?array;
+
+    /** Algo de fuera del curso pudo resolver lo que los alumnos todavía no ven: se vuelve a mirar. */
+    public function recheck(string $courseId): void;
 
     /** @return list<string> los alumnos que hoy están en el curso */
     public function students(string $courseId): array;

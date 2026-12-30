@@ -8,7 +8,7 @@ use App\Shared\Tenancy\TenantContext;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
-/** Publica un cambio que esperaba al antivirus, a nombre de quien lo hizo. */
+/** Muestra un cambio que esperaba al antivirus, a nombre de quien lo hizo. */
 final class RetryPublish implements ShouldQueue
 {
     use Queueable;
@@ -20,7 +20,7 @@ final class RetryPublish implements ShouldQueue
     public static function for(string $courseId, int $attempt): void
     {
         $context = app(TenantContext::class);
-        dispatch(new self((string) $context->tenantId(), (string) $context->userId(), $courseId, $attempt))->delay(20 * $attempt);
+        dispatch(new self((string) $context->tenantId(), (string) $context->userId(), $courseId, $attempt))->delay(20 * $attempt)->afterCommit();
     }
 
     public function handle(TenantContext $context, PublishChanges $publish): void

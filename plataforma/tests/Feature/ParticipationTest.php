@@ -181,7 +181,7 @@ it('hay un voto por persona aunque se repita la petición, y el cupo se respeta'
     $vote($air)->assertForbidden();
     // Quitar una opción votada borraría votos: se dice al publicar
     ($this->edit)([...$settings, 'options' => [['id' => $water, 'label' => 'Agua dulce', 'capacity' => 1], ['label' => 'Tierra']]])->assertOk();
-    $this->school->call('POST', "/courses/{$this->course}/publish")->assertJsonValidationErrorFor('publish');
+    $this->school->call('POST', "/courses/{$this->course}/publish")->assertOk()->assertJsonPath('data.problem', fn (string $why): bool => str_contains($why, 'ya tiene'));
     // Al volver a escribirla es la misma opción, con sus votos
     ($this->edit)([...$settings, 'options' => [['label' => 'aire'], ['id' => $water, 'label' => 'Agua dulce', 'capacity' => 1]]])->assertOk();
     $this->school->call('POST', "/courses/{$this->course}/publish")->assertOk();
@@ -218,7 +218,7 @@ it('una encuesta anónima se responde una vez y no dice de quién es', function 
     $this->school->call('POST', "/courses/{$this->course}/publish")->assertOk();
     $questions[0]['text'] = '¿No te gustó?';
     ($this->edit)([...$settings, 'questions' => $questions])->assertOk();
-    $this->school->call('POST', "/courses/{$this->course}/publish")->assertJsonValidationErrorFor('publish');
+    $this->school->call('POST', "/courses/{$this->course}/publish")->assertOk()->assertJsonPath('data.problem', fn (string $why): bool => str_contains($why, 'ya tiene'));
 });
 
 it('una encuesta anónima se muestra de 5 en 5, y completa cuando cierra', function (): void {

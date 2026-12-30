@@ -23,32 +23,36 @@ final class AppearanceController
     {
         Look::prepare($request);
         $request->validate(
-            [...Look::rules(), 'level' => ['sometimes', 'required', Rule::enum(Level::class)]],
-            [...Look::messages(), 'level.*' => 'Elige un tipo de institución.'],
+            [...Look::rules(), 'level' => ['sometimes', 'required', Rule::enum(Level::class)], 'other_ages' => ['sometimes', 'required', 'boolean']],
+            [...Look::messages(), 'level.*' => 'Elige un tipo de institución.', 'other_ages.*' => 'Elige sí o no.'],
         );
-        /** @var array<string, string|null> $wanted */
+        /** @var array<string, string|bool|null> $wanted */
         $wanted = $request->only(['brand_color', 'level', 'style']);
         if ($request->has('look')) {
             $wanted['look_json'] = Look::toJson($request->array('look'));
         }
 
+        if ($request->has('other_ages')) {
+            $wanted['other_ages'] = $request->boolean('other_ages');
+        }
+
         if (! $features->ownBrand()) {
-            // Su plan no la trae: solo puede cambiar de tipo. El logo va aparte y siempre se puede
-            $wanted = array_intersect_key($wanted, ['level' => 0]);
+            // Su plan no la trae: solo puede cambiar de tipo y decir para qué edades da cursos. El logo va aparte y siempre se puede
+            $wanted = array_intersect_key($wanted, ['level' => 0, 'other_ages' => 0]);
         }
 
         $saved = DB::transaction(function () use ($wanted, $context, $request): array {
             // La base solo deja cambiar la fila de esta institución, y solo a su administrador.
-            $before = (array) DB::table('tenant_settings')->lockForUpdate()->sole(['brand_color', 'level', 'style', 'look_json']);
+            $before = (array) DB::table('tenant_settings')->lockForUpdate()->sole(['brand_color', 'level', 'style', 'look_json', 'other_ages']);
             // La base guarda las claves en su orden y con espacios: se comparan escritas igual
             $before['look_json'] = Look::toJson(Look::of($before['look_json']));
-            $changes = array_filter($wanted, fn (?string $value, string $field): bool => $value !== $before[$field], ARRAY_FILTER_USE_BOTH);
+            $changes = array_filter($wanted, fn (string|bool|null $value, string $field): bool => $value !== $before[$field], ARRAY_FILTER_USE_BOTH);
 
             if ($changes !== []) {
                 DB::table('tenant_settings')->update([...$changes, 'updated_at' => now()]);
                 $log = [];
                 foreach ($changes as $field => $value) {
-                    $log[$field] = $field === 'look_json' ? [Look::of($before[$field]), Look::of($value)] : [$before[$field], $value];
+                    $log[$field] = $field === 'look_json' ? [Look::of($before[$field]), Look::of(is_string($value) ? $value : null)] : [$before[$field], $value];
                 }
                 $this->audit($context, $request, 'institution.appearance_changed', $log);
             }
@@ -59,7 +63,7 @@ final class AppearanceController
             $look = $saved['look_json'];
             unset($saved['look_json']);
 
-            return [...$saved, 'look' => Look::of($look), 'template' => Template::of((string) $saved['level'], DB::table('tenant_settings')->value('template_json'))];
+            return [...$saved, 'look' => Look::of(is_string($look) ? $look : null), 'template' => Template::of((string) $saved['level'], DB::table('tenant_settings')->value('template_json'))];
         });
 
         return new JsonResponse(['data' => $saved]);

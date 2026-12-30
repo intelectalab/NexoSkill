@@ -180,7 +180,7 @@ final readonly class Survey
     /** Para el personal la sala nunca cierra: la fecha está en lo publicado. */
     private function ended(Room $room): bool
     {
-        foreach ($this->courses->published($room->courseId)['sections'] ?? [] as $section) {
+        foreach ($this->courses->lastPublished($room->courseId)['sections'] ?? [] as $section) {
             foreach ($section['items'] as $item) {
                 if ($item['id'] === $room->itemId) {
                     return $item['closes_at'] !== null && now()->gte(Carbon::parse($item['closes_at']));

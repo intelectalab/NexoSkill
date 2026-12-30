@@ -212,9 +212,11 @@ export interface Draft {
   self_enroll?: boolean;
   /** Las formas de entrar que permite la institución. */
   ways?: ('SELF' | 'KEY')[];
+  /** Se vende por módulos y estas cuotas todavía no abren ninguno. */
+  empty_parts?: number[];
   /** Se publica solo en ese momento. */
   publish_at?: string | null;
-  /** Por qué no pudo. */
+  /** Lo que los alumnos todavía no ven, y por qué. */
   publish_problem?: string | null;
   archived?: boolean;
   sections: {
@@ -315,7 +317,7 @@ export interface Group {
   id: string;
   name: string;
   members: number;
-  courses: { id: string; title: string }[];
+  courses: { id: string; title: string; in_parts?: InParts }[];
 }
 
 /** Solo en los cursos de kinder. */
@@ -497,7 +499,11 @@ export interface Participant extends Person {
   ends_on: string | null;
   progress: number;
   up_to_date?: boolean | null;
+  /** Está sin haber comprado. Solo lo recibe quien lleva las ventas. */
+  no_order?: boolean;
 }
+/** El curso se paga por partes: quien entra a mano lo tiene todo abierto. */
+export type InParts = 'MODULES' | 'PARTS' | null;
 
 export interface AddResult {
   added: number;
@@ -532,15 +538,29 @@ export const courses = {
       { signal },
     ),
   /** Empezar desde otro: todo menos sus alumnos, sus entregas y sus notas. */
-  copy: (id: string, title: string, starts_on: string | null) =>
-    request<Data<Draft>>('POST', `/courses/${id}/copy`, { body: { title, starts_on } }).then(draft),
+  copy: (
+    id: string,
+    title: string,
+    starts_on: string | null,
+    more: { short_name?: string | null; visible?: boolean } = {},
+  ) =>
+    request<Data<Draft>>('POST', `/courses/${id}/copy`, {
+      body: { title, starts_on, ...more },
+    }).then(draft),
   archive: (id: string, archived: boolean) =>
     request<undefined>('PUT', `/courses/${id}/archived`, { body: { archived } }),
-  /** Null: ya no se publica solo. */
+  /** Null: ya no se muestra solo. */
   schedule: (id: string, at: string | null) =>
     request<Data<Draft>>('PUT', `/courses/${id}/schedule`, { body: { at } }).then(draft),
-  create: (title: string, category: string | null) =>
-    request<Data<Draft>>('POST', '/courses', { body: { title, category } }).then(draft),
+  /** Sin decir otra cosa, nace oculto. */
+  create: (body: {
+    title: string;
+    short_name?: string | null;
+    category?: string | null;
+    visible?: boolean;
+  }) => request<Data<Draft>>('POST', '/courses', { body }).then(draft),
+  visible: (id: string, visible: boolean) =>
+    request<Data<Draft>>('PUT', `/courses/${id}/visible`, { body: { visible } }).then(draft),
   get: (id: string, signal?: AbortSignal) =>
     request<Data<Draft>>('GET', `/courses/${id}`, signal ? { signal } : {}).then(draft),
   settings: (id: string, body: SetupInput) =>
@@ -548,8 +568,12 @@ export const courses = {
   /** Null la quita. */
   cover: (id: string, cover: Scene | null) =>
     request<Data<Draft>>('PUT', `/courses/${id}/cover`, { body: { cover } }).then(draft),
+  /** Muestra ya lo que esperaba: cambios de quien no puede mostrarlos, o algo que se corrigió fuera. */
   publish: (id: string) =>
-    request<Data<{ version: number }>>('POST', `/courses/${id}/publish`).then(data),
+    request<Data<{ version: number | null; problem: string | null }>>(
+      'POST',
+      `/courses/${id}/publish`,
+    ).then(data),
   teachers: (id: string, teacher_ids: string[]) =>
     request<undefined>('PUT', `/courses/${id}/teachers`, { body: { teacher_ids } }),
   addSection: (id: string, title: string) =>
@@ -633,6 +657,7 @@ export const courses = {
         /** Todos los que están o estuvieron. */
         students: Participant[];
         groups: { id: string; name: string }[];
+        in_parts?: InParts;
         /** Quien espera un cupo, por orden. `told_at`: ya se le avisó y falta que compre. */
         waiting?: {
           id: string;

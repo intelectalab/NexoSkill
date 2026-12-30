@@ -7,6 +7,7 @@ const addresses = {
   evaluations: 'evaluaciones',
   grades: 'calificaciones',
   people: 'participantes',
+  announcements: 'anuncios',
   bank: 'banco',
   attendance: 'asistencia',
   day: 'agenda',

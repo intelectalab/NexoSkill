@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { InstitutionPage } from '../institution/InstitutionPage';
+import { pendingBuy } from '../sales/pendingBuy';
 import { PLAIN } from '../template';
 import type { Page, Section } from './api';
 import { PRESETS, withPreset } from './presets';
@@ -271,7 +272,9 @@ it('sin marca propia quedan los textos y el contacto; y se puede apagar', async 
     expect(screen.queryByRole('button', { name })).toBeNull();
   expect(screen.queryByLabelText('Imagen')).toBeNull();
   routes['PUT /institution/web/open'] = { data: { ...state, open: false } };
-  await userEvent.click(screen.getByRole('button', { name: 'Apagar' }));
+  const shows = screen.getByRole('switch', { name: 'Mostrar la página pública' });
+  expect(shows).toBeChecked();
+  await userEvent.click(shows);
   expect(await screen.findByText(/Apagada: quien llega ve la pantalla de ingreso/)).toBeVisible();
   expect(screen.queryByRole('link', { name: 'Abrir la página' })).toBeNull();
 });
@@ -418,4 +421,144 @@ it('el aviso, el botón de WhatsApp y las secciones nuevas se ven en la página'
   );
   await userEvent.click(screen.getByRole('button', { name: 'Matrícula abierta' }));
   expect(await screen.findByRole('dialog')).toBeVisible();
+});
+
+const ID = '11111111-2222-4333-8444-555555555555';
+const sewing = {
+  ...course('Costura', false),
+  id: ID,
+  buy: true,
+  sections: [{ title: 'Primeras puntadas', items: 2 }],
+};
+
+it('la tarjeta cuenta lo que se eligió y omite lo que el curso no tiene', async () => {
+  const full = { ...sewing, certificate: true, access_days: 90, category: 'Oficios' };
+  const bare = { ...course('Bordado', false), certificate: false, access_days: null };
+  const own = { courses: [full, bare] };
+  visit([part('COURSES')], {}, own);
+  open('/');
+  // Sin tocar nada, lo de siempre
+  expect(await screen.findAllByText('S/ 80.00')).toHaveLength(2);
+  expect(screen.getByText('Oficios')).toBeVisible();
+  expect(screen.queryByText(/Entrega certificado/)).toBeNull();
+  cleanup();
+  visit([part('COURSES', { show: ['CERTIFICATE', 'ACCESS'] })], {}, own);
+  open('/');
+  expect(await screen.findByText('Acceso por 90 días · Entrega certificado')).toBeVisible();
+  expect(screen.getAllByText(/certificado/)).toHaveLength(1);
+  for (const gone of ['S/ 80.00', 'Oficios', 'Qué trae'])
+    expect(screen.queryByText(gone)).toBeNull();
+  // Sin precio a la vista no se ofrece pagarlo
+  expect(screen.queryByRole('button', { name: /^Comprar/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Me interesa: Costura' })).toBeVisible();
+});
+
+it('en el editor se elige qué mostrar en cada tarjeta, y se ve al momento', async () => {
+  const preview = await edit();
+  expect(within(preview).getAllByText('S/ 80.00')).toHaveLength(2);
+  await userEvent.click(screen.getByRole('button', { name: 'Editar: Cursos destacados' }));
+  const group = within(
+    screen.getByRole('group', { name: 'Qué mostrar en cada tarjeta', hidden: true }),
+  );
+  const box = (name: string) => group.getByRole('checkbox', { name, hidden: true });
+  expect(box('Precio y cuotas')).toBeChecked();
+  expect(box('Si entrega certificado')).not.toBeChecked();
+  await userEvent.click(box('Precio y cuotas'));
+  await userEvent.click(box('Si entrega certificado'));
+  expect(within(preview).queryByText('S/ 80.00')).toBeNull();
+  await waitFor(() => {
+    const show = body('PUT /institution/web').sections?.[1]?.show;
+    expect(show).toContain('CERTIFICATE');
+    expect(show).not.toContain('PRICE');
+  });
+});
+
+it('la imagen y el nombre abren «Qué trae» y llevan al botón, también con el teclado', async () => {
+  visit([part('COURSES')], {}, { courses: [sewing] });
+  open('/');
+  const name = await screen.findByRole('button', { name: 'Costura' });
+  const inside = screen.getByText('Primeras puntadas');
+  const want = screen.getByRole('button', { name: 'Me interesa: Costura' });
+  expect(inside).not.toBeVisible();
+  name.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(inside).toBeVisible();
+  expect(want).toHaveFocus();
+  cleanup();
+  open('/');
+  await screen.findByRole('button', { name: 'Costura' });
+  await userEvent.click(document.querySelector('[data-art]') as HTMLElement);
+  expect(screen.getByText('Primeras puntadas')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Me interesa: Costura' })).toHaveFocus();
+});
+
+it('pregunta por WhatsApp con el curso ya escrito, solo si hay número', async () => {
+  visit([part('COURSES')], { whatsapp: '51999888777' }, { courses: [sewing] });
+  open('/');
+  expect(
+    await screen.findByRole('link', { name: 'Preguntar por WhatsApp: Costura' }),
+  ).toHaveAttribute(
+    'href',
+    `https://wa.me/51999888777?text=${encodeURIComponent('Hola, quisiera información sobre el curso Costura de Centro Uno.')}`,
+  );
+  cleanup();
+  visit([part('COURSES')], {}, { courses: [sewing] });
+  open('/');
+  await screen.findByRole('button', { name: 'Costura' });
+  expect(screen.queryByRole('link', { name: /WhatsApp/ })).toBeNull();
+});
+
+const student = { id: 'a', first_name: 'Ana', last_name: 'D', email: null, role: 'STUDENT' };
+const catalog = {
+  data: [{ ...sewing, enrolled: false, order: null, trial: false }],
+  bundles: [],
+  plans: [],
+  areas: [],
+  subscription: null,
+};
+
+it('quien compra sin haber ingresado vuelve a su compra', async () => {
+  visit([part('COURSES')], {}, { courses: [sewing, { ...course('Bordado', false), buy: false }] });
+  open('/');
+  await userEvent.click(await screen.findByRole('button', { name: 'Comprar: Costura' }));
+  expect(screen.queryByRole('button', { name: 'Comprar: Bordado' })).toBeNull();
+  expect(location.pathname).toBe('/ingresar');
+  expect(await screen.findByText('Ingresa para seguir con tu compra.')).toBeVisible();
+  routes['POST /session'] = { data: { ...student, permissions: null } };
+  routes['GET /catalog'] = catalog;
+  await userEvent.type(screen.getByLabelText('Correo o código'), 'ana@ejemplo.test');
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'una clave');
+  await userEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
+  expect(await screen.findByRole('dialog', { name: /Costura/ })).toBeVisible();
+  expect(location.pathname).toBe('/catalogo');
+  // Una sola vez: la próxima visita empieza donde siempre
+  expect(localStorage.length).toBe(0);
+});
+
+it('al crear su cuenta desde el correo también vuelve, y nunca a una dirección de afuera', async () => {
+  const keep = (value: unknown) => localStorage.setItem('compra:/', JSON.stringify(value));
+  routes['GET /catalog'] = catalog;
+  keep({ course: ID, at: Date.now() });
+  open('/', { role: 'STUDENT' });
+  expect(await screen.findByRole('dialog', { name: /Costura/ })).toBeVisible();
+  for (const bad of [
+    { course: 'https://otrositio.test', at: Date.now() },
+    { course: '//otrositio.test', at: Date.now() },
+    { course: ID, at: Date.now() - 25 * 60 * 60 * 1000 },
+  ]) {
+    keep(bad);
+    expect(pendingBuy()).toBeNull();
+  }
+  localStorage.clear();
+});
+
+it('apagada, un enlace de un curso abre el ingreso, con el libro y los avisos legales a mano', async () => {
+  routes['GET /web/legal'] = { data: { terms: 'Se paga por adelantado.', privacy: null } };
+  open(`/?curso=${ID}`, { web: false });
+  expect(await screen.findByRole('heading', { name: 'Ingresa a tu cuenta' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Libro de Reclamaciones' })).toBeVisible();
+  await userEvent.click(await screen.findByRole('button', { name: 'Términos y condiciones' }));
+  expect(screen.getByText('Se paga por adelantado.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Política de privacidad' })).toBeNull();
+  expect(sent.some((s) => s.key === 'GET /web')).toBe(false);
 });

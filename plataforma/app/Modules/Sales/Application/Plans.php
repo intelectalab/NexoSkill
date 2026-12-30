@@ -64,7 +64,7 @@ final readonly class Plans
     {
         $courses = $this->scopes->resolve($courseIds, $categoryIds);
         if ($courses === []) {
-            throw ValidationException::withMessages(['courses' => 'Elige al menos un curso publicado, o una categoría que tenga alguno.']);
+            throw ValidationException::withMessages(['courses' => 'Elige al menos un curso visible para los alumnos, o una categoría que tenga alguno.']);
         }
         if (count($courses) < (int) $plan['included']) {
             throw ValidationException::withMessages(['included' => 'Son más que los cursos que marcaste.']);

@@ -150,7 +150,7 @@ it('en Cursos, un borrador no inventa avance ni notas', async () => {
   const table = await box('Cursos');
   const rows = (await table.findAllByRole('row')).slice(1);
   expect(rows[0]).toHaveTextContent('Circuitos940%6 de 8');
-  expect(rows[1]).toHaveTextContent('Borrador');
+  expect(rows[1]).toHaveTextContent('Oculto');
   expect(rows[1]).toHaveTextContent('Sin notas todavía');
 });
 

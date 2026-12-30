@@ -172,6 +172,7 @@ final class QuestionsServiceProvider extends ServiceProvider
             Route::post('questions/preview', [QuestionController::class, 'preview']);
             Route::prefix('questions/{question}')->whereUuid('question')->group(function (): void {
                 Route::get('/', [QuestionController::class, 'show']);
+                Route::get('look', [QuestionController::class, 'look']);
                 Route::put('/', [QuestionController::class, 'update'])->middleware('may:bank.edit');
                 Route::delete('/', [QuestionController::class, 'destroy'])->middleware('may:bank.edit');
                 Route::post('restore', [QuestionController::class, 'restore'])->middleware('may:bank.edit');

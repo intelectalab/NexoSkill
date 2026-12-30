@@ -79,7 +79,7 @@ export const texts = {
     progress: 'Avance',
     passing: 'Aprueban',
     open: 'Abrir',
-    draft: 'Borrador',
+    draft: 'Oculto',
     of: (n: number, all: number) => `${String(n)} de ${String(all)}`,
     noGrades: 'Sin notas todavía',
     empty: 'Todavía no dictas ningún curso.',
@@ -98,7 +98,7 @@ export const texts = {
     active: ['Alumnos activos', ''],
     entered: (days: string) => `Entraron en ${days}`,
     progress: ['Avance promedio', ''],
-    published: (n: number) => `${String(n)} ${plural(n, 'curso publicado', 'cursos publicados')}`,
+    published: (n: number) => `${String(n)} ${plural(n, 'curso visible', 'cursos visibles')}`,
     tickets: ['Consultas abiertas', ''],
     answered: (minutes: number | null) =>
       minutes === null

@@ -17,6 +17,7 @@ import { texts } from './texts';
  */
 export function NewHere({
   courseId,
+  id = null,
   kind: given = null,
   games = true,
   onSaved,
@@ -25,6 +26,8 @@ export function NewHere({
 }: {
   /** Null: va al banco general. */
   courseId: string | null;
+  /** Cambiar una que ya está en ese banco. */
+  id?: string | null;
   /** Ya se eligió de qué tipo. */
   kind?: string | null;
   games?: boolean;
@@ -42,11 +45,17 @@ export function NewHere({
     // React lleva el envío hasta el formulario de atrás, aunque esta ventana no esté dentro de él
     <div onSubmit={(e) => e.stopPropagation()}>
       <Dialog
-        title={kind === null ? texts.gallery.title : texts.gallery.fresh(kinds[kind]?.name ?? '')}
+        title={
+          id !== null
+            ? texts.look.edit
+            : kind === null
+              ? texts.gallery.title
+              : texts.gallery.fresh(kinds[kind]?.name ?? '')
+        }
         size="full"
         onClose={onClose}
       >
-        {kind === null ? (
+        {kind === null && id === null ? (
           <KindCards heading="h3" games={games} onCreate={setKind} />
         ) : bank === null ? (
           error ? (
@@ -58,7 +67,7 @@ export function NewHere({
           <QuestionEditor
             key={kind}
             bank={bank}
-            id={null}
+            id={id}
             kind={kind}
             inside
             onBank={setBank}

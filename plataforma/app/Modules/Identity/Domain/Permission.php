@@ -34,7 +34,7 @@ enum Permission: string
         return match ($this) {
             self::CreateCourses => 'Crear cursos',
             self::EditCourses => 'Editar los cursos',
-            self::PublishCourses => 'Publicar cursos',
+            self::PublishCourses => 'Mostrar los cursos a los alumnos',
             self::Enroll => 'Inscribir y retirar alumnos',
             self::Groups => 'Crear secciones y elegir a sus alumnos',
             self::Attendance => 'Asistencia, faltas y agenda del aula',

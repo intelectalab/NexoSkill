@@ -20,12 +20,12 @@ import { factsOf } from '../facts';
 import { Basic } from './Basic';
 import { Dates } from './Dates';
 import { Entry } from './Entry';
+import { Missing } from './Missing';
 import { Part } from './Part';
-import { Publish } from './Publish';
 import { Sale } from './Sale';
 import { Study } from './Study';
 import { sumOf } from './sums';
-import { checks } from './checks';
+import { lacks } from './checks';
 import { texts } from './texts';
 import { toInput, type Values, valuesOf } from './values';
 
@@ -33,15 +33,7 @@ type Step = keyof typeof texts.names;
 const placeOf = (step: Step) => `ajustes-${step}`;
 
 /** Los «Ajustes» de un curso, en una sola página: cada parte dice lo que tiene puesto y se abre para cambiarla. */
-export function Setup({
-  course,
-  onSaved,
-  onPublished,
-}: {
-  course: Draft;
-  onSaved: (next: Draft) => void;
-  onPublished: () => void;
-}) {
+export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draft) => void }) {
   const say = useSay();
   const [open, setOpen] = useState<Step[]>(['basic']);
   const [seen, setSeen] = useState<Step[]>(['basic']);
@@ -108,6 +100,7 @@ export function Setup({
           free={v.self_enroll}
           onFree={(self_enroll) => set({ self_enroll })}
           onChange={setOffer}
+          onModules={() => void courses.get(course.id).then(onSaved, () => undefined)}
         />
       ),
     entry: () => <Entry {...props} onSale={offer && offer.listed && offer.price !== null} />,
@@ -132,18 +125,10 @@ export function Setup({
         )}
       </>
     ),
-    publish: () => (
-      <Publish
-        course={course}
-        offer={offer}
-        before={auto.flush}
-        onSaved={onSaved}
-        onDone={onPublished}
-      />
-    ),
+    missing: () => <Missing course={course} offer={offer} />,
   };
-  // La misma cuenta que muestra «Revisar y publicar», para decirlo ya en la barra
-  const left = checks(course, offer).filter(([ready]) => !ready).length;
+  // Lo mismo que lista «Lo que falta», para decirlo ya en la barra
+  const left = lacks(course, offer);
   const onSale = offer?.listed ? offer.price : null;
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
@@ -171,17 +156,19 @@ export function Setup({
           >
             {whole ? texts.closeAll : texts.openAll}
           </button>
-          {/* Publicar es lo que se viene a hacer: va arriba, no al final de la última parte */}
-          {steps.includes('publish') && (
-            <Button
-              look={left === 0 ? 'main' : 'plain'}
+          {/* Solo ayuda: no impide nada */}
+          {left.length > 0 && (
+            <button
+              type="button"
+              title={left.join(', ')}
               onClick={() => {
-                show([...new Set([...open, 'publish'])] as typeof open);
-                document.getElementById(placeOf('publish'))?.scrollIntoView({ block: 'start' });
+                show([...new Set<Step>([...open, 'missing'])]);
+                document.getElementById(placeOf('missing'))?.scrollIntoView({ block: 'start' });
               }}
+              className="text-brand-ink min-h-11 font-semibold"
             >
-              {left === 0 ? texts.names.publish : texts.leftToDo(left)}
-            </Button>
+              {texts.leftToDo(left.length)}
+            </button>
           )}
         </div>
         <div className="border-line bg-surface divide-line divide-y overflow-clip rounded-2xl border">
@@ -274,6 +261,7 @@ function PaidCertificate({
   return (
     <div className="grid gap-1">
       {save.message && <Notice>{save.message}</Notice>}
+      {save.fields.opens && <Notice>{save.fields.opens}</Notice>}
       <Check checked={on} disabled={save.busy} onChange={save.run}>
         {t.certificate}
       </Check>

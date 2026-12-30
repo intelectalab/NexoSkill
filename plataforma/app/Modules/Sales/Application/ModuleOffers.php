@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Application;
 
+use App\Modules\Courses\Application\Contracts\CourseModules;
 use App\Modules\Courses\Application\Contracts\CourseSeats;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Sales\Domain\ModulePlan;
@@ -89,22 +90,64 @@ final readonly class ModuleOffers
         return max(1, min(ModulePlan::MOST - 1, count($sections) - (self::welcomes($sections) ? 1 : 0)));
     }
 
-    /** @param Terms $terms */
-    public function save(string $courseId, string $title, array $terms): void
+    /**
+     * Las cuotas que no abren ningún módulo del borrador.
+     *
+     * @return list<int>
+     */
+    public function emptyParts(string $courseId): array
+    {
+        return $this->context->elevate(function () use ($courseId): array {
+            $offer = DB::table('course_offers')->where('course_id', $courseId)->where('mode', 'MODULES')->first();
+            if ($offer === null || ! $this->features->mayPause()) {
+                return [];
+            }
+            $amounts = $this->amounts($offer);
+
+            return self::idle($this->map($offer, $this->sections($courseId)['draft'], $amounts), count($amounts) - 1);
+        });
+    }
+
+    /**
+     * @param  Terms  $terms
+     * @param  bool  $create  a cada cuota que se quede sin nada que abrir se le crea un módulo vacío
+     * @param  list<string>  $drop  módulos que se acaban de crear así y se deshacen; el que ya tiene algo dentro se queda
+     * @return array{created: list<string>, kept: list<string>}
+     */
+    public function save(string $courseId, string $title, array $terms, CourseModules $modules, bool $create = false, array $drop = []): array
     {
         if (! $this->features->mayPause()) {
             throw ValidationException::withMessages(['mode' => 'En kínder, primaria y colegio no se cierra un módulo por un pago. Véndelo en un solo pago o en cuotas.']);
         }
-        $sections = array_column($this->sections($courseId)['draft'], 'id');
-        $opens = $terms['modules'] === null ? null : array_filter(array_intersect_key($terms['modules'], array_flip($sections)), is_int(...));
-        if ($opens !== null && $opens !== [] && max($opens) > count($terms['parts'])) {
+        $last = count($terms['parts']);
+        $known = array_flip(array_column($this->sections($courseId)['draft'], 'id'));
+        $opens = $terms['modules'] === null ? null : array_filter(array_intersect_key($terms['modules'], $known), is_int(...));
+        if ($opens !== null && $opens !== [] && max($opens) > $last) {
             throw ValidationException::withMessages(['modules' => 'Elige un pago que exista para cada módulo.']);
         }
         $total = Money::cents($terms['initial']) + array_sum(array_map(Money::cents(...), $terms['parts']));
         if ($total > ($most = LocalMoney::currency())->most() * 100) {
             throw ValidationException::withMessages(['parts' => "El total no puede pasar de {$most->write($most->most())}."]);
         }
-        DB::transaction(function () use ($courseId, $title, $terms, $opens, $total): void {
+
+        return DB::transaction(function () use ($courseId, $title, $terms, $opens, $total, $modules, $create, $drop, $last): array {
+            $kept = $modules->dropEmpty($courseId, $drop);
+            $sections = $this->sections($courseId)['draft'];
+            $opens = $opens === null ? null : array_intersect_key($opens, array_flip(array_column($sections, 'id')));
+            $opens = $opens === null ? null : self::paired($opens, $sections, $last);
+            $created = [];
+            if ($create) {
+                $titles = self::missing($sections, $opens, $last, $terms['initial_opens_first']);
+                $created = $modules->add($courseId, $titles);
+                $opens = $opens === null ? null : $opens + array_combine($created, self::idle($opens, $last));
+                array_push($sections, ...array_map(fn (string $id, string $name): array => ['id' => $id, 'title' => $name, 'content' => false], $created, $titles));
+            }
+            // Sin ponerlo a la venta se guarda igual: se puede armar el plan de pagos antes que el contenido
+            $idle = $terms['listed'] ? self::idle($opens ?? self::inOrder($sections, $last, $terms['initial_opens_first']), $last) : [];
+            if ($idle !== []) {
+                $which = count($idle) === 1 ? "La cuota $idle[0] no abre" : 'Las cuotas '.implode(', ', array_slice($idle, 0, -1)).' y '.end($idle).' no abren';
+                throw ValidationException::withMessages(['opens' => "$which ningún módulo: quien pague no recibiría nada. Añade lo que falta, o quita la marca «A la venta»."]);
+            }
             $tenant = $this->context->tenantId();
             $row = ['mode' => 'MODULES', 'price' => Money::text($total), 'max_parts' => count($terms['parts']) + 1, 'free_sections' => 0, 'initial_price' => $terms['initial'], 'modules_auto' => $opens === null,
                 ...array_diff_key($terms, ['initial' => 0, 'parts' => 0, 'modules' => 0])];
@@ -114,6 +157,8 @@ final readonly class ModuleOffers
             DB::table('course_offer_modules')->where('course_id', $courseId)->delete();
             DB::table('course_offer_modules')->insert(array_map(fn (string $section, int $part): array => ['tenant_id' => $tenant, 'course_id' => $courseId, 'section_id' => $section, 'part' => $part], array_keys($opens ?? []), array_values($opens ?? [])));
             $this->audit->note('sale.price_changed', 'course', $courseId, ['name' => $title, 'price' => Money::text($total), 'listed' => $terms['listed']]);
+
+            return ['created' => $created, 'kept' => $kept];
         });
     }
 
@@ -156,10 +201,22 @@ final readonly class ModuleOffers
                 }
             }
 
-            return $map;
+            return self::paired($map, $sections, $last);
         }
+
+        return self::inOrder($sections, $last, $offer->initial_opens_first);
+    }
+
+    /**
+     * Un módulo por cuota, en orden.
+     *
+     * @param  list<array{id: string, title: string, content: bool}>  $sections
+     * @return array<string, int>
+     */
+    private static function inOrder(array $sections, int $last, bool $openFirst): array
+    {
         $map = [];
-        $part = $offer->initial_opens_first ? 0 : 1;
+        $part = $openFirst ? 0 : 1;
         foreach ($sections as $i => $section) {
             if ($i === 0 && self::welcomes($sections)) {
                 $map[$section['id']] = 0;
@@ -169,6 +226,59 @@ final readonly class ModuleOffers
         }
 
         return $map;
+    }
+
+    /**
+     * @param  array<string, int>  $map
+     * @return list<int> las cuotas que no abren nada
+     */
+    private static function idle(array $map, int $last): array
+    {
+        return array_values(array_diff(range(1, $last), $map));
+    }
+
+    /**
+     * Una cuota sin nada que abrir y un módulo sin pago, lo que se hace después de elegir a mano, van juntos: ninguno de los dos sirve solo.
+     *
+     * @param  array<string, int>  $map
+     * @param  list<array{id: string, title: string, content: bool}>  $sections
+     * @return array<string, int>
+     */
+    private static function paired(array $map, array $sections, int $last): array
+    {
+        $alone = array_values(array_diff(array_column($sections, 'id'), array_keys($map)));
+        foreach (self::idle($map, $last) as $i => $part) {
+            isset($alone[$i]) && $map[$alone[$i]] = $part;
+        }
+
+        return $map;
+    }
+
+    /**
+     * Cómo se llaman los módulos que faltan para que ninguna cuota se quede sin abrir algo.
+     *
+     * @param  list<array{id: string, title: string, content: bool}>  $sections
+     * @param  array<string, int>|null  $opens  lo que se eligió; null: uno por cuota, en orden
+     * @return list<string>
+     */
+    private static function missing(array $sections, ?array $opens, int $last, bool $openFirst): array
+    {
+        // Se sigue la cuenta que ya lleva el curso: después de «Semana 3» viene «Semana 4»
+        [$word, $number] = ['Módulo', count($sections) - (self::welcomes($sections) ? 1 : 0)];
+        foreach ($sections as $section) {
+            if (preg_match('/^\s*(\p{L}+)\s+(\d{1,2})\b/u', $section['title'], $found) === 1) {
+                [$word, $number] = [$found[1], (int) $found[2]];
+            }
+        }
+        $titles = [];
+        $left = $opens === null ? null : count(self::idle($opens, $last));
+        // De uno en uno: con el segundo módulo, el primero puede pasar a ser la bienvenida
+        while ($left === null ? self::idle(self::inOrder($sections, $last, $openFirst), $last) !== [] : count($titles) < $left) {
+            $titles[] = "$word ".++$number;
+            $sections[] = ['id' => 'new-'.count($titles), 'title' => end($titles), 'content' => false];
+        }
+
+        return $titles;
     }
 
     /** @param list<array{id: string, title: string, content: bool}> $sections */

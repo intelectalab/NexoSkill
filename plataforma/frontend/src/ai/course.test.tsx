@@ -107,7 +107,7 @@ it('dice el costo completo antes, deja corregir los temas y termina en un curso 
   fireEvent.change(screen.getByLabelText('Título del tema 2'), { target: { value: 'Cerrar' } });
   screen.getByText(/Son 2 temas con su lección y 3 preguntas cada uno\. Cuesta 10 créditos/);
   fireEvent.click(screen.getByRole('button', { name: 'Crear el contenido' }));
-  await screen.findByText(/Tiene 2 temas\. Léelo antes de publicarlo/);
+  await screen.findByText(/Tiene 2 temas\. Léelo antes de mostrarlo/);
   expect(bodyOf('POST /ai/course/write')?.topics).toEqual([
     { title: 'Escuchar bien', aim: '', from: 1 },
     { title: 'Cerrar', aim: '', from: null },
@@ -165,16 +165,16 @@ function Host({ onAdded, onPublish }: { onAdded: () => void; onPublish: () => vo
   return (
     <CourseReview
       courseId="c1"
-      published={false}
+      visible={false}
       open={open}
       onOpen={setOpen}
       onAdded={onAdded}
-      onPublish={onPublish}
+      onShow={onPublish}
     />
   );
 }
 
-it('lo creado se lee uno por uno, se corrige, y al final ofrece publicar', async () => {
+it('lo creado se lee uno por uno, se corrige, y al final ofrece mostrar el curso', async () => {
   const [onAdded, onPublish] = [vi.fn(), vi.fn()];
   replies['GET /ai/courses/c1/review'] = () => [200, { data: [quiz] }];
   let tries = 0;
@@ -197,6 +197,6 @@ it('lo creado se lee uno por uno, se corrige, y al final ofrece publicar', async
   const last = sent.filter((s) => s.at === 'POST /ai/review/r1').at(-1)?.body;
   expect(last?.questions).toMatchObject([{ kind: 'tf', value: false }]);
   await screen.findByText('Todo revisado');
-  fireEvent.click(screen.getByRole('button', { name: 'Publicar ahora' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar ahora' }));
   expect(onPublish).toHaveBeenCalledOnce();
 });

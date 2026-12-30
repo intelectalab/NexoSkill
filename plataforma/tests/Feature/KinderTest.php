@@ -149,7 +149,7 @@ it('un curso de kinder no lleva foros ni enlaces, y lo publicado antes tampoco l
     ($this->add)('TEXT', 'Cuento', ['text' => 'Había una vez.'])->assertCreated();
     ($this->add)('LINK', 'Página', ['url' => 'https://ejemplo.test'])->assertCreated();
     $publish = fn (): TestResponse => $this->school->call('POST', "/courses/{$this->course['id']}/publish");
-    $publish()->assertJsonValidationErrorFor('publish');
+    $publish()->assertOk()->assertJsonPath('data.problem', '«Página» no va en un curso de kinder: ocúltalo o quítalo.');
 
     School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['level' => 'SCHOOL']);
     $publish()->assertOk();

@@ -6,7 +6,7 @@ import { Dialog } from '../ui/Dialog';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useSubmit } from '../ui/useSubmit';
-import { type Bank, type Filter, questions, type SeveralDone } from './api';
+import { type Bank, type Filter, questions, type SeveralDone, type Stayed } from './api';
 import { categoryOptions } from './categories';
 import { texts } from './texts';
 
@@ -29,7 +29,7 @@ export function Several({
   count: number;
   /** Cuántas de ellas esperan publicarse. */
   drafts: number;
-  onDone: (said: string) => void;
+  onDone: (said: string, stayed: Stayed[], kept: number) => void;
 }) {
   const [asking, setAsking] = useState<What | null>(null);
   const [to, setTo] = useState('');
@@ -41,13 +41,14 @@ export function Several({
     ]
       .filter(Boolean)
       .join(' ');
+  const tell = (done: SeveralDone) => onDone(said(done), done.stayed ?? [], done.in_use);
   const publish = useSubmit(async () =>
-    onDone(said(await questions.several(bank.id, 'publish', { ids, filter }))),
+    tell(await questions.several(bank.id, 'publish', { ids, filter })),
   );
   const form = useSubmit(async () => {
     if (asking === null) return;
     const more = asking === 'move' ? { topic_id: to } : asking === 'level' ? { to_level: to } : {};
-    onDone(said(await questions.several(bank.id, asking, { ids, filter, ...more })));
+    tell(await questions.several(bank.id, asking, { ids, filter, ...more }));
     setAsking(null);
   });
   const ask = (what: What) => {

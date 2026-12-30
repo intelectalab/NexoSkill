@@ -89,6 +89,30 @@ it('del aspecto solo acepta lo que está en sus listas', function (string $field
     $this->school->asAdmin()->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'look' => [$field => $value]])->assertJsonValidationErrorFor("look.$field");
 })->with([['frame', 'red'], ['accent', 'url(x)'], ['font', 'Comic Sans'], ['corners', '99px'], ['edition', 'KINDER'], ['areas', 'ROJO'], ['page', '#fff'], ['bar', 'var(--x)'], ['titles', 'Papyrus'], ['size', 'NORMAL'], ['space', '9'], ['buttons', 'PILL'], ['boxes', 'LINE'], ['door', 'LEFT'], ['door_color', 'red'], ['door_logo', 'HUGE']]);
 
+it('elige el aspecto de otro público sin cambiar de tipo', function (string $edition): void {
+    $this->school->asAdmin()->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'look' => ['edition' => $edition]])->assertOk();
+    $this->school->call('GET', '/institution')->assertJsonPath('data.look.edition', $edition)->assertJsonPath('data.level', 'SCHOOL');
+})->with(['PRIMARY', 'SCHOOL', 'FORMAL', 'ACADEMY', 'CENTER', 'COMPACT']);
+
+it('«También damos cursos para otras edades» nace apagado, y solo lo enciende el administrador de esa institución', function (): void {
+    $other = new School($this);
+    $this->school->person('TEACHER', 'profe@ejemplo.test');
+    $this->school->signIn('profe@ejemplo.test');
+    $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'other_ages' => true])->assertForbidden();
+    $this->school->call('GET', '/institution')->assertJsonPath('data.other_ages', false);
+
+    $this->school->asAdmin();
+    foreach ([1, 2] as $_) {
+        $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'other_ages' => true])->assertOk()->assertJsonPath('data.other_ages', true);
+    }
+    // Quien solo cambia el color lo conserva
+    $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#0e7882'])->assertOk();
+    $this->school->call('GET', '/institution')->assertJsonPath('data.other_ages', true);
+    $other->call('GET', '/institution')->assertJsonPath('data.other_ages', false);
+    expect($this->school->audit($this->school->tenant))->toHaveCount(2);
+    $this->school->call('PUT', '/institution/appearance', ['brand_color' => '#b0124a', 'other_ages' => 'quizás'])->assertJsonValidationErrorFor('other_ages');
+});
+
 it('la bienvenida del inicio la cambia el administrador y la ve solo quien ingresó a esa institución', function (): void {
     $other = new School($this);
     $this->school->asAdmin()->call('PUT', '/institution/welcome', ['text' => 'Hola a todos'])->assertOk()->assertJsonPath('data', ['text' => 'Hola a todos', 'photo' => null]);

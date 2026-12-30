@@ -21,6 +21,7 @@ final readonly class WriteCourse implements AuthoredCourses
     {
         $data = $this->setup->read($about, isNew: true);
         $this->setup->checkWays(null, $data);
+        $this->setup->checkShortName(null, $data['short_name'] ?? null);
         // Con qué forma de entrar nace lo decide la institución
         $data += DB::table('tenant_settings')->value('enroll_self_first') ? ['self_enroll' => true] : [];
         $id = (string) Str::uuid7();

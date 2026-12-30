@@ -1,4 +1,4 @@
-import type { Item, Kind, Page, Section, Stock } from './api';
+import type { Item, Kind, Page, Section, Shown, Stock } from './api';
 import { texts } from './texts';
 
 export const KINDS = Object.keys(texts.kinds) as Kind[];
@@ -58,12 +58,30 @@ const usual: Partial<Record<Kind, string>> = {
   ASK: 'Pide información',
 };
 
+/** Lo que mostraba la tarjeta de un curso antes de poder elegirlo. La misma lista está en WebBody. */
+export const SHOWN: Shown[] = [
+  'IMAGE',
+  'CATEGORY',
+  'LEVEL',
+  'MODULES',
+  'HOURS',
+  'MODE',
+  'START',
+  'GOALS',
+  'SUMMARY',
+  'CONTENT',
+  'FREE',
+  'PRICE',
+  'SEATS',
+];
+
 export const newSection = (kind: Kind, id: string): Section => ({
   id,
   kind,
   on: true,
   menu: kind === 'COURSES' || kind === 'CONTACT',
   all: true,
+  show: kind === 'COURSES' ? SHOWN : [],
   title: usual[kind] ?? null,
   text: null,
   image: null,

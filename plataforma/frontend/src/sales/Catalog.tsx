@@ -6,7 +6,7 @@ import { Cover } from '../courses/Cover';
 import { PathsLink } from '../courses/MyPaths';
 import { Enroll } from '../courses/OpenCourses';
 import { Tag } from '../participation/common';
-import { navigate } from '../router';
+import { navigate, useOpening } from '../router';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
@@ -40,6 +40,13 @@ export function Catalog({ area = null }: { area?: string | null }) {
   const [shown, error] = useLoad(shop.catalog, 'catalog');
   const [taking, setTaking] = useState<PlanOffer | null>(null);
   const [buying, setBuying] = useState<Buying | null>(null);
+  // Vuelve de la página pública a la compra que había empezado
+  useOpening(shown !== null, (id) => {
+    const course = shown?.data.find((c) => c.id === id);
+    if (course?.order) navigate('/catalogo/compras');
+    else if (course && !course.enrolled && !course.closed && course.with_key == null)
+      setBuying({ ...course, bundle: false });
+  });
   return (
     <section className="grid gap-6">
       {area === null && (

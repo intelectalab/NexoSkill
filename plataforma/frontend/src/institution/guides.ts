@@ -100,7 +100,7 @@ const teacher: Record<string, HowTo> = {
     steps: [
       'Entra a un curso tocando su imagen o su nombre.',
       'En «Contenido», agrega módulos y dentro sus materiales, tareas y cuestionarios.',
-      'Publica: hasta entonces, tus alumnos no ven los cambios.',
+      'Con «Visible para los alumnos» decides si lo ven. Cada cambio se ve apenas lo guardas.',
     ],
     example: 'Módulo «Semana 1»: una lectura, un video y un cuestionario de 5 preguntas.',
   },
@@ -534,7 +534,7 @@ const byRole: Record<Role, Record<string, HowTo>> = {
         'Marca los cursos y preguntas que quieres llevar.',
         'Envíalos: la institución los acepta y se copian sin alumnos ni notas.',
       ],
-      example: 'Llevas «Fracciones» a tu colegio y allí lo publicas para tu sección.',
+      example: 'Llevas «Fracciones» a tu colegio y allí lo muestras a tu sección.',
     },
   },
   COORDINATOR: {
@@ -546,9 +546,9 @@ const byRole: Record<Role, Record<string, HowTo>> = {
       steps: [
         'Mira qué curso o preguntas quiere traer un docente.',
         'Acéptalo o recházalo.',
-        'Si lo aceptas, se copia sin publicar, sin alumnos ni notas.',
+        'Si lo aceptas, se copia oculto, sin alumnos ni notas.',
       ],
-      example: 'La profesora Elsa trae «Fracciones» y tú decides cuándo se publica.',
+      example: 'La profesora Elsa trae «Fracciones» y tú decides cuándo se muestra.',
     },
     '/auditoria': {
       steps: [

@@ -183,7 +183,7 @@ final readonly class ExamBoard
     /** @return array<string, mixed> como lo tienen los alumnos, no como está en el borrador */
     private function exam(string $courseId, string $itemId): array
     {
-        foreach ($this->courses->published($courseId)['sections'] ?? [] as $section) {
+        foreach ($this->courses->lastPublished($courseId)['sections'] ?? [] as $section) {
             foreach ($section['items'] as $item) {
                 if ($item['id'] === $itemId && $item['type'] === 'QUIZ') {
                     return $item;

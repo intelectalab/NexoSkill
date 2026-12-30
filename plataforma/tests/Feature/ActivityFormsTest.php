@@ -324,7 +324,7 @@ it('quien respondió ve resultados desde 5 respuestas, sin lo que escribieron lo
     ($this->edit)([...$settings, 'questions' => [['kind' => 'SHORT', 'text' => 'Nueva', 'required' => false], [...$questions[1], 'hidden' => true], $questions[0]]])->assertOk();
     $this->school->call('POST', "/courses/{$this->course}/publish")->assertOk();
     ($this->edit)([...$settings, 'questions' => [$questions[0]]])->assertOk();
-    $this->school->call('POST', "/courses/{$this->course}/publish")->assertJsonValidationErrorFor('publish');
+    $this->school->call('POST', "/courses/{$this->course}/publish")->assertOk()->assertJsonPath('data.problem', fn (string $why): bool => str_contains($why, 'ya tiene respuestas'));
 
     // De una anónima, el Excel trae solo totales
     $sheet = ($this->at)('survey', 'GET', '/export')->assertOk();

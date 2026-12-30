@@ -17,6 +17,7 @@ import { Status, type Tone } from '../ui/Status';
 import { useLoad } from '../ui/useLoad';
 import { type AddResult, courses, type CourseRole, type Draft, type Participant } from './api';
 import { AddPeople } from './people/AddPeople';
+import { useByHand } from './people/ByHand';
 import { DatesDialog } from './people/DatesDialog';
 import { Ways } from './people/Ways';
 import { peopleTexts as t } from './people/texts';
@@ -65,6 +66,7 @@ export function Participants({
     null,
   );
   const enrolls = useMay('courses.enroll');
+  const [ask, asking] = useByHand(data?.in_parts, course.id);
   const refresh = () => setVersion((n) => n + 1);
   const run = (work: Promise<unknown>) => {
     setProblem(null);
@@ -122,7 +124,8 @@ export function Participants({
               ? [
                   {
                     label: t.back,
-                    run: () => run(courses.enroll(course.id, { student_ids: [row.id] })),
+                    run: () =>
+                      ask(() => run(courses.enroll(course.id, { student_ids: [row.id] })), student),
                   },
                 ]
               : [
@@ -230,6 +233,7 @@ export function Participants({
                   courseId={course.id}
                   staff={all.can_choose_staff}
                   students={enrolls}
+                  inParts={all.in_parts}
                   inside={rows
                     .filter((r) => inside(r) && r.student?.status !== 'ENDED')
                     .map((r) => r.id)}
@@ -275,6 +279,7 @@ export function Participants({
         <Ways
           course={course}
           groups={data.groups}
+          inParts={data.in_parts}
           onChange={onChange}
           onLinked={(added) => {
             setResult({ added, unknown: [] });
@@ -283,6 +288,7 @@ export function Participants({
           onUnlinked={refresh}
         />
       )}
+      {asking}
     </div>
   );
 }
@@ -322,6 +328,7 @@ function One({
           <Status tone={tones[student?.status ?? 'ACTIVE']}>
             {t.statuses[student?.status ?? 'ACTIVE']}
           </Status>
+          {student?.no_order && <Status tone="plain">{t.noOrder}</Status>}
           {student?.up_to_date === false && <Status tone="warn">{texts.people.behind}</Status>}
           {student && trackable && student.status !== 'CANCELLED' && (
             <span className="text-muted text-[0.9375rem] tabular-nums">

@@ -45,7 +45,7 @@ final readonly class Presentations
         $this->courses->authorize($courseId);
         $course = $this->courses->published($courseId);
         if ($course === null) {
-            throw ValidationException::withMessages(['course_id' => 'Publica el curso antes de presentarlo.']);
+            throw ValidationException::withMessages(['course_id' => 'Este curso está oculto. Muéstralo a tus alumnos antes de presentarlo.']);
         }
         $figures = $this->figures->of($courseId);
         if ($figures['answers'] < self::LEAST_ANSWERS) {

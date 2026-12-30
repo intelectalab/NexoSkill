@@ -110,7 +110,7 @@ export function SitePreview({
               {(menu ?? t.menus[viewer]).map((item, i) => (
                 <span
                   key={item}
-                  className={`truncate rounded-lg px-[0.7em] py-[0.4em] ${i === 0 ? 'nav-on font-semibold' : 'text-frame-muted'}`}
+                  className={`truncate rounded-lg px-[0.7em] py-[0.4em] ${i === 0 ? 'nav-on font-[600]' : 'text-frame-muted'}`}
                 >
                   {/* En pequeño no entran las palabras */}
                   {large ? (

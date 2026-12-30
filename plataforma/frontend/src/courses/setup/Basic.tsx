@@ -6,8 +6,7 @@ import { Library } from '../../questions/ImageField';
 import { DrawingPicker } from '../../questions/board/DrawingPicker';
 import type { Image } from '../../questions/images';
 import { useSay } from '../../template';
-import { levelOfStudents } from '../../theme/level';
-import { levelNames } from '../../theme/levelNames';
+import { levelOfStudents, looksHere } from '../../theme/level';
 import { Button } from '../../ui/Button';
 import { Confirm } from '../../ui/Confirm';
 import { Field } from '../../ui/Field';
@@ -24,6 +23,7 @@ import { Pair } from './controls';
 import { CoverEditor } from './CoverEditor';
 import { texts } from './texts';
 import type { StepProps, Values } from './values';
+import { Visible } from './Visible';
 
 const t = texts.basic;
 
@@ -57,6 +57,7 @@ export function Basic({
           error={fields.short_name}
         />
       </div>
+      <Visible course={step.course} onSaved={step.onSaved} />
       <Pair>
         <CategoryField
           value={v.category}
@@ -94,7 +95,7 @@ export function Basic({
       />
       <Select
         label={say(t.look)}
-        options={{ '': t.sameLook, ...levelNames }}
+        options={{ '': t.sameLook, ...looksHere(step.course.level ?? v.level) }}
         value={v.level}
         onChange={(e) => set({ level: e.target.value as Values['level'] })}
         error={fields.level}

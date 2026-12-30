@@ -35,7 +35,7 @@ export const texts = {
     about: 'Entran con un enlace y un apodo, sin crear una cuenta. Ves cómo les fue en Informes.',
     official:
       'No lo uses para las notas oficiales de escolares: eso lo lleva una institución, con las autorizaciones de las familias.',
-    publish: 'Publica el curso para poder compartirlo: tus alumnos ven solo lo publicado.',
+    publish: 'Este curso está oculto. Muéstralo para poder compartirlo.',
     make: 'Crear enlace',
     max: 'Cuántos pueden entrar',
     closes: 'Se cierra el',
@@ -68,7 +68,11 @@ export const texts = {
     done: 'Hecho',
     steps: {
       questions: ['Trae tus preguntas', 'Súbelas, pégalas o empieza con un ejemplo.', 'Traer'],
-      published: ['Arma y publica un curso', 'Pon tus preguntas en una actividad.', 'Ir a cursos'],
+      published: [
+        'Arma un curso y muéstralo',
+        'Pon tus preguntas en una actividad.',
+        'Ir a cursos',
+      ],
       shared: ['Compártelo con tus alumnos', 'Entran con un enlace y un apodo.', 'Compartir'],
       enough: ['Reúne respuestas', 'Con 10 ya puedes presentar tus resultados.', 'Ver avance'],
       presented: [
@@ -89,7 +93,7 @@ export const texts = {
     notYet: (least: number, best: number) =>
       `Podrás presentar un curso cuando tenga ${String(least)} respuestas de tus alumnos. El que más tiene lleva ${String(best)}.`,
     noCourses:
-      'Primero publica un curso y compártelo con tus alumnos. Con 10 respuestas podrás presentarlo.',
+      'Primero muestra un curso y compártelo con tus alumnos. Con 10 respuestas podrás presentarlo.',
     toCourses: 'Ir a mis cursos',
     institution: 'Nombre de tu institución',
     message: 'Mensaje (opcional)',

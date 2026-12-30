@@ -7,7 +7,7 @@ import { Link } from '../ui/Link';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { TextEditor } from '../ui/TextEditor';
-import type { Item, Section } from './api';
+import type { Item, Section, Shown } from './api';
 import { ImageField } from './ImageField';
 import { blankItem, listed } from './sections';
 import { texts } from './texts';
@@ -199,6 +199,26 @@ export function SectionForm({
           <p className="text-muted">
             {t.whichAbout} <Link to="/ventas/precios">{t.prices}</Link>.
           </p>
+          <fieldset className="grid gap-1">
+            <legend className="mb-1 font-semibold">{t.show}</legend>
+            <p className="text-muted">{t.showNote}</p>
+            {(Object.keys(t.cardShows) as Shown[]).map((one) => (
+              <Check
+                key={one}
+                checked={section.show.includes(one)}
+                hint={one === 'PRICE' && !section.show.includes(one) ? t.noPrice : undefined}
+                onChange={(e) =>
+                  onChange({
+                    show: e.target.checked
+                      ? [...section.show, one]
+                      : section.show.filter((s) => s !== one),
+                  })
+                }
+              >
+                {t.cardShows[one]}
+              </Check>
+            ))}
+          </fieldset>
         </>
       )}
       {kind === 'CAMPUSES' && (

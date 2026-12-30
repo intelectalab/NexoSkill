@@ -10,11 +10,13 @@ import { Weights } from '../grades/Weights';
 import { asApiError } from '../http';
 import { Areas } from '../kinder/Areas';
 import { DayAgenda } from '../kinder/DayAgenda';
+import { Announcements } from '../notices/Announcements';
 import { allows, type Permission, Permissions, within } from '../permissions';
 import { BankView } from '../questions/BankView';
 import { CourseReport } from '../reports/CourseReport';
 import { useOpening, usePath } from '../router';
 import { Share } from '../teachers/Share';
+import { EmptyParts } from '../sales/EmptyParts';
 import { TemplateContext, useFeature, useSay } from '../template';
 import { levelOfStudents } from '../theme/level';
 import { Button } from '../ui/Button';
@@ -31,6 +33,7 @@ import { ItemForm } from './ItemForm';
 import { Participants } from './Participants';
 import { Setup } from './setup/Setup';
 import { texts as setupTexts } from './setup/texts';
+import { Visible } from './setup/Visible';
 import { useCourseTab } from './tabs';
 import { texts } from './texts';
 
@@ -79,6 +82,7 @@ function Views({
 /** Lo que hace falta para abrir cada pestaña. */
 const needs: Partial<Record<Tab, Permission>> = {
   grades: 'grades.change',
+  announcements: 'announcements.send',
   attendance: 'attendance.take',
   day: 'attendance.take',
   areas: 'attendance.take',
@@ -150,10 +154,10 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
     if (typeof what === 'string' && what in t.tabs) setTab(what as Tab, true);
   });
 
-  const publish = useSubmit(async () => {
-    const { version } = await courses.publish(id);
+  const show = useSubmit(async () => {
+    const { problem: why } = await courses.publish(id);
     setCourse(await courses.get(id));
-    setNotice(say(t.publishedNow(version)));
+    if (why === null) setNotice(say(t.shownNow));
   });
 
   if (course === null) {
@@ -169,7 +173,7 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
     );
   }
 
-  const problem = publish.fields.publish ?? publish.message;
+  const problem = show.fields.publish ?? show.message;
   const level = course.level ?? levelOfStudents();
   const waiting = (queue ?? []).filter((p) => p.course.id === id).length;
   const teachers = (course.teachers ?? []).map((p) => `${p.first_name} ${p.last_name}`.trim());
@@ -178,7 +182,10 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
   // Sin libro de notas que abrir, sus simulacros conservan su pestaña
   const apart = only || !grades;
   const tabs = (Object.keys(t.tabs) as Tab[])
-    .filter((key) => !only || ['evaluations', 'people', 'bank', 'settings'].includes(key))
+    .filter(
+      (key) =>
+        !only || ['evaluations', 'people', 'announcements', 'bank', 'settings'].includes(key),
+    )
     // Con libro de notas, «Evaluaciones» es una vista dentro de «Calificaciones»
     .filter((key) => key !== 'evaluations' || (apart && (grades || mocks)))
     .filter((key) => key !== 'certificate' || certificates)
@@ -233,7 +240,7 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
             art={course}
             lines={[
               ...(teachers.length > 0 ? [teachers.join(', ')] : []),
-              ...(course.version === null ? [say(t.neverPublished)] : []),
+              ...(course.version === null ? [say(t.hiddenNow)] : []),
             ]}
             aside={
               edits &&
@@ -259,27 +266,12 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
 
           {tab === (only ? 'evaluations' : 'content') && edits && (
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-              <p className={course.has_changes ? 'text-warn font-semibold' : 'text-muted'}>
-                {say(
-                  course.version === null
-                    ? t.publishFirst
-                    : course.has_changes
-                      ? publishes
-                        ? t.changes
-                        : t.waits
-                      : t.upToDate,
-                )}
-              </p>
+              <Visible brief course={course} onSaved={setCourse} />
               {!seeing && (
                 <div className="flex flex-wrap gap-3">
                   {!only && (
                     <Button look="plain" onClick={() => setSeeing(true)}>
                       {say(t.seeCourse)}
-                    </Button>
-                  )}
-                  {course.has_changes && publishes && (
-                    <Button onClick={publish.run} disabled={publish.busy}>
-                      {t.publish}
                     </Button>
                   )}
                 </div>
@@ -290,9 +282,30 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
             {notice}
           </p>
           {problem && <Notice>{problem}</Notice>}
-          {course.publish_problem && tab === 'content' && (
-            <Notice>{setupTexts.publish.problem(course.publish_problem)}</Notice>
-          )}
+          {/* Lo visible muestra solo cada cambio. Queda algo esperando si está a medias, o si lo cambió quien no puede mostrarlo */}
+          {edits &&
+            !course.archived &&
+            (course.publish_problem ?? (course.version !== null && course.has_changes)) &&
+            (tab === 'content' || tab === 'evaluations') && (
+              <div className="bg-warn-soft flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+                <p className="min-w-0 break-words" role="status">
+                  {say(
+                    course.publish_problem
+                      ? setupTexts.visible.held(course.publish_problem)
+                      : publishes
+                        ? setupTexts.visible.waiting
+                        : t.waits,
+                  )}
+                </p>
+                {publishes && course.version !== null && (
+                  <Button look="plain" onClick={show.run} disabled={show.busy}>
+                    {course.publish_problem
+                      ? setupTexts.visible.again
+                      : setupTexts.visible.showChanges}
+                  </Button>
+                )}
+              </div>
+            )}
 
           {tab === 'content' && seeing && (
             <CoursePreview course={course} onClose={() => setSeeing(false)} />
@@ -300,12 +313,15 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
           {tab === 'content' && !seeing && edits && ai && (
             <CourseReview
               courseId={id}
-              published={course.version !== null}
+              visible={course.version !== null}
               open={reviewing}
               onOpen={setReviewing}
               onAdded={() => void courses.get(id).then(setCourse, () => undefined)}
-              onPublish={publish.run}
+              onShow={publishes ? show.run : null}
             />
+          )}
+          {tab === 'content' && !seeing && (
+            <EmptyParts course={course} edits={edits} onChange={setCourse} />
           )}
           {tab === 'content' && !seeing && (
             <CourseContent
@@ -359,18 +375,15 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
             ) : (
               <Participants course={course} onChange={setCourse} />
             ))}
+          {tab === 'announcements' && (
+            <Announcements role={admin ? 'COORDINATOR' : 'TEACHER'} course={course} />
+          )}
           {tab === 'attendance' && <Attendance courseId={course.id} />}
           {tab === 'day' && <DayAgenda courseId={course.id} />}
           {tab === 'areas' && <Areas courseId={course.id} />}
           {tab === 'certificate' && <CourseCertificate courseId={course.id} />}
           {tab === 'report' && <CourseReport courseId={course.id} />}
-          {tab === 'settings' && (
-            <Setup
-              course={course}
-              onSaved={setCourse}
-              onPublished={() => setNotice(say(setupTexts.publish.done))}
-            />
-          )}
+          {tab === 'settings' && <Setup course={course} onSaved={setCourse} />}
         </section>
       </TextCourse>
     </Permissions>

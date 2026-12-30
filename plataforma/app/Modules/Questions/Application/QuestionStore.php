@@ -376,17 +376,30 @@ final readonly class QuestionStore
         DB::table('question_version_secrets')->insert([...$secret, 'tenant_id' => $tenant, 'question_version_id' => $id]);
     }
 
-    private function latest(string $questionId): stdClass
+    /**
+     * Para mirarla sin abrir el formulario. Solo para quien puede entrar a su banco: trae la respuesta.
+     *
+     * @param  bool  $published  la que reciben hoy los alumnos, aunque ya se esté escribiendo otra
+     * @return array{place: stdClass, version: Version}
+     */
+    public function look(string $questionId, bool $published): array
+    {
+        $place = $this->place($questionId);
+
+        return ['place' => $place, 'version' => self::decode($this->latest($questionId, $published ? $place->current_version_id : null))];
+    }
+
+    private function latest(string $questionId, ?string $versionId = null): stdClass
     {
         return DB::table('question_versions as v')->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')
-            ->where('v.question_id', $questionId)->orderByDesc('v.version_number')
+            ->where('v.question_id', $questionId)->when($versionId, fn ($q) => $q->where('v.id', $versionId))->orderByDesc('v.version_number')
             ->firstOrFail(['v.id', 'v.version_number', 'v.kind', 'v.prompt_json', 'v.is_frozen', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
     }
 
     private function place(string $questionId): stdClass
     {
         $place = DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
-            ->where('q.id', $questionId)->first(['q.skill_id', 'q.complexity_level', 'q.exam_only', 'q.status', 'q.created_by', 't.bank_id', 'b.course_id']);
+            ->where('q.id', $questionId)->first(['q.skill_id', 'q.complexity_level', 'q.exam_only', 'q.status', 'q.created_by', 'q.current_version_id', 't.bank_id', 't.title as topic', 'b.course_id']);
         abort_if($place === null, 404);
         $this->banks->authorize($place->bank_id);
 

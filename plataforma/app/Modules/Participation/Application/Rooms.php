@@ -32,7 +32,7 @@ final readonly class Rooms
 
         $this->courses->authorize($courseId);
         abort_unless(($this->courses->items([$itemId])[$itemId]['type'] ?? null) === $type, 404);
-        $content = self::contents($this->courses->published($courseId))[$itemId] ?? Room::refuse('NOT_PUBLISHED', 'Publica el curso para poder abrirlo.');
+        $content = self::contents($this->courses->lastPublished($courseId))[$itemId] ?? Room::refuse('NOT_PUBLISHED', 'Muestra el curso a tus alumnos para poder abrirlo.');
 
         return new Room($courseId, $itemId, $me, true, $content, false);
     }
@@ -40,7 +40,7 @@ final readonly class Rooms
     /** Cualquier elemento en el que su docente permite comentar. */
     public function commented(string $courseId, string $itemId): Room
     {
-        foreach (array_merge([], ...array_column($this->courses->published($courseId)['sections'] ?? [], 'items')) as $item) {
+        foreach (array_merge([], ...array_column($this->courses->lastPublished($courseId)['sections'] ?? [], 'items')) as $item) {
             if ($item['id'] === $itemId && ($item['comments'] ?? false)) {
                 return $this->enter($courseId, $itemId, $item['type']);
             }

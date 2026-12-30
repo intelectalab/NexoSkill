@@ -39,7 +39,7 @@ final readonly class Paths
             throw ValidationException::withMessages(['courses' => 'Uno de los cursos ya no existe. Quítalo y vuelve a guardar.']);
         }
         if ($visible && $found->filter()->isEmpty()) {
-            throw ValidationException::withMessages(['courses' => 'Para mostrarla, al menos uno de sus cursos tiene que estar publicado.']);
+            throw ValidationException::withMessages(['courses' => 'Para mostrarla, al menos uno de sus cursos tiene que estar visible para los alumnos.']);
         }
         if (DB::table('learning_paths')->whereRaw('lower(name) = lower(?)', [$name])->when($id !== null, fn ($q) => $q->where('id', '<>', $id))->exists()) {
             throw ValidationException::withMessages(['name' => 'Ya hay una ruta con ese nombre.']);

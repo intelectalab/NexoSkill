@@ -19,7 +19,7 @@ final readonly class Completions implements CourseCompletion
     public function titles(array $courseIds): array
     {
         /** @var array<string, string> */
-        return $this->context->elevate(fn (): array => DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
+        return $this->context->elevate(fn (): array => DB::table('courses as c')->join('course_versions as v', 'v.id', '=', LastVersion::ofCourse())
             ->whereIn('c.id', $courseIds)->selectRaw("c.id, v.snapshot->'course'->>'title' as title")->pluck('title', 'id')->all());
     }
 
@@ -80,7 +80,7 @@ final readonly class Completions implements CourseCompletion
     /** @return list<array{id: string, type: string, required: bool}> lo que ven los alumnos en la versión publicada */
     private function items(string $courseId): array
     {
-        $snapshot = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->where('c.id', $courseId)->value('v.snapshot');
+        $snapshot = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', LastVersion::ofCourse())->where('c.id', $courseId)->value('v.snapshot');
         /** @var list<array{id: string, type: string, required: bool, hidden: bool}> $items */
         $items = $snapshot === null ? [] : array_merge([], ...array_column(LearnerCourse::decode((string) $snapshot)['sections'], 'items'));
 

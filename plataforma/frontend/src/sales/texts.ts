@@ -349,7 +349,7 @@ export const texts = {
   bundleCourses: 'Cursos que incluye',
   bundlePrice: 'Precio, en soles',
   notListed: 'No se ofrece',
-  notReady: 'Le falta un curso publicado: no se ofrece',
+  notReady: 'Le falta un curso visible: no se ofrece',
   couponsHint: 'Quien compra escribe el código y ve el descuento antes de pedir.',
   noCoupons: 'Todavía no hay cupones.',
   newCoupon: 'Crear un cupón',
@@ -387,6 +387,11 @@ export const texts = {
   freeHint:
     'En la parte gratis se abren las lecturas, los videos y las actividades. Las tareas, los cuestionarios y los foros se abren al comprar.',
   freeNeeds: 'Para dejar probar gratis este curso, necesita dos módulos con contenido.',
+  withoutOrder: (n: number) =>
+    n === 1
+      ? '1 matriculado no tiene orden de venta.'
+      : `${String(n)} matriculados no tienen orden de venta.`,
+  seeWho: 'Ver quiénes',
   trying: (n: number) =>
     n === 1 ? '1 persona lo está probando' : `${String(n)} personas lo están probando`,
   shopBlock: {

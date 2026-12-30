@@ -110,10 +110,10 @@ it('un enlace cerrado lo dice', async () => {
   expect(await screen.findByText('Este enlace ya se cerró.')).toBeInTheDocument();
 });
 
-it('no se comparte un curso sin publicar', async () => {
+it('no se comparte un curso oculto', async () => {
   answers['GET /guest-links?course=c1'] = () => json({ data: [] });
   render(<Share courseId="c1" published={false} />);
-  expect(screen.getByText(/Publica el curso para poder compartirlo/)).toBeInTheDocument();
+  expect(screen.getByText(/Muéstralo para poder compartirlo/)).toBeInTheDocument();
   expect(screen.getByText(/notas oficiales de escolares/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Crear enlace' })).toBeNull();
 });

@@ -6,6 +6,9 @@ namespace App\Modules\Notices\Http;
 
 use App\Modules\Notices\Application\Announcements;
 use App\Modules\Notices\Application\Inbox;
+use App\Modules\Tenancy\Application\Contracts\MailBrand;
+use App\Shared\Text\Marks;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -39,21 +42,43 @@ final readonly class NoticeController
         return $this->preferences();
     }
 
-    public function announcements(): JsonResponse
+    /** Con «course», solo los de ese curso. */
+    public function announcements(Request $request): JsonResponse
     {
-        return new JsonResponse(['data' => $this->announcements->list()]);
+        $request->validate(['course' => ['nullable', 'uuid']]);
+
+        return new JsonResponse(['data' => $this->announcements->list($request->string('course')->value() ?: null)]);
     }
 
     public function announce(Request $request): JsonResponse
     {
+        $request->merge(['goes_to' => $this->inside(trim($request->string('goes_to')->value())) ?: null]);
+        $narrow = $request->filled('course_id') || $request->filled('category_id');
         $request->validate([
-            'title' => ['required', 'string', 'max:160'], 'body' => ['required', 'string', 'max:4000'], 'course_id' => ['nullable', 'uuid'], 'audience' => ['required_without:course_id', 'nullable', 'in:ALL,STUDENTS,PARENTS'.($request->filled('course_id') ? '' : ',TEACHERS')],
-            'until' => ['nullable', 'date', 'after:now'], 'email' => ['required', 'boolean'], 'needs_ack' => ['boolean'], 'popup' => ['boolean'], 'spoken' => ['nullable', 'string', 'max:80'],
-        ], ['spoken.*' => 'Lo que se lee a los niños va en hasta 80 letras.', 'title.*' => 'Escribe un título, en hasta 160 letras.', 'body.*' => 'Escribe el anuncio, en hasta 4000 letras.', 'course_id.*' => 'Elige un curso.', 'audience.*' => 'Elige para quién es.', 'until.*' => 'Elige una fecha que todavía no pase.']);
-        $this->announcements->publish(trim($request->string('title')->value()), trim($request->string('body')->value()), $request->string('audience')->value() ?: ($request->filled('course_id') ? 'STUDENTS' : 'ALL'), $request->string('course_id')->value() ?: null,
-            $request->string('until')->value() ?: null, $request->boolean('email'), $request->boolean('needs_ack'), trim($request->string('spoken')->value()) ?: null, $request->boolean('popup'));
+            'title' => ['required', 'string', 'max:160'], 'body' => ['required', 'string', 'max:4000', function (string $field, mixed $text, Closure $fail): void {
+                // Solo una imagen sin decir qué se ve: quien abre el correo sin imágenes no recibiría nada
+                if (is_string($text) && Marks::plain($text) === '') {
+                    $fail('Escribe algo, o cuenta qué se ve en la imagen: en un correo sin imágenes no se entendería.');
+                }
+            }], 'category_id' => ['nullable', 'uuid', 'prohibits:course_id'], 'course_id' => ['nullable', 'uuid'], 'audience' => ['required_without_all:course_id,category_id', 'nullable', 'in:ALL,STUDENTS,PARENTS'.($narrow ? '' : ',TEACHERS')],
+            'from' => ['nullable', 'date', 'after:now'], 'until' => ['nullable', 'date', $request->filled('from') ? 'after:from' : 'after:now'],
+            // Una pantalla de la plataforma o una página segura; «//otro-sitio» y «javascript:» no son ninguna de las dos
+            'goes_to' => ['nullable', 'string', 'max:500', 'regex:~^(/([^/\\\\\s][^\\\\\s]*)?|https://[^\\\\\s/]+[^\\\\\s]*)$~uD'], 'goes_text' => ['nullable', 'string', 'max:40'],
+            'email' => ['required', 'boolean'], 'needs_ack' => ['boolean'], 'popup' => ['boolean'], 'spoken' => ['nullable', 'string', 'max:80'],
+        ], ['spoken.*' => 'Lo que se lee a los niños va en hasta 80 letras.', 'title.*' => 'Escribe un título, en hasta 160 letras.', 'body.*' => 'Escribe el anuncio, en hasta 4000 letras.', 'course_id.*' => 'Elige un curso.', 'category_id.*' => 'Elige una categoría o un curso, no los dos.', 'goes_to.*' => 'Escribe una dirección que empiece con https://', 'goes_text.*' => 'El botón lleva hasta 40 letras.', 'from.*' => 'Elige una fecha que todavía no pase.', 'audience.*' => 'Elige para quién es.', 'until.*' => $request->filled('from') ? 'Elige una fecha después de la de publicación.' : 'Elige una fecha que todavía no pase.']);
+        $this->announcements->publish(trim($request->string('title')->value()), trim($request->string('body')->value()), $request->string('audience')->value() ?: ($narrow ? 'STUDENTS' : 'ALL'), $request->string('course_id')->value() ?: null,
+            $request->string('until')->value() ?: null, $request->boolean('email'), $request->boolean('needs_ack'), trim($request->string('spoken')->value()) ?: null, $request->boolean('popup'),
+            $request->string('category_id')->value() ?: null, $request->string('goes_to')->value() ?: null, trim($request->string('goes_text')->value()) ?: null, $request->string('from')->value() ?: null);
 
         return new JsonResponse(['data' => $this->announcements->list()], 201);
+    }
+
+    /** Una dirección copiada de la propia plataforma es una pantalla de aquí. */
+    private function inside(string $address): string
+    {
+        $home = MailBrand::now()->home;
+
+        return str_starts_with("$address/", "$home/") ? (substr($address, strlen($home)) ?: '/') : $address;
     }
 
     public function entering(): JsonResponse
@@ -72,7 +97,7 @@ final readonly class NoticeController
     {
         $this->announcements->acknowledge($announcement);
 
-        return $this->announcements();
+        return new JsonResponse(['data' => $this->announcements->list()]);
     }
 
     public function missing(string $announcement): JsonResponse
@@ -98,6 +123,6 @@ final readonly class NoticeController
     {
         $this->announcements->remove($announcement);
 
-        return $this->announcements();
+        return new JsonResponse(['data' => $this->announcements->list()]);
     }
 }

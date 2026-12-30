@@ -20,4 +20,7 @@ interface CourseCategories
      * @return array<string, list<string>>
      */
     public function published(array $ids): array;
+
+    /** @return list<string> los alumnos que hoy están en algún curso de esa categoría, cada uno una vez */
+    public function students(string $id): array;
 }

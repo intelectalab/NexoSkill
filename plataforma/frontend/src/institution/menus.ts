@@ -190,7 +190,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     '/anuncios': { ...announcements, about: 'Avisa a tus cursos.' },
     '/mensajes': {
       icon: MessageCircle,
-      label: 'Mensajes de familias',
+      label: 'Mensajes',
       about: 'Lo que hablas con las familias.',
       feature: 'families',
     },
@@ -346,7 +346,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
     '/capacitacion/areas': {
       icon: Network,
-      label: 'Áreas y cumplimiento',
+      label: 'Cumplimiento',
       about: 'Quién completó la capacitación obligatoria, por área.',
       need: 'courses.enroll',
       feature: 'training',
@@ -403,7 +403,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
     '/mensajes': {
       icon: MessageCircle,
-      label: 'Mensajes de familias',
+      label: 'Mensajes',
       about: 'Lo que las familias le escriben a la institución.',
       feature: 'families',
     },
@@ -427,14 +427,14 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
     '/avance': {
       icon: ChartColumn,
-      label: 'Avance de los alumnos',
+      label: 'Avance',
       about: 'Quién avanza y quién necesita ayuda.',
       need: 'reports.view',
     },
     '/auditoria': {
       icon: ScrollText,
-      label: 'Historial de cambios',
-      about: 'Quién hizo qué, y cuándo.',
+      label: 'Historial',
+      about: 'Los cambios: quién hizo qué, y cuándo.',
       need: 'audit.view',
     },
     '/soporte': {
@@ -500,8 +500,8 @@ const screens: Record<Role, Record<string, Screen>> = {
     },
     '/correos': {
       icon: Mail,
-      label: 'Correos automáticos',
-      about: 'Los que se envían solos: su texto, y cuáles van apagados.',
+      label: 'Correos',
+      about: 'Los automáticos, que se envían solos: su texto, y cuáles van apagados.',
       need: 'institution.manage',
     },
     '/herramientas': {

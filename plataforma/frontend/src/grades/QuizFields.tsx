@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import { branchOf, categoryOptions } from '../questions/categories';
 import { numberOrEmpty, removeAt, replaceAt } from '../questions/kinds/define';
@@ -14,7 +14,7 @@ import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { exam, type QuizSettings } from './api';
-import { pointsIn, preset, summary, warnings, type Window } from './exam';
+import { type Mode, modeOf, modes, pointsIn, preset, summary, warnings, type Window } from './exam';
 import { examTexts } from './examTexts';
 import { texts } from './texts';
 import { Weight } from './Weight';
@@ -57,7 +57,7 @@ interface Props {
 
 /** Lo que está dentro de «Más opciones»: si algo de ahí falla, se abre solo. */
 const hidden =
-  /^graded\.(per_page|behaviour|expired|grace|delay|wrong_penalty|bands|code|networks|max_exits|weight)/;
+  /^graded\.(behaviour|expired|grace|delay|wrong_penalty|bands|code|networks|max_exits|weight)/;
 
 export function QuizFields({ courseId, value, onChange, errors, window, opens }: Props) {
   const say = useSay();
@@ -91,6 +91,26 @@ export function QuizFields({ courseId, value, onChange, errors, window, opens }:
   const games = value.behaviour === 'IMMEDIATE';
   /** Se eligieron en una práctica y ahora se corrige al entregar: se dice antes de fallar al guardar. */
   const stray = games ? [] : value.questions.filter((x) => kinds[x.kind]?.Play !== undefined);
+  // Uno que ya tenía puntajes distintos se abre con sus casillas
+  const [same, setSame] = useState(() =>
+    value.questions.every((x) => x.points === value.questions[0]?.points),
+  );
+  /** Los puntajes distintos que había al igualarlos, por si se arrepiente. */
+  const own = useRef(new Map<string, number | ''>());
+  const each = value.questions[0]?.points ?? 1;
+  const turnSame = (on: boolean) => {
+    setSame(on);
+    const differ = value.questions.some((x) => x.points !== each);
+    if (on) own.current = new Map(differ ? value.questions.map((x) => [x.id, x.points]) : []);
+    set({
+      questions: value.questions.map((x) => ({
+        ...x,
+        points: on ? each : (own.current.get(x.id) ?? x.points),
+      })),
+    });
+  };
+  const pointsError = (at: number) => errors[`graded.questions.${String(at)}.points`];
+  const mode = modeOf(value);
   const names = Object.keys(t.presetNames) as (keyof typeof t.presetNames)[];
   return (
     <>
@@ -105,11 +125,55 @@ export function QuizFields({ courseId, value, onChange, errors, window, opens }:
           set({
             questions: next.map((p) => ({
               ...p,
-              points: value.questions.find((x) => x.id === p.id)?.points ?? 1,
+              points: value.questions.find((x) => x.id === p.id)?.points ?? (same ? each : 1),
             })),
           })
         }
         error={errors['graded.questions']}
+        above={
+          <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+            <Check
+              checked={same}
+              hint={same ? q.pointsHint : undefined}
+              onChange={(e) => turnSame(e.target.checked)}
+            >
+              {q.same}
+            </Check>
+            {same && (
+              <div className="w-40">
+                <Field
+                  label={q.points}
+                  type="number"
+                  min={0.25}
+                  max={100}
+                  step="any"
+                  value={each}
+                  onChange={(e) => {
+                    const points = numberOrEmpty(e.target.value);
+                    set({ questions: value.questions.map((x) => ({ ...x, points })) });
+                  }}
+                  error={value.questions.map((_, i) => pointsError(i)).find(Boolean)}
+                />
+              </div>
+            )}
+          </div>
+        }
+        beside={(picked, i) =>
+          !same && (
+            <PointsOf
+              at={i}
+              value={value.questions[i]?.points ?? 1}
+              error={pointsError(i)}
+              onChange={(points) =>
+                set({
+                  questions: value.questions.map((x) =>
+                    x.id === picked.id ? { ...x, points } : x,
+                  ),
+                })
+              }
+            />
+          )
+        }
       />
       {!games && <p className="text-muted">{q.noGames}</p>}
       {stray.length > 0 && (
@@ -123,34 +187,6 @@ export function QuizFields({ courseId, value, onChange, errors, window, opens }:
           </Button>
         </div>
       )}
-      {value.questions.length > 0 && (
-        <fieldset className="grid gap-3">
-          <legend className="mb-2 font-semibold">{q.points}</legend>
-          <p className="text-muted">{q.pointsHint}</p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {value.questions.map((x, i) => (
-              <Field
-                key={x.id}
-                label={q.pointsOf(i + 1)}
-                type="number"
-                min={0.25}
-                max={100}
-                step="any"
-                value={x.points}
-                onChange={(e) =>
-                  set({
-                    questions: replaceAt(value.questions, i, {
-                      ...x,
-                      points: numberOrEmpty(e.target.value),
-                    }),
-                  })
-                }
-                error={errors[`graded.questions.${String(i)}.points`]}
-              />
-            ))}
-          </div>
-        </fieldset>
-      )}
       <Picks courseId={courseId} value={value} set={set} errors={errors} />
       {(value.questions.length > 0 || value.picks.length > 0) && (
         <p className="text-muted">{q.total(pointsIn(value))}</p>
@@ -159,6 +195,22 @@ export function QuizFields({ courseId, value, onChange, errors, window, opens }:
         {number('minutes', q.minutes, 1, 600, say(q.minutesHint))}
         {number('attempts', q.attempts, 1, 10, q.attemptsHint)}
       </div>
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        <Select
+          label={t.mode}
+          hint={t.modeHints[mode]}
+          options={{ ...t.modes, ...(mode === 'OTHER' && { OTHER: t.modeOther }) }}
+          value={mode}
+          onChange={(e) => {
+            if (e.target.value !== 'OTHER') set(modes[e.target.value as Mode]);
+          }}
+        />
+        {number('per_page', t.perPage, 0, 50, t.perPageHint)}
+      </div>
+      <Check checked={value.shuffle} onChange={(e) => set({ shuffle: e.target.checked })}>
+        {say(q.shuffle)}
+        <span className="text-muted block">{q.shuffleHint}</span>
+      </Check>
       {Number(value.attempts) > 1 && (
         <Select
           label={q.policy}
@@ -192,10 +244,6 @@ export function QuizFields({ courseId, value, onChange, errors, window, opens }:
             ))}
           </div>
         </fieldset>
-        <Check checked={value.shuffle} onChange={(e) => set({ shuffle: e.target.checked })}>
-          {say(q.shuffle)}
-          <span className="text-muted block">{q.shuffleHint}</span>
-        </Check>
         <Select
           label={t.behaviour}
           hint={value.behaviour === 'INTERACTIVE' ? t.tries : t.behaviourHint}
@@ -203,10 +251,7 @@ export function QuizFields({ courseId, value, onChange, errors, window, opens }:
           value={value.behaviour}
           onChange={(e) => set({ behaviour: e.target.value as QuizSettings['behaviour'] })}
         />
-        <div className="grid items-start gap-4 sm:grid-cols-2">
-          {number('per_page', t.perPage, 0, 50, t.perPageHint)}
-          {number('wrong_penalty', t.penalty, 0, 100, t.penaltyHint)}
-        </div>
+        {number('wrong_penalty', t.penalty, 0, 100, t.penaltyHint)}
         <Check checked={value.sequential} onChange={(e) => set({ sequential: e.target.checked })}>
           {t.sequential}
           <span className="text-muted block">{t.sequentialHint}</span>
@@ -256,6 +301,45 @@ export function QuizFields({ courseId, value, onChange, errors, window, opens }:
         ))}
       </section>
     </>
+  );
+}
+
+/** Cuánto vale una, en su fila. */
+function PointsOf({
+  at,
+  value,
+  error,
+  onChange,
+}: {
+  at: number;
+  value: number | '';
+  error: string | undefined;
+  onChange: (next: number | '') => void;
+}) {
+  const id = useId();
+  return (
+    <span className="mr-1 grid justify-items-end">
+      <span className="flex items-center gap-2">
+        <input
+          type="number"
+          min={0.25}
+          max={100}
+          step="any"
+          aria-label={q.pointsOf(at + 1)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? id : undefined}
+          value={value}
+          onChange={(e) => onChange(numberOrEmpty(e.target.value))}
+          className={`bg-surface min-h-11 w-18 rounded-lg border px-2 text-right tabular-nums ${error ? 'border-bad' : 'border-muted'}`}
+        />
+        <span className="text-muted text-[0.9375rem]">{q.pointsUnit}</span>
+      </span>
+      {error && (
+        <span id={id} className="text-bad text-[0.9375rem] font-semibold">
+          {error}
+        </span>
+      )}
+    </span>
   );
 }
 

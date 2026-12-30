@@ -25,15 +25,19 @@ final readonly class ImportStudents implements StudentIntake
      * Quien ya tiene cuenta y trae sección o curso no se repite: solo se le matricula.
      *
      * @param  bool  $onlyFit  si no caben todos en el plan, los primeros que quepan
+     * @param  bool  $free  ya se sabe que en un curso que se paga por partes entran sin pagar
      * @return array{created: int, known: int, sections: list<array{name: string, added: int, created: bool}>, courses: list<array{title: string, added: int}>, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>}
      */
-    public function __invoke(string $path, string $extension, bool $onlyFit = false): array
+    public function __invoke(string $path, string $extension, bool $onlyFit = false, bool $free = false): array
     {
         $rows = $this->sheet->read($path, $extension, array_column($this->own->all('PERSON'), 'name', 'id'), birth: $this->people->asksBirthDate());
 
-        return DB::transaction(function () use ($rows, $onlyFit): array {
+        return DB::transaction(function () use ($rows, $onlyFit, $free): array {
             $asked = array_filter(array_map(fn (array $r): array => ['section' => self::tidy($r['section'] ?? ''), 'course' => trim($r['course'] ?? '')], $rows),
                 fn (array $a): bool => $a['section'] !== '' || $a['course'] !== '');
+            if (! $free && ($sold = $this->placement->inParts($asked)) !== []) {
+                throw new ListEntersFree($sold);
+            }
             $problems = $this->refused($asked);
             [$known, $others] = $this->known(array_intersect_key($rows, $asked), sameName: true);
             foreach ($others as $row => $message) {

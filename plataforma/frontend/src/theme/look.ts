@@ -21,7 +21,8 @@ export type Font = (typeof FONTS)[number];
 export const CORNERS = ['SQUARE', 'SOFT', 'MEDIUM', 'ROUND'] as const;
 export type Corners = (typeof CORNERS)[number];
 
-export const EDITIONS = ['FORMAL', 'COMPACT', 'SCHOOL'] as const;
+/** Para quién se dibuja. El del jardín no se elige: viene con su propia pantalla. */
+export const EDITIONS = ['PRIMARY', 'SCHOOL', 'FORMAL', 'ACADEMY', 'CENTER', 'COMPACT'] as const;
 export type Edition = (typeof EDITIONS)[number];
 
 /** El forro de los cursos sin portada: uno distinto cada uno, o todos en tonos de la marca. */
@@ -79,14 +80,21 @@ export const childLook = ({ frame, accent, areas }: Look): Look => ({
 });
 
 /** De qué tipo toma sus tamaños y sus cajas cada aspecto. */
-const like: Record<Edition, Level> = { FORMAL: 'HIGHER', COMPACT: 'COMPANY', SCHOOL: 'SCHOOL' };
+export const like: Record<Edition, Exclude<Level, 'KINDER'>> = {
+  PRIMARY: 'PRIMARY',
+  SCHOOL: 'SCHOOL',
+  FORMAL: 'HIGHER',
+  ACADEMY: 'ACADEMY',
+  CENTER: 'CENTER',
+  COMPACT: 'COMPANY',
+};
 
 /** El tipo con cuyo aspecto se dibuja. El jardín tiene el suyo y no se cambia. */
 export const drawnAs = (level: Level, look: Look = PLAIN_LOOK): Level =>
   look.edition === null || level === 'KINDER' ? level : like[look.edition];
 
 export const editionOf = (level: Level): Edition =>
-  level === 'COMPANY' ? 'COMPACT' : level === 'HIGHER' || level === 'CENTER' ? 'FORMAL' : 'SCHOOL';
+  EDITIONS.find((one) => like[one] === level) ?? 'SCHOOL';
 
 /** Con qué letra, bordes y colores viene cada tipo. */
 export const usual: Record<
@@ -194,6 +202,9 @@ export function shapeVariables({
 }: Look): Record<string, string> {
   const variables: Record<string, string> = {};
   if (font) variables['--font-sans'] = variables['--font-display'] = familyOf(font);
+  // Lato no tiene pesos medios: sus etiquetas se verían como el texto
+  if (font === 'Lato')
+    variables['--font-weight-label'] = variables['--font-weight-semibold'] = '700';
   if (titles) variables['--font-display'] = familyOf(titles);
   if (space) variables['--spacing'] = space === 'WIDE' ? '0.275rem' : '0.23rem';
   if (corners) {

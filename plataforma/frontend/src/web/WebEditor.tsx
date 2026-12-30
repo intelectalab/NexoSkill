@@ -12,6 +12,7 @@ import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { Switch } from '../ui/Switch';
 import { HistoryButtons, useHistory } from '../ui/live/History';
 import { useAutosave } from '../ui/useAutosave';
 import { useLoad } from '../ui/useLoad';
@@ -225,14 +226,7 @@ function Editor({
           </a>
         )}
         {state.published_at !== null && (
-          <button
-            type="button"
-            disabled={turn.busy}
-            onClick={turn.run}
-            className="text-brand-ink min-h-11 font-semibold underline"
-          >
-            {state.open ? t.turnOff : t.turnOn}
-          </button>
+          <Switch label={t.turn} on={state.open} onChange={() => !turn.busy && turn.run()} />
         )}
       </div>
       {(publish.message ?? turn.message ?? autosave.message) && (
@@ -425,6 +419,7 @@ function Editor({
               stock={setup}
               country={institution.country}
               onAsk={() => undefined}
+              onBuy={() => undefined}
               onEnter={() => undefined}
               onLegal={() => undefined}
             />

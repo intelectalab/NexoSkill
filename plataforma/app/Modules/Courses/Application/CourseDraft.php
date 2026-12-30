@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Courses\Application;
 
 use App\Modules\Assessment\Application\Contracts\GradedItems;
+use App\Modules\Courses\Application\Contracts\CourseSales;
 use App\Modules\Courses\Domain\Completion;
 use App\Modules\Courses\Domain\Events\DraftChanged;
 use App\Modules\Courses\Domain\ItemType;
@@ -33,7 +34,7 @@ final readonly class CourseDraft
     /** Cómo se abre un enlace: dentro del curso, en una ventana sobre él o en otra pestaña. SAME: sale del curso; solo lo conservan los de antes. */
     private const array SHOWN = ['PAGE', 'WINDOW', 'TAB', 'SAME'];
 
-    public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded, private SharedItems $shared, private Scenes $scenes, private PracticeBank $practice, private ScormItems $scorm, private ExternalItems $external, private TextFiles $texts) {}
+    public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded, private SharedItems $shared, private Scenes $scenes, private PracticeBank $practice, private ScormItems $scorm, private ExternalItems $external, private TextFiles $texts, private CourseSales $sales) {}
 
     /** @return array<string, mixed> el borrador, con enlaces a las fotos para quien lo pide */
     public function show(string $courseId): array
@@ -45,6 +46,8 @@ final readonly class CourseDraft
         }
         $linked = $this->scenes->linked(['cover' => $draft['cover'] ?? [], 'slides' => $slides]);
         $draft['cover'] = $linked['cover'] ?: null;
+        // Quien arma el contenido no ve la venta: se le dice qué cuotas esperan un módulo
+        $draft['empty_parts'] = $this->sales->emptyParts($courseId);
         foreach ($draft['sections'] as $s => $section) {
             foreach ($section['items'] as $i => $item) {
                 $draft['sections'][$s]['items'][$i]['slides'] = $linked['slides'][$item['id']] ?? [];

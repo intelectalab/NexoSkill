@@ -2,8 +2,10 @@ import { Paperclip, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
 import { Recorder } from '../questions/audio';
+import { useMay } from '../permissions';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
+import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
 import { courses, type Draft, type ShareInput } from './api';
@@ -41,6 +43,7 @@ export function ShareBox({
   onShared: (draft: Draft) => void;
 }) {
   const say = useSay();
+  const sends = useMay('announcements.send');
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
@@ -201,6 +204,15 @@ export function ShareBox({
           </Button>
         </span>
       </div>
+      {sends && (
+        <Link
+          to={`/cursos/${course.id}/anuncios`}
+          open="write"
+          className="text-brand-ink justify-self-end text-[0.9375rem] underline max-sm:justify-self-start"
+        >
+          {t.formal}
+        </Link>
+      )}
       {tooMany && <Notice>{t.tooMany(MOST)}</Notice>}
       {broken && <p className="text-bad font-semibold">{t.broken(broken.name)}</p>}
       {(problem ?? form.message) && <Notice>{problem ?? form.message}</Notice>}

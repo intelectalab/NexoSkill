@@ -17,6 +17,7 @@ use App\Modules\Courses\Application\Contracts\CourseCategories;
 use App\Modules\Courses\Application\Contracts\CourseCompletion;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseItems;
+use App\Modules\Courses\Application\Contracts\CourseModules;
 use App\Modules\Courses\Application\Contracts\CourseParcels;
 use App\Modules\Courses\Application\Contracts\CourseProgress;
 use App\Modules\Courses\Application\Contracts\CourseSeats;
@@ -26,6 +27,7 @@ use App\Modules\Courses\Application\Contracts\OpenCourses;
 use App\Modules\Courses\Application\Contracts\Placement;
 use App\Modules\Courses\Application\Contracts\Waiting;
 use App\Modules\Courses\Application\CourseLookup;
+use App\Modules\Courses\Application\DraftModules;
 use App\Modules\Courses\Application\Enrollments;
 use App\Modules\Courses\Application\ItemDates;
 use App\Modules\Courses\Application\LearnerCourse;
@@ -67,6 +69,7 @@ final class CoursesServiceProvider extends ServiceProvider
         $this->app->bind(CourseCompletion::class, Completions::class);
         $this->app->bind(CourseDirectory::class, CourseLookup::class);
         $this->app->bind(CourseItems::class, LearnerCourse::class);
+        $this->app->bind(CourseModules::class, DraftModules::class);
         $this->app->bind(CourseParcels::class, CarryCourse::class);
         $this->app->bind(CourseProgress::class, Progress::class);
         $this->app->bind(CourseSeats::class, Enrollments::class);
@@ -88,7 +91,7 @@ final class CoursesServiceProvider extends ServiceProvider
         RateLimiter::for('join-course', fn (Request $request): Limit => Limit::perMinute(10)->by('join-course|'.$request->session()->getId()));
         Event::listen(PracticeFinished::class, [CompletePractice::class, 'handle']);
 
-        // Un curso ya publicado se publica solo con cada cambio, al terminar la petición que lo cambió
+        // Un curso visible muestra solo cada cambio, al terminar la petición que lo cambió
         $this->app->scoped(ChangedCourses::class);
         Event::listen(DraftChanged::class, fn (DraftChanged $e) => app(ChangedCourses::class)->add($e->courseId));
         Route::pushMiddlewareToGroup('institution', KeepPublished::class);
@@ -142,6 +145,7 @@ final class CoursesServiceProvider extends ServiceProvider
                     Route::delete('/', [CourseController::class, 'destroy'])->middleware('may:courses.edit');
                     Route::put('schedule', [CourseController::class, 'schedule'])->middleware('may:courses.publish');
                     Route::put('cover', [CourseController::class, 'cover'])->middleware('may:courses.edit');
+                    Route::put('visible', [CourseController::class, 'visible'])->middleware('may:courses.publish');
                     Route::post('publish', [CourseController::class, 'publish'])->middleware('may:courses.publish');
                     Route::put('teachers', [CourseController::class, 'teachers'])->middleware('may:courses.edit');
                     Route::get('files/{file}', [CourseController::class, 'fileLink'])->whereUuid('file');

@@ -329,7 +329,12 @@ export const texts = {
       reportFile: 'informe-preguntas.csv',
       reportColumns: ['Archivo', 'Número', 'Línea', 'Pregunta', 'Qué pasa'],
       alreadyThere: 'Ya está en tu banco',
-      onlyFirst: (n: number) => `Se muestran las primeras ${String(n)}.`,
+      numbered: (n: number, total: number) => `Pregunta ${String(n)} de ${String(total)}`,
+      range: (from: number, to: number, total: number) =>
+        `Pregunta ${String(from)} a ${String(to)} de ${String(total)}`,
+      goTo: 'Ir a la pregunta',
+      go: 'Ir',
+      these: 'Las de este consejo:',
       clear: 'Empezar de nuevo',
     },
     save: (n: number) => (n === 1 ? 'Guardar la lista' : `Guardar las ${String(n)} listas`),
@@ -370,6 +375,24 @@ export const texts = {
       `${n === 0 ? 'Lo que tiene' : plural(n, 'pregunta', 'preguntas')} no se borra: elige a qué categoría pasa.`,
     to: 'Pasa a',
     confirm: 'Sí, quitar',
+  },
+  look: {
+    open: 'Ver',
+    openOne: (stem: string) => `Ver: ${stem}`,
+    title: (n: number, total: number) => `Pregunta ${String(n)} de ${String(total)}`,
+    edit: 'Editar',
+    version: (n: number, of: number) => `Versión ${String(n)} de ${String(of)}`,
+    versionHint: 'Cada alumno recibe una, con otros números.',
+    other: 'Ver otra versión',
+    byTeacher: 'La califica el docente.',
+    played: 'Se resuelve jugando.',
+    noExplanation: 'No tiene.',
+  },
+  stayed: {
+    title: (n: number) => (n === 1 ? 'La que se quedó' : 'Las que se quedaron'),
+    where: (places: string[]) =>
+      places.length === 0 ? 'Ya se usó con alumnos.' : `Está en ${places.join(', ')}.`,
+    more: (n: number) => `Y ${String(n)} más.`,
   },
   several: {
     chosen: (n: number) => `${plural(n, 'pregunta', 'preguntas')}:`,

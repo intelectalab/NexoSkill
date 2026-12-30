@@ -3,8 +3,9 @@ import { useState } from 'react';
 
 import { Button } from '../../ui/Button';
 import { Confirm } from '../../ui/Confirm';
-import { type Imported, questions } from '../api';
+import { type Imported, questions, type Stayed } from '../api';
 import type { Picked } from '../QuestionPicker';
+import { StayedList } from '../StayedList';
 import { texts } from '../texts';
 
 const t = texts.import;
@@ -19,7 +20,7 @@ export interface Taken {
   /** Quedó algo por corregir en lo que se trajo. */
   left: boolean;
   /** Ya se deshizo: cuántas se quitaron y cuántas se quedaron por estar en uso. */
-  undone: { gone: number; kept: number } | null;
+  undone: { gone: number; kept: number; stayed: Stayed[] } | null;
 }
 
 export const takenFrom = (bank: string, results: Imported[], left: boolean): Taken => ({
@@ -50,9 +51,12 @@ export function Saved({
   const { bank, questions: list, published, imports, undone } = taken;
   if (undone !== null)
     return (
-      <p role="status" className="text-ok font-semibold">
-        {texts.undo.done(undone.gone, undone.kept)}
-      </p>
+      <div className="grid gap-1">
+        <p role="status" className="text-ok font-semibold">
+          {texts.undo.done(undone.gone, undone.kept)}
+        </p>
+        <StayedList list={undone.stayed} count={undone.kept} />
+      </div>
     );
   return (
     <div className="bg-ok-soft grid justify-items-start gap-3 rounded-2xl p-5">
@@ -85,12 +89,14 @@ export function Saved({
           onConfirm={async () => {
             let gone = 0;
             let kept = 0;
+            const stayed: Stayed[] = [];
             for (const id of imports) {
               const done = await questions.undo(bank, id);
               gone += done.gone;
               kept += done.kept;
+              stayed.push(...(done.stayed ?? []));
             }
-            onChange({ ...taken, undone: { gone, kept } });
+            onChange({ ...taken, undone: { gone, kept, stayed } });
           }}
           onClose={() => setAsking(false)}
         />

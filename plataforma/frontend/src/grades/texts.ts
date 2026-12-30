@@ -53,8 +53,10 @@ export const texts = {
     questions: 'Preguntas del cuestionario',
     noGames: 'Los juegos y los casos por pasos no aparecen: dicen al momento si acertó.',
     points: 'Puntos por pregunta',
-    pointsHint: 'Las más difíciles pueden valer más.',
-    pointsOf: (n: number) => `Pregunta ${String(n)}`,
+    same: 'Todas valen lo mismo',
+    pointsHint: 'Apágalo si las más difíciles valen más.',
+    pointsOf: (n: number) => `Puntos de la pregunta ${String(n)}`,
+    pointsUnit: 'puntos',
     total: (n: number) => `Suman ${String(n)}. No importa el total: la nota sale en tu escala.`,
     minutes: 'Tiempo en minutos (opcional)',
     minutesHint: 'Corre desde que el alumno empieza. Al terminar se entrega solo.',
@@ -113,7 +115,7 @@ export const texts = {
     dropGuides: 'Suelta aquí las guías de la tarea',
     guidesHint: 'Hasta 10. El alumno las recibe cuando se le abre la tarea.',
     byTeam: 'Se entrega en grupo: entrega uno y vale para todos',
-    byTeamHint: 'Los grupos se arman después de publicar, al abrir la tarea en el curso.',
+    byTeamHint: 'Los grupos se arman con el curso visible, al abrir la tarea en el curso.',
     criterion: (n: number) => `Criterio ${String(n)}`,
     addCriterion: 'Agregar criterio',
     exampleRubrics: 'Empezar con una rúbrica de ejemplo',
@@ -152,6 +154,17 @@ export const texts = {
     answered: 'respondida',
     incomplete: 'incompleta',
     blank: 'sin responder',
+    /** Lo que mira mientras rinde: ocupa lo mismo con 20 que con 200. */
+    tally: (answered: number, incomplete: number, blank: number) =>
+      [
+        plural(answered, 'respondida', 'respondidas'),
+        incomplete > 0 && plural(incomplete, 'incompleta', 'incompletas'),
+        `${String(blank)} en blanco`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    all: 'Ver todas',
+    less: 'Ver menos',
     left: 'Tiempo que queda',
     warn: (minutes: number) =>
       minutes === 1 ? 'Queda 1 minuto.' : `Quedan ${String(minutes)} minutos.`,
@@ -398,9 +411,8 @@ export const texts = {
     attempt: (n: number) => `Intento ${String(n)}`,
   },
   book: {
-    unpublished: 'Publica el curso para ver sus notas.',
-    noItems:
-      'Este curso no tiene cuestionarios ni tareas publicados. Agrégalos en «Contenido» y publica.',
+    unpublished: 'Muestra el curso a tus alumnos para ver sus notas.',
+    noItems: 'Este curso no tiene cuestionarios ni tareas a la vista. Agrégalos en «Contenido».',
     noStudents: 'Todavía no hay alumnos en este curso.',
     detail: 'Toca una nota para cambiarla o ver sus cambios. El promedio se calcula solo.',
     pass: (grade: string) => `Se aprueba con ${grade}.`,
@@ -436,7 +448,7 @@ export const texts = {
     saved: 'Nota guardada.',
   },
   weights: {
-    detail: 'Cuánto vale cada evaluación en la nota final. Los alumnos lo ven al publicar.',
+    detail: 'Cuánto vale cada evaluación en la nota final. Los alumnos lo ven al guardar.',
     empty: 'Este curso todavía no tiene cuestionarios ni tareas. Agrégalos en «Contenido».',
     grouped: 'Agrupar evaluaciones (Prácticas, Exámenes…)',
     groups: 'Grupos',
@@ -464,8 +476,8 @@ export const texts = {
     affected: (n: number) =>
       n === 0
         ? 'A ningún alumno le cambia el promedio.'
-        : `Al publicar, le cambiará el promedio a ${plural(n, 'alumno', 'alumnos')}.`,
-    saved: 'Guardado. Los alumnos lo verán al publicar.',
+        : `Le cambiará el promedio a ${plural(n, 'alumno', 'alumnos')}.`,
+    saved: 'Guardado.',
   },
   scales: {
     title: 'Escala de notas',

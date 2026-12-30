@@ -1,4 +1,4 @@
-import type { Goes, Kind, Network } from './api';
+import type { Goes, Kind, Network, Shown } from './api';
 
 export const texts = {
   page: {
@@ -12,6 +12,12 @@ export const texts = {
     copied: 'Enlace copiado',
     copyIt: 'Copia este enlace:',
     whatsapp: 'Escribir por WhatsApp',
+    askWhatsapp: 'Preguntar por WhatsApp',
+    hello: (course: string, institution: string) =>
+      `Hola, quisiera información sobre el curso ${course} de ${institution}.`,
+    access: (days: number) => (days === 1 ? 'Acceso por 1 día' : `Acceso por ${String(days)} días`),
+    ends: (day: string) => `Termina el ${day}`,
+    certificate: 'Entrega certificado',
     call: (phone: string) => `Llamar al ${phone}`,
     noCourses: 'Pronto publicaremos nuestros cursos. Escríbenos y te avisamos.',
     terms: 'Términos',
@@ -49,8 +55,7 @@ export const texts = {
     off: 'Apagada: quien llega ve la pantalla de ingreso',
     pending: 'Tienes cambios sin publicar',
     see: 'Abrir la página',
-    turnOff: 'Apagar',
-    turnOn: 'Encender',
+    turn: 'Mostrar la página pública',
     saving: 'Guardando…',
     saved: 'Borrador guardado',
     wrong: 'Corrige lo marcado en rojo para guardarlo.',
@@ -168,6 +173,26 @@ export const texts = {
     whichFeatured: 'Solo los destacados',
     whichAbout: 'Los cursos, los precios y cuáles son destacados se cambian en',
     prices: 'Cursos y precios',
+    show: 'Qué mostrar en cada tarjeta',
+    showNote: 'Lo que un curso no tenga, no sale en su tarjeta.',
+    noPrice: 'Sin el precio tampoco sale «Comprar»: quien quiera el curso te escribe.',
+    cardShows: {
+      IMAGE: 'Imagen',
+      CATEGORY: 'Categoría',
+      LEVEL: 'Nivel',
+      MODULES: 'Cuántos módulos tiene',
+      HOURS: 'Horas',
+      MODE: 'Si es a su ritmo o solo simulacros',
+      START: 'Cuándo empieza',
+      ACCESS: 'Cuánto dura el acceso o cuándo termina',
+      GOALS: 'Lo que aprenderás',
+      SUMMARY: 'Resumen',
+      CONTENT: 'Qué trae',
+      CERTIFICATE: 'Si entrega certificado',
+      FREE: 'Cuánto se prueba gratis',
+      PRICE: 'Precio y cuotas',
+      SEATS: 'Si ya no hay cupos',
+    } satisfies Record<Shown, string>,
     campuses: 'Los nombres y las direcciones se cambian en',
     campusesPage: 'Sedes',
     contact: 'Se muestran los datos de «Datos de contacto y WhatsApp», más abajo.',

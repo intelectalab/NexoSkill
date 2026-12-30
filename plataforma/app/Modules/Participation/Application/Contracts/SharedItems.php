@@ -37,9 +37,7 @@ interface SharedItems
      * Deja la base como dice lo que se publica y devuelve lo que va en la foto. Nunca una clave ni el enlace de una clase.
      *
      * @param  array<string, array{type: string, title: string, settings: array<string, mixed>}>  $items
-     * @return array<string, array<string, mixed>>
-     *
-     * @throws ValidationException en «publish»
+     * @return array{content: array<string, array<string, mixed>>, problems: array<string, string>} por elemento; «problems»: por qué no se puede mostrar como está
      */
     public function publish(string $courseId, array $items): array;
 }

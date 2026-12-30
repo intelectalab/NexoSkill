@@ -83,7 +83,7 @@ it('sin las que tiene dentro, solo cuenta las propias; y un pedido amplio no le 
     $this->school->call('POST', "/courses/{$course['id']}/items", ['section_id' => $course['sections'][0]['id'], 'type' => 'QUIZ', 'title' => 'P',
         'graded' => ['questions' => [], 'minutes' => null, 'attempts' => 1, 'policy' => 'BEST', 'shuffle' => false, 'answers' => 'END', 'picks' => [$pick($mother, 2, ['subs' => false])]]])
         ->assertCreated()->assertJsonPath('data.sections.0.items.0.graded.picks.0.subs', false);
-    expect($this->school->call('POST', "/courses/{$course['id']}/publish")->assertUnprocessable()->getContent())->toContain('quedan 1');
+    expect($this->school->call('POST', "/courses/{$course['id']}/publish")->assertOk()->json('data.problem'))->toContain('quedan 1');
 });
 
 it('a una categoría elegida van todas y no se crea ninguna; las del archivo se renombran o se mandan a otra', function (): void {
@@ -106,13 +106,13 @@ it('una importación se deshace entera, y la pregunta que ya se usó se queda co
     ($this->as)('otra');
     $this->school->call('DELETE', "/banks/{$this->bank}/imports/$import")->assertNotFound();
     ($this->as)('docente');
-    $this->school->call('DELETE', "/banks/{$this->bank}/imports/$import")->assertOk()->assertJsonPath('data', ['gone' => 100, 'kept' => 0]);
+    $this->school->call('DELETE', "/banks/{$this->bank}/imports/$import")->assertOk()->assertJsonPath('data', ['gone' => 100, 'kept' => 0, 'stayed' => []]);
     expect(($this->tree)())->toBe(['Matemática' => 1])->and(($this->table)('question_versions')->count())->toBe(1)->and(($this->table)('question_imports')->count())->toBe(0);
 
     $import = ($this->moodle)(['save' => '1', 'publish' => '1'])['import'];
     $used = $this->school->call('GET', "/banks/{$this->bank}/questions?q=".urlencode('3 por 7'))->json('data.0.id');
     ($this->quiz)(['questions' => [['id' => $used, 'points' => 1]]]);
-    $this->school->call('DELETE', "/banks/{$this->bank}/imports/$import")->assertJsonPath('data', ['gone' => 99, 'kept' => 1]);
+    $this->school->call('DELETE', "/banks/{$this->bank}/imports/$import")->assertJsonPath('data', ['gone' => 99, 'kept' => 1, 'stayed' => [['stem' => '¿Cuánto es 3 por 7?', 'where' => ['«Parcial» de «Curso»']]]]);
     expect(($this->tree)())->toBe(['Matemática' => 2, 'Matemática › Bloque 3' => 1]);
     // Fuera de ahí, lo publicado sigue sin poder borrarse
     expect(fn () => School::db()->table('question_versions')->where('question_id', $used)->delete())->toThrow('VERSION_FROZEN');
@@ -123,7 +123,7 @@ it('publica, mueve, pone nivel y quita todas las del filtro de una vez, y dice l
     $several = fn (string $do, array $more = []) => $this->school->call('POST', "/banks/{$this->bank}/questions/several", ['do' => $do, ...$more]);
     $this->school->call('GET', "/banks/{$this->bank}/questions")->assertJsonPath('meta.drafts', 100)->assertJsonPath('meta.total', 100);
     $topics = collect($this->school->call('GET', '/bank')->json('data.topics'))->pluck('id', 'title');
-    $several('publish', ['topic' => $topics['Bloque 1']])->assertOk()->assertJsonPath('data', ['done' => 10, 'not_mine' => 0, 'in_use' => 0]);
+    $several('publish', ['topic' => $topics['Bloque 1']])->assertOk()->assertJsonPath('data', ['done' => 10, 'not_mine' => 0, 'in_use' => 0, 'stayed' => []]);
     $several('publish')->assertJsonPath('data.done', 90);
     $several('level', ['topic' => $topics['Bloque 2'], 'to_level' => 3])->assertJsonPath('data.done', 10);
     $this->school->call('GET', "/banks/{$this->bank}/questions?level=0")->assertJsonPath('meta.total', 90);
@@ -131,9 +131,9 @@ it('publica, mueve, pone nivel y quita todas las del filtro de una vez, y dice l
     $several('move')->assertJsonValidationErrorFor('topic_id');
     expect(($this->tree)())->toMatchArray(['Matemática › Bloque 1' => 20, 'Matemática › Bloque 2' => 0]);
 
-    $one = $this->school->call('GET', "/banks/{$this->bank}/questions?topic={$topics['Bloque 5']}")->json('data.0.id');
+    ['id' => $one, 'stem' => $stem] = $this->school->call('GET', "/banks/{$this->bank}/questions?topic={$topics['Bloque 5']}")->json('data.0');
     ($this->quiz)(['questions' => [['id' => $one, 'points' => 1]]]);
-    $several('remove', ['topic' => $topics['Bloque 5']])->assertJsonPath('data', ['done' => 9, 'not_mine' => 0, 'in_use' => 1]);
+    $several('remove', ['topic' => $topics['Bloque 5']])->assertJsonPath('data', ['done' => 9, 'not_mine' => 0, 'in_use' => 1, 'stayed' => [['stem' => $stem, 'where' => ['«Parcial» de «Curso»']]]]);
     // Las de otra persona, en el banco general, no se tocan
     $this->school->person('TEACHER', 'otra@ejemplo.test');
     ($this->as)('otra');
@@ -218,7 +218,7 @@ it('al azar salen juegos solo donde se corrige al momento, y los números cuenta
     foreach (['DEFERRED', 'INTERACTIVE'] as $how) {
         $item = ['section_id' => $course['sections'][0]['id'], 'type' => 'QUIZ', 'title' => 'P', 'graded' => ['questions' => [], 'minutes' => null, 'attempts' => 1, 'policy' => 'BEST', 'shuffle' => false, 'answers' => 'END', 'behaviour' => $how, ...$pick]];
         $this->school->call('POST', "/courses/{$course['id']}/items", $item)->assertCreated();
-        expect($this->school->call('POST', "/courses/{$course['id']}/publish")->assertUnprocessable()->getContent())->toContain('quedan 1');
+        expect($this->school->call('POST', "/courses/{$course['id']}/publish")->assertOk()->json('data.problem'))->toContain('quedan 1');
     }
 
     ($this->as)('ana');

@@ -281,37 +281,19 @@ export function Running({
         <Button onClick={() => setAsking(true)} disabled={ending || left === 0}>
           {t.finish}
         </Button>
+        {/* Si solo avanza, el servidor manda la página en la que está: no se sabe el resto */}
+        {!rules.sequential && (
+          <p className="text-muted w-full tabular-nums">
+            {t.tally(questions.length - undone, incomplete, blank)}
+          </p>
+        )}
         <span role="status" className="sr-only">
           {(minutes === 5 || minutes === 1) && left !== 0 && t.warn(minutes)}
         </span>
       </div>
-      {!rules.sequential && (
-        <nav aria-label={t.go}>
-          <ol className="flex flex-wrap gap-2">
-            {questions.map((q, i) => {
-              const state = q.problem !== null ? 'incomplete' : q.answered ? 'answered' : 'blank';
-              return (
-                <li key={q.id}>
-                  <button
-                    type="button"
-                    aria-current={i === at ? 'step' : undefined}
-                    aria-label={`${t.question(i + 1, total)}, ${t[state]}`}
-                    onClick={() => go(i)}
-                    className={`aria-[current=step]:outline-brand-ink grid size-11 place-items-center rounded-full border-2 font-bold tabular-nums aria-[current=step]:outline-3 aria-[current=step]:outline-offset-2 ${
-                      state === 'answered'
-                        ? 'bg-brand text-on-brand border-brand'
-                        : state === 'incomplete'
-                          ? 'bg-warn-soft text-warn border-warn'
-                          : 'text-ink border-muted'
-                    }`}
-                  >
-                    {i + 1}
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+      {/* Con todas a la vista no hay a dónde ir: basta el resumen */}
+      {!rules.sequential && rules.per_page !== 0 && (
+        <Numbers questions={questions} at={at} total={total} onGo={go} />
       )}
 
       {attempt.grace && left !== 0 && <Notice>{x.grace}</Notice>}
@@ -437,6 +419,80 @@ export function Running({
         />
       )}
     </div>
+  );
+}
+
+/** Desde cuántas preguntas el mapa se achica: sin esto, cien ocupan trece filas en un teléfono. */
+const MANY = 30;
+const dots = {
+  answered: 'bg-brand text-on-brand border-brand',
+  incomplete: 'bg-warn-soft text-warn border-warn border-dashed',
+  blank: 'text-ink border-muted',
+};
+
+/** El mapa de preguntas. Cada estado se distingue también sin color: llena, punteada o vacía. */
+function Numbers({
+  questions,
+  at,
+  total,
+  onGo,
+}: {
+  questions: QuizQuestion[];
+  at: number;
+  total: number;
+  onGo: (at: number) => void;
+}) {
+  const many = questions.length > MANY;
+  const [all, setAll] = useState(false);
+  const strip = many && !all;
+  const list = useRef<HTMLOListElement>(null);
+  // La tira sigue al alumno, sin mover la página
+  useEffect(() => {
+    const here = list.current?.children[at] as HTMLElement | undefined;
+    if (!many || !list.current || !here) return;
+    list.current.scrollLeft = here.offsetLeft - (list.current.clientWidth - here.offsetWidth) / 2;
+    list.current.scrollTop = here.offsetTop - (list.current.clientHeight - here.offsetHeight) / 2;
+  }, [at, many, all]);
+  return (
+    <nav aria-label={t.go} className="flex items-center gap-3">
+      <ol
+        ref={list}
+        className={`relative flex min-w-0 flex-1 ${
+          strip
+            ? 'gap-1.5 overflow-x-auto p-1.5'
+            : many
+              ? 'max-h-48 flex-wrap gap-1.5 overflow-y-auto p-1.5'
+              : 'flex-wrap gap-2'
+        }`}
+      >
+        {questions.map((q, i) => {
+          const state = q.problem !== null ? 'incomplete' : q.answered ? 'answered' : 'blank';
+          return (
+            <li key={q.id} className="shrink-0">
+              <button
+                type="button"
+                aria-current={i === at ? 'step' : undefined}
+                aria-label={`${t.question(i + 1, total)}, ${t[state]}`}
+                onClick={() => onGo(i)}
+                className={`aria-[current=step]:outline-brand-ink grid place-items-center rounded-full border-2 font-bold tabular-nums aria-[current=step]:outline-3 aria-[current=step]:outline-offset-2 ${many ? 'size-9 text-sm' : 'size-11'} ${dots[state]}`}
+              >
+                {i + 1}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      {many && (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+          className="text-brand-ink min-h-11 shrink-0 font-semibold underline"
+        >
+          {all ? t.less : t.all}
+        </button>
+      )}
+    </nav>
   );
 }
 

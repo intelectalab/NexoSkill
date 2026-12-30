@@ -45,6 +45,33 @@ export interface SeveralDone {
   /** Las que se quedaron igual. */
   not_mine: number;
   in_use: number;
+  /** Las que están en uso, y dónde. */
+  stayed?: Stayed[];
+}
+/** Una que se quedó. Con muchas, llegan las primeras. */
+export interface Stayed {
+  stem: string;
+  where: string[];
+}
+/** Una pregunta para leerla, con su respuesta. */
+export interface LookedQuestion {
+  id: string;
+  kind: string;
+  prompt: Prompt;
+  /** Solo en los juegos. */
+  board?: Board;
+  solution: unknown;
+  explanation: string;
+  hint: string;
+  topic: string;
+  level: Level | null;
+  status: Status;
+  /** Con variables, cuál de sus versiones es. */
+  number: number;
+  versions: number;
+  /** De qué banco es. Null: del general. */
+  course_id: string | null;
+  can_change: boolean;
 }
 
 export interface QuestionRow {
@@ -323,6 +350,12 @@ export const questions = {
   },
   get: (id: string, signal?: AbortSignal) =>
     request<Data<Question>>('GET', `/questions/${id}`, signal ? { signal } : {}).then(data),
+  look: (id: string, number: number, published: boolean, signal?: AbortSignal) =>
+    request<Data<LookedQuestion>>(
+      'GET',
+      `/questions/${id}/look?number=${String(number)}${published ? '&published=1' : ''}`,
+      signal ? { signal } : {},
+    ).then(data),
   create: (bank: string, body: QuestionToSave) =>
     request<Data<Question>>('POST', `/banks/${bank}/questions`, { body }).then(data),
   update: (id: string, body: QuestionToSave) =>
@@ -347,9 +380,10 @@ export const questions = {
     }).then(data),
   /** Quita lo que trajo esa importación, salvo lo que ya se usó. */
   undo: (bank: string, id: string) =>
-    request<Data<{ gone: number; kept: number }>>('DELETE', `/banks/${bank}/imports/${id}`).then(
-      data,
-    ),
+    request<Data<{ gone: number; kept: number; stayed?: Stayed[] }>>(
+      'DELETE',
+      `/banks/${bank}/imports/${id}`,
+    ).then(data),
   /** `from`: el texto, un archivo, o uno que el servidor ya leyó. */
   import: (
     bank: string,

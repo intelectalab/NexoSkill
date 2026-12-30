@@ -26,6 +26,9 @@
   /* En las láminas, igual en todos los niveles: así nada se mueve de su sitio */
   --font-board: 'Baloo 2 Variable', system-ui, sans-serif;
 
+  /* El peso de las etiquetas de los campos. Cada tipo trae el suyo, y también cuánto pesan lo fuerte y los títulos */
+  --font-weight-label: 600;
+
   --color-page: light-dark(#f7f7f8, #15181c);
   --color-surface: light-dark(#ffffff, #1e2227);
   --color-soft: light-dark(#ececef, #2a2f36);
@@ -209,6 +212,10 @@
     color-scheme: light;
     --font-sans: 'Inter Variable', system-ui, sans-serif;
     --font-display: 'Inter Variable', system-ui, sans-serif;
+    --font-weight-label: 600;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+    --weight-strong: bolder;
     --text-lg: 1.125rem;
     --text-xl: 1.25rem;
     --radius-lg: 0.4375rem;
@@ -239,6 +246,10 @@
   [data-level='KINDER'] {
     --font-sans: 'Baloo 2 Variable', system-ui, sans-serif;
     --font-display: 'Baloo 2 Variable', system-ui, sans-serif;
+    --font-weight-label: 600;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+    --weight-strong: bolder;
     --spacing: 0.28rem;
     --text-lg: 1.3rem;
     --text-xl: 1.45rem;
@@ -262,6 +273,10 @@
   [data-level='PRIMARY'] {
     --font-sans: 'Nunito Variable', system-ui, sans-serif;
     --font-display: 'Nunito Variable', system-ui, sans-serif;
+    --font-weight-label: 600;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+    --weight-strong: bolder;
     --spacing: 0.26rem;
     --text-lg: 1.2rem;
     --text-xl: 1.35rem;
@@ -285,6 +300,10 @@
   [data-level='SCHOOL'] {
     --font-sans: 'Nunito Variable', system-ui, sans-serif;
     --font-display: 'Nunito Variable', system-ui, sans-serif;
+    --font-weight-label: 600;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+    --weight-strong: bolder;
     --spacing: 0.25rem;
     --text-lg: 1.125rem;
     --text-xl: 1.25rem;
@@ -308,6 +327,10 @@
   [data-level='HIGHER'] {
     --font-sans: 'Inter Variable', system-ui, sans-serif;
     --font-display: 'Inter Variable', system-ui, sans-serif;
+    --font-weight-label: 500;
+    --font-weight-semibold: 500;
+    --font-weight-bold: 600;
+    --weight-strong: 600;
     --spacing: 0.25rem;
     --text-lg: 1.0625rem;
     --text-xl: 1.1875rem;
@@ -331,6 +354,10 @@
   [data-level='ACADEMY'] {
     --font-sans: 'Inter Variable', system-ui, sans-serif;
     --font-display: 'Inter Variable', system-ui, sans-serif;
+    --font-weight-label: 500;
+    --font-weight-semibold: 500;
+    --font-weight-bold: 600;
+    --weight-strong: 600;
     --spacing: 0.25rem;
     --text-lg: 1.0625rem;
     --text-xl: 1.1875rem;
@@ -354,6 +381,10 @@
   [data-level='CENTER'] {
     --font-sans: 'Work Sans Variable', system-ui, sans-serif;
     --font-display: 'Work Sans Variable', system-ui, sans-serif;
+    --font-weight-label: 500;
+    --font-weight-semibold: 500;
+    --font-weight-bold: 600;
+    --weight-strong: 600;
     --spacing: 0.25rem;
     --text-lg: 1.0625rem;
     --text-xl: 1.1875rem;
@@ -377,6 +408,10 @@
   [data-level='COMPANY'] {
     --font-sans: 'Archivo Variable', system-ui, sans-serif;
     --font-display: 'Archivo Variable', system-ui, sans-serif;
+    --font-weight-label: 500;
+    --font-weight-semibold: 500;
+    --font-weight-bold: 600;
+    --weight-strong: 600;
     --spacing: 0.25rem;
     --text-lg: 1.0625rem;
     --text-xl: 1.1875rem;
@@ -431,6 +466,10 @@
   [data-site='MAIN'] {
     --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
     --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', sans-serif;
+    --font-weight-label: 600;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+    --weight-strong: bolder;
     --text-lg: 1.125rem;
     --text-xl: 1.25rem;
     --text-2xl: 1.4rem;
@@ -513,6 +552,13 @@
   h3 {
     font-family: var(--font-display);
     letter-spacing: -0.012em;
+    /* Un título siempre pesa más que una etiqueta */
+    --font-weight-semibold: 600;
+  }
+
+  b,
+  strong {
+    font-weight: var(--weight-strong, bolder);
   }
 
   ::selection {

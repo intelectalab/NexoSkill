@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Courses\Application\Contracts\CourseSales;
 use App\Modules\Courses\Application\Contracts\Placement;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -13,7 +14,7 @@ final readonly class PlaceStudents implements Placement
 {
     private const int LONGEST_SECTION = 80;
 
-    public function __construct(private Groups $groups, private Enrollments $enrollments) {}
+    public function __construct(private Groups $groups, private Enrollments $enrollments, private CourseSales $sales) {}
 
     public function problems(array $asked): array
     {
@@ -37,6 +38,21 @@ final readonly class PlaceStudents implements Placement
         }
 
         return $problems;
+    }
+
+    public function inParts(array $asked): array
+    {
+        $courses = $this->courses();
+        $sections = $this->sections();
+        $ids = $groups = [];
+        foreach ($asked as $a) {
+            array_push($ids, ...$this->coursesOf($a['course'], $courses));
+            $a['section'] === '' || array_push($groups, ...array_slice(self::named($a['section'], $sections), 0, 1));
+        }
+        // Quien entra a una sección entra también a sus cursos
+        array_push($ids, ...array_map(strval(...), DB::table('course_groups')->whereIn('group_id', array_unique($groups))->pluck('course_id')->all()));
+
+        return array_values(array_intersect_key($courses, $this->sales->inParts(array_values(array_unique($ids)))));
     }
 
     public function withoutSeat(array $asked, array $who): array

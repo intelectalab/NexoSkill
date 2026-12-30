@@ -14,6 +14,7 @@ import {
   uses,
   WORDS,
 } from '../template';
+import { looksHere } from '../theme/level';
 import { levelNames } from '../theme/levelNames';
 import { usual } from '../theme/look';
 import type { Level } from '../theme/palette';
@@ -84,6 +85,8 @@ export function TemplatePage({
   const [saved, setSaved] = useState(false);
   const [asking, setAsking] = useState(false);
   const [seeing, setSeeing] = useState<'entrance' | 'student' | null>(null);
+  /** Los tipos de otras edades, que casi nunca hacen falta. */
+  const [every, setEvery] = useState(false);
   const [next, setNext] = useState<Level | null>(null);
   const inOwnWords = (text: string) => say(draft, text);
   const typeName = levelNames[institution.level];
@@ -323,25 +326,32 @@ export function TemplatePage({
         <h2 className="text-2xl font-bold">{t.changeType}</h2>
         <p className="text-muted">{t.changeHint}</p>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {(Object.keys(levelNames) as Level[]).map((level) => {
-            const mine = level === institution.level;
-            return (
-              <li key={level} className="grid">
-                <button
-                  type="button"
-                  aria-pressed={mine}
-                  onClick={() => !mine && setNext(level)}
-                  className={`${card} border-t-6 ${mine ? 'border-brand-ink' : 'border-line hover:border-muted'}`}
-                  style={{ borderTopColor: usual[level].color }}
-                >
-                  <b className="text-lg leading-tight">{levelNames[level]}</b>
-                  <span className="text-muted">{texts.appearance.levels[level]}</span>
-                  {mine && <span className="text-brand-ink font-semibold">{t.current}</span>}
-                </button>
-              </li>
-            );
-          })}
+          {(Object.keys(every ? levelNames : looksHere(institution.level)) as Level[]).map(
+            (level) => {
+              const mine = level === institution.level;
+              return (
+                <li key={level} className="grid">
+                  <button
+                    type="button"
+                    aria-pressed={mine}
+                    onClick={() => !mine && setNext(level)}
+                    className={`${card} border-t-6 ${mine ? 'border-brand-ink' : 'border-line hover:border-muted'}`}
+                    style={{ borderTopColor: usual[level].color }}
+                  >
+                    <b className="text-lg leading-tight">{levelNames[level]}</b>
+                    <span className="text-muted">{texts.appearance.levels[level]}</span>
+                    {mine && <span className="text-brand-ink font-semibold">{t.current}</span>}
+                  </button>
+                </li>
+              );
+            },
+          )}
         </ul>
+        {Object.keys(looksHere()).length < Object.keys(levelNames).length && !every && (
+          <Button look="plain" className="justify-self-start" onClick={() => setEvery(true)}>
+            {t.otherType}
+          </Button>
+        )}
       </section>
       {seeing === 'entrance' && (
         <Dialog wide title={t.seeEntrance} onClose={() => setSeeing(null)}>

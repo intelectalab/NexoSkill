@@ -74,7 +74,7 @@ it('el texto con formato nunca se interpreta como HTML', () => {
   expect(screen.getAllByRole('listitem')).toHaveLength(2);
 });
 
-it('el docente agrega un enlace y ve que hay cambios sin publicar', async () => {
+it('el docente agrega un enlace a un curso oculto, y nada le pide publicar', async () => {
   routes = {
     'GET /courses/c1': () => json(draft()),
     'POST /courses/c1/items': () =>
@@ -95,10 +95,11 @@ it('el docente agrega un enlace y ve que hay cambios sin publicar', async () => 
         ]),
         201,
       ),
-    'POST /courses/c1/publish': () => json({ data: { version: 1 } }),
   };
   render(<CourseEditor id="c1" />);
-  expect(await screen.findByText('Borrador, los alumnos no lo ven')).toBeInTheDocument();
+  expect(await screen.findByText('Oculto para los alumnos')).toBeInTheDocument();
+  expect(screen.getByRole('switch', { name: 'Visible para los alumnos' })).not.toBeChecked();
+  expect(screen.queryByText(/sin publicar/i)).toBeNull();
   // Sin el modo edición solo se lee y se comparte
   expect(screen.queryByRole('button', { name: /^Añadir/ })).toBeNull();
 
@@ -120,6 +121,26 @@ it('el docente agrega un enlace y ve que hay cambios sin publicar', async () => 
     url: 'https://a.test',
     section_id: 's1',
   });
+});
+
+it('lo que quedó a medias se dice, y se puede revisar otra vez', async () => {
+  const why = '«Parcial» todavía no tiene preguntas: agrégalas u ocúltalo.';
+  const shown = (publish_problem: string | null) => ({
+    data: { ...draft().data, version: 2, has_changes: false, publish_problem },
+  });
+  let now: string | null = why;
+  routes = {
+    'GET /courses/c1': () => json(shown(now)),
+    'POST /courses/c1/publish': () => {
+      now = null;
+      return json({ data: { version: 3, problem: null } });
+    },
+  };
+  render(<CourseEditor id="c1" />);
+  expect(await screen.findByText(new RegExp(why))).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Revisar otra vez' }));
+  expect(await screen.findByText('Listo. Tus alumnos ya lo ven.')).toBeInTheDocument();
+  expect(screen.queryByText(new RegExp(why))).toBeNull();
 });
 
 it('el alumno ve por qué un elemento está cerrado, y no puede abrirlo', async () => {

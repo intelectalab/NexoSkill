@@ -27,7 +27,7 @@ final class Look
         'font' => self::FONTS, 'titles' => self::FONTS,
         'corners' => self::CORNERS, 'buttons' => self::CORNERS,
         // El infantil no se elige: es el del jardín, y viene con su propia pantalla
-        'edition' => ['FORMAL', 'COMPACT', 'SCHOOL'],
+        'edition' => ['PRIMARY', 'SCHOOL', 'FORMAL', 'ACADEMY', 'CENTER', 'COMPACT'],
         // El forro de los cursos: cada uno del suyo, o todos en tonos de la marca
         'areas' => ['VARIED', 'BRAND'],
         'size' => ['LARGE', 'LARGER'],

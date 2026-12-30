@@ -44,9 +44,10 @@ final readonly class ShareMaterial
             if (! $publish || ! $upToDate) {
                 return false;
             }
-            ($this->publish)($courseId);
+            $problem = ($this->publish)($courseId)['problem'];
 
-            return true;
+            // Con un archivo que todavía se revisa, sale solo en cuanto termine
+            return $problem === null || ! PublishCourse::isChecking($problem);
         });
         if ($shown) {
             event(new MaterialShared($courseId, (string) DB::table('courses')->where('id', $courseId)->value('title'), array_values(array_filter(array_column($items, 'title'), is_string(...)))));

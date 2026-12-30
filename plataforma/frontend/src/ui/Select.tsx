@@ -50,7 +50,7 @@ export function Select({
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="text-bad font-semibold">
+        <p id={`${id}-error`} className="text-bad">
           {error}
         </p>
       )}

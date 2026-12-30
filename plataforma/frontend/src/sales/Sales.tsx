@@ -28,7 +28,7 @@ import { texts as moduleTexts } from './moduleTexts';
 import { Plans } from './Plans';
 import { Prices } from './Prices';
 import { Bundles, Coupons } from './Products';
-import { Register } from './Register';
+import { Register, type SaleStart } from './Register';
 import { byHandHere, methods, receipts, texts as t } from './texts';
 
 /** `people`: dónde está la ficha de cada persona. */
@@ -75,7 +75,7 @@ function Orders() {
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
   const [asking, setAsking] = useState<{ order: SaleOrder; action: Action } | null>(null);
-  const [registering, setRegistering] = useState(false);
+  const [registering, setRegistering] = useState<SaleStart | null>(null);
   const [done, setDone] = useState<string | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -90,7 +90,12 @@ function Orders() {
     [status, query, page, version].join('|'),
   );
   const again = () => setVersion((n) => n + 1);
-  useOpening(true, () => setRegistering(true));
+  // Desde un curso llega qué se vende y a quién
+  useOpening(true, (what) =>
+    setRegistering(
+      typeof what === 'string' && what.startsWith('{') ? (JSON.parse(what) as SaleStart) : {},
+    ),
+  );
 
   return (
     <>
@@ -109,7 +114,7 @@ function Orders() {
         )}
       </div>
       <PageActions>
-        <Button onClick={() => setRegistering(true)}>{t.register}</Button>
+        <Button onClick={() => setRegistering({})}>{t.register}</Button>
       </PageActions>
       <p role="status" className={done ? 'text-ok font-semibold' : 'sr-only'}>
         {done}
@@ -166,12 +171,13 @@ function Orders() {
       )}
       {registering && (
         <Register
+          start={registering}
           onDone={(order) => {
-            setRegistering(false);
+            setRegistering(null);
             setDone(say(t.registered(order.who, nameOf(order))));
             again();
           }}
-          onClose={() => setRegistering(false)}
+          onClose={() => setRegistering(null)}
         />
       )}
     </>

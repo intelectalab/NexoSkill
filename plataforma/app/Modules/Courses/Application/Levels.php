@@ -60,10 +60,21 @@ final readonly class Levels implements ChildClassrooms
         // Se pregunta al ingresar, cuando la base todavía no sabe quién es
         return $this->context->elevate(function () use ($studentId): bool {
             $kinder = $this->isKinder(null);
-            $levels = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
+            $levels = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->join('course_versions as v', 'v.id', '=', LastVersion::ofCourse())
                 ->where('e.student_id', $studentId)->where('e.status', 'ACTIVE')->where('c.mode', '<>', 'MOCKS')->selectRaw("v.snapshot->'course'->>'level' as level")->pluck('level');
 
             return $levels->isEmpty() ? $kinder : $levels->every(fn (?string $level): bool => $level === null ? $kinder : $level === Level::Kinder->value);
+        });
+    }
+
+    public function children(array $studentIds): array
+    {
+        return $studentIds === [] || $this->context->elevate(fn (): bool => $this->isKinder(null)) ? $studentIds : $this->context->elevate(function () use ($studentIds): array {
+            // En una institución que no es de kinder: el que solo lleva cursos de kinder
+            /** @var list<string> */
+            return DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
+                ->whereRaw('e.student_id = any(?::uuid[])', ['{'.implode(',', $studentIds).'}'])->where('e.status', 'ACTIVE')->where('c.mode', '<>', 'MOCKS')
+                ->groupBy('e.student_id')->havingRaw("bool_and(coalesce(v.snapshot->'course'->>'level', '') = ?)", [Level::Kinder->value])->pluck('e.student_id')->all();
         });
     }
 

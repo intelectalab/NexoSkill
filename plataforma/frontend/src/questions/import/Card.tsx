@@ -23,16 +23,20 @@ export const Story = ({ text }: { text: string }) => (
 /** Una pregunta que se entendió, con su respuesta. */
 export function ReadyCard({
   question: q,
+  place = String(q.number),
   children,
 }: {
   question: ReadyQuestion;
+  place?: string;
   children?: ReactNode;
 }) {
   const { shown } = q;
   return (
     <section className={`${box} border-l-brand`}>
       <p className="text-muted text-[0.9375rem]">
-        {q.number}. {kinds[q.kind]?.name}
+        <strong className="text-ink">{place}</strong>
+        {' · '}
+        {kinds[q.kind]?.name}
         {q.topic && ` · ${q.topic}`}
       </p>
       <div className="font-bold break-words">
@@ -91,13 +95,22 @@ export const UnreadCard = ({ question: q }: { question: UnreadQuestion }) => (
 );
 
 /** Así venía en el archivo y así la verá el alumno, con lo que se conservó. */
-export function Compared({ question: q }: { question: ReadyQuestion }) {
-  if (q.preview === null) return <ReadyCard question={q} />;
+export function Compared({
+  question: q,
+  place = String(q.number),
+}: {
+  question: ReadyQuestion;
+  /** «Pregunta 17 de 100». */
+  place?: string;
+}) {
+  if (q.preview === null) return <ReadyCard question={q} place={place} />;
   const right = q.shown.lines.filter((line) => line.right);
   return (
     <article className="grid gap-3">
       <p className="text-muted text-[0.9375rem]">
-        {q.number}. {kinds[q.kind]?.name}
+        <strong className="text-ink">{place}</strong>
+        {' · '}
+        {kinds[q.kind]?.name}
         {q.topic && ` · ${q.topic}`}
       </p>
       <div className="grid items-start gap-4 md:grid-cols-2">

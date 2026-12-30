@@ -1,6 +1,6 @@
 import { Empty } from '../ui/Empty';
-import { ArrowDown, ArrowUp, Plus, Sparkles, Upload, X } from 'lucide-react';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Eye, Plus, Sparkles, Upload, X } from 'lucide-react';
+import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 
 import { texts as aiTexts } from '../ai/texts';
 import { WriteQuestions } from '../ai/WriteQuestions';
@@ -19,6 +19,7 @@ import { type Bank, type QuestionRow, questions } from './api';
 import { categoryOptions } from './categories';
 import { kinds } from './kinds';
 import { Saved, type Taken } from './import/Saved';
+import { LookQuestion } from './LookQuestion';
 import { NewHere } from './NewHere';
 import { Thumb } from './Picture';
 import { moved } from './kinds/rows';
@@ -44,6 +45,8 @@ export function QuestionPicker({
   games = true,
   without = [],
   writes = true,
+  above,
+  beside,
 }: {
   /** Null: solo del banco general. */
   courseId: string | null;
@@ -58,6 +61,10 @@ export function QuestionPicker({
   without?: readonly string[];
   /** Deja crear otras con IA sin salir de aquí. */
   writes?: boolean;
+  /** Lo que vale para todas las elegidas, encima de la lista. */
+  above?: ReactNode;
+  /** Lo propio de cada elegida, en su fila. */
+  beside?: (question: Picked, at: number) => ReactNode;
 }) {
   const { ai = false } = useContext(TemplateContext);
   const edits = useMay('bank.edit');
@@ -169,6 +176,9 @@ export function QuestionPicker({
       setTopic('');
     }
   };
+  /** Se lee una de las elegidas o una de las que se ofrecen, con las de su misma lista. */
+  const [looking, setLooking] = useState<{ list: string[]; at: number } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; course: string | null } | null>(null);
   const chosen = taken?.questions.filter((q) => picked.some((p) => p.id === q.id)).length ?? 0;
 
   const icon =
@@ -186,50 +196,62 @@ export function QuestionPicker({
       {picked.length === 0 ? (
         <Empty>{t.none}</Empty>
       ) : (
-        <ol className="grid gap-2">
-          {picked.map((q, i) => (
-            <li
-              key={q.id}
-              className="bg-soft flex flex-wrap items-center gap-x-2 rounded-xl py-1 pr-1 pl-4"
-            >
-              <span className="text-muted tabular-nums">{i + 1}.</span>
-              <span className="min-w-0 flex-1 basis-48">
-                <span className="line-clamp-2 break-words">
-                  <WithFormulas text={q.stem} />
+        <>
+          {above}
+          <ol className="grid gap-2">
+            {picked.map((q, i) => (
+              <li
+                key={q.id}
+                className="bg-soft flex flex-wrap items-center gap-x-2 rounded-xl py-1 pr-1 pl-4"
+              >
+                <span className="text-muted tabular-nums">{i + 1}.</span>
+                <span className="min-w-0 flex-1 basis-48">
+                  <span className="line-clamp-2 break-words">
+                    <WithFormulas text={q.stem} />
+                  </span>
+                  <span className="text-muted text-[0.9375rem]">{kinds[q.kind]?.name}</span>
                 </span>
-                <span className="text-muted text-[0.9375rem]">{kinds[q.kind]?.name}</span>
-              </span>
-              <span className="ml-auto flex shrink-0">
-                <button
-                  type="button"
-                  className={icon}
-                  aria-label={t.up(plain(q.stem))}
-                  disabled={i === 0}
-                  onClick={() => onChange(moved(picked, i, i - 1))}
-                >
-                  <ArrowUp aria-hidden="true" className="size-5" />
-                </button>
-                <button
-                  type="button"
-                  className={icon}
-                  aria-label={t.down(plain(q.stem))}
-                  disabled={i === picked.length - 1}
-                  onClick={() => onChange(moved(picked, i, i + 1))}
-                >
-                  <ArrowDown aria-hidden="true" className="size-5" />
-                </button>
-                <button
-                  type="button"
-                  className={icon}
-                  aria-label={t.remove(plain(q.stem))}
-                  onClick={() => onChange(picked.filter((p) => p.id !== q.id))}
-                >
-                  <X aria-hidden="true" className="size-5" />
-                </button>
-              </span>
-            </li>
-          ))}
-        </ol>
+                <span className="ml-auto flex flex-wrap items-center justify-end">
+                  {beside?.(q, i)}
+                  <button
+                    type="button"
+                    className={icon}
+                    aria-label={texts.look.openOne(plain(q.stem))}
+                    onClick={() => setLooking({ list: picked.map((p) => p.id), at: i })}
+                  >
+                    <Eye aria-hidden="true" className="size-5" />
+                  </button>
+                  <button
+                    type="button"
+                    className={icon}
+                    aria-label={t.up(plain(q.stem))}
+                    disabled={i === 0}
+                    onClick={() => onChange(moved(picked, i, i - 1))}
+                  >
+                    <ArrowUp aria-hidden="true" className="size-5" />
+                  </button>
+                  <button
+                    type="button"
+                    className={icon}
+                    aria-label={t.down(plain(q.stem))}
+                    disabled={i === picked.length - 1}
+                    onClick={() => onChange(moved(picked, i, i + 1))}
+                  >
+                    <ArrowDown aria-hidden="true" className="size-5" />
+                  </button>
+                  <button
+                    type="button"
+                    className={icon}
+                    aria-label={t.remove(plain(q.stem))}
+                    onClick={() => onChange(picked.filter((p) => p.id !== q.id))}
+                  >
+                    <X aria-hidden="true" className="size-5" />
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </>
       )}
 
       {taken && (
@@ -356,13 +378,13 @@ export function QuestionPicker({
             <p className="text-muted">{query ? texts.bank.noResults : t.empty}</p>
           )}
           <ul className="divide-line max-h-72 divide-y overflow-y-auto">
-            {free.map((q) => (
-              <li key={q.id}>
+            {free.map((q, i) => (
+              <li key={q.id} className="flex items-center">
                 <button
                   type="button"
                   aria-label={`${t.add}: ${plain(q.stem)}`}
                   onClick={() => onChange([...picked, { id: q.id, kind: q.kind, stem: q.stem }])}
-                  className="hover:bg-soft flex min-h-14 w-full items-center gap-3 px-2 py-2 text-left"
+                  className="hover:bg-soft flex min-h-14 min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left"
                 >
                   <Plus aria-hidden="true" className="text-brand-ink size-5 shrink-0" />
                   {q.figure && <Thumb url={q.figure} />}
@@ -377,10 +399,48 @@ export function QuestionPicker({
                     </span>
                   </span>
                 </button>
+                <button
+                  type="button"
+                  className={`${icon} hover:bg-soft`}
+                  aria-label={texts.look.openOne(plain(q.stem))}
+                  onClick={() => setLooking({ list: free.map((x) => x.id), at: i })}
+                >
+                  <Eye aria-hidden="true" className="size-5" />
+                </button>
               </li>
             ))}
           </ul>
         </div>
+      )}
+      {looking && (
+        <LookQuestion
+          id={looking.list[looking.at] ?? null}
+          at={looking.at}
+          total={looking.list.length}
+          published
+          onGo={(at) => setLooking({ ...looking, at })}
+          onEdit={
+            edits && writes
+              ? (question) => {
+                  setLooking(null);
+                  setEditing({ id: question.id, course: question.course_id });
+                }
+              : undefined
+          }
+          onClose={() => setLooking(null)}
+        />
+      )}
+      {editing && (
+        <NewHere
+          courseId={editing.course}
+          id={editing.id}
+          onSaved={(saved) => {
+            setEditing(null);
+            setRound((n) => n + 1);
+            onChange(picked.map((q) => (q.id === saved.id ? { ...q, stem: saved.stem } : q)));
+          }}
+          onClose={() => setEditing(null)}
+        />
       )}
     </fieldset>
   );

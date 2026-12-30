@@ -32,6 +32,9 @@ interface CourseSeats
     /** @return list<string> las personas que hoy están en algún curso */
     public function studying(): array;
 
+    /** @return array<string, list<string>> por curso, quienes están hoy en él, empiezan otro día o están en pausa */
+    public function inside(): array;
+
     /** @return list<string> los cursos que esa persona está probando */
     public function tried(string $studentId): array;
 

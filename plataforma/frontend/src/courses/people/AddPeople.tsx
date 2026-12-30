@@ -9,9 +9,10 @@ import { Notice } from '../../ui/Notice';
 import { Select } from '../../ui/Select';
 import { TextArea } from '../../ui/TextArea';
 import { useSubmit } from '../../ui/useSubmit';
-import { type AddResult, courses, type CourseRole } from '../api';
+import { type AddResult, courses, type CourseRole, type InParts } from '../api';
 import { PersonPicker } from '../PersonPicker';
 import { texts } from '../texts';
+import { useByHand } from './ByHand';
 import { type Period, PeriodFields } from './DatesDialog';
 import { peopleTexts as t } from './texts';
 
@@ -23,6 +24,7 @@ export function AddPeople({
   staff,
   students,
   inside,
+  inParts,
   onAdded,
   onClose,
 }: {
@@ -31,6 +33,8 @@ export function AddPeople({
   staff: boolean;
   students: boolean;
   inside: string[];
+  /** Se paga por partes: antes de matricular a mano se avisa. */
+  inParts?: InParts | undefined;
   onAdded: (result: AddResult) => void;
   onClose: () => void;
 }) {
@@ -49,6 +53,7 @@ export function AddPeople({
     onAdded(await courses.enroll(courseId, { list, ...dates }));
     onClose();
   });
+  const [ask, asking] = useByHand(inParts, courseId);
   const wrong = { ...errors, ...paste.fields };
   const problem = wrong.problem ?? wrong.seats ?? paste.message;
   return (
@@ -75,22 +80,24 @@ export function AddPeople({
           action={t.addOne}
           onPick={(p) => {
             setErrors({});
-            const work =
-              role === 'STUDENT'
+            const add = () =>
+              (role === 'STUDENT'
                 ? courses.enroll(courseId, { student_ids: [p.id], ...dates })
                 : courses
                     .setStaff(courseId, p.id, role)
-                    .then((): AddResult => ({ added: 0, unknown: [] }));
-            work.then(
-              (result) => {
-                setAdded((now) => [...now, p.id]);
-                onAdded(result);
-              },
-              (e: unknown) => {
-                const { fields, message } = asApiError(e);
-                setErrors(Object.keys(fields).length > 0 ? fields : { problem: message });
-              },
-            );
+                    .then((): AddResult => ({ added: 0, unknown: [] }))
+              ).then(
+                (result) => {
+                  setAdded((now) => [...now, p.id]);
+                  onAdded(result);
+                },
+                (e: unknown) => {
+                  const { fields, message } = asApiError(e);
+                  setErrors(Object.keys(fields).length > 0 ? fields : { problem: message });
+                },
+              );
+            if (role === 'STUDENT') ask(() => void add(), p);
+            else void add();
           }}
         />
         <p role="status" className={added.length > 0 ? 'text-ok font-semibold' : 'sr-only'}>
@@ -112,7 +119,7 @@ export function AddPeople({
               look="plain"
               className="justify-self-start"
               disabled={paste.busy || list.trim() === ''}
-              onClick={paste.run}
+              onClick={() => ask(paste.run)}
             >
               {texts.people.addList}
             </Button>
@@ -122,6 +129,7 @@ export function AddPeople({
           {t.close}
         </Button>
       </div>
+      {asking}
     </Dialog>
   );
 }

@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use stdClass;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Después de guardar: si el curso ya estaba publicado, sus alumnos ven el cambio enseguida. */
+/** Después de guardar: si el curso está visible, sus alumnos ven el cambio enseguida. */
 final readonly class KeepPublished
 {
     public function __construct(private ChangedCourses $changed, private PublishChanges $publish, private CurrentPerson $person) {}

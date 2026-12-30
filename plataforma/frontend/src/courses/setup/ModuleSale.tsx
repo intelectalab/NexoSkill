@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { isPrice, priceOf, short } from '../../sales/amounts';
 import {
@@ -13,24 +13,34 @@ import { PlanTable } from '../../sales/PlanTable';
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
+import { Notice } from '../../ui/Notice';
 import { Select } from '../../ui/Select';
 import { NumberField, Pair } from './controls';
 
 const t = texts.setup;
 const MOST = 11;
 
-export type Terms = Omit<ModuleInput, 'listed' | 'featured' | 'paid_certificate'>;
+export type Terms = Omit<ModuleInput, 'listed' | 'featured' | 'paid_certificate'> & {
+  /** A cada cuota que se quede sin nada que abrir se le crea un módulo vacío. */
+  create?: true;
+};
 
 /** Vender por módulos: el pago inicial, las cuotas y qué abre cada una. Con todo escrito, se guarda solo. */
 export function ModuleSale({
   offer,
   fields,
   saving,
+  fresh,
+  news,
   onChange,
 }: {
   offer: CourseOffer;
   fields: Record<string, string>;
   saving: boolean;
+  /** Los módulos que se acaban de crear. */
+  fresh: string[];
+  /** Lo que se dice encima de la tabla: qué se creó, y cómo deshacerlo. */
+  news: ReactNode;
   /** Null: todavía falta escribir algo. */
   onChange: (terms: Terms | null) => void;
 }) {
@@ -54,6 +64,12 @@ export function ModuleSale({
     sells_to: offer.sells_to,
     opens: saved && !saved.auto ? opensOf(saved.modules) : null,
   });
+  // Con cada respuesta, qué abre cada pago es lo que quedó guardado: puede traer módulos nuevos
+  const [seen, setSeen] = useState(saved);
+  if (saved !== seen && !saving) {
+    setSeen(saved);
+    if (saved && rest.opens) setRest({ ...rest, opens: opensOf(saved.modules) });
+  }
   const whole = (text: string, from: number, to: number) =>
     /^\d+$/.test(text) && Number(text) >= from && Number(text) <= to ? Number(text) : null;
 
@@ -67,6 +83,7 @@ export function ModuleSale({
     dueDay?: string;
     discount?: string;
     rest?: Partial<typeof rest>;
+    fill?: boolean;
   }) => {
     const n = whole(next.count ?? count, 1, MOST);
     const first = next.initial ?? initial;
@@ -77,6 +94,12 @@ export function ModuleSale({
     const day = (next.fixed ?? fixed) ? whole(next.dueDay ?? dueDay, 1, 31) : undefined;
     const less = whole((next.discount ?? discount) || '0', 0, 90);
     const { opens } = all;
+    // Pide más módulos de los que había: se crean en el acto. Elegir a mano qué abre cada pago no crea nada
+    const grows =
+      next.fill === true ||
+      saved === null ||
+      (n ?? 0) > saved.parts.length ||
+      (all.initial_opens_first && !saved.initial_opens_first);
     onChange(
       n === null ||
         !isPrice(first) ||
@@ -87,6 +110,7 @@ export function ModuleSale({
         ? null
         : {
             ...all,
+            ...(grows ? { create: true } : {}),
             initial: priceOf(first),
             amounts: parts.map(priceOf),
             first_part_on: all.first_part === 'DATE' ? all.first_part_on : null,
@@ -196,12 +220,22 @@ export function ModuleSale({
           onChange={(e) => set({ initial_opens_first: e.target.value === 'yes' })}
         />
       )}
+      {fields.opens && (
+        <div className="grid justify-items-start gap-3">
+          <Notice>{fields.opens}</Notice>
+          <Button look="plain" onClick={() => tell({ fill: true })}>
+            {t.fill}
+          </Button>
+        </div>
+      )}
       {complete && saved && (
         <Warnings
           terms={saved}
+          onFill={fields.opens ? undefined : () => tell({ fill: true })}
           onOpenFirst={rest.opens === null ? () => set({ initial_opens_first: true }) : undefined}
         />
       )}
+      {news}
       <section aria-label={texts.buyer} className="border-line grid gap-3 rounded-xl border p-4">
         <h3 className="font-bold">{texts.buyer}</h3>
         {!complete ? (
@@ -210,7 +244,7 @@ export function ModuleSale({
           <p className="text-muted">{t.waiting}</p>
         ) : (
           <div aria-busy={saving} className={saving ? 'opacity-60' : ''}>
-            <PlanTable parts={saved.calendar} total={saved.total} />
+            <PlanTable parts={named(saved, fresh)} total={saved.total} />
             {saved.full_discount > 0 && <p>{t.full(money(saved.full))}</p>}
           </div>
         )}
@@ -327,12 +361,23 @@ export function ModuleSale({
 const opensOf = (modules: { id: string; part: number | null }[]) =>
   Object.fromEntries(modules.map((m) => [m.id, m.part]));
 
-/** Lo que conviene mirar. Nada de esto impide guardar. */
+/** El calendario, con «(nuevo)» en los módulos que se acaban de crear. */
+const named = ({ calendar, modules }: NonNullable<CourseOffer['modules']>, fresh: string[]) =>
+  calendar.map((part) => ({
+    ...part,
+    opens: modules
+      .filter((m) => m.part === part.part)
+      .map((m) => (fresh.includes(m.id) ? t.isNew(m.title) : m.title)),
+  }));
+
+/** Lo que conviene mirar. */
 function Warnings({
   terms,
+  onFill,
   onOpenFirst,
 }: {
   terms: NonNullable<CourseOffer['modules']>;
+  onFill: (() => void) | undefined;
   onOpenFirst: (() => void) | undefined;
 }) {
   const { modules, calendar, first_part, auto, initial_opens_first } = terms;
@@ -341,9 +386,10 @@ function Warnings({
     first_part !== 'SAME_DAY' &&
     modules.length > 1 &&
     (auto ? !initial_opens_first : modules.every((m, i) => m.part !== 0 || i === 0));
+  const empty = calendar.filter((p) => p.part > 0 && p.opens.length === 0);
   const said = [
     ...modules.filter((m) => m.part === null).map((m) => t.unopened(m.title)),
-    ...calendar.filter((p) => p.part > 0 && p.opens.length === 0).map((p) => t.empty(p.part)),
+    ...empty.map((p) => t.empty(p.part)),
   ];
   if (!idle && said.length === 0) return null;
   return (
@@ -367,6 +413,11 @@ function Warnings({
           {line}
         </p>
       ))}
+      {empty.length > 0 && onFill && (
+        <Button look="plain" onClick={onFill}>
+          {t.fill}
+        </Button>
+      )}
     </div>
   );
 }

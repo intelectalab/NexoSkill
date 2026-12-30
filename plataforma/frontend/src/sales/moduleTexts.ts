@@ -32,6 +32,7 @@ export const texts = {
   setup: {
     first: 'Pago inicial (S/)',
     count: 'Número de cuotas',
+    listed: 'A la venta',
     countHint: 'De 1 a 11.',
     each: 'Cada cuota (S/)',
     eachOf: (n: number) => `Cuota ${String(n)} (S/)`,
@@ -76,6 +77,14 @@ export const texts = {
     idleYes: 'Sí, que lo abra',
     unopened: (title: string) => `«${title}» no se abre con ningún pago.`,
     empty: (part: number) => `La cuota ${String(part)} no abre nada nuevo.`,
+    fill: 'Añadir los módulos que faltan',
+    created: (n: number) => (n === 1 ? 'Se creó 1 módulo' : `Se crearon ${String(n)} módulos`),
+    undo: 'Deshacer',
+    isNew: (title: string) => `${title} (nuevo)`,
+    kept: (n: number) =>
+      n === 1
+        ? 'Un módulo ya tiene contenido y se quedó.'
+        : `${String(n)} módulos ya tienen contenido y se quedaron.`,
     sold: 'Lo que cambies rige para las ventas nuevas. Lo vendido conserva su calendario.',
     certificate: 'Entrega el certificado al aprobar y completar los pagos',
     certificateHint: 'Quien compra lo ve antes de pagar.',
@@ -88,6 +97,14 @@ export const texts = {
         ? `Todo junto: ${amount}, con ${String(percent)} % menos`
         : `Todo junto: ${amount}`,
     today: (amount: string) => `Hoy pagas ${amount} para empezar.`,
+  },
+  /** En «Contenido», para quien arma el curso. */
+  missing: {
+    said: (parts: number[]) =>
+      parts.length === 1
+        ? `La cuota ${String(parts[0])} no abre ningún módulo. ¿Falta crearlo?`
+        : `Las cuotas ${parts.slice(0, -1).join(', ')} y ${String(parts.at(-1))} no abren ningún módulo. ¿Falta crearlos?`,
+    add: (n: number) => (n === 1 ? 'Añadir el módulo' : `Añadir ${String(n)} módulos`),
   },
   pay: {
     count: 'Cuántos pagos haces',

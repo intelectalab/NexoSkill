@@ -56,6 +56,16 @@ it('y los acentos', () => {
   }
 });
 
+it('para adultos la letra pesa menos, y en los colegios como siempre', () => {
+  for (const level of ['KINDER', 'PRIMARY', 'SCHOOL', 'HIGHER', 'ACADEMY', 'CENTER', 'COMPANY']) {
+    const block = new RegExp(`\\[data-level='${level}'\\] \\{([^}]+)\\}`).exec(css)?.[1] ?? '';
+    const young = ['KINDER', 'PRIMARY', 'SCHOOL'].includes(level);
+    expect(block).toContain(`--font-weight-label: ${young ? '600' : '500'};`);
+    expect(block).toContain(`--font-weight-semibold: ${young ? '600' : '500'};`);
+    expect(block).toContain(`--font-weight-bold: ${young ? '700' : '600'};`);
+  }
+});
+
 it('la etiqueta también', () => {
   expect(css).toContain(`--color-label: ${palette.label.background};`);
   expect(css).toContain(`--color-label-ink: ${palette.label.ink};`);

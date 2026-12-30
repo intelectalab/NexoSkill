@@ -29,6 +29,12 @@ final class WebBody
     /** AUTO: una clara y otra gris, como siempre. */
     private const array TONES = ['AUTO', 'PLAIN', 'SOFT', 'TINT', 'BRAND', 'DARK'];
 
+    /** Lo que la tarjeta de un curso puede contar. Lo que un curso no tiene, se omite. */
+    public const array SHOWS = ['IMAGE', 'CATEGORY', 'LEVEL', 'MODULES', 'HOURS', 'MODE', 'START', 'GOALS', 'SUMMARY', 'CONTENT', 'FREE', 'PRICE', 'SEATS', 'ACCESS', 'CERTIFICATE'];
+
+    /** Lo que mostraba antes de poder elegirlo: así ninguna página cambia sola. */
+    private const array SHOWN = ['IMAGE', 'CATEGORY', 'LEVEL', 'MODULES', 'HOURS', 'MODE', 'START', 'GOALS', 'SUMMARY', 'CONTENT', 'FREE', 'PRICE', 'SEATS'];
+
     /** A dónde lleva su botón. */
     private const array GOES = ['COURSES', 'CONTACT', 'WHATSAPP', 'ENTER'];
 
@@ -111,6 +117,8 @@ final class WebBody
             'sections.*.size' => ['sometimes', 'in:S,M,L'],
             'sections.*.align' => ['sometimes', 'in:LEFT,CENTER'],
             'sections.*.link' => ['sometimes', 'nullable', 'string', 'max:500', 'url:https'],
+            'sections.*.show' => ['sometimes', 'array', 'list', 'max:20'],
+            'sections.*.show.*' => [Rule::in(self::SHOWS)],
             'notice_to' => ['sometimes', 'nullable', Rule::in(self::GOES)],
             'float' => ['sometimes', 'boolean'],
             'motion' => ['sometimes', 'boolean'],
@@ -150,7 +158,7 @@ final class WebBody
     }
 
     /**
-     * Sin marca propia en su plan cambia los textos y el contacto. Las secciones, su orden y sus imágenes quedan como estaban.
+     * Sin marca propia en su plan cambia los textos, el contacto y qué cuenta cada curso. Las secciones, su orden y sus imágenes quedan como estaban.
      *
      * @param  array<string, mixed>  $new
      * @param  array<string, mixed>  $now
@@ -169,7 +177,7 @@ final class WebBody
                 $images = array_column(is_array($old['items']) ? $old['items'] : [], 'image');
                 $items = array_map(fn (array $item): array => in_array($item['image'], $images, true) ? $item : [...$item, 'image' => null], is_array($wanted['items']) ? array_values(array_filter($wanted['items'], is_array(...))) : []);
 
-                return [...$old, 'title' => $wanted['title'], 'text' => $wanted['text'], 'button' => $wanted['button'], 'items' => $items];
+                return [...$old, 'title' => $wanted['title'], 'text' => $wanted['text'], 'button' => $wanted['button'], 'show' => $wanted['show'], 'items' => $items];
             }, $saved);
         }
 
@@ -225,6 +233,30 @@ final class WebBody
     }
 
     /**
+     * Lo que la página deja ver de cada curso.
+     *
+     * @param  array<string, mixed>  $body
+     * @return list<string>
+     */
+    public static function shownOfCourses(array $body): array
+    {
+        /** @var list<array{kind: string, show: list<string>}> $sections */
+        $sections = $body['sections'];
+
+        return array_column($sections, 'show', 'kind')['COURSES'] ?? [];
+    }
+
+    /**
+     * ¿Los términos o la privacidad muestran este archivo?
+     *
+     * @param  array<string, mixed>  $body
+     */
+    public static function legalShows(array $body, string $file): bool
+    {
+        return Marks::shows(self::text($body['terms'])."\n".self::text($body['privacy']), $file);
+    }
+
+    /**
      * ¿La página muestra este archivo?
      *
      * @param  array<string, mixed>  $body
@@ -239,7 +271,7 @@ final class WebBody
             }
         }
 
-        return $body['seo_image'] === $file || Marks::shows(self::text($body['terms']).self::text($body['privacy']), $file);
+        return $body['seo_image'] === $file || self::legalShows($body, $file);
     }
 
     /**
@@ -256,6 +288,7 @@ final class WebBody
 
         return ['id' => self::text($s['id'] ?? null), 'kind' => $kind, 'look' => $pick('look', $looks), 'tone' => $pick('tone', self::TONES), 'size' => $pick('size', ['M', 'S', 'L']), 'align' => $pick('align', ['LEFT', 'CENTER']), 'link' => self::text($s['link'] ?? null), 'on' => (bool) ($s['on'] ?? false), 'menu' => (bool) ($s['menu'] ?? false), 'all' => (bool) ($s['all'] ?? true),
             'title' => self::text($s['title'] ?? null), 'text' => self::text($s['text'] ?? null), 'image' => self::text($s['image'] ?? null), 'button' => self::text($s['button'] ?? null), 'to' => self::text($s['to'] ?? null) ?? 'CONTACT',
+            'show' => $kind === 'COURSES' ? array_values(array_intersect(self::SHOWS, is_array($s['show'] ?? null) ? $s['show'] : self::SHOWN)) : [],
             'items' => array_values(array_map(fn (array $i): array => ['title' => self::text($i['title'] ?? null), 'detail' => self::text($i['detail'] ?? null), 'text' => self::text($i['text'] ?? null), 'image' => self::text($i['image'] ?? null), 'allowed' => (bool) ($i['allowed'] ?? false)], $items))];
     }
 

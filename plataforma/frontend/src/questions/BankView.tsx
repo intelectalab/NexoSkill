@@ -30,6 +30,7 @@ import {
   type QuestionPage,
   type QuestionRow,
   questions,
+  type Stayed,
   type Topic,
 } from './api';
 import { branchOf, categoryOptions } from './categories';
@@ -37,14 +38,19 @@ import { Export } from './Export';
 import { TakeQuestions } from './import/TakeQuestions';
 import { KindCards } from './KindCards';
 import { kinds } from './kinds';
+import { LookQuestion } from './LookQuestion';
 import { QuestionEditor } from './QuestionEditor';
 import { Thumb } from './Picture';
 import { type Picked, QuestionPicker } from './QuestionPicker';
 import { Several } from './Several';
+import { StayedList } from './StayedList';
 import { texts } from './texts';
 import { TopicForm } from './TopicForm';
 
 const t = texts.bank;
+
+/** Cuántas manda el servidor por página. */
+const PAGE = 30;
 
 type Editing = { id: string; kind: null } | { id: null; kind: string };
 
@@ -208,6 +214,7 @@ function Imports({
   const u = texts.undo;
   const [asking, setAsking] = useState<BankImport | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  const [stayed, setStayed] = useState<{ list: Stayed[]; count: number }>({ list: [], count: 0 });
   return (
     <details>
       <summary className="min-h-11 cursor-pointer content-center font-semibold">
@@ -233,13 +240,15 @@ function Imports({
       <p role="status" className={said ? 'text-ok font-semibold' : 'sr-only'}>
         {said}
       </p>
+      <StayedList {...stayed} />
       {asking && (
         <Confirm
           title={u.ask}
           detail={u.detail(asking.questions)}
           action={u.yes}
           onConfirm={async () => {
-            const { gone, kept } = await questions.undo(bank, asking.id);
+            const { gone, kept, stayed: list = [] } = await questions.undo(bank, asking.id);
+            setStayed({ list, count: kept });
             setSaid(u.done(gone, kept));
             onUndone();
           }}
@@ -286,9 +295,13 @@ function Questions({
   /** Todas las del filtro, también las que no están en esta página. */
   const [whole, setWhole] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  const [stayed, setStayed] = useState<{ list: Stayed[]; count: number }>({ list: [], count: 0 });
   const [exporting, setExporting] = useState(false);
-  const after = (what: string) => {
+  /** Cuál se está leyendo, contando desde la primera de la lista completa. */
+  const [looking, setLooking] = useState<number | null>(null);
+  const after = (what: string, list: Stayed[] = [], count = 0) => {
     setSaid(what);
+    setStayed({ list, count });
     setChosen([]);
     setWhole(false);
     // La última página puede quedar vacía
@@ -442,9 +455,10 @@ function Questions({
         )}
       </div>
       {said && (
-        <p role="status" className="bg-ok-soft rounded-xl p-4">
-          {said}
-        </p>
+        <div className="bg-ok-soft rounded-xl p-4">
+          <p role="status">{said}</p>
+          <StayedList {...stayed} />
+        </div>
       )}
       {drafts > 0 && chosen.length === 0 && (
         <div className="border-brand-ink bg-surface flex flex-wrap items-center gap-x-5 gap-y-3 border-l-6 p-4 sm:px-5">
@@ -500,7 +514,7 @@ function Questions({
       )}
       {page !== null && page.data.length > 0 && (
         <ul className="sheet divide-line divide-y">
-          {page.data.map((q) => (
+          {page.data.map((q, i) => (
             <Row
               key={q.id}
               question={q}
@@ -514,6 +528,7 @@ function Questions({
                 );
               }}
               onOpen={onOpen}
+              onLook={() => setLooking((page.meta.page - 1) * PAGE + i)}
               onAsk={setAsking}
               onChanged={reload}
             />
@@ -540,6 +555,32 @@ function Questions({
         </nav>
       )}
 
+      {looking !== null && page !== null && (
+        <LookQuestion
+          id={
+            page.meta.page === Math.floor(looking / PAGE) + 1
+              ? (page.data[looking % PAGE]?.id ?? null)
+              : null
+          }
+          at={looking}
+          total={page.meta.total}
+          onGo={(at) => {
+            setLooking(at);
+            const next = Math.floor(at / PAGE) + 1;
+            // Sigue en la página de al lado sin cerrar
+            if (next !== page.meta.page) change({ page: next });
+          }}
+          onEdit={
+            edits
+              ? (question) => {
+                  setLooking(null);
+                  onOpen({ id: question.id, kind: null });
+                }
+              : undefined
+          }
+          onClose={() => setLooking(null)}
+        />
+      )}
       {exporting && (
         <Export
           bank={bank.id}
@@ -625,6 +666,7 @@ function Row({
   chosen,
   onChoose,
   onOpen,
+  onLook,
   onAsk,
   onChanged,
 }: {
@@ -634,6 +676,7 @@ function Row({
   chosen: boolean | null;
   onChoose: () => void;
   onOpen: (editing: Editing) => void;
+  onLook: () => void;
   onAsk: (asking: Asking) => void;
   onChanged: () => void;
 }) {
@@ -682,9 +725,17 @@ function Row({
           </span>
         </span>
       </button>
-      {edits && (
-        <span className="flex flex-wrap">
-          {q.brought ? (
+      <span className="flex flex-wrap">
+        <button
+          type="button"
+          className={small}
+          aria-label={texts.look.openOne(plain(q.stem))}
+          onClick={onLook}
+        >
+          {texts.look.open}
+        </button>
+        {edits &&
+          (q.brought ? (
             <button
               type="button"
               className={small}
@@ -719,9 +770,8 @@ function Row({
                 </button>
               </>
             ))
-          )}
-        </span>
-      )}
+          ))}
+      </span>
       {restore.message && <Notice>{restore.message}</Notice>}
     </li>
   );

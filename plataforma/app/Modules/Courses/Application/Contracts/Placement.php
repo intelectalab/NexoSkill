@@ -16,6 +16,14 @@ interface Placement
     public function problems(array $asked): array;
 
     /**
+     * De los cursos a los que lleva la lista, los que se venden por módulos o en cuotas: entrando así se abren enteros sin pagar.
+     *
+     * @param  array<int, array{section: string, course: string}>  $asked
+     * @return list<string> sus nombres
+     */
+    public function inParts(array $asked): array;
+
+    /**
      * Las filas que no caben en los cupos de su curso, en el orden de la lista.
      *
      * @param  array<int, array{section: string, course: string}>  $asked

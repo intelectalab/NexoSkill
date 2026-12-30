@@ -6,6 +6,7 @@ namespace App\Modules\Courses\Application;
 
 use App\Modules\Courses\Domain\Events\DraftChanged;
 use App\Modules\Courses\Domain\Events\SeatFreed;
+use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Shared\Tenancy\Level;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder;
@@ -24,7 +25,7 @@ final readonly class CourseSetup
 
     private const int MODULES = 40;
 
-    public function __construct(private TenantContext $context, private CourseDraft $draft, private Categories $categories) {}
+    public function __construct(private TenantContext $context, private CourseDraft $draft, private Categories $categories, private AuditTrail $audit) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -120,7 +121,18 @@ final readonly class CourseSetup
         });
     }
 
-    /** A nombre de quien lo programa. Null: ya no se publica solo. */
+    /** Los alumnos dejan de verlo. Sus matrículas, notas y avance quedan como están, y lo recuperan igual al mostrarlo. */
+    public function hide(string $courseId): void
+    {
+        DB::transaction(function () use ($courseId): void {
+            // Sin foto publicada nadie lo encuentra: ni sus alumnos, ni el catálogo, ni las ventas. Las fotos no se borran
+            $hidden = DB::table('courses')->where('id', $courseId)->where('status', 'PUBLISHED')
+                ->update(['status' => 'DRAFT', 'published_version_id' => null, 'publish_at' => null, 'publish_by' => null, 'publish_problem' => null]);
+            $hidden === 0 || $this->audit->note('course.hidden', 'course', $courseId);
+        });
+    }
+
+    /** A nombre de quien lo programa. Null: ya no se muestra solo. */
     public function schedule(string $courseId, ?string $at): void
     {
         $when = $at === null ? null : Carbon::parse($at)->utc();
@@ -196,9 +208,9 @@ final readonly class CourseSetup
         DB::table('tenant_settings')->update(['enroll_ways' => '{'.implode(',', array_intersect(['SELF', 'KEY'], $ways)).'}', 'enroll_self_first' => $selfFirst && in_array('SELF', $ways, true)]);
     }
 
-    private function checkShortName(string $courseId, ?string $name): void
+    public function checkShortName(?string $courseId, ?string $name): void
     {
-        if ($name !== null && DB::table('courses')->where('id', '<>', $courseId)->whereRaw('lower(short_name) = lower(?)', [$name])->exists()) {
+        if ($name !== null && DB::table('courses')->when($courseId !== null, fn (Builder $q) => $q->where('id', '<>', $courseId))->whereRaw('lower(short_name) = lower(?)', [$name])->exists()) {
             throw ValidationException::withMessages(['short_name' => 'Otro curso ya usa ese nombre corto. Elige otro.']);
         }
     }

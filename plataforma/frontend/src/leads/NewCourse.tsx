@@ -9,7 +9,7 @@ import { texts } from './texts';
 
 const t = texts.wants;
 
-/** Un curso en borrador, solo con su nombre, sin salir de la ficha del interesado. */
+/** Un curso oculto, solo con su nombre, sin salir de la ficha del interesado. */
 export function NewCourse({
   start,
   onMade,
@@ -21,7 +21,7 @@ export function NewCourse({
 }) {
   const [title, setTitle] = useState(start);
   const form = useSubmit(async () => {
-    const { id } = await courses.create(title, null);
+    const { id } = await courses.create({ title });
     onMade({ id, title: title.trim() });
   });
   // Fuera del formulario que lo abre: un formulario no puede ir dentro de otro

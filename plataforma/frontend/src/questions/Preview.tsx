@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { type Level, levelOfStudents } from '../theme/level';
-import { levelNames } from '../theme/levelNames';
+import { type Level, levelOfStudents, looksHere } from '../theme/level';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Select } from '../ui/Select';
@@ -48,7 +47,7 @@ export function Preview({
         {!visitor && (
           <Select
             label={texts.player.seenAs}
-            options={levelNames}
+            options={looksHere(level)}
             value={level}
             onChange={(e) => setLevel(e.target.value as Level)}
           />

@@ -63,25 +63,30 @@ function Entry({
   current,
   n,
   small,
+  inside = false,
+  className,
 }: {
   item: MenuItem;
   current: string;
   n: number;
   small: boolean;
+  /** Dentro de un grupo abierto: basta la sangría, sin su dibujo. */
+  inside?: boolean;
+  className?: string | undefined;
 }) {
   const active = path === current;
   return (
-    <li>
+    <li className={className}>
       <Link
         to={path}
-        title={small ? label : undefined}
+        title={label}
         aria-current={active ? 'page' : undefined}
         className={`no-underline ${TOP} ${
-          active ? 'nav-on font-semibold' : 'text-frame-ink hover:bg-frame-active font-medium'
+          active ? 'nav-on font-[600]' : 'text-frame-ink hover:bg-frame-active font-medium'
         } ${small ? 'relative justify-center' : ''}`}
       >
-        <Icon aria-hidden="true" className="size-5.5 shrink-0" strokeWidth={1.8} />
-        <span className={small ? 'sr-only' : 'min-w-0 flex-1 break-words'}>{label}</span>
+        {!inside && <Icon aria-hidden="true" className="size-5.5 shrink-0" strokeWidth={1.8} />}
+        <span className={small ? 'sr-only' : 'min-w-0 flex-1 truncate'}>{label}</span>
         <Count n={n} small={small} />
       </Link>
     </li>
@@ -113,19 +118,31 @@ function Nav({
   const open = opened.at === current ? opened.group : here;
   const id = useId();
   const groups = [...new Set(items.map((item) => item.group))];
-  const list = (of: MenuItem[]) =>
-    of.map((item) => (
+  // Dónde acaba lo suelto y empieza el primer grupo; entre grupos, algo más de aire que dentro de uno
+  const first = groups.find((group) => group !== undefined);
+  const apart = (group: Group | undefined) =>
+    group === undefined || !groups.includes(undefined)
+      ? undefined
+      : group === first
+        ? 'border-frame-active mt-2 border-t pt-3'
+        : small
+          ? undefined
+          : 'mt-1.5';
+  const list = (of: MenuItem[], inside = false) =>
+    of.map((item, i) => (
       <Entry
         key={item.path}
         item={item}
         current={current}
         n={waiting[item.path] ?? 0}
         small={small}
+        inside={inside}
+        className={i === 0 && !inside ? apart(item.group) : undefined}
       />
     ));
   return (
     <nav aria-label={t.menu} className="px-2.5">
-      <ul className="grid gap-0.5" onClick={(e) => (e.target as Element).closest('a') && onGo?.()}>
+      <ul className="grid gap-1" onClick={(e) => (e.target as Element).closest('a') && onGo?.()}>
         {groups.map((group) => {
           const mine = items.filter((item) => item.group === group);
           // Un grupo de una sola pantalla no se abre: es ella
@@ -134,24 +151,25 @@ function Nav({
           const on = open === group;
           const n = mine.reduce((sum, item) => sum + (waiting[item.path] ?? 0), 0);
           return (
-            <li key={group}>
+            <li key={group} className={apart(group)}>
               <button
                 type="button"
+                title={groupName(group, level)}
                 aria-expanded={on}
                 aria-controls={`${id}-${group}`}
                 onClick={() => setOpened({ at: current, group: on ? null : group })}
                 className={`text-frame-ink hover:bg-frame-active font-medium ${TOP}`}
               >
                 <Icon aria-hidden="true" className="size-5.5 shrink-0" strokeWidth={1.8} />
-                <span className="min-w-0 flex-1 break-words">{groupName(group, level)}</span>
+                <span className="min-w-0 flex-1 truncate">{groupName(group, level)}</span>
                 {!on && <Count n={n} small={false} />}
                 <ChevronDown
                   aria-hidden="true"
                   className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${on ? 'rotate-180' : ''}`}
                 />
               </button>
-              <ul id={`${id}-${group}`} hidden={!on} className="mt-0.5 grid gap-0.5 pl-3.5">
-                {list(mine)}
+              <ul id={`${id}-${group}`} hidden={!on} className="mt-1 grid gap-1 pl-8.5">
+                {list(mine, true)}
               </ul>
             </li>
           );
@@ -355,7 +373,7 @@ export function Shell({
           <Link
             to="/ayuda"
             onClickCapture={() => setOpen(false)}
-            className="text-frame-ink hover:bg-frame-active mx-2.5 mt-0.5 flex min-h-11 items-center gap-3 rounded-lg px-2.5 no-underline"
+            className="text-frame-ink hover:bg-frame-active mx-2.5 mt-1 flex min-h-11 items-center gap-3 rounded-lg px-2.5 no-underline"
           >
             <CircleHelp aria-hidden="true" className="size-5.5 shrink-0" strokeWidth={1.8} />
             {support.help.title}

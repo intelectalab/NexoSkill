@@ -1,6 +1,6 @@
 import { request } from '../http';
 import type { FullStyle } from '../theme/presets';
-import type { PlanOffer, WebBundle, WebCourse } from '../sales/api';
+import type { WebBundle, WebCourse, WebPlan } from '../sales/api';
 
 export type Kind =
   | 'HERO'
@@ -26,6 +26,24 @@ export type Size = 'S' | 'M' | 'L';
 /** A dónde lleva el botón de una sección. */
 export type Goes = 'COURSES' | 'CONTACT' | 'WHATSAPP' | 'ENTER';
 
+/** Lo que la tarjeta de un curso puede contar. */
+export type Shown =
+  | 'IMAGE'
+  | 'CATEGORY'
+  | 'LEVEL'
+  | 'MODULES'
+  | 'HOURS'
+  | 'MODE'
+  | 'START'
+  | 'ACCESS'
+  | 'GOALS'
+  | 'SUMMARY'
+  | 'CONTENT'
+  | 'CERTIFICATE'
+  | 'FREE'
+  | 'PRICE'
+  | 'SEATS';
+
 /** Un docente, una opinión, una pregunta o una foto. */
 export interface Item {
   title: string | null;
@@ -43,6 +61,8 @@ export interface Section {
   menu: boolean;
   /** De los cursos: todos, o solo los destacados. */
   all: boolean;
+  /** De los cursos: qué se cuenta en cada tarjeta. */
+  show: Shown[];
   title: string | null;
   text: string | null;
   image: string | null;
@@ -86,7 +106,7 @@ export interface Stock {
   sells: boolean;
   courses: WebCourse[];
   bundles: WebBundle[];
-  plans: PlanOffer[];
+  plans: WebPlan[];
   campuses: { name: string; address: string | null }[];
 }
 export interface State {
@@ -126,6 +146,9 @@ export const web = {
   /** Lo publicado. La abre cualquiera. */
   visit: (signal: AbortSignal) =>
     request<Data<Stock & { page: Page }>>('GET', '/web', { signal }).then(data),
+  /** Se leen también con la página apagada. */
+  legal: (signal: AbortSignal) =>
+    request<Data<Pick<Page, 'terms' | 'privacy'>>>('GET', '/web/legal', { signal }).then(data),
   setup: (signal: AbortSignal) => request<Data<Setup>>('GET', at, { signal }).then(data),
   save: (change: Partial<Page>) => request<Data<State>>('PUT', at, { body: change }).then(data),
   publish: () => request<Data<State>>('POST', `${at}/publish`).then(data),

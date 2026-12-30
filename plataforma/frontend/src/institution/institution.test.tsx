@@ -335,6 +335,34 @@ it('el administrador arma su marca, y se aplica sin recargar recién al guardar'
   expect(document.documentElement.style.getPropertyValue('--color-brand')).toContain('#b0124a');
 });
 
+it('elige el aspecto por su público, y aparte si da cursos para otras edades', async () => {
+  history.replaceState(null, '', '/apariencia');
+  routes = {
+    'GET /institution': () =>
+      json({ data: { name: 'Uno', brand_color: '#0b6f5a', level: 'SCHOOL', logo: null } }),
+    'GET /session': () => json(me('COORDINATOR')),
+    'PUT /institution/appearance': () => json({ data: {} }),
+  };
+  render(<InstitutionPage />);
+  const looks = within(await screen.findByRole('group', { name: 'Aspecto' }));
+  expect(looks.getAllByRole('radio')).toHaveLength(6);
+  // En el menú, el nombre entero queda al pasar por encima, y dentro de un grupo no hay dibujos
+  const here = screen.getAllByRole('link', { name: 'Logo y colores', current: 'page' })[0];
+  expect(here).toHaveAttribute('title', 'Logo y colores');
+  expect(here?.querySelector('svg')).toBeNull();
+  const ages = screen.getByRole('checkbox', { name: 'También damos cursos para otras edades' });
+  expect(ages).not.toBeChecked();
+  await userEvent.click(ages);
+  expect(await screen.findByText('Guardado.')).toBeInTheDocument();
+  expect(sent('PUT /institution/appearance')).toMatchObject({ other_ages: true });
+  expect(ages).toBeChecked();
+
+  await userEvent.click(looks.getByRole('radio', { name: /^Centro de formación/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar marca' }));
+  expect(await screen.findByText(/verán el cambio/)).toBeInTheDocument();
+  expect(document.documentElement.dataset.level).toBe('CENTER');
+});
+
 it('la entrada muestra el mensaje de la institución o, sin él, el de su nivel', async () => {
   const entrance = (login_title: string | null) => () =>
     json({

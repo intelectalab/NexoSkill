@@ -33,17 +33,20 @@ export function ImportStudents({
   const [result, setResult] = useState<ImportResult | null>(null);
   /** Cuántos caben en el plan, si la lista trae más. */
   const [left, setLeft] = useState<number | null>(null);
+  /** Ya se avisó que lleva a un curso que se paga por partes. */
+  const [free, setFree] = useState(false);
   const form = useSubmit(async () => {
     if (file === null) return;
     try {
       setResult(
         staff
           ? await api.importStaff(file)
-          : await api.importStudents(file, signed || !minors, left !== null),
+          : await api.importStudents(file, signed || !minors, left !== null, free),
       );
     } catch (e) {
       const { body, code } = asApiError(e);
       if (code === 'PLAN_LIMIT') setLeft((body as { left?: number }).left ?? null);
+      if (code === 'ENTERS_FREE') setFree(true);
       throw e;
     }
     onLoaded();
@@ -85,6 +88,7 @@ export function ImportStudents({
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               setLeft(null);
+              setFree(false);
             }}
             error={form.fields.file}
             className="py-2.5"
@@ -108,7 +112,7 @@ export function ImportStudents({
                   : file === null && 'Falta elegir el archivo con la lista.'
               }
             >
-              {form.busy ? t.working : left ? t.onlyFirst(left) : t.submit}
+              {form.busy ? t.working : left ? t.onlyFirst(left) : free ? t.enterFree : t.submit}
             </Button>
             <Cancel onClose={onClose}>{texts.cancel}</Cancel>
           </div>

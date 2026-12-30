@@ -92,6 +92,15 @@ final readonly class QuestionController
         return new JsonResponse(['data' => $this->questions->show($question)]);
     }
 
+    /** Para leerla: como la ve el alumno, con la respuesta y la explicación. */
+    public function look(Request $request, string $question, Preview $preview, QuestionAudio $audio, QuestionImages $images, CurrentPerson $person): JsonResponse
+    {
+        $request->validate(['number' => ['nullable', 'integer', 'between:1,1000'], 'published' => ['nullable', 'boolean']]);
+
+        return new JsonResponse(['data' => $preview->look($question, max(1, $request->integer('number', 1)), $request->boolean('published'),
+            fn (array $shown): array => $images->linked($audio->linked($shown, $person->id()), $person->id()))]);
+    }
+
     public function update(Request $request, string $question): JsonResponse
     {
         $place = $this->questions->authorizeChange($question);

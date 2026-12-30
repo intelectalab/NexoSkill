@@ -16,20 +16,28 @@ import { texts as moduleTexts } from './moduleTexts';
 import { PlanTable } from './PlanTable';
 import { byHandHere, texts as t } from './texts';
 
+export interface SaleStart {
+  course?: string;
+  person?: Person;
+}
+
 /** Una venta que se cobró fuera de la plataforma. */
 export function Register({
+  start = {},
   onDone,
   onClose,
 }: {
+  /** Lo que ya se sabe, si se viene de matricular a alguien. */
+  start?: SaleStart;
   onDone: (order: SaleOrder) => void;
   onClose: () => void;
 }) {
   const say = useSay();
   const [offers, error] = useLoad(sales.offers, 'offers');
   const bundles = offers?.bundles.filter((b) => b.ready) ?? [];
-  const [buyer, setBuyer] = useState<Person | null>(null);
+  const [buyer, setBuyer] = useState<Person | null>(start.person ?? null);
   const [draft, setDraft] = useState({
-    product: '',
+    product: start.course ?? '',
     amount: '',
     parts: 1,
     method: '',

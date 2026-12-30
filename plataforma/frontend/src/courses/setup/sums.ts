@@ -1,6 +1,6 @@
 import { type CourseOffer, money } from '../../sales/api';
 import type { Draft } from '../api';
-import { checks } from './checks';
+import { lacks } from './checks';
 import { texts } from './texts';
 import type { Values } from './values';
 
@@ -51,10 +51,8 @@ export const sumOf: Record<keyof typeof texts.names, (now: Now) => string> = {
       v.seats && t.seats(v.seats),
     ]),
   grades: ({ weighs, certificates }) => join([weighs && t.weights, certificates && t.certificate]),
-  publish: ({ course, offer }) => {
-    if (course.archived) return t.archived;
-    if (course.version !== null) return course.has_changes ? t.changes : t.published;
-    const missing = checks(course, offer).filter(([ready]) => !ready).length;
-    return join([t.draft, missing > 0 && t.missing(missing)]);
+  missing: ({ course, offer }) => {
+    const now = lacks(course, offer);
+    return now.length === 0 ? t.nothing : `${t.missing(now.length)}: ${now.join(', ')}`;
   },
 };

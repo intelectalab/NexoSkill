@@ -44,7 +44,7 @@ final readonly class CourseReport
             }
         }
 
-        return ['published' => $this->courses->published($courseId) !== null, 'enrolled' => count($enrolled), 'students' => count($students), 'groups' => $this->standing->groups($courseId), 'items' => $items, 'drop' => $drop];
+        return ['published' => $this->courses->lastPublished($courseId) !== null, 'enrolled' => count($enrolled), 'students' => count($students), 'groups' => $this->standing->groups($courseId), 'items' => $items, 'drop' => $drop];
     }
 
     /**

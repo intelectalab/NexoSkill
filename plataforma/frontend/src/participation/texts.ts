@@ -394,7 +394,7 @@ export const texts = {
       rewind: 'Si falla, volver a (opcional)',
     },
     live: {
-      now: 'Los cambios de una clase ya publicada valen al guardar, sin volver a publicar.',
+      now: 'Los cambios de una clase valen al guardar.',
       url: 'Enlace de la reunión',
       urlHint:
         'De Zoom, Meet, Teams u otro. Solo lo reciben los alumnos del curso, al entrar a la clase.',

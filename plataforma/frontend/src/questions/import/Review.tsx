@@ -1,5 +1,5 @@
 import { Empty } from '../../ui/Empty';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
@@ -37,7 +37,8 @@ export const noChoices: Choices = {
   openings: new Set(),
 };
 
-type Seeing = { title: string; list: Listed[]; asks?: 'story' | 'openings' };
+/** `list`: de cuáles habla. Para elegir, son las que salen; para mirar, salen todas y se abre en la primera de ellas. */
+type Seeing = { title: string; list: Listed[]; asks?: 'story' | 'openings'; tip?: boolean };
 
 /** Cómo llegó cada archivo, antes de guardar nada. */
 export function Review({
@@ -338,7 +339,13 @@ export function Review({
       </div>
 
       {seeing && (
-        <See {...seeing} choices={choices} onChoices={onChoices} onClose={() => setSeeing(null)} />
+        <See
+          {...seeing}
+          ready={ready}
+          choices={choices}
+          onChoices={onChoices}
+          onClose={() => setSeeing(null)}
+        />
       )}
     </div>
   );
@@ -480,7 +487,7 @@ function Tips({ list, onSee }: { list: Listed[]; onSee: (what: Seeing) => void }
               look="plain"
               className="shrink-0 px-4"
               aria-label={`${t.see}: ${tip.title}`}
-              onClick={() => onSee(tip)}
+              onClick={() => onSee({ ...tip, tip: true })}
             >
               {t.see}
             </Button>
@@ -491,17 +498,25 @@ function Tips({ list, onSee }: { list: Listed[]; onSee: (what: Seeing) => void }
   );
 }
 
-/** Las que llegan con su vista previa, por archivo. */
-const SHOWN = 30;
+/** Las mismas por página que en el banco. */
+const PAGE = 30;
 
 function See({
   title,
   list,
   asks,
+  tip = false,
+  ready,
   choices,
   onChoices,
   onClose,
-}: Seeing & { choices: Choices; onChoices: (next: Choices) => void; onClose: () => void }) {
+}: Seeing & {
+  /** Todas las del lote: de ahí sale el número de cada una. */
+  ready: Listed[];
+  choices: Choices;
+  onChoices: (next: Choices) => void;
+  onClose: () => void;
+}) {
   const chosen = asks === 'story' ? choices.storyFor : choices.openings;
   const set = (next: ReadonlySet<string>) =>
     onChoices({ ...choices, ...(asks === 'story' ? { storyFor: next } : { openings: next }) });
@@ -510,54 +525,173 @@ function See({
     if (!next.delete(key)) next.add(key);
     set(next);
   };
-  // Para elegir a cuáles, se tienen que ver todas
-  const visible = asks ? list : list.slice(0, SHOWN);
+  const placeOf = (key: string) => ready.findIndex((x) => x.key === key);
+  const [at, setAt] = useState(() => (tip && list[0] ? Math.max(0, placeOf(list[0].key)) : 0));
+  const here = useRef<HTMLDivElement>(null);
+  /** Cuenta cada salto: ir dos veces a la misma también lleva. */
+  const [jumps, setJumps] = useState(tip ? 1 : 0);
+  // Aquí y no más adentro: la ventana, al abrirse, pone el foco en su primer botón
+  useEffect(() => {
+    if (jumps === 0) return;
+    // Solo se desplaza lo del medio: `scrollIntoView` también movería el título de la ventana
+    const [one, box] = [here.current, here.current?.closest('.dialog-body')];
+    if (one && box)
+      box.scrollTop += one.getBoundingClientRect().top - box.getBoundingClientRect().top - 12;
+    here.current?.focus({ preventScroll: true });
+  }, [jumps]);
   return (
     <Dialog title={title} onClose={onClose} size={asks ? 'wide' : 'full'}>
-      <div className="grid gap-5">
-        {asks === 'story' && (
-          <TextArea
-            label={t.caseText}
-            rows={6}
-            maxLength={4000}
-            value={choices.story}
-            onChange={(e) =>
-              onChoices({
-                ...choices,
-                story: e.target.value,
-                // Al empezar, se proponen todas
-                storyFor:
-                  choices.story === '' && choices.storyFor.size === 0
-                    ? new Set(list.map((x) => x.key))
-                    : choices.storyFor,
-              })
-            }
-          />
-        )}
-        {asks && (
+      {asks ? (
+        <div className="grid gap-5">
+          {asks === 'story' && (
+            <TextArea
+              label={t.caseText}
+              rows={6}
+              maxLength={4000}
+              value={choices.story}
+              onChange={(e) =>
+                onChoices({
+                  ...choices,
+                  story: e.target.value,
+                  // Al empezar, se proponen todas
+                  storyFor:
+                    choices.story === '' && choices.storyFor.size === 0
+                      ? new Set(list.map((x) => x.key))
+                      : choices.storyFor,
+                })
+              }
+            />
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="font-semibold">{asks === 'story' ? t.caseFor : t.openFor}</p>
             <Button look="plain" onClick={() => set(new Set(list.map((x) => x.key)))}>
               {t.all}
             </Button>
           </div>
-        )}
-        {list.length > visible.length && <p className="text-muted">{t.onlyFirst(SHOWN)}</p>}
-        {visible.map(({ key, question }) =>
-          asks ? (
-            <Check key={key} checked={chosen.has(key)} onChange={() => toggle(key)}>
-              <WithFormulas text={question.shown.stem} />
-            </Check>
-          ) : (
-            <Compared key={key} question={question} />
-          ),
-        )}
-        {asks && (
+          {/* Para elegir a cuáles, se tienen que ver todas */}
+          {list.map(({ key, question }) => (
+            <div key={key} className="flex items-start gap-3">
+              <span className="text-muted min-w-8 text-right tabular-nums">
+                {placeOf(key) + 1}.
+              </span>
+              <Check checked={chosen.has(key)} onChange={() => toggle(key)}>
+                <WithFormulas text={question.shown.stem} />
+              </Check>
+            </div>
+          ))}
           <Button className="justify-self-start" onClick={onClose}>
             {t.done}
           </Button>
-        )}
-      </div>
+        </div>
+      ) : (
+        <Pages
+          ready={ready}
+          at={at}
+          here={here}
+          onGo={(to) => {
+            setAt(Math.min(Math.max(0, to), ready.length - 1));
+            setJumps((n) => n + 1);
+          }}
+          marked={tip ? list.map((x) => placeOf(x.key)).filter((i) => i >= 0) : []}
+        />
+      )}
     </Dialog>
+  );
+}
+
+/** Todas las del lote, numeradas y por páginas. `at` es la que se busca, desde 0. */
+function Pages({
+  ready,
+  at,
+  marked,
+  here,
+  onGo: jump,
+}: {
+  ready: Listed[];
+  at: number;
+  /** De las que habla el consejo. */
+  marked: number[];
+  /** La que se busca: ahí va el foco. */
+  here: RefObject<HTMLDivElement | null>;
+  onGo: (at: number) => void;
+}) {
+  const total = ready.length;
+  const start = Math.floor(at / PAGE) * PAGE;
+  const end = Math.min(start + PAGE, total);
+  const [wanted, setWanted] = useState('');
+  const search = () => {
+    if (Number(wanted) >= 1) jump(Math.round(Number(wanted)) - 1);
+  };
+  const turn = (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button look="plain" disabled={start === 0} onClick={() => jump(start - PAGE)}>
+        {texts.bank.previous}
+      </Button>
+      <span className="tabular-nums max-sm:order-first max-sm:w-full">
+        {t.range(start + 1, end, total)}
+      </span>
+      <Button look="plain" disabled={end >= total} onClick={() => jump(start + PAGE)}>
+        {texts.bank.next}
+      </Button>
+    </div>
+  );
+  return (
+    <div className="grid gap-5">
+      {total > 1 && (
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          {total > PAGE ? turn : <p className="tabular-nums">{t.range(1, total, total)}</p>}
+          {/* No es algo escrito que se pierda al cerrar */}
+          <div data-saved className="flex items-end gap-2">
+            <Field
+              label={t.goTo}
+              type="number"
+              min={1}
+              max={total}
+              className="max-w-28"
+              value={wanted}
+              onChange={(e) => setWanted(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                search();
+              }}
+            />
+            <Button look="plain" className="min-h-12" onClick={search}>
+              {t.go}
+            </Button>
+          </div>
+        </div>
+      )}
+      {marked.length > 0 && (
+        <div className="bg-soft grid gap-1 rounded-xl px-4 py-2">
+          <p className="font-semibold">{t.these}</p>
+          <div className="flex max-h-28 flex-wrap gap-x-1 overflow-y-auto">
+            {marked.map((i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={t.numbered(i + 1, total)}
+                aria-current={i === at ? 'true' : undefined}
+                onClick={() => jump(i)}
+                className="text-brand-ink aria-[current=true]:text-ink min-h-11 min-w-11 font-semibold tabular-nums underline aria-[current=true]:no-underline"
+              >
+                {i + 1}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {ready.slice(start, end).map(({ key, question }, i) => (
+        <div
+          key={key}
+          ref={start + i === at ? here : undefined}
+          tabIndex={-1}
+          className="outline-none"
+        >
+          <Compared question={question} place={t.numbered(start + i + 1, total)} />
+        </div>
+      ))}
+      {total > PAGE && turn}
+    </div>
   );
 }

@@ -125,15 +125,16 @@ it('dos cuotas atrasadas se pagan y abren los dos módulos, sin perder nada', fu
     expect(($this->open)($course))->toBe(['Bienvenida', 'Módulo 1', 'Módulo 2', 'Módulo 3']);
 });
 
-it('un módulo que ningún pago abre no deja publicar', function (): void {
+it('un módulo que ningún pago abre no aparece hasta que uno lo abra', function (): void {
     $course = ($this->draft)();
     ($this->price)($course, ['amounts' => ['150', '150', '150', '150']])->assertOk();
-    ($this->publish)($course)->assertJsonValidationErrorFor('publish');
-    expect(json_encode(($this->publish)($course)->json(), JSON_UNESCAPED_UNICODE))->toContain('«Módulo 5» no se abre con ningún pago');
+    expect(($this->publish)($course)->assertOk()->json('data.problem'))->toContain('«Módulo 5» no se abre con ningún pago');
     // Lo abre el mismo pago que otro
     $modules = array_column($this->school->call('GET', "/sales/offers/$course")->json('data.modules.modules'), 'part', 'id');
     expect(array_values($modules))->toBe([0, 1, 2, 3, 4, null]);
     ($this->price)($course, ['amounts' => ['150', '150', '150', '150'], 'opens' => array_map(fn (?int $p): int => $p ?? 4, $modules)])->assertOk();
+    // Aparece solo, sin volver al curso
+    $this->school->call('GET', "/courses/$course")->assertJsonPath('data.publish_problem', null)->assertJsonPath('data.has_changes', false);
     ($this->publish)($course)->assertOk();
     ($this->price)($course, ['amounts' => ['150'], 'opens' => $modules])->assertJsonValidationErrorFor('modules');
 

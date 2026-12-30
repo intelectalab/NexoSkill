@@ -19,10 +19,12 @@ import {
   DOOR_LOGOS,
   DOORS,
   drawnAs,
+  type Edition,
   editionOf,
   EDITIONS,
   type Font,
   FONTS,
+  like,
   loadFont,
   type Look,
   OWN_COLORS,
@@ -62,6 +64,7 @@ export function StyleEditor({
   header,
   ready,
   bring,
+  beside,
   onSave,
 }: {
   name: string;
@@ -76,6 +79,8 @@ export function StyleEditor({
   ready?: (draft: FullStyle, put: Put) => ReactNode;
   /** De dónde más traer colores. */
   bring?: (draft: FullStyle, put: Put) => ReactNode;
+  /** Lo que se decide junto al aspecto. */
+  beside?: ReactNode;
   onSave: (draft: FullStyle) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(now);
@@ -425,6 +430,27 @@ export function StyleEditor({
           {ready?.(draft, set)}
         </Part>
 
+        <Part title={t.edition}>
+          {level === 'KINDER' ? (
+            <p className="text-muted">{t.children}</p>
+          ) : (
+            <EditionPicker
+              own={editionOf(level)}
+              value={look.edition ?? editionOf(level)}
+              classic={classic}
+              // Cada aspecto trae su letra y sus bordes
+              onChange={(one) =>
+                setLook({
+                  edition: one === editionOf(level) ? null : one,
+                  font: null,
+                  corners: null,
+                })
+              }
+            />
+          )}
+          {beside}
+        </Part>
+
         <Part title={t.bring}>
           <TextArea
             label={t.paste}
@@ -469,24 +495,6 @@ export function StyleEditor({
         </Part>
 
         <Part title={t.shape}>
-          {level === 'KINDER' ? (
-            <p className="text-muted">{t.children}</p>
-          ) : (
-            <Choices
-              legend={t.edition}
-              name="edition"
-              options={EDITIONS.map((one) => [one, ...t.editions[one]])}
-              value={look.edition ?? editionOf(level)}
-              // Cada aspecto trae su letra y sus bordes
-              onChange={(one) =>
-                setLook({
-                  edition: one === editionOf(level) ? null : one,
-                  font: null,
-                  corners: null,
-                })
-              }
-            />
-          )}
           {control.menu('all')}
           {control.boxes('all')}
           {control.corners('all')}
@@ -624,6 +632,62 @@ const Dot = ({ color }: { color: string }) => (
     style={{ background: color }}
   />
 );
+
+/** Para quién es cada aspecto, dibujado con su propia letra, su botón y su caja. */
+function EditionPicker({
+  own,
+  value,
+  classic,
+  onChange,
+}: {
+  /** El que trae su tipo. */
+  own: Edition;
+  value: Edition;
+  classic: boolean;
+  onChange: (value: Edition) => void;
+}) {
+  return (
+    <fieldset className="grid gap-3">
+      <legend className="sr-only">{t.edition}</legend>
+      <p className="text-muted">{t.editionHint}</p>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-3">
+        {EDITIONS.map((one) => (
+          <label
+            key={one}
+            className="border-line bg-surface has-checked:border-brand-ink grid cursor-pointer content-start gap-2 rounded-2xl border-2 p-4 has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+          >
+            <span className="flex items-start gap-3">
+              <input
+                type="radio"
+                name="edition"
+                value={one}
+                checked={value === one}
+                onChange={() => onChange(one)}
+                className="accent-brand mt-0.5 size-5 shrink-0"
+              />
+              <span className="grid">
+                <b>{t.editions[one][0]}</b>
+                <span className="text-muted">{t.editions[one][1]}</span>
+                {one === own && <span className="text-brand-ink font-semibold">{t.own}</span>}
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              data-level={like[one]}
+              data-classic={classic ? '' : undefined}
+              className="border-line bg-page mt-auto flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-base leading-tight"
+            >
+              <span className="font-display text-lg font-bold">{t.sampleText}</span>
+              <span className="bg-brand text-on-brand rounded-button px-3 py-1.5 font-semibold">
+                {t.sampleButton}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 function Choices<T extends string>({
   legend,

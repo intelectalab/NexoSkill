@@ -418,3 +418,14 @@ it('los simulacros siguen teniendo entrada: dentro de Calificaciones, o en su pe
   );
   expect(screen.queryByRole('tab', { name: 'Libro de notas' })).toBeNull();
 });
+
+it('de «Comparte con tus alumnos» se pasa a escribir un anuncio del curso, ya elegido', async () => {
+  routes['GET /announcements'] = () => json({ data: [] });
+  history.replaceState(null, '', '/cursos/c1');
+  render(<CourseEditor id="c1" />);
+  await userEvent.click(await screen.findByRole('link', { name: /¿Es un comunicado\?/ }));
+  expect(location.pathname).toBe('/cursos/c1/anuncios');
+  expect(screen.getByRole('tab', { name: 'Anuncios' })).toHaveAttribute('aria-selected', 'true');
+  expect(await screen.findByLabelText('Título')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Para quién')).toBeNull();
+});

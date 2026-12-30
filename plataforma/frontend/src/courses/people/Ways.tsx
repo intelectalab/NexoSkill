@@ -13,8 +13,9 @@ import { Status } from '../../ui/Status';
 import { Switch } from '../../ui/Switch';
 import { useLoad } from '../../ui/useLoad';
 import { useSubmit } from '../../ui/useSubmit';
-import { courses, type Draft, groups as allGroups } from '../api';
+import { courses, type Draft, groups as allGroups, type InParts } from '../api';
 import { texts } from '../texts';
+import { useByHand } from './ByHand';
 import { peopleTexts } from './texts';
 
 const t = peopleTexts.ways;
@@ -23,12 +24,14 @@ const t = peopleTexts.ways;
 export function Ways({
   course,
   groups,
+  inParts,
   onChange,
   onLinked,
   onUnlinked,
 }: {
   course: Draft;
   groups: { id: string; name: string }[];
+  inParts?: InParts | undefined;
   onChange: (next: Draft) => void;
   onLinked: (added: number) => void;
   onUnlinked: () => void;
@@ -56,6 +59,7 @@ export function Ways({
     setGroup('');
     onLinked(added);
   });
+  const [ask, asking] = useByHand(inParts, course.id);
   const free = (known ?? []).filter((g) => !groups.some((d) => d.id === g.id));
   const way = ([name, detail]: string[], end: ReactNode, more?: ReactNode) => (
     <li className="grid gap-3 py-4">
@@ -170,7 +174,10 @@ export function Ways({
             ) : (
               free.length > 0 && (
                 <form
-                  onSubmit={link.onSubmit}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    ask(link.run);
+                  }}
                   noValidate
                   className="flex max-w-xl flex-wrap items-end gap-3"
                 >
@@ -205,6 +212,7 @@ export function Ways({
             </Link>,
           )}
       </ul>
+      {asking}
     </section>
   );
 }

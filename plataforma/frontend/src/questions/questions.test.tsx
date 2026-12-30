@@ -2094,3 +2094,159 @@ it('un PDF dice cuánto cuesta antes de leerlo con IA, y lo leído se revisa com
   );
   expect(calls.filter((c) => c.key === 'POST /ai/read')).toHaveLength(1);
 });
+
+const looked = (id: string, change = {}) => ({
+  id,
+  kind: 'single',
+  prompt: {
+    stem: `Enunciado completo de ${id}`,
+    options: [
+      { id: 'x', text: 'Lima' },
+      { id: 'y', text: 'Cusco' },
+    ],
+  },
+  solution: { selected: 'x' },
+  explanation: 'Porque es la capital.',
+  hint: '',
+  topic: 'El cuerpo',
+  level: 1,
+  status: 'PUBLISHED',
+  number: 1,
+  versions: 1,
+  course_id: null,
+  can_change: true,
+  ...change,
+});
+
+it('desde el banco se lee una pregunta con su respuesta, se pasa a la de la otra página y se edita', async () => {
+  const user = userEvent.setup();
+  const all = Array.from({ length: 31 }, (_, i) => row(`q${String(i + 1)}`));
+  routes = {
+    'GET /bank': () => json({ data: { id: 'b', course_id: null, topics: [topic] } }),
+    'GET /banks/b/questions': () => {
+      const second = calls.at(-1)?.url.includes('page=2');
+      return json({
+        data: second ? all.slice(30) : all.slice(0, 30),
+        meta: { total: 31, page: second ? 2 : 1, pages: 2 },
+      });
+    },
+    'GET /questions/q30/look': () => json({ data: looked('q30') }),
+    'GET /questions/q31/look': () => {
+      const other = calls.at(-1)?.url.includes('number=2');
+      return json({ data: looked('q31', { number: other ? 2 : 1, versions: 50 }) });
+    },
+  };
+  render(<BankView />);
+  await user.click(await screen.findByRole('button', { name: 'Ver: Pregunta q30' }));
+  const window = () => within(screen.getByRole('dialog', { name: /^Pregunta \d+ de 31$/ }));
+  const stem = await screen.findByText('Enunciado completo de q30');
+  // Solo se mira
+  expect(stem.closest('[inert]')).not.toBeNull();
+  expect(window().getByText('Porque es la capital.')).toBeVisible();
+  expect(
+    window().getByRole('heading', { name: 'Respuesta correcta' }).parentElement,
+  ).toHaveTextContent('Lima');
+  expect(window().queryByRole('button', { name: 'Comprobar' })).toBeNull();
+  expect(window().queryByText(/^Versión/)).toBeNull();
+
+  await user.click(window().getByRole('button', { name: 'Siguiente' }));
+  expect(await screen.findByText('Enunciado completo de q31')).toBeVisible();
+  expect(screen.getByRole('dialog', { name: 'Pregunta 31 de 31' })).toBeVisible();
+  expect(window().getByRole('button', { name: 'Siguiente' })).toBeDisabled();
+  expect(window().getByText('Versión 1 de 50.')).toBeVisible();
+  await user.click(window().getByRole('button', { name: 'Ver otra versión' }));
+  expect(await window().findByText('Versión 2 de 50.')).toBeVisible();
+
+  routes['GET /questions/q31'] = () => json({}, 500);
+  await user.click(window().getByRole('button', { name: 'Editar' }));
+  expect(calls.at(-1)?.key).toBe('GET /questions/q31');
+});
+
+it('al elegir para un examen también se leen, las ofrecidas y las elegidas', async () => {
+  const user = userEvent.setup();
+  routes = {
+    'GET /courses/c/bank': () => json({ data: { id: 'b', course_id: 'c', topics: [topic] } }),
+    'GET /banks/b/questions': () => page(row('q1'), row('q2'), row('q3')),
+    'GET /questions/q1/look': () => json({ data: looked('q1') }),
+    'GET /questions/q2/look': () => json({ data: looked('q2') }),
+  };
+  const onChange = vi.fn();
+  render(
+    <QuestionPicker
+      courseId="c"
+      picked={[{ id: 'q1', kind: 'single', stem: 'Pregunta q1' }]}
+      onChange={onChange}
+    />,
+  );
+  await user.click(await screen.findByRole('button', { name: 'Ver: Pregunta q2' }));
+  expect(await screen.findByText('Enunciado completo de q2')).toBeVisible();
+  expect(screen.getByRole('dialog', { name: 'Pregunta 1 de 2' })).toBeVisible();
+  // La que reciben los alumnos, no la que se está escribiendo
+  expect(calls.at(-1)?.url).toContain('published=1');
+  await user.click(screen.getByRole('button', { name: 'Cerrar' }));
+  await user.click(screen.getByRole('button', { name: 'Ver: Pregunta q1' }));
+  expect(await screen.findByText('Enunciado completo de q1')).toBeVisible();
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it('al quitar varias dice cuáles se quedaron y dónde están', async () => {
+  const user = userEvent.setup();
+  const stayed = [
+    { stem: '¿Cuánto es 3 por 7?', where: ['«Parcial» de «Álgebra»', 'el simulacro «Marzo»'] },
+    { stem: '¿Y 2 por 2?', where: [] },
+  ];
+  routes = {
+    'GET /bank': () => json({ data: { id: 'b', course_id: null, topics: [topic] } }),
+    'GET /banks/b/questions': () => page(row('q1'), row('q2')),
+    'POST /banks/b/questions/several': () =>
+      json({ data: { done: 94, not_mine: 0, in_use: 6, stayed } }),
+  };
+  render(<BankView />);
+  await user.click(await screen.findByRole('checkbox', { name: 'Elegir las de esta página' }));
+  await user.click(screen.getByRole('button', { name: 'Quitar' }));
+  await user.click(screen.getByRole('button', { name: 'Sí, quitar' }));
+  expect(await screen.findByText(/^Listo: 94 preguntas\. 6 están en uso/)).toBeVisible();
+  expect(screen.getByText('¿Cuánto es 3 por 7?')).toBeVisible();
+  expect(screen.getByText('Está en «Parcial» de «Álgebra», el simulacro «Marzo».')).toBeVisible();
+  expect(screen.getByText('Ya se usó con alumnos.')).toBeVisible();
+  expect(screen.getByText('Y 4 más.')).toBeVisible();
+});
+
+it('cien preguntas traídas se revisan por páginas, numeradas, y un consejo abre en la suya', async () => {
+  const user = userEvent.setup();
+  localStorage.setItem('traer-preguntas-guia', '1');
+  const stem = (n: number) => `¿Enunciado ${String(n)}?`;
+  const ready = Array.from({ length: 100 }, (_, i) =>
+    taken(i + 1, {
+      traits: i === 76 ? ['LAST'] : [],
+      shown: { stem: stem(i + 1), case: '', explanation: '', lines: [] },
+    }),
+  );
+  routes = {
+    'GET /bank': () => json({ data: { id: 'b', course_id: null, topics: [topic], readings: 1 } }),
+    'GET /banks/b/questions': () => page(),
+    ...onServer({ 'a.txt': found({ ready }) }, ['a.txt']),
+  };
+  render(<BankView />);
+  await user.click(await screen.findByRole('button', { name: 'Revisar' }));
+  await user.click(await screen.findByRole('button', { name: 'Ver: Se guardarán' }));
+  const window = within(screen.getByRole('dialog'));
+  expect(window.getByText('Pregunta 17 de 100')).toBeVisible();
+  expect(window.getAllByText('Pregunta 1 a 30 de 100')).toHaveLength(2);
+  expect(window.queryByText(stem(31))).toBeNull();
+  await user.click(window.getAllByRole('button', { name: 'Siguiente' })[0] as HTMLElement);
+  expect(window.getByText(stem(31))).toBeVisible();
+  await user.type(window.getByLabelText('Ir a la pregunta'), '100{Enter}');
+  expect(window.getByText(stem(100)).closest('[tabindex="-1"]')).toHaveFocus();
+  expect(window.getAllByText('Pregunta 91 a 100 de 100')).toHaveLength(2);
+  // Buscar no es escribir: cierra sin preguntar
+  await user.click(window.getByRole('button', { name: 'Cerrar' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: /^Ver: 1 termina en/ }));
+  expect(screen.getByText(stem(77)).closest('[tabindex="-1"]')).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Pregunta 77 de 100' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+});

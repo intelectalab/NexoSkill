@@ -66,7 +66,7 @@ final readonly class SurveyResults
         $mine = self::keys($room->content['questions']);
         $found = [];
         foreach ($this->courses->taught() as $courseId => $courseTitle) {
-            $snapshot = $this->courses->published($courseId);
+            $snapshot = $this->courses->lastPublished($courseId);
             foreach (array_merge([], ...array_column($snapshot['sections'] ?? [], 'items')) as $item) {
                 $same = $item['type'] === 'SURVEY' && $item['id'] !== $room->itemId ? count(array_intersect_key($mine, self::keys($item['content']['questions']))) : 0;
                 if ($same > 0) {

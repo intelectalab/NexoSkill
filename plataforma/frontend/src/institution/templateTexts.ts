@@ -37,6 +37,7 @@ export const texts = {
   welcomeSaved: 'Listo. Ya se ve en el inicio.',
   changeType: 'Cambiar de plantilla',
   current: 'La que usas ahora',
+  otherType: 'Mi institución es de otro tipo',
   changeHint: 'Cambian los menús, las palabras y el inicio.',
   changeTitle: (name: string) => `¿Cambiar a ${name}?`,
   changeYes: 'Cambiar',

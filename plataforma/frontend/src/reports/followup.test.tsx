@@ -369,11 +369,15 @@ describe('avisos y anuncios', () => {
         body: 'Traer regla',
         audience: 'STUDENTS',
         course_id: 'c1',
+        category_id: null,
+        from: null,
         until: null,
         email: false,
         needs_ack: false,
         popup: false,
         spoken: null,
+        goes_to: null,
+        goes_text: null,
       },
     ]);
   });

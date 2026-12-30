@@ -17,19 +17,20 @@ const t = courseTexts.review;
 /** Lo que la IA escribió para este curso y nadie leyó. No está en el curso: entra al aprobarlo. */
 export function CourseReview({
   courseId,
-  published,
+  visible,
   open,
   onOpen: setOpen,
   onAdded,
-  onPublish,
+  onShow,
 }: {
   courseId: string;
-  published: boolean;
+  visible: boolean;
   open: boolean;
   onOpen: (open: boolean) => void;
   /** Algo entró al curso. */
   onAdded: () => void;
-  onPublish: () => void;
+  /** Null: no puede mostrarlo. */
+  onShow: (() => void) | null;
 }) {
   const [items, , setItems] = useLoad((signal) => aiCourses.waiting(courseId, signal), courseId);
   /** Ya se leyó algo en esta visita. */
@@ -60,18 +61,20 @@ export function CourseReview({
       {open && read && items.length === 0 && (
         <Dialog title={t.all} onClose={() => setOpen(false)}>
           <div className="grid gap-5">
-            <p>{published ? t.changed : t.draft}</p>
+            <p>{visible ? t.shown : t.draft}</p>
             <div className="flex flex-wrap gap-3">
-              <Button
-                onClick={() => {
-                  setOpen(false);
-                  onPublish();
-                }}
-              >
-                {t.publish}
-              </Button>
+              {!visible && onShow && (
+                <Button
+                  onClick={() => {
+                    setOpen(false);
+                    onShow();
+                  }}
+                >
+                  {t.show}
+                </Button>
+              )}
               <Button look="plain" onClick={() => setOpen(false)}>
-                {courseTexts.later}
+                {visible ? courseTexts.close : courseTexts.later}
               </Button>
             </div>
           </div>

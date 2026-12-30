@@ -46,7 +46,7 @@ it('un anuncio de un curso llega a las familias de sus alumnos, que confirman qu
     foreach (['luis', 'otra'] as $who) {
         ($this->as)($who);
         $this->school->call('GET', '/announcements')->assertJsonPath('data', []);
-        $this->school->call('POST', "/announcements/$id/ack")->assertStatus($who === 'luis' ? 403 : 404);
+        $this->school->call('POST', "/announcements/$id/ack")->assertNotFound();
     }
     ($this->as)('rosa');
     $this->school->call('GET', '/announcements')->assertJsonPath('data.0.acked', false)->assertJsonPath('data.0.acks', null)->assertJsonPath('data.0.course', 'Sala Amarilla');
@@ -69,9 +69,9 @@ it('un anuncio de un curso llega a las familias de sus alumnos, que confirman qu
     expect(($this->told)('ANNOUNCEMENT'))->toBe([]);
 });
 
-it('lo de un curso sigue siendo solo para sus alumnos si no se pide otra cosa, y solo se confirma lo que va a familias', function (): void {
+it('lo de un curso sigue siendo solo para sus alumnos si no se pide otra cosa, y confirma quien lo recibe', function (): void {
     $course = ($this->open)([$this->luis]);
-    ($this->announce)(['course_id' => $course, 'audience' => null])->assertCreated()->assertJsonPath('data.0.audience', 'STUDENTS')->assertJsonPath('data.0.acks', null);
+    ($this->announce)(['course_id' => $course, 'audience' => null])->assertCreated()->assertJsonPath('data.0.audience', 'STUDENTS')->assertJsonPath('data.0.acks', ['done' => 0, 'of' => 1]);
     expect(($this->told)('ANNOUNCEMENT'))->toBe([$this->luis]);
     ($this->as)('rosa');
     $this->school->call('GET', '/announcements')->assertJsonPath('data', []);
@@ -80,7 +80,7 @@ it('lo de un curso sigue siendo solo para sus alumnos si no se pide otra cosa, y
     ($this->announce)(['course_id' => $course, 'audience' => 'TEACHERS'])->assertJsonValidationErrorFor('audience');
     ($this->announce)([])->assertForbidden();
     ($this->as)('admin');
-    ($this->announce)(['audience' => 'ALL'])->assertCreated()->assertJsonPath('data.0.acks.of', 3);
+    ($this->announce)(['audience' => 'ALL'])->assertCreated()->assertJsonPath('data.0.acks.of', 7);
 });
 
 it('lo que se lee a los niños no les abre el anuncio de su familia', function (): void {

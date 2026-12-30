@@ -19,7 +19,15 @@ import { texts } from './texts';
 const t = texts.page;
 
 /** La página pública, para quien llega sin ingresar. */
-export function Visit({ institution, onEnter }: { institution: Institution; onEnter: () => void }) {
+export function Visit({
+  institution,
+  onEnter,
+  onBuy,
+}: {
+  institution: Institution;
+  onEnter: () => void;
+  onBuy?: ((course: string) => void) | undefined;
+}) {
   const [shown, error] = useLoad(web.visit, 'web');
   useEffect(() => rememberUtm(), []);
   if (shown === null)
@@ -30,16 +38,18 @@ export function Visit({ institution, onEnter }: { institution: Institution; onEn
         </Loaded>
       </main>
     );
-  return <Shown {...{ institution, onEnter, shown }} />;
+  return <Shown {...{ institution, onEnter, onBuy, shown }} />;
 }
 
 function Shown({
   institution,
   onEnter,
+  onBuy,
   shown: { page, ...stock },
 }: {
   institution: Institution;
   onEnter: () => void;
+  onBuy: ((course: string) => void) | undefined;
   shown: Stock & { page: Page };
 }) {
   const [asking, setAsking] = useState<{ wanted: Wanted | null } | null>(null);
@@ -57,6 +67,7 @@ function Shown({
         page={page}
         stock={stock}
         onEnter={onEnter}
+        onBuy={onBuy}
         onAsk={(next) => setAsking({ wanted: next })}
         onLegal={setReading}
         send={(lead) => askInstitution(lead, null)}

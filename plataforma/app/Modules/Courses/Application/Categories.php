@@ -42,6 +42,13 @@ final readonly class Categories implements CourseCategories
         return $found;
     }
 
+    public function students(string $id): array
+    {
+        /** @var list<string> */
+        return DB::table('course_categories as k')->join('courses as c', 'c.category', '=', 'k.name')->join('enrollments as e', 'e.course_id', '=', 'c.id')
+            ->where('k.id', $id)->where('e.status', 'ACTIVE')->distinct()->pluck('e.student_id')->all();
+    }
+
     /** @param array{name: string, drawing?: string|null} $data */
     public function save(?string $id, array $data): void
     {
@@ -66,13 +73,15 @@ final readonly class Categories implements CourseCategories
         });
     }
 
-    /** Sus cursos quedan sin categoría. La que vende algo no se elimina: dejaría un plan o un paquete vacío sin avisar. */
+    /** Sus cursos quedan sin categoría. La que vende algo o tiene anuncios no se elimina: se perderían sin avisar. */
     public function remove(string $id): void
     {
         try {
             DB::transaction(fn (): int => DB::table('course_categories')->where('id', $id)->delete()) === 1 || abort(404);
         } catch (QueryException $e) {
-            throw $e->getCode() === '23503' ? ValidationException::withMessages(['name' => 'Hay planes o paquetes que venden esta categoría. Cámbialos primero en «Ventas y cobros».']) : $e;
+            throw $e->getCode() !== '23503' ? $e : ValidationException::withMessages(['name' => str_contains($e->getMessage(), 'announcements_category_fkey')
+                ? 'Hay anuncios dirigidos a esta categoría. Elimínalos primero en «Anuncios».'
+                : 'Hay planes o paquetes que venden esta categoría. Cámbialos primero en «Ventas y cobros».']);
         }
     }
 

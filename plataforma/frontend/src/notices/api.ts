@@ -25,6 +25,10 @@ export interface Announcement {
   body: string;
   audience: Audience;
   course: string | null;
+  course_id: string | null;
+  /** De una categoría de cursos. Nunca con curso a la vez. */
+  category: string | null;
+  category_id: string | null;
   author: string;
   at: string;
   until: string | null;
@@ -32,9 +36,16 @@ export interface Announcement {
   mine: boolean;
   /** Lo que se les lee en voz alta a los niños de kinder. */
   spoken: string | null;
-  /** Cuántas familias confirmaron. Solo para quien puede retirarlo, y si lo pidió. */
+  /** Sale en una ventana al entrar. */
+  popup: boolean;
+  /** Todavía no llega su hora: solo lo ve quien puede retirarlo. */
+  waits: boolean;
+  /** A dónde lleva su botón, y lo que dice. */
+  goes_to: string | null;
+  goes_text: string | null;
+  /** Cuántos confirmaron. Solo para quien puede retirarlo, y si lo pidió. */
   acks: { done: number; of: number } | null;
-  /** Si esta familia ya confirmó. Null: no se le pide. */
+  /** Si quien mira ya confirmó. Null: no se le pide. */
   acked: boolean | null;
 }
 /** El que se pone delante al entrar. */
@@ -43,12 +54,16 @@ export interface Entering {
   title: string;
   body: string;
   at: string;
-  /** A esta familia se le pide confirmar que lo leyó. */
+  /** Se le pide confirmar que lo leyó. */
   ack: boolean;
+  goes_to: string | null;
+  goes_text: string | null;
 }
-export interface MissingFamily {
+export interface Unconfirmed {
   id: string;
   name: string;
+  /** Es una familia: `students` son sus hijos. */
+  family: boolean;
   students: string;
 }
 export interface AnnouncementInput {
@@ -56,11 +71,16 @@ export interface AnnouncementInput {
   body: string;
   audience: string | null;
   course_id: string | null;
+  category_id: string | null;
+  /** Cuándo sale. Null: ahora. */
+  from: string | null;
   until: string | null;
   email: boolean;
   needs_ack: boolean;
   popup: boolean;
   spoken: string | null;
+  goes_to: string | null;
+  goes_text: string | null;
 }
 export interface Preferences {
   email: boolean;
@@ -79,8 +99,13 @@ export const notices = {
     request<Data<Preferences>>('GET', '/me/notices', { signal }).then(data),
   prefer: (body: Preferences) =>
     request<Data<Preferences>>('PUT', '/me/notices', { body }).then(data),
-  announcements: (signal?: AbortSignal) =>
-    request<Data<Announcement[]>>('GET', '/announcements', signal ? { signal } : {}).then(data),
+  /** Con un curso, solo los suyos. */
+  announcements: (signal?: AbortSignal, course?: string) =>
+    request<Data<Announcement[]>>(
+      'GET',
+      `/announcements${course ? `?course=${course}` : ''}`,
+      signal ? { signal } : {},
+    ).then(data),
   announce: (body: AnnouncementInput) =>
     request<Data<Announcement[]>>('POST', '/announcements', { body }).then(data),
   entering: (signal: AbortSignal) =>
@@ -89,9 +114,9 @@ export const notices = {
   acknowledge: (id: string) =>
     request<Data<Announcement[]>>('POST', `/announcements/${id}/ack`).then(data),
   missing: (id: string, signal: AbortSignal) =>
-    request<Data<MissingFamily[]>>('GET', `/announcements/${id}/missing`, { signal }).then(data),
+    request<Data<Unconfirmed[]>>('GET', `/announcements/${id}/missing`, { signal }).then(data),
   remind: (id: string) =>
-    request<Data<MissingFamily[]>>('POST', `/announcements/${id}/remind`).then(data),
+    request<Data<Unconfirmed[]>>('POST', `/announcements/${id}/remind`).then(data),
   remove: (id: string) =>
     request<Data<Announcement[]>>('DELETE', `/announcements/${id}`).then(data),
 };

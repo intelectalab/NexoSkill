@@ -22,7 +22,7 @@ use stdClass;
 /** Lo que se vende: cursos y paquetes, a cuánto y cómo se paga. */
 final readonly class Offers
 {
-    public function __construct(private TenantContext $context, private CourseSeats $seats, private Features $features, private AuditTrail $audit, private CourseDirectory $courses, private ModuleOffers $modules, private Calendar $calendar, private OpenCourses $openCourses, private CourseCategories $categories, private Scopes $scopes) {}
+    public function __construct(private TenantContext $context, private CourseSeats $seats, private Features $features, private AuditTrail $audit, private CourseDirectory $courses, private ModuleOffers $modules, private Calendar $calendar, private OpenCourses $openCourses, private CourseCategories $categories, private Scopes $scopes, private CourseSale $sale) {}
 
     /**
      * Lo que ve quien puede comprar.
@@ -134,10 +134,11 @@ final readonly class Offers
         $offers = DB::table('course_offers')->get()->keyBy('course_id');
         $settings = DB::table('sales_settings')->first(['instructions', 'overdue']);
         $trying = $this->seats->trying();
+        $without = array_map(count(...), $this->sale->without($this->seats->inside()));
 
         return [
             'data' => array_values(array_map(fn (array $c): array => ['id' => $c['id'], 'title' => $c['title'], 'price' => $offers->get($c['id'])?->price, 'parts' => $offers->get($c['id'])->max_parts ?? 1, 'listed' => (bool) $offers->get($c['id'])?->listed, 'featured' => (bool) $offers->get($c['id'])?->featured,
-                'free' => $offers->get($c['id'])->free_sections ?? 0, 'sections' => count($c['sections']), 'trying' => $trying[$c['id']] ?? 0, 'sells_to' => $offers->get($c['id'])->sells_to ?? 'ALL',
+                'free' => $offers->get($c['id'])->free_sections ?? 0, 'sections' => count($c['sections']), 'trying' => $trying[$c['id']] ?? 0, 'without_order' => $without[$c['id']] ?? 0, 'sells_to' => $offers->get($c['id'])->sells_to ?? 'ALL',
                 'modules' => $offers->get($c['id'])?->mode === 'MODULES' && ($plan = $this->modules->plan($c['id'])) !== null ? [...$this->told($plan), 'ready' => $this->modules->isReady($c['id'])] : null], $this->seats->brochure())),
             'bundles' => $this->bundles(),
             'categories' => $this->scopes->categories(),
@@ -178,7 +179,7 @@ final readonly class Offers
     {
         $courses = $this->scopes->resolve($courseIds, $categoryIds);
         if (count($courses) < 2) {
-            throw ValidationException::withMessages(['courses' => 'Un paquete lleva al menos dos cursos publicados.']);
+            throw ValidationException::withMessages(['courses' => 'Un paquete lleva al menos dos cursos visibles para los alumnos.']);
         }
         DB::transaction(function () use ($id, $bundle, $courses, $categoryIds): void {
             $tenant = $this->context->tenantId();

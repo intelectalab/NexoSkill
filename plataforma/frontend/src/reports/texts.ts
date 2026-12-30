@@ -79,7 +79,7 @@ export const texts = {
     yes: 'Sí',
     no: 'No',
     detail: 'Cuántos terminaron cada cosa, en el orden del curso. Toca una para ver quiénes.',
-    unpublished: 'Publica el curso para ver su informe.',
+    unpublished: 'Muestra el curso a tus alumnos para ver su informe.',
     noStudents: 'Este curso todavía no tiene alumnos.',
     noneLikeThat: 'Ningún alumno con lo que elegiste.',
     noItems: 'Este curso todavía no tiene contenido.',

@@ -4,13 +4,14 @@ import { Check as CheckIcon, Plus } from 'lucide-react';
 import { MenuTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
-import { courses } from '../courses/api';
+import { categories, courses } from '../courses/api';
 import { fromLocal, when } from '../dates';
 import type { Role } from '../institution/api';
 import { card, Tag } from '../participation/common';
 import { useMay } from '../permissions';
 import { navigate, useOpening } from '../router';
-import { levelOfStudents } from '../theme/level';
+import { useFeature } from '../template';
+import { type Level, levelOfStudents } from '../theme/level';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
@@ -26,6 +27,7 @@ import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Announcement, notices } from './api';
+import { Goes } from './Goes';
 import { texts } from './texts';
 
 const t = texts.list;
@@ -43,21 +45,23 @@ function One({
   const [asking, setAsking] = useState(false);
   const ack = useSubmit(async () => onChange(await notices.acknowledge(item.id)));
   const people = t.forCourse[item.audience];
+  const target = item.course ?? item.category;
   return (
     <article className={card}>
       <header className="grid gap-1">
         <h2 className="text-xl font-bold break-words">{item.title}</h2>
         <p className="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.9375rem]">
           <Tag>
-            {item.course === null
-              ? t.for[item.audience]
-              : `${item.course}${people && ` · ${people}`}`}
+            {target == null ? t.for[item.audience] : `${target}${people && ` · ${people}`}`}
           </Tag>
           <span>{item.author}</span>
-          <span>{when(item.at)}</span>
+          <span className={item.waits ? 'text-warn font-semibold' : ''}>
+            {item.waits ? t.from(item.at) : when(item.at)}
+          </span>
         </p>
       </header>
       <RichText text={item.body} />
+      <Goes to={item.goes_to} text={item.goes_text} />
       {item.mine && item.spoken && <p className="text-muted">{t.spoken(item.spoken)}</p>}
       {ack.message && <Notice>{ack.message}</Notice>}
       {item.acked === false && (
@@ -73,7 +77,9 @@ function One({
       )}
       {item.acks && (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="font-semibold">{t.acks(item.acks.done, item.acks.of)}</p>
+          <p className="font-semibold">
+            {t.acks(item.acks.done, item.acks.of, item.audience === 'PARENTS')}
+          </p>
           {onRemove && item.acks.done < item.acks.of && (
             <Button look="plain" onClick={() => setAsking(true)}>
               {t.missing}
@@ -115,9 +121,11 @@ function Missing({ id, onClose }: { id: string; onClose: () => void }) {
                 {all.map((f) => (
                   <li key={f.id} className="py-2">
                     <p className="font-semibold break-words">{f.name}</p>
-                    <p className="text-muted text-[0.9375rem] break-words">
-                      {f.students || t.noStudents}
-                    </p>
+                    {f.family && (
+                      <p className="text-muted text-[0.9375rem] break-words">
+                        {f.students || t.noStudents}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -140,7 +148,7 @@ function Missing({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-/** Los tres últimos, para el inicio. Los que esperan que la familia confirme van primero. */
+/** Los tres últimos, para el inicio. Los que esperan que confirme van primero. */
 export function LatestAnnouncements() {
   const [list, error, setList] = useLoad((signal) => notices.announcements(signal), 'latest');
   const waiting = list?.filter((a) => a.acked === false) ?? [];
@@ -182,8 +190,21 @@ export function ToConfirm() {
   );
 }
 
-export function Announcements({ role }: { role: Role }) {
-  const [list, error, setList] = useLoad((signal) => notices.announcements(signal), 'all');
+interface OfCourse {
+  id: string;
+  title: string;
+  level?: Level | null;
+}
+
+/** Todos los anuncios o, dentro de un curso, los suyos: ahí el curso ya está elegido. */
+export function Announcements({ role, course }: { role: Role; course?: OfCourse }) {
+  const [list, error, setAll] = useLoad(
+    (signal) => notices.announcements(signal, course?.id),
+    course?.id ?? 'all',
+  );
+  // Lo que vuelve al cambiar algo son todos: en un curso se piden otra vez los suyos
+  const setList = async (next: Announcement[]) =>
+    setAll(course ? await notices.announcements(undefined, course.id) : next);
   const [writing, setWriting] = useState(false);
   const [removing, setRemoving] = useState<Announcement | null>(null);
   const sends = useMay('announcements.send');
@@ -196,13 +217,17 @@ export function Announcements({ role }: { role: Role }) {
   return (
     <section className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <MenuTitle>{t.title}</MenuTitle>
+        {course ? (
+          <h2 className="text-2xl font-bold">{t.title}</h2>
+        ) : (
+          <MenuTitle>{t.title}</MenuTitle>
+        )}
         {add}
       </header>
       <Loaded value={list} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <Empty action={add}>{t.empty}</Empty>
+            <Empty action={add}>{course ? t.emptyCourse : t.empty}</Empty>
           ) : (
             <>
               {[
@@ -213,7 +238,7 @@ export function Announcements({ role }: { role: Role }) {
                   key={a.id}
                   item={a}
                   onRemove={sends ? () => setRemoving(a) : undefined}
-                  onChange={setList}
+                  onChange={(next) => void setList(next).catch(() => undefined)}
                 />
               ))}
             </>
@@ -223,8 +248,10 @@ export function Announcements({ role }: { role: Role }) {
       {writing && (
         <Write
           admin={role === 'COORDINATOR'}
-          onDone={(next) => {
-            setList(next);
+          fixed={course}
+          published={list ?? []}
+          onDone={async (next) => {
+            await setList(next);
             setWriting(false);
           }}
           onClose={() => setWriting(false)}
@@ -235,7 +262,7 @@ export function Announcements({ role }: { role: Role }) {
           title={t.removeTitle(removing.title)}
           detail={t.removeDetail}
           action={t.remove}
-          onConfirm={async () => setList(await notices.remove(removing.id))}
+          onConfirm={async () => await setList(await notices.remove(removing.id))}
           onClose={() => setRemoving(null)}
         />
       )}
@@ -243,53 +270,108 @@ export function Announcements({ role }: { role: Role }) {
   );
 }
 
+type Place = keyof typeof f.places;
+
 function Write({
   admin,
+  fixed,
+  published,
   onDone,
   onClose,
 }: {
   admin: boolean;
-  onDone: (next: Announcement[]) => void;
+  /** El curso donde se está: no se pregunta para quién. */
+  fixed?: OfCourse | undefined;
+  /** Los que ya hay, para avisar si otro sale también en una ventana. */
+  published: Announcement[];
+  onDone: (next: Announcement[]) => Promise<void>;
   onClose: () => void;
 }) {
-  const [mine] = useLoad((signal) => courses.list('', signal), 'courses');
+  const [mine] = useLoad<OfCourse[]>(
+    (signal) => (fixed ? Promise.resolve([fixed]) : courses.list('', signal)),
+    'courses',
+  );
+  const sorts = useMay('courses.edit') && admin && !fixed;
+  // Si no se pueden traer, quedan la institución y cada curso
+  const [groups] = useLoad(
+    (signal) => (sorts ? categories.list(signal).catch(() => []) : Promise.resolve([])),
+    'categories',
+  );
+  const sells = useFeature('sales');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [chosen, setChosen] = useState('');
+  const [from, setFrom] = useState('');
   const [until, setUntil] = useState('');
   const [email, setEmail] = useState(false);
   const [people, setPeople] = useState('STUDENTS');
   const [ack, setAck] = useState(false);
   const [popup, setPopup] = useState(false);
   const [spoken, setSpoken] = useState('');
-  const options: Record<string, string> = {
-    ...(admin ? f.groups : {}),
-    ...Object.fromEntries((mine ?? []).map((c) => [c.id, c.title])),
-  };
+  const [wanted, setPlace] = useState<Place>('nowhere');
+  const [address, setAddress] = useState('');
+  const [says, setSays] = useState('');
+  const some = (groups ?? []).filter((g) => g.courses > 0);
+  const byCourse = Object.fromEntries((mine ?? []).map((c) => [c.id, c.title]));
+  const byCategory = Object.fromEntries(some.map((g) => [g.id, g.name]));
+  const options: Record<string, string | Record<string, string>> =
+    admin && !fixed
+      ? {
+          ...f.groups,
+          ...(some.length > 0 ? { [f.category]: byCategory } : {}),
+          ...(mine?.length ? { [f.course]: byCourse } : {}),
+        }
+      : byCourse;
   const who = chosen || Object.keys(options)[0] || '';
   const group = who in f.groups;
+  const inCategory = who in byCategory;
   const audience = group ? who : people;
-  const families = audience === 'ALL' || audience === 'PARENTS';
   const course = mine?.find((c) => c.id === who);
-  const children = (course?.level ?? levelOfStudents()) === 'KINDER' && audience !== 'TEACHERS';
+  const children =
+    (levelOfStudents() === 'KINDER' || course?.level === 'KINDER') && audience !== 'TEACHERS';
+  // A un niño que entra a su propia pantalla no se le puede pedir
+  const asks = !(children && audience === 'STUDENTS');
+  // Solo pantallas que tiene quien lo recibe
+  const places: Partial<Record<Place, string>> = {
+    nowhere: '',
+    ...(audience === 'STUDENTS' && course ? { course: `/cursos/${course.id}` } : {}),
+    ...(audience === 'STUDENTS' ? { courses: '/cursos' } : {}),
+    ...(audience === 'STUDENTS' && sells ? { catalog: '/catalogo' } : {}),
+    calendar: '/calendario',
+    // Sin escribirla, el servidor dice qué falta: no se publica sin su botón en silencio
+    web: address.trim() || 'https://',
+  };
+  const place = wanted in places ? wanted : 'nowhere';
+  const goesTo = places[place] ?? '';
+  // El que podría salirle a la misma persona
+  const other = published.find(
+    (a) =>
+      a.popup &&
+      (a.audience === 'ALL' || audience === 'ALL' || a.audience === audience) &&
+      (group || inCategory || a.course_id === null || a.course_id === who),
+  );
   const form = useSubmit(async () => {
-    onDone(
+    await onDone(
       await notices.announce({
         title,
         body,
         audience,
-        course_id: group ? null : who,
+        course_id: group || inCategory ? null : who,
+        category_id: inCategory ? who : null,
+        from: fromLocal(from),
         until: fromLocal(until),
         email,
-        needs_ack: ack && families,
+        needs_ack: ack && asks,
         popup,
         spoken: children ? spoken : null,
+        goes_to: goesTo || null,
+        goes_text: goesTo && place !== 'nowhere' ? says.trim() || f.says[place] : null,
       }),
     );
   });
   return (
-    <Dialog title={t.create} onClose={onClose}>
-      {mine === null ? (
+    <Dialog title={t.create} onClose={onClose} size="full">
+      {mine === null || groups === null ? (
         <p role="status">Abriendo…</p>
       ) : who === '' ? (
         <p>{f.noCourses}</p>
@@ -311,22 +393,24 @@ function Write({
             onChange={(text) => setBody(text)}
             error={form.fields.body}
           />
-          <Select
-            label={f.who}
-            options={options}
-            value={who}
-            onChange={(e) => setChosen(e.target.value)}
-            error={form.fields.course_id ?? form.fields.audience}
-          />
+          {!fixed && (
+            <Select
+              label={f.who}
+              options={options}
+              value={who}
+              onChange={(e) => setChosen(e.target.value)}
+              error={form.fields.category_id ?? form.fields.course_id ?? form.fields.audience}
+            />
+          )}
           {!group && (
             <Select
-              label={f.inCourse}
+              label={inCategory ? f.inCategory : f.inCourse}
               options={f.people}
               value={people}
               onChange={(e) => setPeople(e.target.value)}
             />
           )}
-          {families && (
+          {asks && (
             <Check checked={ack} onChange={(e) => setAck(e.target.checked)}>
               {f.ack}
             </Check>
@@ -344,7 +428,50 @@ function Write({
           <Check checked={popup} onChange={(e) => setPopup(e.target.checked)}>
             {f.popup}
           </Check>
-          <More wrong={form.fields.until !== undefined}>
+          {popup && other && (
+            <p role="status" className="text-warn font-semibold">
+              {f.popupToo(other.title, other.until)}
+            </p>
+          )}
+          <More wrong={['from', 'until', 'goes_to', 'goes_text'].some((k) => k in form.fields)}>
+            <Select
+              label={f.goes}
+              hint={f.goesHint}
+              options={Object.fromEntries(
+                (Object.keys(places) as Place[]).map((k) => [k, f.places[k]]),
+              )}
+              value={place}
+              onChange={(e) => setPlace(e.target.value as Place)}
+            />
+            {place === 'web' && (
+              <Field
+                label={f.address}
+                hint={f.addressHint}
+                type="url"
+                maxLength={500}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                error={form.fields.goes_to}
+              />
+            )}
+            {place !== 'nowhere' && (
+              <Field
+                label={f.button}
+                maxLength={40}
+                placeholder={f.says[place]}
+                value={says}
+                onChange={(e) => setSays(e.target.value)}
+                error={form.fields.goes_text}
+              />
+            )}
+            <Field
+              label={f.from}
+              hint={f.fromHint}
+              type="datetime-local"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+              error={form.fields.from}
+            />
             <Field
               label={f.until}
               hint={f.untilHint}

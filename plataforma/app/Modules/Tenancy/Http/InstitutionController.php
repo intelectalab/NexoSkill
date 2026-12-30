@@ -20,7 +20,7 @@ final class InstitutionController
         // Sin filtro por institución: la base solo muestra la de esta petición.
         $institution = DB::table('tenants')
             ->join('tenant_settings', 'tenant_settings.tenant_id', '=', 'tenants.id')
-            ->sole(['tenants.name', 'tenants.kind', 'tenant_settings.brand_color', 'tenant_settings.logo_file_id', 'tenant_settings.level', 'tenant_settings.style', 'tenant_settings.setup_at', 'tenant_settings.look_json', 'tenant_settings.classic_look',
+            ->sole(['tenants.name', 'tenants.kind', 'tenant_settings.brand_color', 'tenant_settings.logo_file_id', 'tenant_settings.level', 'tenant_settings.style', 'tenant_settings.setup_at', 'tenant_settings.look_json', 'tenant_settings.classic_look', 'tenant_settings.other_ages',
                 'tenant_settings.template_json', 'tenant_settings.login_title', 'tenant_settings.login_text', 'tenant_settings.login_photo_id',
                 'tenant_settings.idle_minutes', 'tenant_settings.legal_name', 'tenant_settings.tax_id', 'tenant_settings.address', 'tenant_settings.kid_doors', 'tenant_settings.embed_sites', 'tenant_settings.country', 'tenant_settings.currency']);
 
@@ -36,6 +36,8 @@ final class InstitutionController
             'look' => Look::of($ownBrand ? $institution->look_json : null),
             // De antes: con la letra y los bordes que traía su tipo cuando se creó
             'classic_look' => $institution->classic_look,
+            // Al armar un curso se ofrecen los aspectos de todas las edades, no solo los afines a su tipo
+            'other_ages' => $institution->other_ages,
             // Sin marca propia en su plan se ve con el aspecto inicial de su tipo; lo que eligió queda guardado
             'own_brand' => $ownBrand,
             'template' => Template::of($institution->level, $institution->template_json),

@@ -66,6 +66,19 @@ export function warnings(quiz: QuizSettings, { opens_at: from, closes_at: to }: 
   return { fix, review };
 }
 
+export type Mode = keyof typeof examTexts.form.modes;
+
+/** Cómo lo rinde el alumno, con nombre: solo es un atajo a dos ajustes. */
+export const modes: Record<Mode, Pick<QuizSettings, 'per_page' | 'sequential'>> = {
+  BACK: { per_page: 1, sequential: false },
+  ALL: { per_page: 0, sequential: false },
+  FORWARD: { per_page: 1, sequential: true },
+};
+export const modeOf = (quiz: Pick<QuizSettings, 'per_page' | 'sequential'>) =>
+  (Object.keys(modes) as Mode[]).find(
+    (key) => modes[key].per_page === quiz.per_page && modes[key].sequential === quiz.sequential,
+  ) ?? 'OTHER';
+
 type Preset = keyof typeof examTexts.form.presetNames;
 
 /** Puntos de partida. No tocan las preguntas, el peso ni la clave. */

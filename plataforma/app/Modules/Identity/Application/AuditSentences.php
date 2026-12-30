@@ -59,7 +59,8 @@ final class AuditSentences
         'group.renamed' => ['people', 'cambió el nombre de una sección a «{name}»'],
         'group.deleted' => ['people', 'eliminó la sección «{name}»'],
 
-        'course.published' => ['courses', 'publicó el curso «{course}»'],
+        'course.published' => ['courses', 'mostró a los alumnos lo último de «{course}»'],
+        'course.hidden' => ['courses', 'ocultó a los alumnos el curso «{course}»'],
         'course.copied' => ['courses', 'creó el curso «{course}» desde «{from}»'],
         'course.date_moved' => ['courses', 'cambió la fecha de «{name}»'],
         'course.reminders_on' => ['courses', 'encendió los recordatorios de «{course}»'],

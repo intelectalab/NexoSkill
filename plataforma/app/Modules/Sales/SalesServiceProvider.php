@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales;
 
+use App\Modules\Courses\Application\Contracts\CourseSales;
 use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Courses\Domain\Events\CourseCopied;
@@ -11,6 +12,7 @@ use App\Modules\Sales\Application\CheckOnlinePayments;
 use App\Modules\Sales\Application\Contracts\PastSales;
 use App\Modules\Sales\Application\Contracts\PaymentDates;
 use App\Modules\Sales\Application\CopyOffer;
+use App\Modules\Sales\Application\CourseSale;
 use App\Modules\Sales\Application\DuePayments;
 use App\Modules\Sales\Application\LeadMail;
 use App\Modules\Sales\Application\ModuleAccess;
@@ -53,6 +55,7 @@ final class SalesServiceProvider extends ServiceProvider
     {
         $this->app->tag(LeadMail::class, OutboxHandler::TAG);
         $this->app->bind(SeatHolds::class, OverduePayments::class);
+        $this->app->bind(CourseSales::class, CourseSale::class);
         $this->app->bind(PaidModules::class, ModuleAccess::class);
         $this->app->bind(PaymentDates::class, DuePayments::class);
         $this->app->bind(OnlineGateway::class, Culqi::class);
@@ -79,6 +82,7 @@ final class SalesServiceProvider extends ServiceProvider
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {
             Route::get('web', [WebController::class, 'show']);
             Route::get('web/page', [WebController::class, 'shell']);
+            Route::get('web/legal', [WebController::class, 'legal']);
             Route::get('web/files/{file}', [WebController::class, 'textFile'])->whereUuid('file');
             Route::get('web/pictures/{picture}', [WebController::class, 'picture'])->whereUuid('picture');
             Route::post('web/leads', [WebController::class, 'store'])->middleware('throttle:leads');

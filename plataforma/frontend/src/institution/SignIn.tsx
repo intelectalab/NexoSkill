@@ -1,6 +1,7 @@
 import { BookText, ShoppingBag, UserPlus, UserRound } from 'lucide-react';
 import { useState } from 'react';
 
+import { pendingBuy } from '../sales/pendingBuy';
 import { texts as sale, WEB_PATH } from '../sales/texts';
 import { BOOK_PATH, texts as support } from '../support/texts';
 import { Button } from '../ui/Button';
@@ -10,6 +11,7 @@ import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { PasswordField } from '../ui/PasswordField';
 import { useSubmit } from '../ui/useSubmit';
+import { Legal } from '../web/Legal';
 import { api, type Institution, type Me, type NeedsCode, type Welcome } from './api';
 import { texts } from './texts';
 import { welcomeFor } from './welcome';
@@ -45,7 +47,9 @@ export function SignIn({
 
   return (
     <Card owner={institution} welcome={welcomeFor(institution)} title={t.title}>
-      <p className="text-muted -mt-3 text-lg">{t.detail}</p>
+      <p className="text-muted -mt-3 text-lg">
+        {pendingBuy() === null ? t.detail : institution.signup ? t.toBuyNew : t.toBuy}
+      </p>
       {message && <Notice>{message}</Notice>}
       <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
         <Field
@@ -126,6 +130,7 @@ export function SignIn({
           <BookText aria-hidden="true" className="size-5 shrink-0" />
           {support.book.title}
         </Link>
+        {institution.web === false && <Legal />}
       </div>
     </Card>
   );

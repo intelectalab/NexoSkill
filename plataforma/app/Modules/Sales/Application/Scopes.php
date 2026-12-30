@@ -28,7 +28,7 @@ final readonly class Scopes
     public function resolve(array $courseIds, array $categoryIds): array
     {
         if (count($this->seats->brochure($courseIds)) < count($courseIds)) {
-            throw ValidationException::withMessages(['courses' => 'Elige cursos publicados.']);
+            throw ValidationException::withMessages(['courses' => 'Elige cursos visibles para los alumnos.']);
         }
         $inside = $this->categories->published($categoryIds);
         if (count($inside) < count($categoryIds)) {

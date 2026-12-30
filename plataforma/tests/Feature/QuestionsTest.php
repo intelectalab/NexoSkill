@@ -169,6 +169,42 @@ it('una respuesta abierta queda para el docente y todavía no tiene nota', funct
         ->and(School::db()->table('manual_reviews')->where('user_id', $this->ana)->whereNull('released_at')->count())->toBe(1);
 });
 
+it('cada tipo se mira con su respuesta y su explicación, sin abrir el formulario; solo el personal de ese banco', function (string $kind): void {
+    $id = $this->school->call('POST', "/banks/{$this->bank}/questions", question($this->topic, $kind))->json('data.id');
+    $seen = $this->school->call('GET', "/questions/$id/look")->assertOk()->json('data');
+    expect($seen)->toMatchArray(['id' => $id, 'kind' => $kind, 'number' => 1, 'topic' => 'Capitales', 'status' => 'PUBLISHED', 'course_id' => null, 'can_change' => true])
+        ->and($seen['explanation'])->not->toBe('')->and($seen)->toHaveKeys(['solution', 'prompt.stem', 'versions']);
+
+    ($this->as)('ana@ejemplo.test');
+    $this->school->call('GET', "/questions/$id/look")->assertForbidden();
+})->with(KindCatalog::codes());
+
+it('la de un curso no la mira otro docente ni otra institución', function (): void {
+    $course = $this->school->call('POST', '/courses', ['title' => 'Uno'])->json('data.id');
+    $bank = $this->school->call('GET', "/courses/$course/bank")->json('data.id');
+    $id = $this->school->call('POST', "/banks/$bank/questions", question(null))->json('data.id');
+    $this->school->call('GET', "/questions/$id/look")->assertOk()->assertJsonPath('data.course_id', $course);
+    $this->school->person('TEACHER', 'otro@ejemplo.test');
+    ($this->as)('otro@ejemplo.test');
+    $this->school->call('GET', "/questions/$id/look")->assertForbidden();
+    (new School($this))->asAdmin()->call('GET', "/questions/$id/look")->assertNotFound();
+});
+
+it('con variables se mira una versión y se pasa a otra; para una actividad, la que está publicada', function (): void {
+    $made = [...question($this->topic, 'quantity'), 'stem' => 'Recorre {a} tramos de 24 km cada hora. ¿A qué velocidad va?'];
+    $made['content']['variables'] = [['name' => 'a', 'from' => 2, 'to' => 5, 'step' => 1]];
+    $id = $this->school->call('POST', "/banks/{$this->bank}/questions", $made)->assertCreated()->json('data.id');
+    $look = fn (string $query): array => $this->school->call('GET', "/questions/$id/look?$query")->assertOk()->json('data');
+    $one = $look('number=1');
+    expect($one['versions'])->toBe(4)->and($one['number'])->toBe(1)->and($one['prompt']['stem'])->not->toContain('{');
+    $two = $look('number=2');
+    expect($two['number'])->toBe(2)->and($two['prompt']['stem'])->not->toBe($one['prompt']['stem'])->and($two['solution'])->not->toBe($one['solution'])
+        ->and($look('number='.($one['versions'] + 1))['number'])->toBe(1);
+
+    $this->school->call('PUT', "/questions/$id", [...$made, 'explanation' => 'Otra explicación', 'publish' => false])->assertOk();
+    expect($look('')['explanation'])->toBe('Otra explicación')->and($look('published=1')['explanation'])->not->toBe('Otra explicación');
+});
+
 it('la vista previa corrige igual y no guarda nada', function (): void {
     $draft = [...question($this->topic, 'order'), 'seed' => 1234];
     $shown = $this->school->call('POST', '/questions/preview', $draft)->assertOk()->json('data');

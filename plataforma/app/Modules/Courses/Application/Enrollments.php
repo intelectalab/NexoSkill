@@ -19,6 +19,9 @@ use Illuminate\Validation\ValidationException;
 /** Quién está en cada curso: por persona, por lista o por sección. Matricular dos veces no duplica. */
 final readonly class Enrollments implements CourseSeats
 {
+    /** Quien está de verdad en el curso: ni salió ni lo está probando. */
+    public const array INSIDE = ['ACTIVE', 'PENDING', 'PAUSED'];
+
     public function __construct(private TenantContext $context, private StudentDirectory $students, private Scenes $scenes, private Clock $clock) {}
 
     /**
@@ -120,6 +123,16 @@ final readonly class Enrollments implements CourseSeats
     {
         /** @var list<string> */
         return DB::table('enrollments')->where('status', 'ACTIVE')->distinct()->pluck('student_id')->all();
+    }
+
+    public function inside(): array
+    {
+        $inside = [];
+        foreach (DB::table('enrollments')->whereIn('status', self::INSIDE)->get(['course_id', 'student_id']) as $e) {
+            $inside[(string) $e->course_id][] = (string) $e->student_id;
+        }
+
+        return $inside;
     }
 
     /**
@@ -297,9 +310,8 @@ final readonly class Enrollments implements CourseSeats
         /** @var list<string> $ids */
         $ids = $rows->pluck('student_id')->all();
         $people = $this->students->describe($ids);
-        $snapshot = DB::table('courses')->join('course_versions as v', 'v.id', '=', 'courses.published_version_id')
-            ->where('courses.id', $courseId)->value('v.snapshot');
-        $decoded = $snapshot === null ? null : LearnerCourse::decode($snapshot);
+        $snapshot = LastVersion::get($courseId);
+        $decoded = $snapshot['snapshot'] ?? null;
         $progress = DB::table('enrollment_progress')->where('course_id', $courseId)->get(['enrollment_id', 'item_id'])
             ->groupBy('enrollment_id')->map(fn ($items): array => array_fill_keys($items->pluck('item_id')->all(), true));
 

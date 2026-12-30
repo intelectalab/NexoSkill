@@ -73,7 +73,7 @@ final readonly class Standings implements CourseStanding
         $usual = DB::table('tenant_settings')->value('level');
 
         return array_map(fn (stdClass $c): array => ['level' => $c->level ?? $usual, 'mode' => $c->mode],
-            DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->whereIn('c.id', $courseIds)->selectRaw("c.id, v.snapshot->'course'->>'level' as level, c.mode")->get()->keyBy('id')->all());
+            DB::table('courses as c')->join('course_versions as v', 'v.id', '=', LastVersion::ofCourse())->whereIn('c.id', $courseIds)->selectRaw("c.id, v.snapshot->'course'->>'level' as level, c.mode")->get()->keyBy('id')->all());
     }
 
     public function enrolledSince(string $at): array
@@ -144,7 +144,7 @@ final readonly class Standings implements CourseStanding
      */
     private function snapshots(array $courseIds): array
     {
-        return DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->whereIn('c.id', $courseIds)->pluck('v.snapshot', 'c.id')
+        return DB::table('courses as c')->join('course_versions as v', 'v.id', '=', LastVersion::ofCourse())->whereIn('c.id', $courseIds)->pluck('v.snapshot', 'c.id')
             ->map(fn (string $s): array => LearnerCourse::decode($s))->all();
     }
 

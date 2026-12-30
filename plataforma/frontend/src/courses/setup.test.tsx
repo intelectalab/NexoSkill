@@ -36,23 +36,15 @@ const card = (over: object) => ({
   ...over,
 });
 
-const published = vi.fn();
 /** Los «Ajustes» del curso guardado. */
 function Settings() {
   const [course, setCourse] = useState(
     () => ({ ...saved, teachers: [], can_choose_teachers: false }) as unknown as Draft,
   );
-  return (
-    <Setup
-      course={course}
-      onSaved={(next) => setCourse({ ...course, ...next })}
-      onPublished={published}
-    />
-  );
+  return <Setup course={course} onSaved={(next) => setCourse({ ...course, ...next })} />;
 }
 
 beforeEach(() => {
-  published.mockClear();
   Element.prototype.scrollIntoView = () => undefined;
   calls.length = 0;
   saved = {
@@ -171,8 +163,41 @@ it('con solo el nombre ya hay curso, y se abre para ponerle contenido', async ()
   render(<NewCourse id={null} />);
   await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Costura{Enter}');
   await waitFor(() => expect(location.pathname).toBe('/cursos/c1'));
-  expect(sent('POST /courses')).toEqual([{ title: 'Costura', category: null }]);
+  expect(sent('POST /courses')).toEqual([
+    { title: 'Costura', short_name: null, category: null, visible: true },
+  ]);
   expect(history.state).toEqual({ open: 'edit' });
+});
+
+it('al crear se pone el nombre corto y se puede dejar oculto; repetido, lo dice en su campo', async () => {
+  const why = 'Otro curso ya usa ese nombre corto. Elige otro.';
+  routes['POST /courses'] = () => json({ message: why, errors: { short_name: [why] } }, 422);
+  render(<NewCourse id={null} />);
+  await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Matemática');
+  await userEvent.type(screen.getByLabelText('Nombre corto (opcional)'), 'BMA 03');
+  const visible = screen.getByRole('switch', { name: 'Visible para los alumnos' });
+  expect(visible).toBeChecked();
+  await userEvent.click(visible);
+  await userEvent.click(screen.getByRole('button', { name: 'Crear curso' }));
+  expect(await screen.findByText(why)).toBeInTheDocument();
+  expect(sent('POST /courses')).toEqual([
+    { title: 'Matemática', short_name: 'BMA 03', category: null, visible: false },
+  ]);
+});
+
+it('la copia de otro curso nace oculta si no se dice otra cosa', async () => {
+  routes['GET /courses'] = () => json({ data: [card({})], categories: ['Moda'] });
+  routes['POST /courses/a/copy'] = () => json({ data: { ...saved, id: 'n1' } }, 201);
+  render(<NewCourse id={null} />);
+  await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Costura 2');
+  await userEvent.selectOptions(await screen.findByLabelText('Empezar desde'), 'a');
+  expect(screen.getByRole('switch', { name: 'Visible para los alumnos' })).not.toBeChecked();
+  await userEvent.click(screen.getByRole('button', { name: 'Crear curso' }));
+  await waitFor(() =>
+    expect(sent('POST /courses/a/copy')).toEqual([
+      { title: 'Costura 2', starts_on: null, short_name: null, visible: false },
+    ]),
+  );
 });
 
 it('la categoría se elige de la lista o se escribe ahí mismo', async () => {
@@ -185,7 +210,7 @@ it('la categoría se elige de la lista o se escribe ahí mismo', async () => {
   await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Bordado');
   await userEvent.click(screen.getByRole('button', { name: 'Crear curso' }));
   await waitFor(() =>
-    expect(sent('POST /courses')).toEqual([{ title: 'Bordado', category: 'Arte' }]),
+    expect(sent('POST /courses')).toMatchObject([{ title: 'Bordado', category: 'Arte' }]),
   );
 });
 
@@ -196,7 +221,7 @@ it('sin categorías todavía, la primera se escribe directamente', async () => {
   await userEvent.type(await screen.findByLabelText('Categoría (opcional)'), 'Arte');
   await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Bordado{Enter}');
   await waitFor(() =>
-    expect(sent('POST /courses')).toEqual([{ title: 'Bordado', category: 'Arte' }]),
+    expect(sent('POST /courses')).toMatchObject([{ title: 'Bordado', category: 'Arte' }]),
   );
 });
 
@@ -263,7 +288,7 @@ it('un dato mal escrito no detiene a los demás', async () => {
       : json({ data: { ...saved, ...(body as object) } });
   render(<Settings />);
   await userEvent.click(await screen.findByRole('button', { name: 'Quién entra' }));
-  await userEvent.click(screen.getByLabelText('Con una clave de inscripción'));
+  await userEvent.click(screen.getByLabelText('Con una clave de matrícula'));
   await userEvent.type(screen.getByLabelText('Clave'), 'hilo');
   await userEvent.type(screen.getByLabelText('Cupos (opcional)'), '20');
   expect(
@@ -285,14 +310,29 @@ it('escribir el número de módulos no quita ninguno a medio escribir', async ()
   });
 });
 
-it('al final dice qué falta, y se publica ahí mismo', async () => {
-  routes['POST /courses/c1/publish'] = () => json({ data: { version: 1 } });
+it('dice qué falta sin abrirlo, y no impide mostrar el curso', async () => {
+  routes['PUT /courses/c1/visible'] = (body) => {
+    saved = { ...saved, version: (body as { visible: boolean }).visible ? 1 : null };
+    return json({ data: saved });
+  };
   render(<Settings />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Revisar y publicar' }));
+  expect(
+    await screen.findByText(
+      'Faltan 5 cosas: imagen, presentación, fecha de inicio, contenido de «Unidad 1», docente',
+    ),
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Faltan 5 cosas por completar' }));
   expect(screen.getByText('«Unidad 1» no tiene contenido')).toBeInTheDocument();
   expect(screen.getByText('La fecha de inicio')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Publicar' }));
-  await waitFor(() => expect(published).toHaveBeenCalled());
+  expect(screen.queryByRole('button', { name: /Publicar/ })).toBeNull();
+
+  const visible = screen.getByRole('switch', { name: 'Visible para los alumnos' });
+  expect(visible).not.toBeChecked();
+  await userEvent.click(visible);
+  await waitFor(() => expect(visible).toBeChecked());
+  await userEvent.click(visible);
+  await waitFor(() => expect(visible).not.toBeChecked());
+  expect(sent('PUT /courses/c1/visible')).toEqual([{ visible: true }, { visible: false }]);
 });
 
 it('la parte de venta solo está donde se vende, y guarda el precio con sus cuotas', async () => {

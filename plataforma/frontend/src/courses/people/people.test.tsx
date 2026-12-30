@@ -2,6 +2,8 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { Office } from '../../permissions';
+import { PLAIN, TemplateContext } from '../../template';
 import type { Draft, DraftItem, ItemInput, Participant } from '../api';
 import { asStudent } from '../asStudent';
 import { CourseContent } from '../CourseContent';
@@ -278,4 +280,72 @@ it('una ruta avisa que los cursos nuevos de una categoría no entran solos, y va
   await screen.findByText(/Todavía no hay rutas/);
   await userEvent.click(screen.getAllByRole('button', { name: 'Nueva ruta' })[1] as HTMLElement);
   expect(await screen.findByText(/no entran solos/)).toBeInTheDocument();
+});
+
+it('antes de matricular a mano en un curso por módulos se avisa que entra sin pagar', async () => {
+  const eva = { id: 'eva', first_name: 'Eva', last_name: 'Soto', email: 'e@uno.test', code: null };
+  routes = {
+    'GET /course-people': () => json([eva]),
+    'GET /groups': () => json([{ id: 'g1', name: 'Tarde', members: 3, courses: [] }]),
+    'GET /courses/c1/participants': () =>
+      json({
+        ...{ staff: [], can_choose_staff: false, groups: [], in_parts: 'MODULES' },
+        students: [student('Ana', { no_order: true }), student('Luz', { no_order: false })],
+      }),
+    'POST /courses/c1/participants': () => json({ added: 1, unknown: [] }),
+    'POST /courses/c1/groups': () => json({ added: 3 }),
+  };
+  render(
+    <TemplateContext value={{ ...PLAIN, off: [] }}>
+      <Participants course={course()} onChange={() => undefined} />
+    </TemplateContext>,
+  );
+  const ana = (await screen.findByText('Quispe, Ana')).closest('li') as HTMLElement;
+  expect(within(ana).getByText('Sin orden')).toBeVisible();
+  expect(screen.getAllByText('Sin orden')).toHaveLength(1);
+
+  // Una sección entera
+  await userEvent.selectOptions(await screen.findByLabelText('Agregar sección'), 'g1');
+  await userEvent.click(button('Agregar'));
+  expect(screen.getByText(/tendrá todos los módulos abiertos sin pagar/)).toBeVisible();
+  expect(sent('POST /courses/c1/groups')).toEqual([]);
+  await userEvent.click(button('Matricular sin pagar'));
+  await vi.waitFor(() => expect(sent('POST /courses/c1/groups')).toEqual([{ group_id: 'g1' }]));
+
+  await userEvent.click(button('Agregar personas'));
+  await userEvent.type(screen.getByLabelText(/^Buscar alumno por/), 'eva');
+  await userEvent.click(await screen.findByRole('button', { name: /Agregar.*Eva/ }));
+  expect(sent('POST /courses/c1/participants')).toEqual([]);
+  // La otra salida abre la venta con el curso y la persona ya puestos
+  await userEvent.click(button('Crear la orden de venta'));
+  expect(location.pathname).toBe('/ventas');
+  expect(JSON.parse((history.state as { open: string }).open)).toEqual({
+    course: 'c1',
+    person: eva,
+  });
+});
+
+it('un docente recibe el aviso, pero no el camino a las ventas', async () => {
+  const eva = { id: 'eva', first_name: 'Eva', last_name: 'Soto', email: 'e@uno.test', code: null };
+  routes = {
+    'GET /course-people': () => json([eva]),
+    'POST /courses/c1/participants': () => json({ added: 1, unknown: [] }),
+  };
+  render(
+    <Office value={false}>
+      <TemplateContext value={{ ...PLAIN, off: [] }}>
+        <AddPeople
+          {...{ courseId: 'c1', staff: false, students: true, inside: [], inParts: 'PARTS' }}
+          onAdded={() => undefined}
+          onClose={() => undefined}
+        />
+      </TemplateContext>
+    </Office>,
+  );
+  await userEvent.type(screen.getByLabelText(/^Buscar alumno por/), 'eva');
+  await userEvent.click(await screen.findByRole('button', { name: /Agregar.*Eva/ }));
+  expect(screen.getByText(/se vende en cuotas/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Crear la orden de venta' })).toBeNull();
+  await userEvent.click(button('Matricular sin pagar'));
+  await vi.waitFor(() => expect(sent('POST /courses/c1/participants')).toHaveLength(1));
 });

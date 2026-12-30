@@ -178,7 +178,7 @@ it('«Ver como alumno» muestra el curso sin lo oculto, abre cada cosa y no pide
   render(<CourseEditor id="c1" />);
   await userEvent.click(await screen.findByRole('button', { name: 'Ver como alumno' }));
   const before = calls.length;
-  expect(screen.getByText(/Incluye los cambios que aún no publicas/)).toBeVisible();
+  expect(screen.getByText(/Incluye los cambios que tus alumnos todavía no ven/)).toBeVisible();
   expect(screen.queryByText('Secreto')).toBeNull();
   expect(screen.queryByRole('heading', { name: 'Oculta' })).toBeNull();
   expect(screen.getByText(/«Lectura»/)).toBeVisible();

@@ -64,9 +64,9 @@ export const courseTexts = {
   finish: (n: number) => `Crear el curso con ${n === 1 ? '1 tema' : `${String(n)} temas`}`,
   retry: 'Intentar los que faltan',
   close: 'Cerrar',
-  done: 'Curso creado como borrador',
+  done: 'Curso creado, oculto para tus alumnos',
   doneAbout: (n: number) =>
-    `Tiene ${n === 1 ? '1 tema' : `${String(n)} temas`}. Léelo antes de publicarlo: la IA puede equivocarse.`,
+    `Tiene ${n === 1 ? '1 tema' : `${String(n)} temas`}. Léelo antes de mostrarlo: la IA puede equivocarse.`,
   reviewNow: 'Revisar ahora',
   later: 'Después',
 
@@ -100,8 +100,8 @@ export const courseTexts = {
     discard: 'Eliminar',
     next: 'Ver el siguiente',
     all: 'Todo revisado',
-    draft: 'El curso sigue como borrador. Publícalo cuando quieras que tus alumnos lo vean.',
-    changed: 'Publica los cambios cuando quieras que tus alumnos los vean.',
-    publish: 'Publicar ahora',
+    draft: 'El curso sigue oculto. Muéstralo cuando quieras que tus alumnos lo vean.',
+    shown: 'Tus alumnos ya ven lo que aprobaste.',
+    show: 'Mostrar ahora',
   },
 };

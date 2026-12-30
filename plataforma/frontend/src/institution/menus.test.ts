@@ -43,7 +43,7 @@ it.each([
   [
     'TEACHER',
     'SCHOOL',
-    'Inicio · Mis cursos · Por calificar · Banco de preguntas · Mis alumnos · Calendario · Anuncios · Mensajes de familias · Avance del curso',
+    'Inicio · Mis cursos · Por calificar · Banco de preguntas · Mis alumnos · Calendario · Anuncios · Mensajes · Avance del curso',
   ],
   [
     'TEACHER',

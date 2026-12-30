@@ -10,6 +10,7 @@ use App\Modules\Files\Application\Contracts\TextFiles;
 use App\Modules\Sales\Application\InstitutionLeads;
 use App\Modules\Sales\Application\Offers;
 use App\Modules\Sales\Application\Plans;
+use App\Modules\Sales\Application\WebCourses;
 use App\Modules\Sales\Application\WebPages;
 use App\Modules\Sales\Domain\Events\LeadArrived;
 use App\Modules\Sales\Domain\WebBody;
@@ -27,10 +28,10 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
-/** La página que cualquiera abre, sin cuenta. Solo lo publicado, y solo si la institución la encendió. */
+/** La página que cualquiera abre, sin cuenta. Solo lo publicado, y solo si la institución la encendió; sus avisos legales, siempre. */
 final readonly class WebController
 {
-    public function __construct(private InstitutionLeads $leads, private Offers $offers, private Features $features, private TenantContext $context, private Plans $plans, private WebPages $pages) {}
+    public function __construct(private InstitutionLeads $leads, private Offers $offers, private Features $features, private TenantContext $context, private Plans $plans, private WebPages $pages, private WebCourses $courses) {}
 
     public function show(OpenCampuses $campuses): JsonResponse
     {
@@ -41,22 +42,24 @@ final readonly class WebController
 
         return new JsonResponse(['data' => $this->context->elevate(function () use ($page, $kinds, $campuses): array {
             $sells = in_array('COURSES', $kinds, true);
-            $catalog = $sells ? $this->offers->catalog([], [], open: true) : ['data' => [], 'bundles' => []];
+            $show = WebBody::shownOfCourses($page);
+            $plans = $sells ? $this->plans->listed() : [];
+            // Entre los cursos, los planes tampoco dicen su precio. En su propia sección, sí: es para eso
+            if (! in_array('PRICE', $show, true) && ! in_array('PLANS', $kinds, true)) {
+                $plans = array_map(fn (array $p): array => [...$p, 'price' => null], $plans);
+            }
 
-            return ['page' => $page, 'sells' => $this->features->sells(), 'courses' => array_map(self::clean(...), $catalog['data']), 'bundles' => array_map(self::clean(...), $catalog['bundles']),
-                'plans' => $sells ? $this->plans->listed() : [], 'campuses' => in_array('CAMPUSES', $kinds, true) ? $campuses->all() : []];
+            return ['page' => $page, 'sells' => $this->features->sells(), ...($sells ? $this->courses->all(true, $show) : ['courses' => [], 'bundles' => []]),
+                'plans' => $plans, 'campuses' => in_array('CAMPUSES', $kinds, true) ? $campuses->all() : []];
         })]);
     }
 
-    /**
-     * Lo que se vende, sin lo que solo le importa a un alumno.
-     *
-     * @param  array<string, mixed>  $offer
-     * @return array<string, mixed>
-     */
-    public static function clean(array $offer): array
+    /** Los términos y la privacidad, también con la página apagada: se leen desde la pantalla de ingreso. */
+    public function legal(): JsonResponse
     {
-        return array_diff_key($offer, ['enrolled' => 0, 'order' => 0, 'trial' => 0]);
+        $page = $this->pages->last();
+
+        return new JsonResponse(['data' => ['terms' => $page['terms'] ?? null, 'privacy' => $page['privacy'] ?? null]]);
     }
 
     /**
@@ -122,7 +125,8 @@ final readonly class WebController
     /** Lo que muestra la página publicada, y ningún otro archivo de la institución. */
     public function textFile(string $file, TextFiles $files): Response
     {
-        abort_unless(WebBody::shows($this->pages->live() ?? abort(404), $file), 404);
+        $live = $this->pages->live();
+        abort_unless($live === null ? WebBody::legalShows($this->pages->last() ?? abort(404), $file) : WebBody::shows($live, $file), 404);
 
         return $files->open($file) ?? abort(404);
     }

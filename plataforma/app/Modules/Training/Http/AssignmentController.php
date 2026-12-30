@@ -48,7 +48,7 @@ final readonly class AssignmentController
         [$course, $area] = [$request->string('course_id')->value(), $request->input('area_id')];
         $title = $seats->brochure([$course])[$course]['title'] ?? null;
         if ($title === null) {
-            throw ValidationException::withMessages(['course_id' => 'Elige un curso publicado.']);
+            throw ValidationException::withMessages(['course_id' => 'Elige un curso visible para los alumnos.']);
         }
         if (! $completion->canBeFinished($course)) {
             throw ValidationException::withMessages(['course_id' => 'Ese curso no tiene nada obligatorio, así que nadie podría terminarlo. Marca algo como obligatorio y publícalo.']);

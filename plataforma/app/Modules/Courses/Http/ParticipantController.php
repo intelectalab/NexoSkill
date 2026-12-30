@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Http;
 
+use App\Modules\Courses\Application\Contracts\CourseSales;
 use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Application\CourseAccess;
 use App\Modules\Courses\Application\Enrollments;
@@ -18,7 +19,7 @@ use Illuminate\Validation\Rule;
 
 final readonly class ParticipantController
 {
-    public function __construct(private CourseAccess $access, private Enrollments $enrollments, private PaidModules $modules, private Waitlist $waitlist, private AuditTrail $audit) {}
+    public function __construct(private CourseAccess $access, private Enrollments $enrollments, private PaidModules $modules, private Waitlist $waitlist, private AuditTrail $audit, private CourseSales $sales) {}
 
     public function index(string $course, StudentDirectory $people): JsonResponse
     {
@@ -30,13 +31,20 @@ final readonly class ParticipantController
         $paid = $this->modules->upToDate($course);
         $students = array_map(fn (array $s): array => [...$s, 'up_to_date' => $paid[$s['id']] ?? null], $this->enrollments->participants($course));
 
+        // Quién entró sin comprar es dato de ventas: solo para quien las lleva
+        $person = $this->access->person();
+        if ($person->isAdministrator() && $person->may('sales.manage')) {
+            $none = $this->sales->withoutOrder($course, array_values(array_map(fn (array $s): string => (string) $s['id'], array_filter($students, fn (array $s): bool => in_array($s['status'], Enrollments::INSIDE, true)))));
+            $students = $none === null ? $students : array_map(fn (array $s): array => [...$s, 'no_order' => in_array($s['id'], $none, true)], $students);
+        }
+
         /** @var array<string, string> $roles */
         $roles = DB::table('course_teachers')->where('course_id', $course)->pluck('role', 'user_id')->all();
         $names = $people->describe(array_keys($roles));
         $staff = array_map(fn (string $id, string $role): array => ['id' => $id, ...($names[$id] ?? ['first_name' => '', 'last_name' => '', 'email' => null, 'code' => null]), 'role' => $role], array_keys($roles), $roles);
         usort($staff, fn (array $a, array $b): int => mb_strtolower("{$a['last_name']} {$a['first_name']}") <=> mb_strtolower("{$b['last_name']} {$b['first_name']}"));
 
-        return new JsonResponse(['data' => ['staff' => $staff, 'can_choose_staff' => $this->access->person()->isAdministrator(), 'students' => $students, 'groups' => $groups, 'waiting' => $this->waitlist->shown($course)]]);
+        return new JsonResponse(['data' => ['staff' => $staff, 'can_choose_staff' => $this->access->person()->isAdministrator(), 'students' => $students, 'groups' => $groups, 'waiting' => $this->waitlist->shown($course), 'in_parts' => $this->sales->inParts([$course])[$course] ?? null]]);
     }
 
     /** Agrega a alguien del personal o le cambia el papel. Solo el administrador: nadie se agrega solo a un curso ajeno. */

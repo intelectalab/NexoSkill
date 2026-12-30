@@ -35,7 +35,7 @@ export const texts = {
     what: '¿Qué está buscando?',
     create: 'Crear curso',
     courseName: 'Nombre del curso',
-    courseHint: 'Queda en borrador: después le pones contenido.',
+    courseHint: 'Queda oculto para los alumnos: después le pones contenido.',
     whatHint: 'Se junta con lo que piden otros, para que sepas qué curso conviene abrir.',
   },
   ownFields: 'Datos que se piden',

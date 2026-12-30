@@ -35,7 +35,7 @@ beforeEach(function (): void {
     };
 });
 
-it('lo creado desde el calendario nace en borrador y no se publica incompleto', function (): void {
+it('lo creado desde el calendario nace en borrador, y a medio hacer no lo ven los alumnos', function (): void {
     $make = fn (array $more) => $this->school->call('POST', '/calendar/items', ['course_id' => $this->course['id'], 'section_id' => $this->section, 'minutes' => 60, 'opens_at' => '2026-12-22T13:00:00Z', 'closes_at' => '2026-12-23T13:00:00Z', ...$more]);
     $quiz = $make(['type' => 'QUIZ', 'title' => 'Repaso'])->assertCreated()->json('data.id');
     $make(['type' => 'LIVE', 'title' => 'Clase'])->assertJsonValidationErrorFor('url');
@@ -43,7 +43,7 @@ it('lo creado desde el calendario nace en borrador y no se publica incompleto', 
     $make(['type' => 'MOCK', 'title' => 'Admisión'])->assertCreated();
     $make(['type' => 'TASK', 'title' => 'x', 'closes_at' => '2026-12-20T13:00:00Z'])->assertJsonValidationErrorFor('closes_at');
     expect(($this->titles)())->toBe(['OPENS Admisión (borrador)', 'CLASS Clase 1 (borrador)', 'OPENS Repaso (borrador)', 'CLOSES Admisión (borrador)', 'CLOSES Repaso (borrador)', 'CLASS Clase 2 (borrador)', 'CLASS Clase 3 (borrador)']);
-    $this->school->call('POST', "/courses/{$this->course['id']}/publish")->assertUnprocessable()->assertJsonPath('errors.publish.0', '«Repaso» todavía no tiene preguntas: agrégalas u ocúltalo.');
+    $this->school->call('POST', "/courses/{$this->course['id']}/publish")->assertOk()->assertJsonPath('data.problem', '«Repaso» todavía no tiene preguntas: agrégalas u ocúltalo.');
     $mock = $this->school->call('GET', "/mocks/manage?course={$this->course['id']}")->json('data.mocks.0.id');
     $this->school->call('POST', "/mocks/$mock/publish", ['on' => true])->assertUnprocessable();
 

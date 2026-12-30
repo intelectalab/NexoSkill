@@ -1,11 +1,13 @@
-import { PageTitle } from '../ui/PageTitle';
+import { useState } from 'react';
 
-import { request } from '../http';
+import { asApiError, request } from '../http';
 import { useLogoColors } from '../theme/fromLogo';
 import { PLAIN_LOOK } from '../theme/look';
 import type { FullStyle } from '../theme/presets';
 import { Button } from '../ui/Button';
+import { Check } from '../ui/Check';
 import { Link } from '../ui/Link';
+import { PageTitle } from '../ui/PageTitle';
 import type { Institution } from './api';
 import { LogoField } from './LogoField';
 import { texts as t } from './lookTexts';
@@ -30,6 +32,7 @@ export function Appearance(props: {
           logo={props.institution.logo ?? null}
           onLogo={(logo) => props.onSaved({ logo })}
         />
+        <OtherAges {...props} />
       </div>
       <p className="flex flex-wrap gap-x-6">
         <Link to="/plantilla" className="text-brand-ink flex min-h-11 items-center font-semibold">
@@ -40,6 +43,45 @@ export function Appearance(props: {
         </Link>
       </p>
     </section>
+  );
+}
+
+/** Qué aspectos se ofrecen al armar un curso: solo los afines a su tipo, o todos. Se guarda al marcarlo. */
+function OtherAges({
+  institution: { brand_color, other_ages = false },
+  onSaved,
+}: {
+  institution: Institution;
+  onSaved: (changes: Partial<Institution>) => void;
+}) {
+  const [state, setState] = useState<'idle' | 'busy' | 'saved' | { error: string }>('idle');
+  return (
+    <div>
+      <Check
+        checked={other_ages}
+        disabled={state === 'busy'}
+        hint={t.otherAgesHint}
+        error={typeof state === 'object' ? state.error : undefined}
+        onChange={(e) => {
+          const next = e.target.checked;
+          setState('busy');
+          request('PUT', '/institution/appearance', {
+            body: { brand_color, other_ages: next },
+          }).then(
+            () => {
+              onSaved({ other_ages: next });
+              setState('saved');
+            },
+            (failure: unknown) => setState({ error: asApiError(failure).message }),
+          );
+        }}
+      >
+        {t.otherAges}
+      </Check>
+      <p role="status" className="text-ok pl-9">
+        {state === 'saved' && t.otherAgesSaved}
+      </p>
+    </div>
   );
 }
 
@@ -84,6 +126,7 @@ function Brand({
           <p className="text-muted max-w-prose text-lg">{t.detail}</p>
         </>
       }
+      beside={<OtherAges institution={institution} onSaved={onSaved} />}
       ready={(draft, put) => <MyStyles draft={draft} put={put} />}
       bring={({ brand_color, look }, put) => (
         <>

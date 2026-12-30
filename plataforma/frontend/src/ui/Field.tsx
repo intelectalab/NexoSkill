@@ -31,7 +31,7 @@ export function Field({
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
   return (
     <div className="grid gap-1">
-      <label htmlFor={id} className={search ? 'sr-only' : 'font-semibold'}>
+      <label htmlFor={id} className={search ? 'sr-only' : 'font-label'}>
         {label}
       </label>
       <div className="flex flex-wrap items-center gap-x-2">
@@ -61,7 +61,7 @@ export function Field({
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="text-bad font-semibold">
+        <p id={`${id}-error`} className="text-bad">
           {error}
         </p>
       )}

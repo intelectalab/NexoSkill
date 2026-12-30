@@ -173,11 +173,11 @@ it('la auditoría cuenta con palabras quién hizo qué, y se busca', function ()
 
     ($this->as)('admin');
     $what = fn (string $query = ''): array => array_map(fn (array $r): string => "{$r['who']} {$r['what']}", $this->school->call('GET', "/audit$query")->assertOk()->json('data'));
-    expect($what())->toBe(['Docente Prueba publicó el curso «Álgebra»', 'Admin Prueba dio a Docente Prueba el rol «Rol de docente»', 'Admin Prueba creó el rol «Rol de docente»'])
+    expect($what())->toBe(['Docente Prueba mostró a los alumnos lo último de «Álgebra»', 'Admin Prueba dio a Docente Prueba el rol «Rol de docente»', 'Admin Prueba creó el rol «Rol de docente»'])
         ->and($what('?group=courses'))->toHaveCount(1)
         // Al buscar a alguien salen también sus entradas y salidas
         ->and(array_filter($what('?q=admin'), fn (string $w): bool => str_contains($w, 'rol «')))->toHaveCount(2)
-        ->and($what('?q=admin'))->toContain('Admin Prueba entró')->not->toContain('Docente Prueba publicó el curso «Álgebra»')
+        ->and($what('?q=admin'))->toContain('Admin Prueba entró')->not->toContain('Docente Prueba mostró a los alumnos lo último de «Álgebra»')
         ->and($what('?day=2020-01-01'))->toBe([]);
 
     // Nada de otra institución

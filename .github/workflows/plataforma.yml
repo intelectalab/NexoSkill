@@ -13,7 +13,7 @@ jobs:
   # Levanta todo en una máquina limpia, con el mismo comando que usa el equipo.
   completo:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build --wait --wait-timeout 600
@@ -22,8 +22,19 @@ jobs:
           for i in $(seq 30); do curl -fsS http://127.0.0.1:5180/api/v1/status && exit 0; sleep 3; done
           curl -sS http://127.0.0.1:5180/api/v1/status; exit 1
       - run: docker compose exec -T app composer lint
-      - run: docker compose exec -T app composer test
       - run: docker compose exec -T app composer audit
+      - if: failure()
+        run: docker compose logs --tail 80
+
+  # Son más de dos mil y usan la base de verdad: en una sola fila pasan de 45 minutos.
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { parte: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build --wait --wait-timeout 600
+      - run: docker compose exec -T app composer test -- --compact --shard=${{ matrix.parte }}/8
       - if: failure()
         run: docker compose logs --tail 80
 

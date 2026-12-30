@@ -176,11 +176,25 @@ export interface Catalog {
   /** El plan que ya tiene, o que pidió y falta pagar. */
   subscription: { plan_id: string; active: boolean } | null;
 }
-export type WebCourse = Omit<CatalogCourse, 'enrolled' | 'order' | 'trial' | 'full' | 'waiting'> & {
+export type WebCourse = Omit<
+  CatalogCourse,
+  'enrolled' | 'order' | 'trial' | 'full' | 'waiting' | 'price'
+> & {
+  /** Null: la institución eligió no mostrarlo. */
+  price: string | null;
+  /** Hoy se puede comprar y pagar en línea. */
+  buy?: boolean;
+  access_days?: number | null;
+  ends_on?: string | null;
+  certificate?: boolean;
   /** Va primero en la página. */
   featured: boolean;
 };
-export type WebBundle = Omit<CatalogBundle, 'enrolled' | 'order'>;
+export type WebBundle = Omit<CatalogBundle, 'enrolled' | 'order' | 'price'> & {
+  price: string | null;
+};
+/** Un plan en la página pública: su precio también puede ir oculto. */
+export type WebPlan = Omit<PlanOffer, 'price'> & { price: string | null };
 /** La prueba de nivel de una categoría. `again_on`: desde cuándo se puede repetir. */
 export interface LevelState {
   ready: boolean;
@@ -246,6 +260,8 @@ export interface Offer {
   sections: number;
   /** Cuántas personas lo prueban hoy. */
   trying: number;
+  /** Cuántas están en el curso sin una orden de venta. */
+  without_order?: number;
   sells_to?: Buyers;
   /** ready: todo lo publicado se abre con algún pago. */
   modules?: (ModulePlan & { ready: boolean }) | null;
@@ -697,6 +713,13 @@ export const sales = {
     request<Data<CourseOffer>>('GET', `/sales/offers/${courseId}`, { signal }).then(data),
   modules: (courseId: string, body: ModuleInput) =>
     request<Data<CourseOffer>>('PUT', `/sales/offers/${courseId}/modules`, { body }).then(data),
+  /** Lo mismo, creando los módulos que falten (`create`) o quitando los que se acaban de crear (`undo`). */
+  build: (courseId: string, body: ModuleInput & { create?: boolean; undo?: string[] }) =>
+    request<{ data: CourseOffer; created?: string[]; kept?: number }>(
+      'PUT',
+      `/sales/offers/${courseId}/modules`,
+      { body },
+    ),
   dues: (show: DueFilter, q: string, page: number, signal: AbortSignal) =>
     request<DuesPage>(
       'GET',

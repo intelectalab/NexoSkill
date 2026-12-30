@@ -7,13 +7,14 @@ namespace App\Modules\Courses\Application;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Domain\Events\DraftChanged;
 use App\Modules\Courses\Domain\ItemType;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
 final readonly class CourseLookup implements CourseDirectory
 {
-    public function __construct(private CourseAccess $access, private Clock $clock) {}
+    public function __construct(private CourseAccess $access, private Clock $clock, private TenantContext $context) {}
 
     public function authorize(string $courseId): void
     {
@@ -53,6 +54,19 @@ final readonly class CourseLookup implements CourseDirectory
         }
 
         /** @var list<string> */
+        return $used;
+    }
+
+    public function whereUsed(array $questionIds): array
+    {
+        $mocks = DB::table('mock_area_questions as q')->join('mock_exam_areas as a', 'a.id', '=', 'q.area_id')->join('mock_exams as m', 'm.id', '=', 'a.mock_exam_id')
+            ->whereIn('q.question_id', $questionIds)->distinct()->orderBy('m.title')->get(['q.question_id', 'm.title'])->groupBy('question_id');
+        $used = [];
+        foreach ($questionIds as $id) {
+            $places = [...$this->activitiesWith($id), ...$mocks->get($id, collect())->map(fn (stdClass $m): string => "el simulacro «{$m->title}»")->values()->all()];
+            $places === [] || $used[$id] = $places;
+        }
+
         return $used;
     }
 
@@ -109,6 +123,16 @@ final readonly class CourseLookup implements CourseDirectory
         $snapshot = DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->where('c.id', $courseId)->value('v.snapshot');
 
         return $snapshot === null ? null : LearnerCourse::decode($snapshot);
+    }
+
+    public function lastPublished(string $courseId): ?array
+    {
+        return in_array($this->context->role(), ['STUDENT', 'PARENT'], true) ? $this->published($courseId) : LastVersion::get($courseId)['snapshot'] ?? null;
+    }
+
+    public function recheck(string $courseId): void
+    {
+        DB::table('courses')->where('id', $courseId)->whereNotNull('publish_problem')->exists() && $this->touch($courseId);
     }
 
     public function students(string $courseId): array

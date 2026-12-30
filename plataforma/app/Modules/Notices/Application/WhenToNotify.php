@@ -70,7 +70,7 @@ final readonly class WhenToNotify
         };
         $this->notifier->send([$event->studentId], 'GRADE', $subject, $body, "/cursos/{$event->courseId}/{$event->itemId}", 'grade:'.Str::uuid(),
             // Devolverla o corregir la nota no es publicarla: eso siempre se avisa
-            mail: in_array($how, ['RETURNED', 'CHANGED'], true) ? null : AutomaticMail::Grade, values: ['actividad' => $title, 'curso' => $this->courses->published($event->courseId)['course']['title'] ?? '']);
+            mail: in_array($how, ['RETURNED', 'CHANGED'], true) ? null : AutomaticMail::Grade, values: ['actividad' => $title, 'curso' => $this->courses->lastPublished($event->courseId)['course']['title'] ?? '']);
     }
 
     /** Por una compra, un plan o una asignación ya le llega otro aviso. */
@@ -208,7 +208,7 @@ final readonly class WhenToNotify
             'ASKED' => ["{$event->teacher} quiere traer sus cursos", "Son $several que armó en su cuenta personal. Se copian sin alumnos ni notas, y tú decides si entran.", '/traslados'],
             'REJECTED' => ['La administración no aceptó traer tus cursos', 'Conversa con ella si crees que fue un error. En tu cuenta personal siguen igual.', '/cursos'],
             default => [$event->done === $event->total ? 'Tus cursos ya se copiaron' : ($event->done === 0 ? 'No se pudieron copiar tus cursos' : 'Se copió una parte de tus cursos'),
-                $event->personal ? 'Mira qué pasó y qué quedó pendiente.' : 'Llegaron sin publicar: revísalos y publícalos cuando quieras.', $event->personal ? '/llevar-cursos' : '/cursos'],
+                $event->personal ? 'Mira qué pasó y qué quedó pendiente.' : 'Llegaron ocultos: revísalos y muéstralos cuando quieras.', $event->personal ? '/llevar-cursos' : '/cursos'],
         };
         $to = $event->personId === null ? $this->context->elevate(fn (): array => $this->people->administratorsWho('courses.edit')) : [$event->personId];
         $this->notifier->send($to, 'TRANSFER', $title, $body, $path, "transfer:{$event->id}:{$event->to}", severity: $event->to === 'DONE' && $event->done > 0 ? 'SUCCESS' : 'INFO');

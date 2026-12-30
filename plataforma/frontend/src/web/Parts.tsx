@@ -32,6 +32,8 @@ export function Inside({
   stock,
   edit,
   onAsk,
+  onBuy,
+  owner,
   send,
   country,
 }: {
@@ -40,6 +42,9 @@ export function Inside({
   stock: Stock;
   edit: PageEdit | undefined;
   onAsk: (wanted: Wanted | null) => void;
+  onBuy: ((course: string) => void) | undefined;
+  /** El nombre de la institución. */
+  owner: string;
   /** Lo que se escribe en el formulario de la página. Sin él, es una muestra. */
   send: Ask | undefined;
   country: string | undefined;
@@ -79,7 +84,15 @@ export function Inside({
   switch (kind) {
     case 'COURSES': {
       const plans = page.sections.some((s) => s.kind === 'PLANS' && s.on) ? [] : stock.plans;
-      return <Courses stock={{ ...stock, plans }} all={section.all} look={look} onAsk={onAsk} />;
+      return (
+        <Courses
+          stock={{ ...stock, plans }}
+          all={section.all}
+          show={section.show}
+          whatsapp={page.whatsapp}
+          {...{ look, owner, onAsk, onBuy }}
+        />
+      );
     }
     case 'PLANS':
       return <PlanCards plans={stock.plans} look={look} onAsk={onAsk} />;

@@ -421,3 +421,132 @@ it('el tablero dice cómo va cada quien, da más tiempo y cierra con motivo', as
   await userEvent.click(screen.getByRole('button', { name: 'Sí, cerrarlo' }));
   expect(sent(`POST ${at}/attempts/a1/close`)).toEqual([{ reason: 'Cambio de turno' }]);
 });
+
+const many = (n: number, over: (i: number) => object = () => ({})) =>
+  Array.from({ length: n }, (_, i) => question(`p${String(i + 1)}`, i + 1, over(i))) as never;
+
+it('con cien preguntas el mapa se achica, sigue diciendo cómo va cada una, y el resumen está arriba', async () => {
+  running(
+    {},
+    {
+      total: 100,
+      questions: many(100, (i) =>
+        i < 37 ? { answered: true } : i < 39 ? { answered: true, problem: 'Falta una parte.' } : {},
+      ),
+    },
+  );
+  render(<Quiz courseId="c" itemId="i" />);
+  expect(await screen.findByText('37 respondidas · 2 incompletas · 61 en blanco')).toBeVisible();
+  const map = within(screen.getByRole('navigation', { name: 'Preguntas' }));
+  expect(map.getByRole('list')).toHaveClass('overflow-x-auto');
+  // Sin color también se distinguen: llena, punteada o vacía
+  const look = (name: string) => map.getByRole('button', { name }).className;
+  expect(look('Pregunta 1 de 100, respondida')).toContain('bg-brand');
+  expect(look('Pregunta 38 de 100, incompleta')).toContain('border-dashed');
+  expect(look('Pregunta 40 de 100, sin responder')).not.toMatch(/bg-brand|border-dashed/);
+  await userEvent.click(map.getByRole('button', { name: 'Ver todas' }));
+  expect(map.getByRole('list')).toHaveClass('flex-wrap');
+  await userEvent.click(map.getByRole('button', { name: 'Pregunta 40 de 100, sin responder' }));
+  expect(screen.getByText('Pregunta p40')).toBeVisible();
+});
+
+it('hasta 30 el mapa queda como siempre; con todas en una página solo está el resumen', async () => {
+  running({}, { total: 30, questions: many(30) });
+  const view = render(<Quiz courseId="c" itemId="i" />);
+  await screen.findByText('0 respondidas · 30 en blanco');
+  expect(screen.queryByRole('button', { name: 'Ver todas' })).toBeNull();
+  expect(screen.getByRole('navigation', { name: 'Preguntas' })).toBeVisible();
+  view.unmount();
+  running({ per_page: 0 });
+  render(<Quiz courseId="c" itemId="i" />);
+  expect(await screen.findByText('0 respondidas · 3 en blanco')).toBeVisible();
+  expect(screen.queryByRole('navigation', { name: 'Preguntas' })).toBeNull();
+  expect(screen.getByText('Pregunta r')).toBeVisible();
+});
+
+const form = (start: Partial<QuizSettings>, errors: Record<string, string> = {}) => {
+  routes = {
+    'GET /courses/c/exam-topics': data([]),
+    'GET /courses/c/bank': data({ id: 'b', course_id: 'c', topics: [] }),
+    'GET /banks/b/questions?status=PUBLISHED': () =>
+      json({ data: [], meta: { total: 0, page: 1, pages: 1 } }),
+  };
+  const now = { value: { ...emptyQuiz, ...start } };
+  function Form() {
+    const [value, setValue] = useState(now.value);
+    now.value = value;
+    return (
+      <QuizFields
+        courseId="c"
+        value={value}
+        onChange={setValue}
+        errors={errors}
+        window={{ opens_at: null, closes_at: null }}
+      />
+    );
+  }
+  render(<Form />);
+  return now;
+};
+const picks = (...points: number[]) =>
+  points.map((n, i) => ({
+    id: `q${String(i)}`,
+    kind: 'single',
+    stem: `¿${String(i)}?`,
+    points: n,
+  }));
+
+it('todas valen lo mismo: una sola casilla, y al apagarlo cada fila lleva la suya y la conserva al moverse', async () => {
+  const now = form({ questions: picks(1, 1, 1) });
+  expect(screen.getByRole('checkbox', { name: 'Todas valen lo mismo' })).toBeChecked();
+  expect(screen.queryByLabelText(/^Puntos de la pregunta/)).toBeNull();
+  await userEvent.clear(screen.getByLabelText('Puntos por pregunta'));
+  await userEvent.type(screen.getByLabelText('Puntos por pregunta'), '2');
+  expect(now.value.questions.map((x) => x.points)).toEqual([2, 2, 2]);
+
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Todas valen lo mismo' }));
+  expect(screen.getByLabelText('Puntos de la pregunta 3')).toHaveValue(2);
+  await userEvent.clear(screen.getByLabelText('Puntos de la pregunta 3'));
+  await userEvent.type(screen.getByLabelText('Puntos de la pregunta 3'), '3');
+  await userEvent.click(screen.getByRole('button', { name: 'Subir: ¿2?' }));
+  expect(now.value.questions.map((x) => [x.id, x.points])).toEqual([
+    ['q0', 2],
+    ['q2', 3],
+    ['q1', 2],
+  ]);
+  expect(screen.getByLabelText('Puntos de la pregunta 2')).toHaveValue(3);
+});
+
+it('uno que ya tenía puntajes distintos se abre con sus casillas, y arrepentirse no los pierde', async () => {
+  const now = form(
+    { questions: picks(1, 3, 2) },
+    { 'graded.questions.1.points': 'Escribe un número.' },
+  );
+  const same = screen.getByRole('checkbox', { name: 'Todas valen lo mismo' });
+  expect(same).not.toBeChecked();
+  expect(screen.getByLabelText('Puntos de la pregunta 2')).toHaveValue(3);
+  expect(screen.getByLabelText('Puntos de la pregunta 2')).toHaveAccessibleDescription(
+    'Escribe un número.',
+  );
+  await userEvent.click(same);
+  expect(now.value.questions.map((x) => x.points)).toEqual([1, 1, 1]);
+  await userEvent.click(same);
+  expect(now.value.questions.map((x) => x.points)).toEqual([1, 3, 2]);
+});
+
+it('el orden al azar y las preguntas por página están a la vista, y «Cómo lo rinde» es un atajo', async () => {
+  const now = form({});
+  const outside = (field: HTMLElement) => expect(field.closest('details')).toBeNull();
+  outside(screen.getByRole('checkbox', { name: /orden al azar/ }));
+  outside(screen.getByLabelText('Preguntas por página'));
+  const mode = screen.getByLabelText('Cómo lo rinde el alumno');
+  expect(mode).toHaveDisplayValue('Una por una, puede volver');
+  await userEvent.selectOptions(mode, 'Una por una, sin volver');
+  expect(now.value).toMatchObject({ per_page: 1, sequential: true });
+  expect(screen.getByText(/Para un simulacro/)).toBeVisible();
+  await userEvent.selectOptions(mode, 'Todas en una página');
+  expect(now.value).toMatchObject({ per_page: 0, sequential: false });
+  await userEvent.clear(screen.getByLabelText('Preguntas por página'));
+  await userEvent.type(screen.getByLabelText('Preguntas por página'), '10');
+  expect(mode).toHaveDisplayValue('A tu manera');
+});

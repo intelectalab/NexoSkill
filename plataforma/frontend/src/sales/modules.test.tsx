@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import type { Draft } from '../courses/api';
 import { Sale } from '../courses/setup/Sale';
 import { InstitutionPage } from '../institution/InstitutionPage';
 import { PLAIN } from '../template';
 import type { CourseOffer, ModuleInput } from './api';
+import { EmptyParts } from './EmptyParts';
 
 /** El caso de la guía: inicial de 100 y cinco cuotas de 150. */
 const calendar = [
@@ -460,4 +462,104 @@ it('la empresa tiene un cobro por todo el grupo, y a quien se va se le retira', 
   );
   await userEvent.click(await screen.findByRole('button', { name: 'Retirar: Nora Rojas' }));
   expect(screen.getByRole('dialog')).toHaveTextContent('Sale de los cobros que faltan');
+});
+
+it('al subir las cuotas se crean los módulos que faltan, y «Deshacer» deja todo como estaba', async () => {
+  // Un servidor pequeño: guarda los módulos y crea uno por cada cuota que se queda sin nada
+  let modules = [{ id: 's1', title: 'Módulo 1' }];
+  const terms = (now: ModuleInput) => ({
+    ...plan,
+    ...now,
+    parts: now.amounts,
+    auto: now.opens === null,
+    modules: modules.map((m, i) => ({ ...m, part: i < now.amounts.length ? i + 1 : null })),
+    calendar: ['100', ...now.amounts].map((amount, part) => ({
+      part,
+      due_on: '2027-01-12',
+      amount,
+      opens: part > 0 && modules[part - 1] ? [modules[part - 1]?.title] : [],
+    })),
+  });
+  routes['PUT /sales/offers/c1/modules'] = () => {
+    const now = body('PUT /sales/offers/c1/modules') as ModuleInput & {
+      create?: boolean;
+      undo?: string[];
+    };
+    modules = modules.filter((m) => !now.undo?.includes(m.id));
+    const created: string[] = [];
+    while (now.create && modules.length < now.amounts.length) {
+      const n = String(modules.length + 1);
+      modules = [...modules, { id: `s${n}`, title: `Módulo ${n}` }];
+      created.push(`s${n}`);
+    }
+    const data = { ...offer, mode: 'MODULES', price: '1', listed: now.listed, modules: terms(now) };
+    return { data, created, kept: 0 };
+  };
+  const start = {
+    ...offer,
+    mode: 'MODULES' as const,
+    price: '250.00',
+    listed: true,
+    suggested: 1,
+    modules: terms({
+      ...{ initial: '100.00', amounts: ['150.00'], first_part: 'SAME_DAY', first_part_on: null },
+      ...{ due_day: null, full_discount: 0, sells_to: 'ALL', in_order: false, opens: null },
+      ...{ opens_unpaid: false, paid_certificate: false, initial_opens_first: false },
+      ...{ listed: true, featured: false },
+    } as ModuleInput),
+  } as unknown as CourseOffer;
+  const reload = vi.fn();
+  function Selling() {
+    const [now, setNow] = useState(start);
+    return <Sale free={false} onFree={vi.fn()} offer={now} onChange={setNow} onModules={reload} />;
+  }
+  render(<Selling />);
+  const count = () => screen.getByLabelText('Número de cuotas');
+  await userEvent.clear(count());
+  await userEvent.type(count(), '5');
+  expect(
+    await screen.findByText('Se crearon 4 módulos', undefined, { timeout: 3000 }),
+  ).toBeVisible();
+  expect(screen.getByRole('row', { name: /^Cuota 4/ })).toHaveTextContent('Módulo 4 (nuevo)');
+  expect(screen.getByRole('row', { name: /^Cuota 1/ })).not.toHaveTextContent('(nuevo)');
+  expect(reload).toHaveBeenCalledTimes(1);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+  await waitFor(() => expect(count()).toHaveValue(1));
+  expect(body('PUT /sales/offers/c1/modules')).toMatchObject({
+    amounts: ['150.00'],
+    undo: ['s2', 's3', 's4', 's5'],
+  });
+  expect(screen.queryByText(/Se crearon/)).toBeNull();
+  expect(screen.queryByRole('row', { name: /^Cuota 2/ })).toBeNull();
+}, 15000);
+
+it('una cuota que no abre nada se avisa en «Contenido» y ahí mismo se arregla', async () => {
+  const draft = (sections: number, empty_parts: number[]) =>
+    ({
+      id: 'c1',
+      sections: Array.from({ length: sections }, (_, i) => ({ id: `s${String(i)}`, items: [] })),
+      empty_parts,
+    }) as unknown as Draft;
+  let made = 3;
+  routes['POST /courses/c1/sections'] = () => {
+    made += 1;
+    return { data: draft(made, made === 4 ? [5] : []) };
+  };
+  function Content({ edits }: { edits: boolean }) {
+    const [now, setNow] = useState(draft(3, [4, 5]));
+    return <EmptyParts course={now} edits={edits} onChange={setNow} />;
+  }
+  const { unmount } = render(<Content edits={false} />);
+  expect(screen.getByRole('status')).toHaveTextContent('Las cuotas 4 y 5 no abren ningún módulo.');
+  // Sin forma de cerrarlo
+  expect(screen.queryByRole('button')).toBeNull();
+  unmount();
+  render(<Content edits />);
+  await userEvent.click(screen.getByRole('button', { name: 'Añadir 2 módulos' }));
+  await waitFor(() => expect(screen.queryByText(/no abre/)).toBeNull());
+  expect(sent.filter((s) => s.key === 'POST /courses/c1/sections').map((s) => s.body)).toEqual([
+    { title: 'Módulo 4' },
+    { title: 'Módulo 5' },
+  ]);
 });

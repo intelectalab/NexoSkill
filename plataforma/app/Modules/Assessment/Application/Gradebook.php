@@ -45,7 +45,7 @@ final readonly class Gradebook
      */
     public function rules(string $courseId, ?array $grading = null): ?array
     {
-        $snapshot = $this->courses->published($courseId);
+        $snapshot = $this->courses->lastPublished($courseId);
         if ($snapshot === null) {
             return null;
         }

@@ -31,7 +31,7 @@ export const texts = {
     up: (name: string) => `Subir ${name}`,
     down: (name: string) => `Bajar ${name}`,
     out: (name: string) => `Quitar ${name}`,
-    draft: 'Sin publicar: el alumno no lo ve',
+    draft: 'Oculto: el alumno no lo ve',
     visible: 'Mostrar a los alumnos',
     hidden: 'No se muestra',
     followers: (n: number) =>

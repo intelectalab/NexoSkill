@@ -61,15 +61,15 @@ it('las preguntas al azar salen del tema y del nivel que pidió, sin repetir la 
     expect($this->school->call('GET', "/learn/courses/{$at[0]}")->getContent())->not->toContain('picks');
 });
 
-it('no se publica si no alcanzan las preguntas, si cierra antes de abrir o si dura más de lo que está abierto', function (): void {
+it('no aparece y dice por qué, si no alcanzan las preguntas, si cierra antes de abrir o si dura más de lo que está abierto', function (): void {
     $one = ($this->make)('single', ['level' => 2]);
     $picks = fn (int $n): array => ['picks' => [['topic' => $this->topic, 'level' => 2, 'count' => $n, 'points' => 1]]];
     $publish = fn (array $at) => $this->school->call('POST', "/courses/{$at[0]}/publish");
-    expect($publish(($this->add)([], $picks(2)))->assertUnprocessable()->getContent())->toContain('pides 2 al azar y quedan 1');
-    expect($publish(($this->add)([$one], $picks(1)))->assertUnprocessable()->getContent())->toContain('quedan 0');
+    expect($publish(($this->add)([], $picks(2)))->assertOk()->json('data.problem'))->toContain('pides 2 al azar y quedan 1');
+    expect($publish(($this->add)([$one], $picks(1)))->assertOk()->json('data.problem'))->toContain('quedan 0');
     $publish(($this->add)([], $picks(1)))->assertOk();
     $rule = ['opens_at' => now()->addDay()->toIso8601String(), 'closes_at' => now()->addDay()->addMinutes(20)->toIso8601String()];
-    expect($publish(($this->add)([$one], [], $rule))->assertUnprocessable()->getContent())->toContain('dura 30 minutos');
+    expect($publish(($this->add)([$one], [], $rule))->assertOk()->json('data.problem'))->toContain('dura 30 minutos');
 });
 
 it('pide la clave, la limita a cinco fallos y la clave nunca se devuelve', function (): void {

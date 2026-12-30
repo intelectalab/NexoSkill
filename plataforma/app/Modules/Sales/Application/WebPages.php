@@ -27,9 +27,17 @@ final readonly class WebPages
         if (! $this->features->showsWeb()) {
             return null;
         }
+        $body = $this->last();
+
+        return $body === null ? null : WebBody::visible($body, $this->features->sells());
+    }
+
+    /** @return array<string, mixed>|null lo último publicado, esté encendida o no: apagarla no esconde sus avisos legales */
+    public function last(): ?array
+    {
         $body = $this->context->elevate(fn (): mixed => DB::table('web_page_versions')->orderByDesc('number')->value('body_json'));
 
-        return is_string($body) ? WebBody::visible(self::decode($body), $this->features->sells()) : null;
+        return is_string($body) ? self::decode($body) : null;
     }
 
     /** @return array<string, mixed> */

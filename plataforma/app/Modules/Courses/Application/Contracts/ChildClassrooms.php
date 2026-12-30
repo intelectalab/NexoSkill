@@ -21,6 +21,14 @@ interface ChildClassrooms
     /** ¿Todo lo que tiene ese alumno es de kinder? */
     public function isChild(string $studentId): bool;
 
+    /**
+     * Quiénes de ellos entran a la pantalla de los niños, donde no hay anuncios ni nada que confirmar.
+     *
+     * @param  list<string>  $studentIds
+     * @return list<string>
+     */
+    public function children(array $studentIds): array;
+
     /** No ve precios ni compra: es de kinder, o su institución es de primaria. Compra la familia. */
     public function isKeptFromPrices(string $studentId): bool;
 
