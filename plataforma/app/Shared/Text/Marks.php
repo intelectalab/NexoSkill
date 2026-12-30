@@ -16,9 +16,9 @@ final class Marks
         $text = (string) preg_replace(['/\\\\\(.+?\\\\\)/su', '/\[\[figura \d\]\]/'], ['fórmula', ''], $text);
         $text = (string) preg_replace([
             // Imágenes, archivos y videos, en su propio renglón
-            '/^!\[((?:\\\\.|[^\\\\\]])*)\]\((?:imagen|dibujo):[^)]*\)$/mu', '/^\[\[(?:archivo|audio):[^|\]]*\|([^\]]*)\]\]$/mu', '/^\[\[video:(https:[^\]\s]+)\]\]$/mu',
+            '/^!\[((?:\\\\.|[^\\\\\]])*)\]\((?:imagen|dibujo):[^)]*\)$/mu', '/^\[\[(?:archivo|audio):[^|\]]*\|([^\]]*)\]\]$/mu', '/^\[\[(?:video|sitio):(https:[^\]\s]+)\]\]$/mu',
             // Lo que abre y cierra un aviso, unas columnas o un código, y la línea que separa los títulos de una tabla
-            '/^(?::::(?: aviso| columnas)?|\+\+\+|```|\|(?:-{3,}\|)+)[ \t]*$\n?/mu',
+            '/^(?::::(?: aviso(?: (?:informacion|correcto|atencion))?| columnas)?|\+\+\+|```|\|(?:-{3,}\|)+)[ \t]*$\n?/mu',
             '/^\| (.*) \|$/mu', '/^(?:#{1,2}|>)[ \t]+/mu', '/^>$/mu',
             '/(?<!\\\\)\[((?:\\\\.|[^\\\\\]])+)\]\((https:\/\/[^\s)]+)\)/u', '/(?<!\\\\)\[((?:\\\\.|[^\\\\\]])+)\]\(curso:'.self::UUID.'\)/u',
             '/\{([*_])(.+?)\1\}/u', '/(?<!\\\\)\*\*(?=\S)(.+?)(?<=\S)\*\*/u', '/(?<![\\\\\p{L}\p{N}_*])\*(?=[^\s*])(.+?)(?<=\S)\*(?![\p{L}\p{N}_*])/u', '/(?<!\\\\)`([^`\n]+)`/u', '/\{br\}/u',

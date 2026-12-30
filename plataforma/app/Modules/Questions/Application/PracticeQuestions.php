@@ -34,6 +34,16 @@ final readonly class PracticeQuestions
     }
 
     /**
+     * Cuántas no se pueden practicar solo porque no tienen nivel.
+     *
+     * @param  list<string>|null  $courseIds
+     */
+    public function withoutLevel(?array $courseIds): int
+    {
+        return $this->query($courseIds, exam: true)->where('q.exam_only', false)->whereNull('q.complexity_level')->count();
+    }
+
+    /**
      * Las del banco general y las de esos cursos. Para practicar hace falta el nivel; en un simulacro, no.
      *
      * @param  list<string>|null  $courseIds  null: las de todos los cursos

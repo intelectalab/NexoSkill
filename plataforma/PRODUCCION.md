@@ -70,6 +70,15 @@ sed 's/DOMINIO/contenido-midominio.com/g; s/PUERTO/8480/g' docker/prod/nginx-com
 
 Mientras `CONTENT_DOMAIN` está vacío, nadie ve «Paquete SCORM» al armar un curso. Se admiten archivos de hasta 200 MB; suben en partes de 8 MB, así que los límites de 35 MB de Caddy, PHP y nginx no cambian. En ese dominio solo responde `/contenido/`.
 
+## Archivos más grandes
+
+Cada institución decide cuánto puede pesar un video, un audio, un documento o una imagen en Configuración › Institución, hasta lo que recibe el servidor: 32 MB. Subir ese tope cuesta disco y ancho de banda. Son dos valores, en este orden:
+
+1. **nginx** (y Caddy, si tiene su propio tope): `client_max_body_size` en `docker/prod/nginx-compartido.conf`, y `nginx -s reload`. Tiene que quedar unos MB por encima del de PHP.
+2. **PHP:** `upload_max_filesize` en `docker/php/nexo.ini`, y `post_max_size` 2 MB por encima; después, construir la imagen y repetir `up`.
+
+Al revés, un archivo grande se cortaría a mitad de la subida y sin explicación. La pantalla lee el valor de PHP: el tope nuevo aparece solo.
+
 ## Subdominios o rutas
 
 `midominio.com` abre la portada, con la lista de instituciones para entrar. El equipo la edita en `midominio.com/admin`, en *Portada*. El estado de los servicios está en `midominio.com/estado`.

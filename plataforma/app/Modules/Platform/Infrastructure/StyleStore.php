@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform\Infrastructure;
 
+use App\Modules\Tenancy\Application\Contracts\EmbedSites;
 use App\Modules\Tenancy\Application\Contracts\Look;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
@@ -15,10 +16,36 @@ final class StyleStore
     public function of(string $institution): ?array
     {
         $row = $this->db()->table('tenants')->join('tenant_settings', 'tenant_settings.tenant_id', '=', 'tenants.id')->where('tenants.id', $institution)
-            ->first(['tenants.id', 'tenants.name', 'tenant_settings.level', 'tenant_settings.own_brand', 'tenant_settings.brand_color', 'tenant_settings.style', 'tenant_settings.look_json', 'tenant_settings.classic_look']);
+            ->first(['tenants.id', 'tenants.name', 'tenant_settings.level', 'tenant_settings.own_brand', 'tenant_settings.brand_color', 'tenant_settings.style', 'tenant_settings.look_json', 'tenant_settings.classic_look', 'tenant_settings.embed_sites']);
 
         return $row === null ? null : ['id' => $row->id, 'name' => $row->name, 'level' => $row->level, 'own_brand' => $row->own_brand,
-            'brand_color' => $row->brand_color, 'style' => $row->style, 'look' => Look::of($row->look_json), 'classic_look' => $row->classic_look];
+            'brand_color' => $row->brand_color, 'style' => $row->style, 'look' => Look::of($row->look_json), 'classic_look' => $row->classic_look, 'embed_sites' => EmbedSites::of($row->embed_sites)];
+    }
+
+    /**
+     * De qué sitios puede mostrar algo en sus textos.
+     *
+     * @param  list<string>  $sites
+     */
+    public function embed(string $institution, array $sites, string $adminId): bool
+    {
+        return $this->db()->transaction(function () use ($institution, $sites, $adminId): bool {
+            $now = $this->db()->table('tenant_settings')->where('tenant_id', $institution)->lockForUpdate()->first(['embed_sites']);
+            if ($now === null) {
+                return false;
+            }
+            $before = EmbedSites::of($now->embed_sites);
+            $sites = array_values(array_intersect(EmbedSites::ALL, $sites));
+            if ($sites !== $before) {
+                $this->db()->table('tenant_settings')->where('tenant_id', $institution)->update(['embed_sites' => '{'.implode(',', $sites).'}', 'updated_at' => now()]);
+                $this->db()->table('audit_events')->insert([
+                    'tenant_id' => $institution, 'platform_admin_id' => $adminId, 'action' => 'institution.embed_sites', 'subject_type' => 'institution',
+                    'subject_id' => $institution, 'changes_json' => json_encode(['embed_sites' => [$before, $sites]], JSON_THROW_ON_ERROR), 'ip_address' => request()->ip(),
+                ]);
+            }
+
+            return true;
+        });
     }
 
     /** Repetir el mismo estilo no deja otra línea en la auditoría de la institución. */

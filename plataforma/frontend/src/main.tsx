@@ -21,6 +21,7 @@ import { setBase } from './router';
 import { applyNeutral } from './theme/brand';
 import { applyScheme } from './theme/scheme';
 import { applyIcon } from './theme/tab';
+import { Transfers } from './ui/Transfers';
 
 applyScheme();
 // Hasta saber de qué institución es la página, y siempre en el sitio principal
@@ -52,6 +53,7 @@ void pages[place]().then((Page) => {
       <Suspense>
         <Page />
       </Suspense>
+      <Transfers />
     </StrictMode>,
   );
 });

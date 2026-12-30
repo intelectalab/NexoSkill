@@ -105,6 +105,7 @@ final class CoursesServiceProvider extends ServiceProvider
                 Route::get('{course}/classes', [LearnController::class, 'classes'])->whereUuid('course');
                 Route::get('{course}/people', [LearnController::class, 'people'])->whereUuid('course');
                 Route::get('{course}/items/{item}', [LearnController::class, 'item'])->whereUuid(['course', 'item']);
+                Route::get('{course}/items/{item}/zip', [LearnController::class, 'zip'])->whereUuid(['course', 'item'])->middleware('throttle:30,1');
                 Route::post('{course}/items/{item}/done', [LearnController::class, 'complete'])->whereUuid(['course', 'item']);
                 Route::post('{course}/items/{item}/again', [LearnController::class, 'again'])->whereUuid(['course', 'item']);
                 Route::post('{course}/items/{item}/questions/{question}', [LearnController::class, 'answer'])->whereUuid(['course', 'item', 'question']);

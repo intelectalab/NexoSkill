@@ -23,6 +23,13 @@ interface TextFiles
     /** ¿Es de un texto de la institución de esta petición? */
     public function has(string $fileId): bool;
 
+    /**
+     * Estas imágenes van en un correo: quien lo abre no ingresó, así que desde ahora se ven con solo tener su dirección.
+     *
+     * @param  list<string>  $fileIds
+     */
+    public function share(array $fileIds): void;
+
     /** Copia una imagen de otro sitio y devuelve su identificador. Null si no se pudo: nunca detiene lo que se estaba haciendo. */
     public function bring(string $url): ?string;
 

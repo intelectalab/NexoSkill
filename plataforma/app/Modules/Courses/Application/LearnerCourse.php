@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use stdClass;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -596,6 +597,19 @@ final readonly class LearnerCourse implements CourseItems
 
         return ['id' => $item['id'], 'level' => self::level($snapshot), 'type' => $item['type'], 'title' => $item['title'], 'completion' => $item['completion'], 'comments' => $item['comments'] ?? false,
             'done' => isset($this->completed($enrollmentId)[$itemId]), 'content' => $content];
+    }
+
+    /** @param array<array-key, mixed>|null $only algunos de sus archivos; null: todos */
+    public function zip(string $studentId, string $courseId, string $itemId, ?array $only): Response
+    {
+        [, , $item] = $this->available($studentId, $courseId, $itemId);
+        // Donde se quitó la descarga el zip sería la puerta de atrás
+        abort_unless(isset($item['content']['files']) && ($item['content']['download'] ?? true), 404);
+        $files = array_column($item['content']['files'], 'name', 'id');
+        $files = $only === null ? $files : array_intersect_key($files, array_flip(array_filter($only, is_string(...))));
+        abort_if($files === [], 404);
+
+        return $this->files->zip($files, $item['title']);
     }
 
     /** @return array<string, mixed> un intento nuevo de la actividad */

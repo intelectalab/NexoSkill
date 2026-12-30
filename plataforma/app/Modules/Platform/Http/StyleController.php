@@ -6,9 +6,11 @@ namespace App\Modules\Platform\Http;
 
 use App\Modules\Platform\Infrastructure\PlatformAdmin;
 use App\Modules\Platform\Infrastructure\StyleStore;
+use App\Modules\Tenancy\Application\Contracts\EmbedSites;
 use App\Modules\Tenancy\Application\Contracts\Look;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /** El equipo le pone su estilo a cualquier institución, y guarda los que quiere repetir. */
 final readonly class StyleController
@@ -23,6 +25,16 @@ final readonly class StyleController
     public function update(Request $request, string $institution): JsonResponse
     {
         abort_unless($this->styles->put($institution, ...self::chosen($request), adminId: self::adminId($request)), 404);
+
+        return $this->show($institution);
+    }
+
+    public function sites(Request $request, string $institution): JsonResponse
+    {
+        $request->validate(['sites' => ['present', 'array', 'list'], 'sites.*' => ['string', 'distinct', Rule::in(EmbedSites::ALL)]]);
+        /** @var list<string> $sites */
+        $sites = $request->array('sites');
+        abort_unless($this->styles->embed($institution, $sites, self::adminId($request)), 404);
 
         return $this->show($institution);
     }

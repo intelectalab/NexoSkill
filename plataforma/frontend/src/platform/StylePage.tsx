@@ -14,6 +14,7 @@ import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { api } from './api';
+import { EmbedSites } from './EmbedSites';
 import { type SavedStyle, stylesApi, stylesTexts as t } from './stylesApi';
 
 /** El equipo arma el estilo de una institución sin entrar a su aula. */
@@ -29,31 +30,34 @@ export function StylePage({ id }: { id: string }) {
       </Link>
       <Loaded value={one} error={error}>
         {(shown) => (
-          <StyleEditor
-            name={shown.name}
-            logo={null}
-            level={shown.level}
-            classic={shown.classic_look}
-            now={{ brand_color: shown.brand_color, style: shown.style, look: shown.look }}
-            onSave={async (draft) => setOne(await stylesApi.put(id, draft))}
-            header={
-              <>
-                <PageTitle>{t.title(shown.name)}</PageTitle>
-                <PageNote>{t.detail}</PageNote>
-                {!shown.own_brand && (
-                  <p className="bg-warn-soft text-warn mt-2 rounded-xl p-4 font-semibold">
-                    {t.noBrand}
-                  </p>
-                )}
-              </>
-            }
-            ready={(draft, put) => (
-              <>
-                <Saved draft={draft} put={put} />
-                <CopyFrom except={id} put={put} />
-              </>
-            )}
-          />
+          <>
+            <StyleEditor
+              name={shown.name}
+              logo={null}
+              level={shown.level}
+              classic={shown.classic_look}
+              now={{ brand_color: shown.brand_color, style: shown.style, look: shown.look }}
+              onSave={async (draft) => setOne(await stylesApi.put(id, draft))}
+              header={
+                <>
+                  <PageTitle>{t.title(shown.name)}</PageTitle>
+                  <PageNote>{t.detail}</PageNote>
+                  {!shown.own_brand && (
+                    <p className="bg-warn-soft text-warn mt-2 rounded-xl p-4 font-semibold">
+                      {t.noBrand}
+                    </p>
+                  )}
+                </>
+              }
+              ready={(draft, put) => (
+                <>
+                  <Saved draft={draft} put={put} />
+                  <CopyFrom except={id} put={put} />
+                </>
+              )}
+            />
+            <EmbedSites of={shown} onSaved={setOne} />
+          </>
         )}
       </Loaded>
     </main>

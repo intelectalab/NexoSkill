@@ -123,6 +123,8 @@ export interface Managed {
   admin: boolean;
   courses: Record<string, string>;
   topics: Topic[];
+  /** Preguntas que no entran en un reto porque no tienen nivel. */
+  without_level?: number;
   challenges: Challenge[];
   badges: Badge[];
 }

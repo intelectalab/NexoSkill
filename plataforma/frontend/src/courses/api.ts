@@ -580,11 +580,14 @@ export const courses = {
       body: { section_id, items, publish },
     }).then(({ data: next, shown }) => ({ draft: next, shown })),
   practiceTopics: (course: string, signal: AbortSignal) =>
-    request<Data<{ id: string; unit: string; title: string; levels: PracticeLevel[] }[]>>(
-      'GET',
-      `/courses/${course}/practice-topics`,
-      { signal },
-    ).then(data),
+    request<
+      Data<{ id: string; unit: string; title: string; levels: PracticeLevel[] }[]> & {
+        without_level?: number;
+      }
+    >('GET', `/courses/${course}/practice-topics`, { signal }).then((found) => ({
+      topics: found.data,
+      withoutLevel: found.without_level ?? 0,
+    })),
   /** Null: el sitio no responde o no dice cómo se llama. */
   linkPreview: (course: string, url: string) =>
     request<Data<LinkPreview | null>>('POST', `/courses/${course}/link-preview`, {

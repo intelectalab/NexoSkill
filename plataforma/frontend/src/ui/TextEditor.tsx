@@ -31,9 +31,12 @@ export function TextEditor({
   error?: string | undefined;
   value: string;
   onChange: (text: string) => void;
-  /** «question»: el de una pregunta, con sus figuras y variables. */
-  size?: 'short' | 'full' | 'question';
-  /** Los nombres de las variables de la pregunta. */
+  /**
+   * «question»: el de una pregunta, con sus figuras y variables. «mail»: el de un correo, solo con lo que se ve igual en
+   * cualquier programa.
+   */
+  size?: 'short' | 'full' | 'question' | 'mail';
+  /** Los datos que cambian con cada persona o cada alumno. */
   variables?: string[];
   /** Elegir una figura: recibe dónde poner su marca. */
   onFigure?: ((put: (mark: string) => void) => void) | undefined;

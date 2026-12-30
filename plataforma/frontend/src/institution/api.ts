@@ -1,11 +1,13 @@
 import { request } from '../http';
 import type { KidWay } from '../kids/api';
+import type { Limits } from '../limits';
 import type { Permission } from '../permissions';
 import { hrefOf } from '../router';
 import type { Feature, Template } from '../template';
 import type { Look } from '../theme/look';
 import type { Level, SiteStyle } from '../theme/palette';
 import type { PhoneSetup } from '../ui/SecondStep';
+import type { Site } from '../ui/text/sites';
 
 export type Role = 'STUDENT' | 'TEACHER' | 'COORDINATOR' | 'PARENT';
 export type Relationship = 'MADRE' | 'PADRE' | 'TUTOR';
@@ -60,6 +62,10 @@ export interface Institution {
   /** Es la cuenta personal de un docente: una sola persona, sin administración. */
   personal?: boolean;
   legal?: { name: string | null; tax_id: string | null; address: string | null };
+  /** Cuánto puede pesar lo que se sube, en MB. */
+  file_limits?: Limits;
+  /** De qué sitios se puede incrustar algo en un texto. */
+  embed_sites?: Site[];
 }
 
 /** Quien ingresó. */

@@ -58,7 +58,9 @@ export const texts = {
     minutes: 'Tiempo en minutos (opcional)',
     minutesHint: 'Corre desde que el alumno empieza. Al terminar se entrega solo.',
     attempts: 'Intentos',
+    attemptsHint: 'Cuántas veces puede rendirlo. Con preguntas al azar, cada vez le tocan otras.',
     policy: 'Con varios intentos, vale',
+    policyHint: 'Es la nota que va al libro de notas.',
     policies: {
       BEST: 'El mejor',
       AVERAGE: 'El promedio',
@@ -67,6 +69,7 @@ export const texts = {
     } satisfies Record<QuizSettings['policy'], string>,
     shuffle: 'Preguntas en orden al azar para cada alumno',
     answers: 'Las respuestas correctas se muestran',
+    answersHint: 'Si otros todavía lo van a rendir, espera a que cierre para que nadie las pase.',
     answersAre: {
       END: 'Al usar su último intento',
       CLOSE: 'Cuando cierre el cuestionario',

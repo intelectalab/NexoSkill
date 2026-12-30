@@ -571,7 +571,12 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
       ) : item.content.activity ? (
         <Activity courseId={courseId} itemId={itemId} initial={item.content.activity} />
       ) : (
-        <Content item={item} page={page} setPage={setPage} />
+        <Content
+          item={item}
+          page={page}
+          setPage={setPage}
+          zip={hrefOf(`/api/v1/learn/courses/${courseId}/items/${item.id}/zip`)}
+        />
       )}
       {item.completion === 'READ' && !finished && <p className="text-muted">{t.toRead}</p>}
       {(item.completion === 'MANUAL' || item.completion === 'READ') && finished && (

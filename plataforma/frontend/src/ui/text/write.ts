@@ -1,4 +1,4 @@
-import { type Block, type Inline, join, type ListBlock, readBlocks, type Run } from './read';
+import { type Block, type Inline, join, type ListBlock, readBlocks, type Run, tones } from './read';
 
 /** Con cuánto cuidado se escribe: primero lo más limpio, y solo si se leería distinto, con más marcas. */
 interface Care {
@@ -138,7 +138,7 @@ function put(block: Block, care: Care): string {
       return rows.join('\n');
     }
     case 'callout':
-      return `::: aviso\n${writeBlocks(block.of)}\n:::`;
+      return `${`::: aviso ${tones[block.tone]}`.trimEnd()}\n${writeBlocks(block.of)}\n:::`;
     case 'columns':
       return `::: columnas\n${block.of.map(writeBlocks).join('\n+++\n')}\n:::`;
     case 'code':
@@ -155,6 +155,8 @@ function put(block: Block, care: Care): string {
     }
     case 'video':
       return `[[video:${block.url}]]`;
+    case 'site':
+      return `[[sitio:${block.url}]]`;
   }
 }
 

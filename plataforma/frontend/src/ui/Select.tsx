@@ -3,11 +3,13 @@ import { type SelectHTMLAttributes, useId } from 'react';
 export function Select({
   label,
   options,
+  hint,
   error,
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & {
   label: string;
   options: Record<string, string>;
+  hint?: string | undefined;
   error?: string | undefined;
 }) {
   const id = useId();
@@ -19,7 +21,9 @@ export function Select({
       <select
         id={id}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={
+          [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
+        }
         className={`bg-surface min-h-12 min-w-0 rounded-xl border px-4 ${error ? 'border-bad' : 'border-muted'}`}
         {...props}
       >
@@ -29,6 +33,11 @@ export function Select({
           </option>
         ))}
       </select>
+      {hint && (
+        <p id={`${id}-hint`} className="text-muted">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={`${id}-error`} className="text-bad font-semibold">
           {error}

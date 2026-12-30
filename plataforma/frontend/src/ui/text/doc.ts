@@ -1,6 +1,14 @@
 import type { JSONContent } from '@tiptap/core';
 
-import { type Block, type Embed, type Inline, join, type ListBlock, type Run } from './read';
+import {
+  type Block,
+  type Embed,
+  type Inline,
+  join,
+  type ListBlock,
+  type Run,
+  type Tone,
+} from './read';
 
 /** Lo que se lee del texto, como lo entiende el editor, y de vuelta. */
 const inlineTo = (of: Inline[]): JSONContent[] =>
@@ -53,7 +61,11 @@ export function toNode(block: Block): JSONContent {
         })),
       };
     case 'callout':
-      return { type: 'callout', content: orEmpty(block.of.map(toNode)) };
+      return {
+        type: 'callout',
+        attrs: { tone: block.tone },
+        content: orEmpty(block.of.map(toNode)),
+      };
     case 'columns':
       return {
         type: 'columns',
@@ -130,7 +142,11 @@ export function fromNode(node: JSONContent): Block {
         rows: kids(node).map((row) => kids(row).map((cell) => together(kids(cell)))),
       };
     case 'callout':
-      return { type: 'callout', of: kids(node).map(fromNode) };
+      return {
+        type: 'callout',
+        tone: (node.attrs?.tone as Tone | undefined) ?? 'warn',
+        of: kids(node).map(fromNode),
+      };
     case 'columns':
       return { type: 'columns', of: kids(node).map((c) => kids(c).map(fromNode)) };
     case 'codeBlock':

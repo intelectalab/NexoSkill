@@ -171,6 +171,7 @@ final class PlatformServiceProvider extends ServiceProvider
                         Route::post('institutions', [InstitutionController::class, 'store']);
                         Route::get('institutions/{institution}/style', [StyleController::class, 'show'])->whereUuid('institution');
                         Route::put('institutions/{institution}/style', [StyleController::class, 'update'])->whereUuid('institution');
+                        Route::put('institutions/{institution}/embed-sites', [StyleController::class, 'sites'])->whereUuid('institution');
                         Route::get('styles', [StyleController::class, 'index']);
                         Route::post('styles', [StyleController::class, 'store']);
                         Route::delete('styles/{style}', [StyleController::class, 'destroy'])->whereUuid('style');

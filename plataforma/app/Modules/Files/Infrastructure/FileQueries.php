@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\Response;
+use ZipArchive;
 
 final readonly class FileQueries implements FileCatalog
 {
@@ -52,6 +53,47 @@ final readonly class FileQueries implements FileCatalog
     public function pictureLink(string $fileId, string $personId): string
     {
         return self::link($fileId, $personId, now()->startOfHour()->addHours(5));
+    }
+
+    public function zip(array $files, string $name): Response
+    {
+        $rows = $this->context->elevate(fn () => DB::table('files')->whereIn('id', array_keys($files))->get(['id', 'disk', 'path', 'scan_status'])->keyBy('id'));
+        $to = (string) tempnam(sys_get_temp_dir(), 'zip');
+        $parts = [];
+        $zip = new ZipArchive;
+        $zip->open($to, ZipArchive::OVERWRITE);
+        $used = [];
+        $left = [];
+        foreach ($files as $id => $called) {
+            $row = $rows->get($id);
+            if ($row === null || $row->scan_status !== 'CLEAN') {
+                $left[] = $called;
+
+                continue;
+            }
+            // Desde el disco y por partes: una carpeta de 30 videos no cabe en la memoria
+            $disk = Storage::disk($row->disk);
+            if (config("filesystems.disks.{$row->disk}.driver") === 'local') {
+                $from = $disk->path($row->path);
+            } else {
+                $parts[] = $from = (string) tempnam(sys_get_temp_dir(), 'zip');
+                file_put_contents($from, $disk->readStream($row->path));
+            }
+            // Dos con el mismo nombre: el segundo lleva (2)
+            $info = pathinfo(str_replace(['/', '\\'], ' ', $called));
+            for ($n = 1, $as = $info['basename']; isset($used[mb_strtolower($as)]); $as = $info['filename'].' ('.++$n.')'.(isset($info['extension']) ? ".{$info['extension']}" : ''));
+            $used[mb_strtolower($as)] = true;
+            $zip->addFile($from, $as);
+            // Un PDF, una foto o un video ya vienen comprimidos: otra vuelta solo demora
+            $zip->setCompressionName($as, ZipArchive::CM_STORE);
+        }
+        if ($left !== []) {
+            $zip->addFromString('No incluidos.txt', "Estos archivos no se pudieron incluir porque todavía se están revisando o tenían un virus:\r\n\r\n".implode("\r\n", $left)."\r\n");
+        }
+        $zip->close();
+        array_map(unlink(...), $parts);
+
+        return response()->download($to, (trim((string) preg_replace('/[^\p{L}\p{N} ._-]+/u', ' ', $name)) ?: 'archivos').'.zip', ['Content-Type' => 'application/zip', 'Cache-Control' => 'private, no-store'])->deleteFileAfterSend();
     }
 
     public function openPicture(string $fileId): ?Response

@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import type { Level } from '../questions/api';
 import { numberOrEmpty } from '../questions/kinds/define';
+import { texts as questionTexts } from '../questions/texts';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Dialog } from '../ui/Dialog';
@@ -122,6 +123,9 @@ export function ChallengeForm({
           </div>
           {topicError && <p className="text-bad font-semibold">{topicError}</p>}
         </fieldset>
+        {(data.without_level ?? 0) > 0 && (
+          <p className="text-muted">{questionTexts.withoutLevel(data.without_level ?? 0)}</p>
+        )}
         {topics.length > 0 && (
           <p
             role="status"

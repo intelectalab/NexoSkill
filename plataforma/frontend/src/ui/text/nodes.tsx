@@ -11,7 +11,7 @@ import { createContext, useContext } from 'react';
 import { Formula } from '../Formula';
 import { toLatex } from '../formula/toLatex';
 import { EmbedView, Latex } from '../RichText';
-import { type Embed, readBlocks } from './read';
+import { type Embed, readBlocks, type Tone, tones } from './read';
 import { texts as t } from './texts';
 import { writeBlock } from './write';
 
@@ -35,7 +35,7 @@ function EmbedBox({ node, getPos, deleteNode, selected }: NodeViewProps) {
         <EmbedView block={block} />
       </div>
       <div className="clear-both flex flex-wrap gap-2 pt-2 text-[0.9375rem]">
-        {(block.type === 'image' || block.type === 'video') && (
+        {(block.type === 'image' || block.type === 'video' || block.type === 'site') && (
           <button type="button" className={small} onClick={() => edit(block, getPos() ?? 0)}>
             {t.change}
           </button>
@@ -71,7 +71,7 @@ function FormulaBox({ node, getPos, selected }: NodeViewProps) {
 /** Al copiar y pegar dentro del editor viaja como su propio texto, y se vuelve a leer con las mismas reglas. */
 function readEmbed(source: string | null): Embed | null {
   const block = source === null ? undefined : readBlocks(source)[0]?.block;
-  return block && ['image', 'file', 'audio', 'video'].includes(block.type)
+  return block && ['image', 'file', 'audio', 'video', 'site'].includes(block.type)
     ? (block as Embed)
     : null;
 }
@@ -167,6 +167,12 @@ const common = [
 ];
 
 export const shortNodes = [starter(false), ...common];
+/** El de un correo: negrita, cursiva, listas, enlaces e imágenes. Lo demás que se pegue queda como texto. */
+export const mailNodes = [
+  starter(false).configure({ heading: false, underline: false }),
+  ListItem.extend({ content: 'paragraph' }),
+  EmbedNode,
+];
 export const fullNodes = [
   starter(true),
   ...common,
@@ -175,7 +181,18 @@ export const fullNodes = [
   TableRow,
   TableHeader.extend({ content: 'paragraph+' }),
   TableCell.extend({ content: 'paragraph+' }),
-  box('callout', INSIDE, 'block', 'text-callout'),
+  box('callout', INSIDE, 'block', 'text-callout').extend({
+    addAttributes: () => ({
+      tone: {
+        default: 'warn',
+        parseHTML: (el: HTMLElement) => {
+          const tone = el.getAttribute('data-tone') ?? '';
+          return tone in tones ? tone : 'warn';
+        },
+        renderHTML: (attrs: { tone?: Tone }) => ({ 'data-tone': attrs.tone ?? 'warn' }),
+      },
+    }),
+  }),
   box('columns', 'column{2,3}', 'block', 'text-columns'),
   box('column', INSIDE, '', 'text-column'),
 ];

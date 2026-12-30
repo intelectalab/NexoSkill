@@ -21,7 +21,7 @@ export interface TextTools {
 async function send(path: string, file: File, kind: UploadKind) {
   // Una imagen se achica antes de enviarla
   const problem =
-    kind === 'image' ? null : tooBig(file, megabytes[kind === 'audio' ? 'audio' : 'textFile']);
+    kind === 'image' ? null : tooBig(file, megabytes[kind === 'audio' ? 'audio' : 'document']);
   if (problem) throw new ApiError(422, 'TOO_BIG', problem);
   const body = new FormData();
   body.set('file', kind === 'image' ? await shrink(file) : file, file.name || 'imagen');

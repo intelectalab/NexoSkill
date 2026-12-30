@@ -332,9 +332,9 @@ export function SurveyView({ survey }: { survey: SharedSettings['SURVEY'] }) {
 }
 
 function PracticeView({ courseId, values: v }: { courseId: string; values: Values }) {
-  const [topics, error] = useLoad((signal) => courses.practiceTopics(courseId, signal), courseId);
-  if (topics === null) return error ? <Notice>{error}</Notice> : <p>{texts.loading}</p>;
-  const topic = topics.find((x) => x.id === v.practice.topic);
+  const [found, error] = useLoad((signal) => courses.practiceTopics(courseId, signal), courseId);
+  if (found === null) return error ? <Notice>{error}</Notice> : <p>{texts.loading}</p>;
+  const topic = found.topics.find((x) => x.id === v.practice.topic);
   if (!topic || v.practice.level === null) return <Missing>{t.noTopic}</Missing>;
   return (
     <Still>

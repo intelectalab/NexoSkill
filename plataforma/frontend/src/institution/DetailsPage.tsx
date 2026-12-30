@@ -21,6 +21,7 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import type { Institution } from './api';
 import { texts as t, ZONES } from './detailsTexts';
+import { FileLimits } from './FileLimits';
 
 const box = 'border-box-line bg-box grid content-start gap-4 rounded-2xl border p-5';
 
@@ -236,6 +237,7 @@ function Form({
         }}
       />
       {!children && <Grades />}
+      <FileLimits className={box} />
       {exports && (
         <section className={box}>
           <h2 className="text-2xl font-bold">{t.export}</h2>

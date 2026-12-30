@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Http;
 
+use App\Modules\Files\Application\Contracts\UploadLimits;
 use App\Modules\Questions\Application\QuestionImages;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,9 +22,10 @@ final readonly class ImageController
         return new JsonResponse($this->images->page($request->string('q')->squish()->value(), max(1, $request->integer('page', 1))));
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, UploadLimits $limits): JsonResponse
     {
-        $request->validate(['file' => ['required', 'file', 'max:10240']], ['file.*' => 'Sube una imagen de hasta 10 MB.']);
+        $most = $limits->now()['image'];
+        $request->validate(['file' => ['required', 'file', 'max:'.($most * 1024)]], ['file.*' => "Sube una imagen de hasta $most MB."]);
         $file = $request->file('file');
         assert($file instanceof UploadedFile);
 

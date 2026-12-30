@@ -40,6 +40,7 @@ final readonly class ManageRewards
         return [
             'admin' => $this->person->isAdministrator(),
             'courses' => (object) $titles,
+            'without_level' => $this->bank->withoutLevel($this->reach()),
             'topics' => array_values(array_map(fn (array $t): array => ['id' => $t['id'], 'unit' => $t['unit'], 'title' => $t['title'], 'course' => $titles[$t['course_id']] ?? null, 'counts' => (object) $t['counts']], $topics)),
             'challenges' => array_values(array_map(fn (array $c): array => [...array_diff_key($c, ['author' => 1]), 'mine' => $this->canChange($c['author']), 'won' => (int) ($won[$c['badge']['id']] ?? 0)], $challenges)),
             'badges' => array_values($badges->map(fn (stdClass $b): array => [
@@ -137,7 +138,7 @@ final readonly class ManageRewards
     /** @return Topics los que puede usar: el banco general y sus cursos */
     private function topics(): array
     {
-        return $this->bank->topics($this->person->isAdministrator() ? null : array_keys($this->courses->taught()));
+        return $this->bank->topics($this->reach());
     }
 
     /** @return array<string, string> */
@@ -145,6 +146,12 @@ final readonly class ManageRewards
     {
         /** @var array<string, string> */
         return $this->person->isAdministrator() ? DB::table('courses')->orderBy('title')->pluck('title', 'id')->all() : $this->courses->taught();
+    }
+
+    /** @return list<string>|null de qué cursos puede usar preguntas. Null: de todos */
+    private function reach(): ?array
+    {
+        return $this->person->isAdministrator() ? null : array_keys($this->courses->taught());
     }
 
     /** @param list<string> $topicIds */

@@ -48,6 +48,15 @@ export const mails = {
     request<Data<AutomaticMail[]>>('GET', '/automatic-mails', { signal }).then(data),
   write: (kind: string, body: { subject: string; body: string }) =>
     request<Data<AutomaticMail[]>>('PUT', `/automatic-mails/${kind}`, { body }).then(data),
+  /** Tal como llega, con datos de muestra. `home`: la dirección con que van sus imágenes. */
+  preview: (kind: string, body: { subject: string; body: string }, signal: AbortSignal) =>
+    request<Data<{ subject: string; html: string; home: string }>>(
+      'POST',
+      `/automatic-mails/${kind}/preview`,
+      { body, signal },
+    ).then(data),
+  test: (kind: string, body: { subject: string; body: string }) =>
+    request<Data<{ email: string }>>('POST', `/automatic-mails/${kind}/test`, { body }).then(data),
   turn: (kind: string, on: boolean) =>
     request<Data<AutomaticMail[]>>('PUT', `/automatic-mails/${kind}/state`, { body: { on } }).then(
       data,

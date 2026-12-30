@@ -2,16 +2,19 @@ import type { Node as DocNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import { type Editor as TipTap, EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Redo2, Undo2 } from 'lucide-react';
-import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { asApiError } from '../../http';
+import { Button } from '../Button';
+import { addColumn, dropColumn, unwrap } from './blocks';
+import { problemIn } from './check';
 import { fromNode, toNode } from './doc';
 import { ImageDialog } from './ImageDialog';
-import { EditThis, fullNodes, questionNodes, shortNodes } from './nodes';
+import { EditThis, fullNodes, mailNodes, questionNodes, shortNodes } from './nodes';
 import { clean, fromGoogle, inlineImage } from './paste';
-import { type Embed, type ImageBlock, readBlocks } from './read';
-import { FormulaDialog, LinkDialog, RecordDialog, VideoDialog } from './SmallDialogs';
+import { type Embed, type ImageBlock, readBlocks, type Tone } from './read';
+import { FormulaDialog, LinkDialog, OutsideDialog, RecordDialog } from './SmallDialogs';
 import { texts as t } from './texts';
 import { TextToolsContext, type UploadKind } from './upload';
 import { writeBlock, writeBlocks } from './write';
@@ -21,8 +24,8 @@ export interface EditorProps {
   value: string;
   onChange: (text: string) => void;
   /** Corto: para conversar. Completo: para enseñar. */
-  size: 'short' | 'full' | 'question';
-  /** Solo en una pregunta. */
+  size: 'short' | 'full' | 'question' | 'mail';
+  /** Solo en una pregunta o en un correo. */
   variables?: string[];
   onFigure?: ((put: (mark: string) => void) => void) | undefined;
   labelledBy: string;
@@ -38,6 +41,7 @@ export interface EditorProps {
 type Open =
   | { what: 'image'; editing: ImageBlock | null; at: number | null; dropped: File | null }
   | { what: 'video'; url: string; at: number | null }
+  | { what: 'site'; url: string; at: number | null }
   | { what: 'formula'; text: string; latex: boolean; at: number | null }
   | { what: 'link'; href: string | null; text: string }
   | { what: 'record' }
@@ -86,6 +90,8 @@ export default function Editor(props: EditorProps) {
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** Se está escribiendo con marcas, y cómo estaba al empezar. */
+  const [source, setSource] = useState<{ text: string; before: string } | null>(null);
   const latest = useRef(props);
   const sources = useRef<Sources>(new WeakMap());
   /** Lo último que se avisó: si llega otra cosa, cambió desde afuera. */
@@ -97,7 +103,9 @@ export default function Editor(props: EditorProps) {
   });
 
   const editor = useEditor({
-    extensions: { full: fullNodes, short: shortNodes, question: questionNodes }[size],
+    extensions: { full: fullNodes, short: shortNodes, question: questionNodes, mail: mailNodes }[
+      size
+    ],
     content: contentOf(value).doc,
     injectCSS: false,
     autofocus: props.autoFocus ? 'end' : false,
@@ -184,6 +192,8 @@ export default function Editor(props: EditorProps) {
     const [first] = files;
     if (files.length === 1 && first?.type.startsWith('image/'))
       return setOpen({ what: 'image', editing: null, at: null, dropped: first });
+    // A un correo no va un archivo: muchos programas lo toman por basura
+    if (size === 'mail') return setProblem(t.onlyImages);
     for (const file of files) {
       const kind = file.type.startsWith('image/')
         ? 'image'
@@ -267,11 +277,13 @@ export default function Editor(props: EditorProps) {
   };
   const foot =
     busy ??
-    (size !== 'question'
-      ? t.foot
-      : props.variables?.length
-        ? t.footQuestion(props.variables[0] ?? '')
-        : null);
+    (size === 'mail'
+      ? t.footPlain
+      : size !== 'question'
+        ? t.foot
+        : props.variables?.length
+          ? t.footQuestion(props.variables[0] ?? '')
+          : null);
   const count = value.length;
   const near = maxLength !== undefined && count > maxLength * 0.8;
 
@@ -282,33 +294,53 @@ export default function Editor(props: EditorProps) {
           setOpen({ what: 'formula', text: what.formula, latex: what.latex, at });
         else if (what.type === 'image')
           setOpen({ what: 'image', editing: what, at, dropped: null });
-        else if (what.type === 'video') setOpen({ what: 'video', url: what.url, at });
+        else if (what.type === 'video' || what.type === 'site')
+          setOpen({ what: what.type, url: what.url, at });
       }}
     >
       <div
         className={`bg-surface min-w-0 overflow-hidden rounded-xl border ${props.invalid ? 'border-bad' : 'border-muted'} focus-within:outline-brand-ink focus-within:outline-2`}
       >
-        <Toolbar
-          editor={editor}
-          size={size}
-          variables={props.variables ?? []}
-          onFigure={
-            props.onFigure &&
-            (() => props.onFigure?.((mark) => editor.chain().focus().insertContent(mark).run()))
-          }
-          disabled={props.disabled || busy !== null}
-          onOpen={setOpen}
-          onLink={link}
-          writes={writer !== null}
-          onFile={(file, kind) => {
-            void send(file, kind).then((stored) => {
-              if (stored) insert({ type: kind, id: stored.id, name: file.name });
-            });
-          }}
-        />
-        <div className="relative">
-          <Placeholder editor={editor} text={props.placeholder} />
-          <EditorContent editor={editor} />
+        {source && (
+          <Source
+            text={source.text}
+            rows={props.rows}
+            onChange={(text) => {
+              setSource({ ...source, text });
+              // Se guarda solo lo que se puede leer: mientras tanto queda lo anterior
+              if (problemIn(text) === null) props.onChange(text);
+            }}
+            onUndo={() => {
+              setSource({ ...source, text: source.before });
+              props.onChange(source.before);
+            }}
+            onClose={() => setSource(null)}
+          />
+        )}
+        <div hidden={source !== null}>
+          <Toolbar
+            editor={editor}
+            size={size}
+            variables={props.variables ?? []}
+            onFigure={
+              props.onFigure &&
+              (() => props.onFigure?.((mark) => editor.chain().focus().insertContent(mark).run()))
+            }
+            disabled={props.disabled || busy !== null}
+            onOpen={setOpen}
+            onSource={() => setSource({ text: value, before: value })}
+            onLink={link}
+            writes={writer !== null}
+            onFile={(file, kind) => {
+              void send(file, kind).then((stored) => {
+                if (stored) insert({ type: kind, id: stored.id, name: file.name });
+              });
+            }}
+          />
+          <div className="relative">
+            <Placeholder editor={editor} text={props.placeholder} />
+            <EditorContent editor={editor} />
+          </div>
         </div>
         <div className="border-line text-muted flex flex-wrap justify-between gap-x-4 border-t px-4 py-2 text-[0.9375rem] empty:hidden">
           {foot && <span role="status">{foot}</span>}
@@ -328,6 +360,7 @@ export default function Editor(props: EditorProps) {
         createPortal(
           open.what === 'image' ? (
             <ImageDialog
+              plain={size === 'mail'}
               editing={open.editing}
               dropped={open.dropped}
               onClose={close}
@@ -336,13 +369,14 @@ export default function Editor(props: EditorProps) {
                 insert(block, open.at);
               }}
             />
-          ) : open.what === 'video' ? (
-            <VideoDialog
+          ) : open.what === 'video' || open.what === 'site' ? (
+            <OutsideDialog
+              what={open.what}
               url={open.url}
               onClose={close}
-              onDone={(url) => {
+              onDone={(block) => {
                 setOpen(null);
-                insert({ type: 'video', url }, open.at);
+                insert(block, open.at);
               }}
             />
           ) : open.what === 'formula' ? (
@@ -419,6 +453,63 @@ export default function Editor(props: EditorProps) {
           document.body,
         )}
     </EditThis>
+  );
+}
+
+/** Cuántas columnas tiene donde está el cursor. */
+function partsOf({ state }: { state: TipTap['state'] }): number {
+  const { $from } = state.selection;
+  for (let depth = $from.depth; depth > 0; depth--)
+    if ($from.node(depth).type.name === 'columns') return $from.node(depth).childCount;
+  return 0;
+}
+
+/** El mismo texto, con las marcas con que se guarda. No es HTML: lo lee el mismo lector de siempre. */
+function Source({
+  text,
+  rows,
+  onChange,
+  onUndo,
+  onClose,
+}: {
+  text: string;
+  rows: number;
+  onChange: (text: string) => void;
+  onUndo: () => void;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const problem = problemIn(text);
+  return (
+    <div className="grid gap-2 p-3">
+      <p id={`${id}-hint`} className="text-muted text-[0.9375rem]">
+        {t.source.hint}
+      </p>
+      <textarea
+        autoFocus
+        aria-label={t.source.label}
+        aria-describedby={`${id}-hint`}
+        aria-invalid={problem ? true : undefined}
+        value={text}
+        rows={Math.max(rows, 12)}
+        spellCheck={false}
+        onChange={(e) => onChange(e.target.value)}
+        className={`bg-soft w-full rounded-lg border p-3 font-mono text-[0.9375rem] ${problem ? 'border-bad' : 'border-line'}`}
+      />
+      {problem && (
+        <p role="alert" className="text-bad font-semibold">
+          {problem} {t.source.kept}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={problem !== null} onClick={onClose}>
+          {t.source.close}
+        </Button>
+        <Button look="plain" onClick={onUndo}>
+          {t.source.undo}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -515,6 +606,7 @@ function Toolbar({
   disabled,
   writes,
   onOpen,
+  onSource,
   onLink,
   onFile,
 }: {
@@ -526,6 +618,7 @@ function Toolbar({
   /** Se puede pedir un texto a la IA. */
   writes: boolean;
   onOpen: (open: Open) => void;
+  onSource: () => void;
   onLink: () => void;
   onFile: (file: File, kind: 'file' | 'audio') => void;
 }) {
@@ -548,13 +641,15 @@ function Toolbar({
       table: e.isActive('table'),
       callout: e.isActive('callout'),
       columns: e.isActive('columns'),
+      tone: (e.getAttributes('callout') as { tone?: Tone }).tone ?? 'warn',
+      parts: e.isActive('columns') ? partsOf(e) : 0,
       code: e.isActive('codeBlock'),
       undo: e.can().undo(),
       redo: e.can().redo(),
     }),
   });
   const run = () => editor.chain().focus();
-  const [full, question] = [size === 'full', size === 'question'];
+  const [full, question, mail] = [size === 'full', size === 'question', size === 'mail'];
   const line = <span aria-hidden="true" className="bg-line mx-1 my-2 w-px self-stretch" />;
   const boxed = now.callout || now.columns || now.table;
 
@@ -570,13 +665,12 @@ function Toolbar({
     chain.run();
   };
   /** Dos columnas, o un aviso, con lo que ya estaba escrito en ese renglón. */
-  const wrap = (name: 'callout' | 'columns') => {
-    if (now[name]) return run().deleteNode(name).run();
+  const wrap = (name: 'callout' | 'columns', tone?: string) => {
     const empty = { type: 'paragraph' };
     run()
       .insertContent(
         name === 'callout'
-          ? { type: 'callout', content: [empty] }
+          ? { type: 'callout', attrs: { tone }, content: [empty] }
           : {
               type: 'columns',
               content: [
@@ -604,19 +698,21 @@ function Toolbar({
         aria-label={t.toolbar}
         className="flex items-center gap-0.5 max-sm:overflow-x-auto max-sm:*:shrink-0 sm:flex-wrap"
       >
-        <select
-          aria-label={t.style}
-          value={now.style}
-          disabled={disabled}
-          onChange={(e) => restyle(e.target.value)}
-          className="bg-surface border-line min-h-11 rounded-lg border px-2 font-semibold"
-        >
-          {Object.entries(t.styles).map(([value, name]) => (
-            <option key={value} value={value}>
-              {name}
-            </option>
-          ))}
-        </select>
+        {!mail && (
+          <select
+            aria-label={t.style}
+            value={now.style}
+            disabled={disabled}
+            onChange={(e) => restyle(e.target.value)}
+            className="bg-surface border-line min-h-11 rounded-lg border px-2 font-semibold"
+          >
+            {Object.entries(t.styles).map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
         <Key
           label={t.bold}
           on={now.bold}
@@ -633,14 +729,16 @@ function Toolbar({
         >
           <i>K</i>
         </Key>
-        <Key
-          label={t.under}
-          on={now.under}
-          disabled={disabled}
-          onClick={() => run().toggleUnderline().run()}
-        >
-          <u>S</u>
-        </Key>
+        {!mail && (
+          <Key
+            label={t.under}
+            on={now.under}
+            disabled={disabled}
+            onClick={() => run().toggleUnderline().run()}
+          >
+            <u>S</u>
+          </Key>
+        )}
         {line}
         <Key
           label={t.bullets[1] ?? ''}
@@ -670,15 +768,27 @@ function Toolbar({
             >
               {t.image}
             </Key>
-            <FileKey
-              label={t.file}
-              accept=".pdf,.docx,.xlsx,.pptx,.txt"
-              disabled={disabled}
-              onFile={(f) => onFile(f, 'file')}
-            />
-            <Key disabled={disabled} onClick={() => onOpen({ what: 'video', url: '', at: null })}>
-              {t.video}
-            </Key>
+            {!mail && (
+              <>
+                <FileKey
+                  label={t.file}
+                  accept=".pdf,.docx,.xlsx,.pptx,.txt"
+                  disabled={disabled}
+                  onFile={(f) => onFile(f, 'file')}
+                />
+                <Key
+                  disabled={disabled}
+                  onClick={() => onOpen({ what: 'video', url: '', at: null })}
+                >
+                  {t.video}
+                </Key>
+              </>
+            )}
+            {full && (
+              <Key disabled={disabled} onClick={() => onOpen({ what: 'site', url: '', at: null })}>
+                {t.site}
+              </Key>
+            )}
           </>
         )}
         {onFigure && (
@@ -686,22 +796,24 @@ function Toolbar({
             {t.image}
           </Key>
         )}
-        <Key
-          label={t.formula}
-          disabled={disabled}
-          onClick={() => onOpen({ what: 'formula', text: '', latex: true, at: null })}
-        >
-          <span aria-hidden="true">√x {t.formula}</span>
-        </Key>
+        {!mail && (
+          <Key
+            label={t.formula}
+            disabled={disabled}
+            onClick={() => onOpen({ what: 'formula', text: '', latex: true, at: null })}
+          >
+            <span aria-hidden="true">√x {t.formula}</span>
+          </Key>
+        )}
         {variables.length > 0 && (
           <select
-            aria-label={t.variable}
+            aria-label={mail ? t.datum : t.variable}
             value=""
             disabled={disabled}
             onChange={(e) => run().insertContent(`{${e.target.value}}`).run()}
             className="bg-surface border-line min-h-11 rounded-lg border px-2 font-semibold"
           >
-            <option value="">{t.variable}</option>
+            <option value="">{mail ? t.datum : t.variable}</option>
             {variables.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -729,18 +841,32 @@ function Toolbar({
             <Key disabled={disabled} onClick={() => onOpen({ what: 'record' })}>
               {t.record}
             </Key>
-            <Key
-              on={now.callout}
-              disabled={disabled || (boxed && !now.callout)}
-              onClick={() => wrap('callout')}
+            <select
+              aria-label={t.callout}
+              value=""
+              disabled={disabled || boxed}
+              onChange={(e) => {
+                const box = (t.boxes as Record<string, [string, string]>)[e.target.value];
+                if (box) run().insertContent(contentOf(box[1]).doc.content).run();
+                else wrap('callout', e.target.value);
+              }}
+              className="bg-surface border-line min-h-11 w-24 rounded-lg border px-2 font-semibold disabled:opacity-50"
             >
-              {t.callout}
-            </Key>
-            <Key
-              on={now.columns}
-              disabled={disabled || (boxed && !now.columns)}
-              onClick={() => wrap('columns')}
-            >
+              <option value="">{t.callout}</option>
+              {Object.entries(t.tones).map(([tone, name]) => (
+                <option key={tone} value={tone}>
+                  {name}
+                </option>
+              ))}
+              <optgroup label={t.boxesTitle}>
+                {Object.entries(t.boxes).map(([key, [name]]) => (
+                  <option key={key} value={key}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+            <Key on={now.columns} disabled={disabled || boxed} onClick={() => wrap('columns')}>
               {t.columns}
             </Key>
             <Key
@@ -749,6 +875,9 @@ function Toolbar({
               onClick={() => run().toggleCodeBlock().run()}
             >
               {t.code}
+            </Key>
+            <Key disabled={disabled} onClick={onSource}>
+              {t.source.open}
             </Key>
             {writes && (
               <Key disabled={disabled || boxed} onClick={() => onOpen({ what: 'write' })}>
@@ -786,9 +915,51 @@ function Toolbar({
           <Key disabled={disabled} onClick={() => run().deleteColumn().run()}>
             {t.dropColumn}
           </Key>
-          <Key disabled={disabled} onClick={() => run().deleteTable().run()}>
+          <Key disabled={disabled} onClick={() => unwrap(editor, 'table')}>
             {t.dropTable}
           </Key>
+        </div>
+      )}
+      {(now.callout || now.columns) && (
+        <div
+          role="toolbar"
+          aria-label={now.callout ? t.blockTools.callout : t.blockTools.columns}
+          className="border-line mt-1 flex flex-wrap gap-0.5 border-t pt-1"
+        >
+          {now.callout ? (
+            <>
+              <select
+                aria-label={t.calloutLook}
+                value={now.tone}
+                disabled={disabled}
+                onChange={(e) => run().updateAttributes('callout', { tone: e.target.value }).run()}
+                className="bg-surface border-line min-h-11 rounded-lg border px-2 font-semibold"
+              >
+                {Object.entries(t.tones).map(([tone, name]) => (
+                  <option key={tone} value={tone}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <Key disabled={disabled} onClick={() => unwrap(editor, 'callout')}>
+                {t.dropCallout}
+              </Key>
+            </>
+          ) : (
+            <>
+              <Key disabled={disabled || now.parts > 2} onClick={() => addColumn(editor)}>
+                {t.addColumn}
+              </Key>
+              {now.parts > 2 && (
+                <Key disabled={disabled} onClick={() => dropColumn(editor)}>
+                  {t.dropOneColumn}
+                </Key>
+              )}
+              <Key disabled={disabled} onClick={() => unwrap(editor, 'columns')}>
+                {t.dropColumns}
+              </Key>
+            </>
+          )}
         </div>
       )}
     </div>

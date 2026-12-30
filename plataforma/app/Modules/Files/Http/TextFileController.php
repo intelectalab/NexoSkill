@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Files\Http;
 
 use App\Modules\Files\Application\Contracts\TextUpload;
+use App\Modules\Files\Application\Contracts\UploadLimits;
 use App\Modules\Files\Application\TextFileStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,9 +16,9 @@ final readonly class TextFileController
 {
     public function __construct(private TextFileStore $files) {}
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, UploadLimits $limits): JsonResponse
     {
-        [$file, $kind] = TextUpload::read($request);
+        [$file, $kind] = TextUpload::read($request, $limits);
 
         return new JsonResponse(['data' => $this->files->store($file, $kind)], 201);
     }

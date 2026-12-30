@@ -61,6 +61,11 @@ final readonly class TextFileStore implements TextFiles
         return $this->context->elevate(fn (): bool => DB::table('files')->where('id', $fileId)->where('purpose', self::PURPOSE)->where('scan_status', 'CLEAN')->exists());
     }
 
+    public function share(array $fileIds): void
+    {
+        $this->context->elevate(fn () => DB::table('files')->whereIn('id', $fileIds)->where('purpose', self::PURPOSE)->where('mime_type', 'image/webp')->update(['visibility' => 'public']));
+    }
+
     public function bring(string $url): ?string
     {
         $place = tempnam(sys_get_temp_dir(), 'img');

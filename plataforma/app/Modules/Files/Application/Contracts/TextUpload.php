@@ -12,13 +12,13 @@ final class TextUpload
 {
     private const array MEGABYTES = ['image' => 10, 'file' => 20, 'audio' => 30];
 
-    /** @return array{UploadedFile, 'image'|'file'|'audio'} */
-    public static function read(Request $request): array
+    /** @return array{UploadedFile, 'image'|'file'|'audio'} sin límites propios valen los de fábrica: el equipo de NexoSkill no tiene institución */
+    public static function read(Request $request, ?UploadLimits $limits = null): array
     {
         $request->validate(['kind' => ['required', 'in:image,file,audio']]);
         /** @var 'image'|'file'|'audio' $kind */
         $kind = $request->string('kind')->value();
-        $limit = self::MEGABYTES[$kind];
+        $limit = $limits === null ? self::MEGABYTES[$kind] : $limits->now()[$kind === 'file' ? 'document' : $kind];
         $request->validate(['file' => ['required', 'file', 'max:'.($limit * 1024)]], ['file.*' => "Sube un archivo de hasta $limit MB."]);
         $file = $request->file('file');
         assert($file instanceof UploadedFile);

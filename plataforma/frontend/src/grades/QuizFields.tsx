@@ -154,11 +154,12 @@ export function QuizFields({ courseId, value, onChange, errors, window }: Props)
       )}
       <div className="grid items-start gap-4 sm:grid-cols-2">
         {number('minutes', q.minutes, 1, 600, say(q.minutesHint))}
-        {number('attempts', q.attempts, 1, 10)}
+        {number('attempts', q.attempts, 1, 10, q.attemptsHint)}
       </div>
       {Number(value.attempts) > 1 && (
         <Select
           label={q.policy}
+          hint={q.policyHint}
           options={q.policies}
           value={value.policy}
           onChange={(e) => set({ policy: e.target.value as QuizSettings['policy'] })}
@@ -166,6 +167,7 @@ export function QuizFields({ courseId, value, onChange, errors, window }: Props)
       )}
       <Select
         label={q.answers}
+        hint={say(q.answersHint)}
         options={q.answersAre}
         value={value.answers}
         onChange={(e) => set({ answers: e.target.value as QuizSettings['answers'] })}
@@ -192,24 +194,27 @@ export function QuizFields({ courseId, value, onChange, errors, window }: Props)
         </Check>
         <Select
           label={t.behaviour}
+          hint={value.behaviour === 'INTERACTIVE' ? t.tries : t.behaviourHint}
           options={t.behaviours}
           value={value.behaviour}
           onChange={(e) => set({ behaviour: e.target.value as QuizSettings['behaviour'] })}
         />
-        {value.behaviour === 'INTERACTIVE' && <p className="text-muted">{t.tries}</p>}
         <div className="grid items-start gap-4 sm:grid-cols-2">
           {number('per_page', t.perPage, 0, 50, t.perPageHint)}
           {number('wrong_penalty', t.penalty, 0, 100, t.penaltyHint)}
         </div>
         <Check checked={value.sequential} onChange={(e) => set({ sequential: e.target.checked })}>
           {t.sequential}
+          <span className="text-muted block">{t.sequentialHint}</span>
         </Check>
         <Check checked={value.partial} onChange={(e) => set({ partial: e.target.checked })}>
           {t.partial}
+          <span className="text-muted block">{t.partialHint}</span>
         </Check>
         {timed && (
           <Select
             label={t.expired}
+            hint={say(t.expiredHint)}
             options={t.expireds}
             value={value.expired}
             onChange={(e) =>
@@ -220,8 +225,8 @@ export function QuizFields({ courseId, value, onChange, errors, window }: Props)
             }
           />
         )}
-        {timed && value.expired === 'GRACE' && number('grace', t.grace, 1, 60)}
-        {Number(value.attempts) > 1 && number('delay', t.delay, 0, 10080)}
+        {timed && value.expired === 'GRACE' && number('grace', t.grace, 1, 60, t.graceHint)}
+        {Number(value.attempts) > 1 && number('delay', t.delay, 0, 10080, t.delayHint)}
         <Bands value={value} set={set} errors={errors} />
         <Access value={value} set={set} errors={errors}>
           {number('max_exits', t.maxExits, 1, 20, t.maxExitsHint, null)}
@@ -381,6 +386,7 @@ function Bands({ value, set, errors }: PartProps) {
   return (
     <Rows
       label={t.bands}
+      hint={t.bandsHint}
       error={errors['graded.bands']}
       count={value.bands.length}
       min={0}
@@ -436,6 +442,7 @@ function Access({ value, set, errors, children }: PartProps & { children: React.
       <p className="text-muted">{t.accessNow}</p>
       <Check checked={value.has_code} onChange={(e) => set({ has_code: e.target.checked })}>
         {t.hasCode}
+        <span className="text-muted block">{t.hasCodeHint}</span>
       </Check>
       {value.has_code && (
         <Field

@@ -21,6 +21,13 @@ interface ChallengeBank
     public function topics(?array $courseIds): array;
 
     /**
+     * Cuántas quedan fuera solo porque no tienen nivel: se dice al elegir, para que nadie las busque.
+     *
+     * @param  list<string>|null  $courseIds
+     */
+    public function withoutLevel(?array $courseIds): int;
+
+    /**
      * Sigue el intento que dejó a medias o empieza otro, con otras preguntas.
      *
      * @param  list<string>  $topicIds

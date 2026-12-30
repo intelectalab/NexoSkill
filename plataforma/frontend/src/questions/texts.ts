@@ -8,6 +8,11 @@ export const texts = {
   cancel: 'Cancelar',
   close: 'Cerrar',
   save: 'Guardar',
+  /** Al armar una práctica por niveles o un reto. */
+  withoutLevel: (n: number) =>
+    n === 1
+      ? 'Hay 1 pregunta sin nivel: no entra aquí. Ponle uno en el banco si quieres usarla.'
+      : `Hay ${String(n)} preguntas sin nivel: no entran aquí. Ponles uno en el banco, todas a la vez, si quieres usarlas.`,
   levels: {
     1: '1 · Para empezar',
     2: '2 · Básico',

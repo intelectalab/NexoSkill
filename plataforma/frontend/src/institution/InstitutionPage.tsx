@@ -6,6 +6,7 @@ import { type Faces, kids, type Remembered } from '../kids/api';
 import { FacesPage, GardenDoor, RememberedPage } from '../kids/FacesPage';
 import { KidsHome } from '../kids/KidsHome';
 import { texts as kidsTexts } from '../kids/texts';
+import { setLimits } from '../limits';
 import { moodle } from '../moodle/api';
 import { ChooseForMoodle } from '../moodle/ChooseForMoodle';
 import { landingUrl } from '../place';
@@ -27,6 +28,7 @@ import { childLook, drawnAs } from '../theme/look';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import type { PhoneSetup } from '../ui/SecondStep';
+import { allSites, type Site, SitesContext } from '../ui/text/sites';
 import {
   api,
   type Institution,
@@ -184,6 +186,15 @@ async function kidsDoor(institution: Institution): Promise<View | null> {
 }
 
 export function InstitutionPage() {
+  const [sites, setSites] = useState(allSites);
+  return (
+    <SitesContext value={sites}>
+      <Pages onSites={setSites} />
+    </SitesContext>
+  );
+}
+
+function Pages({ onSites }: { onSites: (sites: Site[]) => void }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [view, setView] = useState<View>({ kind: 'sign-in' });
   const [attempt, setAttempt] = useState(0);
@@ -247,6 +258,8 @@ export function InstitutionPage() {
         ['/', DOOR_PATH].includes(currentPath())
       )
         setView({ kind: 'garden' });
+      setLimits(institution.file_limits);
+      if (institution.embed_sites) onSites(institution.embed_sites);
       setState({ kind: 'ready', institution });
     };
     load().catch((error: unknown) => {
@@ -254,7 +267,7 @@ export function InstitutionPage() {
       setState(problems[asApiError(error).code ?? ''] ?? { kind: 'error' });
     });
     return () => controller.abort();
-  }, [attempt, outsider, entry, visit, fromMoodle, home]);
+  }, [attempt, outsider, entry, visit, fromMoodle, home, onSites]);
 
   const look = state.kind === 'ready' ? state.institution : null;
   // La pantalla de los niños se ve así aunque la institución tenga también colegio

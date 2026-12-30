@@ -40,6 +40,11 @@ final readonly class RunPractice implements PracticeBank
         });
     }
 
+    public function withoutLevel(array $courseIds): int
+    {
+        return $this->asServer(fn (): int => $this->bank->withoutLevel($courseIds));
+    }
+
     public function concept(string $topicId): string
     {
         return (string) $this->asServer(fn (): ?string => DB::table('skills')->where('id', $topicId)->value('concept_text'));

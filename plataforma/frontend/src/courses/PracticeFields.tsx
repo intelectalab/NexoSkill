@@ -25,10 +25,20 @@ export function PracticeFields({
   onChange: (next: PracticeChoice) => void;
   errors: Record<string, string>;
 }) {
-  const [topics, error] = useLoad((signal) => courses.practiceTopics(courseId, signal), courseId);
-  if (topics === null)
+  const [found, error] = useLoad((signal) => courses.practiceTopics(courseId, signal), courseId);
+  if (found === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
-  if (topics.length === 0) return <Notice>{t.none}</Notice>;
+  const { topics, withoutLevel } = found;
+  const left = withoutLevel > 0 && (
+    <p className="text-warn">{questions.withoutLevel(withoutLevel)}</p>
+  );
+  if (topics.length === 0)
+    return (
+      <div className="grid gap-3">
+        <Notice>{t.none}</Notice>
+        {left}
+      </div>
+    );
   const levels = topics.find((x) => x.id === value.topic)?.levels ?? [];
   return (
     <div className="grid gap-4">
@@ -58,6 +68,7 @@ export function PracticeFields({
         error={errors.level}
       />
       <p className="text-muted">{t.hint}</p>
+      {left}
     </div>
   );
 }

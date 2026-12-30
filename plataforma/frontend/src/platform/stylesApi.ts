@@ -1,6 +1,7 @@
 import { request } from '../http';
 import type { Level } from '../theme/palette';
 import type { FullStyle } from '../theme/presets';
+import type { Site } from '../ui/text/sites';
 
 export interface InstitutionStyle extends FullStyle {
   id: string;
@@ -9,6 +10,8 @@ export interface InstitutionStyle extends FullStyle {
   /** Su plan trae marca propia: sin ella, el estilo se guarda pero no se ve. */
   own_brand: boolean;
   classic_look?: boolean;
+  /** De qué sitios puede mostrar algo en sus textos. */
+  embed_sites?: Site[];
 }
 export interface SavedStyle extends FullStyle {
   id: string;
@@ -23,6 +26,10 @@ export const stylesApi = {
   put: (id: string, { brand_color, style, look }: FullStyle) =>
     request<{ data: InstitutionStyle }>('PUT', of(id), {
       body: { brand_color, style, look },
+    }).then(data),
+  embed: (id: string, sites: Site[]) =>
+    request<{ data: InstitutionStyle }>('PUT', `/platform/institutions/${id}/embed-sites`, {
+      body: { sites },
     }).then(data),
   saved: (signal: AbortSignal) =>
     request<{ data: SavedStyle[] }>('GET', '/platform/styles', { signal }).then(data),

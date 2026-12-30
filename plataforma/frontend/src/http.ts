@@ -1,4 +1,5 @@
 import { hrefOf } from './router';
+import { follow, named } from './transfers';
 
 export class ApiError extends Error {
   constructor(
@@ -53,9 +54,74 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 interface Options {
   body?: unknown;
   signal?: AbortSignal;
+  /** Quien lo envía ya muestra cómo va. */
+  quiet?: boolean;
 }
 
 const CSRF_EXPIRED = 419;
+export const CANCELLED = 'CANCELLED';
+
+const fileIn = (body: unknown): File | null =>
+  body instanceof FormData
+    ? ([...body.values()].find((value): value is File => value instanceof File) ?? null)
+    : null;
+
+/** Un archivo va por aquí: `fetch` no dice cuánto se envió. Si se corta la conexión, espera a que se pida otra vez. */
+function upload(
+  method: Method,
+  url: string,
+  headers: Record<string, string>,
+  { body, signal }: Options,
+  file: File,
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    let xhr: XMLHttpRequest | null = null;
+    const transfer = follow(file.name);
+    const finish = () => {
+      signal?.removeEventListener('abort', cancel);
+      transfer.done();
+    };
+    const cancel = () => {
+      xhr?.abort();
+      finish();
+      reject(
+        signal?.aborted
+          ? new DOMException('Aborted', 'AbortError')
+          : new ApiError(0, CANCELLED, 'Cancelaste la subida.'),
+      );
+    };
+    const start = () => {
+      xhr = new XMLHttpRequest();
+      xhr.open(method, url);
+      for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+      xhr.upload.onprogress = (e) => {
+        if (!e.lengthComputable) return;
+        const percent = Math.floor((100 * e.loaded) / e.total);
+        transfer.change({ percent, phase: percent === 100 ? 'saving' : 'sending' });
+      };
+      xhr.onload = () => {
+        finish();
+        const { status, responseText } = xhr ?? { status: 0, responseText: '' };
+        // Una respuesta sin contenido no admite ni siquiera un texto vacío
+        resolve(new Response([204, 205, 304].includes(status) ? null : responseText, { status }));
+      };
+      xhr.onerror = () =>
+        transfer.change({
+          phase: 'failed',
+          shown: true,
+          retry: () => {
+            transfer.change({ phase: 'sending', percent: 0, retry: undefined });
+            start();
+          },
+        });
+      transfer.change({ cancel });
+      xhr.send(body as FormData);
+    };
+    signal?.addEventListener('abort', cancel);
+    if (signal?.aborted) cancel();
+    else start();
+  });
+}
 
 async function send(method: Method, path: string, options: Options): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
@@ -64,6 +130,9 @@ async function send(method: Method, path: string, options: Options): Promise<Res
     if (!(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
     headers['X-XSRF-TOKEN'] = csrfToken();
   }
+
+  const file = options.quiet ? null : fileIn(options.body);
+  if (file) return upload(method, hrefOf(`/api/v1${path}`), headers, options, file);
 
   try {
     return await fetch(hrefOf(`/api/v1${path}`), {
@@ -101,6 +170,9 @@ export async function request<T>(method: Method, path: string, options: Options 
     .then((text) => JSON.parse(text, ownLinks) as unknown)
     .catch(() => null);
   if (!response.ok) throw toError(response.status, body);
+  const file = fileIn(options.body);
+  const stored = (body as { data?: { id?: unknown } } | null)?.data?.id;
+  if (file && typeof stored === 'string') named(stored, file.name);
   return body as T;
 }
 

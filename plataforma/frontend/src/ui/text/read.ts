@@ -1,7 +1,8 @@
 /**
  * El texto con formato se guarda como texto simple con marcas, nunca como HTML. Bloques, separados por una línea en blanco:
  *   # Título · ## Subtítulo · - lista · 1. lista · > cita · | tabla | · ![qué se ve](imagen:…) · [[archivo:…|nombre]]
- *   ::: aviso … ::: · ::: columnas … +++ … ::: · ``` código ```
+ *   [[video:https://…]] · [[sitio:https://…]] lo de otro sitio, de los permitidos
+ *   ::: aviso … ::: · ::: aviso informacion … ::: · ::: columnas … +++ … ::: · ``` código ```
  * Dentro de una línea:
  *   \(\frac{1}{2}\) una fórmula de LaTeX · **negrita** · *cursiva* · {_subrayado_} · [texto](https://…) · `x^2 + 1` · {br} · \* para escribir el signo tal cual
  */
@@ -37,7 +38,15 @@ export interface VideoBlock {
   type: 'video';
   url: string;
 }
-export type Embed = ImageBlock | FileBlock | VideoBlock;
+/** Algo de otro sitio, como un Genially o un mapa. Se guarda solo su dirección. */
+export interface SiteBlock {
+  type: 'site';
+  url: string;
+}
+export type Embed = ImageBlock | FileBlock | VideoBlock | SiteBlock;
+/** Sin nada escrito, «warn»: es como se ven los avisos de siempre. */
+export const tones = { warn: '', info: 'informacion', ok: 'correcto', bad: 'atencion' } as const;
+export type Tone = keyof typeof tones;
 export interface ListBlock {
   type: 'list';
   ordered: boolean;
@@ -50,7 +59,7 @@ export type Block =
   | ListBlock
   | { type: 'quote'; of: Inline[][] }
   | { type: 'table'; header: boolean; rows: Inline[][][] }
-  | { type: 'callout'; of: Block[] }
+  | { type: 'callout'; tone: Tone; of: Block[] }
   | { type: 'columns'; of: Block[][] }
   | { type: 'code'; text: string }
   | Embed;
@@ -197,6 +206,7 @@ const IMAGE = new RegExp(
   'u',
 );
 const FILE = new RegExp(`^\\[\\[(archivo|audio):(${ID})\\|([^\\]\\n]*)\\]\\]$`);
+const SITE = /^\[\[sitio:(https:\/\/[^\s\]]+)\]\]$/;
 const VIDEO = /^\[\[video:(https:\/\/[^\s\]]+)\]\]$/;
 const unescape = (text: string) => text.replace(new RegExp(`\\\\([${ESCAPABLE}])`, 'g'), '$1');
 
@@ -224,6 +234,8 @@ function readBlock(text: string): Block {
     };
   const video = VIDEO.exec(text);
   if (video) return { type: 'video', url: video[1] ?? '' };
+  const site = SITE.exec(text);
+  if (site) return { type: 'site', url: site[1] ?? '' };
 
   const lines = text.split('\n');
   const list = readList(lines);
@@ -261,7 +273,10 @@ export function readBlocks(text: string): Read[] {
       flush();
       continue;
     }
-    const opens = loose.length > 0 ? null : /^(?:(```)|::: (aviso|columnas))\s*$/.exec(line);
+    const opens =
+      loose.length > 0
+        ? null
+        : /^(?:(```)|::: (aviso|columnas)(?: (informacion|correcto|atencion))?)\s*$/.exec(line);
     const end = opens ? closing(lines, i, opens[1] ?? ':::') : -1;
     if (!opens || end === -1) {
       loose.push(line);
@@ -270,9 +285,10 @@ export function readBlocks(text: string): Read[] {
     const inside = lines.slice(i + 1, end);
     const source = lines.slice(i, end + 1).join('\n');
     if (opens[1]) out.push({ block: { type: 'code', text: inside.join('\n') }, source });
-    else if (opens[2] === 'aviso')
-      out.push({ block: { type: 'callout', of: blocksOf(inside.join('\n')) }, source });
-    else out.push({ block: { type: 'columns', of: readColumns(inside) }, source });
+    else if (opens[2] === 'aviso') {
+      const tone = (Object.keys(tones) as Tone[]).find((k) => tones[k] === opens[3]) ?? 'warn';
+      out.push({ block: { type: 'callout', tone, of: blocksOf(inside.join('\n')) }, source });
+    } else out.push({ block: { type: 'columns', of: readColumns(inside) }, source });
     i = end;
   }
   flush();
@@ -320,6 +336,7 @@ const plainBlock = (b: Block): string => {
     case 'audio':
       return b.name;
     case 'video':
+    case 'site':
       return '';
   }
 };

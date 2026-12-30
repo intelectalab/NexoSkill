@@ -116,7 +116,7 @@ it('la práctica por niveles se completa al practicar ese tema en ese nivel', fu
     $bank = $this->school->call('GET', "/courses/{$this->course}/bank")->json('data.id');
     $topic = $this->school->call('POST', "/banks/$bank/topics", ['unit' => 'Vida', 'title' => 'Células', 'before' => []])->json('topic_id');
     $this->school->call('POST', "/banks/$bank/questions", question($topic, 'single', ['level' => 2]))->assertCreated();
-    $this->school->call('GET', "/courses/{$this->course}/practice-topics")->assertJsonPath('data', [['id' => $topic, 'unit' => 'Vida', 'title' => 'Células', 'levels' => [2]]]);
+    $this->school->call('GET', "/courses/{$this->course}/practice-topics")->assertJsonPath('data', [['id' => $topic, 'unit' => 'Vida', 'title' => 'Células', 'levels' => [2]]])->assertJsonPath('without_level', 0);
 
     ($this->add)(['type' => 'PRACTICE', 'title' => 'P', 'topic_id' => $topic, 'level' => 4])->assertJsonValidationErrorFor('level');
     ($this->add)(['type' => 'PRACTICE', 'title' => 'P'])->assertJsonValidationErrors(['topic_id', 'level']);

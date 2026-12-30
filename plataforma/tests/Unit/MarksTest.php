@@ -13,6 +13,7 @@ it('un correo o un aviso no lleva marcas', function (string $text, string $plain
     ['Mira [esto](https://a.pe/x) y [la tarea](curso:'.SOME_FILE.')', 'Mira esto (https://a.pe/x) y la tarea'],
     ["Antes\n\n![Un plano](imagen:".SOME_FILE." mediana centro \"Ana\")\n\n[[archivo:".SOME_FILE.'|guía.pdf]]', "Antes\n\nUn plano\n\nguía.pdf"],
     ["::: aviso\nTrae `x^2`\n:::\n\n| a | b |\n|---|---|\n| c | d{br}e |", "Trae x^2\n\na | b\nc | d\ne"],
+    ["::: aviso correcto\nBien\n:::\n\n[[sitio:https://padlet.com/embed/abc]]", "Bien\n\nhttps://padlet.com/embed/abc"],
     ['5 * 3 = 15 y \*tal cual\*', '5 * 3 = 15 y *tal cual*'],
     ["> Cita\n>\n> Dos", "Cita\n\nDos"],
     ["Halla \\(\\frac{a*b}{2}\\)\n\n[[figura 1]]\n\n¿Cuál es?", "Halla fórmula\n\n¿Cuál es?"],

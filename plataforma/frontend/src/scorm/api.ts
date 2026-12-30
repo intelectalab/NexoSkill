@@ -1,4 +1,5 @@
-import { asApiError, request } from '../http';
+import { ApiError, asApiError, CANCELLED, request } from '../http';
+import { follow } from '../transfers';
 
 export interface Package {
   id: string;
@@ -75,6 +76,31 @@ async function upload(
   onProgress: (percent: number) => void,
 ): Promise<Package> {
   const id = crypto.randomUUID();
+  const stop = new AbortController();
+  const transfer = follow(file.name, { cancel: () => stop.abort() });
+  try {
+    await sendParts(course, id, file, stop.signal, (percent) => {
+      transfer.change({ percent, phase: percent === 100 ? 'saving' : 'sending' });
+      onProgress(percent);
+    });
+  } catch (e) {
+    throw stop.signal.aborted ? new ApiError(0, CANCELLED, 'Cancelaste la subida.') : e;
+  } finally {
+    transfer.done();
+  }
+  const { data } = await request<Data<{ id: string }>>('POST', `/courses/${course}/scorm`, {
+    body: { upload: id, name: file.name, size: file.size },
+  });
+  return scorm.package(course, data.id);
+}
+
+async function sendParts(
+  course: string,
+  id: string,
+  file: File,
+  signal: AbortSignal,
+  onProgress: (percent: number) => void,
+): Promise<void> {
   let sent = 0;
   let failures = 0;
   while (sent < file.size) {
@@ -87,21 +113,18 @@ async function upload(
       const { data } = await request<Data<{ received: number }>>(
         'POST',
         `/courses/${course}/scorm/parts`,
-        { body },
+        { body, signal, quiet: true },
       );
       sent = data.received;
       failures = 0;
       onProgress(Math.floor((100 * sent) / file.size));
     } catch (e) {
       const { status } = asApiError(e);
+      if (signal.aborted) throw e;
       if ((status !== 0 && status < 500) || ++failures > 4) throw e;
       await new Promise((resolve) => setTimeout(resolve, failures * 2000));
     }
   }
-  const { data } = await request<Data<{ id: string }>>('POST', `/courses/${course}/scorm`, {
-    body: { upload: id, name: file.name, size: file.size },
-  });
-  return scorm.package(course, data.id);
 }
 
 export const scorm = {

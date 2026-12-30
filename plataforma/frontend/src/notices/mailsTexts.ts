@@ -1,6 +1,7 @@
 export const texts = {
   title: 'Correos automáticos',
-  detail: 'Se envían solos. Cambia el texto o apaga los que no uses.',
+  detail:
+    'Se envían solos. Llevan el logo y el color de tu institución. Cambia el texto o apaga los que no uses.',
   note: 'Apagar un correo no quita el aviso dentro de la plataforma. El de bienvenida lleva el enlace para crear la contraseña: va siempre encendido.',
   search: 'Buscar',
   none: 'No hay ningún correo así.',
@@ -23,7 +24,8 @@ export const texts = {
       const last = all.pop() ?? '';
       return `Puedes usar ${all.length > 0 ? `${all.join(', ')} y ` : ''}${last}.`;
     },
-    greeting: 'Antes del mensaje va «Hola» y su nombre, y al final un botón para entrar.',
+    greeting:
+      'Los datos se cambian solos en cada correo. Antes del mensaje va «Hola» y su nombre, y al final un botón para entrar.',
     usual: 'Volver al texto original',
     save: 'Guardar',
     cancel: 'Cancelar',
@@ -48,21 +50,14 @@ export const texts = {
     save: 'Guardar',
     saved: 'Guardado.',
   },
-  sample: {
-    nombre: 'Camila',
-    curso: 'Circuitos eléctricos I',
-    actividad: 'Problemas resueltos',
-    fecha: '15 de marzo',
-    cuando: 'se cierra mañana a las 23:59',
-    detalle:
-      'Es de Circuitos eléctricos I, tiene 10 preguntas y todavía no lo empiezas. A tu grupo le toma unos 40 minutos.',
-  } as Record<string, string>,
   preview: {
     title: 'Así llega',
-    to: 'Para Camila',
-    hello: 'Hola, Camila:',
-    button: 'Verlo en la plataforma',
-    password: 'Elegir mi contraseña',
-    close: 'Cerrar',
+    detail: 'Con datos de muestra. Quien no vea las imágenes lee su descripción.',
+    subject: 'Asunto:',
+    loading: 'Armando la muestra…',
+  },
+  test: {
+    send: 'Enviarme una prueba',
+    sent: (email: string) => `Va en camino a ${email}.`,
   },
 };

@@ -33,6 +33,13 @@ interface FileCatalog
      */
     public function pictureLink(string $fileId, string $personId): string;
 
+    /**
+     * Varios archivos en un zip. Quien llama ya comprobó que esa persona puede descargar cada uno.
+     *
+     * @param  array<string, string>  $files  identificador → con qué nombre entra
+     */
+    public function zip(array $files, string $name): Response;
+
     /** Entrega una imagen sin enlace firmado. Quien llama ya comprobó que cualquiera la puede ver. */
     public function openPicture(string $fileId): ?Response;
 

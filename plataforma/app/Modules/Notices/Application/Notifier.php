@@ -60,8 +60,8 @@ final readonly class Notifier
             if ($wants !== null && ! $wants->is_enabled) {
                 continue;
             }
-            $texts = $named ? array_map(fn (string $text): string => AutomaticMails::fill($text, ['nombre' => $person['name']]), $written) : $written;
-            $event = ['user_id' => $id, 'key' => $key, ...$person, 'title' => $texts['subject'], 'body' => $texts['body'], 'path' => $path, 'action' => $action];
+            $texts = $named ? AutomaticMails::fillBoth($written, ['nombre' => $person['name']]) : $written;
+            $event = ['user_id' => $id, 'key' => $key, ...$person, 'title' => $texts['subject'], 'body' => $texts['body'], 'path' => $path, 'action' => $action, 'marked' => $named];
             $wants === null || $wants->quiet_hours ? $later["$key|$id"] = $event : $now["$key|$id"] = $event;
         }
         $this->outbox->add(NoticeMail::TOPIC, $now);

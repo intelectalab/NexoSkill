@@ -61,6 +61,13 @@ enum AutomaticMail: string
         }, 'institucion'];
     }
 
+    /** @return array<string, string> datos de muestra, para ver cómo llega */
+    public static function sample(): array
+    {
+        return ['nombre' => 'Camila', 'curso' => 'Circuitos eléctricos I', 'actividad' => 'Problemas resueltos', 'fecha' => '15 de marzo', 'cuando' => 'se cierra mañana a las 23:59',
+            'detalle' => 'Es de Circuitos eléctricos I, tiene 10 preguntas y todavía no lo empiezas. A tu grupo le toma unos 40 minutos.'];
+    }
+
     public function startsOn(): bool
     {
         return $this !== self::Missed;

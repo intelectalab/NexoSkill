@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Files\Http;
 
+use App\Modules\Files\Application\Contracts\TextFiles;
+use App\Modules\Files\Application\Contracts\UploadLimits;
 use App\Modules\Files\Application\StoreAudio;
 use App\Modules\Files\Application\StoreUpload;
 use App\Modules\Files\Domain\FileKind;
@@ -13,6 +15,7 @@ use App\Shared\Files\WordReader;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -25,12 +28,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 final readonly class FileController
 {
     /** Sube un material de curso o el audio de una pregunta. Solo el personal. */
-    public function store(Request $request, StoreUpload $store): JsonResponse
+    public function store(Request $request, StoreUpload $store, UploadLimits $limits): JsonResponse
     {
         $request->validate(['kind' => ['required', Rule::enum(FileKind::class)->only([FileKind::Document, FileKind::Audio, FileKind::Video])], 'for_question' => ['boolean'], 'for_task' => ['boolean']]);
         $kind = FileKind::from($request->string('kind')->value());
-        $request->validate(['file' => ['required', 'file', 'max:'.($kind->maxMegabytes() * 1024)]],
-            ['file.*' => "Sube un archivo de hasta {$kind->maxMegabytes()} MB."]);
+        $most = $limits->now()[$kind === FileKind::Audio ? 'audio' : ($kind === FileKind::Video ? 'video' : 'document')];
+        $request->validate(['file' => ['required', 'file', 'max:'.($most * 1024)]], ['file.*' => "Sube un archivo de hasta $most MB."]);
         $file = $request->file('file');
         assert($file instanceof UploadedFile);
         $purpose = match (true) {
@@ -119,6 +122,32 @@ final readonly class FileController
     public function logo(TenantContext $context): StreamedResponse|JsonResponse
     {
         return self::settingsImage($context, 'logo_file_id', 'logo.webp');
+    }
+
+    /** El logo en PNG, para los correos: Outlook no abre WebP. */
+    public function mailLogo(TenantContext $context): Response
+    {
+        return self::png($context->elevate(fn () => DB::table('tenant_settings')->join('files', 'files.id', '=', 'tenant_settings.logo_file_id')->where('files.scan_status', 'CLEAN')->first(['files.disk', 'files.path'])));
+    }
+
+    /** Una imagen que alguien puso en un correo automático. */
+    public function mailImage(string $file, TenantContext $context): Response
+    {
+        return self::png($context->elevate(fn () => DB::table('files')->where('id', $file)->where('purpose', TextFiles::PURPOSE)->where('visibility', 'public')->where('mime_type', 'image/webp')->where('scan_status', 'CLEAN')->first(['disk', 'path'])));
+    }
+
+    private static function png(?stdClass $row): Response
+    {
+        abort_if($row === null, 404);
+        $image = imagecreatefromstring((string) Storage::disk($row->disk)->get($row->path));
+        abort_if($image === false, 404);
+        // Un correo mide 480 puntos de ancho: al doble se ve nítido y pesa poco
+        $small = imagesx($image) > 960 ? (imagescale($image, 960) ?: $image) : $image;
+        imagesavealpha($small, true);
+        ob_start();
+        imagepng($small, null, 9);
+
+        return new HttpResponse((string) ob_get_clean(), 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'public, max-age=86400', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'; sandbox"]);
     }
 
     /** La foto de su entrada, también para cualquiera. */

@@ -733,6 +733,18 @@
     border-left: 4px solid var(--color-warn);
     border-radius: 0.25rem;
     padding: 1rem;
+    &[data-tone='info'] {
+      background: var(--color-soft);
+      border-color: var(--color-brand-ink);
+    }
+    &[data-tone='ok'] {
+      background: var(--color-ok-soft);
+      border-color: var(--color-ok);
+    }
+    &[data-tone='bad'] {
+      background: var(--color-bad-soft);
+      border-color: var(--color-bad);
+    }
   }
   & .text-columns {
     display: grid;

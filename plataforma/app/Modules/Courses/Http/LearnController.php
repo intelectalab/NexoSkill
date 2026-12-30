@@ -12,6 +12,7 @@ use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Symfony\Component\HttpFoundation\Response;
 
 /** Lo que ve el alumno: siempre la versión publicada. */
 final readonly class LearnController
@@ -94,6 +95,14 @@ final readonly class LearnController
     public function item(string $course, string $item): JsonResponse
     {
         return new JsonResponse(['data' => $this->courses->item($this->person->id(), $course, $item)]);
+    }
+
+    /** Los archivos de una carpeta juntos. Solo entran los que esta persona puede descargar uno por uno. */
+    public function zip(Request $request, string $course, string $item): Response
+    {
+        $request->validate(['only' => ['array', 'max:30'], 'only.*' => ['uuid']]);
+
+        return $this->courses->zip($this->person->id(), $course, $item, $request->has('only') ? $request->array('only') : null);
     }
 
     /** Vuelve a resolver una actividad terminada. */

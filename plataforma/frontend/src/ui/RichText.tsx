@@ -1,4 +1,4 @@
-import { Download, Info } from 'lucide-react';
+import { CircleAlert, CircleCheck, Download, Info, Lightbulb } from 'lucide-react';
 import { Fragment, lazy, type ReactNode, Suspense, useContext, useMemo } from 'react';
 
 import { ChildContext } from '../theme/child';
@@ -13,7 +13,9 @@ import {
   type ListBlock,
   readBlocks,
   type Run,
+  type Tone,
 } from './text/read';
+import { SiteView } from './text/SiteView';
 
 // La librería que las dibuja solo se baja donde hay una
 const LatexFormula = lazy(() =>
@@ -69,6 +71,14 @@ export function WithFormulas({ text }: { text: string }) {
 }
 
 const inner = 'flow-root space-y-3';
+
+/** Cada aviso, con los colores de la institución y su dibujo. */
+const callouts: Record<Tone, [box: string, icon: string, Icon: typeof Info]> = {
+  warn: ['bg-warn-soft border-warn', 'text-warn', Info],
+  info: ['bg-brand-tint border-brand-ink', 'text-brand-ink', Lightbulb],
+  ok: ['bg-ok-soft border-ok', 'text-ok', CircleCheck],
+  bad: ['bg-bad-soft border-bad', 'text-bad', CircleAlert],
+};
 
 function Drawn({ block }: { block: Block }) {
   switch (block.type) {
@@ -132,15 +142,17 @@ function Drawn({ block }: { block: Block }) {
         </div>
       );
     }
-    case 'callout':
+    case 'callout': {
+      const [box, icon, Icon] = callouts[block.tone];
       return (
-        <div role="note" className="bg-warn-soft border-warn flex gap-3 rounded-xl border-l-4 p-4">
-          <Info aria-hidden="true" className="text-warn mt-0.5 size-6 shrink-0" />
+        <div role="note" className={`${box} flex gap-3 rounded-xl border-l-4 p-4`}>
+          <Icon aria-hidden="true" className={`${icon} mt-0.5 size-6 shrink-0`} />
           <div className={`${inner} min-w-0 flex-1`}>
             <All of={block.of} />
           </div>
         </div>
       );
+    }
     case 'columns':
       return (
         <div className={`grid gap-5 ${block.of.length > 2 ? 'md:grid-cols-3' : 'sm:grid-cols-2'}`}>
@@ -167,7 +179,7 @@ function Drawn({ block }: { block: Block }) {
 
 const All = ({ of }: { of: Block[] }) => of.map((block, i) => <Drawn key={i} block={block} />);
 
-/** Una imagen, un archivo, un audio o un video dentro del texto. */
+/** Una imagen, un archivo, un audio, un video o algo de otro sitio dentro del texto. */
 export function EmbedView({ block }: { block: Embed }) {
   const base = useContext(TextFiles);
   const child = useContext(ChildContext);
@@ -198,6 +210,8 @@ export function EmbedView({ block }: { block: Embed }) {
           <Media video={block.url} />
         </Suspense>
       );
+    case 'site':
+      return <SiteView url={block.url} />;
   }
 }
 
@@ -207,7 +221,7 @@ function Figure({ block }: { block: ImageBlock }) {
   return (
     <figure className={`grid gap-1 ${widths[block.size]} ${places[block.place]}`}>
       {kind === 'dibujo' ? (
-        <div role="img" aria-label={block.alt}>
+        <div {...(block.alt ? { role: 'img', 'aria-label': block.alt } : { 'aria-hidden': true })}>
           <Suspense fallback={<div className="h-40" />}>
             <Media drawn={name} />
           </Suspense>

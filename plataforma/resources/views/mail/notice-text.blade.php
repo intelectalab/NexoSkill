@@ -2,8 +2,8 @@ Hola, {!! $name !!}
 
 {!! $title !!}
 
-{!! $body !!}
+{!! $plain !!}
 
 {!! $url !!}
 
-Recibes este correo de {!! $institution !!}. Para dejar de recibir avisos por correo, entra a tu cuenta.
+Recibes este correo de {!! $brand->name !!}. Para dejar de recibir avisos por correo, entra a tu cuenta.

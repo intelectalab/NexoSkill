@@ -6,7 +6,9 @@ use App\Modules\Identity\Mail\AccessLink;
 use App\Modules\Notices\Application\RemindDeadlines;
 use App\Modules\Notices\Application\RemindStudents;
 use App\Modules\Notices\Mail\Notice;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\School;
 
 beforeEach(function (): void {
@@ -91,6 +93,55 @@ it('la bienvenida lleva su texto y nunca pierde el enlace', function (): void {
 
         return str_contains($m->url, '/activar#');
     });
+});
+
+it('cada correo sale con el logo y el color de su institución, y con su formato', function (): void {
+    Storage::fake(config()->string('filesystems.files_disk'));
+    $course = ($this->open)('Costura *fina*', '2027-01-30 12:00:00');
+    ($this->as)('admin');
+    $this->school->call('POST', '/institution/logo', ['logo' => UploadedFile::fake()->image('logo.png', 300, 100)])->assertSuccessful();
+    School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['brand_color' => '#ffd400']);
+    $photo = $this->school->call('POST', '/text-files', ['file' => UploadedFile::fake()->image('patio.png', 1200, 400), 'kind' => 'image'])->assertCreated()->json('data.id');
+    // Mientras no va en un correo, solo la ve quien ingresó
+    $this->school->call('GET', "/mail-images/$photo.png")->assertNotFound();
+    ($this->write)('ENROLLED', 'Entra a {curso}', "Te espera **{curso}**.\n\n- Trae tela\n\n![El patio](imagen:$photo mediana centro)")->assertOk();
+    ($this->enroll)($course, 'ana');
+    Mail::assertSent(Notice::class, function (Notice $m) use ($photo): bool {
+        if (! $m->hasTo('ana@ejemplo.test')) {
+            return false;
+        }
+        $html = $m->render();
+        expect($m->title)->toBe('Entra a Costura *fina*')->and($html)->toContain('Costura *fina*</strong>', '<li', "/api/v1/mail-images/$photo.png", 'alt="El patio"', 'border-top:8px solid #ffd400', 'background:#ffd400;color:#1c1c1c', '/api/v1/institution/logo.png?v=');
+        $m->assertSeeInText('Te espera Costura *fina*.');
+        $m->assertSeeInText('El patio');
+
+        return true;
+    });
+
+    $this->school->call('DELETE', '/session');
+    expect(getimagesizefromstring((string) $this->school->call('GET', "/mail-images/$photo.png")->assertOk()->assertHeader('Content-Type', 'image/png')->getContent())[0])->toBe(960);
+    $this->school->call('GET', '/institution/logo.png')->assertOk()->assertHeader('Content-Type', 'image/png');
+    // La otra institución va con lo suyo
+    $other = new School($this);
+    $other->call('GET', "/mail-images/$photo.png")->assertNotFound();
+    $other->call('GET', '/institution/logo.png')->assertNotFound();
+});
+
+it('se ve y se prueba antes de guardar', function (): void {
+    ($this->as)('admin');
+    $draft = ['subject' => 'Nota en {actividad}', 'body' => 'Hola **{nombre}**, de {institucion}'];
+    $seen = $this->school->call('POST', '/automatic-mails/GRADE/preview', $draft)->assertOk()->assertJsonPath('data.subject', 'Nota en Problemas resueltos')->json('data');
+    expect($seen['html'])->toContain('Camila</strong>, de Colegio de Prueba')->and($seen['home'])->toContain($this->school->slug);
+    $this->school->call('POST', '/automatic-mails/GRADE/preview', ['subject' => '', 'body' => ''])->assertOk();
+
+    $this->school->call('POST', '/automatic-mails/GRADE/test', $draft)->assertOk()->assertJsonPath('data.email', 'admin@ejemplo.test');
+    expect(($this->got)('admin'))->toBe(['Nota en Problemas resueltos']);
+    $this->school->call('POST', '/automatic-mails/GRADE/test', ['subject' => '', 'body' => 'x'])->assertJsonValidationErrorFor('subject');
+    // Nada quedó guardado
+    $this->school->call('GET', '/automatic-mails')->assertJsonPath('data.3.subject', 'Ya tienes nota en {actividad}');
+
+    ($this->as)('docente');
+    $this->school->call('POST', '/automatic-mails/GRADE/test', $draft)->assertForbidden();
 });
 
 it('un día antes avisa, en un solo correo, lo que cada quien no entregó', function (): void {

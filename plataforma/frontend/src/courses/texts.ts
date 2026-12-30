@@ -519,8 +519,11 @@ export const texts = {
       EXTERNAL: 'Cuando la herramienta avisa que terminó. Sin nota, al abrirla',
     } as Partial<Record<ItemType, string>>,
     opensAt: 'Visible desde (opcional)',
+    opensAtHint: 'Antes de esa fecha se ve el nombre, pero no se abre. Vacío: se abre desde ya.',
     closesAt: 'Cierra (opcional)',
+    closesAtHint: 'Después ya no se abre para quien no lo hizo. Vacío: sin plazo.',
     after: 'Se abre',
+    afterHint: 'Para que vayan en orden. No depende de ninguna fecha.',
     nothingBefore: 'Siempre',
     afterItem: (name: string) => `Al terminar «${name}»`,
     view: {
@@ -741,6 +744,10 @@ export const texts = {
     },
     download: 'Descargar',
     downloadOne: (name: string) => `Descargar ${name}`,
+    zipAll: 'Descargar todo junto (.zip)',
+    zipSome: (n: number) =>
+      `Descargar ${n === 1 ? 'el elegido' : `los ${String(n)} elegidos`} (.zip)`,
+    zipOne: (name: string) => `Elegir ${name} para descargar`,
     view: 'Ver',
     viewOne: (name: string) => `Ver ${name}`,
     taller: 'Verlo más grande',

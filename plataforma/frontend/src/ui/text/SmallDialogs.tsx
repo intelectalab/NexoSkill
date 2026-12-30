@@ -10,6 +10,8 @@ import { VisualFormula } from '../formula/VisualFormula';
 import { FormulaField } from '../FormulaField';
 import { Select } from '../Select';
 import { TextCourse } from './place';
+import type { SiteBlock, VideoBlock } from './read';
+import { addressIn, hosts, readSite, siteNames, SitesContext } from './sites';
 import { texts } from './texts';
 
 const Foot = ({
@@ -133,37 +135,60 @@ export function LinkDialog({
   );
 }
 
-export function VideoDialog({
+/** Un video, o algo de otro sitio permitido. Qué es se reconoce por lo que se pega: da igual con qué botón se abrió. */
+export function OutsideDialog({
+  what,
   url: saved,
   onDone,
   onClose,
 }: {
+  what: 'video' | 'site';
   url: string;
-  onDone: (url: string) => void;
+  onDone: (block: VideoBlock | SiteBlock) => void;
   onClose: () => void;
 }) {
-  const t = texts.videos;
+  const t = texts[what === 'video' ? 'videos' : 'sites'];
+  const sites = useContext(SitesContext);
   const [url, setUrl] = useState(saved);
-  const [bad, setBad] = useState(false);
+  const [bad, setBad] = useState<string | null>(null);
   const save = () => {
+    const site = readSite(url);
+    if (site && sites.includes(site.site)) return onDone({ type: 'site', url: site.url });
     // También sirve el código de inserción que dan esos sitios
     const found = (/<iframe[^>]*\ssrc=["']([^"']+)["']/i.exec(url)?.[1] ?? url.trim()).replaceAll(
       '&amp;',
       '&',
     );
-    if (readSource(found) === null || /[\s\]]/.test(found) || !found.startsWith('https://'))
-      return setBad(true);
-    onDone(found);
+    if (readSource(found) !== null && !/[\s\]]/.test(found) && found.startsWith('https://'))
+      return onDone({ type: 'video', url: found });
+    if (what === 'video') return setBad(texts.videos.bad);
+    const host = addressIn(url)?.hostname.replace(/^www\./, '');
+    if (site) return setBad(texts.sites.refused(siteNames[site.site]));
+    const known = sites.find((one) => host !== undefined && hosts[one].test(host));
+    setBad(
+      known
+        ? texts.sites.incomplete(siteNames[known])
+        : host
+          ? texts.sites.refused(host)
+          : texts.sites.bad,
+    );
   };
   return (
     <Dialog title={t.title} onClose={onClose}>
       <div className="grid gap-5" onKeyDown={onEnter(save)}>
         <Field
           label={t.address}
-          hint={t.hint}
+          hint={
+            what === 'video'
+              ? texts.videos.hint
+              : texts.sites.hint(sites.map((one) => siteNames[one]).join(', '))
+          }
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          error={bad ? t.bad : undefined}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            setBad(null);
+          }}
+          error={bad ?? undefined}
         />
         <Foot onSave={save} onClose={onClose} />
       </div>

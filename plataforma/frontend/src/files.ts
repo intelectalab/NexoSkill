@@ -1,5 +1,6 @@
-import { ApiError, request } from './http';
+import { ApiError, asApiError, request } from './http';
 import { megabytes, tooBig } from './limits';
+import { follow, forget, nameOf } from './transfers';
 
 export interface FileInfo {
   id: string;
@@ -36,13 +37,27 @@ export const files = {
     ),
 };
 
+/** El archivo ya está en el servidor: si se corta la conexión, solo hay que volver a preguntar. */
+const asked = (id: string) =>
+  files.status(id).catch((e: unknown) => {
+    if (asApiError(e).status === 0) return 'PENDING' as const;
+    throw e;
+  });
+
 /** Espera a que el antivirus lo revise. */
 export async function scanned(id: string): Promise<FileInfo['status']> {
-  let status = await files.status(id);
-  for (let wait = 0; status === 'PENDING' && wait < 60; wait++) {
-    // Suele tardar menos de un segundo; si el antivirus está ocupado, se espera un poco más cada vez
-    await new Promise((resolve) => setTimeout(resolve, Math.min(1000 + wait * 500, 5000)));
-    status = await files.status(id);
+  const name = nameOf(id);
+  const shown = name === undefined ? null : follow(name, { phase: 'scanning', percent: 100 });
+  try {
+    let status = await asked(id);
+    for (let wait = 0; status === 'PENDING' && wait < 60; wait++) {
+      // Suele tardar menos de un segundo; si el antivirus está ocupado, se espera un poco más cada vez
+      await new Promise((resolve) => setTimeout(resolve, Math.min(1000 + wait * 500, 5000)));
+      status = await asked(id);
+    }
+    return status;
+  } finally {
+    shown?.done();
+    forget(id);
   }
-  return status;
 }

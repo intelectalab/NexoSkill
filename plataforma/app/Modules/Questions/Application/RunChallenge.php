@@ -26,6 +26,11 @@ final readonly class RunChallenge implements ChallengeBank
         return $this->asServer(fn (): array => $this->bank->topics($courseIds));
     }
 
+    public function withoutLevel(?array $courseIds): int
+    {
+        return $this->asServer(fn (): int => $this->bank->withoutLevel($courseIds));
+    }
+
     public function start(string $studentId, string $challengeId, array $topicIds, int $level, array $courseIds, int $size, ?int $minutes): string
     {
         return $this->asServer(function () use ($studentId, $challengeId, $topicIds, $level, $courseIds, $size, $minutes): string {

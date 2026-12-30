@@ -29,6 +29,7 @@ use App\Modules\Notices\Application\Contracts\MailTexts;
 use App\Modules\Notices\Application\NoticeMail;
 use App\Modules\Notices\Application\RemindDeadlines;
 use App\Modules\Notices\Application\RemindStudents;
+use App\Modules\Notices\Application\SampleMail;
 use App\Modules\Notices\Application\WhenToNotify;
 use App\Modules\Notices\Http\AutomaticMailController;
 use App\Modules\Notices\Http\NoticeController;
@@ -69,7 +70,7 @@ final class NoticesServiceProvider extends ServiceProvider
         $this->app->bind(MailTexts::class, AutomaticMails::class);
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RemindStudents)->dailyAt('08:30')->timezone('America/Lima'));
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RemindDeadlines)->everyFifteenMinutes());
-        $this->app->tag(NoticeMail::class, OutboxHandler::TAG);
+        $this->app->tag([NoticeMail::class, SampleMail::class], OutboxHandler::TAG);
     }
 
     public function boot(): void
@@ -116,6 +117,8 @@ final class NoticesServiceProvider extends ServiceProvider
             Route::get('/', [AutomaticMailController::class, 'index']);
             Route::put('{mail}', [AutomaticMailController::class, 'update']);
             Route::put('{mail}/state', [AutomaticMailController::class, 'turn']);
+            Route::post('{mail}/preview', [AutomaticMailController::class, 'preview'])->middleware('throttle:120,1');
+            Route::post('{mail}/test', [AutomaticMailController::class, 'test'])->middleware('throttle:10,1');
         });
 
         Route::prefix('api/v1')->middleware('institution')->group(function (): void {

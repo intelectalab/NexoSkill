@@ -1,17 +1,18 @@
 import { Cancel } from '../ui/Cancel';
-import { useContext, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { PageNote, PageTitle } from '../ui/PageTitle';
 import { asApiError } from '../http';
 import { small } from '../panel/parts';
-import { TemplateContext } from '../template';
+import { hrefOf } from '../router';
 import { Button } from '../ui/Button';
 import { csv, download } from '../ui/csv';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
-import { TextArea } from '../ui/TextArea';
+import { staffTools, TextToolsContext } from '../ui/text/upload';
+import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type AutomaticMail, mails } from './mailsApi';
@@ -211,74 +212,116 @@ function Edit({
   const [subject, setSubject] = useState(mail.subject);
   const [body, setBody] = useState(mail.body);
   const form = useSubmit(async () => onSaved(await mails.write(mail.kind, { subject, body })));
+  const [asked, setAsked] = useState<string | null>(null);
+  const test = useSubmit(async () => {
+    const { email } = await mails.test(mail.kind, { subject, body });
+    setAsked(t.test.sent(email));
+  });
   const changed = subject !== mail.usual.subject || body !== mail.usual.body;
+  const fields = { ...test.fields, ...form.fields };
+  const problem = form.message ?? test.message;
   return (
-    <Dialog title={f.title(mail.name)} onClose={onClose}>
-      <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
-        {form.message && <Notice>{form.message}</Notice>}
-        <Field
-          label={f.subject}
-          maxLength={120}
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-          error={form.fields.subject}
-        />
-        <TextArea
-          label={f.body}
-          rows={6}
-          maxLength={2000}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          error={form.fields.body}
-        />
-        <p className="text-muted">
-          {f.use(mail.variables)} {f.greeting}
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={form.busy}>
-            {f.save}
-          </Button>
-          <Cancel onClose={onClose}>{f.cancel}</Cancel>
-          {changed && (
-            <button
-              type="button"
-              className={small}
-              onClick={() => {
-                setSubject(mail.usual.subject);
-                setBody(mail.usual.body);
-              }}
-            >
-              {f.usual}
-            </button>
-          )}
-        </div>
-      </form>
+    <Dialog title={f.title(mail.name)} size="full" onClose={onClose}>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <form onSubmit={form.onSubmit} className="grid min-w-0 gap-5" noValidate>
+          {problem && <Notice>{problem}</Notice>}
+          <Field
+            label={f.subject}
+            maxLength={120}
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            error={fields.subject}
+          />
+          <TextToolsContext value={staffTools}>
+            <TextEditor
+              label={f.body}
+              size="mail"
+              rows={6}
+              maxLength={2000}
+              variables={mail.variables}
+              value={body}
+              onChange={setBody}
+              error={fields.body}
+            />
+          </TextToolsContext>
+          <p className="text-muted">
+            {f.use(mail.variables)} {f.greeting}
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" disabled={form.busy}>
+              {f.save}
+            </Button>
+            <Button look="plain" disabled={test.busy} onClick={test.run}>
+              {t.test.send}
+            </Button>
+            <Cancel onClose={onClose}>{f.cancel}</Cancel>
+            {changed && (
+              <button
+                type="button"
+                className={small}
+                onClick={() => {
+                  setSubject(mail.usual.subject);
+                  setBody(mail.usual.body);
+                }}
+              >
+                {f.usual}
+              </button>
+            )}
+          </div>
+          <p role="status" className={asked && !test.busy ? 'text-ok font-semibold' : 'sr-only'}>
+            {asked}
+          </p>
+        </form>
+        <Sample kind={mail.kind} subject={subject} body={body} />
+      </div>
     </Dialog>
   );
 }
 
-/** Con datos de muestra. */
 function Preview({ mail, onClose }: { mail: AutomaticMail; onClose: () => void }) {
-  const { place } = useContext(TemplateContext);
-  const p = t.preview;
-  const fill = (text: string) =>
-    text.replace(/\{(\w+)\}/g, (whole, key: string) =>
-      key === 'institucion' ? (place?.name ?? whole) : (t.sample[key] ?? whole),
-    );
   return (
-    <Dialog title={p.title} onClose={onClose}>
-      <div className="grid gap-4">
-        <p className="text-muted">{p.to}</p>
-        <div className="border-line border-t-brand grid gap-3 rounded-xl border border-t-8 p-5">
-          <p className="font-bold">{place?.name}</p>
-          <p>{p.hello}</p>
-          <p className="text-2xl leading-tight font-bold break-words">{fill(mail.subject)}</p>
-          <p className="break-words whitespace-pre-line">{fill(mail.body)}</p>
-          <p className="bg-brand text-on-brand justify-self-start rounded-full px-5 py-2.5 font-bold">
-            {mail.can_stop ? p.button : p.password}
-          </p>
-        </div>
-      </div>
+    <Dialog title={mail.name} wide onClose={onClose}>
+      <Sample kind={mail.kind} subject={mail.subject} body={mail.body} />
     </Dialog>
+  );
+}
+
+/** El correo de verdad, armado por el servidor con datos de muestra. En un marco: su aspecto no se mezcla con el de la página. */
+function Sample({ kind, subject, body }: { kind: string; subject: string; body: string }) {
+  const p = t.preview;
+  // Se pide cuando deja de escribir
+  const [asked, setAsked] = useState({ subject, body });
+  useEffect(() => {
+    const timer = setTimeout(() => setAsked({ subject, body }), 500);
+    return () => clearTimeout(timer);
+  }, [subject, body]);
+  const [shown, error] = useLoad(
+    (signal) => mails.preview(kind, asked, signal),
+    JSON.stringify([kind, asked]),
+  );
+  const [last, setLast] = useState(shown);
+  if (shown !== null && shown !== last) setLast(shown);
+  return (
+    <section aria-label={p.title} className="grid min-w-0 gap-2">
+      <h3 className="text-lg font-bold">{p.title}</h3>
+      <p className="text-muted">{p.detail}</p>
+      {error && <Notice>{error}</Notice>}
+      {last === null ? (
+        !error && <p role="status">{p.loading}</p>
+      ) : (
+        <>
+          <p className="break-words">
+            <b>{p.subject}</b> {last.subject}
+          </p>
+          <iframe
+            title={p.title}
+            // Sin programas ni enlaces que se lleven la página
+            sandbox="allow-same-origin"
+            srcDoc={last.html.replaceAll(last.home, location.origin + hrefOf(''))}
+            className="border-line h-[32rem] w-full rounded-xl border"
+          />
+        </>
+      )}
+    </section>
   );
 }

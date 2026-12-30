@@ -6,6 +6,7 @@ import { FreeBank } from '../../questions/FreeBank';
 import { type FreeImage, images, type LibraryImage } from '../../questions/images';
 import { texts as questionTexts } from '../../questions/texts';
 import { Button } from '../Button';
+import { Check } from '../Check';
 import { Dialog } from '../Dialog';
 import { DropImage } from '../DropImage';
 import { Field } from '../Field';
@@ -48,11 +49,14 @@ const remember = () => {
 
 /** Subir, elegir de la biblioteca o un dibujo; y siempre, qué se ve en ella. */
 export function ImageDialog({
+  plain = false,
   editing,
   dropped,
   onDone,
   onClose,
 }: {
+  /** Para un correo: sin dibujos, tamaño ni posición, que cada programa entiende a su manera. */
+  plain?: boolean;
   editing: ImageBlock | null;
   /** La que se pegó o se arrastró al texto. */
   dropped: File | null;
@@ -75,7 +79,11 @@ export function ImageDialog({
     editing ?? { type: 'image', ref: '', alt: '', size: 'mediana', place: 'centro', credit: '' },
   );
   const [missing, setMissing] = useState(false);
+  /** Salió del campo sin escribir qué se ve: se le avisa ahí mismo, no al final. */
+  const [passed, setPassed] = useState(false);
+  const [decorative, setDecorative] = useState(editing !== null && editing.alt === '');
   const set = (change: Partial<ImageBlock>) => setDraft((now) => ({ ...now, ...change }));
+  const alt = decorative ? '' : draft.alt.trim();
   const hasImage = file !== null || picked !== null || free !== null || draft.ref !== '';
   // A quién se debe una de un banco libre no se escribe ni se borra
   const owed =
@@ -87,10 +95,10 @@ export function ImageDialog({
     let ref = draft.ref;
     if (file) ref = `imagen:${(await tools.upload(file, 'image')).id}`;
     else if (free) {
-      const taken = await images.takeFree(free.key, draft.alt.trim());
+      const taken = await images.takeFree(free.key, alt || creditOf(free));
       ref = `imagen:${(await tools.copy(taken.id)).id}`;
     } else if (picked) ref = `imagen:${(await tools.copy(picked.id)).id}`;
-    onDone({ ...draft, ref });
+    onDone({ ...draft, alt, ref });
   });
   const choose = (next: File) => {
     setFile(next);
@@ -99,7 +107,7 @@ export function ImageDialog({
     setFree(null);
   };
   const tabs = (Object.keys(t.tabs) as Tab[]).filter((k) =>
-    k === 'library' ? isStaff : k !== 'free' || hasFree === true,
+    k === 'library' ? isStaff : k === 'drawings' ? !plain : k !== 'free' || hasFree === true,
   );
   const drawn = draft.ref.startsWith('dibujo:') ? draft.ref.slice(7) : null;
   const shown = file
@@ -192,39 +200,49 @@ export function ImageDialog({
         <Field
           label={t.alt}
           hint={t.altHint}
-          value={draft.alt}
+          value={decorative ? '' : draft.alt}
           maxLength={300}
+          required
+          disabled={decorative}
           onChange={(e) => set({ alt: e.target.value })}
-          error={missing && draft.alt.trim() === '' ? t.noAlt : undefined}
+          onBlur={() => setPassed(true)}
+          error={!decorative && (missing || passed) && alt === '' ? t.noAlt : undefined}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Select
-            label={t.size}
-            options={t.sizes}
-            value={draft.size}
-            onChange={(e) => set({ size: e.target.value as ImageSize })}
-          />
-          <Select
-            label={t.place}
-            options={t.places}
-            value={draft.place}
-            onChange={(e) => set({ place: e.target.value as ImagePlace })}
-          />
-        </div>
-        <Field
-          label={t.credit}
-          readOnly={owed}
-          hint={owed ? t.freeCredit : t.creditHint}
-          value={draft.credit}
-          {...(owed ? {} : { maxLength: 200 })}
-          onChange={(e) => set({ credit: e.target.value })}
-        />
+        <Check checked={decorative} onChange={(e) => setDecorative(e.target.checked)}>
+          {t.decorative}
+        </Check>
+        {!plain && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Select
+                label={t.size}
+                options={t.sizes}
+                value={draft.size}
+                onChange={(e) => set({ size: e.target.value as ImageSize })}
+              />
+              <Select
+                label={t.place}
+                options={t.places}
+                value={draft.place}
+                onChange={(e) => set({ place: e.target.value as ImagePlace })}
+              />
+            </div>
+            <Field
+              label={t.credit}
+              readOnly={owed}
+              hint={owed ? t.freeCredit : t.creditHint}
+              value={draft.credit}
+              {...(owed ? {} : { maxLength: 200 })}
+              onChange={(e) => set({ credit: e.target.value })}
+            />
+          </>
+        )}
         {done.message && <Notice>{done.fields.file ?? done.message}</Notice>}
         <div className="flex flex-wrap gap-3">
           <Button
             disabled={done.busy}
             onClick={() => {
-              const ready = hasImage && draft.alt.trim() !== '';
+              const ready = hasImage && (decorative || alt !== '');
               setMissing(!ready);
               if (ready) done.run();
             }}

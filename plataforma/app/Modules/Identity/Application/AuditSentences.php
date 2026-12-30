@@ -35,6 +35,8 @@ final class AuditSentences
         'person.authorized' => ['people', 'registró la autorización del apoderado de {person}'],
         'person.authorization_withdrawn' => ['people', 'retiró la autorización del apoderado de {person}'],
         'institution.own_fields' => ['institution', 'cambió los datos propios que se piden: {names}'],
+        'institution.file_limits' => ['institution', 'cambió cuánto puede pesar cada archivo'],
+        'institution.embed_sites' => ['institution', 'cambió de qué sitios se puede incrustar contenido'],
         'institution.enroll_ways' => ['institution', 'cambió cómo pueden entrar los alumnos a los cursos'],
         'institution.birth_date' => ['institution', 'cambió si se exige la fecha de nacimiento: {asks}'],
         'guests.link_opened' => ['people', 'compartió un curso con un enlace para invitados, hasta el {until}'],

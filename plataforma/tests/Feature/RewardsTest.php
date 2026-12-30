@@ -279,3 +279,12 @@ it('el historial muestra las últimas prácticas que respondió', function (): v
     ($this->as)('beto');
     expect($this->school->call('GET', '/practice/history')->json('data'))->toBe([]);
 });
+
+it('dice cuántas preguntas quedan fuera de los retos por no tener nivel', function (): void {
+    ($this->make)(2);
+    ($this->make)(3, ['level' => null]);
+    ($this->make)(1, ['level' => null, 'exam_only' => true]);
+    $this->school->call('GET', '/rewards/manage')->assertOk()->assertJsonPath('data.without_level', 3);
+    $course = $this->school->call('POST', '/courses', ['title' => 'Historia'])->json('data.id');
+    $this->school->call('GET', "/courses/$course/practice-topics")->assertJsonPath('without_level', 3)->assertJsonPath('data.0.levels', [2]);
+});

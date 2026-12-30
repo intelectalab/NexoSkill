@@ -31,6 +31,20 @@ it('el equipo le pone su estilo a una institución, ella lo ve y la otra no camb
     ($this->team)('PUT', '/institutions/'.Str::uuid().'/style', $this->style)->assertNotFound();
 });
 
+it('el equipo elige de qué sitios puede incrustar cada institución', function (): void {
+    $url = "/institutions/{$this->school->tenant}/embed-sites";
+    $all = ['GENIALLY', 'MAPS', 'DRIVE', 'PADLET', 'H5P', 'WOOCLAP'];
+    $this->school->call('GET', '/institution')->assertJsonPath('data.embed_sites', $all);
+    ($this->team)('PUT', $url, ['sites' => ['MAPS', 'OTRO']])->assertJsonValidationErrorFor('sites.1');
+    ($this->team)('PUT', $url, ['sites' => ['PADLET', 'MAPS']])->assertOk()->assertJsonPath('data.embed_sites', ['MAPS', 'PADLET']);
+    ($this->team)('PUT', $url, ['sites' => ['MAPS', 'PADLET']])->assertOk();
+    expect($this->school->audit($this->school->tenant))->toBe(['institution.embed_sites']);
+    $this->school->call('GET', '/institution')->assertJsonPath('data.embed_sites', ['MAPS', 'PADLET']);
+    (new School($this))->call('GET', '/institution')->assertJsonPath('data.embed_sites', $all);
+    ($this->team)('PUT', $url, ['sites' => []])->assertOk()->assertJsonPath('data.embed_sites', []);
+    ($this->team)('PUT', $url, ['sites' => []], platformAdmin(role: 'Cobros'))->assertForbidden();
+});
+
 it('guarda estilos para repetirlos: el mismo nombre lo reemplaza', function (): void {
     $name = 'Estilo '.Str::random(6);
     $find = fn (array $list): ?array => collect($list)->firstWhere('name', $name);

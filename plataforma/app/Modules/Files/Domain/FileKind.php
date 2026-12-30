@@ -48,13 +48,4 @@ enum FileKind: string
     {
         return $this === self::Audio ? str_replace('video/', 'audio/', $mime) : str_replace('video/x-m4v', 'video/mp4', $mime);
     }
-
-    public function maxMegabytes(): int
-    {
-        return match ($this) {
-            self::Audio, self::Video => 30,
-            self::Work, self::Document => 25,
-            self::Image => 5,
-        };
-    }
 }

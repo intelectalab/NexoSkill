@@ -33,9 +33,11 @@ http://127.0.0.1:8081 {
 
 # Lo que puede cargar una página
 (pagina) {
-	# Los sitios de fuera son los reproductores de video que admite una lección
+	# script-src: los reproductores de video que admite una lección
+	# frame-src: un enlace que el docente muestra en la página, o lo que incrusta de un sitio permitido. Va en un marco cerrado,
+	# sin acceso a esta página; qué sitios se admiten lo decide la aplicación
 	# style-src-attr: el editor visual de fórmulas pone medidas en sus elementos; no permite hojas de estilo ni código
-	header Content-Security-Policy "default-src 'none'; script-src 'self' https://www.youtube.com https://player.vimeo.com https://assets.mediadelivery.net; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: https:; connect-src 'self' https://vimeo.com; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://iframe.mediadelivery.net {$CONTENT_URL}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+	header Content-Security-Policy "default-src 'none'; script-src 'self' https://www.youtube.com https://player.vimeo.com https://assets.mediadelivery.net; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: https:; connect-src 'self' https://vimeo.com; frame-src 'self' https: {$CONTENT_URL}; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 }
 
 # Recibe a los visitantes y pide sus certificados

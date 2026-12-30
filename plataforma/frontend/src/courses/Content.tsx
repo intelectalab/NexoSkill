@@ -38,12 +38,17 @@ export function Content({
   item,
   page,
   setPage,
+  zip,
 }: {
   item: OpenItem;
   page: number;
   setPage: (n: number) => void;
+  /** De dónde se bajan juntos los archivos de una carpeta. */
+  zip?: string;
 }) {
   const { content } = item;
+  /** Los que se marcaron para bajar juntos. Ninguno: todos. */
+  const [marked, setMarked] = useState<string[]>([]);
   const [reading, setReading] = useState<{ name: string; read: string } | null>(null);
   /** El PDF que se está mirando. Uno solo ya sale abierto. */
   const [shown, setShown] = useState(content.file?.id ?? null);
@@ -131,12 +136,38 @@ export function Content({
     case 'DOCUMENT':
     case 'FOLDER': {
       const list = content.file ? [content.file] : (content.files ?? []);
+      const together = zip !== undefined && content.download !== false && list.length > 1;
       return (
         <div className="grid gap-4">
           {about}
+          {together && (
+            <a
+              href={`${zip}${marked.length > 0 ? `?${marked.map((id) => `only[]=${id}`).join('&')}` : ''}`}
+              download
+              className={`${fileLink} border-line justify-self-start border`}
+            >
+              <Download aria-hidden="true" className="size-5" />
+              {marked.length > 0 ? t.zipSome(marked.length) : t.zipAll}
+            </a>
+          )}
           <ul className="sheet divide-line divide-y">
             {list.map((file) => (
               <li key={file.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-3">
+                {together && (
+                  <input
+                    type="checkbox"
+                    aria-label={t.zipOne(file.name)}
+                    checked={marked.includes(file.id)}
+                    onChange={() =>
+                      setMarked((now) =>
+                        now.includes(file.id)
+                          ? now.filter((id) => id !== file.id)
+                          : [...now, file.id],
+                      )
+                    }
+                    className="accent-brand size-6 shrink-0"
+                  />
+                )}
                 <FileText aria-hidden="true" className="text-brand-ink size-6 shrink-0" />
                 <span className="min-w-0 flex-1 basis-40">
                   <span className="block font-semibold break-all">{file.name}</span>

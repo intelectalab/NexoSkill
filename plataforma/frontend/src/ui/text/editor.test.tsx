@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
@@ -107,21 +107,84 @@ test('la barra corta no trae lo del editor completo', async () => {
     expect(screen.queryByRole('button', { name })).toBeNull();
 });
 
-test('al poner un aviso o columnas se sigue escribiendo adentro', async () => {
+test('cada bloque trae su barra: se cambia, y al quitarlo queda lo escrito', async () => {
+  await open('Antes');
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Aviso' }), 'Correcto');
+  // Se sigue escribiendo adentro: su barra aparece sola
+  const callout = await screen.findByRole('toolbar', { name: 'Cambiar el aviso' });
+  expect(within(callout).getByLabelText('Clase de aviso')).toHaveValue('ok');
+  paste(screen.getByRole('textbox', { name: 'Contenido' }), { 'text/html': '<p>Bien</p>' });
+  await waitFor(() => expect(last()).toContain('::: aviso correcto\nBien\n:::'));
+  await userEvent.selectOptions(within(callout).getByLabelText('Clase de aviso'), 'Advertencia');
+  await waitFor(() => expect(last()).toContain('::: aviso\nBien\n:::'));
+  await userEvent.click(within(callout).getByRole('button', { name: 'Quitar el aviso' }));
+  await waitFor(() => expect(last()).toMatch(/Bien/));
+  expect(last()).not.toContain(':::');
+});
+
+test('las columnas se agregan y se quitan sin perder lo de dentro', async () => {
+  const box = await open('::: columnas\nUno\n+++\nDos\n:::');
+  await userEvent.click(within(box).getByText('Uno'));
+  // jsdom no sabe dónde se tocó: el cursor va a mano
+  const range = document.createRange();
+  range.selectNodeContents(within(box).getByText('Uno'));
+  getSelection()?.removeAllRanges();
+  getSelection()?.addRange(range);
+  fireEvent(document, new Event('selectionchange'));
+  const bar = await screen.findByRole('toolbar', { name: 'Cambiar las columnas' });
+  await userEvent.click(within(bar).getByRole('button', { name: '+ Columna' }));
+  expect(within(bar).getByRole('button', { name: '+ Columna' })).toBeDisabled();
+  await userEvent.click(within(bar).getByRole('button', { name: 'Quitar esta columna' }));
+  await waitFor(() => expect(last()).toMatch(/Uno[\s\S]*Dos/));
+  await userEvent.click(within(bar).getByRole('button', { name: 'Quitar las columnas' }));
+  await waitFor(() => expect(last()).toBe('Uno\n\nDos'));
+});
+
+test('la vista con marcas guarda lo que se puede leer y conserva lo anterior si no', async () => {
+  await open('Hola');
+  await userEvent.click(screen.getByRole('button', { name: 'Ver con marcas' }));
+  const source = screen.getByRole('textbox', { name: 'Texto con marcas' });
+  expect(source).toHaveValue('Hola');
+  fireEvent.change(source, { target: { value: '# Hola\n\n::: aviso\nx' } });
+  expect(screen.getByRole('alert')).toHaveTextContent('Línea 3');
+  expect(said).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Volver al editor' })).toBeDisabled();
+  fireEvent.change(source, { target: { value: '# Hola\n\n::: aviso\nx\n:::' } });
+  expect(last()).toBe('# Hola\n\n::: aviso\nx\n:::');
+  await userEvent.click(screen.getByRole('button', { name: 'Volver al editor' }));
+  expect(await screen.findByRole('heading', { name: 'Hola' })).toBeVisible();
+});
+
+test('incrustar reconoce el sitio, y uno que no está permitido lo dice', async () => {
   await open('');
-  await userEvent.click(screen.getByRole('button', { name: 'Aviso' }));
-  // El botón queda encendido porque el cursor está dentro del recuadro
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Aviso' })).toHaveAttribute('aria-pressed', 'true'),
-  );
-  await userEvent.click(screen.getByRole('button', { name: 'Aviso' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Columnas' }));
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Columnas' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    ),
-  );
+  await userEvent.click(screen.getByRole('button', { name: 'Incrustar' }));
+  const field = screen.getByLabelText('Enlace o código para insertar');
+  await userEvent.type(field, 'https://otro.pe/algo');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  expect(screen.getByText(/^otro\.pe no está entre los sitios permitidos/)).toBeVisible();
+  await userEvent.clear(field);
+  await userEvent.type(field, 'https://padlet.com/ana');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  expect(screen.getByText(/^Ese enlace de Padlet no se puede mostrar/)).toBeVisible();
+  await userEvent.clear(field);
+  await userEvent.type(field, 'https://padlet.com/ana/muro-abc123def456');
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(last()).toBe('[[sitio:https://padlet.com/embed/abc123def456]]'));
+});
+
+test('una imagen pide decir qué se ve al salir del campo, salvo que sea decorativa', async () => {
+  await open('');
+  const box = screen.getByRole('textbox', { name: 'Contenido' });
+  paste(box, {}, [new File(['x'], 'flor.png', { type: 'image/png' })]);
+  const alt = await screen.findByLabelText('Qué se ve en la imagen');
+  expect(alt).toBeRequired();
+  await userEvent.click(alt);
+  await userEvent.tab();
+  expect(screen.getByText('Escribe qué se ve en la imagen.')).toBeVisible();
+  await userEvent.click(screen.getByLabelText('Es decorativa, no hace falta describirla'));
+  expect(alt).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Insertar' }));
+  await waitFor(() => expect(last()).toContain(`![](imagen:${id} mediana centro)`));
 });
 
 test('las imágenes de Google Docs se traen, y las de otro sitio se avisan', async () => {

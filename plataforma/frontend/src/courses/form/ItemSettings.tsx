@@ -79,6 +79,7 @@ export function ItemSettings({
       {type !== 'TASK' && (
         <Field
           label={t.closesAt}
+          hint={say(t.closesAtHint)}
           type="datetime-local"
           value={toLocal(rule.closes_at)}
           onChange={(e) => set({ closes_at: fromLocal(e.target.value) })}
@@ -142,6 +143,7 @@ export function ItemSettings({
         {counts && <Completion type={type} values={v} set={set} onChange={onChange} />}
         <Field
           label={t.opensAt}
+          hint={say(t.opensAtHint)}
           type="datetime-local"
           value={toLocal(rule.opens_at)}
           onChange={(e) => set({ opens_at: fromLocal(e.target.value) })}
@@ -149,6 +151,7 @@ export function ItemSettings({
         />
         <Select
           label={t.after}
+          hint={say(t.afterHint)}
           options={{
             '': t.nothingBefore,
             ...Object.fromEntries(others.map((o) => [o.id, t.afterItem(o.title)])),

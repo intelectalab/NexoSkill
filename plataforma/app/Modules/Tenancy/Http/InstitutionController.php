@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Tenancy\Http;
 
+use App\Modules\Files\Application\Contracts\UploadLimits;
+use App\Modules\Tenancy\Application\Contracts\EmbedSites;
 use App\Modules\Tenancy\Application\Contracts\Features;
 use App\Modules\Tenancy\Application\Contracts\Look;
 use App\Modules\Tenancy\Application\Template;
@@ -13,14 +15,14 @@ use Illuminate\Support\Facades\DB;
 /** Lo que ve cualquiera que abre la dirección, antes de ingresar. */
 final class InstitutionController
 {
-    public function __invoke(Features $features): JsonResponse
+    public function __invoke(Features $features, UploadLimits $limits): JsonResponse
     {
         // Sin filtro por institución: la base solo muestra la de esta petición.
         $institution = DB::table('tenants')
             ->join('tenant_settings', 'tenant_settings.tenant_id', '=', 'tenants.id')
             ->sole(['tenants.name', 'tenants.kind', 'tenant_settings.brand_color', 'tenant_settings.logo_file_id', 'tenant_settings.level', 'tenant_settings.style', 'tenant_settings.setup_at', 'tenant_settings.look_json', 'tenant_settings.classic_look',
                 'tenant_settings.template_json', 'tenant_settings.login_title', 'tenant_settings.login_text', 'tenant_settings.login_photo_id',
-                'tenant_settings.idle_minutes', 'tenant_settings.legal_name', 'tenant_settings.tax_id', 'tenant_settings.address', 'tenant_settings.kid_doors']);
+                'tenant_settings.idle_minutes', 'tenant_settings.legal_name', 'tenant_settings.tax_id', 'tenant_settings.address', 'tenant_settings.kid_doors', 'tenant_settings.embed_sites']);
 
         $ownBrand = $features->ownBrand();
 
@@ -52,6 +54,9 @@ final class InstitutionController
             // Un colegio con su salón de kinder también las tiene
             'kid_doors' => $institution->kind === 'TEACHER' ? null : DetailsController::doors($institution->kid_doors),
             'idle_minutes' => $institution->idle_minutes,
+            // Lo que se comprueba antes de subir, y de qué sitios se puede incrustar algo en un texto
+            'file_limits' => $limits->now(),
+            'embed_sites' => EmbedSites::of($institution->embed_sites),
             // Los que la ley pide en el libro de reclamaciones
             'legal' => ['name' => $institution->legal_name, 'tax_id' => $institution->tax_id, 'address' => $institution->address],
             'photo' => EntranceController::photoUrl($institution->login_photo_id),

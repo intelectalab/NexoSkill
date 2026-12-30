@@ -85,7 +85,7 @@ final readonly class ContentController
         $this->access->authorize($course);
         $topics = collect($bank->topics([$course]))->sortByDesc(fn (array $t): bool => $t['course_id'] !== null || $t['brought_by'] !== []);
 
-        return new JsonResponse(['data' => $topics->map(fn (array $t): array => ['id' => $t['id'], 'unit' => $t['unit'], 'title' => $t['title'], 'levels' => $t['levels']])->values()->all()]);
+        return new JsonResponse(['data' => $topics->map(fn (array $t): array => ['id' => $t['id'], 'unit' => $t['unit'], 'title' => $t['title'], 'levels' => $t['levels']])->values()->all(), 'without_level' => $bank->withoutLevel([$course])]);
     }
 
     public function deleteSection(string $section): JsonResponse

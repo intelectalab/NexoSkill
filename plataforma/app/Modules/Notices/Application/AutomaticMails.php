@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Notices\Application;
 
+use App\Modules\Files\Application\Contracts\TextFiles;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Notices\Application\Contracts\MailTexts;
 use App\Modules\Notices\Domain\AutomaticMail;
 use App\Modules\Tenancy\Application\Contracts\Features;
 use App\Shared\Tenancy\TenantContext;
+use App\Shared\Text\MailText;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use stdClass;
@@ -16,7 +18,7 @@ use stdClass;
 /** Los correos que salen solos, con los cambios de la institución. El aviso dentro de la plataforma no depende de esto. */
 final readonly class AutomaticMails implements MailTexts
 {
-    public function __construct(private TenantContext $context, private AuditTrail $audit, private Features $features) {}
+    public function __construct(private TenantContext $context, private AuditTrail $audit, private Features $features, private TextFiles $files) {}
 
     /** @return list<array<string, mixed>> */
     public function all(): array
@@ -36,6 +38,7 @@ final readonly class AutomaticMails implements MailTexts
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
+        $this->files->share(MailText::images($body));
         // Volver a lo de siempre no deja una copia: si después mejora el texto de fábrica, también le llega
         $texts = ['subject' => $subject, 'body' => $body] === $mail->usual() ? ['subject' => null, 'body' => null] : ['subject' => $subject, 'body' => $body];
         DB::transaction(function () use ($mail, $texts): void {
@@ -76,18 +79,30 @@ final readonly class AutomaticMails implements MailTexts
         }
         $values['institucion'] = (string) DB::table('tenants')->value('name');
 
-        return array_map(fn (string $text): string => self::fill($text, $values), self::texts($mail, $saved));
+        return self::fillBoth(self::texts($mail, $saved), $values);
     }
 
     public function welcome(string $name): array
     {
         $texts = $this->prepare(AutomaticMail::Welcome, []) ?? AutomaticMail::Welcome->usual();
 
-        return array_map(fn (string $text): string => self::fill($text, ['nombre' => $name]), $texts);
+        return self::fillBoth($texts, ['nombre' => $name]);
+    }
+
+    /**
+     * El asunto es texto simple; el cuerpo lleva marcas, y un dato con asteriscos no puede abrir una.
+     *
+     * @param  array{subject: string, body: string}  $texts
+     * @param  array<string, string>  $values
+     * @return array{subject: string, body: string}
+     */
+    public static function fillBoth(array $texts, array $values): array
+    {
+        return ['subject' => self::fill($texts['subject'], $values), 'body' => self::fill($texts['body'], array_map(MailText::literal(...), $values))];
     }
 
     /** @param array<string, string> $values */
-    public static function fill(string $text, array $values): string
+    private static function fill(string $text, array $values): string
     {
         return (string) preg_replace_callback('/\{(\w+)\}/u', fn (array $m): string => $values[$m[1]] ?? $m[0], $text);
     }

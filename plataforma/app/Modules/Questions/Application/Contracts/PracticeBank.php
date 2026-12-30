@@ -18,6 +18,13 @@ interface PracticeBank
      */
     public function topics(array $courseIds): array;
 
+    /**
+     * Cuántas quedan fuera solo porque no tienen nivel: se dice al elegir, para que nadie las busque.
+     *
+     * @param  list<string>  $courseIds
+     */
+    public function withoutLevel(array $courseIds): int;
+
     public function concept(string $topicId): string;
 
     /**

@@ -238,6 +238,14 @@ it('los correos automáticos se apagan, se cambian y se ven con datos de muestra
     'PUT /automatic-mails/GRADE/state': (b: { on: boolean }) => ({
       data: [welcome, { ...mail, on: b.on }],
     }),
+    'POST /automatic-mails/GRADE/preview': () => ({
+      data: {
+        subject: 'Ya tienes nota en Problemas resueltos',
+        html: '<img src="https://uno.nexo.pe/api/v1/institution/logo.png">Hola',
+        home: 'https://uno.nexo.pe',
+      },
+    }),
+    'POST /automatic-mails/GRADE/test': () => ({ data: { email: 'admin@uno.pe' } }),
     'PUT /automatic-mails/GRADE': () =>
       Response.json(
         { message: 'x', errors: { subject: ['No existe {apodo} en este correo.'] } },
@@ -251,8 +259,12 @@ it('los correos automáticos se apagan, se cambian y se ven con datos de muestra
 
   await userEvent.click(screen.getByRole('button', { name: 'Ver: Nota publicada' }));
   let dialog = within(screen.getByRole('dialog'));
-  expect(dialog.getByText('Ya tienes nota en Problemas resueltos')).toBeInTheDocument();
-  expect(dialog.getByText('Hola Camila, entra a Colegio Uno.')).toBeInTheDocument();
+  // La arma el servidor: aquí se ve en un marco, con las imágenes de esta dirección
+  expect(await dialog.findByText('Ya tienes nota en Problemas resueltos')).toBeInTheDocument();
+  expect(dialog.getByTitle('Así llega')).toHaveAttribute(
+    'srcdoc',
+    `<img src="${location.origin}/api/v1/institution/logo.png">Hola`,
+  );
   await userEvent.click(dialog.getByRole('button', { name: 'Cerrar' }));
 
   await userEvent.click(screen.getByRole('button', { name: 'Editar: Nota publicada' }));
@@ -261,6 +273,12 @@ it('los correos automáticos se apagan, se cambian y se ven con datos de muestra
     dialog.getByText(/Puedes usar \{nombre\}, \{actividad\}, \{curso\} y \{institucion\}\./),
   ).toBeInTheDocument();
   expect(dialog.queryByRole('button', { name: 'Volver al texto original' })).toBeNull();
+  await userEvent.click(dialog.getByRole('button', { name: 'Enviarme una prueba' }));
+  expect(await dialog.findByText('Va en camino a admin@uno.pe.')).toBeVisible();
+  expect(body('POST /automatic-mails/GRADE/test')).toEqual({
+    subject: mail.subject,
+    body: mail.body,
+  });
   await userEvent.type(dialog.getByLabelText('Asunto'), ' {{apodo}');
   await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }));
   expect(await dialog.findByText('No existe {apodo} en este correo.')).toBeInTheDocument();
