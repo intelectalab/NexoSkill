@@ -81,6 +81,9 @@ final readonly class Banks
         $canOpen = $course === null && PracticeQuestions::canOpen();
         $open = $canOpen ? DB::table('skills')->where('bank_id', $bankId)->where('practice_open', true)->pluck('id')->flip() : collect();
         $tested = $canOpen ? $this->tested($bankId) : [];
+        // Sin nivel no hay práctica: suele pasar con lo que se trajo de otro lado
+        $unlevelled = $canOpen ? DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->where('t.bank_id', $bankId)->where('q.status', 'PUBLISHED')->whereNull('q.complexity_level')
+            ->groupBy('q.skill_id')->selectRaw('q.skill_id, count(*) as n')->pluck('n', 'skill_id') : collect();
 
         return [
             'id' => $bankId,
@@ -98,7 +101,7 @@ final readonly class Banks
                 ...array_diff_key($t, ['created_by' => true]),
                 'before' => $before->get($t['id'])?->pluck('prerequisite_skill_id')->values()->all() ?? [],
                 'can_change' => $this->canChange($course, $t['created_by']),
-                ...($canOpen ? ['practice_open' => $open->has($t['id']), 'tested' => $tested[$t['id']] ?? 0] : []),
+                ...($canOpen ? ['practice_open' => $open->has($t['id']), 'tested' => $tested[$t['id']] ?? 0, 'no_level' => (int) ($unlevelled[$t['id']] ?? 0)] : []),
             ], $topics),
         ];
     }

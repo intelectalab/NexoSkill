@@ -1472,7 +1472,7 @@ it('abre una categoría para practicar y avisa si tiene preguntas de examen', as
     id: 'b',
     course_id: null,
     can_open: true,
-    topics: [{ ...topic, practice_open: false, tested: 2, ...over }],
+    topics: [{ ...topic, practice_open: false, tested: 2, no_level: 3, ...over }],
   });
   routes = {
     'GET /bank': () => json({ data: bank({}) }),
@@ -1487,6 +1487,7 @@ it('abre una categoría para practicar y avisa si tiene preguntas de examen', as
   expect(open).not.toBeChecked();
   await user.click(open);
   expect(await screen.findByText(/^Ojo: 2 preguntas están/)).toBeInTheDocument();
+  expect(screen.getByText(/^3 preguntas no tienen nivel/)).toBeInTheDocument();
   expect(open).toBeChecked();
   expect(calls.find((c) => c.key === 'PUT /topics/t1/practice')?.body).toEqual({ open: true });
 });

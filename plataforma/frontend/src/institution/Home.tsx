@@ -162,6 +162,7 @@ export function Home({
         '/soporte',
         '/ventas',
         '/pagos',
+        '/integraciones',
         me.role === 'TEACHER' ? '/alumnos' : '/avance',
       ].includes(at));
   const moved = movedTo(path, me.role);

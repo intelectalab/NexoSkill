@@ -407,6 +407,10 @@ export const texts = {
       n === 1
         ? 'Ojo: 1 pregunta está en un cuestionario con nota o en un simulacro.'
         : `Ojo: ${String(n)} preguntas están en un cuestionario con nota o en un simulacro.`,
+    noLevel: (n: number) =>
+      n === 1
+        ? '1 pregunta no tiene nivel y no saldrá al practicar. Pónselo en «Preguntas».'
+        : `${String(n)} preguntas no tienen nivel y no saldrán al practicar. Pónselo en «Preguntas».`,
     remove: 'Quitar categoría',
     removeDetail: 'Está vacía: se quita y no se pierde nada.',
     removeFull: (n: number) =>

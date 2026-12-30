@@ -130,7 +130,10 @@ it('dice cuántas están en un cuestionario con nota o en un simulacro, sin impe
         'questions' => [['id' => $quiz, 'points' => 2]], 'minutes' => 30, 'attempts' => 1, 'policy' => 'BEST', 'shuffle' => false, 'answers' => 'END']])->assertCreated();
     $this->school->call('POST', '/mocks', ['course_id' => $course, 'title' => 'Simulacro', 'instructions' => '', 'minutes' => 30, 'penalty' => 0, 'pass' => null, 'attempts' => null, 'opens_at' => null, 'closes_at' => null,
         'answers' => 'END', 'show_rank' => true, 'publish' => true, 'areas' => [['name' => 'Todo', 'topics' => [], 'level' => 'ANY', 'count' => 1, 'points' => 1, 'questions' => [$mock]]]])->assertCreated();
-    $this->school->call('GET', '/bank')->assertJsonPath('data.topics.0.tested', 2);
+    $this->school->call('GET', '/bank')->assertJsonPath('data.topics.0.tested', 2)->assertJsonPath('data.topics.0.no_level', 0);
+    School::asSystem(fn ($db) => $db->table('questions')->where('id', $mock)->update(['complexity_level' => null]));
+    $this->school->call('GET', '/bank')->assertJsonPath('data.topics.0.no_level', 1);
+    School::asSystem(fn ($db) => $db->table('questions')->where('id', $mock)->update(['complexity_level' => 1]));
     ($this->open)($topic)->assertOk()->assertJsonPath('data.topics.0.tested', 2);
     ($this->as)('ana');
     // La del cuestionario con nota no sale al practicar, aunque su categoría esté abierta

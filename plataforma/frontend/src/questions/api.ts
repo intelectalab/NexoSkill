@@ -25,6 +25,8 @@ export interface Topic {
   practice_open?: boolean;
   /** Cuántas suyas están en un cuestionario con nota o en un simulacro. */
   tested?: number;
+  /** Cuántas suyas no tienen nivel: esas no salen al practicar. */
+  no_level?: number;
 }
 
 export interface Bank {

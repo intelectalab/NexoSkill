@@ -406,6 +406,19 @@ it('el archivo de claves no ejecuta fórmulas al abrirse en Excel', () => {
   expect(csv).toContain(`"'=HYPERLINK(""x"")";"A-10";"ABCD-EFGH"`);
 });
 
+it('la cuenta de IA se abre por su dirección, sin volver a «Conexiones»', async () => {
+  history.replaceState(null, '', '/integraciones/ia');
+  routes = {
+    'GET /institution': school,
+    'GET /session': () => json(me('COORDINATOR')),
+    'GET /institution/ai-key': () => json({ data: null, open: false }),
+  };
+  render(<InstitutionPage />);
+  expect(await screen.findByRole('link', { name: /Conexiones/, current: false })).toBeVisible();
+  await screen.findAllByRole('heading', { level: 1 });
+  expect(location.pathname).toBe('/integraciones/ia');
+});
+
 it('la cuenta es una pantalla con su dirección, y ahí se cambia la contraseña', async () => {
   history.replaceState(null, '', '/calendario');
   routes = {

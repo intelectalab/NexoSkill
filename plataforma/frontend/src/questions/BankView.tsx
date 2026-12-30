@@ -959,6 +959,11 @@ function Topics({ bank, onBank }: { bank: Bank; onBank: (bank: Bank) => void }) 
                       {texts.topics.tested(topic.tested ?? 0)}
                     </p>
                   )}
+                  {topic.practice_open && (topic.no_level ?? 0) > 0 && (
+                    <p role="status" className="text-warn font-semibold">
+                      {texts.topics.noLevel(topic.no_level ?? 0)}
+                    </p>
+                  )}
                 </div>
                 <div className="flex shrink-0">
                   <button
