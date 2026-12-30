@@ -381,7 +381,7 @@ describe('video', () => {
 it('el docente arma un video con una pausa y ve qué falta', async () => {
   const course = { id: 'c1', sections: [{ id: 's1', title: 'U', items: [] }] } as unknown as Draft;
   routes = {
-    'GET /bank': () => json({ data: { id: 'b1' } }),
+    'GET /bank': () => json({ data: { id: 'b1', topics: [] } }),
     'POST /items': () =>
       json(
         { message: 'x', errors: { 'shared.pauses.0.question_id': ['Elige la pregunta.'] } },
@@ -415,7 +415,7 @@ it('un video propio se sube desde su formulario y se cambia por un enlace al qui
   const course = { id: 'c1', sections: [{ id: 's1', title: 'U', items: [] }] } as unknown as Draft;
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:clase' }));
   routes = {
-    'GET /bank': () => json({ data: { id: 'b1' } }),
+    'GET /bank': () => json({ data: { id: 'b1', topics: [] } }),
     'POST /api/v1/files': () =>
       json({
         data: { id: 'f1', name: 'clase.mp4', size: 900, mime: 'video/mp4', status: 'CLEAN' },

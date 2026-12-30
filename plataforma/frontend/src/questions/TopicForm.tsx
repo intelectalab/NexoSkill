@@ -7,32 +7,39 @@ import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { More } from '../ui/More';
 import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
 import { TextEditor } from '../ui/TextEditor';
 import { useSubmit } from '../ui/useSubmit';
 import { type Bank, questions, type Topic } from './api';
+import { branchOf, categoryOptions } from './categories';
 import { texts } from './texts';
 
 const t = texts.topics;
 
+/** Una categoría del banco. En el código se llama «topic». */
 export function TopicForm({
   bank,
   topic,
+  inside = null,
   onSaved,
   onClose,
 }: {
   bank: Bank;
   topic: Topic | null;
+  /** Dentro de cuál empieza una nueva. */
+  inside?: string | null;
   onSaved: (bank: Bank, topicId: string) => void;
   onClose: () => void;
 }) {
-  const [unit, setUnit] = useState(topic?.unit ?? bank.topics.at(-1)?.unit ?? '');
+  const [parent, setParent] = useState(topic ? (topic.parent ?? '') : (inside ?? ''));
   const [title, setTitle] = useState(topic?.title ?? '');
   const [concept, setConcept] = useState(topic?.concept ?? '');
   const [before, setBefore] = useState<string[]>(topic?.before ?? []);
-  const others = bank.topics.filter((other) => other.id !== topic?.id);
+  const own = topic ? branchOf(bank.topics, topic.id) : [];
+  const others = bank.topics.filter((other) => !own.includes(other.id));
 
   const form = useSubmit(async () => {
-    const input = { unit, title, concept, before };
+    const input = { parent: parent || null, title, concept, before };
     if (topic) onSaved(await questions.updateTopic(topic.id, input), topic.id);
     else {
       const { data, topic_id } = await questions.addTopic(bank.id, input);
@@ -45,26 +52,22 @@ export function TopicForm({
       <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
         {form.message && <Notice>{form.message}</Notice>}
         <Field
-          label={t.unit}
-          hint={t.unitHint}
-          value={unit}
-          maxLength={150}
-          list="materias"
-          onChange={(e) => setUnit(e.target.value)}
-          error={form.fields.unit}
-        />
-        <datalist id="materias">
-          {[...new Set(bank.topics.map((x) => x.unit))].map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-        <Field
           label={t.title}
+          hint={t.titleHint}
           value={title}
           maxLength={150}
           onChange={(e) => setTitle(e.target.value)}
           error={form.fields.title}
         />
+        {others.length > 0 && (
+          <Select
+            label={t.parent}
+            options={{ '': t.noParent, ...categoryOptions(others, { counts: false }) }}
+            value={parent}
+            onChange={(e) => setParent(e.target.value)}
+            error={form.fields.parent}
+          />
+        )}
         {/* Con el nombre basta: lo opcional espera cerrado, salvo que ya tenga algo */}
         <More used={concept !== '' || before.length > 0} wrong={form.fields.before !== undefined}>
           <TextEditor
@@ -94,7 +97,7 @@ export function TopicForm({
                       )
                     }
                   >
-                    {other.title} <span className="text-muted">· {other.unit}</span>
+                    {other.path ?? other.title}
                   </Check>
                 ))}
               </div>

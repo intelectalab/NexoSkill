@@ -16,9 +16,14 @@ export interface Source {
 }
 
 export interface Settings {
+  /** Vacío: a las que traiga cada archivo. */
   topic: string;
-  /** Vacío: se elige al revisar. */
+  /** Vacío: las que no lo traen se quedan sin nivel. */
   level: string;
+  /** Quedan listas para usarse. */
+  publish: boolean;
+  /** Qué se hace con cada categoría nueva: otro nombre, o una que ya está. */
+  places: Record<string, { title?: string; topic?: string }>;
   repeated: Repeated | 'ask';
 }
 

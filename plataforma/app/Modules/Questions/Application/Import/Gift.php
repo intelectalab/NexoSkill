@@ -26,14 +26,15 @@ final class Gift
     public static function read(string $text): array
     {
         $found = [];
-        [$unit, $topic] = ['', ''];
+        [$path, $unit, $topic] = [[], '', ''];
         foreach (self::blocks($text) as [$line, $block]) {
             if (preg_match('/^\s*\$CATEGORY:\s*(.+)$/i', $block, $m) === 1) {
-                [$unit, $topic] = MoodleXml::category($m[1]);
+                $path = MoodleXml::path($m[1]);
+                [$unit, $topic] = MoodleXml::category($path);
 
                 continue;
             }
-            $found[] = self::one(count($found) + 1, $block, $topic, $unit, $line);
+            $found[] = self::one(count($found) + 1, $block, $topic, $unit, $line)->with(['path' => $path]);
             if (count($found) > ImportQuestions::MAX) {
                 break;
             }

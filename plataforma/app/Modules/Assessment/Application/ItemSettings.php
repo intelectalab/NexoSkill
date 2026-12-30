@@ -164,6 +164,7 @@ final readonly class ItemSettings implements GradedItems
             'bands.*.text' => ['required', 'string', 'max:500'],
             'picks' => ['array', 'max:30'],
             'picks.*.topic' => ['required', 'uuid'],
+            'picks.*.subs' => ['boolean'],
             'picks.*.level' => ['nullable', 'integer', 'between:1,5'],
             'picks.*.count' => ['required', 'integer', 'between:1,100'],
             'picks.*.points' => ['required', 'decimal:0,2', 'between:0.25,100'],
@@ -186,7 +187,7 @@ final readonly class ItemSettings implements GradedItems
             'bands.*.from.*' => 'De 0 a 100 %, sin repetir.',
             'bands.*.text.*' => 'Escribe el mensaje.',
             'bands.max' => 'Hasta 8 mensajes.',
-            'picks.*.topic.*' => 'Elige un tema.',
+            'picks.*.topic.*' => 'Elige una categoría.',
             'picks.*.count.*' => 'De 1 a 100 preguntas.',
             'picks.*.points.*' => 'De 0.25 a 100 puntos.',
             'picks.max' => 'Hasta 30 pedidos al azar.',
@@ -194,13 +195,13 @@ final readonly class ItemSettings implements GradedItems
             'networks.max' => 'Hasta 20 redes.',
             'max_exits.*' => 'De 1 a 20 salidas, o vacío para solo registrarlas.',
         ]);
-        /** @var list<array{topic: string, level?: int|string|null, count: int|string, points: int|float|string}> $picks */
+        /** @var list<array{topic: string, subs?: bool, level?: int|string|null, count: int|string, points: int|float|string}> $picks */
         $picks = array_values($clean['picks']);
-        $picks = array_map(fn (array $p): array => ['topic' => $p['topic'], 'level' => ($p['level'] ?? null) === null ? null : (int) $p['level'], 'count' => (int) $p['count'], 'points' => (float) $p['points']], $picks);
+        $picks = array_map(fn (array $p): array => ['topic' => $p['topic'], ...(($p['subs'] ?? true) ? [] : ['subs' => false]), 'level' => ($p['level'] ?? null) === null ? null : (int) $p['level'], 'count' => (int) $p['count'], 'points' => (float) $p['points']], $picks);
         $topics = $picks === [] ? [] : array_column($this->results->topics($courseId), 'id');
         foreach ($picks as $i => $pick) {
             if (! in_array($pick['topic'], $topics, true)) {
-                throw ValidationException::withMessages(["graded.picks.$i.topic" => 'Ese tema ya no tiene preguntas publicadas. Elige otro.']);
+                throw ValidationException::withMessages(["graded.picks.$i.topic" => 'Esa categoría ya no tiene preguntas publicadas. Elige otra.']);
             }
         }
         if (count($clean['questions']) + array_sum(array_column($picks, 'count')) > 100) {
@@ -213,7 +214,7 @@ final readonly class ItemSettings implements GradedItems
         /** @var list<array{id: string, points: int|float|string}> $questions */
         $questions = array_values($clean['questions']);
         $ids = array_column($questions, 'id');
-        $problem = $this->results->unusable($courseId, ...$ids);
+        $problem = $this->results->unusable($courseId, $ids, games: $clean['behaviour'] === 'IMMEDIATE');
         if ($problem !== null) {
             throw ValidationException::withMessages(['graded.questions' => $problem['message']]);
         }

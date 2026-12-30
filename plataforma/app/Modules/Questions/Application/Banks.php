@@ -11,13 +11,21 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use LogicException;
+use stdClass;
 
 /**
- * El banco general y el de cada curso, con sus temas. Reglas de quién toca qué:
+ * El banco general y el de cada curso, con sus categorías (en el código, «skills» o temas). Reglas de quién toca qué:
  * el de un curso, sus docentes; en el general todos agregan, y cada cosa la cambia quien la creó o el administrador.
  */
 final readonly class Banks
 {
+    /** Cuántas categorías caben una dentro de otra. */
+    private const int DEPTH = 6;
+
+    /** Donde queda una pregunta guardada sin elegir categoría. */
+    public const string NONE = 'Sin categoría';
+
     public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses) {}
 
     /** El banco general o el de un curso. Se crea la primera vez que hace falta. */
@@ -62,62 +70,136 @@ final readonly class Banks
     public function show(string $bankId): array
     {
         $course = $this->authorize($bankId);
-        $topics = DB::table('skills')->where('bank_id', $bankId)->where('status', 'ACTIVE')->orderBy('unit_title')->orderBy('order_index')->orderBy('title')
-            ->get(['id', 'unit_title', 'title', 'concept_text', 'created_by',
-                DB::raw("(select count(*) from questions q where q.tenant_id = skills.tenant_id and q.skill_id = skills.id and q.status <> 'ARCHIVED') as questions")]);
-        $before = DB::table('skill_prerequisites')->whereIn('skill_id', $topics->pluck('id')->all())->get(['skill_id', 'prerequisite_skill_id'])->groupBy('skill_id');
+        $topics = $this->tree($bankId);
+        $before = DB::table('skill_prerequisites')->whereIn('skill_id', array_column($topics, 'id'))->get(['skill_id', 'prerequisite_skill_id'])->groupBy('skill_id');
 
         return [
             'id' => $bankId,
             'course_id' => $course,
             // Los archivos que esta persona subió y todavía no guarda
             'readings' => DB::table('question_readings')->where('bank_id', $bankId)->where('user_id', $this->context->userId())->count(),
-            'topics' => $topics->map(fn (object $t): array => [
-                'id' => $t->id, 'unit' => $t->unit_title, 'title' => $t->title, 'concept' => $t->concept_text, 'questions' => (int) $t->questions,
-                'before' => $before->get($t->id)?->pluck('prerequisite_skill_id')->values()->all() ?? [],
-                'can_change' => $this->canChange($course, $t->created_by),
-            ])->values()->all(),
+            // Lo último que trajo, para poder deshacerlo
+            'imports' => DB::table('question_imports as i')->where('i.bank_id', $bankId)->where('i.user_id', $this->context->userId())->where('i.created_at', '>', now()->subDays(30))->orderByDesc('i.created_at')->limit(5)
+                ->get(['i.id', 'i.name', 'i.created_at', DB::raw('(select count(*) from questions q where q.tenant_id = i.tenant_id and q.import_id = i.id) as questions')])
+                ->map(fn (stdClass $i): array => ['id' => $i->id, 'name' => $i->name, 'at' => $i->created_at, 'questions' => (int) $i->questions])->where('questions', '>', 0)->values()->all(),
+            'topics' => array_map(fn (array $t): array => [
+                ...array_diff_key($t, ['created_by' => true]),
+                'before' => $before->get($t['id'])?->pluck('prerequisite_skill_id')->values()->all() ?? [],
+                'can_change' => $this->canChange($course, $t['created_by']),
+            ], $topics),
         ];
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * Las categorías en el orden en que se leen: cada madre y, debajo, las suyas.
+     *
+     * @return list<array{id: string, parent: string|null, unit: string, title: string, path: string, depth: int, concept: string, questions: int, all: int, created_by: string|null}>
+     */
+    public function tree(string $bankId): array
+    {
+        $rows = DB::table('skills')->where('bank_id', $bankId)->where('status', 'ACTIVE')->orderBy('order_index')->orderBy('title')
+            ->get(['id', 'parent_id', 'unit_title', 'title', 'concept_text', 'created_by',
+                DB::raw("(select count(*) from questions q where q.tenant_id = skills.tenant_id and q.skill_id = skills.id and q.status <> 'ARCHIVED') as questions")]);
+        $ids = array_fill_keys($rows->pluck('id')->all(), true);
+        $children = $rows->groupBy(fn (stdClass $t): string => $t->parent_id !== null && isset($ids[$t->parent_id]) ? $t->parent_id : '');
+        $out = [];
+        $walk = function (string $of, string $path, int $depth) use (&$walk, &$out, $children): int {
+            $sum = 0;
+            foreach ($children->get($of) ?? [] as $t) {
+                $at = count($out);
+                $here = $path === '' ? $t->title : "$path › {$t->title}";
+                $out[] = ['id' => $t->id, 'parent' => $t->parent_id, 'unit' => $t->unit_title, 'title' => $t->title, 'path' => $here, 'depth' => $depth,
+                    'concept' => $t->concept_text, 'questions' => (int) $t->questions, 'all' => 0, 'created_by' => $t->created_by];
+                $sum += $out[$at]['all'] = (int) $t->questions + $walk($t->id, $here, $depth + 1);
+            }
+
+            return $sum;
+        };
+        $walk('', '', 0);
+
+        /** @var list<array{id: string, parent: string|null, unit: string, title: string, path: string, depth: int, concept: string, questions: int, all: int, created_by: string|null}> */
+        return $out;
+    }
+
+    /**
+     * Estas categorías y todas las que tienen dentro.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>
+     */
+    public function branch(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $marks = implode(',', array_fill(0, count($ids), '?::uuid'));
+
+        return array_column(DB::select("with recursive b(id) as (select unnest(array[$marks]) union select s.id from skills s join b on b.id = s.parent_id) select id from b", $ids), 'id');
+    }
+
+    /**
+     * La categoría que está en ese camino. La crea, con las que falten hasta ella.
+     *
+     * @param  list<string>  $path
+     */
+    public function place(string $bankId, array $path, ?string $importId = null, ?string $owner = null): string
+    {
+        $parent = null;
+        foreach (array_slice($path, 0, self::DEPTH) as $title) {
+            $title = Str::limit(Str::squish($title), 150, '');
+            $parent = DB::table('skills')->where('bank_id', $bankId)->where('parent_id', $parent)->where('title', $title)->value('id')
+                ?? $this->add($bankId, $parent, $title, '', $importId, $owner);
+        }
+
+        return $parent ?? throw new LogicException('Falta el nombre de la categoría.');
+    }
+
+    /**
+     * Con «parent» se dice dentro de cuál va; con «unit», el nombre de la madre, que se crea si falta.
+     *
+     * @param  array<string, mixed>  $data
+     */
     public function saveTopic(string $bankId, ?string $topicId, array $data): string
     {
+        $inBank = fn () => Rule::exists('skills', 'id')->where('bank_id', $bankId)->where('status', 'ACTIVE');
         $clean = validator($data, [
-            'unit' => ['required', 'string', 'max:150'],
+            'unit' => ['nullable', 'string', 'max:150'],
+            'parent' => ['nullable', 'uuid', $inBank()],
             'title' => ['required', 'string', 'max:150'],
             'concept' => ['nullable', 'string', 'max:10000'],
             'before' => ['array', 'max:10'],
-            'before.*' => ['uuid', 'distinct', Rule::exists('skills', 'id')->where('bank_id', $bankId)->where('status', 'ACTIVE')],
+            'before.*' => ['uuid', 'distinct', $inBank()],
         ], [
-            'unit.*' => 'Escribe la materia o unidad, de hasta 150 letras.',
-            'title.*' => 'Escribe el tema, de hasta 150 letras.',
+            'unit.*' => 'El nombre admite hasta 150 letras.',
+            'parent.*' => 'Esa categoría ya no está. Elige otra.',
+            'title.*' => 'Escribe el nombre de la categoría, de hasta 150 letras.',
             'concept.*' => 'La explicación admite hasta 10 000 letras.',
-            'before.*' => 'Elige temas de este mismo banco, hasta 10.',
+            'before.*' => 'Elige categorías de este mismo banco, hasta 10.',
         ])->validate();
-        $row = ['unit_title' => Str::squish($clean['unit']), 'title' => Str::squish($clean['title']), 'concept_text' => trim((string) ($clean['concept'] ?? ''))];
+        $title = Str::squish($clean['title']);
+        $concept = trim((string) ($clean['concept'] ?? ''));
         $before = array_values($clean['before'] ?? []);
 
-        return DB::transaction(function () use ($bankId, $topicId, $row, $before): string {
+        return DB::transaction(function () use ($bankId, $topicId, $clean, $title, $concept, $before): string {
             // Dos cambios a la vez podrían cerrar un círculo entre los dos: van de a uno por banco
             DB::table('question_banks')->where('id', $bankId)->lockForUpdate()->value('id');
 
-            $taken = DB::table('skills')->where('bank_id', $bankId)->where('unit_title', $row['unit_title'])->where('title', $row['title'])
-                ->when($topicId !== null, fn ($q) => $q->where('id', '<>', $topicId))->exists();
-            if ($taken) {
-                throw ValidationException::withMessages(['title' => 'Ese tema ya existe en esa materia o unidad.']);
+            $unit = Str::squish((string) ($clean['unit'] ?? ''));
+            $parent = $clean['parent'] ?? ($unit === '' || $unit === $title ? null : $this->place($bankId, [$unit]));
+            if (DB::table('skills')->where('bank_id', $bankId)->where('parent_id', $parent)->where('title', $title)->when($topicId !== null, fn ($q) => $q->where('id', '<>', $topicId))->exists()) {
+                throw ValidationException::withMessages(['title' => 'Ya hay una categoría con ese nombre en ese lugar.']);
             }
-
-            $id = $topicId ?? (string) Str::uuid7();
             if ($topicId === null) {
-                DB::table('skills')->insert([...$row, 'id' => $id, 'tenant_id' => $this->context->tenantId(), 'bank_id' => $bankId, 'created_by' => $this->person->id(),
-                    'order_index' => (int) DB::table('skills')->where('bank_id', $bankId)->max('order_index') + 1]);
+                $id = $this->add($bankId, $parent, $title, $concept);
             } else {
-                DB::table('skills')->where('id', $id)->update($row);
+                $id = $topicId;
+                $this->move($id, $parent);
+                DB::table('skills')->where('id', $id)->update(['title' => $title, 'concept_text' => $concept]);
+                $this->sameRoot($bankId);
             }
 
             if ($before !== [] && $this->needs($before, $id)) {
-                throw ValidationException::withMessages(['before' => 'Esa condición forma un círculo: uno de esos temas ya necesita este.']);
+                throw ValidationException::withMessages(['before' => 'Esa condición forma un círculo: una de esas categorías ya necesita esta.']);
             }
             DB::table('skill_prerequisites')->where('skill_id', $id)->delete();
             DB::table('skill_prerequisites')->insert(array_map(fn (string $b): array => ['tenant_id' => $this->context->tenantId(), 'skill_id' => $id, 'prerequisite_skill_id' => $b], $before));
@@ -126,14 +208,75 @@ final readonly class Banks
         });
     }
 
-    public function deleteTopic(string $topicId): void
+    private function add(string $bankId, ?string $parent, string $title, string $concept, ?string $importId = null, ?string $owner = null): string
     {
-        DB::transaction(function () use ($topicId): void {
-            DB::table('skills')->where('id', $topicId)->lockForUpdate()->value('id');
-            if (DB::table('questions')->where('skill_id', $topicId)->exists()) {
-                throw ValidationException::withMessages(['topic' => 'Este tema tiene preguntas, quizá archivadas. Pásalas a otro tema antes de quitarlo.']);
+        $above = $parent === null ? [] : $this->above($parent);
+        if (count($above) >= self::DEPTH) {
+            throw ValidationException::withMessages(['parent' => 'Van hasta '.self::DEPTH.' categorías una dentro de otra.']);
+        }
+        $id = (string) Str::uuid7();
+        DB::table('skills')->insert(['id' => $id, 'tenant_id' => $this->context->tenantId(), 'bank_id' => $bankId, 'parent_id' => $parent, 'title' => $title, 'concept_text' => $concept,
+            'unit_title' => $above === [] ? $title : end($above)->title, 'created_by' => $owner ?? $this->person->id(), 'import_id' => $importId,
+            'order_index' => (int) DB::table('skills')->where('bank_id', $bankId)->max('order_index') + 1]);
+
+        return $id;
+    }
+
+    /** La lleva, con todo lo suyo, dentro de otra. */
+    private function move(string $id, ?string $parent): void
+    {
+        if ($parent !== null && in_array($parent, $this->branch([$id]), true)) {
+            throw ValidationException::withMessages(['parent' => 'No puede ir dentro de sí misma.']);
+        }
+        $deep = (int) DB::scalar('with recursive b(id, n) as (select ?::uuid, 1 union all select s.id, b.n + 1 from skills s join b on b.id = s.parent_id) select max(n) from b', [$id]);
+        if (($parent === null ? 0 : count($this->above($parent))) + $deep > self::DEPTH) {
+            throw ValidationException::withMessages(['parent' => 'Van hasta '.self::DEPTH.' categorías una dentro de otra.']);
+        }
+        DB::table('skills')->where('id', $id)->update(['parent_id' => $parent]);
+    }
+
+    /** @return non-empty-list<stdClass> esta y las que la contienen, de adentro hacia afuera */
+    private function above(string $id): array
+    {
+        /** @var non-empty-list<stdClass> */
+        return DB::select('with recursive a(id, parent_id, title, n) as (select id, parent_id, title, 1 from skills where id = ? union all select s.id, s.parent_id, s.title, a.n + 1 from skills s join a on a.parent_id = s.id) select id, title from a order by n', [$id]);
+    }
+
+    /** @return non-empty-list<string> los nombres hasta llegar a ella */
+    public function pathOf(string $id): array
+    {
+        /** @var non-empty-list<string> */
+        return array_reverse(array_column($this->above($id), 'title'));
+    }
+
+    /** Todas las de una rama llevan el nombre de su primera categoría. */
+    public function sameRoot(string $bankId): void
+    {
+        DB::update('with recursive r(id, root) as (select id, title from skills where bank_id = ? and parent_id is null union all select s.id, r.root from skills s join r on r.id = s.parent_id)
+            update skills set unit_title = r.root from r where skills.id = r.id and skills.unit_title <> r.root', [$bankId]);
+    }
+
+    /** Se borra vacía. Si tiene algo, hay que decir a dónde pasa: sus preguntas y sus categorías no se pierden. */
+    public function deleteTopic(string $topicId, ?string $to = null): void
+    {
+        DB::transaction(function () use ($topicId, $to): void {
+            $topic = DB::table('skills')->where('id', $topicId)->first(['bank_id']) ?? abort(404);
+            DB::table('question_banks')->where('id', $topic->bank_id)->lockForUpdate()->value('id');
+            $children = DB::table('skills')->where('parent_id', $topicId)->get(['id', 'title']);
+            if ($children->isNotEmpty() || DB::table('questions')->where('skill_id', $topicId)->exists()) {
+                if ($to === null || in_array($to, $this->branch([$topicId]), true) || DB::table('skills')->where('id', $to)->where('bank_id', $topic->bank_id)->where('status', 'ACTIVE')->doesntExist()) {
+                    throw ValidationException::withMessages(['to' => 'Elige a qué categoría pasa lo que tiene, quizá archivado.']);
+                }
+                DB::table('questions')->where('skill_id', $topicId)->update(['skill_id' => $to]);
+                foreach ($children as $child) {
+                    if (DB::table('skills')->where('parent_id', $to)->where('title', $child->title)->exists()) {
+                        DB::table('skills')->where('id', $child->id)->update(['title' => Str::limit($child->title, 140, '').' ('.substr((string) $child->id, -4).')']);
+                    }
+                    $this->move($child->id, $to);
+                }
             }
             DB::table('skills')->where('id', $topicId)->delete();
+            $this->sameRoot($topic->bank_id);
         });
     }
 

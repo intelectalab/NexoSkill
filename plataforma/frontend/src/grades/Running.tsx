@@ -66,6 +66,7 @@ export function Running({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Si la red falla al comprobar, se repite con la misma clave: así no gasta otra oportunidad
   const keys = useRef(new Map<string, string>());
+  const moving = useRef(false);
 
   const stage = (id: string): Stage => ({
     record: async (audio) => {
@@ -182,6 +183,25 @@ export function Running({
       else setProblem(Object.values(asApiError(e).fields)[0] ?? asApiError(e).message);
     }
     setChecking(null);
+  };
+
+  /** Una jugada: el tablero lo lleva el servidor, y al terminar trae cómo le fue. */
+  const play = async (question: QuizQuestion, move: object) => {
+    if (moving.current || question.board === undefined) return;
+    moving.current = true;
+    try {
+      const { board, result } = await quiz.move(attempt.id, question.id, question.board.turn, move);
+      setQuestions((all) =>
+        all.map((q) =>
+          q.id === question.id ? { ...q, board, ...(result && { result, answered: true }) } : q,
+        ),
+      );
+      setProblem(null);
+    } catch (e) {
+      if (isSettled(e)) void onDone();
+      else setProblem(asApiError(e).message);
+    }
+    moving.current = false;
   };
 
   const nextPage = async () => {
@@ -332,6 +352,7 @@ export function Running({
                 value={values[question.id] ?? null}
                 disabled={locked || checking === question.id || isClosed(question.result)}
                 onChange={(next) => change(question.id, next)}
+                onMove={(move) => void play(question, move)}
               />
               {rules.behaviour !== 'DEFERRED' && (
                 <Checked
@@ -424,11 +445,13 @@ function Answering({
   value,
   disabled,
   onChange,
+  onMove,
 }: {
   question: QuizQuestion;
   value: unknown;
   disabled: boolean;
   onChange: (next: unknown) => void;
+  onMove: (move: object) => void;
 }) {
   const view = kinds[question.kind] as AnyKind;
   const [start] = useState(() => view.start?.(question.prompt) ?? null);
@@ -437,6 +460,14 @@ function Answering({
       <div className="text-lg">
         <Stem prompt={question.prompt} />
       </div>
+      {view.Play && question.board !== undefined && (
+        <view.Play
+          prompt={question.prompt}
+          board={question.board}
+          onMove={onMove}
+          closed={disabled}
+        />
+      )}
       <view.Answer
         prompt={question.prompt}
         value={value ?? start}
@@ -478,7 +509,7 @@ function Checked({
           <Closed view={view} prompt={question.prompt} result={result} />
         )}
       </div>
-      {!isClosed(result) && (
+      {!isClosed(result) && !view.Play && (
         <Button
           look="plain"
           className="justify-self-start"

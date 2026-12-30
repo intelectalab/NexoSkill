@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Button } from '../ui/Button';
 import { Cancel } from '../ui/Cancel';
 import { Check } from '../ui/Check';
+import { More } from '../ui/More';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
@@ -21,6 +22,7 @@ import {
   type QuestionInput,
   questions,
 } from './api';
+import { categoryOptions } from './categories';
 import { kinds } from './kinds';
 import type { AnyKind } from './kinds/define';
 import { ImageField, Library } from './ImageField';
@@ -104,7 +106,7 @@ function EditorForm({
       (bank.topics.length === 1 ? bank.topics[0] : bank.topics.find((x) => x.id === startIn))?.id ??
       '',
   );
-  const [level, setLevel] = useState<Level>(question?.level ?? 1);
+  const [level, setLevel] = useState<Level | null>(question?.level ?? null);
   const [examOnly, setExamOnly] = useState(question?.exam_only ?? false);
   // Una nueva empieza por un ejemplo: se ve de qué se trata, y se cambia o se borra
   const start = question ?? kind.sample;
@@ -170,7 +172,7 @@ function EditorForm({
     }
     const body = {
       ...input,
-      topic_id: topic,
+      topic_id: topic || null,
       level,
       exam_only: examOnly,
       publish: action.current === 'publish',
@@ -360,8 +362,8 @@ function EditorForm({
                 <Select
                   label={t.topic}
                   options={{
-                    '': t.chooseTopic,
-                    ...Object.fromEntries(bank.topics.map((x) => [x.id, `${x.unit} · ${x.title}`])),
+                    '': t.noTopic,
+                    ...categoryOptions(bank.topics, { counts: false }),
                   }}
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
@@ -375,20 +377,28 @@ function EditorForm({
                   <Plus aria-hidden="true" className="size-5" /> {t.newTopic}
                 </button>
               </div>
-              <Select
-                label={t.level}
-                options={Object.fromEntries(Object.entries(texts.levels))}
-                value={String(level)}
-                onChange={(e) => setLevel(Number(e.target.value) as Level)}
-                error={fields.level}
-              />
             </div>
-            {practicable && (
-              <Check checked={examOnly} onChange={(e) => setExamOnly(e.target.checked)}>
-                <span className="block font-semibold">{t.examOnly}</span>
-                <span className="text-muted block">{t.examOnlyHint}</span>
-              </Check>
-            )}
+            {/* El nivel solo le sirve a quien usa la práctica por niveles o los retos */}
+            <More used={level !== null || examOnly} wrong={fields.level !== undefined}>
+              <div className="grid gap-1">
+                <Select
+                  label={t.level}
+                  options={{ '': t.noLevel, ...texts.levels }}
+                  value={level === null ? '' : String(level)}
+                  onChange={(e) =>
+                    setLevel(e.target.value === '' ? null : (Number(e.target.value) as Level))
+                  }
+                  error={fields.level}
+                />
+                <p className="text-muted">{t.levelHint}</p>
+              </div>
+              {practicable && (
+                <Check checked={examOnly} onChange={(e) => setExamOnly(e.target.checked)}>
+                  <span className="block font-semibold">{t.examOnly}</span>
+                  <span className="text-muted block">{t.examOnlyHint}</span>
+                </Check>
+              )}
+            </More>
           </fieldset>
           {saving.message && <Notice>{saving.message}</Notice>}
           {Object.keys(fields).length > 0 && <Notice>{t.problems}</Notice>}

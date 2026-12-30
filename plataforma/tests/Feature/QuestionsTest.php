@@ -245,7 +245,7 @@ it('una pregunta en uso no se quita; una publicada se archiva y un borrador se b
     $this->school->call('DELETE', "/questions/$id")->assertNoContent();
     $this->school->call('GET', "/banks/{$this->bank}/questions")->assertJsonPath('meta.total', 0);
     $this->school->call('GET', "/banks/{$this->bank}/questions?status=ARCHIVED")->assertJsonPath('meta.total', 1);
-    $this->school->call('DELETE', "/topics/{$this->topic}")->assertJsonValidationErrorFor('topic');
+    $this->school->call('DELETE', "/topics/{$this->topic}")->assertJsonValidationErrorFor('to');
     ($this->as)('ana@ejemplo.test');
     $this->school->call('GET', "/learn/courses/$course/items/$item")->assertOk();
     ($this->as)('docente@ejemplo.test');
@@ -273,7 +273,8 @@ it('los temas no se repiten ni se necesitan en círculo', function (): void {
     $this->school->call('PUT', "/topics/{$this->topic}", ['unit' => 'Geografía', 'title' => 'Capitales', 'before' => [$c]])->assertJsonValidationErrorFor('before');
     $this->school->call('PUT', "/topics/{$this->topic}", ['unit' => 'Geografía', 'title' => 'Capitales', 'before' => [$this->topic]])->assertJsonValidationErrorFor('before');
     $this->school->call('PUT', "/topics/$c", ['unit' => 'Geografía', 'title' => 'Climas', 'before' => [$this->topic]])->assertOk();
-    $this->school->call('DELETE', "/topics/$c")->assertOk()->assertJsonCount(2, 'data.topics');
+    // Quedan Geografía y, dentro, Capitales y Regiones
+    $this->school->call('DELETE', "/topics/$c")->assertOk()->assertJsonCount(3, 'data.topics');
 });
 
 it('la lista del banco se filtra y se busca', function (): void {

@@ -273,7 +273,24 @@ it('dice en frases cómo queda y qué falta corregir', () => {
 it('arma preguntas al azar con las que hay por nivel', async () => {
   routes = {
     'GET /courses/c/exam-topics': data([
-      { id: 't', unit: 'Física', title: 'Cinemática', course: false, counts: { 1: 4, 2: 9 } },
+      {
+        id: 'm',
+        parent: null,
+        depth: 0,
+        unit: 'Física',
+        title: 'Física',
+        course: false,
+        counts: {},
+      },
+      {
+        id: 't',
+        parent: 'm',
+        depth: 1,
+        unit: 'Física',
+        title: 'Cinemática',
+        course: false,
+        counts: { 0: 2, 1: 4, 2: 9 },
+      },
     ]),
   };
   let now = emptyQuiz;
@@ -292,10 +309,17 @@ it('arma preguntas al azar con las que hay por nivel', async () => {
   }
   render(<Form />);
   await userEvent.click(screen.getByRole('button', { name: 'Agregar preguntas al azar' }));
-  await screen.findByRole('option', { name: 'Física: Cinemática' });
-  await userEvent.selectOptions(screen.getByLabelText('Tema'), 't');
+  // La madre cuenta también las de adentro, y se puede pedir sin ellas
+  await screen.findByRole('option', { name: 'Física (15)' });
+  await userEvent.selectOptions(screen.getByLabelText('De la categoría'), 'm');
+  expect(screen.getByText('5 preguntas de «Física», 5 puntos.')).toBeVisible();
+  await userEvent.click(screen.getByRole('checkbox', { name: 'También de las que tiene dentro' }));
+  expect(screen.getByText('En «Física» hay 0: pides más de las que hay.')).toBeVisible();
+  expect(now.picks[0]?.subs).toBe(false);
+  await userEvent.click(screen.getByRole('checkbox', { name: 'También de las que tiene dentro' }));
+  await userEvent.selectOptions(screen.getByLabelText('De la categoría'), 't');
   await userEvent.selectOptions(screen.getByLabelText('Nivel'), 'Nivel 2 (hay 9)');
-  expect(now.picks).toEqual([{ topic: 't', level: 2, count: 5, points: 1 }]);
+  expect(now.picks).toEqual([{ topic: 't', subs: true, level: 2, count: 5, points: 1 }]);
   expect(screen.getByText(/5 preguntas, 5 puntos/)).toBeTruthy();
 });
 

@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 
 import { Button } from '../../ui/Button';
 import { Select } from '../../ui/Select';
+import { categoryOptions } from '../categories';
+import { TopicForm } from '../TopicForm';
 import type { Bank } from '../api';
 import { texts } from '../texts';
 import { ACCEPT, type Settings, WITH_AI } from './sources';
@@ -12,22 +14,52 @@ export function Upload({
   bank,
   settings,
   onSettings,
+  onBank,
   ai,
   onFiles,
 }: {
   bank: Bank;
   settings: Settings;
   onSettings: (next: Settings) => void;
+  /** Creó una categoría aquí mismo. */
+  onBank: () => void;
   ai: boolean;
   onFiles: (files: File[]) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const [adding, setAdding] = useState(false);
   const take = (list: FileList | null) => {
     if (list && list.length > 0) onFiles([...list]);
   };
   return (
     <div className="grid gap-5">
+      {/* A dónde van las preguntas lo dice el docente, antes que nada */}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-64 flex-1 sm:max-w-md">
+          <Select
+            label={t.topic}
+            options={{ '': t.detect, ...categoryOptions(bank.topics) }}
+            value={settings.topic}
+            onChange={(e) => onSettings({ ...settings, topic: e.target.value })}
+          />
+        </div>
+        <Button look="plain" onClick={() => setAdding(true)}>
+          {texts.topics.create}
+        </Button>
+      </div>
+      {adding && (
+        <TopicForm
+          bank={bank}
+          topic={null}
+          onSaved={(_, id) => {
+            setAdding(false);
+            onBank();
+            onSettings({ ...settings, topic: id });
+          }}
+          onClose={() => setAdding(false)}
+        />
+      )}
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -60,21 +92,6 @@ export function Upload({
         <Button onClick={() => input.current?.click()}>{t.choose}</Button>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Select
-          label={t.topic}
-          options={{
-            '': t.detect,
-            ...Object.fromEntries(bank.topics.map((x) => [x.id, `${x.unit} · ${x.title}`])),
-          }}
-          value={settings.topic}
-          onChange={(e) => onSettings({ ...settings, topic: e.target.value })}
-        />
-        <Select
-          label={t.level}
-          options={{ '': t.later, ...Object.fromEntries(Object.entries(texts.levels)) }}
-          value={settings.level}
-          onChange={(e) => onSettings({ ...settings, level: e.target.value })}
-        />
         <Select
           label={t.exists}
           options={t.ways}

@@ -24,18 +24,24 @@ export const texts = {
     title: 'Banco de preguntas',
     general: 'Estas preguntas sirven para cualquier curso de la institución.',
     course: 'Las preguntas de este curso y las que trajiste del banco general.',
-    tabs: { questions: 'Preguntas', topics: 'Temas' },
+    tabs: { questions: 'Preguntas', topics: 'Categorías' },
     create: 'Crear pregunta',
     search: 'Buscar',
-    topic: 'Tema',
+    topic: 'Categoría',
+    subs: 'Con las que tiene dentro',
+    more: 'Más filtros',
+    levelFilter: 'Nivel',
+    withoutLevel: 'Sin nivel',
     kind: 'Tipo',
     status: 'Estado',
     all: 'Todos',
+    allTopics: 'Todas',
     active: 'Sin archivar',
     empty: 'Todavía no hay preguntas. Crea la primera.',
     noResults: 'Ninguna pregunta coincide.',
     count: (n: number) => plural(n, 'pregunta', 'preguntas'),
-    level: (n: number) => `Nivel ${String(n)}`,
+    level: (n: number | null) => (n === null ? '' : `Nivel ${String(n)}`),
+    ofCourse: 'De este curso',
     changes: 'Cambios sin publicar',
     brought: 'Del banco general',
     archive: 'Quitar',
@@ -50,7 +56,8 @@ export const texts = {
     toGeneralDetail:
       'Cualquier curso podrá usarla. Este curso la conserva. Desde entonces la cambian quien la creó y el administrador.',
     toGeneralAction: 'Pasar al banco general',
-    noGeneralTopics: 'El banco general todavía no tiene temas. Crea uno en «Banco de preguntas».',
+    noGeneralTopics:
+      'El banco general todavía no tiene categorías. Crea una en «Banco de preguntas».',
     bring: 'Traer del general',
     bringTitle: 'Traer del banco general',
     bringDetail: 'No se copian: si alguien corrige la pregunta, se corrige también aquí.',
@@ -60,12 +67,12 @@ export const texts = {
     open: (stem: string) => `Abrir: ${stem}`,
   },
   drafts: {
-    detail: 'Revisa cada una. Las que estén bien se publican juntas.',
+    waiting: (n: number) =>
+      n === 1
+        ? 'Hay 1 pregunta en borrador: todavía no se puede usar.'
+        : `Hay ${String(n)} preguntas en borrador: todavía no se pueden usar.`,
     choose: (stem: string) => `Elegir: ${stem}`,
-    all: 'Elegir las de esta página',
-    none: 'No elegir ninguna',
-    publish: (n: number) =>
-      n === 0 ? 'Publicar las elegidas' : `Publicar ${plural(n, 'elegida', 'elegidas')}`,
+    publish: (n: number) => (n === 1 ? 'Publicarla' : `Publicar las ${String(n)}`),
   },
   import: {
     open: 'Traer preguntas',
@@ -191,7 +198,7 @@ export const texts = {
         n === 1 ? '1 ya está en tu banco' : `${String(n)} ya están en tu banco`,
       empty: 'Escribe tu primera pregunta y aparecerá aquí.',
       isExample: 'Es un ejemplo. Bórralo y escribe o pega tus preguntas.',
-      level: 'Nivel',
+      asWritten: 'A la que escribiste en «Tema:»',
     },
     card: {
       case: 'Caso',
@@ -217,10 +224,8 @@ export const texts = {
       withAi: 'PDF, foto o Word sin formato: se leen con IA y ves el costo antes. Hasta 10 MB.',
       sizeAi: 'Pesa más de 10 MB. Divídelo en varios.',
       choose: 'Elegir archivos',
-      topic: 'Van al tema',
-      detect: 'Detectar por el archivo',
-      level: 'Nivel',
-      later: 'Lo decido al revisar',
+      topic: '¿A qué categoría van?',
+      detect: 'A las que traiga el archivo',
       exists: 'Si ya existe',
       ways: {
         ask: 'Avisarme',
@@ -253,7 +258,6 @@ export const texts = {
       found: 'Encontradas',
       ready: 'Se guardarán',
       save: (n: number, of: number) => `Guardar ${String(n)} de ${String(of)}`,
-      needsLevel: 'Falta elegir el nivel de las que no lo traen.',
       needsAuthor: 'Falta decir quién hizo las imágenes.',
       needsLicense: 'Falta elegir la licencia de las imágenes.',
       leftOut: (n: number, way: string, all: number) =>
@@ -304,9 +308,15 @@ export const texts = {
       author: 'Quién las hizo',
       license: 'Licencia',
       level: 'Nivel de las que no lo traen',
-      chooseLevel: 'Elige un nivel',
-      topics: (names: string, more: number) =>
-        `Temas nuevos: ${names}${more === 0 ? '' : ` y ${String(more)} más`}.`,
+      levelHint: 'Solo hace falta para «Práctica por niveles» y los retos.',
+      publish: 'Publicarlas al guardar',
+      publishHint: 'Quedan listas para usarlas en un examen. Sin marcar, quedan en borrador.',
+      topics: (n: number) =>
+        n === 1 ? 'Se creará 1 categoría' : `Se crearán ${String(n)} categorías`,
+      topicsHint: 'Cambia el nombre de cualquiera, o manda sus preguntas a una que ya tienes.',
+      place: (path: string) => `Qué hacer con «${path}»`,
+      create: 'Crearla',
+      rename: (path: string) => `Nombre de «${path}»`,
       report: 'Descargar el informe',
       reportFile: 'informe-preguntas.csv',
       reportColumns: ['Archivo', 'Número', 'Línea', 'Pregunta', 'Qué pasa'],
@@ -316,28 +326,100 @@ export const texts = {
     },
     save: (n: number) => (n === 1 ? 'Guardar la lista' : `Guardar las ${String(n)} listas`),
     saving: 'Guardando…',
-    saved: (n: number) =>
+    saved: (n: number, published: boolean) =>
       n === 1
-        ? '1 pregunta guardada como borrador'
-        : `${String(n)} preguntas guardadas como borrador`,
-    savedDetail: 'Tus alumnos no las ven hasta que las publiques.',
+        ? published
+          ? '1 pregunta guardada y lista para usar'
+          : '1 pregunta guardada como borrador'
+        : published
+          ? `${String(n)} preguntas guardadas y listas para usar`
+          : `${String(n)} preguntas guardadas como borrador`,
+    savedDetail: 'En borrador no se pueden usar en un examen. Publícalas cuando las revises.',
+    see: 'Ver las preguntas',
     drafts: 'Revisar los borradores',
   },
   topics: {
-    detail: 'Los temas ordenan las preguntas. Después, el alumno practica y ve su avance por tema.',
-    create: 'Nuevo tema',
-    edit: 'Cambiar tema',
-    empty: 'Todavía no hay temas. Crea el primero para poder escribir preguntas.',
-    unit: 'Materia o unidad',
-    unitHint: 'Por ejemplo, «Matemática» o «Unidad 1».',
-    title: 'Tema',
+    detail:
+      'Las categorías ordenan las preguntas, y una puede tener otras dentro. Con ellas armas un examen: eliges la categoría y cuántas salen de ahí.',
+    create: 'Nueva categoría',
+    edit: 'Cambiar categoría',
+    empty:
+      'Todavía no hay categorías. Puedes escribir o traer preguntas sin ellas y ordenarlas después.',
+    title: 'Nombre',
+    titleHint: 'Por ejemplo, «Matemática» o «Ecuaciones».',
+    parent: 'Dentro de',
+    noParent: 'Ninguna: va sola',
+    inside: (name: string) => `Nueva dentro de «${name}»`,
     concept: 'La idea principal (opcional)',
     conceptHint: 'Un resumen corto que el alumno podrá leer antes de practicar.',
     before: 'Conviene saber antes (opcional)',
     beforeList: (names: string) => `Antes: ${names}`,
-    remove: 'Quitar tema',
-    removeDetail: 'Solo se puede quitar un tema sin preguntas.',
+    remove: 'Quitar categoría',
+    removeDetail: 'Está vacía: se quita y no se pierde nada.',
+    removeFull: (n: number) =>
+      `${n === 0 ? 'Lo que tiene' : plural(n, 'pregunta', 'preguntas')} no se borra: elige a qué categoría pasa.`,
+    to: 'Pasa a',
     confirm: 'Sí, quitar',
+  },
+  several: {
+    chosen: (n: number) => `${plural(n, 'pregunta', 'preguntas')}:`,
+    publish: (n: number) => `Publicar ${n === 1 ? 'el borrador' : `los ${String(n)} borradores`}`,
+    move: 'Cambiar de categoría',
+    level: 'Poner nivel',
+    remove: 'Quitar',
+    title: {
+      move: (n: number) => `Cambiar de categoría ${plural(n, 'pregunta', 'preguntas')}`,
+      level: (n: number) => `Poner nivel a ${plural(n, 'pregunta', 'preguntas')}`,
+      remove: (n: number) => `¿Quitar ${plural(n, 'pregunta', 'preguntas')}?`,
+    },
+    go: { move: 'Cambiar', level: 'Guardar', remove: 'Sí, quitar' },
+    levelDetail:
+      'Solo hace falta para «Práctica por niveles» y los retos. Vacío: se quedan sin nivel.',
+    removeDetail:
+      'Los borradores se borran. Las publicadas se archivan y puedes recuperarlas. Las que están en uso se quedan.',
+    done: (n: number) => (n === 1 ? 'Listo: 1 pregunta.' : `Listo: ${String(n)} preguntas.`),
+    inUse: (n: number) =>
+      n === 1 ? '1 está en uso y se quedó.' : `${String(n)} están en uso y se quedaron.`,
+    notMine: (n: number) =>
+      n === 1
+        ? '1 es de otra persona o del banco general y quedó igual.'
+        : `${String(n)} son de otra persona o del banco general y quedaron igual.`,
+    page: 'Elegir las de esta página',
+    all: (n: number) => `Elegir las ${String(n)}`,
+    none: 'No elegir ninguna',
+  },
+  export: {
+    open: 'Exportar',
+    title: 'Exportar preguntas',
+    what: (n: number) =>
+      n === 1
+        ? 'Se descarga la pregunta que estás viendo.'
+        : `Se descargan las ${String(n)} que estás viendo. Para llevarte menos, usa los filtros.`,
+    format: 'Formato',
+    formats: {
+      xml: 'Moodle XML: lo más completo',
+      aiken: 'Aiken: solo opción múltiple y verdadero o falso',
+    },
+    go: 'Descargar',
+    close: 'Cerrar',
+  },
+  undo: {
+    title: (n: number) => (n === 1 ? 'Lo último que trajiste' : 'Lo que trajiste hace poco'),
+    line: (name: string, n: number) => `${name}: ${plural(n, 'pregunta', 'preguntas')}`,
+    action: 'Deshacer',
+    of: (name: string) => `Deshacer: ${name}`,
+    ask: '¿Deshacer esta importación?',
+    detail: (n: number) =>
+      `Se borran ${n === 1 ? 'la pregunta' : `las ${String(n)} preguntas`} que trajo y las categorías que creó. Las que ya usaste en una actividad se quedan.`,
+    yes: 'Sí, deshacer',
+    done: (gone: number, kept: number) =>
+      `${gone === 1 ? 'Se quitó 1 pregunta.' : `Se quitaron ${String(gone)} preguntas.`}${
+        kept === 0
+          ? ''
+          : kept === 1
+            ? ' 1 ya está en uso y se quedó.'
+            : ` ${String(kept)} ya están en uso y se quedaron.`
+      }`,
   },
   gallery: {
     title: '¿Qué tipo de pregunta?',
@@ -511,10 +593,13 @@ export const texts = {
     examOnly: 'Solo para evaluar',
     examOnlyHint:
       'No aparece en «Practicar». Las que ya están en un cuestionario tampoco, aunque no marques esto.',
-    topic: 'Tema',
-    chooseTopic: 'Elige un tema',
-    newTopic: 'Nuevo tema',
+    topic: 'Categoría',
+    chooseTopic: 'Elige una categoría',
+    noTopic: 'Sin categoría',
+    newTopic: 'Nueva categoría',
     level: 'Nivel',
+    noLevel: 'Sin nivel',
+    levelHint: 'Solo hace falta para «Práctica por niveles» y los retos.',
     preview: 'Probar como alumno',
     publish: 'Publicar',
     saveHere: 'Guardar y agregar',
@@ -580,7 +665,18 @@ export const texts = {
     sources: { course: 'Banco del curso', general: 'Banco de preguntas' },
     search: 'Buscar pregunta',
     add: 'Agregar',
-    empty: 'No hay preguntas publicadas aquí. Créalas en la pestaña «Banco».',
+    empty: 'No hay preguntas publicadas aquí.',
+    about: {
+      course: 'Las que son solo de este curso y las que trajiste del general.',
+      general: 'Las que puede usar cualquier curso de la institución.',
+    },
+    all: (n: number) => `Agregar estas ${String(n)}`,
+    drafts: (n: number) =>
+      n === 1
+        ? '1 pregunta más está en borrador y no sale aquí.'
+        : `${String(n)} preguntas más están en borrador y no salen aquí.`,
+    publish: 'Publicarlas',
+    here: 'Crear pregunta aquí',
     remove: (stem: string) => `Quitar: ${stem}`,
     up: (stem: string) => `Subir: ${stem}`,
     down: (stem: string) => `Bajar: ${stem}`,

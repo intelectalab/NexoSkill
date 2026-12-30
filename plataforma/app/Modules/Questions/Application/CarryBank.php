@@ -35,7 +35,7 @@ final readonly class CarryBank implements BankParcels
             $topics = DB::table('skills')->whereIn('id', $questions->pluck('skill_id')->unique()->all())->orderBy('order_index')->get();
 
             return [
-                'topics' => array_values($topics->map(fn (stdClass $t): array => (array) $t)->all()),
+                'topics' => array_values($topics->map(fn (stdClass $t): array => [...(array) $t, 'path' => $this->banks->pathOf($t->id)])->all()),
                 'before' => array_values(DB::table('skill_prerequisites')->whereIn('skill_id', $topics->pluck('id'))->whereIn('prerequisite_skill_id', $topics->pluck('id'))->get(['skill_id', 'prerequisite_skill_id'])
                     ->map(fn (stdClass $p): array => ['skill_id' => (string) $p->skill_id, 'prerequisite_skill_id' => (string) $p->prerequisite_skill_id])->all()),
                 'questions' => array_map(fn (array $c): array => ['question' => $c[0], 'version' => $c[1], 'secret' => (array) $secrets[$c[1]['id']]], $chosen),
@@ -54,16 +54,15 @@ final readonly class CarryBank implements BankParcels
             // Dos a la vez no crean el mismo tema dos veces
             DB::table('question_banks')->where('id', $bankId)->lockForUpdate()->value('id');
             $tenant = ['tenant_id' => $this->context->tenantId()];
-            $order = (int) DB::table('skills')->where('bank_id', $bankId)->max('order_index');
             $topics = $fresh = [];
             foreach ($bank['topics'] as $t) {
-                $there = DB::table('skills')->where('bank_id', $bankId)->where('unit_title', $t['unit_title'])->where('title', $t['title'])->first(['id', 'status']);
-                $topics[(string) $t['id']] = $there === null ? (string) Str::uuid7() : (string) $there->id;
-                if ($there === null) {
-                    DB::table('skills')->insert([...$t, ...$tenant, 'id' => $topics[(string) $t['id']], 'bank_id' => $bankId, 'created_by' => $owner, 'order_index' => ++$order]);
+                $had = DB::table('skills')->where('bank_id', $bankId)->pluck('id')->flip();
+                $id = $topics[(string) $t['id']] = $this->banks->place($bankId, $t['path'], owner: $owner);
+                if (! $had->has($id)) {
+                    DB::table('skills')->where('id', $id)->update(['concept_text' => $t['concept_text']]);
                     $fresh[] = $t['id'];
-                } elseif ($there->status !== 'ACTIVE') {
-                    DB::table('skills')->where('id', $there->id)->update(['status' => 'ACTIVE']);
+                } else {
+                    DB::table('skills')->where('id', $id)->update(['status' => 'ACTIVE']);
                 }
             }
             foreach ($bank['before'] as $p) {
@@ -88,7 +87,7 @@ final readonly class CarryBank implements BankParcels
                     $version = (string) Str::uuid7();
                     $live = $q['question']['status'] === 'PUBLISHED';
                     $questions[] = [...$q['question'], ...$tenant, 'id' => $ids[(string) $q['question']['id']], 'skill_id' => $topics[(string) $q['question']['skill_id']], 'origin' => 'COPY', 'status' => $live ? 'PUBLISHED' : 'DRAFT',
-                        'current_version_id' => $live ? $version : null, 'created_by' => $owner, 'reviewed_by' => null, 'reviewed_at' => null, 'created_at' => now()];
+                        'current_version_id' => $live ? $version : null, 'created_by' => $owner, 'reviewed_by' => null, 'reviewed_at' => null, 'import_id' => null, 'created_at' => now()];
                     $versions[] = [...$q['version'], ...$tenant, 'id' => $version, 'question_id' => $ids[(string) $q['question']['id']], 'version_number' => 1, 'is_frozen' => false, 'created_at' => now()];
                     $secrets[] = [...$q['secret'], ...$tenant, 'question_version_id' => $version];
                 }

@@ -103,6 +103,10 @@ final class AuditSentences
         'course.ai_created' => ['courses', 'creó con IA el curso «{course}»'],
         'course.ai_approved' => ['courses', 'revisó y agregó a «{course}» lo creado con IA: «{name}»'],
         'question.imported' => ['questions', 'importó preguntas al banco (cantidad: {count})'],
+        'question.import_undone' => ['questions', 'deshizo una importación de preguntas (cantidad: {count})'],
+        'question.several_move' => ['questions', 'pasó preguntas a otra categoría (cantidad: {count})'],
+        'question.several_level' => ['questions', 'cambió el nivel de varias preguntas (cantidad: {count})'],
+        'question.several_remove' => ['questions', 'quitó varias preguntas del banco (cantidad: {count})'],
         'mock.published' => ['questions', 'publicó el simulacro «{name}»'],
         'mock.withdrawn' => ['questions', 'retiró el simulacro «{name}»'],
 

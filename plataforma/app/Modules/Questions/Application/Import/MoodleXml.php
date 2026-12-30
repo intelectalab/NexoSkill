@@ -55,17 +55,18 @@ final class MoodleXml
         }
 
         $found = [];
-        [$unit, $topic, $number] = ['', '', 0];
+        [$path, $unit, $topic, $number] = [[], '', '', 0];
         foreach ($document->documentElement->childNodes as $node) {
             if (! $node instanceof DOMElement || $node->nodeName !== 'question') {
                 continue;
             }
             if ($node->getAttribute('type') === 'category') {
-                [$unit, $topic] = self::category(self::inner($node, 'category'));
+                $path = self::path(self::inner($node, 'category'));
+                [$unit, $topic] = self::category($path);
 
                 continue;
             }
-            $found[] = (new self)->found(++$number, $node, $topic, $unit);
+            $found[] = (new self)->found(++$number, $node, $topic, $unit)->with(['path' => $path]);
             if ($number > ImportQuestions::MAX) {
                 break;
             }
@@ -75,11 +76,18 @@ final class MoodleXml
     }
 
     /**
-     * «$course$/top/Matemática/Geometría» → la materia y el tema.
+     * La materia y el tema: las dos de más adentro.
      *
+     * @param  list<string>  $parts
      * @return array{string, string}
      */
-    public static function category(string $path): array
+    public static function category(array $parts): array
+    {
+        return [$parts[count($parts) - 2] ?? '', $parts[count($parts) - 1] ?? ''];
+    }
+
+    /** @return list<string> todas, de afuera hacia adentro */
+    public static function path(string $path): array
     {
         // Una barra dentro de un nombre viene doble
         $parts = array_map(fn (string $p): string => Str::squish(str_replace("\0", '/', $p)), explode('/', str_replace('//', "\0", $path)));
@@ -88,7 +96,7 @@ final class MoodleXml
         // Moodle le pone un nombre a la categoría del curso: «Por defecto en Matemática»
         $parts = array_map(fn (string $p): string => trim((string) preg_replace('/^(?:por defecto en|valor por defecto para|default for)\s+(?=\S)/iu', '', $p)), $parts);
 
-        return [Str::limit($parts[count($parts) - 2] ?? '', 150, ''), Str::limit($parts[count($parts) - 1] ?? '', 150, '')];
+        return array_map(fn (string $p): string => Str::limit($p, 150, ''), $parts);
     }
 
     private function found(int $number, DOMElement $q, string $topic, string $unit): Found

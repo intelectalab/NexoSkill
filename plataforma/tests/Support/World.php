@@ -165,6 +165,7 @@ final class World
         $this->add('question_banks', 'banco', ['title' => 'Banco', 'status' => 'PUBLISHED']);
         $this->add('question_readings', null, ['bank_id' => $this->id['banco'], 'user_id' => $this->id['docente'], 'batch_id' => (string) Str::uuid(), 'batch_size' => 1, 'name' => 'x.txt', 'extension' => 'txt']);
         $this->add('skills', 'tema', ['bank_id' => $this->id['banco'], 'unit_title' => 'U', 'title' => 'Fracciones', 'concept_text' => 'x', 'complexity_level' => 1]);
+        $this->add('question_imports', 'importacion', ['bank_id' => $this->id['banco'], 'name' => 'Banco.xml']);
         $this->add('questions', 'pregunta', ['skill_id' => $this->id['tema'], 'complexity_level' => 1]);
         $this->add('question_versions', 'version', ['question_id' => $this->id['pregunta'], 'version_number' => 1, 'kind' => 'single', 'prompt_json' => '{}']);
         $this->add('question_version_secrets', null, ['question_version_id' => $this->id['version'], 'answer_key_json' => '{"correct":"c"}', 'explanation_text' => 'x']);

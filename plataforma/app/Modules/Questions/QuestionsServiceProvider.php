@@ -99,6 +99,7 @@ final class QuestionsServiceProvider extends ServiceProvider
                 Route::put('questions/{question}', [QuizController::class, 'save'])->whereUuid('question');
                 Route::post('questions/{question}/recording', [QuizController::class, 'record'])->whereUuid('question')->middleware('throttle:uploads');
                 Route::post('questions/{question}/check', [QuizController::class, 'check'])->whereUuid('question');
+                Route::post('questions/{question}/move', [QuizController::class, 'move'])->whereUuid('question');
                 Route::post('advance', [QuizController::class, 'advance']);
                 Route::post('events', [QuizController::class, 'note']);
                 Route::post('finish', [QuizController::class, 'finish']);
@@ -135,6 +136,8 @@ final class QuestionsServiceProvider extends ServiceProvider
                 Route::post('topics', [BankController::class, 'addTopic'])->middleware('may:bank.edit');
                 Route::get('questions', [QuestionController::class, 'index']);
                 Route::post('questions', [QuestionController::class, 'store'])->middleware('may:bank.edit');
+                Route::post('questions/several', [QuestionController::class, 'several'])->middleware('may:bank.edit');
+                Route::delete('imports/{import}', [QuestionController::class, 'undo'])->whereUuid('import')->middleware('may:bank.edit');
                 Route::post('import', [ImportController::class, 'store'])->middleware('throttle:imports')->middleware('may:bank.edit');
                 Route::prefix('readings')->middleware('may:bank.edit')->group(function (): void {
                     Route::get('/', [ReadingController::class, 'index']);

@@ -1432,7 +1432,7 @@ it('el docente crea una pregunta desde el ejemplo y ve los errores en su campo',
   await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
   expect(await screen.findByText('Pregunta q1')).toBeInTheDocument();
   const sent = calls.filter((c) => c.key === 'POST /banks/b/questions').map((c) => c.body);
-  expect(sent[0]).toMatchObject({ kind: 'single', topic_id: 't1', level: 1, publish: true });
+  expect(sent[0]).toMatchObject({ kind: 'single', topic_id: 't1', level: null, publish: true });
   expect(sent[1]).toMatchObject({ publish: false });
 });
 
@@ -1453,11 +1453,11 @@ it('la siguiente pregunta empieza en el tema de la anterior', async () => {
     await screen.findByRole('button', { name: 'Publicar' });
   };
   await start();
-  expect(screen.getByLabelText('Tema')).toHaveValue('');
-  await user.selectOptions(screen.getByLabelText('Tema'), 't2');
+  expect(screen.getByLabelText('Categoría')).toHaveValue('');
+  await user.selectOptions(screen.getByLabelText('Categoría'), 't2');
   await user.click(screen.getByRole('button', { name: 'Publicar' }));
   await start();
-  expect(screen.getByLabelText('Tema')).toHaveValue('t2');
+  expect(screen.getByLabelText('Categoría')).toHaveValue('t2');
 });
 
 const taken = (number: number, over: object = {}) => ({
@@ -1577,7 +1577,8 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
     errors: [unread],
     repeated: 1,
     repeats: [{ number: 5, line: null, name: 'Vieja' }],
-    new_topics: ['Mate · Geometría'],
+    new_topics: ['Mate › Geometría'],
+    import: 'i1',
     images: 1,
   });
   routes = {
@@ -1591,7 +1592,7 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
       });
     },
     ...onServer({ 'banco.xml': first, 'otro.txt': found({ ready: [taken(1)], people: true }) }),
-    'POST /questions/publish': () => new Response(null, { status: 204 }),
+    'POST /banks/b/questions/several': () => json({ data: { done: 1, not_mine: 0, in_use: 0 } }),
   };
   render(<BankView />);
   await user.click(await screen.findByRole('button', { name: 'Traer preguntas' }));
@@ -1611,7 +1612,10 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
   expect(figure('Por revisar')).toHaveTextContent('1');
   expect(figure('Repetidas')).toHaveTextContent('2');
   expect(screen.getByText('Está roto.')).toBeInTheDocument();
-  expect(screen.getByText('Temas nuevos: Mate · Geometría.')).toBeInTheDocument();
+  // Todas las categorías nuevas, y cada una se puede cambiar antes de crearla
+  expect(screen.getByRole('heading', { name: 'Se creará 1 categoría' })).toBeInTheDocument();
+  await user.clear(screen.getByLabelText('Nombre de «Mate › Geometría»'));
+  await user.type(screen.getByLabelText('Nombre de «Mate › Geometría»'), 'Figuras');
   expect(screen.getByText(/Traía nombres o notas de personas/)).toHaveTextContent('otro.txt:');
   expect(imports().every((b) => b.get('save') === null)).toBe(true);
 
@@ -1630,10 +1634,9 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
   await user.click(screen.getByRole('button', { name: 'Ver cómo llegaron' }));
   expect(screen.queryByText('Terminamos de leer 3 archivos.')).toBeNull();
 
-  // Falta decir el nivel y de quién son las imágenes
+  // Solo falta decir de quién son las imágenes: el nivel no hace falta
   const save = screen.getByRole('button', { name: 'Guardar 3 de 6' });
   expect(save).toBeDisabled();
-  await user.selectOptions(screen.getByLabelText('Nivel de las que no lo traen'), '3');
   await user.type(screen.getByLabelText('Quién las hizo'), 'Rosa');
   expect(save).toBeDisabled();
   await user.selectOptions(screen.getByLabelText('Licencia'), 'OWN');
@@ -1649,8 +1652,10 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
   await user.click(screen.getByRole('checkbox', { name: '¿Traída 3?' }));
   await user.click(screen.getByRole('button', { name: 'Listo' }));
 
+  expect(screen.getByRole('checkbox', { name: /^Publicarlas al guardar/ })).toBeChecked();
   await user.click(save);
-  expect(await screen.findByText('3 preguntas guardadas como borrador')).toBeInTheDocument();
+  expect(await screen.findByText('3 preguntas guardadas y listas para usar')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Deshacer' })).toBeVisible();
   const sent = imports().at(-1);
   // Ya está en el servidor: no se sube otra vez
   expect(sent?.get('reading')).toBe('banco.xml');
@@ -1658,7 +1663,11 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
   expect(calls.find((c) => c.key === 'DELETE /banks/b/readings')?.body).toEqual({
     ids: ['roto.xml', 'otro.txt'],
   });
-  expect(sent?.get('level')).toBe('3');
+  expect(sent?.get('level')).toBeNull();
+  expect(sent?.get('publish')).toBe('1');
+  expect(JSON.parse(String(sent?.get('places')))).toEqual({
+    'Mate › Geometría': { title: 'Figuras' },
+  });
   expect(sent?.get('repeated')).toBe('skip');
   expect(sent?.get('image_author')).toBe('Rosa');
   expect(sent?.get('case')).toBe('Una empresa.');
@@ -1677,18 +1686,41 @@ it('sube varios archivos: uno que falla no detiene a los demás, y nada se guard
       row('q2', { status: 'DRAFT' }),
       row('q3', { status: 'DRAFT', can_change: false }),
     );
-  await user.click(screen.getByRole('button', { name: 'Revisar los borradores' }));
-  const all = await screen.findByRole('button', { name: 'Elegir las de esta página' });
-  expect(calls.at(-1)?.url).toContain('status=DRAFT');
+  await user.click(screen.getByRole('button', { name: 'Ver las preguntas' }));
+  const all = await screen.findByRole('checkbox', { name: 'Elegir las de esta página' });
   expect(screen.queryByRole('checkbox', { name: 'Elegir: Pregunta q3' })).toBeNull();
   await user.click(all);
   await user.click(screen.getByRole('checkbox', { name: 'Elegir: Pregunta q2' }));
-  await user.click(screen.getByRole('button', { name: 'Publicar 1 elegida' }));
-  await vi.waitFor(() =>
-    expect(calls.find((c) => c.key === 'POST /questions/publish')?.body).toEqual({
-      question_ids: ['q1'],
-    }),
-  );
+  await user.click(screen.getByRole('button', { name: 'Publicar el borrador' }));
+  const several = () => calls.filter((c) => c.key === 'POST /banks/b/questions/several').at(-1);
+  await vi.waitFor(() => expect(several()?.body).toEqual({ do: 'publish', question_ids: ['q1'] }));
+  expect(await screen.findByText('Listo: 1 pregunta.')).toBeInTheDocument();
+});
+
+it('los borradores se publican todos de una vez, sin buscar un filtro, y lo elegido puede ser todo lo del filtro', async () => {
+  const user = userEvent.setup();
+  routes = {
+    'GET /bank': () => json({ data: { id: 'b', course_id: null, topics: [topic] } }),
+    'GET /banks/b/questions': () =>
+      json({
+        data: [row('q1', { status: 'DRAFT', level: null }), row('q2')],
+        meta: { total: 100, page: 1, pages: 4, drafts: 60 },
+      }),
+    'POST /banks/b/questions/several': () => json({ data: { done: 60, not_mine: 2, in_use: 1 } }),
+  };
+  render(<BankView />);
+  await user.click(await screen.findByRole('button', { name: 'Publicar las 60' }));
+  const bodies = () =>
+    calls.filter((c) => c.key === 'POST /banks/b/questions/several').map((c) => c.body);
+  expect(bodies().at(-1)).toEqual({ do: 'publish', question_ids: null });
+  await screen.findByText('Listo: 60 preguntas.');
+
+  await user.click(screen.getByRole('checkbox', { name: 'Elegir las de esta página' }));
+  await user.click(screen.getByRole('button', { name: 'Elegir las 100' }));
+  await user.click(screen.getByRole('button', { name: 'Quitar' }));
+  await user.click(screen.getByRole('button', { name: 'Sí, quitar' }));
+  expect(bodies().at(-1)).toEqual({ do: 'remove', question_ids: null });
+  expect(await screen.findByText(/1 está en uso y se quedó/)).toBeInTheDocument();
 });
 
 it('escribe o pega, y ve cómo quedan mientras lo hace', async () => {
@@ -1735,7 +1767,7 @@ it('escribe o pega, y ve cómo quedan mientras lo hace', async () => {
   expect(screen.getByText('1 por corregir')).toBeInTheDocument();
   expect(screen.getByText(/La califica el docente/)).toBeInTheDocument();
   await user.click(save);
-  expect(await screen.findByText('2 preguntas guardadas como borrador')).toBeInTheDocument();
+  expect(await screen.findByText('2 preguntas guardadas y listas para usar')).toBeInTheDocument();
   expect(
     imports()
       .find((b) => b.get('save') === '1')
@@ -1877,7 +1909,7 @@ it('la actividad se arma con preguntas publicadas y sin repetir', async () => {
     ...picked,
     { id: 'q2', kind: 'single', stem: 'Pregunta q2' },
   ]);
-  expect(calls.at(-1)?.url).toContain('status=PUBLISHED');
+  expect(calls.some((c) => c.url.includes('status=PUBLISHED'))).toBe(true);
 });
 
 it('un PDF dice cuánto cuesta antes de leerlo con IA, y lo leído se revisa como cualquier archivo', async () => {

@@ -1,6 +1,6 @@
 import { Empty } from '../ui/Empty';
 import { ArrowDown, ArrowUp, Plus, Sparkles, X } from 'lucide-react';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 
 import { texts as aiTexts } from '../ai/texts';
 import { WriteQuestions } from '../ai/WriteQuestions';
@@ -8,13 +8,17 @@ import { asApiError } from '../http';
 import { useMay } from '../permissions';
 import { TemplateContext } from '../template';
 import { Button } from '../ui/Button';
+import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { plain } from '../ui/plain';
 import { WithFormulas } from '../ui/RichText';
 import { Select } from '../ui/Select';
+import { useSubmit } from '../ui/useSubmit';
 import { type Bank, type QuestionRow, questions } from './api';
+import { categoryOptions } from './categories';
 import { kinds } from './kinds';
+import { NewHere } from './NewHere';
 import { Thumb } from './Picture';
 import { moved } from './kinds/rows';
 import { texts } from './texts';
@@ -54,15 +58,31 @@ export function QuestionPicker({
   writes?: boolean;
 }) {
   const { ai = false } = useContext(TemplateContext);
-  const offers = useMay('bank.edit') && ai && writes;
+  const edits = useMay('bank.edit');
+  const offers = edits && ai && writes;
   const [bank, setBank] = useState<Bank | null>(null);
   const [writing, setWriting] = useState(false);
   const [source, setSource] = useState<keyof typeof t.sources>(
     courseId === null ? 'general' : 'course',
   );
+  /** Ya eligió dónde buscar. */
+  const touched = useRef(false);
   const [query, setQuery] = useState('');
+  const [topic, setTopic] = useState('');
+  const [subs, setSubs] = useState(true);
+  const [creating, setCreating] = useState(false);
+  /** Sube al escribir o publicar una: la lista se vuelve a pedir. */
+  const [round, setRound] = useState(0);
+  const [total, setTotal] = useState(0);
+  /** Las que no salen aquí porque nadie las publicó: callarlo parece un fallo. */
+  const [drafts, setDrafts] = useState(0);
   const [found, setFound] = useState<QuestionRow[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+
+  const fits = (q: QuestionRow) =>
+    !picked.some((p) => p.id === q.id) &&
+    (games || kinds[q.kind]?.Play === undefined) &&
+    !without.includes(q.kind);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -72,11 +92,28 @@ export function QuestionPicker({
           .bank(source === 'course' ? courseId : null, controller.signal)
           .then((from) => {
             if (!controller.signal.aborted) setBank(from);
-            return questions.list(from.id, { q: query, status: 'PUBLISHED' }, controller.signal);
+            const here = {
+              q: query,
+              topic: from.topics.some((x) => x.id === topic) ? topic : '',
+              subs: subs ? '' : '0',
+            };
+            return Promise.all([
+              questions.list(from.id, { ...here, status: 'PUBLISHED' }, controller.signal),
+              questions.list(from.id, { ...here, status: 'DRAFT' }, controller.signal),
+            ]);
           })
           .then(
-            (page) => {
+            ([page, waiting]) => {
+              const nothing = page.meta.total === 0 && (waiting.meta.drafts ?? 0) === 0;
+              if (nothing && source === 'course' && !touched.current && query === '') {
+                // Un curso nuevo no tiene banco propio: se empieza por el que tiene preguntas
+                touched.current = true;
+                setSource('general');
+                return;
+              }
               setFound(page.data);
+              setTotal(page.meta.total);
+              setDrafts(waiting.meta.drafts ?? 0);
               setProblem(null);
             },
             (e: unknown) => {
@@ -90,17 +127,32 @@ export function QuestionPicker({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [courseId, source, query]);
+  }, [courseId, source, query, topic, subs, round]);
+
+  const filter = { q: query, topic, subs: subs ? '' : '0' };
+  const publish = useSubmit(async () => {
+    if (bank === null) return;
+    await questions.several(bank.id, 'publish', {
+      ids: null,
+      filter: { ...filter, status: 'DRAFT' },
+    });
+    setRound((n) => n + 1);
+  });
+  /** Todas las del filtro, también las que no caben en la lista. */
+  const addAll = useSubmit(async () => {
+    if (bank === null) return;
+    let all: QuestionRow[] = [];
+    for (let page = 1, pages = 1; page <= pages && picked.length + all.length < max; page++) {
+      const next = await questions.list(bank.id, { ...filter, status: 'PUBLISHED', page });
+      all = [...all, ...next.data.filter(fits)];
+      pages = next.meta.pages;
+    }
+    onChange([...picked, ...all.map(({ id, kind, stem }) => ({ id, kind, stem }))].slice(0, max));
+  });
 
   const icon =
     'hover:bg-surface grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-30';
-  const free =
-    found?.filter(
-      (q) =>
-        !picked.some((p) => p.id === q.id) &&
-        (games || kinds[q.kind]?.Play === undefined) &&
-        !without.includes(q.kind),
-    ) ?? [];
+  const free = found?.filter(fits) ?? [];
 
   return (
     <fieldset className="grid gap-4">
@@ -168,7 +220,9 @@ export function QuestionPicker({
                 options={t.sources}
                 value={source}
                 onChange={(e) => {
+                  touched.current = true;
                   setFound(null);
+                  setTopic('');
                   setSource(e.target.value as keyof typeof t.sources);
                 }}
               />
@@ -183,11 +237,70 @@ export function QuestionPicker({
                 if (e.key === 'Enter') e.preventDefault();
               }}
             />
+            {(bank?.topics.length ?? 0) > 0 && (
+              <Select
+                label={texts.bank.topic}
+                options={{ '': texts.bank.allTopics, ...categoryOptions(bank?.topics ?? []) }}
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+              />
+            )}
+            {topic !== '' && (
+              <div className="self-end">
+                <Check checked={subs} onChange={(e) => setSubs(e.target.checked)}>
+                  {texts.bank.subs}
+                </Check>
+              </div>
+            )}
           </div>
-          {offers && bank !== null && (
-            <Button look="plain" className="justify-self-start" onClick={() => setWriting(true)}>
-              <Sparkles aria-hidden="true" className="-ml-1 inline size-5" /> {aiTexts.write.open}
-            </Button>
+          {courseId !== null && <p className="text-muted">{t.about[source]}</p>}
+          <div className="flex flex-wrap gap-2.5 empty:hidden">
+            {edits && writes && (
+              <Button look="plain" onClick={() => setCreating(true)}>
+                <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.here}
+              </Button>
+            )}
+            {offers && bank !== null && (
+              <Button look="plain" onClick={() => setWriting(true)}>
+                <Sparkles aria-hidden="true" className="-ml-1 inline size-5" /> {aiTexts.write.open}
+              </Button>
+            )}
+            {topic !== '' && free.length > 1 && (
+              <Button look="plain" onClick={addAll.run} disabled={addAll.busy}>
+                {t.all(Math.min(max - picked.length, total))}
+              </Button>
+            )}
+          </div>
+          {creating && (
+            <NewHere
+              // Lo escrito para esta actividad queda en el banco de su curso
+              courseId={courseId}
+              games={games}
+              onSaved={(question) => {
+                setCreating(false);
+                setRound((n) => n + 1);
+                onChange([...picked, question]);
+              }}
+              onClose={() => setCreating(false)}
+            />
+          )}
+          {drafts > 0 && (
+            <p className="bg-soft flex flex-wrap items-center gap-x-4 rounded-xl px-4 py-1.5">
+              {t.drafts(drafts)}
+              {edits && (
+                <button
+                  type="button"
+                  disabled={publish.busy}
+                  onClick={publish.run}
+                  className="text-brand-ink min-h-11 font-semibold underline"
+                >
+                  {t.publish}
+                </button>
+              )}
+            </p>
+          )}
+          {(publish.message ?? addAll.message) && (
+            <Notice>{publish.message ?? addAll.message}</Notice>
           )}
           {writing && bank !== null && (
             <WriteQuestions
@@ -221,7 +334,9 @@ export function QuestionPicker({
                       <WithFormulas text={q.stem} />
                     </span>
                     <span className="text-muted text-[0.9375rem]">
-                      {kinds[q.kind]?.name} · {q.topic} · {texts.bank.level(q.level)}
+                      {[kinds[q.kind]?.name, q.path ?? q.topic, texts.bank.level(q.level)]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </span>
                   </span>
                 </button>

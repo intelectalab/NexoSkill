@@ -20,7 +20,7 @@ use stdClass;
  */
 final readonly class RunActivity implements ActivityRunner
 {
-    public function __construct(private TenantContext $context, private Judge $judge, private QuestionImages $images, private AudioStore $audios, private Attempts $attempts) {}
+    public function __construct(private TenantContext $context, private GameBoards $games, private AudioStore $audios, private Attempts $attempts) {}
 
     public function open(string $studentId, string $courseId, string $itemId, array $questionIds): array
     {
@@ -84,27 +84,21 @@ final readonly class RunActivity implements ActivityRunner
     {
         return $this->asServer(function () use ($studentId, $itemId, $questionItemId, $turn, $move): array {
             [$attempt, $item] = $this->locked($studentId, $itemId, $questionItemId);
-            $version = Attempts::version($item);
-            [$played, $state] = $this->state($item->id);
             $open = $attempt->status === 'IN_PROGRESS' && $item->answered_at === null;
-            // Una jugada repetida por la red, o hecha en otra pestaña, no se juega otra vez
-            $counts = $open && $turn === $played;
-
-            $after = $this->judge->play($version, $state, $counts ? $move : null, (int) $item->seed, self::milliseconds());
             $result = null;
-            if ($counts) {
-                DB::table('game_states')->upsert(['tenant_id' => $this->context->tenantId(), 'submission_item_id' => $item->id, 'turn' => ++$played,
-                    'state_json' => json_encode($after['state'], JSON_THROW_ON_ERROR), 'updated_at' => now()], ['tenant_id', 'submission_item_id'], ['turn', 'state_json', 'updated_at']);
-                if ($after['over']) {
-                    $result = $this->write($attempt->id, $item, $studentId, $this->judge->verdict($version, $after['state'], 1), collect(), (string) Str::uuid7(), hash('sha256', (string) $played));
+            if ($open) {
+                ['board' => $board, 'closed' => $closed] = $this->games->move($item, $studentId, $turn, $move);
+                if ($closed !== null) {
+                    $result = $this->write($attempt->id, $item, $studentId, $closed, collect(), (string) Str::uuid7(), hash('sha256', (string) $board['turn']));
                 }
-            } elseif (! $open) {
+            } else {
+                $board = $this->games->show($item, $studentId);
                 $saved = DB::table('submission_answers')->where('submission_item_id', $item->id)->value('response_body');
                 $result = is_string($saved) ? (array) json_decode($saved, true, flags: JSON_THROW_ON_ERROR) : null;
             }
             $outcome = $this->outcome($attempt->id, $result ?? []);
 
-            return ['board' => ['turn' => $played, ...$this->images->linked($after['view'], $studentId)], 'result' => $result, 'finished' => $outcome['finished'], 'percent' => $outcome['percent']];
+            return ['board' => $board, 'result' => $result, 'finished' => $outcome['finished'], 'percent' => $outcome['percent']];
         });
     }
 
@@ -136,14 +130,6 @@ final readonly class RunActivity implements ActivityRunner
         assert($item instanceof stdClass);
 
         return [$attempt, $item];
-    }
-
-    /** @return array{int, array<string, mixed>|null} turno y tablero de un juego */
-    private function state(string $questionItemId): array
-    {
-        $row = DB::table('game_states')->where('submission_item_id', $questionItemId)->first(['turn', 'state_json']);
-
-        return $row === null ? [0, null] : [$row->turn, json_decode($row->state_json, true, flags: JSON_THROW_ON_ERROR)];
     }
 
     /**
@@ -212,10 +198,9 @@ final readonly class RunActivity implements ActivityRunner
                 $shown = $questions[$i];
                 $version = Attempts::version($item);
                 if (Judge::isGame($version)) {
-                    [$turn, $state] = $this->state($item->id);
                     // El tablero guardado como respuesta lleva lo que no se ve: al alumno le llega el suyo
                     $shown['response'] = null;
-                    $shown['board'] = ['turn' => $turn, ...$this->images->linked($this->judge->play($version, $state, null, (int) $item->seed, self::milliseconds())['view'], $studentId)];
+                    $shown['board'] = $this->games->show($item, $studentId);
                 }
 
                 return $shown;
@@ -243,10 +228,5 @@ final readonly class RunActivity implements ActivityRunner
     private function asServer(\Closure $work): mixed
     {
         return $this->context->elevate(fn () => DB::transaction($work));
-    }
-
-    private static function milliseconds(): int
-    {
-        return (int) now()->getTimestampMs();
     }
 }

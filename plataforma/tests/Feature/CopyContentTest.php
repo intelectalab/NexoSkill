@@ -18,7 +18,7 @@ beforeEach(function (): void {
     /** Una pregunta publicada en el banco del curso, o en el general. */
     $this->question = function (?string $course, string $stem): string {
         $bank = $this->school->call('GET', $course === null ? '/bank' : "/courses/$course/bank")->assertOk()->json('data');
-        $topic = $bank['topics'][0]['id'] ?? $this->school->call('POST', "/banks/{$bank['id']}/topics", ['unit' => 'Unidad', 'title' => 'Tema', 'concept' => ''])->assertCreated()->json('data.topics.0.id');
+        $topic = $bank['topics'][1]['id'] ?? $this->school->call('POST', "/banks/{$bank['id']}/topics", ['unit' => 'Unidad', 'title' => 'Tema', 'concept' => ''])->assertCreated()->json('topic_id');
 
         return $this->school->call('POST', "/banks/{$bank['id']}/questions", [...question($topic, 'tf'), 'level' => 1, 'stem' => $stem])->assertCreated()->json('data.id');
     };
@@ -103,7 +103,7 @@ it('trae de otro curso con sus preguntas, una sola vez, y deja atrás las fechas
 
     $again = $this->school->call('POST', "/courses/{$to['id']}/bring", [...$body, 'items' => [$page['id'], $quiz['id']]])->assertCreated()->json('data.sections.0.items');
     expect(array_column($again[4]['graded']['questions'], 'id'))->toBe($asked)->and($again[4]['rule']['after'])->toBe($again[3]['id']);
-    $this->school->call('GET', "/courses/{$to['id']}/bank")->assertJsonCount(1, 'data.topics')->assertJsonPath('data.topics.0.title', 'Tema')->assertJsonPath('data.topics.0.questions', 1);
+    $this->school->call('GET', "/courses/{$to['id']}/bank")->assertJsonCount(2, 'data.topics')->assertJsonPath('data.topics.1.path', 'Unidad › Tema')->assertJsonPath('data.topics.1.questions', 1);
     $this->school->call('POST', "/courses/{$to['id']}/publish")->assertOk();
 });
 
@@ -111,11 +111,11 @@ it('trae una práctica con su tema entero', function (): void {
     [$from, $to] = [($this->course)('Marzo'), ($this->course)('Abril')];
     ($this->question)($from['id'], 'Una');
     ($this->question)($from['id'], 'Otra');
-    $topic = $this->school->call('GET', "/courses/{$from['id']}/bank")->json('data.topics.0.id');
+    $topic = $this->school->call('GET', "/courses/{$from['id']}/bank")->json('data.topics.1.id');
     $practice = ($this->add)($from, ['type' => 'PRACTICE', 'title' => 'Practica', 'topic_id' => $topic, 'level' => 1]);
     $brought = $this->school->call('POST', "/courses/{$to['id']}/bring", ['from' => $from['id'], 'section_id' => $to['sections'][0]['id'], 'items' => [$practice['id']]])->assertCreated()->json('data.sections.0.items.0.practice');
     expect($brought)->toMatchArray(['topic' => 'Tema', 'level' => 1])->and($brought['topic_id'])->not->toBe($topic);
-    $this->school->call('GET', "/courses/{$to['id']}/bank")->assertJsonPath('data.topics.0.questions', 2);
+    $this->school->call('GET', "/courses/{$to['id']}/bank")->assertJsonPath('data.topics.0.all', 2)->assertJsonPath('data.topics.1.questions', 2);
 });
 
 it('solo trae de un curso que dicta, y a kinder solo lo que va en kinder', function (): void {

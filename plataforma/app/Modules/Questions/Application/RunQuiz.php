@@ -41,7 +41,7 @@ final readonly class RunQuiz
     /** Un simulacro se rinde igual: cambian sus preguntas, su puntaje y su resultado (RunMock). */
     private const array MODES = ['QUIZ', 'MOCK'];
 
-    public function __construct(private TenantContext $context, private Judge $judge, private Attempts $attempts, private QuestionAudio $audio, private AudioStore $audios, private CourseProgress $progress, private ExamPool $pool, private ExamAccess $access) {}
+    public function __construct(private TenantContext $context, private Judge $judge, private Attempts $attempts, private QuestionAudio $audio, private AudioStore $audios, private CourseProgress $progress, private ExamPool $pool, private ExamAccess $access, private GameBoards $games) {}
 
     /**
      * Lo publicado, con el tiempo y los intentos de más que tiene esta persona.
@@ -227,6 +227,8 @@ final readonly class RunQuiz
                 'id' => $item->id, 'kind' => $item->kind, 'points' => (float) $item->max_points, 'position' => $items->search($item) + 1,
                 'prompt' => $this->attempts->prompt($item, $studentId),
                 ...($running ? $this->draftOf($item, $studentId, $results->get($item->id)) : $this->resultOf($item, $results->get($item->id), $reviews[$item->id] ?? null, $shown, $studentId)),
+                // El tablero guardado como respuesta lleva lo que no se ve: al alumno le llega el suyo
+                ...(Judge::isGame(Attempts::version($item)) ? ['response' => null, 'board' => $this->games->show($item, $studentId)] : []),
             ])->all()),
         ];
     }
@@ -303,6 +305,29 @@ final readonly class RunQuiz
             }
 
             return $checked['result'];
+        });
+    }
+
+    /**
+     * Una jugada de un juego. Solo en los que se corrigen al momento: ahí decir si acertó no cambia nada.
+     *
+     * @param  array<string, mixed>  $move
+     * @return array{board: array<string, mixed>, result: array<string, mixed>|null}
+     */
+    public function move(string $studentId, string $attemptId, string $questionItemId, int $turn, array $move): array
+    {
+        return $this->asServer(function () use ($studentId, $attemptId, $questionItemId, $turn, $move): array {
+            $attempt = $this->locked($studentId, $attemptId);
+            $rules = self::rules($attempt);
+            $item = $this->answerable($attempt, $questionItemId);
+            abort_if($rules->behaviour === 'DEFERRED' || ! Judge::isGame(Attempts::version($item)), 404);
+            $played = $this->games->move($item, $studentId, $turn, $move);
+            if ($played['closed'] !== null) {
+                $this->attempts->write($item, $studentId, $played['closed'], collect(), (string) Str::uuid7(), hash('sha256', (string) $played['board']['turn']));
+                $played['closed']['fraction'] === null || $this->weigh($item, $rules);
+            }
+
+            return ['board' => $played['board'], 'result' => $played['closed']['result'] ?? null];
         });
     }
 

@@ -295,7 +295,7 @@ it('quien vuelve de Microsoft entra por su puerta, y el ingreso no lleva a otra 
   expect(screen.queryByRole('button', { name: 'Entrar con Google' })).toBeNull();
   expect(screen.queryByText('Ir a otra institución')).toBeNull();
   // La pestaña es suya: su nombre y sus iniciales, nunca lo del proveedor
-  expect(document.title).toBe('Colegio Norte');
+  await waitFor(() => expect(document.title).toBe('Colegio Norte'));
   const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.href ?? '';
   expect(decodeURIComponent(icon)).toContain('>CN</text>');
 });

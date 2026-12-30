@@ -55,7 +55,7 @@ final readonly class ImportQuestions
 
     /**
      * @param  list<Found>  $found
-     * @return array{saved: bool, ready: list<array<string, mixed>>, errors: list<array{number: int, line: int|null, name: string, message: string, before: string}>, repeated: int, repeats: list<array{number: int, line: int|null, name: string}>, replaced: int, new_topics: list<string>, images: int, people: bool}
+     * @return array{saved: bool, import: string|null, published: bool, ready: list<array<string, mixed>>, errors: list<array{number: int, line: int|null, name: string, message: string, before: string}>, repeated: int, repeats: list<array{number: int, line: int|null, name: string}>, replaced: int, new_topics: list<string>, images: int, people: bool}
      *
      * @throws UnreadableFile
      */
@@ -84,7 +84,7 @@ final readonly class ImportQuestions
     /**
      * @param  list<Found>  $found
      * @param  array<string, array{id: string, ratio: float}>  $stored  las imágenes guardadas, por su huella
-     * @return array{saved: bool, ready: list<array<string, mixed>>, errors: list<array{number: int, line: int|null, name: string, message: string, before: string}>, repeated: int, repeats: list<array{number: int, line: int|null, name: string}>, replaced: int, new_topics: list<string>, images: int, people: bool}
+     * @return array{saved: bool, import: string|null, published: bool, ready: list<array<string, mixed>>, errors: list<array{number: int, line: int|null, name: string, message: string, before: string}>, repeated: int, repeats: list<array{number: int, line: int|null, name: string}>, replaced: int, new_topics: list<string>, images: int, people: bool}
      */
     private function run(string $bankId, array $found, Wanted $wanted, array &$stored): array
     {
@@ -92,16 +92,26 @@ final readonly class ImportQuestions
             // Dos veces el mismo archivo a la vez: la segunda espera y ya las encuentra
             DB::table('question_banks')->where('id', $bankId)->lockForUpdate()->value('id');
         }
-        $topics = $this->topics($bankId);
-        if ($wanted->topicId !== null && ! in_array($wanted->topicId, $topics, true)) {
-            throw ValidationException::withMessages(['topic' => 'Ese tema ya no está en el banco. Elige otro.']);
+        [$byPath, $byTitle] = $this->topics($bankId);
+        foreach ([$wanted->topicId, ...array_column($wanted->places, 'topic')] as $id) {
+            if ($id !== null && ! in_array($id, $byPath, true)) {
+                throw ValidationException::withMessages(['topic' => 'Esa categoría ya no está en el banco. Elige otra.']);
+            }
         }
+        $importId = null;
+        if ($wanted->save) {
+            $importId = (string) Str::uuid7();
+            DB::table('question_imports')->insert(['id' => $importId, 'tenant_id' => $this->context->tenantId(), 'bank_id' => $bankId, 'user_id' => $this->person->id(),
+                'name' => Str::limit($wanted->byAi ? 'Creadas con IA' : ($wanted->source ?: 'Texto pegado'), 195)]);
+        }
+        $places = [];
         $known = $this->known($bankId, $found);
-        $ready = $errors = $new = $repeats = $prints = [];
+        $ready = $errors = $new = $repeats = $prints = $done = [];
         $replaced = 0;
 
         foreach ($found as $one) {
-            $title = $one->topic === '' ? $wanted->topic : Str::squish($one->topic);
+            $path = self::path($one, $wanted);
+            $title = end($path);
             $wrong = function (string $message) use ($one, &$errors): void {
                 $errors[] = ['number' => $one->number, 'line' => $one->line, 'name' => $one->name, 'message' => $message, 'before' => $one->before];
             };
@@ -110,7 +120,7 @@ final readonly class ImportQuestions
                     throw new NotConverted($one->error);
                 }
                 if (mb_strlen($title) > 150) {
-                    throw new NotConverted('El tema admite hasta 150 letras.');
+                    throw new NotConverted('El nombre de la categoría admite hasta 150 letras.');
                 }
                 $data = self::arranged($one, $wanted);
                 $version = $this->questions->compose($data, $one->number, explained: false)['version'];
@@ -148,14 +158,24 @@ final readonly class ImportQuestions
                     $notes[] = 'Una imagen no traía descripción. Escríbela en la biblioteca: la oye quien no puede verla.';
                 }
             }
-            $key = self::key($title);
             $topicId = $wanted->topicId;
-            if ($topicId === null && ! isset($topics[$key])) {
-                $in = Str::limit($one->unit === '' ? $wanted->unit : $one->unit, 150, '');
-                $new[] = "$in · $title";
-                $topics[$key] = $wanted->save ? $this->banks->saveTopic($bankId, null, ['unit' => $in, 'title' => $title]) : '';
+            if ($topicId === null) {
+                $named = implode(' › ', $path);
+                if (! isset($places[$named])) {
+                    // Si el archivo dice solo el tema, sirve una con ese nombre en cualquier parte del banco
+                    $there = $byPath[self::key($named)] ?? ($one->path === [] ? $byTitle[self::key($title)] ?? null : null);
+                    if ($there === null) {
+                        $new[] = $named;
+                        $change = $wanted->places[$named] ?? [];
+                        $there = $change['topic'] ?? null;
+                        if (trim($change['title'] ?? '') !== '') {
+                            $path[count($path) - 1] = $title = Str::squish($change['title']);
+                        }
+                    }
+                    $places[$named] = [$there ?? ($wanted->save ? $this->banks->place($bankId, $path, $importId) : ''), $title];
+                }
+                [$topicId, $title] = $places[$named];
             }
-            $topicId ??= $topics[$key];
             $saved = null;
             if ($wanted->save) {
                 $figures = [];
@@ -163,10 +183,10 @@ final readonly class ImportQuestions
                     $figures[] = ['image' => $stored[$pictures[$i]] ??= $this->store($picture, $one, $wanted), 'print' => $pictures[$i]];
                 }
                 $saved = $this->questions->save($bankId, $replaces ? $before['id'] : null, [...$data, 'figures' => $figures, 'topic_id' => $topicId, 'level' => $one->level ?? $wanted->level], explained: false);
+                $replaces || DB::table('questions')->where('id', $saved)->update(['import_id' => $importId]);
+                $done[] = $saved;
                 if ($wanted->byAi) {
                     DB::table('questions')->where('id', $saved)->update(['origin' => 'AI', 'reviewed_by' => $this->person->id(), 'reviewed_at' => now()]);
-                    // Quien la marcó acaba de leerla con su respuesta: queda lista para usarse
-                    $this->questions->publishMany([$saved]);
                 }
             }
             $ready[] = [
@@ -178,6 +198,15 @@ final readonly class ImportQuestions
             ];
         }
 
+        // Las de la IA las acaba de leer, con su respuesta, quien las guarda
+        if ($done !== [] && ($wanted->publish || $wanted->byAi)) {
+            $this->questions->publishMany($done);
+        }
+        // Las que reemplazan a otra no son de esta importación: no hay nada que deshacer
+        if ($importId !== null && DB::table('questions')->where('import_id', $importId)->doesntExist()) {
+            DB::table('question_imports')->where('id', $importId)->delete();
+            $importId = null;
+        }
         if ($wanted->save && $ready !== []) {
             DB::table('audit_events')->insert([
                 'tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->person->id(), 'action' => $wanted->byAi ? 'question.written_ai' : 'question.imported',
@@ -185,7 +214,7 @@ final readonly class ImportQuestions
             ]);
         }
 
-        return ['saved' => $wanted->save, 'ready' => $ready, 'errors' => $errors, 'repeated' => count($repeats), 'repeats' => $repeats, 'replaced' => $replaced, 'new_topics' => $new, 'images' => count($prints),
+        return ['saved' => $wanted->save, 'import' => $importId, 'published' => $done !== [] && ($wanted->publish || $wanted->byAi), 'ready' => $ready, 'errors' => $errors, 'repeated' => count($repeats), 'repeats' => $repeats, 'replaced' => $replaced, 'new_topics' => $new, 'images' => count($prints),
             'people' => array_any($found, fn (Found $f): bool => in_array(PeopleList::NOTE, $f->notes, true))];
     }
 
@@ -273,15 +302,27 @@ final readonly class ImportQuestions
         return ['stem' => $data['kind'] === 'tf' ? (string) $content['statements'][0]['text'] : $data['stem'], 'case' => $data['case'] ?? '', 'explanation' => $data['explanation'], 'lines' => $lines];
     }
 
-    /** @return array<string, string> por su título, sin tildes ni mayúsculas */
+    /** @return array{array<string, string>, array<string, string>} por su camino y por su nombre, sin tildes ni mayúsculas */
     private function topics(string $bankId): array
     {
-        $out = [];
-        foreach (DB::table('skills')->where('bank_id', $bankId)->where('status', 'ACTIVE')->orderBy('order_index')->get(['id', 'title']) as $topic) {
-            $out[self::key($topic->title)] ??= $topic->id;
+        $byPath = $byTitle = [];
+        foreach ($this->banks->tree($bankId) as $topic) {
+            $byPath[self::key($topic['path'])] ??= $topic['id'];
+            // La de más adentro gana: «Fracciones» es el tema, no la materia que se llama igual
+            $byTitle[self::key($topic['title'])] = $topic['id'];
         }
 
-        return $out;
+        return [$byPath, $byTitle];
+    }
+
+    /** @return non-empty-list<string> las categorías hasta la suya, como venían en el archivo */
+    private static function path(Found $one, Wanted $wanted): array
+    {
+        $unit = Str::squish($one->unit);
+        $path = $one->path !== [] ? $one->path : ($one->topic === '' ? [$wanted->unit, $wanted->topic] : [$unit === '' ? $wanted->unit : $unit, $one->topic]);
+        $path = array_values(array_filter(array_map(Str::squish(...), $path), fn (string $p): bool => $p !== ''));
+
+        return $path === [] ? [$wanted->topic] : $path;
     }
 
     private static function key(string $title): string

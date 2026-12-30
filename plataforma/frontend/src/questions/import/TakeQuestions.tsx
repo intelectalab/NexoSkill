@@ -74,7 +74,7 @@ const pendingAt = (place: string): Pending[] => {
   }
 };
 
-/** Traer preguntas de otro lado: escritas, pegadas o en archivos. Todas entran como borrador. */
+/** Traer preguntas de otro lado: escritas, pegadas o en archivos. Quedan listas para usarse, salvo que se pida revisarlas antes. */
 export function TakeQuestions({
   bank,
   onSaved,
@@ -84,18 +84,26 @@ export function TakeQuestions({
   bank: Bank;
   onSaved: () => void;
   onBack: () => void;
-  onDrafts: () => void;
+  onDrafts: (published: boolean) => void;
 }) {
   /** Lo que subió antes de irse a otra página. */
   const left = (bank.readings ?? 0) > 0;
   const [tab, setTab] = useState<Tab>(() => (left ? 'review' : firstTab()));
   const [text, setText] = useState(examples[0] ?? '');
-  const [settings, setSettings] = useState<Settings>({ topic: '', level: '', repeated: 'ask' });
+  const [settings, setSettings] = useState<Settings>({
+    topic: '',
+    level: '',
+    publish: true,
+    places: {},
+    repeated: 'ask',
+  });
   const [sources, setSources] = useState<Source[]>([]);
   const [choices, setChoices] = useState(noChoices);
   const [fixed, setFixed] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(left ? t.review.back : null);
   const [saved, setSaved] = useState(0);
+  /** Lo que se acaba de guardar, para poder deshacerlo ahí mismo. */
+  const [undo, setUndo] = useState<string[]>([]);
   /** Cuántos archivos se terminaron de leer, para avisar a quien siguió en otra pestaña. */
   const [finished, setFinished] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
@@ -338,6 +346,7 @@ export function TakeQuestions({
         (ready.some((x) => x.source.id === s.id) || (again && (s.result?.repeats.length ?? 0) > 0)),
     );
     let count = 0;
+    const imports: string[] = [];
     setProblem(null);
     for (const [i, source] of list.entries()) {
       setBusy(t.review.savingFiles(i + 1, list.length));
@@ -347,6 +356,8 @@ export function TakeQuestions({
           save: true,
           level: settings.level,
           topic: settings.topic,
+          publish: settings.publish,
+          places: Object.keys(settings.places).length > 0 ? JSON.stringify(settings.places) : '',
           repeated: settings.repeated === 'ask' ? 'skip' : settings.repeated,
           image_author: choices.author,
           image_license: choices.license,
@@ -355,6 +366,7 @@ export function TakeQuestions({
           openings: numbersOf(source, choices.openings),
         });
         count += result.ready.length;
+        if (result.import) imports.push(result.import);
         put(source.id, { state: 'saved', result });
       } catch (e) {
         const error = asApiError(e);
@@ -363,6 +375,7 @@ export function TakeQuestions({
     }
     setBusy(null);
     setSaved(count);
+    setUndo(imports);
     if (count > 0) {
       // Los que no traían nada que guardar ya se vieron
       void drop(
@@ -430,13 +443,14 @@ export function TakeQuestions({
         <Guide bank={bank.id} onWrite={() => setTab('write')} onUpload={() => setTab('upload')} />
       )}
       {tab === 'write' && (
-        <Write bank={bank.id} text={text} onText={setText} onSaved={onSaved} onDrafts={onDrafts} />
+        <Write bank={bank} text={text} onText={setText} onSaved={onSaved} onDrafts={onDrafts} />
       )}
       {tab === 'upload' && (
         <Upload
           bank={bank}
           settings={settings}
           onSettings={setSettings}
+          onBank={onSaved}
           ai={offersAi}
           onFiles={(files) => void read(files)}
         />
@@ -446,6 +460,17 @@ export function TakeQuestions({
           sources={sources}
           busy={busy !== null && away ? `${busy} ${t.review.away}` : busy}
           saved={saved}
+          bank={bank}
+          onUndo={
+            undo.length === 0
+              ? null
+              : async () => {
+                  for (const id of undo) await questions.undo(bank.id, id);
+                  setUndo([]);
+                  setSaved(0);
+                  onSaved();
+                }
+          }
           settings={settings}
           onSettings={setSettings}
           choices={choices}

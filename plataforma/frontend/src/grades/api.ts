@@ -1,7 +1,7 @@
 import type { Person } from '../courses/api';
 import type { FileInfo } from '../files';
 import { request } from '../http';
-import type { Prompt, Result, Review } from '../questions/api';
+import type { Board as GameBoard, Played, Prompt, Result, Review } from '../questions/api';
 import type { Picked } from '../questions/QuestionPicker';
 
 /* Lo que configura el docente en un cuestionario o una tarea */
@@ -33,6 +33,8 @@ export interface QuizSettings {
 /** Preguntas al azar de un tema. */
 interface RandomPick {
   topic: string;
+  /** Solo de esa categoría, sin las que tiene dentro. */
+  subs?: boolean;
   level: number | null;
   count: number | '';
   points: number | '';
@@ -117,6 +119,8 @@ export interface QuizQuestion {
   answered: boolean;
   /** Por qué lo guardado todavía no sirve: faltan palabras, por ejemplo. */
   problem: string | null;
+  /** Solo en los juegos. */
+  board?: GameBoard;
   result?: Result | null;
   review?: Review | null;
 }
@@ -388,6 +392,8 @@ export const quiz = {
       key,
       response,
     }),
+  move: (attempt: string, question: string, turn: number, move: object) =>
+    send<Played>('POST', `/quiz-attempts/${attempt}/questions/${question}/move`, { turn, move }),
   advance: (attempt: string, from: number) =>
     request<undefined>('POST', `/quiz-attempts/${attempt}/advance`, { body: { from } }),
   note: (attempt: string, kind: ExamEvent['kind'], ago: number) =>
@@ -403,10 +409,12 @@ export interface ExamEvent {
 }
 export interface ExamTopic {
   id: string;
+  parent?: string | null;
   unit: string;
   title: string;
+  depth?: number;
   course: boolean;
-  /** Cuántas preguntas hay por nivel. */
+  /** Cuántas preguntas propias hay por nivel. El 0: las que no tienen. */
   counts: Record<string, number>;
 }
 export interface ExamPerson {

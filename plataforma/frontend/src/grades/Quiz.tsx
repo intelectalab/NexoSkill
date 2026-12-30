@@ -257,7 +257,14 @@ export function Seen({
         <div className="text-lg">
           <Stem prompt={question.prompt} />
         </div>
-        {question.response === null ? (
+        {view.Play && question.board !== undefined ? (
+          <view.Play
+            prompt={question.prompt}
+            board={question.board}
+            onMove={() => undefined}
+            closed
+          />
+        ) : question.response === null ? (
           <p className="font-semibold">{t.blankAnswer}</p>
         ) : (
           <view.Answer

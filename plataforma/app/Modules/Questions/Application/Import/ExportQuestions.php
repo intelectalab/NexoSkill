@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Questions\Application\Import;
 
 use App\Modules\Files\Application\Contracts\ImageStore;
+use App\Modules\Questions\Application\Banks;
 use App\Modules\Questions\Application\Judge;
+use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\QuestionStore;
 use App\Modules\Questions\Domain\FormulaText;
 use App\Modules\Questions\Domain\KindCatalog;
@@ -17,21 +19,25 @@ use Illuminate\Support\Str;
  * formato se cuenta por tipo: nada se omite en silencio.
  *
  * @phpstan-import-type Version from Judge
+ * @phpstan-import-type Filter from QuestionList
  */
 final readonly class ExportQuestions
 {
-    public function __construct(private ImageStore $images) {}
+    public function __construct(private ImageStore $images, private QuestionList $list, private Banks $banks) {}
 
-    /** @return array{name: string, text: string, count: int, left_out: array<string, int>} */
-    public function __invoke(string $bankId, string $format): array
+    /**
+     * @param  Filter  $filter
+     * @return array{name: string, text: string, count: int, left_out: array<string, int>}
+     */
+    public function __invoke(string $bankId, string $format, array $filter): array
     {
         $rows = DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')
             ->join('question_versions as v', fn ($j) => $j->on('v.question_id', '=', 'q.id')->whereRaw('v.version_number = (select max(x.version_number) from question_versions x where x.question_id = q.id)'))
             ->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')
-            ->where('t.bank_id', $bankId)->where('q.status', '<>', 'ARCHIVED')->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('q.created_at')->orderBy('q.id')
-            ->get(['t.unit_title', 't.title', 'v.kind', 'v.prompt_json', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
+            ->whereIn('q.id', $this->list->matching($bankId, $filter)->select('q.id'))->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('q.created_at')->orderBy('q.id')
+            ->get(['t.id as topic', 'v.kind', 'v.prompt_json', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
 
-        [$out, $count, $left, $place] = ['', 0, [], ''];
+        [$out, $count, $left, $place, $paths] = ['', 0, [], '', []];
         foreach ($rows as $row) {
             $version = QuestionStore::decode($row);
             $content = KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback']);
@@ -41,7 +47,7 @@ final readonly class ExportQuestions
 
                 continue;
             }
-            $here = '$course$/top/'.str_replace('/', '//', $row->unit_title).'/'.str_replace('/', '//', $row->title);
+            $here = $paths[$row->topic] ??= '$course$/top/'.implode('/', array_map(fn (string $p): string => str_replace('/', '//', $p), $this->banks->pathOf($row->topic)));
             if ($format === 'xml' && $here !== $place) {
                 $place = $here;
                 $out .= '<question type="category"><category><text>'.self::escaped($here)."</text></category></question>\n";

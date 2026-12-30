@@ -156,11 +156,11 @@ final readonly class QuestionStore
             }
 
             $place = validator($data, [
-                'topic_id' => ['required', 'uuid', Rule::exists('skills', 'id')->where('bank_id', $bankId)->where('status', 'ACTIVE')],
-                'level' => ['required', 'integer', 'between:1,5'],
+                'topic_id' => ['nullable', 'uuid', Rule::exists('skills', 'id')->where('bank_id', $bankId)->where('status', 'ACTIVE')],
+                'level' => ['nullable', 'integer', 'between:1,5'],
                 'publish' => ['boolean'],
                 'exam_only' => ['boolean'],
-            ], ['topic_id.*' => 'Elige un tema.', 'level.*' => 'Elige un nivel del 1 al 5.']);
+            ], ['topic_id.*' => 'Esa categoría ya no está. Elige otra.', 'level.*' => 'Elige un nivel del 1 al 5, o déjalo vacío.']);
             try {
                 $composed = $this->compose($data, random_int(1, PHP_INT_MAX), $explained);
             } catch (ValidationException $e) {
@@ -171,7 +171,8 @@ final readonly class QuestionStore
             $this->images->check($data['content'], sample: false);
             $this->images->check($composed['version']['prompt']['figures'] ?? [], sample: false);
 
-            $row = ['skill_id' => $clean['topic_id'], 'complexity_level' => (int) $clean['level'], ...(isset($clean['exam_only']) ? ['exam_only' => (bool) $clean['exam_only']] : [])];
+            // Sin categoría no se detiene a nadie: queda en una aparte, y después se mueve
+            $row = ['skill_id' => $clean['topic_id'] ?? $this->banks->place($bankId, [Banks::NONE]), 'complexity_level' => ($clean['level'] ?? null) === null ? null : (int) $clean['level'], ...(isset($clean['exam_only']) ? ['exam_only' => (bool) $clean['exam_only']] : [])];
             if ($questionId === null) {
                 in_array($data['kind'], KindCatalog::MATH, true) && $this->plan->demand('MATH');
                 $questionId = (string) Str::uuid7();
@@ -233,15 +234,33 @@ final readonly class QuestionStore
      */
     public function publishMany(array $ids): void
     {
+        foreach ($ids as $id) {
+            $this->authorizeChange($id);
+        }
+        $this->publishAll($ids);
+    }
+
+    /**
+     * De una vez, aunque sean mil. Quien llama ya comprobó que puede cambiarlas.
+     *
+     * @param  list<string>  $ids
+     */
+    public function publishAll(array $ids): void
+    {
+        sort($ids);   // en el mismo orden siempre: dos peticiones a la vez no se bloquean entre sí
         DB::transaction(function () use ($ids): void {
-            sort($ids);   // en el mismo orden siempre: dos peticiones a la vez no se bloquean entre sí
-            foreach ($ids as $id) {
-                $place = $this->authorizeChange($id);
-                DB::table('questions')->where('id', $id)->lockForUpdate()->value('id');
-                if ($place->status === 'DRAFT') {
-                    $this->audio->check(self::decode($this->latest($id))['prompt'], true);
-                    $this->publish($id);
+            foreach (array_chunk($ids, 500) as $chunk) {
+                $drafts = DB::table('questions')->whereIn('id', $chunk)->where('status', 'DRAFT')->orderBy('id')->lockForUpdate()->pluck('id')->all();
+                $latest = DB::table('question_versions')->whereIn('question_id', $drafts)->orderBy('version_number')->get(['id', 'question_id', 'version_number', 'is_frozen', DB::raw("prompt_json->'audio' as audio")])->keyBy('question_id');
+                foreach ($latest->whereNotNull('audio') as $version) {
+                    $this->audio->check(['audio' => (array) json_decode($version->audio, true, flags: JSON_THROW_ON_ERROR)], true);
                 }
+                DB::table('question_versions')->whereIn('id', $latest->where('is_frozen', false)->pluck('id')->all())->update(['is_frozen' => true]);
+                DB::update("update questions q set status = 'PUBLISHED', current_version_id = v.id from question_versions v where v.id = any (?::uuid[]) and q.id = v.question_id", ['{'.$latest->pluck('id')->implode(',').'}']);
+                DB::table('audit_events')->insert(array_values($latest->map(fn (stdClass $v): array => [
+                    'tenant_id' => $this->context->tenantId(), 'actor_user_id' => $this->person->id(), 'action' => 'question.published', 'ip_address' => request()->ip(),
+                    'subject_type' => 'question', 'subject_id' => $v->question_id, 'changes_json' => json_encode(['version' => $v->version_number], JSON_THROW_ON_ERROR),
+                ])->all()));
             }
         });
     }
@@ -276,6 +295,23 @@ final readonly class QuestionStore
             DB::table('questions')->where('id', $questionId)->update(['status' => 'ARCHIVED']);
             $this->audit('question.archived', $questionId, []);
         });
+    }
+
+    /**
+     * Lo mismo que quitar una, con muchas. Quien llama ya comprobó que puede y que ninguna está en uso.
+     *
+     * @param  list<string>  $ids
+     */
+    public function removeAll(array $ids): void
+    {
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            DB::table('course_bank_questions')->whereIn('question_id', $chunk)->delete();
+            /** @var list<string> $never */
+            $never = DB::table('questions')->whereIn('id', $chunk)->whereNull('current_version_id')->pluck('id')->all();
+            DB::table('question_versions')->whereIn('question_id', $never)->delete();
+            DB::table('questions')->whereIn('id', $never)->delete();
+            DB::table('questions')->whereIn('id', $chunk)->update(['status' => 'ARCHIVED']);
+        }
     }
 
     public function restore(string $questionId): void

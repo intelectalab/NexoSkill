@@ -23,6 +23,14 @@ interface CourseDirectory
     public function activitiesWith(string $questionId): array;
 
     /**
+     * Cuáles de estas preguntas usa alguna actividad, cuestionario, video o simulacro.
+     *
+     * @param  list<string>  $questionIds
+     * @return list<string>
+     */
+    public function questionsInUse(array $questionIds): array;
+
+    /**
      * Las preguntas que están en algún cuestionario, en borrador o publicado. Nadie las ve antes de rendirlo.
      *
      * @return list<string>

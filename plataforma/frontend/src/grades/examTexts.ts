@@ -23,8 +23,18 @@ export const examTexts = {
     picksHint:
       'Cada alumno recibe las suyas, sacadas del banco al empezar. No se repiten las que elegiste arriba.',
     addPick: 'Agregar preguntas al azar',
-    topic: 'Tema',
-    noTopic: 'Elige un tema',
+    topic: 'De la categoría',
+    noTopic: 'Elige una categoría',
+    subs: 'También de las que tiene dentro',
+    pickSum: (n: number, name: string, points: number, all: number) =>
+      n > all
+        ? `En «${name}» hay ${String(all)}: pides más de las que hay.`
+        : `${n === 1 ? '1 pregunta' : `${String(n)} preguntas`} de «${name}», ${String(points)} ${points === 1 ? 'punto' : 'puntos'}.`,
+    stray: (n: number) =>
+      n === 1
+        ? 'Elegiste 1 juego. Dice al momento si acertó, y este cuestionario se corrige al entregar.'
+        : `Elegiste ${String(n)} juegos. Dicen al momento si acertó, y este cuestionario se corrige al entregar.`,
+    dropStray: 'Quitarlos',
     noTopics: 'Todavía no hay preguntas publicadas en el banco.',
     level: 'Nivel',
     anyLevel: (n: number) => `Cualquiera (hay ${String(n)})`,

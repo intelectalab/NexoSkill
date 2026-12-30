@@ -23,17 +23,20 @@ final readonly class ReadQuizResults implements QuizResults
 
     public function __construct(private TenantContext $context, private QuestionList $questions, private ExamPool $pool) {}
 
-    public function unusable(string $courseId, string ...$questionIds): ?array
+    public function unusable(string $courseId, array $questionIds, bool $games = false): ?array
     {
-        $usable = $this->questions->usable($courseId, array_values($questionIds));
+        $usable = $this->questions->usable($courseId, $questionIds);
         $missing = array_values(array_diff($questionIds, array_keys($usable)));
         if ($missing !== []) {
             return ['questions' => $missing, 'message' => 'Una de las preguntas ya no está disponible. Quítala y elige otra.'];
         }
+        if ($games) {
+            return null;
+        }
         // Estos muestran sobre la marcha si acertó: no sirven para evaluar
-        $games = array_keys(array_filter($usable, fn (array $q): bool => KindCatalog::get($q['kind']) instanceof Game));
+        $wrong = array_keys(array_filter($usable, fn (array $q): bool => KindCatalog::get($q['kind']) instanceof Game));
 
-        return $games === [] ? null : ['questions' => $games, 'message' => 'Los juegos y los casos por pasos dicen al momento si acertó: úsalos en una Actividad, no en un cuestionario.'];
+        return $wrong === [] ? null : ['questions' => $wrong, 'message' => 'Los juegos y los casos por pasos dicen al momento si acertó. Quítalos, o elige «Al comprobar cada una» en «Cuándo se corrige».'];
     }
 
     public function topics(string $courseId): array

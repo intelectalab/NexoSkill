@@ -62,6 +62,15 @@ final readonly class QuizController
         return new JsonResponse(['data' => $this->quiz->check($this->person->id(), $attempt, $question, $request->string('key')->value(), $response)]);
     }
 
+    public function move(Request $request, string $attempt, string $question): JsonResponse
+    {
+        $request->validate(['turn' => ['required', 'integer', 'min:0'], 'move' => ['required', 'array']]);
+        /** @var array<string, mixed> $move */
+        $move = $request->input('move');
+
+        return new JsonResponse(['data' => $this->quiz->move($this->person->id(), $attempt, $question, $request->integer('turn'), $move)]);
+    }
+
     public function advance(Request $request, string $attempt): JsonResponse
     {
         $request->validate(['from' => ['required', 'integer', 'min:1']]);

@@ -39,6 +39,22 @@ final readonly class CourseLookup implements CourseDirectory
             ->get(['r.title', 'c.title as course'])->map(fn (object $r): string => "«{$r->title}» de «{$r->course}»")->all());
     }
 
+    public function questionsInUse(array $questionIds): array
+    {
+        $used = [];
+        foreach (array_chunk($questionIds, 1000) as $chunk) {
+            $list = '{'.implode(',', $chunk).'}';
+            $used = [...$used, ...array_column(DB::select("select q.id from unnest(?::uuid[]) as q(id)
+                where exists (select 1 from resource_questions r join course_items i on i.id = r.resource_id where r.question_id = q.id)
+                   or exists (select 1 from assessment_items a join course_items i on i.id = a.assessment_id where a.question_id = q.id)
+                   or exists (select 1 from mock_area_questions m where m.question_id = q.id)
+                   or exists (select 1 from course_activities v where v.type = 'VIDEO' and v.section_id is not null and v.settings_json->'pauses' @> jsonb_build_array(jsonb_build_object('question_id', q.id)))", [$list]), 'id')];
+        }
+
+        /** @var list<string> */
+        return $used;
+    }
+
     public function quizQuestions(): array
     {
         // Un cuestionario quitado del borrador sigue en la versión publicada hasta que se publique de nuevo

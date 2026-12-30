@@ -77,7 +77,7 @@ it('de Moodle conserva fórmulas, imágenes, tablas, unidades y variables', func
         ->and(array_column($seen['errors'], 'message'))->toBe(['La fórmula usa «href», que no se admite.', 'No se trae este tipo: Arrastrar sobre una imagen.'])
         ->and(array_column($seen['ready'], 'kept'))->toBe([['FORMULA'], ['IMAGE'], ['IMAGE'], ['FORMULA', 'TABLE'], ['UNIT'], [], ['FORMULA', 'VARIABLES', 'UNIT'], ['FORMULA']])
         // La misma imagen en dos preguntas es una sola
-        ->and($seen['images'])->toBe(1)->and($seen['new_topics'])->toBe(['Preguntas importadas · Resistencia'])
+        ->and($seen['images'])->toBe(1)->and($seen['new_topics'])->toBe(['Resistencia'])
         // Nunca el nombre que le puso Moodle
         ->and($seen['ready'][1]['name'])->toBe('Mira y responde.')
         ->and($seen['ready'][1]['preview']['prompt']['figures'][0]['image']['url'])->toStartWith('data:image/webp;base64,')
@@ -371,7 +371,9 @@ it('el docente elige el tema, pega el caso que faltaba y acepta los «¿» uno p
     $rows = collect(($this->questions)())->keyBy('stem');
     expect($rows->keys()->sort()->values()->all())->toBe(['Convocado el proceso. ¿Qué corresponde en este caso?', 'Cuál sirve?'])
         ->and($rows['Convocado el proceso. ¿Qué corresponde en este caso?'])->toMatchArray(['case' => 'Una empresa contrata.', 'topic_id' => $topic])->and($rows['Cuál sirve?']['case'])->toBe('');
-    ($this->paste)($text, ['save' => true])->assertJsonValidationErrors(['level']);
+    // Sin nivel también se guarda
+    ($this->paste)("¿Otra?\n* Sí\n- No", ['save' => true])->assertOk();
+    expect(collect(($this->questions)())->firstWhere('stem', '¿Otra?')['level'])->toBeNull();
 });
 
 it('se lleva las preguntas a Moodle y a Aiken, y dice las que no caben', function (): void {

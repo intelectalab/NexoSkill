@@ -52,12 +52,12 @@ it('trae un banco de Excel o CSV como borrador, con sus temas, y no lo repite si
     // Primero solo mira: no guarda nada
     $seen = ($this->import)(SHEET, 'banco.csv', save: false)->assertOk()->json('data');
     expect($seen)->toMatchArray(['saved' => false, 'errors' => [], 'repeated' => 0])->and($seen['ready'])->toHaveCount(7)->and($seen['new_topics'])->toHaveCount(5)
-        ->and(($this->table)('questions')->count())->toBe(0)->and(($this->table)('skills')->count())->toBe(1);
+        ->and(($this->table)('questions')->count())->toBe(0)->and(($this->table)('skills')->count())->toBe(2);
 
     $done = ($this->import)(SHEET, 'banco.csv')->assertOk()->json('data');
     expect($done['ready'])->toHaveCount(7)->and($done['errors'])->toBe([])
         ->and(($this->table)('questions')->pluck('status')->unique()->all())->toBe(['DRAFT'])
-        ->and(($this->table)('skills')->count())->toBe(6)
+        ->and(($this->table)('skills')->count())->toBe(8)
         ->and(($this->table)('skills')->where('title', 'Unidades')->value('unit_title'))->toBe('Mi materia');
 
     $rows = $this->school->call('GET', "/banks/{$this->bank}/questions")->json('data');
@@ -108,7 +108,7 @@ it('de Moodle trae la materia y el tema de cada categoría', function (): void {
     $category = fn (string $path): string => "<question type=\"category\"><category><text>$path</text></category></question>";
     $question = fn (string $text): string => "<question type=\"numerical\"><name><text>N</text></name><questiontext><text>$text</text></questiontext><answer fraction=\"100\"><text>120</text><tolerance>0.01</tolerance></answer></question>";
     ($this->import)(moodle($question('Uno').$category('$course$/top/Física/Velocidad y km//h').$question('Dos').$category('$course$/Geometría plana').$question('Tres')))->assertOk()
-        ->assertJsonPath('data.new_topics', ['Mi materia · banco', 'Física · Velocidad y km/h', 'Mi materia · Geometría plana']);
+        ->assertJsonPath('data.new_topics', ['Mi materia › banco', 'Física › Velocidad y km/h', 'Geometría plana']);
 });
 
 it('convierte cada tipo de Moodle', function (): void {

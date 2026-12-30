@@ -7,7 +7,8 @@ import { Notice } from '../../ui/Notice';
 import { Select } from '../../ui/Select';
 import { Status } from '../../ui/Status';
 import { useSubmit } from '../../ui/useSubmit';
-import { type Imported, questions } from '../api';
+import { type Bank, type Imported, questions } from '../api';
+import { categoryOptions } from '../categories';
 import { texts } from '../texts';
 import { ReadyCard, Story, UnreadCard } from './Card';
 import { examples } from './examples';
@@ -18,19 +19,19 @@ const t = texts.import.write;
 
 /** Se escribe a un lado y al otro se ve cómo queda: lo lee el mismo lector de los archivos. */
 export function Write({
-  bank,
+  bank: { id: bank, topics },
   text,
   onText,
   onSaved,
   onDrafts,
 }: {
-  bank: string;
+  bank: Bank;
   text: string;
   onText: (next: string) => void;
   onSaved: () => void;
-  onDrafts: () => void;
+  onDrafts: (published: boolean) => void;
 }) {
-  const [level, setLevel] = useState('2');
+  const [topic, setTopic] = useState('');
   const [read, setRead] = useState<{ of: string; result: Imported | null; problem: string | null }>(
     {
       of: '',
@@ -68,7 +69,7 @@ export function Write({
   }, [bank, text, round]);
 
   const save = useSubmit(async () => {
-    const done = await questions.import(bank, text, { save: true, level });
+    const done = await questions.import(bank, text, { save: true, topic, publish: true });
     setSaved(done.ready.length);
     setRound(round + 1);
     onSaved();
@@ -154,7 +155,7 @@ export function Write({
             {repeated > 0 && <Status>{t.repeated(repeated)}</Status>}
           </p>
         </div>
-        {saved > 0 && <Saved count={saved} onDrafts={onDrafts} />}
+        {saved > 0 && <Saved published count={saved} onDrafts={onDrafts} />}
         {blank && <Empty>{t.empty}</Empty>}
         {!blank && read.problem && read.of === text && <Notice>{read.problem}</Notice>}
         {all.map((q, i) => {
@@ -173,11 +174,11 @@ export function Write({
         {example < 0 && count > 0 && (
           <div className="flex flex-wrap items-end gap-3">
             <Select
-              label={t.level}
-              options={Object.fromEntries(Object.entries(texts.levels))}
-              value={level}
-              onChange={(e) => setLevel(e.target.value)}
-              error={save.fields.level}
+              label={texts.import.upload.topic}
+              options={{ '': t.asWritten, ...categoryOptions(topics) }}
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              error={save.fields.topic}
             />
             <Button onClick={save.run} disabled={save.busy || read.of !== text}>
               {save.busy ? texts.import.saving : texts.import.save(count)}

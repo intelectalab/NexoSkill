@@ -32,9 +32,9 @@ final readonly class CopyBank implements BankCopies
 
             $skills = DB::table('skills')->where('bank_id', $bank->id)->where('status', 'ACTIVE')->get();
             $topics = self::fresh($skills->pluck('id')->all());
-            foreach ($skills as $s) {
-                DB::table('skills')->insert([...(array) $s, 'id' => $topics[$s->id], 'bank_id' => $bankId]);
-            }
+            // De una vez: así una categoría y la que la contiene llegan juntas
+            $skills->isEmpty() || DB::table('skills')->insert($skills->map(fn (stdClass $s): array => [...(array) $s, 'id' => $topics[$s->id], 'bank_id' => $bankId,
+                'parent_id' => $s->parent_id === null ? null : ($topics[$s->parent_id] ?? null), 'import_id' => null])->all());
             foreach (DB::table('skill_prerequisites')->whereIn('skill_id', array_keys($topics))->whereIn('prerequisite_skill_id', array_keys($topics))->get() as $p) {
                 DB::table('skill_prerequisites')->insert([...(array) $p, 'skill_id' => $topics[$p->skill_id], 'prerequisite_skill_id' => $topics[$p->prerequisite_skill_id]]);
             }
@@ -57,10 +57,8 @@ final readonly class CopyBank implements BankCopies
             DB::table('question_banks')->where('id', $bankId)->lockForUpdate()->value('id');
             $topics = [];
             foreach (DB::table('skills')->whereIn('id', $rows->pluck('skill_id')->unique()->all())->orderBy('order_index')->get() as $s) {
-                $there = DB::table('skills')->where('bank_id', $bankId)->where('status', 'ACTIVE')->where('unit_title', $s->unit_title)->where('title', $s->title)->value('id');
-                $topics[$s->id] = is_string($there) ? $there : (string) Str::uuid7();
-                $there === null && DB::table('skills')->insert([...(array) $s, 'id' => $topics[$s->id], 'bank_id' => $bankId,
-                    'order_index' => (int) DB::table('skills')->where('bank_id', $bankId)->max('order_index') + 1]);
+                $topics[$s->id] = $this->banks->place($bankId, $this->banks->pathOf($s->id));
+                DB::table('skills')->where('id', $topics[$s->id])->where('concept_text', '')->update(['concept_text' => $s->concept_text]);
             }
             $same = $this->same($rows->pluck('id')->all(), array_values($topics));
 
@@ -110,7 +108,7 @@ final readonly class CopyBank implements BankCopies
                 /** @var stdClass|null $version */
                 $version = $versions->get($q->id)?->firstWhere('id', $q->current_version_id) ?? $versions->get($q->id)?->last();
                 $versionId = (string) Str::uuid7();
-                $questions[] = [...(array) $q, 'id' => $ids[$q->id], 'skill_id' => $topics[$q->skill_id], 'origin' => 'COPY', 'created_at' => now(),
+                $questions[] = [...(array) $q, 'import_id' => null, 'id' => $ids[$q->id], 'skill_id' => $topics[$q->skill_id], 'origin' => 'COPY', 'created_at' => now(),
                     'current_version_id' => $q->current_version_id === null ? null : $versionId];
                 if ($version !== null) {
                     $copies[] = [...(array) $version, 'id' => $versionId, 'question_id' => $ids[$q->id], 'version_number' => 1, 'is_frozen' => false, 'created_at' => now()];

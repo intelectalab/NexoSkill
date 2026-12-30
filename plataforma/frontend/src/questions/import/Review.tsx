@@ -6,10 +6,12 @@ import { Check } from '../../ui/Check';
 import { csv, download } from '../../ui/csv';
 import { Dialog } from '../../ui/Dialog';
 import { Field } from '../../ui/Field';
+import { More } from '../../ui/More';
 import { WithFormulas } from '../../ui/RichText';
 import { Select } from '../../ui/Select';
 import { TextArea } from '../../ui/TextArea';
-import type { UnreadQuestion } from '../api';
+import type { Bank, UnreadQuestion } from '../api';
+import { categoryOptions } from '../categories';
 import type { License } from '../images';
 import { texts } from '../texts';
 import { Compared } from './Card';
@@ -35,16 +37,15 @@ export const noChoices: Choices = {
   openings: new Set(),
 };
 
-/** Con muchos archivos, la lista entera no se lee. */
-const NAMED = 6;
-
 type Seeing = { title: string; list: Listed[]; asks?: 'story' | 'openings' };
 
 /** Cómo llegó cada archivo, antes de guardar nada. */
 export function Review({
+  bank,
   sources,
   busy,
   saved,
+  onUndo,
   settings,
   onSettings,
   choices,
@@ -56,10 +57,13 @@ export function Review({
   onDrafts,
   onClear,
 }: {
+  bank: Bank;
   sources: Source[];
   /** Qué se está leyendo o guardando. */
   busy: string | null;
   saved: number;
+  /** Quitar lo que se acaba de guardar. */
+  onUndo: (() => Promise<void>) | null;
   settings: Settings;
   onSettings: (next: Settings) => void;
   choices: Choices;
@@ -70,7 +74,7 @@ export function Review({
   fixed: ReadonlySet<string>;
   onFix: (key: string, question: UnreadQuestion) => void;
   onSave: () => void;
-  onDrafts: () => void;
+  onDrafts: (published: boolean) => void;
   onClear: () => void;
 }) {
   const [seeing, setSeeing] = useState<Seeing | null>(null);
@@ -94,13 +98,11 @@ export function Review({
   const found = ready.length + wrong.length + repeated;
   /** Lo primero que falta para guardar: por qué, y en qué campo. */
   const missing =
-    settings.level === ''
-      ? { why: t.needsLevel, field: t.level }
-      : images > 0 && choices.author.trim() === ''
-        ? { why: t.needsAuthor, field: t.author }
-        : images > 0 && choices.license === ''
-          ? { why: t.needsLicense, field: t.license }
-          : null;
+    images > 0 && choices.author.trim() === ''
+      ? { why: t.needsAuthor, field: t.author }
+      : images > 0 && choices.license === ''
+        ? { why: t.needsLicense, field: t.license }
+        : null;
 
   const figures = [
     { name: t.found, n: found, list: null },
@@ -150,7 +152,9 @@ export function Review({
           {busy}
         </p>
       )}
-      {saved > 0 && !busy && <Saved count={saved} onDrafts={onDrafts} />}
+      {saved > 0 && !busy && (
+        <Saved count={saved} published={settings.publish} onDrafts={onDrafts} onUndo={onUndo} />
+      )}
       {exams}
       {noted.length > 0 && (
         <ul className="bg-warn-soft grid gap-2 rounded-xl px-4 py-3">
@@ -164,13 +168,10 @@ export function Review({
       {toSave + repeated > 0 && (
         <div className="grid gap-4 sm:grid-cols-3">
           <Select
-            label={t.level}
-            options={{
-              ...(settings.level === '' ? { '': t.chooseLevel } : {}),
-              ...Object.fromEntries(Object.entries(texts.levels)),
-            }}
-            value={settings.level}
-            onChange={(e) => onSettings({ ...settings, level: e.target.value })}
+            label={texts.import.upload.topic}
+            options={{ '': texts.import.upload.detect, ...categoryOptions(bank.topics) }}
+            value={settings.topic}
+            onChange={(e) => onSettings({ ...settings, topic: e.target.value })}
           />
           {repeated > 0 && (
             <Select
@@ -301,9 +302,29 @@ export function Review({
       )}
 
       {topics.length > 0 && settings.topic === '' && ready.length > 0 && (
-        <p className="text-muted">
-          {t.topics(topics.slice(0, NAMED).join(', '), Math.max(0, topics.length - NAMED))}
-        </p>
+        <NewCategories bank={bank} list={topics} settings={settings} onSettings={onSettings} />
+      )}
+      {toSave > 0 && (
+        <div className="grid gap-1">
+          <Check
+            checked={settings.publish}
+            onChange={(e) => onSettings({ ...settings, publish: e.target.checked })}
+          >
+            <span className="block font-semibold">{t.publish}</span>
+            <span className="text-muted block">{t.publishHint}</span>
+          </Check>
+          <More used={settings.level !== ''}>
+            <div className="grid gap-1 sm:max-w-md">
+              <Select
+                label={t.level}
+                options={{ '': texts.editor.noLevel, ...texts.levels }}
+                value={settings.level}
+                onChange={(e) => onSettings({ ...settings, level: e.target.value })}
+              />
+              <p className="text-muted">{t.levelHint}</p>
+            </div>
+          </More>
+        </div>
       )}
       <div className="flex flex-wrap gap-3">
         {toSave > 0 && (
@@ -328,6 +349,66 @@ export function Review({
         <See {...seeing} choices={choices} onChoices={onChoices} onClose={() => setSeeing(null)} />
       )}
     </div>
+  );
+}
+
+/** Las que trae el archivo y no están en el banco: todas a la vista, y ninguna se crea sin que se pueda cambiar. */
+function NewCategories({
+  bank,
+  list,
+  settings,
+  onSettings,
+}: {
+  bank: Bank;
+  list: string[];
+  settings: Settings;
+  onSettings: (next: Settings) => void;
+}) {
+  const put = (path: string, change: { title?: string; topic?: string }) =>
+    onSettings({ ...settings, places: { ...settings.places, [path]: change } });
+  return (
+    <section className={`${card} grid gap-3`}>
+      <h2 className="text-lg font-bold">{t.topics(list.length)}</h2>
+      <p className="text-muted">{t.topicsHint}</p>
+      <ul className="divide-line max-h-96 divide-y overflow-y-auto">
+        {list.map((path) => {
+          const [name = '', ...above] = path.split(' › ').toReversed();
+          const place = settings.places[path] ?? {};
+          return (
+            <li key={path} className="grid items-center gap-x-4 gap-y-1 py-2 sm:grid-cols-2">
+              <div className="min-w-0">
+                {above.length > 0 && (
+                  <p className="text-muted text-[0.9375rem] break-words">
+                    {above.toReversed().join(' › ')} ›
+                  </p>
+                )}
+                <input
+                  aria-label={t.rename(path)}
+                  value={place.title ?? name}
+                  maxLength={150}
+                  disabled={place.topic !== undefined}
+                  onChange={(e) => put(path, { title: e.target.value })}
+                  className="border-line bg-surface min-h-11 w-full rounded-lg border px-3 disabled:opacity-50"
+                />
+              </div>
+              <select
+                aria-label={t.place(path)}
+                value={place.topic ?? ''}
+                onChange={(e) => put(path, e.target.value === '' ? {} : { topic: e.target.value })}
+                className="border-line bg-surface min-h-11 min-w-0 self-end rounded-lg border px-3"
+              >
+                <option value="">{t.create}</option>
+                {Object.entries(categoryOptions(bank.topics)).map(([id, title]) => (
+                  <option key={id} value={id}>
+                    {title}
+                  </option>
+                ))}
+              </select>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

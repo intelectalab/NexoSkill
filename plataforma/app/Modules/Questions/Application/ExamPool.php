@@ -10,22 +10,43 @@ use Illuminate\Support\Facades\DB;
 use stdClass;
 
 /**
- * Las preguntas al azar de un examen: «5 de Cinemática, nivel 2». Cada tema puede pedirse por nivel y también en
- * cualquier nivel; primero se reparten las que piden uno, para que las otras no se las lleven.
+ * Las preguntas al azar de un examen: «20 de Matemática». Una categoría trae también las que tiene dentro, repartidas
+ * entre ellas, salvo que se pida sin subcategorías. Puede pedirse un nivel; sin él, entran también las que no tienen.
  *
- * @phpstan-type Pick array{topic: string, level: int|null, count: int, points: float|int|string}
+ * @phpstan-type Pick array{topic: string, subs?: bool, level: int|null, count: int, points: float|int|string}
  */
 final readonly class ExamPool
 {
-    /** @return list<array{id: string, unit: string, title: string, course: bool, counts: array<int, int>}> los temas con algo que preguntar */
+    public function __construct(private Banks $banks) {}
+
+    /**
+     * Las categorías con algo que preguntar, dentro o en las suyas, en el orden del banco. El nivel 0: las que no tienen.
+     *
+     * @return list<array{id: string, parent: string|null, unit: string, title: string, path: string, depth: int, course: bool, counts: array<int, int>}>
+     */
     public function topics(string $courseId): array
     {
         $counts = $this->query($courseId)->groupBy('t.id', 'q.complexity_level')->selectRaw('t.id, q.complexity_level as level, count(*) as n')->get()->groupBy('id');
+        $own = fn (string $id): array => $counts->get($id)?->mapWithKeys(fn (stdClass $c): array => [(int) $c->level => (int) $c->n])->all() ?? [];
+        $out = [];
+        foreach (DB::table('question_banks')->where(fn (Builder $w) => $w->whereNull('course_id')->orWhere('course_id', $courseId))->orderByRaw('course_id is null')->get(['id', 'course_id']) as $bank) {
+            $tree = $this->banks->tree($bank->id);
+            // De abajo hacia arriba: una madre sin preguntas propias sirve si las hay en las suyas
+            $useful = [];
+            foreach (array_reverse($tree) as $t) {
+                if ($own($t['id']) !== [] || isset($useful[$t['id']])) {
+                    $useful[$t['id']] = true;
+                    $t['parent'] === null || $useful[$t['parent']] = true;
+                }
+            }
+            foreach ($tree as $t) {
+                if (isset($useful[$t['id']])) {
+                    $out[] = ['id' => $t['id'], 'parent' => $t['parent'], 'unit' => $t['unit'], 'title' => $t['title'], 'path' => $t['path'], 'depth' => $t['depth'], 'course' => $bank->course_id !== null, 'counts' => $own($t['id'])];
+                }
+            }
+        }
 
-        return array_values(DB::table('skills as t')->join('question_banks as b', 'b.id', '=', 't.bank_id')->whereIn('t.id', $counts->keys()->all())
-            ->orderByRaw('b.course_id is null')->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('t.title')->get(['t.id', 't.unit_title', 't.title', 'b.course_id'])
-            ->map(fn (stdClass $t): array => ['id' => $t->id, 'unit' => $t->unit_title, 'title' => $t->title, 'course' => $t->course_id !== null,
-                'counts' => $counts->get($t->id)?->pluck('n', 'level')->map(fn (mixed $n): int => (int) $n)->all() ?? []])->all());
+        return $out;
     }
 
     /**
@@ -38,7 +59,7 @@ final readonly class ExamPool
     {
         foreach ($this->hand($courseId, $picks, $fixed) as $k => $got) {
             if (count($got) < $picks[$k]['count']) {
-                $title = DB::table('skills')->where('id', $picks[$k]['topic'])->value('title') ?? 'Un tema';
+                $title = DB::table('skills')->where('id', $picks[$k]['topic'])->value('title') ?? 'Una categoría';
                 $level = $picks[$k]['level'] === null ? '' : ", nivel {$picks[$k]['level']}";
 
                 return "de «{$title}»{$level} pides {$picks[$k]['count']} al azar y quedan ".count($got).'.';
@@ -58,14 +79,24 @@ final readonly class ExamPool
         if ($picks === []) {
             return [];
         }
-        $rows = $this->query($courseId)->whereIn('t.id', array_column($picks, 'topic'))->whereNotIn('q.id', $fixed)
+        $from = array_map(fn (array $p): array => ($p['subs'] ?? true) ? $this->banks->branch([$p['topic']]) : [$p['topic']], $picks);
+        $rows = $this->query($courseId)->whereIn('t.id', array_values(array_unique(array_merge(...$from))))->whereNotIn('q.id', $fixed)
             ->get(['q.id', 'v.id as version_id', 't.id as topic', 'q.complexity_level as level'])->shuffle();
+        // Repartidas: la primera de cada categoría, después la segunda de cada una…
+        $turn = [];
+        $rows = $rows->map(function (stdClass $q) use (&$turn): stdClass {
+            $q->turn = $turn[$q->topic] = ($turn[$q->topic] ?? 0) + 1;
+
+            return $q;
+        })->sortBy('turn')->values();
+        $fits = fn (stdClass $q, int $k): bool => in_array($q->topic, $from[$k], true) && ($picks[$k]['level'] === null || $q->level === $picks[$k]['level']);
         $order = array_keys($picks);
-        usort($order, fn (int $a, int $b): int => ($picks[$a]['level'] === null) <=> ($picks[$b]['level'] === null));
+        // Primero elige quien menos tiene de dónde: así otro pedido más amplio no se las lleva
+        usort($order, fn (int $a, int $b): int => $rows->filter(fn (stdClass $q): bool => $fits($q, $a))->count() <=> $rows->filter(fn (stdClass $q): bool => $fits($q, $b))->count());
         $hands = array_fill(0, count($picks), []);
         foreach ($order as $k) {
             $pick = $picks[$k];
-            $mine = $rows->filter(fn (stdClass $q): bool => $q->topic === $pick['topic'] && ($pick['level'] === null || $q->level === $pick['level']))->take($pick['count']);
+            $mine = $rows->filter(fn (stdClass $q): bool => $fits($q, $k))->take($pick['count']);
             $rows = $rows->diffKeys($mine);
             $hands[$k] = array_values($mine->map(function (stdClass $q) use ($pick): stdClass {
                 $q->max_points = $pick['points'];

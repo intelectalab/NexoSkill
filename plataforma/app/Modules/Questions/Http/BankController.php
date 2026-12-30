@@ -42,10 +42,12 @@ final readonly class BankController
         return $this->respond($bank);
     }
 
-    public function deleteTopic(string $topic): JsonResponse
+    /** Con «to» se dice a dónde pasa lo que tiene. */
+    public function deleteTopic(Request $request, string $topic): JsonResponse
     {
+        $request->validate(['to' => ['nullable', 'uuid']]);
         $bank = $this->banks->authorizeTopic($topic);
-        $this->banks->deleteTopic($topic);
+        $this->banks->deleteTopic($topic, $request->input('to'));
 
         return $this->respond($bank);
     }

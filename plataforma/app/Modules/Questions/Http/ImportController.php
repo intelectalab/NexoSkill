@@ -39,7 +39,7 @@ final readonly class ImportController
             // Uno que ya se leyó en segundo plano: no se sube otra vez
             'reading' => ['nullable', 'uuid'],
             'text' => ['nullable', 'string', 'max:300000'],
-            'level' => [Rule::requiredIf($request->boolean('save')), 'nullable', 'integer', 'between:1,5'],
+            'level' => ['nullable', 'integer', 'between:1,5'],
             'unit' => ['nullable', 'string', 'max:150'],
             'topic' => ['nullable', 'uuid'],
             'repeated' => ['nullable', Rule::in(['skip', 'replace', 'keep'])],
@@ -48,13 +48,15 @@ final readonly class ImportController
             'case' => ['nullable', 'string', 'max:4000'],
             'case_for' => ['array', 'list', 'max:'.ImportQuestions::MAX], 'case_for.*' => ['integer'],
             'openings' => ['array', 'list', 'max:'.ImportQuestions::MAX], 'openings.*' => ['integer'],
+            'places' => ['nullable', 'json', 'max:100000'],
+            'publish' => ['boolean'],
             'save' => ['boolean'],
         ], [
             'file.*' => self::WHICH,
             'text.*' => 'Es demasiado texto junto. Tráelo en varias partes.',
             'level.*' => 'Elige un nivel del 1 al 5.',
-            'unit.*' => 'La materia o unidad admite hasta 150 letras.',
-            'topic.*' => 'Elige un tema del banco.',
+            'unit.*' => 'El nombre de la categoría admite hasta 150 letras.',
+            'topic.*' => 'Elige una categoría del banco.',
             'image_author.*' => 'Escribe quién hizo las imágenes, en hasta 200 letras.',
             'image_license.*' => 'Elige la licencia de las imágenes.',
             'case.*' => 'El caso admite hasta 4000 letras.',
@@ -67,7 +69,7 @@ final readonly class ImportController
         $wanted = new Wanted(
             save: $request->boolean('save'),
             level: $request->filled('level') ? $request->integer('level') : null,
-            unit: $request->string('unit')->squish()->value() ?: 'Preguntas importadas',
+            unit: $request->string('unit')->squish()->value(),
             topicId: $request->input('topic'),
             // Sin tema, se propone el nombre del archivo
             topic: Readings::topicOf($name),
@@ -78,6 +80,8 @@ final readonly class ImportController
             case: $request->string('case')->replace("\r\n", "\n")->trim()->value(),
             caseFor: $numbers('case_for'),
             openings: $numbers('openings'),
+            places: self::places($request),
+            publish: $request->boolean('publish'),
         );
 
         try {
@@ -97,13 +101,26 @@ final readonly class ImportController
         }
     }
 
+    /** @return array<string, array{title?: string, topic?: string}> */
+    private static function places(Request $request): array
+    {
+        $out = [];
+        foreach ((array) json_decode($request->string('places')->value() ?: '[]', true) as $path => $to) {
+            $clean = validator(is_array($to) ? $to : [], ['title' => ['nullable', 'string', 'max:150'], 'topic' => ['nullable', 'uuid']], ['title.*' => 'El nombre de la categoría admite hasta 150 letras.'])->validate();
+            $out[(string) $path] = array_filter($clean, is_string(...));
+        }
+
+        /** @var array<string, array{title?: string, topic?: string}> */
+        return $out;
+    }
+
     /** Para llevárselas a otra plataforma, con lo que no cabe en ese formato. */
     public function export(Request $request, string $bank, Banks $banks, ExportQuestions $export): JsonResponse
     {
         $banks->authorize($bank);
         $request->validate(['format' => ['required', Rule::in(['xml', 'aiken'])]], ['format.*' => 'Elige Moodle XML o Aiken.']);
 
-        return new JsonResponse(['data' => $export($bank, $request->string('format')->value())]);
+        return new JsonResponse(['data' => $export($bank, $request->string('format')->value(), QuestionController::filter($request))]);
     }
 
     public function template(Request $request): BinaryFileResponse

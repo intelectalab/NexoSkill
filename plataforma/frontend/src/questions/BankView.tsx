@@ -1,11 +1,12 @@
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
-import { Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Download, FolderPlus, Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { PageActions, PageNote, PageTitle } from '../ui/PageTitle';
 import { useContext, useEffect, useState } from 'react';
 
 import { texts as aiTexts } from '../ai/texts';
 import { WriteQuestions } from '../ai/WriteQuestions';
+import { when } from '../dates';
 import { asApiError } from '../http';
 import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
@@ -24,18 +25,22 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import {
   type Bank,
+  type BankImport,
   type Filter,
   type QuestionPage,
   type QuestionRow,
   questions,
   type Topic,
 } from './api';
+import { branchOf, categoryOptions } from './categories';
+import { Export } from './Export';
 import { TakeQuestions } from './import/TakeQuestions';
 import { KindCards } from './KindCards';
 import { kinds } from './kinds';
 import { QuestionEditor } from './QuestionEditor';
 import { Thumb } from './Picture';
 import { type Picked, QuestionPicker } from './QuestionPicker';
+import { Several } from './Several';
 import { texts } from './texts';
 import { TopicForm } from './TopicForm';
 
@@ -115,12 +120,13 @@ export function BankView({
         // Pueden traer temas nuevos
         onSaved={() => void questions.bank(courseId).then(setBank, () => undefined)}
         onBack={() => back()}
-        onDrafts={() => back({ status: 'DRAFT' })}
+        onDrafts={(published) => back(published ? {} : { status: 'DRAFT' })}
       />
     );
   }
 
   const waiting = bank.readings ?? 0;
+  const imports = bank.imports ?? [];
   return (
     <section className="grid gap-6">
       <header className="grid gap-2">
@@ -138,6 +144,16 @@ export function BankView({
             {texts.import.review.open}
           </Button>
         </div>
+      )}
+      {imports.length > 0 && (
+        <Imports
+          bank={bank.id}
+          list={imports}
+          onUndone={() => {
+            void questions.bank(courseId).then(setBank, () => undefined);
+            setVersion(version + 1);
+          }}
+        />
       )}
       <div role="tablist" aria-label={t.title} className={tabRow}>
         {(Object.keys(t.tabs) as (keyof typeof t.tabs)[]).map((key) => (
@@ -179,6 +195,61 @@ export function BankView({
   );
 }
 
+/** Traer mil preguntas es un clic: quitarlas también. */
+function Imports({
+  bank,
+  list,
+  onUndone,
+}: {
+  bank: string;
+  list: BankImport[];
+  onUndone: () => void;
+}) {
+  const u = texts.undo;
+  const [asking, setAsking] = useState<BankImport | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  return (
+    <details>
+      <summary className="min-h-11 cursor-pointer content-center font-semibold">
+        {u.title(list.length)}
+      </summary>
+      <ul className="divide-line divide-y">
+        {list.map((one) => (
+          <li key={one.id} className="flex flex-wrap items-center justify-between gap-x-5 py-1">
+            <span className="min-w-0 break-words">
+              {u.line(one.name, one.questions)} <span className="text-muted">· {when(one.at)}</span>
+            </span>
+            <button
+              type="button"
+              aria-label={u.of(one.name)}
+              onClick={() => setAsking(one)}
+              className="text-brand-ink min-h-11 font-semibold underline"
+            >
+              {u.action}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p role="status" className={said ? 'text-ok font-semibold' : 'sr-only'}>
+        {said}
+      </p>
+      {asking && (
+        <Confirm
+          title={u.ask}
+          detail={u.detail(asking.questions)}
+          action={u.yes}
+          onConfirm={async () => {
+            const { gone, kept } = await questions.undo(bank, asking.id);
+            setSaid(u.done(gone, kept));
+            onUndone();
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+    </details>
+  );
+}
+
 type Asking =
   | { kind: 'remove' | 'take-out' | 'general'; question: QuestionRow }
   | { kind: 'gallery' | 'bring' | 'write' };
@@ -212,12 +283,23 @@ function Questions({
   const reload = () => setAttempt((n) => n + 1);
   const change = (next: Filter) => onFilter({ ...filter, page: 1, ...next });
   const [chosen, setChosen] = useState<string[]>([]);
-  const publish = useSubmit(async () => {
-    await questions.publishMany(chosen);
+  /** Todas las del filtro, también las que no están en esta página. */
+  const [whole, setWhole] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const after = (what: string) => {
+    setSaid(what);
     setChosen([]);
+    setWhole(false);
     // La última página puede quedar vacía
     change({});
     reload();
+    // Cambia cuántas tiene cada categoría
+    onWritten();
+  };
+  const publish = useSubmit(async () => {
+    const done = await questions.several(bank.id, 'publish', { ids: null, filter });
+    after(texts.several.done(done.done));
   });
 
   useEffect(() => {
@@ -229,6 +311,7 @@ function Questions({
             setPage(next);
             setError(null);
             setChosen([]);
+            setWhole(false);
           },
           (e: unknown) => {
             if (!controller.signal.aborted) setError(asApiError(e).message);
@@ -244,12 +327,13 @@ function Questions({
   }, [bank.id, filter, attempt]);
 
   const edits = useMay('bank.edit');
-  const drafts =
-    edits && filter.status === 'DRAFT'
-      ? (page?.data ?? [])
-          .filter((q) => q.status === 'DRAFT' && q.can_change && !q.brought)
-          .map((q) => q.id)
-      : [];
+  /** Las de esta página que se pueden elegir. */
+  const able = edits
+    ? (page?.data ?? [])
+        .filter((q) => q.status !== 'ARCHIVED' && q.can_change && !q.brought)
+        .map((q) => q.id)
+    : [];
+  const drafts = edits ? (page?.meta.drafts ?? 0) : 0;
   const filtering = Object.entries(filter).some(([key, value]) => key !== 'page' && value);
 
   return (
@@ -267,6 +351,11 @@ function Questions({
           <Button look="plain" onClick={onTake}>
             <Upload aria-hidden="true" className="-ml-1 inline size-5" /> {texts.import.open}
           </Button>
+          {(page?.meta.total ?? 0) > 0 && (
+            <Button look="plain" onClick={() => setExporting(true)}>
+              <Download aria-hidden="true" className="-ml-1 inline size-5" /> {texts.export.open}
+            </Button>
+          )}
           {ai && (
             <Button look="plain" onClick={() => setAsking({ kind: 'write' })}>
               <Sparkles aria-hidden="true" className="-ml-1 inline size-5" /> {aiTexts.write.open}
@@ -289,8 +378,8 @@ function Questions({
         <Select
           label={t.topic}
           options={{
-            '': t.all,
-            ...Object.fromEntries(bank.topics.map((x) => [x.id, `${x.unit} · ${x.title}`])),
+            '': t.allTopics,
+            ...categoryOptions(bank.topics),
           }}
           value={filter.topic ?? ''}
           onChange={(e) => change({ topic: e.target.value })}
@@ -311,6 +400,25 @@ function Questions({
           onChange={(e) => change({ status: e.target.value })}
         />
       </div>
+      <details open={Boolean(filter.level) || filter.subs === '0' || undefined}>
+        <summary className="min-h-11 cursor-pointer content-center font-semibold">{t.more}</summary>
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3 py-2">
+          <Select
+            label={t.levelFilter}
+            options={{ '': t.all, '0': t.withoutLevel, ...texts.levels }}
+            value={filter.level ?? ''}
+            onChange={(e) => change({ level: e.target.value })}
+          />
+          {filter.topic && (
+            <Check
+              checked={filter.subs !== '0'}
+              onChange={(e) => change({ subs: e.target.checked ? '' : '0' })}
+            >
+              {t.subs}
+            </Check>
+          )}
+        </div>
+      </details>
       {error && (
         <div className="grid justify-items-start gap-3">
           <Notice>{error}</Notice>
@@ -328,21 +436,61 @@ function Questions({
           t.count(page.meta.total)
         )}
       </div>
-      {drafts.length > 0 && (
-        <div className="border-brand-ink bg-surface grid gap-3 border-l-6 p-4 sm:px-5">
-          <p>{texts.drafts.detail}</p>
-          <div className="flex flex-wrap gap-3">
-            <Button onClick={publish.run} disabled={publish.busy || chosen.length === 0}>
-              {texts.drafts.publish(chosen.length)}
-            </Button>
-            <Button
-              look="plain"
-              onClick={() => setChosen(chosen.length === drafts.length ? [] : drafts)}
-            >
-              {chosen.length === drafts.length ? texts.drafts.none : texts.drafts.all}
-            </Button>
-          </div>
+      {said && (
+        <p role="status" className="bg-ok-soft rounded-xl p-4">
+          {said}
+        </p>
+      )}
+      {drafts > 0 && chosen.length === 0 && (
+        <div className="border-brand-ink bg-surface flex flex-wrap items-center gap-x-5 gap-y-3 border-l-6 p-4 sm:px-5">
+          <p>{texts.drafts.waiting(drafts)}</p>
+          <Button onClick={publish.run} disabled={publish.busy}>
+            {texts.drafts.publish(drafts)}
+          </Button>
           {publish.message && <Notice>{publish.message}</Notice>}
+        </div>
+      )}
+      {able.length > 0 && (
+        <div className="grid gap-3">
+          <div className="flex flex-wrap items-center gap-x-5">
+            <Check
+              checked={chosen.length === able.length}
+              onChange={() => {
+                setSaid(null);
+                setWhole(false);
+                setChosen(chosen.length === able.length ? [] : able);
+              }}
+            >
+              {texts.several.page}
+            </Check>
+            {chosen.length === able.length && (page?.meta.pages ?? 1) > 1 && !whole && (
+              <button
+                type="button"
+                className="text-brand-ink min-h-11 font-semibold underline"
+                onClick={() => setWhole(true)}
+              >
+                {texts.several.all(page?.meta.total ?? 0)}
+              </button>
+            )}
+          </div>
+          {chosen.length > 0 && (
+            <div className="bg-soft rounded-xl p-4">
+              <Several
+                bank={bank}
+                filter={filter}
+                ids={whole ? null : chosen}
+                count={whole ? (page?.meta.total ?? 0) : chosen.length}
+                drafts={
+                  whole
+                    ? drafts
+                    : (page?.data ?? []).filter(
+                        (q) => q.status === 'DRAFT' && chosen.includes(q.id),
+                      ).length
+                }
+                onDone={after}
+              />
+            </div>
+          )}
         </div>
       )}
       {page !== null && page.data.length > 0 && (
@@ -352,12 +500,14 @@ function Questions({
               key={q.id}
               question={q}
               ofCourse={courseId !== null}
-              chosen={drafts.includes(q.id) ? chosen.includes(q.id) : null}
-              onChoose={() =>
+              chosen={able.includes(q.id) ? chosen.includes(q.id) : null}
+              onChoose={() => {
+                setWhole(false);
+                setSaid(null);
                 setChosen(
                   chosen.includes(q.id) ? chosen.filter((id) => id !== q.id) : [...chosen, q.id],
-                )
-              }
+                );
+              }}
               onOpen={onOpen}
               onAsk={setAsking}
               onChanged={reload}
@@ -385,6 +535,14 @@ function Questions({
         </nav>
       )}
 
+      {exporting && (
+        <Export
+          bank={bank.id}
+          filter={filter}
+          count={page?.meta.total ?? 0}
+          onClose={() => setExporting(false)}
+        />
+      )}
       {asking?.kind === 'write' && (
         <WriteQuestions
           bank={bank}
@@ -500,8 +658,8 @@ function Row({
             </span>
             <span className="text-muted flex flex-wrap gap-x-4 text-[0.9375rem]">
               <span>{kind?.name}</span>
-              <span>{q.topic}</span>
-              {q.brought && <span>{t.brought}</span>}
+              <span>{q.path ?? q.topic}</span>
+              {ofCourse && <span>{q.brought ? t.brought : t.ofCourse}</span>}
             </span>
           </span>
           <span className="flex flex-wrap gap-x-4 text-[0.9375rem] sm:grid">
@@ -661,9 +819,7 @@ function ToGeneral({
             label={t.topic}
             options={{
               '': texts.editor.chooseTopic,
-              ...Object.fromEntries(
-                (general?.topics ?? []).map((x) => [x.id, `${x.unit} · ${x.title}`]),
-              ),
+              ...categoryOptions(general?.topics ?? []),
             }}
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
@@ -683,9 +839,8 @@ function ToGeneral({
 }
 
 function Topics({ bank, onBank }: { bank: Bank; onBank: (bank: Bank) => void }) {
-  const [open, setOpen] = useState<{ topic: Topic | null } | null>(null);
+  const [open, setOpen] = useState<{ topic: Topic | null; inside?: string } | null>(null);
   const [removing, setRemoving] = useState<Topic | null>(null);
-  const units = [...new Set(bank.topics.map((x) => x.unit))];
   const names = Object.fromEntries(bank.topics.map((x) => [x.id, x.title]));
   const icon =
     'text-muted hover:text-ink hover:bg-soft grid size-11 place-items-center rounded-full disabled:opacity-30';
@@ -695,59 +850,69 @@ function Topics({ bank, onBank }: { bank: Bank; onBank: (bank: Bank) => void }) 
       <Button className="justify-self-start" onClick={() => setOpen({ topic: null })}>
         <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {texts.topics.create}
       </Button>
-      {units.length === 0 && <Empty>{texts.topics.empty}</Empty>}
-      {units.map((unit) => (
-        <section
-          key={unit}
-          className="border-line grid gap-x-10 gap-y-2 border-t pt-4 lg:grid-cols-[14rem_1fr]"
-        >
-          <h2 className="text-2xl font-bold break-words">{unit}</h2>
-          <ul className="divide-line divide-y">
-            {bank.topics
-              .filter((x) => x.unit === unit)
-              .map((topic) => (
-                <li key={topic.id} className="flex items-center gap-2 py-2 lg:first:pt-0">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold break-words">{topic.title}</p>
-                    <p className="text-muted flex flex-wrap gap-x-4 text-[0.9375rem]">
-                      <span>{t.count(topic.questions)}</span>
-                      {topic.before.length > 0 && (
-                        <span>
-                          {texts.topics.beforeList(topic.before.map((id) => names[id]).join(', '))}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  {topic.can_change && (
-                    <div className="flex shrink-0">
-                      <button
-                        type="button"
-                        className={icon}
-                        aria-label={`${texts.topics.edit}: ${topic.title}`}
-                        onClick={() => setOpen({ topic })}
-                      >
-                        <Pencil aria-hidden="true" className="size-5" />
-                      </button>
-                      <button
-                        type="button"
-                        className={icon}
-                        aria-label={`${texts.topics.remove}: ${topic.title}`}
-                        disabled={topic.questions > 0}
-                        onClick={() => setRemoving(topic)}
-                      >
-                        <Trash2 aria-hidden="true" className="size-5" />
-                      </button>
-                    </div>
+      {bank.topics.length === 0 ? (
+        <Empty>{texts.topics.empty}</Empty>
+      ) : (
+        <ul className="sheet divide-line divide-y">
+          {bank.topics.map((topic) => (
+            <li
+              key={topic.id}
+              className="flex items-center gap-2 py-1.5 pr-2"
+              style={{ paddingLeft: `${String(1 + (topic.depth ?? 0) * 1.5)}rem` }}
+            >
+              <div className="min-w-0 flex-1">
+                <p className={`break-words ${topic.depth ? '' : 'text-lg font-bold'}`}>
+                  {topic.title}
+                </p>
+                <p className="text-muted flex flex-wrap gap-x-4 text-[0.9375rem]">
+                  <span>{t.count(topic.all ?? topic.questions)}</span>
+                  {topic.before.length > 0 && (
+                    <span>
+                      {texts.topics.beforeList(topic.before.map((id) => names[id]).join(', '))}
+                    </span>
                   )}
-                </li>
-              ))}
-          </ul>
-        </section>
-      ))}
+                </p>
+              </div>
+              <div className="flex shrink-0">
+                <button
+                  type="button"
+                  className={icon}
+                  aria-label={texts.topics.inside(topic.title)}
+                  title={texts.topics.inside(topic.title)}
+                  onClick={() => setOpen({ topic: null, inside: topic.id })}
+                >
+                  <FolderPlus aria-hidden="true" className="size-5" />
+                </button>
+                {topic.can_change && (
+                  <>
+                    <button
+                      type="button"
+                      className={icon}
+                      aria-label={`${texts.topics.edit}: ${topic.title}`}
+                      onClick={() => setOpen({ topic })}
+                    >
+                      <Pencil aria-hidden="true" className="size-5" />
+                    </button>
+                    <button
+                      type="button"
+                      className={icon}
+                      aria-label={`${texts.topics.remove}: ${topic.title}`}
+                      onClick={() => setRemoving(topic)}
+                    >
+                      <Trash2 aria-hidden="true" className="size-5" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       {open && (
         <TopicForm
           bank={bank}
           topic={open.topic}
+          inside={open.inside ?? null}
           onSaved={(next) => {
             onBank(next);
             setOpen(null);
@@ -757,6 +922,7 @@ function Topics({ bank, onBank }: { bank: Bank; onBank: (bank: Bank) => void }) 
       )}
       {removing && (
         <RemoveTopic
+          bank={bank}
           topic={removing}
           onDone={(next) => {
             onBank(next);
@@ -769,22 +935,40 @@ function Topics({ bank, onBank }: { bank: Bank; onBank: (bank: Bank) => void }) 
   );
 }
 
+/** Lo que tiene no se borra: se dice a dónde pasa. */
 function RemoveTopic({
+  bank,
   topic,
   onDone,
   onClose,
 }: {
+  bank: Bank;
   topic: Topic;
   onDone: (bank: Bank) => void;
   onClose: () => void;
 }) {
-  const form = useSubmit(async () => onDone(await questions.deleteTopic(topic.id)));
-  const problem = form.fields.topic ?? form.message;
+  const own = branchOf(bank.topics, topic.id);
+  const others = bank.topics.filter((x) => !own.includes(x.id));
+  const [to, setTo] = useState(topic.parent ?? '');
+  const form = useSubmit(async () => onDone(await questions.deleteTopic(topic.id, to || null)));
+  // Puede tener solo preguntas archivadas, que aquí no se cuentan: entonces el servidor pide a dónde
+  const full = (topic.all ?? topic.questions) > 0 || own.length > 1 || 'to' in form.fields;
   return (
     <Dialog title={`${texts.topics.remove}: ${topic.title}`} onClose={onClose}>
       <div className="grid gap-5">
-        <p>{texts.topics.removeDetail}</p>
-        {problem && <Notice>{problem}</Notice>}
+        <p>
+          {full ? texts.topics.removeFull(topic.all ?? topic.questions) : texts.topics.removeDetail}
+        </p>
+        {full && (
+          <Select
+            label={texts.topics.to}
+            options={{ '': texts.editor.chooseTopic, ...categoryOptions(others) }}
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            error={form.fields.to}
+          />
+        )}
+        {form.message && <Notice>{form.message}</Notice>}
         <div className="flex flex-wrap gap-3">
           <Button onClick={form.run} disabled={form.busy}>
             {texts.topics.confirm}

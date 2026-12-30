@@ -7,10 +7,18 @@ export type Status = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
 export interface Topic {
   id: string;
+  /** Dentro de cuál está. Null: es de las primeras. */
+  parent?: string | null;
+  /** El nombre de la primera de su rama. */
   unit: string;
   title: string;
+  /** «Matemática › Álgebra › Ecuaciones». */
+  path?: string;
+  depth?: number;
   concept: string;
   questions: number;
+  /** Con las de las que tiene dentro. */
+  all?: number;
   before: string[];
   can_change: boolean;
 }
@@ -21,6 +29,20 @@ export interface Bank {
   topics: Topic[];
   /** Los archivos que subió y todavía no guarda. */
   readings?: number;
+  /** Lo que esta persona trajo hace poco y todavía puede deshacer. */
+  imports?: BankImport[];
+}
+export interface BankImport {
+  id: string;
+  name: string;
+  at: string;
+  questions: number;
+}
+export interface SeveralDone {
+  done: number;
+  /** Las que se quedaron igual. */
+  not_mine: number;
+  in_use: number;
 }
 
 export interface QuestionRow {
@@ -30,7 +52,9 @@ export interface QuestionRow {
   /** Enlace a su primera figura, si tiene. */
   figure: string | null;
   topic: string;
-  level: Level;
+  /** Con las que la contienen. */
+  path?: string;
+  level: Level | null;
   status: Status;
   has_changes: boolean;
   /** Viene del banco general: aquí es solo una referencia. */
@@ -40,7 +64,13 @@ export interface QuestionRow {
 
 export interface QuestionPage {
   data: QuestionRow[];
-  meta: { total: number; page: number; pages: number };
+  meta: {
+    total: number;
+    page: number;
+    pages: number;
+    /** De todas las que cumplen el filtro, las que esta persona puede publicar. */
+    drafts?: number;
+  };
 }
 
 /** Lo que escribe el docente. `content` depende del tipo: lo conoce su archivo en kinds/. */
@@ -67,7 +97,7 @@ export interface Question extends QuestionInput {
   id: string;
   bank_id: string;
   topic_id: string;
-  level: Level;
+  level: Level | null;
   status: Status;
   version: number;
   /** No sale en la práctica de los alumnos. */
@@ -78,14 +108,14 @@ export interface Question extends QuestionInput {
 }
 
 export interface QuestionToSave extends QuestionInput {
-  topic_id: string;
-  level: Level;
+  topic_id: string | null;
+  level: Level | null;
   exam_only: boolean;
   publish: boolean;
 }
 
 export interface TopicInput {
-  unit: string;
+  parent: string | null;
   title: string;
   concept: string;
   before: string[];
@@ -151,11 +181,20 @@ export interface Outcome {
 export interface Filter {
   q?: string;
   topic?: string;
+  /** «0»: sin las categorías que tiene dentro. */
+  subs?: string;
   kind?: string;
+  /** «0»: las que no tienen. */
   level?: string;
   status?: string;
   page?: number;
 }
+const queryOf = (filter: Filter) =>
+  new URLSearchParams(
+    Object.entries(filter)
+      .filter(([, value]) => value !== undefined && value !== '')
+      .map(([key, value]) => [key, String(value)]),
+  );
 
 /** Lo que conviene mirar de una pregunta traída. No impide guardarla. */
 export type Trait = 'LONGEST' | 'NO_CASE' | 'LAST' | 'NEGATIVE' | 'NO_OPENING';
@@ -199,6 +238,9 @@ export interface UnreadQuestion {
 /** Lo que venía en un archivo o en un texto pegado. Sin guardar, dice qué pasaría. */
 export interface Imported {
   saved: boolean;
+  /** Con qué se deshace. */
+  import?: string | null;
+  published?: boolean;
   ready: ReadyQuestion[];
   errors: UnreadQuestion[];
   repeated: number;
@@ -230,6 +272,10 @@ export interface ImportOptions {
   case?: string;
   case_for?: number[];
   openings?: number[];
+  /** Las categorías nuevas que se cambian, por su camino: otro nombre, o una que ya está. */
+  places?: string;
+  /** Quedan listas para usarse. */
+  publish?: boolean;
 }
 
 export interface Exported {
@@ -254,14 +300,12 @@ export const questions = {
     request<Data<Bank> & { topic_id: string }>('POST', `/banks/${bank}/topics`, { body }),
   updateTopic: (id: string, body: TopicInput) =>
     request<Data<Bank>>('PUT', `/topics/${id}`, { body }).then(data),
-  deleteTopic: (id: string) => request<Data<Bank>>('DELETE', `/topics/${id}`).then(data),
+  /** `to`: a dónde pasa lo que tiene. */
+  deleteTopic: (id: string, to: string | null) =>
+    request<Data<Bank>>('DELETE', `/topics/${id}`, { body: { to } }).then(data),
 
   list: (bank: string, filter: Filter, signal?: AbortSignal) => {
-    const query = new URLSearchParams(
-      Object.entries(filter)
-        .filter(([, value]) => value !== undefined && value !== '')
-        .map(([key, value]) => [key, String(value)]),
-    );
+    const query = queryOf(filter);
     return request<QuestionPage>(
       'GET',
       `/banks/${bank}/questions?${query.toString()}`,
@@ -274,8 +318,29 @@ export const questions = {
     request<Data<Question>>('POST', `/banks/${bank}/questions`, { body }).then(data),
   update: (id: string, body: QuestionToSave) =>
     request<Data<Question>>('PUT', `/questions/${id}`, { body }).then(data),
-  publishMany: (question_ids: string[]) =>
-    request<undefined>('POST', '/questions/publish', { body: { question_ids } }),
+  /** Con las elegidas o, sin `ids`, con todas las del filtro. */
+  several: (
+    bank: string,
+    what: 'publish' | 'move' | 'level' | 'remove',
+    {
+      ids,
+      filter,
+      ...more
+    }: { ids: string[] | null; filter: Filter; topic_id?: string; to_level?: string },
+  ) =>
+    request<Data<SeveralDone>>('POST', `/banks/${bank}/questions/several`, {
+      body: {
+        do: what,
+        question_ids: ids,
+        ...Object.fromEntries([...queryOf(filter)].filter(([name]) => name !== 'page')),
+        ...more,
+      },
+    }).then(data),
+  /** Quita lo que trajo esa importación, salvo lo que ya se usó. */
+  undo: (bank: string, id: string) =>
+    request<Data<{ gone: number; kept: number }>>('DELETE', `/banks/${bank}/imports/${id}`).then(
+      data,
+    ),
   /** `from`: el texto, un archivo, o uno que el servidor ya leyó. */
   import: (
     bank: string,
@@ -323,8 +388,11 @@ export const questions = {
     if (!response?.ok) throw asApiError(null);
     return new File([await response.blob()], name);
   },
-  export: (bank: string, format: 'xml' | 'aiken') =>
-    request<Data<Exported>>('GET', `/banks/${bank}/export?format=${format}`).then(data),
+  export: (bank: string, format: 'xml' | 'aiken', filter: Filter = {}) =>
+    request<Data<Exported>>(
+      'GET',
+      `/banks/${bank}/export?${queryOf({ ...filter, page: 1 }).toString()}&format=${format}`,
+    ).then(data),
   remove: (id: string) => request<undefined>('DELETE', `/questions/${id}`),
   restore: (id: string) => request<undefined>('POST', `/questions/${id}/restore`),
   makeGeneral: (id: string, topic_id: string) =>

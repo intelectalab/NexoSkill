@@ -43,7 +43,9 @@ it('elimina el curso con sus entregas y notas, y sus preguntas pasan al banco ge
     $this->school->call('DELETE', "/courses/{$this->course}")->assertNoContent();
     expect(($this->has)('enrollments'))->toBe(0)->and(($this->has)('task_submissions'))->toBe(0)->and(School::db()->table('courses')->where('id', $this->course)->exists())->toBeFalse()
         ->and(School::db()->table('questions')->where('id', $this->question)->exists())->toBeTrue()
-        ->and(School::db()->table('skills')->where('id', $this->topic)->value('unit_title'))->toBe('Álgebra: Números');
+        ->and(School::db()->table('skills')->where('id', $this->topic)->value('unit_title'))->toBe('Álgebra')
+        // «Números» queda dentro de una categoría con el nombre del curso
+        ->and(collect($this->school->call('GET', '/bank')->json('data.topics'))->firstWhere('id', $this->topic)['path'])->toBe('Álgebra › Números › Fracciones');
     $this->school->call('DELETE', "/courses/{$this->course}")->assertNotFound();
 });
 

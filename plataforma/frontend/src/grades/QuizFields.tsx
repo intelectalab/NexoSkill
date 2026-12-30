@@ -1,6 +1,8 @@
 import { useState } from 'react';
 
+import { branchOf, categoryOptions } from '../questions/categories';
 import { numberOrEmpty, removeAt, replaceAt } from '../questions/kinds/define';
+import { kinds } from '../questions/kinds';
 import { Rows } from '../questions/kinds/rows';
 import { QuestionPicker } from '../questions/QuestionPicker';
 import { useSay } from '../template';
@@ -84,13 +86,17 @@ export function QuizFields({ courseId, value, onChange, errors, window }: Props)
   const wrong = Object.keys(errors).some((name) => hidden.test(name));
   const { fix, review } = warnings(value, window);
   const timed = Number(value.minutes) > 0;
+  const games = value.behaviour === 'IMMEDIATE';
+  /** Se eligieron en una práctica y ahora se corrige al entregar: se dice antes de fallar al guardar. */
+  const stray = games ? [] : value.questions.filter((x) => kinds[x.kind]?.Play !== undefined);
   const names = Object.keys(t.presetNames) as (keyof typeof t.presetNames)[];
   return (
     <>
       <QuestionPicker
         courseId={courseId}
         label={q.questions}
-        games={false}
+        // En una práctica que corrige al momento, un juego no rompe nada; en un examen, sí
+        games={games}
         max={100}
         picked={value.questions}
         onChange={(next) =>
@@ -103,7 +109,18 @@ export function QuizFields({ courseId, value, onChange, errors, window }: Props)
         }
         error={errors['graded.questions']}
       />
-      <p className="text-muted">{q.noGames}</p>
+      {!games && <p className="text-muted">{q.noGames}</p>}
+      {stray.length > 0 && (
+        <div role="alert" className="bg-warn-soft grid justify-items-start gap-2 rounded-xl p-4">
+          <p>{t.stray(stray.length)}</p>
+          <Button
+            look="plain"
+            onClick={() => set({ questions: value.questions.filter((x) => !stray.includes(x)) })}
+          >
+            {t.dropStray}
+          </Button>
+        </div>
+      )}
       {value.questions.length > 0 && (
         <fieldset className="grid gap-3">
           <legend className="mb-2 font-semibold">{q.points}</legend>
@@ -267,7 +284,18 @@ function Pick({ courseId, at, value, set, errors }: PartProps & { courseId: stri
   if (pick === undefined) return null;
   const change = (next: Partial<typeof pick>) =>
     set({ picks: replaceAt(value.picks, at, { ...pick, ...next }) });
-  const counts = topics?.find((x) => x.id === pick.topic)?.counts ?? {};
+  const list = topics ?? [];
+  const subs = pick.subs !== false;
+  /** Cuántas hay por nivel en esta categoría y, si se pide, en las que tiene dentro. El nivel 0: las que no tienen. */
+  const countsOf = (id: string, deep: boolean) => {
+    const ids = deep ? branchOf(list, id) : [id];
+    const sum: Record<string, number> = {};
+    for (const x of list.filter((one) => ids.includes(one.id)))
+      for (const [level, n] of Object.entries(x.counts)) sum[level] = (sum[level] ?? 0) + n;
+    return sum;
+  };
+  const counts = pick.topic === '' ? {} : countsOf(pick.topic, subs);
+  const levels = Object.entries(counts).filter(([level]) => level !== '0');
   const all = Object.values(counts).reduce((n, x) => n + x, 0);
   const error = (name: string) => errors[`graded.picks.${String(at)}.${name}`];
   if (topics?.length === 0) return <p>{t.noTopics}</p>;
@@ -278,25 +306,43 @@ function Pick({ courseId, at, value, set, errors }: PartProps & { courseId: stri
         // Sin cargar todavía, el número cambia de nombre al llegar la lista
         options={{
           '': topics === null ? texts.loading : t.noTopic,
-          ...Object.fromEntries((topics ?? []).map((x) => [x.id, `${x.unit}: ${x.title}`])),
+          ...categoryOptions(
+            list.map((x) => ({
+              ...x,
+              all: Object.values(countsOf(x.id, true)).reduce((n, m) => n + m, 0),
+            })),
+          ),
         }}
         value={pick.topic}
         onChange={(e) => change({ topic: e.target.value, level: null })}
         error={error('topic')}
       />
+      {list.some((x) => x.parent === pick.topic) && (
+        <Check
+          checked={subs}
+          onChange={(e) => change(e.target.checked ? { subs: true } : { subs: false })}
+        >
+          {t.subs}
+        </Check>
+      )}
       <div className="grid items-start gap-3 sm:grid-cols-3">
-        <Select
-          label={t.level}
-          options={{
-            '': t.anyLevel(all),
-            ...Object.fromEntries(
-              Object.entries(counts).map(([level, n]) => [level, t.levelOf(Number(level), n)]),
-            ),
-          }}
-          value={pick.level ?? ''}
-          onChange={(e) => change({ level: e.target.value === '' ? null : Number(e.target.value) })}
-          error={error('level')}
-        />
+        {/* Sin niveles en esas preguntas no hay nada que elegir */}
+        {(levels.length > 0 || pick.level !== null) && (
+          <Select
+            label={t.level}
+            options={{
+              '': t.anyLevel(all),
+              ...Object.fromEntries(
+                levels.map(([level, n]) => [level, t.levelOf(Number(level), n)]),
+              ),
+            }}
+            value={pick.level ?? ''}
+            onChange={(e) =>
+              change({ level: e.target.value === '' ? null : Number(e.target.value) })
+            }
+            error={error('level')}
+          />
+        )}
         <Field
           label={t.count}
           type="number"
@@ -317,6 +363,16 @@ function Pick({ courseId, at, value, set, errors }: PartProps & { courseId: stri
           error={error('points')}
         />
       </div>
+      {pick.topic !== '' && Number(pick.count) > 0 && (
+        <p className={Number(pick.count) > all ? 'text-warn font-semibold' : 'text-muted'}>
+          {t.pickSum(
+            Number(pick.count),
+            list.find((x) => x.id === pick.topic)?.title ?? '',
+            Number(pick.count) * Number(pick.points),
+            all,
+          )}
+        </p>
+      )}
     </>
   );
 }

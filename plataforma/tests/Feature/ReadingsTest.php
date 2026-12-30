@@ -44,7 +44,7 @@ it('los archivos se leen en segundo plano, y si uno falla los demás siguen', fu
     ($this->work)();
     expect(array_column($list(), 'state', 'name'))->toBe(['Examen_final.txt' => 'READ', 'roto.xml' => 'FAILED'])
         ->and($list()[1]['problem'])->toContain('No es un banco de Moodle');
-    $this->school->call('GET', "/banks/{$this->bank}/readings/$good")->assertOk()->assertJsonCount(2, 'data.ready')->assertJsonPath('data.saved', false)->assertJsonPath('data.people', false)->assertJsonPath('data.new_topics.0', 'Preguntas importadas · Examen final');
+    $this->school->call('GET', "/banks/{$this->bank}/readings/$good")->assertOk()->assertJsonCount(2, 'data.ready')->assertJsonPath('data.saved', false)->assertJsonPath('data.people', false)->assertJsonPath('data.new_topics.0', 'Examen final');
     expect($this->school->call('GET', "/banks/{$this->bank}/readings/$good/file")->assertOk()->getContent())->toBe(TWO_QUESTIONS)
         ->and($this->school->call('GET', '/bank')->json('data.readings'))->toBe(2);
 

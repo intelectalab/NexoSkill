@@ -142,7 +142,7 @@ function idOf(array $rows, string $text): string
 }
 
 /** @return array<string, mixed> una pregunta lista para enviar */
-function question(string $topic, string $kind = 'single', array $over = []): array
+function question(?string $topic, string $kind = 'single', array $over = []): array
 {
     return [
         'topic_id' => $topic, 'level' => 2, 'kind' => $kind, 'stem' => "¿Pregunta de tipo $kind?", 'hint' => HINT, 'explanation' => EXPLANATION,

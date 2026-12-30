@@ -226,7 +226,7 @@ final readonly class RunMock implements MockBank
         return array_map(fn (array $a): Collection => $a['questions'] !== []
             // En el orden en que se eligieron
             ? collect($a['questions'])->map(fn (string $id): ?stdClass => $rows->firstWhere('id', $id))->filter()->values()
-            : $rows->filter(fn (stdClass $q): bool => in_array($q->topic, $a['topics'], true) && in_array($q->level, self::LEVELS[$a['level']], true) && ! in_array($q->id, $picked, true))->values(), $areas);
+            : $rows->filter(fn (stdClass $q): bool => in_array($q->topic, $a['topics'], true) && ($a['level'] === 'ANY' || in_array($q->level, self::LEVELS[$a['level']], true)) && ! in_array($q->id, $picked, true))->values(), $areas);
     }
 
     /**

@@ -7,10 +7,14 @@ namespace App\Modules\Questions\Application\Contracts;
 /** Lo que las notas del curso necesitan de los cuestionarios y de las respuestas abiertas. */
 interface QuizResults
 {
-    /** @return array{questions: list<string>, message: string}|null los que no sirven en un cuestionario */
-    public function unusable(string $courseId, string ...$questionIds): ?array;
+    /**
+     * @param  list<string>  $questionIds
+     * @param  bool  $games  se corrige al momento, así que admite juegos
+     * @return array{questions: list<string>, message: string}|null los que no sirven en un cuestionario
+     */
+    public function unusable(string $courseId, array $questionIds, bool $games = false): ?array;
 
-    /** @return list<array{id: string, unit: string, title: string, course: bool, counts: array<int, int>}> de qué temas se puede pedir al azar, con cuántas por nivel */
+    /** @return list<array{id: string, parent: string|null, unit: string, title: string, path: string, depth: int, course: bool, counts: array<int, int>}> de qué categorías se puede pedir al azar, con cuántas por nivel */
     public function topics(string $courseId): array;
 
     /**

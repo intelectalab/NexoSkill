@@ -26,6 +26,7 @@ final readonly class Found
      * @param  list<string>  $kept  FORMULA, IMAGE, TABLE, UNIT o VARIABLES: lo que se conservó
      * @param  list<array{name: string, bytes: string, alt: string}>  $pictures  las del enunciado, en orden
      * @param  int|null  $line  en un texto, dónde está
+     * @param  list<string>  $path  todas las categorías hasta la suya, si el archivo las trae una dentro de otra
      */
     public function __construct(
         public int $number,
@@ -40,6 +41,7 @@ final readonly class Found
         public array $kept = [],
         public array $pictures = [],
         public ?int $line = null,
+        public array $path = [],
     ) {}
 
     /** @param array<string, mixed> $changes por el nombre de cada dato */
