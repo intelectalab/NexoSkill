@@ -12,8 +12,6 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\Support\School;
 
-const TEAM = 'http://admin.nexoskill.test/api/v1/platform';
-
 /** Las fechas del plan las mira la base, con su propio reloj: aquí todo se cuenta desde hoy. */
 beforeEach(function (): void {
     Mail::fake();
@@ -32,7 +30,7 @@ beforeEach(function (): void {
         School::db()->table('tenant_subscriptions')->updateOrInsert(['tenant_id' => $this->school->tenant], ['plan_id' => ($this->planId)($code), 'plan_name' => 'Profesional', 'is_trial' => $trial, 'price' => $trial ? 0 : 590,
             'started_on' => ($this->day)(-60), 'ends_on' => $ends === null ? null : ($this->day)($ends), 'limits_json' => json_encode([...$all, ...$limits])]);
     };
-    $this->team = fn (string $method, string $path, array $data = []) => asTeam($this, $this->owner)->json($method, TEAM.$path, $data);
+    $this->team = fn (string $method, string $path, array $data = []) => asTeam($this, $this->owner)->json($method, PLATFORM.$path, $data);
     $this->state = fn (): ?string => School::db()->scalar('select app.plan_state(?)', [$this->school->tenant]);
     $this->told = fn (string $who): array => School::db()->table('notifications')->where('user_id', $this->$who)->where('template_code', 'PLAN')->orderBy('created_at')->pluck('payload')->map(fn (string $p): string => json_decode($p)->title)->all();
 });
@@ -287,7 +285,7 @@ it('avisa una vez, y solo a la administración, de los límites y del vencimient
 
 it('cada quien del equipo ve y cambia solo lo suyo', function (string $role, array $may): void {
     ($this->give)();
-    $as = fn (string $method, string $path) => asTeam($this, $this->person)->json($method, TEAM.$path)->status() !== 403;
+    $as = fn (string $method, string $path) => asTeam($this, $this->person)->json($method, PLATFORM.$path)->status() !== 403;
     $this->person = platformAdmin(role: $role);
     $t = $this->school->tenant;
     expect(['planes' => $as('GET', '/plans'), 'editar' => $as('POST', '/plans'), 'clientes' => $as('GET', '/clients'), 'cobros' => $as('GET', '/money'), 'pagar' => $as('POST', "/clients/$t/payments"), 'conceder' => $as('POST', "/clients/$t/grants")])

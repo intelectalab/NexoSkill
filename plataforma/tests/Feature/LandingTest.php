@@ -16,7 +16,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\World;
 
-const LANDING = 'http://nexoskill.test/api/v1/landing';
 const LANDING_ADMIN = 'http://admin.nexoskill.test/api/v1/platform/landing';
 
 beforeEach(function (): void {

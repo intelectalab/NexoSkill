@@ -11,8 +11,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\Support\School;
 
-const TEAM = 'http://admin.nexoskill.test/api/v1/platform';
-
 /** @param array<string, mixed> $changes */
 function complaint(array $changes = []): array
 {
@@ -99,12 +97,12 @@ it('la administración le pregunta a NexoSkill, que no ve las consultas de adent
     $this->school->call('GET', "/support/desk/$id")->assertNotFound();
 
     $team = asTeam($this, platformAdmin());
-    $list = $team->getJson(TEAM.'/support')->assertOk()->json('data');
+    $list = $team->getJson(PLATFORM.'/support')->assertOk()->json('data');
     expect(collect($list)->pluck('id'))->toContain($id)->not->toContain($private);
-    $team->getJson(TEAM."/support/$private")->assertNotFound();
-    $team->getJson(TEAM."/support/$id")->assertOk()->assertJsonPath('data.who', 'Colegio de Prueba')->assertJsonPath('data.messages.0.author', 'Admin Prueba');
-    $team->putJson(TEAM."/support/$id", ['priority' => 'LOW'])->assertOk()->assertJsonPath('data.priority', 'LOW');
-    $team->postJson(TEAM."/support/$id", ['body' => 'Claro, ya lo ampliamos.'])->assertOk()->assertJsonPath('data.status', 'WAITING')->assertJsonPath('data.messages.1.mine', true);
+    $team->getJson(PLATFORM."/support/$private")->assertNotFound();
+    $team->getJson(PLATFORM."/support/$id")->assertOk()->assertJsonPath('data.who', 'Colegio de Prueba')->assertJsonPath('data.messages.0.author', 'Admin Prueba');
+    $team->putJson(PLATFORM."/support/$id", ['priority' => 'LOW'])->assertOk()->assertJsonPath('data.priority', 'LOW');
+    $team->postJson(PLATFORM."/support/$id", ['body' => 'Claro, ya lo ampliamos.'])->assertOk()->assertJsonPath('data.status', 'WAITING')->assertJsonPath('data.messages.1.mine', true);
     expect(($this->notices)('admin'))->toContain("/ayuda/$id")->and(School::db()->table('support_messages')->where('ticket_id', $private)->count())->toBe(0);
 
     Auth::forgetGuards();
@@ -172,13 +170,13 @@ it('NexoSkill tiene su propio libro, aparte del de las instituciones', function 
     expect($sheet['code'])->toStartWith('LR-');
     Mail::assertQueued(ComplaintLetter::class, fn (ComplaintLetter $m): bool => $m->owner === 'NexoSkill');
 
-    $this->getJson(TEAM.'/complaints')->assertUnauthorized();
+    $this->getJson(PLATFORM.'/complaints')->assertUnauthorized();
     $team = asTeam($this, platformAdmin());
-    $ids = collect($team->getJson(TEAM.'/complaints')->assertOk()->json('data'))->pluck('id');
+    $ids = collect($team->getJson(PLATFORM.'/complaints')->assertOk()->json('data'))->pluck('id');
     expect($ids)->toContain($sheet['id'])->not->toContain($own);
-    $team->postJson(TEAM."/complaints/$own/answer", ['answer' => 'Respuesta que no toca.'])->assertNotFound();
-    $team->postJson(TEAM."/complaints/{$sheet['id']}/answer", ['answer' => 'Ya lo corregimos, gracias.'])->assertOk();
-    $team->postJson(TEAM."/complaints/{$sheet['id']}/answer", ['answer' => 'Ya lo corregimos, gracias.'])->assertStatus(409);
+    $team->postJson(PLATFORM."/complaints/$own/answer", ['answer' => 'Respuesta que no toca.'])->assertNotFound();
+    $team->postJson(PLATFORM."/complaints/{$sheet['id']}/answer", ['answer' => 'Ya lo corregimos, gracias.'])->assertOk();
+    $team->postJson(PLATFORM."/complaints/{$sheet['id']}/answer", ['answer' => 'Ya lo corregimos, gracias.'])->assertStatus(409);
 
     expect(fn () => DB::connection('pgsql')->table('platform_complaints')->count())->toThrow(QueryException::class);
 });

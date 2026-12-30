@@ -58,7 +58,7 @@ it('los archivos se leen en segundo plano, y si uno falla los demás siguen', fu
 it('avisa una sola vez, y solo si no se quedó a verlo', function (): void {
     Queue::fake();
     $tell = fn () => app()->call([new TellFilesRead($this->school->tenant, $this->batch), 'handle']);
-    $later = fn () => School::db()->table('question_readings')->update(['finished_at' => now()->subMinute()]);
+    $later = fn () => School::db()->table('question_readings')->where('tenant_id', $this->school->tenant)->update(['finished_at' => now()->subMinute()]);
     $first = ($this->upload)('uno.txt', TWO_QUESTIONS, 2)->json('data.id');
     ($this->work)();
     // Falta subir otro
@@ -96,12 +96,12 @@ it('quien cerró la página a la mitad también recibe su aviso, y a los siete d
     $tend();
     expect(($this->notices)()->count())->toBe(0);
     $this->travel(11)->minutes();
-    School::db()->table('question_readings')->update(['created_at' => now()->subMinutes(20), 'finished_at' => now()->subMinutes(19)]);
+    School::db()->table('question_readings')->where('tenant_id', $this->school->tenant)->update(['created_at' => now()->subMinutes(20), 'finished_at' => now()->subMinutes(19)]);
     $tend();
     $tend();
     expect(($this->notices)()->count())->toBe(1);
 
-    School::db()->table('question_readings')->update(['created_at' => now()->subDays(8)]);
+    School::db()->table('question_readings')->where('tenant_id', $this->school->tenant)->update(['created_at' => now()->subDays(8)]);
     $tend();
     expect(School::db()->table('question_readings')->where('tenant_id', $this->school->tenant)->count())->toBe(0)->and(Storage::disk('files')->allFiles())->toBe([]);
 });

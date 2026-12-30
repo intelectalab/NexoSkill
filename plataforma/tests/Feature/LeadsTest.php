@@ -11,9 +11,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\School;
 
-const SITE = 'http://nexoskill.test/api/v1/landing';
-const TEAM = 'http://admin.nexoskill.test/api/v1/platform';
-
 beforeEach(function (): void {
     Mail::fake();
     $this->school = new School($this);
@@ -125,46 +122,46 @@ it('una institución no ve los prospectos de otra', function (): void {
 });
 
 it('quien se interesa por NexoSkill escribe desde la portada y lo atiende el equipo', function (): void {
-    $this->getJson(TEAM.'/leads')->assertUnauthorized();
-    $this->postJson(SITE.'/leads', ['name' => 'Ana', 'email' => $email = Str::lower(Str::random(9)).'@ejemplo.test', 'interest' => 'Colegio Los Cipreses', 'size' => 420, 'consent' => true])->assertNoContent();
+    $this->getJson(PLATFORM.'/leads')->assertUnauthorized();
+    $this->postJson(LANDING.'/leads', ['name' => 'Ana', 'email' => $email = Str::lower(Str::random(9)).'@ejemplo.test', 'interest' => 'Colegio Los Cipreses', 'size' => 420, 'consent' => true])->assertNoContent();
     ($this->team)();
-    $lead = $this->getJson(TEAM."/leads?q=$email")->assertOk()->assertJsonPath('data.0.size', 420)->json('data.0');
-    $this->postJson(TEAM."/leads/{$lead['id']}/notes", ['body' => 'Llamar mañana'])->assertOk()->assertJsonPath('data.notes.0.author', 'Equipo Uno');
-    $this->deleteJson(TEAM."/leads/{$lead['id']}")->assertNoContent();
+    $lead = $this->getJson(PLATFORM."/leads?q=$email")->assertOk()->assertJsonPath('data.0.size', 420)->json('data.0');
+    $this->postJson(PLATFORM."/leads/{$lead['id']}/notes", ['body' => 'Llamar mañana'])->assertOk()->assertJsonPath('data.notes.0.author', 'Equipo Uno');
+    $this->deleteJson(PLATFORM."/leads/{$lead['id']}")->assertNoContent();
 });
 
 it('un artículo se ve desde su fecha, y un borrador no', function (): void {
     Storage::fake(config()->string('filesystems.files_disk'));
     DB::connection('pgsql_platform')->table('platform_posts')->delete();
     $post = ['title' => 'Cómo empezar', 'slug' => 'como-empezar', 'summary' => 'Tres pasos.', 'category' => 'Guías', 'body' => "## Uno\n\nTexto", 'published_at' => null];
-    $this->postJson(TEAM.'/posts', $post)->assertUnauthorized();
+    $this->postJson(PLATFORM.'/posts', $post)->assertUnauthorized();
     ($this->team)();
-    $id = $this->postJson(TEAM.'/posts', $post)->assertCreated()->json('id');
-    $this->postJson(TEAM.'/posts', $post)->assertJsonValidationErrorFor('slug');
-    $this->postJson(TEAM.'/posts', [...$post, 'slug' => 'Con Espacio'])->assertJsonValidationErrorFor('slug');
-    $this->getJson(SITE.'/posts/como-empezar')->assertNotFound();
+    $id = $this->postJson(PLATFORM.'/posts', $post)->assertCreated()->json('id');
+    $this->postJson(PLATFORM.'/posts', $post)->assertJsonValidationErrorFor('slug');
+    $this->postJson(PLATFORM.'/posts', [...$post, 'slug' => 'Con Espacio'])->assertJsonValidationErrorFor('slug');
+    $this->getJson(LANDING.'/posts/como-empezar')->assertNotFound();
 
-    $this->putJson(TEAM."/posts/$id", [...$post, 'published_at' => now()->addDay()->toIso8601String()])->assertOk();
-    $this->getJson(SITE.'/posts')->assertJsonCount(0, 'data');
+    $this->putJson(PLATFORM."/posts/$id", [...$post, 'published_at' => now()->addDay()->toIso8601String()])->assertOk();
+    $this->getJson(LANDING.'/posts')->assertJsonCount(0, 'data');
     $this->travel(2)->days();
-    $this->getJson(SITE.'/posts')->assertJsonPath('data.0.title', 'Cómo empezar')->assertJsonMissingPath('data.0.body');
-    $this->getJson(SITE.'/posts/como-empezar')->assertJsonPath('data.body', "## Uno\n\nTexto");
-    $this->getJson(SITE)->assertJsonPath('data.posts.0.slug', 'como-empezar');
+    $this->getJson(LANDING.'/posts')->assertJsonPath('data.0.title', 'Cómo empezar')->assertJsonMissingPath('data.0.body');
+    $this->getJson(LANDING.'/posts/como-empezar')->assertJsonPath('data.body', "## Uno\n\nTexto");
+    $this->getJson(LANDING)->assertJsonPath('data.posts.0.slug', 'como-empezar');
 
-    $image = $this->postJson(TEAM."/posts/$id/image", ['image' => UploadedFile::fake()->image('x.png', 900, 500)])->assertOk()->json('data.0.image');
+    $image = $this->postJson(PLATFORM."/posts/$id/image", ['image' => UploadedFile::fake()->image('x.png', 900, 500)])->assertOk()->json('data.0.image');
     $this->get("http://nexoskill.test$image")->assertOk()->assertHeader('Content-Type', 'image/webp');
-    $this->deleteJson(TEAM."/posts/$id")->assertOk()->assertJsonPath('data', []);
+    $this->deleteJson(PLATFORM."/posts/$id")->assertOk()->assertJsonPath('data', []);
     $this->get("http://nexoskill.test$image")->assertNotFound();
 });
 
 it('NexoSkill sabe desde qué página le escriben y qué tipo de institución es', function (): void {
     ($this->out)();
-    $this->postJson(SITE.'/leads', [...$this->lead, 'kind' => 'banco'])->assertJsonValidationErrorFor('kind');
-    $this->postJson(SITE.'/leads', [...$this->lead, 'origin' => 'OTRA'])->assertJsonValidationErrorFor('origin');
-    $this->postJson(SITE.'/leads', [...$this->lead, 'kind' => 'school', 'origin' => 'TRIAL'])->assertNoContent();
+    $this->postJson(LANDING.'/leads', [...$this->lead, 'kind' => 'banco'])->assertJsonValidationErrorFor('kind');
+    $this->postJson(LANDING.'/leads', [...$this->lead, 'origin' => 'OTRA'])->assertJsonValidationErrorFor('origin');
+    $this->postJson(LANDING.'/leads', [...$this->lead, 'kind' => 'school', 'origin' => 'TRIAL'])->assertNoContent();
     ($this->team)();
-    $id = $this->getJson(TEAM.'/leads?kind=school&when=NEW7')->assertJsonPath('data.0.kind', 'school')->json('data.0.id');
-    $this->getJson(TEAM."/leads/$id")->assertJsonPath('data.origin', 'TRIAL');
+    $id = $this->getJson(PLATFORM.'/leads?kind=school&when=NEW7')->assertJsonPath('data.0.kind', 'school')->json('data.0.id');
+    $this->getJson(PLATFORM."/leads/$id")->assertJsonPath('data.origin', 'TRIAL');
 });
 
 it('la categoría de un artículo se elige de las que hay, y una sin artículos se va sola', function (): void {
@@ -172,13 +169,13 @@ it('la categoría de un artículo se elige de las que hay, y una sin artículos 
     $names = fn (): array => DB::connection('pgsql_platform')->table('platform_post_categories')->orderBy('name')->pluck('name')->all();
     ($this->team)();
     $post = fn (string $slug, string $category): array => ['title' => 'Título', 'slug' => $slug, 'summary' => 'Resumen.', 'category' => $category, 'body' => 'Texto', 'published_at' => '2026-01-01'];
-    $id = $this->postJson(TEAM.'/posts', $post('uno', 'Guías'))->assertCreated()->assertJsonPath('data.0.category', 'Guías')->json('id');
+    $id = $this->postJson(PLATFORM.'/posts', $post('uno', 'Guías'))->assertCreated()->assertJsonPath('data.0.category', 'Guías')->json('id');
     // Escrita de otra manera es la misma
-    $this->postJson(TEAM.'/posts', $post('dos', 'GUÍAS'))->assertCreated()->assertJsonPath('data.1.category', 'Guías');
+    $this->postJson(PLATFORM.'/posts', $post('dos', 'GUÍAS'))->assertCreated()->assertJsonPath('data.1.category', 'Guías');
     expect($names())->toBe(['Guías']);
-    $this->putJson(TEAM."/posts/$id", $post('uno', 'Novedades'))->assertOk();
+    $this->putJson(PLATFORM."/posts/$id", $post('uno', 'Novedades'))->assertOk();
     expect($names())->toBe(['Guías', 'Novedades']);
-    $this->getJson(SITE.'/posts/uno')->assertOk()->assertJsonPath('data.category', 'Novedades');
-    $this->deleteJson(TEAM."/posts/$id")->assertOk();
+    $this->getJson(LANDING.'/posts/uno')->assertOk()->assertJsonPath('data.category', 'Novedades');
+    $this->deleteJson(PLATFORM."/posts/$id")->assertOk();
     expect($names())->toBe(['Guías']);
 });

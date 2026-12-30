@@ -13,8 +13,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\School;
 
-const SITE = 'http://nexoskill.test/api/v1/landing';
-
 beforeEach(function (): void {
     Mail::fake();
     Storage::fake(config()->string('filesystems.files_disk'));
@@ -73,24 +71,24 @@ beforeEach(function (): void {
 });
 
 it('no hay registro hasta que el equipo lo abre y hay términos y privacidad', function (): void {
-    $this->postJson(SITE.'/signup', $this->asks)->assertNotFound();
+    $this->postJson(LANDING.'/signup', $this->asks)->assertNotFound();
     ($this->site)(['privacy' => null]);
-    $this->postJson(SITE.'/signup', $this->asks)->assertNotFound();
+    $this->postJson(LANDING.'/signup', $this->asks)->assertNotFound();
     ($this->site)();
-    $this->postJson(SITE.'/signup', $this->asks)->assertStatus(202);
+    $this->postJson(LANDING.'/signup', $this->asks)->assertStatus(202);
 });
 
 it('la cuenta se crea recién al confirmar el correo, una sola vez, y entra directo', function (): void {
     ($this->site)();
     $before = School::db()->table('tenants')->count();
-    $this->postJson(SITE.'/signup', $this->asks)->assertStatus(202);
+    $this->postJson(LANDING.'/signup', $this->asks)->assertStatus(202);
     $link = ($this->link)($this->mail);
     expect($link)->not->toBeNull()->and(School::db()->table('tenants')->count())->toBe($before);
-    $this->postJson(SITE.'/signup/check', ['link' => $link])->assertOk()->assertJson(['data' => ['kind' => 'TEACHER', 'first_name' => 'Rosa']]);
-    $this->postJson(SITE.'/signup/confirm', ['link' => $link, 'password' => 'corta'])->assertJsonValidationErrorFor('password');
+    $this->postJson(LANDING.'/signup/check', ['link' => $link])->assertOk()->assertJson(['data' => ['kind' => 'TEACHER', 'first_name' => 'Rosa']]);
+    $this->postJson(LANDING.'/signup/confirm', ['link' => $link, 'password' => 'corta'])->assertJsonValidationErrorFor('password');
     expect(School::db()->table('tenants')->count())->toBe($before);
 
-    $url = $this->postJson(SITE.'/signup/confirm', ['link' => $link, 'password' => 'andamio-verde-27'])->assertCreated()->json('data.url');
+    $url = $this->postJson(LANDING.'/signup/confirm', ['link' => $link, 'password' => 'andamio-verde-27'])->assertCreated()->json('data.url');
     $made = School::db()->table('tenants')->where('id', School::db()->table('signup_requests')->where('email', $this->mail)->value('tenant_id'))->sole();
     expect($made->name)->toBe('Aula de Rosa Quispe')->and($made->kind)->toBe('TEACHER')->and($made->listed)->toBeFalse()->and($url)->toContain($made->slug)->toContain('/entrar#');
     expect(School::db()->table('tenant_subscriptions')->where('tenant_id', $made->id)->value('ends_on'))->toBeNull();
@@ -103,41 +101,41 @@ it('la cuenta se crea recién al confirmar el correo, una sola vez, y entra dire
     $this->deleteJson("$api/session");
     $this->postJson("$api/session/link", ['link' => Str::after($url, '#')])->assertStatus(410);
 
-    $this->postJson(SITE.'/signup/confirm', ['link' => $link, 'password' => 'andamio-verde-27'])->assertStatus(410);
+    $this->postJson(LANDING.'/signup/confirm', ['link' => $link, 'password' => 'andamio-verde-27'])->assertStatus(410);
     // El mismo correo no abre otra: recibe por dónde entrar, y la respuesta es la misma
-    $this->postJson(SITE.'/signup', $this->asks)->assertStatus(202);
+    $this->postJson(LANDING.'/signup', $this->asks)->assertStatus(202);
     expect(($this->link)($this->mail))->toBeNull()->and(School::db()->table('tenants')->count())->toBe($before + 1);
 });
 
 it('si se corta antes de crear a su persona, el mismo enlace termina en la misma aula', function (): void {
     ($this->site)();
-    $this->postJson(SITE.'/signup', $this->asks)->assertStatus(202);
+    $this->postJson(LANDING.'/signup', $this->asks)->assertStatus(202);
     $link = ($this->link)($this->mail);
     $empty = new School($this);
     School::db()->table('tenants')->where('id', $empty->tenant)->update(['kind' => 'TEACHER', 'listed' => false]);
     School::db()->table('signup_requests')->where('email', $this->mail)->update(['tenant_id' => $empty->tenant]);
-    $this->postJson(SITE.'/signup/check', ['link' => $link])->assertOk();
-    expect($this->postJson(SITE.'/signup/confirm', ['link' => $link, 'password' => 'andamio-verde-27'])->assertCreated()->json('data.url'))->toContain($empty->slug);
+    $this->postJson(LANDING.'/signup/check', ['link' => $link])->assertOk();
+    expect($this->postJson(LANDING.'/signup/confirm', ['link' => $link, 'password' => 'andamio-verde-27'])->assertCreated()->json('data.url'))->toContain($empty->slug);
     expect(School::db()->table('users')->where('tenant_id', $empty->tenant)->count())->toBe(1);
 });
 
 it('rechaza correos desechables y muchos pedidos', function (): void {
     ($this->site)();
-    $this->postJson(SITE.'/signup', [...$this->asks, 'email' => 'x@mailinator.com'])->assertJsonValidationErrorFor('email');
+    $this->postJson(LANDING.'/signup', [...$this->asks, 'email' => 'x@mailinator.com'])->assertJsonValidationErrorFor('email');
     for ($n = 0; $n < 3; $n++) {
-        $this->postJson(SITE.'/signup', $this->asks)->assertStatus(202);
+        $this->postJson(LANDING.'/signup', $this->asks)->assertStatus(202);
     }
-    $this->postJson(SITE.'/signup', $this->asks)->assertStatus(429);
+    $this->postJson(LANDING.'/signup', $this->asks)->assertStatus(429);
     RateLimiter::clear('signup:'.hash('sha256', $this->mail));
 });
 
 it('una institución empieza su prueba de 30 días y llega al CRM', function (): void {
     ($this->site)();
     $ask = ['kind' => 'INSTITUTION', 'first_name' => 'Luis', 'last_name' => 'Rojas', 'email' => $this->mail, 'level' => 'SCHOOL', 'name' => 'Colegio Los Pinos', 'slug' => 'los-pinos-'.Str::lower(Str::random(6)), 'accept' => true];
-    $this->postJson(SITE.'/signup', [...$ask, 'slug' => $this->school->slug])->assertJsonValidationErrorFor('slug');
-    $this->postJson(SITE.'/signup', [...$ask, 'slug' => 'crear-cuenta'])->assertJsonValidationErrorFor('slug');
-    $this->postJson(SITE.'/signup', [...$ask, 'utm' => ['source' => 'google', 'campaign' => 'Colegios enero']])->assertStatus(202);
-    $url = $this->postJson(SITE.'/signup/confirm', ['link' => ($this->link)($this->mail), 'password' => 'andamio-verde-27'])->assertCreated()->json('data.url');
+    $this->postJson(LANDING.'/signup', [...$ask, 'slug' => $this->school->slug])->assertJsonValidationErrorFor('slug');
+    $this->postJson(LANDING.'/signup', [...$ask, 'slug' => 'crear-cuenta'])->assertJsonValidationErrorFor('slug');
+    $this->postJson(LANDING.'/signup', [...$ask, 'utm' => ['source' => 'google', 'campaign' => 'Colegios enero']])->assertStatus(202);
+    $url = $this->postJson(LANDING.'/signup/confirm', ['link' => ($this->link)($this->mail), 'password' => 'andamio-verde-27'])->assertCreated()->json('data.url');
     $made = School::db()->table('tenants')->where('slug', $ask['slug'])->sole();
     expect(School::db()->table('tenant_subscriptions')->where('tenant_id', $made->id)->value('is_trial'))->toBeTrue()
         ->and(School::db()->table('platform_leads')->where('client_id', $made->id)->first(['origin', 'utm_campaign', 'first_name', 'last_name']))->toEqual((object) ['origin' => 'TRIAL', 'utm_campaign' => 'Colegios enero', 'first_name' => 'Luis', 'last_name' => 'Rojas']);

@@ -17,6 +17,7 @@ use Tests\TestCase;
 const EXPLANATION = 'EXPLICACION-RESERVADA';
 const HINT = 'PISTA-RESERVADA';
 const PLATFORM = 'http://admin.nexoskill.test/api/v1/platform';
+const LANDING = 'http://nexoskill.test/api/v1/landing';
 
 pest()->extend(TestCase::class)->in('Feature', 'Isolation');
 // Sin base de datos: solo lo que calcula el código
