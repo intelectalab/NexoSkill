@@ -10,10 +10,15 @@ import { csv, download } from '../ui/csv';
 import { Dialog } from '../ui/Dialog';
 import { Loaded } from '../ui/Loaded';
 import { Select } from '../ui/Select';
+import { Tabs } from '../ui/Tabs';
 import { useLoad } from '../ui/useLoad';
 import { type CourseReport as Data, reports } from './api';
 import { FollowUp } from './FollowUp';
+import { Failed } from './Failed';
 import { Grid } from './Grid';
+import { Marks } from './Marks';
+import { Level, Names } from './parts';
+import { Rhythm } from './Rhythm';
 import { texts } from './texts';
 
 const t = texts.report;
@@ -21,6 +26,7 @@ const t = texts.report;
 /** La pestaña «Informes» de un curso. */
 export function CourseReport({ courseId }: { courseId: string }) {
   const [data, error] = useLoad((signal) => reports.course(courseId, signal), courseId);
+  const [view, setView] = useState<keyof typeof texts.views>('reach');
   return (
     <Loaded value={data} error={error}>
       {(report) =>
@@ -29,13 +35,23 @@ export function CourseReport({ courseId }: { courseId: string }) {
         ) : report.students === 0 ? (
           <p className="text-muted text-lg">{t.noStudents}</p>
         ) : (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
-            <Reach courseId={courseId} report={report} />
-            {report.items.length > 0 && <Grid courseId={courseId} />}
-            <section className="grid gap-4">
-              <h2 className="text-2xl font-bold">{t.people}</h2>
-              <FollowUp courseId={courseId} />
-            </section>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+            <Tabs label={t.views} names={texts.views} now={view} onPick={setView} />
+            {view === 'failed' ? (
+              <Failed courseId={courseId} />
+            ) : view === 'marks' ? (
+              <Marks courseId={courseId} />
+            ) : (
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
+                <Reach courseId={courseId} report={report} />
+                {report.items.length > 0 && <Grid courseId={courseId} />}
+                <section className="grid gap-4">
+                  <h2 className="text-2xl font-bold">{t.people}</h2>
+                  <FollowUp courseId={courseId} />
+                </section>
+                {report.items.length > 0 && <Rhythm courseId={courseId} />}
+              </div>
+            )}
           </div>
         )
       }
@@ -118,12 +134,7 @@ function Reach({ courseId, report }: { courseId: string; report: Data }) {
                     {t.done(item.done, item.some ?? report.students)} · {item.percent} %
                   </span>
                 </span>
-                <span className="bg-soft block h-3 overflow-hidden rounded-full">
-                  <span
-                    className="bg-brand block h-full rounded-full"
-                    style={{ width: `${String(item.percent)}%` }}
-                  />
-                </span>
+                <Level percent={item.percent} />
                 {(report.drop?.id === item.id || !item.required) && (
                   <span className="flex flex-wrap gap-2">
                     {report.drop?.id === item.id && <Tag warn>{t.drop(report.drop.lost)}</Tag>}
@@ -152,32 +163,14 @@ function Who({
   onClose: () => void;
 }) {
   const [who, error] = useLoad((signal) => reports.item(courseId, id, signal), id);
-  const names = (label: string, list: string[]) => (
-    <section className="grid content-start gap-1">
-      <h3 className="text-lg font-bold">
-        {label} ({list.length})
-      </h3>
-      {list.length === 0 ? (
-        <p className="text-muted">{t.nobody}</p>
-      ) : (
-        <ul className="grid gap-1">
-          {list.map((name, i) => (
-            <li key={`${name}${String(i)}`} className="break-words">
-              {name}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
   return (
     <Dialog title={title} onClose={onClose}>
       <div className="grid gap-6">
         <Loaded value={who} error={error}>
           {({ done, missing }) => (
             <div className="grid gap-6 sm:grid-cols-2">
-              {names(t.missing, missing)}
-              {names(t.finished, done)}
+              <Names label={t.missing} list={missing} />
+              <Names label={t.finished} list={done} />
             </div>
           )}
         </Loaded>

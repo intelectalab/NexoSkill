@@ -531,7 +531,8 @@ function Analysis({ at }: { at: At }) {
                       <td className={`${cell} tabular-nums`}>{x.answers}</td>
                       {x.right === null || x.tells === null ? (
                         <td className={`${cell} text-muted`} colSpan={3}>
-                          {a.few(enough)}
+                          <b className="text-ink">{a.wrong(x.wrong, x.answers)}</b>
+                          <span className="block text-[0.9375rem]">{a.few(enough)}</span>
                         </td>
                       ) : (
                         <>

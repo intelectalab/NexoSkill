@@ -83,6 +83,26 @@ final readonly class Standings implements CourseStanding
         return DB::table('enrollments')->whereIn('status', ['ACTIVE', 'PAUSED'])->where('enrolled_at', '>=', $at)->selectRaw('enrolled_at as at, 1 as value')->get()->all();
     }
 
+    public function groups(string $courseId): array
+    {
+        return array_values(DB::table('course_groups as c')->join('groups as g', 'g.id', '=', 'c.group_id')->where('c.course_id', $courseId)->orderBy('g.name')->get(['g.id', 'g.name'])
+            ->map(fn (stdClass $g): array => ['id' => $g->id, 'name' => $g->name])->all());
+    }
+
+    public function finishedSince(string $courseId, array $studentIds, string $at): array
+    {
+        /** @var list<object{at: string, value: int}> */
+        return DB::table('enrollment_progress')->where('course_id', $courseId)->whereIn('user_id', $studentIds)->where('completed_at', '>=', $at)->selectRaw('completed_at as at, 1 as value')->get()->all();
+    }
+
+    public function labels(array $courseIds): array
+    {
+        $teachers = DB::table('course_teachers')->whereIn('course_id', $courseIds)->get(['course_id', 'user_id'])->groupBy('course_id');
+
+        return DB::table('courses')->whereIn('id', $courseIds)->get(['id', 'category'])->mapWithKeys(fn (stdClass $c): array => [$c->id => [
+            'category' => $c->category, 'teachers' => array_values(($teachers->get($c->id) ?? new Collection)->pluck('user_id')->all())]])->all();
+    }
+
     public function coursesByTeacher(): array
     {
         /** @var array<string, int> */

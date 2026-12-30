@@ -457,6 +457,7 @@ export interface ExamAnalysis {
     kind: string;
     stem: string;
     answers: number;
+    wrong: number;
     right: number | null;
     tells: number | null;
     chosen: { text: string; percent: number } | null;

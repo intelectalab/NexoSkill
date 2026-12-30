@@ -1,5 +1,6 @@
 import type { ItemType } from '../courses/api';
 import { request } from '../http';
+import type { Trend, Visit } from '../panel/api';
 
 export type Reason = 'AWAY' | 'BEHIND' | 'FAILING';
 export type Filter = 'ALL' | 'CALL' | Reason;
@@ -66,10 +67,113 @@ export interface CompletionGrid {
   }[];
 }
 
+/** Qué parte se mira: una sección de alumnos y unas fechas. Vacío: todo. */
+export interface Scope {
+  group: string;
+  from: string;
+  to: string;
+}
+type Group = { id: string; name: string };
+export interface AskedQuestion {
+  id: string;
+  /** Los cuestionarios y actividades donde salió. */
+  items: string[];
+  kind: string;
+  stem: string;
+  topic: string;
+  answers: number;
+  wrong: number;
+  /** Porcentaje de acierto. */
+  right: number;
+  /** Cuánto distingue a quien sabe. Null: hay pocas respuestas. */
+  tells: number | null;
+  chosen: { text: string; percent: number } | null;
+}
+export interface QuestionsReport {
+  students: number;
+  groups: Group[];
+  questions: AskedQuestion[];
+  items: {
+    id: string;
+    title: string;
+    people: number;
+    attempts: number;
+    minutes: number | null;
+    average: number | null;
+  }[];
+  topics: { topic: string; questions: number; right: number }[];
+}
+export interface GradesSummary {
+  graded: number;
+  passing: number;
+  mean: string | null;
+  median: string | null;
+  /** Con cuánto se aprueba. */
+  pass: string;
+  /** `passing`: cuántos de ese tramo aprueban. */
+  bands: { from: string; to: string; passing: number; count: number }[];
+}
+export interface GradesReport {
+  students: number;
+  progress: number;
+  certified: number;
+  /** Null: el curso no califica nada. */
+  grades: GradesSummary | null;
+  groups: (Group & {
+    students: number;
+    progress: number;
+    certified: number;
+    mean: string | null;
+    graded: number;
+    passing: number;
+  })[];
+  finished: Trend;
+  visits: Visit[];
+}
+export interface ComparedCourse {
+  id: string;
+  title: string;
+  category: string | null;
+  teachers: string[];
+  students: number;
+  progress: number | null;
+  finished: number;
+  mean: string | null;
+  graded: number;
+  passing: number;
+  certified: number;
+}
+
 type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
 
+/** Solo lo que se eligió. */
+const query = (values: object) => {
+  const chosen = Object.entries(values).filter(([, v]) => v !== '') as [string, string][];
+  return chosen.length === 0 ? '' : `?${new URLSearchParams(chosen).toString()}`;
+};
+
 export const reports = {
+  questions: (id: string, scope: Scope, signal: AbortSignal) =>
+    request<Data<QuestionsReport>>('GET', `/courses/${id}/report/questions${query(scope)}`, {
+      signal,
+    }).then(data),
+  answered: (id: string, question: string, scope: Scope, signal: AbortSignal) =>
+    request<Data<Record<'wrong' | 'right', Group[]>>>(
+      'GET',
+      `/courses/${id}/report/questions/${question}${query(scope)}`,
+      { signal },
+    ).then(data),
+  grades: (id: string, group: string, days: number, signal: AbortSignal) =>
+    request<Data<GradesReport>>(
+      'GET',
+      `/courses/${id}/report/grades${query({ group, days: String(days) })}`,
+      { signal },
+    ).then(data),
+  courses: (scope: { from: string; to: string }, signal: AbortSignal) =>
+    request<
+      Data<{ courses: ComparedCourse[]; teachers: Record<string, string>; categories: string[] }>
+    >('GET', `/reports/courses${query(scope)}`, { signal }).then(data),
   followUp: (course: string, filter: Filter, page: number, signal: AbortSignal, student = '') =>
     request<Data<FollowUp>>(
       'GET',

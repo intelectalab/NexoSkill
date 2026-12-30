@@ -7,6 +7,7 @@ namespace App\Modules\Reports;
 use App\Modules\Reports\Application\Contracts\NeedsAttention;
 use App\Modules\Reports\Application\FollowUp;
 use App\Modules\Reports\Http\DataController;
+use App\Modules\Reports\Http\InsightController;
 use App\Modules\Reports\Http\PanelController;
 use App\Modules\Reports\Http\ReportController;
 use Illuminate\Support\Facades\Route;
@@ -35,6 +36,10 @@ final class ReportsServiceProvider extends ServiceProvider
             Route::put('panel/layout', [PanelController::class, 'arrange']);
             Route::get('courses/{course}/report', [ReportController::class, 'course'])->whereUuid('course')->middleware('may:reports.view');
             Route::get('courses/{course}/report/grid', [ReportController::class, 'grid'])->whereUuid('course')->middleware('may:reports.view');
+            Route::get('courses/{course}/report/questions', [InsightController::class, 'questions'])->whereUuid('course')->middleware('may:reports.view');
+            Route::get('courses/{course}/report/questions/{question}', [InsightController::class, 'people'])->whereUuid(['course', 'question'])->middleware('may:reports.view');
+            Route::get('courses/{course}/report/grades', [InsightController::class, 'grades'])->whereUuid('course')->middleware('may:reports.view');
+            Route::get('reports/courses', [InsightController::class, 'courses'])->middleware('may:reports.view');
             Route::get('courses/{course}/report/{item}', [ReportController::class, 'item'])->whereUuid(['course', 'item'])->middleware('may:reports.view');
         });
     }

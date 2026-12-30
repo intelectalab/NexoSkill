@@ -244,7 +244,13 @@ export const examTexts = {
     right: 'Acierto',
     tells: 'Distingue a quien sabe',
     chosen: 'La más elegida',
-    few: (n: number) => `Aún no alcanza: hacen falta ${String(n)} respuestas.`,
+    wrong: (n: number, of: number) =>
+      n === 0
+        ? 'Nadie la falló'
+        : n === 1
+          ? `Falló 1 de ${String(of)}`
+          : `Fallaron ${String(n)} de ${String(of)}`,
+    few: (n: number) => `Con ${String(n)} respuestas se verá si distingue a quien sabe.`,
     level: (n: number) => (n >= 30 ? 'Bien' : n >= 10 ? 'Poco' : 'Casi nada'),
     points: (n: number) => `${n > 0 ? '+' : ''}${String(n)} puntos`,
     help: 'Compara el tercio con mejor nota y el tercio con peor nota. Si aciertan casi igual, revisa la pregunta.',

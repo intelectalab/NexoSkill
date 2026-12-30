@@ -36,6 +36,14 @@ interface CourseResults
      */
     public function table(string $courseId, array $studentIds): array;
 
+    /**
+     * El resumen de las notas de esos alumnos: promedio, mediana, cuántos aprueban y cuántos hay en cada décima de la escala.
+     *
+     * @param  list<string>  $studentIds
+     * @return array{graded: int, passing: int, mean: string|null, median: string|null, pass: string, bands: list<array{from: string, to: string, passing: int, count: int}>}|null null: el curso no tiene nada calificado
+     */
+    public function summary(string $courseId, array $studentIds): ?array;
+
     /** Con qué nota se aprueba, como se muestra. Null si el curso no tiene nada calificado. */
     public function passMark(string $courseId): ?string;
 

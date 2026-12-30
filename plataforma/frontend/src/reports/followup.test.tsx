@@ -474,6 +474,8 @@ describe('avance y riesgo', () => {
           drop: { id: 'i2', lost: 1 },
         }),
       'GET /courses/c1/report/i2': () => json({ done: ['Ana'], missing: ['Beto'] }),
+      'GET /courses/c1/report/grades': () =>
+        json({ groups: [], grades: null, finished: { now: 0, before: 0, series: [] }, visits: [] }),
       'GET /courses/c1/report/grid': () =>
         json({
           items: [

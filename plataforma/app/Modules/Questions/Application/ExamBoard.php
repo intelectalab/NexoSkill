@@ -7,10 +7,10 @@ namespace App\Modules\Questions\Application;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Modules\Questions\Application\Contracts\QuestionStats;
 use App\Modules\Questions\Domain\Events\ExamExcepted;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use stdClass;
@@ -19,9 +19,9 @@ use stdClass;
 final readonly class ExamBoard
 {
     /** Con menos respuestas, un porcentaje engaña. */
-    private const int ENOUGH = 10;
+    private const int ENOUGH = QuestionStats::ENOUGH;
 
-    public function __construct(private TenantContext $context, private CourseDirectory $courses, private StudentDirectory $students, private AuditTrail $audit, private RunQuiz $quiz, private ExamAccess $access) {}
+    public function __construct(private TenantContext $context, private CourseDirectory $courses, private StudentDirectory $students, private AuditTrail $audit, private RunQuiz $quiz, private ExamAccess $access, private QuestionStats $stats) {}
 
     /** @return array<string, mixed> */
     public function show(string $courseId, string $itemId): array
@@ -133,54 +133,10 @@ final readonly class ExamBoard
     {
         $this->exam($courseId, $itemId);
 
-        return $this->context->elevate(function () use ($itemId): array {
-            $first = DB::table('submissions')->where('course_item_id', $itemId)->where('mode', 'QUIZ')->where('status', 'FINISHED')->orderBy('attempt_number')->get(['id', 'user_id', 'grade_percent'])->unique('user_id');
-            $grades = $first->pluck('grade_percent', 'id')->map(fn (mixed $g): float => (float) $g);
-            $rows = DB::table('submission_items as i')->join('question_versions as v', 'v.id', '=', 'i.question_version_id')->whereIn('i.submission_id', $first->pluck('id')->all())
-                ->leftJoin('submission_answers as a', fn ($j) => $j->on('a.submission_item_id', '=', 'i.id')->where('a.attempt_number', 1))
-                ->orderBy('i.position')->get(['i.submission_id', 'i.score_fraction', 'v.question_id', 'v.kind', 'v.prompt_json', 'a.response_json'])->groupBy('question_id');
-
-            return ['enough' => self::ENOUGH, 'questions' => array_values($rows->map(function (Collection $all) use ($grades): array {
-                /** @var stdClass $newest */
-                $newest = $all->last();
-                $prompt = json_decode($newest->prompt_json, true, flags: JSON_THROW_ON_ERROR);
-                $base = ['id' => $newest->question_id, 'kind' => $newest->kind, 'stem' => (string) $prompt['stem'], 'answers' => $all->count()];
-                if ($all->count() < self::ENOUGH) {
-                    return [...$base, 'right' => null, 'tells' => null, 'chosen' => null];
-                }
-                $fraction = fn (stdClass $r): float => max(0.0, (float) $r->score_fraction);
-
-                return [...$base, 'right' => (int) round(100 * $all->avg($fraction)), 'tells' => self::tells(array_values($all->sortBy(fn (stdClass $r): float => $grades[$r->submission_id])->map($fraction)->all())), 'chosen' => self::chosen($all, $prompt)];
-            })->all())];
-        });
-    }
-
-    /**
-     * Cuánto distingue a quien sabe: lo que acierta el tercio con mejor nota menos lo que acierta el tercio con peor nota.
-     *
-     * @param  list<float>  $fractions  de la nota más baja a la más alta
-     */
-    private static function tells(array $fractions): int
-    {
-        $third = max(1, intdiv(count($fractions), 3));
-
-        return (int) round(100 * (array_sum(array_slice($fractions, -$third)) - array_sum(array_slice($fractions, 0, $third))) / $third);
-    }
-
-    /**
-     * La opción más elegida, en las preguntas de elegir una.
-     *
-     * @param  Collection<int, stdClass>  $all
-     * @param  array<string, mixed>  $prompt
-     * @return array{text: string, percent: int}|null
-     */
-    private static function chosen(Collection $all, array $prompt): ?array
-    {
-        $options = array_column(is_array($prompt['options'] ?? null) ? $prompt['options'] : [], 'text', 'id');
-        $picked = $all->map(fn (stdClass $r): mixed => json_decode($r->response_json ?? '{}', true)['selected'] ?? null)->filter(fn (mixed $id): bool => is_string($id) && isset($options[$id]))->countBy()->sortDesc();
-        $id = $picked->keys()->first();
-
-        return $id === null ? null : ['text' => (string) $options[$id], 'percent' => (int) round(100 * $picked->first() / $all->count())];
+        return ['enough' => self::ENOUGH, 'questions' => array_map(fn (array $q): array => $q['answers'] < self::ENOUGH
+            ? ['id' => $q['id'], 'kind' => $q['kind'], 'stem' => $q['stem'], 'answers' => $q['answers'], 'wrong' => $q['wrong'], 'right' => null, 'tells' => null, 'chosen' => null]
+            : ['id' => $q['id'], 'kind' => $q['kind'], 'stem' => $q['stem'], 'answers' => $q['answers'], 'wrong' => $q['wrong'], 'right' => $q['right'], 'tells' => $q['tells'], 'chosen' => $q['chosen']],
+            $this->stats->of([$itemId], null))];
     }
 
     /**

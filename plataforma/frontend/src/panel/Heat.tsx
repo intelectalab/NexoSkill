@@ -13,12 +13,13 @@ export function Heat({ days }: { days: number }) {
   const [list, error] = useLoad((signal) => panel.visits(days, signal), String(days));
   return (
     <Loaded value={list} error={error}>
-      {(visits) => <Map visits={visits} />}
+      {(visits) => <HeatMap visits={visits} />}
     </Loaded>
   );
 }
 
-function Map({ visits }: { visits: Visit[] }) {
+/** El dibujo, con las entradas que se le den. */
+export function HeatMap({ visits }: { visits: Visit[] }) {
   const night = visits.filter((v) => v.slot < 0).reduce((sum, v) => sum + v.visits, 0);
   const shown = visits.filter((v) => v.slot >= 0);
   if (visits.length === 0) return <p className="text-muted">{t.empty}</p>;

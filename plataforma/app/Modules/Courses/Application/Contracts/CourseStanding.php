@@ -62,6 +62,29 @@ interface CourseStanding
     /** @return list<object{at: string, value: int}> cada matrícula desde ese momento, sin las anuladas */
     public function enrolledSince(string $at): array;
 
+    /**
+     * Las secciones de alumnos de un curso, para comparar una con otra.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    public function groups(string $courseId): array;
+
+    /**
+     * Cada cosa terminada en el curso desde ese momento.
+     *
+     * @param  list<string>  $studentIds
+     * @return list<object{at: string, value: int}>
+     */
+    public function finishedSince(string $courseId, array $studentIds, string $at): array;
+
+    /**
+     * De qué categoría es cada curso y quiénes lo dictan.
+     *
+     * @param  list<string>  $courseIds
+     * @return array<string, array{category: string|null, teachers: list<string>}>
+     */
+    public function labels(array $courseIds): array;
+
     /** @return array<string, int> cuántos cursos dicta cada docente */
     public function coursesByTeacher(): array;
 }

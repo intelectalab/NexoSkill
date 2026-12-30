@@ -9,4 +9,12 @@ interface IssuedCertificates
 {
     /** Tiene el de ese curso y no se le anuló. */
     public function has(string $studentId, string $courseId): bool;
+
+    /**
+     * Quiénes lo tienen en cada curso, sin los anulados.
+     *
+     * @param  list<string>  $courseIds
+     * @return array<string, list<string>>
+     */
+    public function holders(array $courseIds): array;
 }

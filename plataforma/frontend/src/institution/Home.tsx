@@ -27,6 +27,7 @@ import { BankView } from '../questions/BankView';
 import { TypesPage } from '../questions/TypesPage';
 import { CoursesReport } from '../reports/CourseReport';
 import { FollowUp, OnePerson } from '../reports/FollowUp';
+import { Overview } from '../reports/Overview';
 import { OfficePanel } from '../panel/OfficePanel';
 import { TeacherPanel } from '../panel/TeacherPanel';
 import { texts as reportTexts } from '../reports/texts';
@@ -251,6 +252,8 @@ export function Home({
           : reportTexts.followUp.title;
       return courseId ? (
         <OnePerson key={courseId} id={courseId} back={item.path} title={title} />
+      ) : me.role === 'COORDINATOR' ? (
+        <Overview title={title} />
       ) : (
         <FollowUp title={title} />
       );

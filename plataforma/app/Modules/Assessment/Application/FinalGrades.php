@@ -58,6 +58,32 @@ final readonly class FinalGrades implements CourseResults
         }, $this->book->cells($courseId, $rules, $studentIds));
     }
 
+    public function summary(string $courseId, array $studentIds): ?array
+    {
+        $rules = $this->book->rules($courseId);
+        if ($rules === null || $rules['items'] === []) {
+            return null;
+        }
+        $scale = $rules['scale'];
+        $percents = [];
+        foreach ($studentIds === [] ? [] : $this->book->cells($courseId, $rules, $studentIds) as $cells) {
+            $percent = $this->book->final($rules, $cells)['percent'];
+            $percent === null || $percents[] = (float) $percent;
+        }
+        sort($percents);
+        $n = count($percents);
+        $middle = intdiv($n, 2);
+        $passing = array_filter($percents, fn (float $p): bool => $scale->passes($p));
+        /** @param array<int, float> $some */
+        $in = fn (array $some, int $i): int => count(array_filter($some, fn (float $p): bool => min(9, (int) floor($p / 10)) === $i));
+        // En el tramo donde cae la nota para aprobar hay de los dos: por eso se cuentan aparte
+        $bands = array_map(fn (int $i): array => ['from' => $scale->show($i * 10.0), 'to' => $scale->show(($i + 1) * 10.0), 'passing' => $in($passing, $i), 'count' => $in($percents, $i)], range(0, 9));
+
+        return ['graded' => $n, 'passing' => count($passing),
+            'mean' => $n === 0 ? null : $scale->show(array_sum($percents) / $n), 'median' => $n === 0 ? null : $scale->show($n % 2 === 1 ? $percents[$middle] : ($percents[$middle - 1] + $percents[$middle]) / 2),
+            'pass' => $scale->show($scale->passPercent), 'bands' => $bands];
+    }
+
     public function passMark(string $courseId): ?string
     {
         $rules = $this->book->rules($courseId);
