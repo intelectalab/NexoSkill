@@ -1,3 +1,4 @@
+import { money } from '../money';
 import type { ReactNode } from 'react';
 
 import { when } from '../dates';
@@ -16,7 +17,7 @@ export function Sheet({ complaint: c }: { complaint: Complaint }) {
     [t.address, c.address],
     ['Apoderado', c.guardian],
     [t.service, c.service],
-    ['Monto', c.amount === null ? null : `S/ ${c.amount}`],
+    ['Monto', c.amount === null ? null : money(c.amount)],
     ['Qué pasó', c.detail],
     [t.request, c.request],
   ];

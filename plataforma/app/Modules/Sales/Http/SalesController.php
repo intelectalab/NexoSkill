@@ -8,8 +8,10 @@ use App\Modules\Sales\Application\Coupons;
 use App\Modules\Sales\Application\ModuleOffers;
 use App\Modules\Sales\Application\Offers;
 use App\Modules\Sales\Application\Orders;
+use App\Modules\Sales\Application\RaisePrices;
 use App\Modules\Sales\Application\Receivables;
 use App\Modules\Sales\Application\Takings;
+use App\Modules\Tenancy\Application\Contracts\LocalMoney;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -20,8 +22,6 @@ use Illuminate\Validation\ValidationException;
 final readonly class SalesController
 {
     private const array METHODS = ['YAPE', 'PLIN', 'TRANSFER', 'DEPOSIT', 'CASH', 'CARD'];
-
-    private const array PRICE = ['required', 'numeric', 'decimal:0,2', 'between:1,99999'];
 
     private const array TEXTS = ['method.*' => 'Elige cómo pagó.', 'reference.*' => 'Admite hasta 40 letras y números.', 'reason.*' => 'Escribe el motivo, en hasta 300 letras.', 'amount.*' => 'Escribe el monto en números, por ejemplo 120.50.',
         'price.*' => 'Escribe el precio en números, por ejemplo 120.50.', 'instructions.*' => 'Escribe a dónde se paga, en hasta 1000 letras.', 'student_id.*' => 'Elige a quien compra.', 'product_id.*' => 'Elige qué compra.', 'parts.*' => 'De 1 a 12 cuotas.', 'initial.*' => 'Escribe el pago inicial en números, por ejemplo 100.', 'amounts.*' => 'Escribe cuánto es cada cuota, en números. Admite de 1 a 11.', 'first_part_on.*' => 'Elige qué día se paga la primera cuota.', 'due_day.*' => 'Elige un día del 1 al 31.', 'full_discount.*' => 'De 0 a 90.', 'opens.*' => 'Elige qué pago abre cada módulo.', 'paid.*' => 'Elige cuántos pagos cobraste.', 'due_on.*' => 'Elige un día desde hoy.', 'free.*' => 'De 0 a 3 secciones.', 'title.*' => 'Escribe un nombre, en hasta 120 letras.', 'summary.*' => 'Admite hasta 500 letras.', 'courses.*' => 'Elige al menos dos cursos.',
@@ -47,7 +47,7 @@ final readonly class SalesController
 
     public function store(Request $request): JsonResponse
     {
-        $request->validate(['student_id' => ['required', 'uuid'], 'product_id' => ['required', 'uuid'], 'bundle' => ['required', 'boolean'], 'modules' => ['nullable', 'boolean'], 'paid' => self::PARTS, 'parts' => self::PARTS, 'amount' => ['exclude_if:modules,true,1', ...self::PRICE], 'method' => ['required', Rule::in(self::METHODS)], 'reference' => ['nullable', 'string', 'max:40']], self::TEXTS);
+        $request->validate(['student_id' => ['required', 'uuid'], 'product_id' => ['required', 'uuid'], 'bundle' => ['required', 'boolean'], 'modules' => ['nullable', 'boolean'], 'paid' => self::PARTS, 'parts' => self::PARTS, 'amount' => ['exclude_if:modules,true,1', ...self::amounts()], 'method' => ['required', Rule::in(self::METHODS)], 'reference' => ['nullable', 'string', 'max:40']], self::TEXTS);
         $id = $this->orders->register($request->string('student_id')->value(), $request->string('product_id')->value(), $request->boolean('bundle'), $request->string('amount')->value(), $request->integer('parts', 1) ?: 1, $request->string('method')->value(), self::reference($request), $request->boolean('modules'), $request->integer('paid', 1) ?: 1);
 
         return new JsonResponse(['data' => $this->orders->find($id)], 201);
@@ -88,7 +88,7 @@ final readonly class SalesController
 
     public function price(Request $request, string $course): JsonResponse
     {
-        $request->validate(['price' => self::PRICE, 'parts' => self::PARTS, 'listed' => ['required', 'boolean'], 'free' => ['nullable', 'integer', 'between:0,3'], 'featured' => ['boolean']], self::TEXTS);
+        $request->validate(['price' => self::amounts(), 'parts' => self::PARTS, 'listed' => ['required', 'boolean'], 'free' => ['nullable', 'integer', 'between:0,3'], 'featured' => ['boolean']], self::TEXTS);
         $this->offers->save($course, $request->string('price')->value(), $request->integer('parts', 1) ?: 1, $request->boolean('listed'), $request->integer('free'), $request->boolean('featured'));
 
         return $this->offers();
@@ -97,7 +97,7 @@ final readonly class SalesController
     /** Vender un curso por módulos: un pago para empezar, cuotas, y qué abre cada pago. */
     public function modules(Request $request, string $course, ModuleOffers $modules): JsonResponse
     {
-        $request->validate(['initial' => self::PRICE, 'amounts' => ['required', 'array', 'list', 'between:1,11'], 'amounts.*' => self::PRICE, 'first_part' => ['required', Rule::in(['SAME_DAY', 'NEXT_MONTH', 'DATE'])], 'first_part_on' => ['nullable', 'required_if:first_part,DATE', 'date_format:Y-m-d'],
+        $request->validate(['initial' => self::amounts(), 'amounts' => ['required', 'array', 'list', 'between:1,11'], 'amounts.*' => self::amounts(), 'first_part' => ['required', Rule::in(['SAME_DAY', 'NEXT_MONTH', 'DATE'])], 'first_part_on' => ['nullable', 'required_if:first_part,DATE', 'date_format:Y-m-d'],
             'due_day' => ['nullable', 'integer', 'between:1,31'], 'full_discount' => ['required', 'integer', 'between:0,90'], 'sells_to' => ['required', Rule::in(['ALL', 'PEOPLE', 'COMPANIES'])], 'in_order' => ['required', 'boolean'], 'opens_unpaid' => ['required', 'boolean'], 'paid_certificate' => ['required', 'boolean'],
             'initial_opens_first' => ['required', 'boolean'], 'opens' => ['nullable', 'array', 'max:200'], 'opens.*' => ['nullable', 'integer', 'between:0,11'], 'listed' => ['required', 'boolean'], 'featured' => ['boolean']], self::TEXTS);
         $title = $this->offers->one($course)['title'];
@@ -173,7 +173,7 @@ final readonly class SalesController
 
     public function bundle(Request $request, ?string $bundle = null): JsonResponse
     {
-        $request->validate(['title' => ['required', 'string', 'max:120'], 'summary' => ['nullable', 'string', 'max:500'], 'price' => self::PRICE, 'parts' => self::PARTS, 'listed' => ['required', 'boolean'],
+        $request->validate(['title' => ['required', 'string', 'max:120'], 'summary' => ['nullable', 'string', 'max:500'], 'price' => self::amounts(), 'parts' => self::PARTS, 'listed' => ['required', 'boolean'],
             'courses' => ['present', 'array', 'list', 'max:100'], 'courses.*' => ['uuid', 'distinct'], 'categories' => ['nullable', 'array', 'list', 'max:30'], 'categories.*' => ['uuid', 'distinct']], self::TEXTS);
         /** @var list<string> $courses */
         $courses = $request->input('courses');
@@ -213,5 +213,26 @@ final readonly class SalesController
         $request->validate(['reason' => ['required', 'string', 'max:300']], self::TEXTS);
 
         return $request->string('reason')->squish()->value();
+    }
+
+    /** Varios precios a la vez. Sin `apply`, solo dice cómo quedarían. */
+    public function raise(Request $request, RaisePrices $prices): JsonResponse
+    {
+        $request->validate(['percent' => ['required', 'numeric', 'between:-90,500', 'not_in:0'], 'round' => ['required', 'integer', 'in:0,100,1000,10000,100000'], 'apply' => ['required', 'boolean'],
+            'courses' => ['present', 'array', 'list', 'max:200'], 'courses.*' => ['uuid', 'distinct'], 'categories' => ['present', 'array', 'list', 'max:50'], 'categories.*' => ['uuid', 'distinct']],
+            ['percent.*' => 'Escribe cuánto suben, de -90 a 500. Con un menos, bajan.']);
+        /** @var list<string> $courses */
+        $courses = $request->input('courses');
+        /** @var list<string> $categories */
+        $categories = $request->input('categories');
+        $wanted = [$courses, $categories, $request->float('percent'), $request->integer('round')];
+
+        return new JsonResponse(['data' => $request->boolean('apply') ? ['changed' => $prices->apply(...$wanted)] : $prices->preview(...$wanted)]);
+    }
+
+    /** @return list<string> lo que puede costar algo, según la moneda */
+    public static function amounts(): array
+    {
+        return ['required', 'numeric', 'decimal:0,2', 'between:1,'.LocalMoney::currency()->most()];
     }
 }

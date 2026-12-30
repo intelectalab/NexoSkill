@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { Empty } from '../ui/Empty';
 import { day, plainDay } from '../dates';
 import { PageTitle } from '../ui/PageTitle';
@@ -10,7 +12,7 @@ import { useLoad } from '../ui/useLoad';
 import { money } from './api';
 import { monthly, type MyCharge, type MyMonths as Months } from './monthlyApi';
 import { monthlyTexts as t, monthPath } from './monthlyTexts';
-import { Checkout, Out } from './Pay';
+import { Back, cameBack, Checkout, Out } from './Pay';
 import { methods, texts } from './texts';
 
 /** «Mis pagos» de quien estudia. */
@@ -144,7 +146,26 @@ function Due({ charge: c, child }: { charge: MyCharge; child: string | null }) {
 export function PayMonth({ id }: { id: string }) {
   // De qué hijo es, si paga su familia
   const child = new URLSearchParams(location.search).get('de');
-  const [form, error] = useLoad((signal) => monthly.form(id, child, signal), id);
+  const [returned, setReturned] = useState(cameBack);
+  const [form, error] = useLoad(
+    (signal) => (returned ? Promise.resolve(null) : monthly.form(id, child, signal)),
+    `${id}/${String(returned)}`,
+  );
+  if (returned)
+    return (
+      <section className="grid max-w-2xl gap-6">
+        <PageTitle>{t.payPage.title}</PageTitle>
+        <Back
+          ask={() => monthly.back(id, child)}
+          leave={() => monthly.leave(id, child)}
+          onFree={() => setReturned(false)}
+        >
+          <h2 className="text-2xl font-bold">{t.payPage.paid}</h2>
+          <p className="text-lg">{t.payPage.paidDetail}</p>
+        </Back>
+        <Out to="/pagos">{t.payPage.back}</Out>
+      </section>
+    );
   return (
     <section className="grid max-w-2xl gap-6">
       <PageTitle>{t.payPage.title}</PageTitle>
@@ -153,6 +174,7 @@ export function PayMonth({ id }: { id: string }) {
           <Checkout
             form={form}
             send={(source) => monthly.pay(id, child, source)}
+            leave={() => monthly.leave(id, child)}
             paid={
               <>
                 <h2 className="text-2xl font-bold">{t.payPage.paid}</h2>

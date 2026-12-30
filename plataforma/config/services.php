@@ -56,6 +56,7 @@ return [
     'ai' => ['key' => (string) env('AI_API_KEY', ''), 'model' => (string) env('AI_MODEL', 'claude-sonnet-5-6'), 'check_model' => (string) env('AI_CHECK_MODEL', 'claude-opus-5-6'),
         // Dólares por millón de tokens, lo que entra y lo que sale: para el tope del día y para comparar con lo cobrado
         'prices' => ['claude-sonnet-5-6' => [2, 10], 'claude-sonnet-5-5' => [2, 10], 'claude-sonnet-5' => [2, 10], 'claude-opus-5-6' => [4, 20], 'claude-opus-5-5' => [4, 20], 'claude-opus-4-8' => [5, 25], 'claude-haiku-5-5' => [0.1, 0.5], 'claude-fable-5-2' => [8, 40]]],
+    'mercadopago' => ['url' => env('MERCADOPAGO_URL', 'https://api.mercadopago.com')],
     'culqi' => ['url' => env('CULQI_URL', 'https://api.culqi.com')],
     // A quién se le escribe cuando algo falla. Vacío: solo queda en el registro.
     'alerts' => ['email' => env('ALERTS_EMAIL', ''), 'disk_percent' => (int) env('ALERTS_DISK_PERCENT', 15)],

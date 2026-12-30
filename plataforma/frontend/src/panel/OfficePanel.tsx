@@ -26,7 +26,8 @@ import { audit } from '../institution/people/rolesApi';
 import { Classrooms } from '../kids/Classrooms';
 import { Tag } from '../participation/common';
 import { useMay } from '../permissions';
-import { money, sales } from '../sales/api';
+import { brief } from '../money';
+import { sales } from '../sales/api';
 import { methods } from '../sales/texts';
 import { institutionBook, recentTickets } from '../support/api';
 import { TemplateContext, useFeature, useSay } from '../template';
@@ -54,7 +55,7 @@ import { texts } from './texts';
 
 const t = texts;
 /** Los montos redondos van sin céntimos. */
-const soles = (value: number) => money(String(value)).replace(/[.,]00$/, '');
+const soles = brief;
 const whole = (value: number) => String(value);
 
 /** Donde se enseña: primero los cursos y a quién ayudar. */

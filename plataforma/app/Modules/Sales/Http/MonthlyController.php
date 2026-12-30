@@ -89,9 +89,44 @@ final readonly class MonthlyController
         return $this->charge($request, $charge, $this->child($student));
     }
 
+    /** A la página de Mercado Pago, y cómo quedó al volver. */
+    public function leave(string $charge): JsonResponse
+    {
+        return $this->away($charge, $this->myself(), "/pagos/pagar/$charge?volver=1");
+    }
+
+    public function back(string $charge): JsonResponse
+    {
+        return $this->returned($charge, $this->myself());
+    }
+
+    public function leaveChild(string $student, string $charge): JsonResponse
+    {
+        return $this->away($charge, $this->child($student), "/pagos/pagar/$charge?de=$student&volver=1");
+    }
+
+    public function backChild(string $student, string $charge): JsonResponse
+    {
+        return $this->returned($charge, $this->child($student));
+    }
+
+    private function away(string $charge, string $student, string $back): JsonResponse
+    {
+        $this->charge->notTooOften();
+
+        return new JsonResponse(['data' => ['url' => $this->online->leaveMonthly($charge, $student, $this->person->id(), $back)]]);
+    }
+
+    private function returned(string $charge, string $student): JsonResponse
+    {
+        $this->fees->belongs($charge, $student);
+
+        return ChargeRequest::result($this->online->back('monthly_id', $charge));
+    }
+
     private function shown(string $student): JsonResponse
     {
-        return new JsonResponse(['data' => $this->fees->of($student, $this->online->isOpen())]);
+        return new JsonResponse(['data' => $this->fees->of($student, $this->online->range())]);
     }
 
     private function charge(Request $request, string $charge, string $student): JsonResponse

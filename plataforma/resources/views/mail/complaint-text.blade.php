@@ -9,7 +9,7 @@ Respuesta a tu reclamación {!! $sheet['code'] !!}
 @endif
 
 Lo que registraste
-{!! $kind !!} por: {!! $sheet['service'] !!}@if ($sheet['amount'] !== null) (S/ {!! $sheet['amount'] !!})@endif
+{!! $kind !!} por: {!! $sheet['service'] !!}@if ($sheet['amount'] !== null) ({!! $currency->write($sheet['amount']) !!})@endif
 
 
 {!! $sheet['detail'] !!}

@@ -21,7 +21,9 @@ import type {
   Twin,
 } from './api';
 import { OwnInputs } from '../institution/people/OwnInputs';
+import { countries, country } from '../countries';
 import { ContactRows } from '../ui/ContactRows';
+import { PhoneField } from '../ui/PhoneField';
 import { More } from '../ui/More';
 import { blankLead } from './AskForm';
 import { Wants } from './Wants';
@@ -54,10 +56,18 @@ export function Add({
     own: {},
     contacts: [],
   });
+  const [phoneOf, setPhoneOf] = useState(country);
   const [twins, setTwins] = useState<Twin[] | null>(null);
   const form = useSubmit(async () => {
-    const { last_name, product, own: values, contacts } = more;
-    const details = { last_name, product, own: values, contacts };
+    const { last_name, product, own: values, contacts, company = '' } = more;
+    const details = {
+      last_name,
+      product,
+      own: values,
+      contacts,
+      company,
+      phone_country: phoneOf,
+    };
     const made = await api.add({ ...draft, source, ...(own && details) }, twins !== null);
     if ('id' in made) onDone(made.id, true);
     else setTwins(made.twins);
@@ -105,7 +115,21 @@ export function Add({
         </>
       )}
       <Field label={t.email} type="email" maxLength={254} {...field('email')} />
-      <Field label={t.phone} type="tel" maxLength={20} {...field('phone')} />
+      {own ? (
+        <PhoneField
+          label={t.phone}
+          value={draft.phone}
+          country={phoneOf}
+          error={form.fields.phone}
+          onChange={(next) => {
+            setDraft((now) => ({ ...now, phone: next.phone }));
+            setPhoneOf(next.country);
+            setTwins(null);
+          }}
+        />
+      ) : (
+        <Field label={t.phone} type="tel" maxLength={20} {...field('phone')} />
+      )}
       {whose === 'platform' && (
         <Field label={t.optional(t.size)} inputMode="numeric" maxLength={7} {...field('size')} />
       )}
@@ -125,6 +149,14 @@ export function Add({
       <TextArea label={t.about} rows={2} maxLength={1000} {...field('message')} />
       {own && (
         <More wrong={Object.keys(form.fields).some((name) => name.startsWith('contacts'))}>
+          <Field
+            label={t.data.worksAt}
+            hint={t.data.worksAtHint}
+            maxLength={160}
+            value={more.company ?? ''}
+            error={form.fields.company}
+            onChange={(e) => setMore({ ...more, company: e.target.value })}
+          />
           <ContactRows
             title={t.contacts.others}
             detail={t.contacts.othersDetail}
@@ -215,6 +247,9 @@ export function Import({
         <p role="status" className="text-lg font-semibold">
           {i.created(result.created)}
         </p>
+        {(result.assumed ?? 0) > 0 && (
+          <p>{i.assumed(result.assumed ?? 0, countries[country()]?.[0] ?? '')}</p>
+        )}
         {rows(
           i.repeated,
           result.repeated.map((r) => ({ row: r.row, text: r.name })),

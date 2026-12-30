@@ -74,7 +74,7 @@ export function LeadCard({
     }
   };
   const done = () => setDoing(null);
-  const chat = lead?.phone && !lead.no_contact ? whatsappUrl(lead.phone) : null;
+  const chat = lead?.phone && !lead.no_contact ? whatsappUrl(lead.phone_full ?? lead.phone) : null;
   const stage = setup.stages.find((s) => s.id === lead?.stage_id);
   const closed = stage?.kind === 'WON' || stage?.kind === 'LOST';
   // Después de llamar o escribir, queda listo para anotar cómo fue
@@ -106,7 +106,9 @@ export function LeadCard({
               {[
                 underOf(shown, whose),
                 shown.kind && texts.kinds[shown.kind],
+                shown.company,
                 shown.city,
+                shown.campaign?.campaign && `${texts.data.came} «${shown.campaign.campaign}»`,
                 shown.size !== null && t.students(shown.size),
                 shown.uses_now && t.uses(shown.uses_now),
               ]
@@ -239,6 +241,7 @@ export function LeadCard({
             )}
             {tab === 'contacts' && (
               <Contacts
+                parts={whose !== 'platform'}
                 items={shown.contacts}
                 save={(row, draft) => api.put(id, 'contacts', row, draft)}
                 drop={(row) => api.drop(id, 'contacts', row)}

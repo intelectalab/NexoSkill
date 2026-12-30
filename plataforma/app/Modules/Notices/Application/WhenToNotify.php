@@ -45,6 +45,7 @@ use App\Modules\Support\Domain\Events\QuestionAnswered;
 use App\Modules\Support\Domain\Events\TicketNeedsStaff;
 use App\Modules\Teachers\Domain\Events\PresentationAnswered;
 use App\Modules\Teachers\Domain\Events\TransferMoved;
+use App\Modules\Tenancy\Application\Contracts\LocalMoney;
 use App\Modules\Training\Domain\Events\AreaBehind;
 use App\Modules\Training\Domain\Events\CourseAssigned;
 use App\Modules\Training\Domain\Events\TrainingDue;
@@ -234,7 +235,7 @@ final readonly class WhenToNotify
             return;
         }
         if ($event->to === 'EXTRA') {
-            $this->notifier->send($this->context->elevate(fn (): array => $this->people->administratorsWho('sales.manage')), 'SALE', "Llegó un pago en línea de la orden {$event->number}, que ya estaba cerrada", "Es de «{$event->title}». Búscalo en tu CulqiPanel con el número {$event->reason} y devuélvelo si no corresponde.", '/ventas', $key);
+            $this->notifier->send($this->context->elevate(fn (): array => $this->people->administratorsWho('sales.manage')), 'SALE', "Llegó un pago en línea de la orden {$event->number}, que ya estaba cerrada", "Es de «{$event->title}». Búscalo en la cuenta con la que cobras en línea, con el número {$event->reason} y devuélvelo si no corresponde.", '/ventas', $key);
 
             return;
         }
@@ -266,9 +267,10 @@ final readonly class WhenToNotify
     public function installment(InstallmentDue $event): void
     {
         $day = self::date($event->dueOn);
+        $money = LocalMoney::write(...);
         if ($event->name !== null) {
             $what = "{$event->name} de «{$event->title}»";
-            $body = "Son S/ {$event->amount}.".($event->opens === [] ? '' : ' Con este pago se abre '.implode(', ', array_map(fn (string $m): string => "«{$m}»", $event->opens)).'.').($event->late ? " Venció el $day. Conservas lo que ya abriste. Si ya pagaste, avísalo en «Mis compras»." : " Vence el $day. En «Mis compras» ves cómo pagar.");
+            $body = "Son {$money((string) $event->amount)}.".($event->opens === [] ? '' : ' Con este pago se abre '.implode(', ', array_map(fn (string $m): string => "«{$m}»", $event->opens)).'.').($event->late ? " Venció el $day. Conservas lo que ya abriste. Si ya pagaste, avísalo en «Mis compras»." : " Vence el $day. En «Mis compras» ves cómo pagar.");
             $when = $event->late ? 'late' : ($event->today ? 'today' : 'soon');
             $this->notifier->send([$event->studentId], 'SALE', match ($when) {
                 'late' => "Venció $what", 'today' => "Hoy vence $what", default => "Pronto vence $what"
@@ -286,12 +288,13 @@ final readonly class WhenToNotify
     {
         $what = $event->name.($event->child === null ? '' : ", de {$event->child}");
         $day = self::date($event->dueOn);
+        $money = LocalMoney::write(...);
         $stops = $event->stops === null ? '' : ' Si no se paga, tu acceso a los cursos queda en pausa desde el '.self::date($event->stops).'. Tus notas y tu avance se conservan.';
         [$title, $body] = match ($event->what) {
-            'SOON' => ["Pronto vence: $what", "Son S/ {$event->amount}. Vence el $day."],
-            'TODAY' => ["Hoy vence: $what", "Son S/ {$event->amount}.$stops"],
-            'LATE' => ["Venció: $what", "Son S/ {$event->amount}. Venció el $day.$stops"],
-            'PAID' => ["Pago recibido: $what", "Tu institución recibió S/ {$event->amount}. Queda en tu historial."],
+            'SOON' => ["Pronto vence: $what", "Son {$money($event->amount)}. Vence el $day."],
+            'TODAY' => ["Hoy vence: $what", "Son {$money($event->amount)}.$stops"],
+            'LATE' => ["Venció: $what", "Son {$money($event->amount)}. Venció el $day.$stops"],
+            'PAID' => ["Pago recibido: $what", "Tu institución recibió {$money($event->amount)}. Queda en tu historial."],
         };
         $this->notifier->send($event->to, 'SALE', $title, $body, '/pagos', "monthly:{$event->chargeId}:".mb_strtolower($event->what), severity: $event->what === 'LATE' ? 'WARNING' : 'INFO');
     }

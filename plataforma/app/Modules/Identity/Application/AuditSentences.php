@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Application;
 
+use App\Modules\Tenancy\Application\Contracts\LocalMoney;
+
 /** Cada acción de la auditoría dicha en palabras. Empieza después del nombre de quien la hizo. */
 final class AuditSentences
 {
@@ -119,15 +121,17 @@ final class AuditSentences
         'sale.confirmed' => ['sales', 'confirmó el pago de la orden {name}'],
         'sale.rejected' => ['sales', 'no aceptó el pago de la orden {name}. Motivo: {reason}'],
         'sale.annulled' => ['sales', 'anuló la orden {name}. Motivo: {reason}'],
-        'sale.price_changed' => ['sales', 'puso el curso «{name}» a S/ {price}'],
+        'sale.price_changed' => ['sales', 'puso el curso «{name}» a {price}'],
         'sale.trial_started' => ['sales', 'empezó a probar gratis el curso «{name}»'],
-        'sale.bundle_saved' => ['sales', 'guardó el paquete «{name}» a S/ {price}'],
-        'sale.plan_saved' => ['sales', 'guardó el plan por mes «{name}» a S/ {price}'],
+        'sale.campaign_sent' => ['sales', 'envió la campaña «{name}» a {count} interesados'],
+        'sale.prices_raised' => ['sales', 'cambió {count} precios a la vez, en {percent} %'],
+        'sale.bundle_saved' => ['sales', 'guardó el paquete «{name}» a {price}'],
+        'sale.plan_saved' => ['sales', 'guardó el plan por mes «{name}» a {price}'],
         'sale.plan_cancelled' => ['sales', 'dejó de renovar el plan «{name}» de {student}'],
         'sale.coupon_saved' => ['sales', 'guardó el cupón {name}, de {percent} %'],
-        'sale.monthly_started' => ['sales', 'empezó a cobrar cada mes «{name}» a S/ {price}'],
+        'sale.monthly_started' => ['sales', 'empezó a cobrar cada mes «{name}» a {price}'],
         'sale.monthly_stopped' => ['sales', 'dejó de cobrar cada mes «{name}»'],
-        'sale.monthly_changed' => ['sales', 'cambió el cobro mensual «{name}» a S/ {price}'],
+        'sale.monthly_changed' => ['sales', 'cambió el cobro mensual «{name}» a {price}'],
         'sale.monthly_paid' => ['sales', 'registró el pago de {student}: {name}'],
         'sale.monthly_unpaid' => ['sales', 'anuló el pago de {student}: {name}'],
         'sale.monthly_extended' => ['sales', 'le dio plazo a {student} hasta el {due}: {name}'],
@@ -154,9 +158,9 @@ final class AuditSentences
         'sale.company_annulled' => ['sales', 'anuló «{name}», contratado por «{company}». Motivo: {reason}'],
         'sale.paid_online' => ['sales', 'pagó en línea la orden {name}'],
         'sale.paid_twice' => ['sales', 'pagó en línea la orden {name}, que ya estaba cerrada'],
-        'sale.online_connected' => ['sales', 'conectó Culqi para cobrar en línea'],
-        'sale.online_tested' => ['sales', 'conectó Culqi con llaves de prueba'],
-        'sale.online_disconnected' => ['sales', 'desconectó Culqi: ya no se cobra en línea'],
+        'sale.online_connected' => ['sales', 'conectó {name} para cobrar en línea'],
+        'sale.online_tested' => ['sales', 'conectó {name} con llaves de prueba'],
+        'sale.online_disconnected' => ['sales', 'desconectó el pago en línea: ya no se cobra con tarjeta'],
         'sale.instructions_changed' => ['sales', 'cambió a dónde se paga'],
 
         'support.visit_asked' => ['institution', 'pidió ver el aula para ayudar: {name}'],
@@ -228,6 +232,9 @@ final class AuditSentences
     public static function say(string $action, array $values): string
     {
         $text = self::ALL[$action][1] ?? 'hizo un cambio';
+        // Lo anotado antes de que se pudiera elegir la pasarela era siempre Culqi
+        str_starts_with($action, 'sale.online_') && $values += ['name' => 'Culqi'];
+        isset($values['price']) && is_numeric($values['price']) && $values['price'] = LocalMoney::write($values['price']);
 
         return (string) preg_replace_callback('/\{(\w+)\}/', fn (array $m): string => $values[$m[1]] ?? '—', $text);
     }

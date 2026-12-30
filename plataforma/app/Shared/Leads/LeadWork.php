@@ -7,6 +7,7 @@ namespace App\Shared\Leads;
 use App\Shared\Desk\TicketFlow;
 use App\Shared\Files\SheetReader;
 use App\Shared\Files\UnreadableFile;
+use App\Shared\Money\Country;
 use App\Shared\Text\Marks;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ final readonly class LeadWork
     private const array TEXTS = [
         'name.*' => 'Escribe el nombre, en hasta 120 letras.', 'email.*' => 'Escribe un correo válido.', 'phone.*' => 'Escribe solo números, hasta 20.', 'interest.*' => 'Admite hasta 160 letras.',
         'size.*' => 'Escribe un número.', 'message.*' => 'Admite hasta 1000 letras.', 'consent.*' => 'Marca esta casilla para que podamos escribirte.', 'kind.*' => 'Elige una de la lista.', 'source.*' => 'Elige de dónde llegó.',
-        'stage_id.*' => 'Elige una etapa.', 'owner_id.*' => 'Elige a alguien que atienda.', 'amount.*' => 'Escribe el monto en soles, como 590 o 590.50.', 'close_on.*' => 'Elige una fecha.', 'plan.*' => 'Admite hasta 60 letras.', 'ruc.*' => 'Escribe los 11 números del RUC, o los 8 del DNI.',
+        'stage_id.*' => 'Elige una etapa.', 'owner_id.*' => 'Elige a alguien que atienda.', 'amount.*' => 'Escribe el monto en números, como 590 o 590.50.', 'close_on.*' => 'Elige una fecha.', 'plan.*' => 'Admite hasta 60 letras.', 'ruc.*' => 'Escribe los 11 números del RUC, o los 8 del DNI.',
         'city.*' => 'Admite hasta 80 letras.', 'uses_now.*' => 'Admite hasta 80 letras.', 'tags.*' => 'Hasta 10 etiquetas, de hasta 30 letras.', 'lost_reason.*' => 'Escribe por qué se perdió, en hasta 200 letras.',
         'body.*' => 'Escribe el texto, en hasta 4000 letras.', 'minutes.*' => 'Escribe los minutos, entre 1 y 600.', 'subject.*' => 'Escribe el asunto, en hasta 150 letras.', 'tell.*' => 'Elige a quién avisar.',
         'title.*' => 'Escribe qué harás, en hasta 160 letras.', 'on.*' => 'Elige qué día.', 'time.*' => 'Elige una hora.', 'url.*' => 'Pega un enlace que empiece con https://', 'job.*' => 'Admite hasta 80 letras.',
@@ -48,7 +49,14 @@ final readonly class LeadWork
             throw ValidationException::withMessages(['email' => 'Falta un correo o un teléfono.']);
         }
 
-        return [...$clean, 'email' => $clean['email'] === null ? null : mb_strtolower($clean['email']), 'size' => $request->integer('size') ?: null,
+        $utm = [];
+        foreach ($fromWeb ? ['source', 'medium', 'campaign', 'content', 'term'] : [] as $part) {
+            $value = $request->input("utm.$part");
+            // Lo escribe quien armó el anuncio: se recorta, no se rechaza a la persona por eso
+            is_string($value) && trim($value) !== '' && $utm["utm_$part"] = mb_substr(Str::squish($value), 0, 150);
+        }
+
+        return [...$clean, ...$utm, 'email' => $clean['email'] === null ? null : mb_strtolower($clean['email']), 'size' => $request->integer('size') ?: null,
             'source' => $fromWeb ? 'WEB' : ($request->string('source')->value() ?: 'MANUAL'), 'consented_at' => $request->boolean('consent') ? now()->toIso8601String() : null];
     }
 
@@ -92,11 +100,12 @@ final readonly class LeadWork
 
     /**
      * @param  array<string, string|int|null>  $lead
-     * @param  array{last_name?: string|null, product?: string|null, own?: array<string, string|null>, contacts?: list<array<string, string|null>>}  $more  lo que solo usa una institución
+     * @param  array{last_name?: string|null, product?: string|null, own?: array<string, string|null>, contacts?: list<array<string, string|null>>, company?: string|null, country?: string|null}  $more  lo que solo usa una institución
      */
     public function add(array $lead, array $more = []): string
     {
-        $lead = [...$lead, ...$this->named((string) $lead['name'], $more['last_name'] ?? null), ...$this->wants($more['product'] ?? null, $lead['interest'] === null ? null : (string) $lead['interest'])];
+        $country = $this->book->side->country();
+        $lead = [...$lead, ...($country === null ? [] : ['phone_full' => $this->full($lead['phone'] ?? null, $more['country'] ?? $country), ...(($more['company'] ?? null) === null ? [] : ['company' => $more['company']])]), ...$this->named((string) $lead['name'], $more['last_name'] ?? null), ...$this->wants($more['product'] ?? null, $lead['interest'] === null ? null : (string) $lead['interest'])];
         $id = (string) Str::uuid();
         $stage = $this->book->stages->first();
         $this->book->side->db()->transaction(function () use ($lead, $more, $id, $stage): void {
@@ -111,6 +120,32 @@ final readonly class LeadWork
         return $id;
     }
 
+    /** El teléfono con su país, para poder escribirle. Null: con ese país no es un número posible. */
+    private function full(string|int|null $phone, string $country): ?string
+    {
+        return $phone === null ? null : Country::phone((string) $phone, $country);
+    }
+
+    /**
+     * Pone el país a los teléfonos que no lo tenían.
+     *
+     * @return array{done: int, wrong: int}
+     */
+    public function confirmPhones(Request $request): array
+    {
+        $request->validate(['country' => ['required', Rule::in(Country::codes())], 'ids' => ['required', 'array', 'min:1', 'max:500'], 'ids.*' => ['uuid', 'distinct']], ['country.*' => 'Elige un país.', 'ids.*' => 'Elige al menos uno.']);
+
+        return $this->book->side->db()->transaction(function () use ($request): array {
+            $done = $wrong = 0;
+            foreach ($this->leads()->whereIn('id', $request->array('ids'))->whereNotNull('phone')->whereNull('phone_full')->orderBy('id')->lockForUpdate()->get(['id', 'phone']) as $lead) {
+                $full = $this->full($lead->phone, $request->string('country')->value());
+                $full === null ? $wrong++ : $done += $this->leads()->where('id', $lead->id)->update(['phone_full' => $full]);
+            }
+
+            return ['done' => $done, 'wrong' => $wrong];
+        });
+    }
+
     /** Solo cambia lo que se envía. */
     public function change(Request $request, string $id): void
     {
@@ -121,7 +156,7 @@ final readonly class LeadWork
             'close_on' => ['nullable', 'date_format:Y-m-d'], 'ruc' => ['nullable', 'regex:/^([0-9]{8}|[0-9]{11})$/D'], 'city' => ['nullable', 'string', 'max:80'], 'uses_now' => ['nullable', 'string', 'max:80'], 'no_contact' => ['required', 'boolean'],
             'owner_id' => ['nullable', 'uuid', Rule::in(array_keys($this->book->side->staff()))], ...($platform ? ['kind' => ['nullable', Rule::in(array_keys(LeadBook::KINDS))]] : []),
         ];
-        $request->validate([...array_map(fn (array $r): array => ['sometimes', ...$r], $rules), ...self::tagRules(), 'last_name' => ['nullable', 'string', 'max:120'], 'product' => ['nullable', 'uuid'], 'stage_id' => ['sometimes', 'required', 'uuid'], 'lost_reason' => ['nullable', 'string', 'max:200']], self::TEXTS);
+        $request->validate([...array_map(fn (array $r): array => ['sometimes', ...$r], $rules), ...self::tagRules(), 'last_name' => ['nullable', 'string', 'max:120'], 'company' => ['nullable', 'string', 'max:160'], 'phone_country' => ['nullable', Rule::in(Country::codes())], 'product' => ['nullable', 'uuid'], 'stage_id' => ['sometimes', 'required', 'uuid'], 'lost_reason' => ['nullable', 'string', 'max:200']], self::TEXTS);
         $this->book->side->db()->transaction(function () use ($request, $id, $rules): void {
             $lead = $this->locked($id);
             $changes = [];
@@ -143,6 +178,13 @@ final readonly class LeadWork
             }
             if ((array_key_exists('email', $changes) ? $changes['email'] : $lead->email) === null && (array_key_exists('phone', $changes) ? $changes['phone'] : $lead->phone) === null) {
                 throw ValidationException::withMessages(['email' => 'Falta un correo o un teléfono.']);
+            }
+            $country = $this->book->side->country();
+            if ($country !== null && $request->has('company')) {
+                $changes['company'] = $request->string('company')->squish()->value() ?: null;
+            }
+            if ($country !== null && array_key_exists('phone', $changes) && ($changes['phone'] !== $lead->phone || $request->filled('phone_country'))) {
+                $changes['phone_full'] = $this->full(is_string($changes['phone']) ? $changes['phone'] : null, $request->string('phone_country')->value() ?: $country);
             }
             if ($request->has('tags')) {
                 $changes['tags'] = TicketFlow::toArray(self::tags($request));
@@ -252,8 +294,8 @@ final readonly class LeadWork
 
     public function contact(Request $request, string $id, ?string $contact): void
     {
-        $request->validate(['name' => ['required', 'string', 'max:120'], 'job' => ['nullable', 'string', 'max:80'], 'email' => ['nullable', 'string', 'email', 'max:254'], 'phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9 +()-]+$/D']], self::TEXTS);
-        $this->put('contacts', $id, $contact, ['name' => $request->string('name')->squish()->value(), 'job' => $request->string('job')->squish()->value() ?: null, 'email' => $request->string('email')->lower()->value() ?: null, 'phone' => $request->string('phone')->trim()->value() ?: null]);
+        $request->validate(['part' => ['nullable', Rule::in(['DECIDES', 'HANDLES'])], 'name' => ['required', 'string', 'max:120'], 'job' => ['nullable', 'string', 'max:80'], 'email' => ['nullable', 'string', 'email', 'max:254'], 'phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9 +()-]+$/D']], self::TEXTS);
+        $this->put('contacts', $id, $contact, [...($this->book->side->country() === null ? [] : ['part' => $request->string('part')->value() ?: null]), 'name' => $request->string('name')->squish()->value(), 'job' => $request->string('job')->squish()->value() ?: null, 'email' => $request->string('email')->lower()->value() ?: null, 'phone' => $request->string('phone')->trim()->value() ?: null]);
     }
 
     public function proposal(Request $request, string $id, ?string $proposal): void
@@ -294,7 +336,7 @@ final readonly class LeadWork
     /**
      * Los de un Excel. Quien ya está, por su correo, teléfono o RUC, no se repite.
      *
-     * @return array{created: int, repeated: list<array{row: int, name: string}>, errors: list<array{row: int, message: string}>}
+     * @return array{created: int, assumed: int, repeated: list<array{row: int, name: string}>, errors: list<array{row: int, message: string}>}
      *
      * @throws UnreadableFile
      */
@@ -303,7 +345,7 @@ final readonly class LeadWork
         $columns = null;
         /** @var array<int, string> $own en qué columna viene cada dato propio */
         $own = [];
-        $result = ['created' => 0, 'repeated' => [], 'errors' => []];
+        $result = ['created' => 0, 'assumed' => 0, 'repeated' => [], 'errors' => []];
         foreach (SheetReader::rows($path, $extension) as $number => $cells) {
             $cells = array_map(trim(...), $cells);
             if ($columns === null) {
@@ -335,6 +377,8 @@ final readonly class LeadWork
                 unset($lead['last_name']);
                 $this->add([...$lead, 'owner_id' => $this->book->side->me()['id'], 'source' => 'IMPORT'], ['last_name' => $last, 'own' => $values]);
                 $result['created']++;
+                // Los que llegaron sin país: se tomó el de la institución, y se dice cuántos
+                $lead['phone'] !== null && ! str_starts_with($lead['phone'], '+') && $this->book->side->country() !== null && $result['assumed']++;
             }
         }
         $columns === null && throw new UnreadableFile('El archivo está vacío.');
@@ -461,14 +505,14 @@ final readonly class LeadWork
     /**
      * Lo que solo anota una institución al registrar a alguien.
      *
-     * @return array{last_name?: string|null, product?: string|null, own?: array<string, string|null>, contacts?: list<array<string, string|null>>}
+     * @return array{last_name?: string|null, product?: string|null, own?: array<string, string|null>, contacts?: list<array<string, string|null>>, company?: string|null, country?: string|null}
      */
     public function details(Request $request): array
     {
         if ($this->book->side->own() === null) {
             return [];
         }
-        $request->validate(['last_name' => ['nullable', 'string', 'max:120'], 'product' => ['nullable', 'uuid'], 'contacts' => ['nullable', 'array', 'max:10'], 'contacts.*.name' => ['required', 'string', 'max:120'], 'contacts.*.job' => ['nullable', 'string', 'max:80'],
+        $request->validate(['company' => ['nullable', 'string', 'max:160'], 'phone_country' => ['nullable', Rule::in(Country::codes())], 'contacts.*.part' => ['nullable', Rule::in(['DECIDES', 'HANDLES'])], 'last_name' => ['nullable', 'string', 'max:120'], 'product' => ['nullable', 'uuid'], 'contacts' => ['nullable', 'array', 'max:10'], 'contacts.*.name' => ['required', 'string', 'max:120'], 'contacts.*.job' => ['nullable', 'string', 'max:80'],
             'contacts.*.email' => ['nullable', 'string', 'email', 'max:254'], 'contacts.*.phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9 +()-]+$/D']], ['contacts.*.name.*' => 'Escribe su nombre, en hasta 120 letras.', 'contacts.*.email.*' => 'Escribe un correo válido.', 'contacts.*.phone.*' => 'Escribe solo números, hasta 20.', 'last_name.*' => 'Admite hasta 120 letras.', ...self::TEXTS]);
         $own = [];
         $this->own($request, true, function (array $clean) use (&$own): void {
@@ -476,7 +520,7 @@ final readonly class LeadWork
         });
         $text = fn (string $field): ?string => $request->string($field)->squish()->value() ?: null;
 
-        return ['last_name' => $text('last_name'), 'product' => $text('product'), 'own' => $own, 'contacts' => array_map(fn (int $i): array => ['name' => $text("contacts.$i.name"), 'job' => $text("contacts.$i.job"),
+        return ['company' => $text('company'), 'country' => $text('phone_country'), 'last_name' => $text('last_name'), 'product' => $text('product'), 'own' => $own, 'contacts' => array_map(fn (int $i): array => ['part' => $text("contacts.$i.part"), 'name' => $text("contacts.$i.name"), 'job' => $text("contacts.$i.job"),
             'email' => $text("contacts.$i.email"), 'phone' => $text("contacts.$i.phone")], array_keys(array_values($request->array('contacts'))))];
     }
 

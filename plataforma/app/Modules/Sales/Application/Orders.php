@@ -268,7 +268,7 @@ final readonly class Orders
                 throw ValidationException::withMessages(['order' => 'Es el primer pago: para quitarlo, anula la compra entera en «Ventas y pagos».']);
             }
             if ($order->status === 'PAID' && $order->method === 'ONLINE') {
-                throw ValidationException::withMessages(['order' => 'Se pagó en línea: el dinero ya está en tu cuenta de Culqi. Si lo devuelves, anula la compra entera en «Ventas y pagos».']);
+                throw ValidationException::withMessages(['order' => 'Se pagó en línea: el dinero ya está en la cuenta con la que cobras. Si lo devuelves, anula la compra entera en «Ventas y pagos».']);
             }
             $this->apart($order);
             DB::table('sales_orders')->where('id', $id)->update($order->status === 'PAID'
@@ -561,7 +561,8 @@ final readonly class Orders
         }
     }
 
-    private function own(string $id): void
+    /** Esa orden es de quien pregunta. */
+    public function own(string $id): void
     {
         abort_unless(DB::table('sales_orders')->where('id', $id)->where('student_id', $this->person->id())->exists(), 404);
     }

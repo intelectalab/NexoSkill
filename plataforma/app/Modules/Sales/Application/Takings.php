@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Application;
 
+use App\Modules\Sales\Application\Contracts\PastSales;
 use App\Shared\Trend;
 use Illuminate\Support\Facades\DB;
 
 /** Cuánto cobró la institución. Solo cuenta lo confirmado y no anulado, con lo que pagaron las empresas. */
-final class Takings
+final class Takings implements PastSales
 {
-    /** @return array<string, mixed> los montos, en soles */
+    public function hasSold(): bool
+    {
+        return array_any(['sales_orders', 'sales_company_deals', 'monthly_charges', 'sales_subscriptions'], fn (string $table): bool => DB::table($table)->exists());
+    }
+
+    /** @return array<string, mixed> los montos, en la moneda de la institución */
     public function show(int $days): array
     {
         $trend = Trend::of($days);

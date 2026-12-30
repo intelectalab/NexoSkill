@@ -153,7 +153,7 @@ final readonly class MonthlyFees
     {
         $this->change($id, 'PAID', function (stdClass $c): void {
             if ($c->method === 'ONLINE') {
-                throw ValidationException::withMessages(['charge' => 'Este pago entró en línea. Si corresponde, devuélvelo desde tu CulqiPanel.']);
+                throw ValidationException::withMessages(['charge' => 'Este pago entró en línea. Si corresponde, devuélvelo desde la cuenta con la que cobras.']);
             }
             DB::table('monthly_charges')->where('id', $c->id)->update(['status' => 'PENDING', 'method' => null, 'reference' => null, 'paid_at' => null, 'confirmed_by' => null]);
             $this->note('sale.monthly_unpaid', $c);
@@ -173,9 +173,10 @@ final readonly class MonthlyFees
     /**
      * Lo de un alumno, para quien paga. Quien llama ya comprobó que es suyo.
      *
+     * @param  array{least: string, most: string}|null  $online  entre cuánto y cuánto se puede pagar en línea
      * @return array{on: bool, instructions: string|null, due: list<array<string, mixed>>, history: list<array<string, mixed>>}
      */
-    public function of(string $studentId, bool $online): array
+    public function of(string $studentId, ?array $online): array
     {
         return $this->context->elevate(function () use ($studentId, $online): array {
             $fee = $this->active();
@@ -184,7 +185,7 @@ final readonly class MonthlyFees
             }
             $rows = DB::table('monthly_charges')->where('student_id', $studentId)->orderBy('month')->get();
             $checking = $this->checking(array_values($rows->pluck('id')->all()));
-            $shown = fn (stdClass $c): array => [...$this->shown($c, $fee), 'checking' => isset($checking[$c->id]), 'online' => $online && $c->status === 'PENDING' && ! isset($checking[$c->id]) && OnlinePayments::covers((string) $c->amount)];
+            $shown = fn (stdClass $c): array => [...$this->shown($c, $fee), 'checking' => isset($checking[$c->id]), 'online' => $c->status === 'PENDING' && ! isset($checking[$c->id]) && OnlinePayments::covers((string) $c->amount, $online)];
 
             return [
                 'on' => true,
@@ -211,6 +212,12 @@ final readonly class MonthlyFees
 
             return ['total' => (string) $c->amount, 'title' => self::title($c)];
         });
+    }
+
+    /** Ese mes es de ese alumno. */
+    public function belongs(string $id, string $studentId): void
+    {
+        abort_unless($this->context->elevate(fn (): bool => DB::table('monthly_charges')->where('id', $id)->where('student_id', $studentId)->exists()), 404);
     }
 
     /** Aparta el mes para cobrarlo en línea: nadie lo registra a mano mientras tanto. */

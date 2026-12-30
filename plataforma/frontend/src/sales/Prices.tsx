@@ -16,22 +16,43 @@ import { money, type Offer, type Offers, type Overdue, sales } from './api';
 import { texts as moduleTexts } from './moduleTexts';
 import { Online } from './Online';
 import { partsOptions } from './Products';
+import { RaisePrices } from './RaisePrices';
 import { texts as t } from './texts';
 
 /** Cómo le pagan a la institución y cuánto cuesta cada curso. */
 export function Prices() {
   const say = useSay();
-  const [offers, error] = useLoad(sales.offers, 'offers');
+  const [raising, setRaising] = useState(false);
+  const [version, setVersion] = useState(0);
+  const [offers, error] = useLoad(sales.offers, `offers/${String(version)}`);
   return (
     <Loaded value={offers} error={error}>
-      {({ data, instructions, overdue, may_pause }) => (
+      {({ data, instructions, overdue, may_pause, categories }) => (
         <div className="grid gap-8">
+          {raising && (
+            <RaisePrices
+              offers={data}
+              categories={categories ?? []}
+              onDone={() => {
+                setRaising(false);
+                setVersion((n) => n + 1);
+              }}
+              onClose={() => setRaising(false)}
+            />
+          )}
           <div className="grid items-start gap-5 xl:grid-cols-2">
             <HowToPay instructions={instructions} />
             <Online />
           </div>
           <section className="grid gap-3">
-            <h2 className="text-2xl font-bold">{say(t.coursePrices)}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-2xl font-bold">{say(t.coursePrices)}</h2>
+              {data.filter((one) => one.price !== null).length > 1 && (
+                <Button look="plain" onClick={() => setRaising(true)}>
+                  {t.raise}
+                </Button>
+              )}
+            </div>
             <p className="text-muted">{say(t.coursePricesHint)}</p>
             <p className="text-muted">{t.freeHint}</p>
             {data.length === 0 ? (
@@ -39,7 +60,8 @@ export function Prices() {
             ) : (
               <ul className="grid items-start gap-4 xl:grid-cols-2 2xl:grid-cols-3">
                 {data.map((offer) => (
-                  <li key={offer.id}>
+                  // Con otro precio, su formulario empieza de nuevo
+                  <li key={`${offer.id}/${String(offer.price)}`}>
                     {offer.modules ? (
                       <ByModules offer={offer} plan={offer.modules} />
                     ) : (
@@ -192,7 +214,7 @@ function Price({ offer }: { offer: Offer }) {
             aria-label={t.priceOf(offer.title)}
             inputMode="decimal"
             value={price}
-            maxLength={8}
+            maxLength={11}
             error={form.fields.price}
             onChange={(e) => {
               setPrice(e.target.value);

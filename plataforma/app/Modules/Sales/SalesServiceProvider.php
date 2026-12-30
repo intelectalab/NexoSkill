@@ -8,6 +8,7 @@ use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Courses\Domain\Events\CourseCopied;
 use App\Modules\Sales\Application\CheckOnlinePayments;
+use App\Modules\Sales\Application\Contracts\PastSales;
 use App\Modules\Sales\Application\Contracts\PaymentDates;
 use App\Modules\Sales\Application\CopyOffer;
 use App\Modules\Sales\Application\DuePayments;
@@ -17,7 +18,10 @@ use App\Modules\Sales\Application\OverduePayments;
 use App\Modules\Sales\Application\RaiseMonthly;
 use App\Modules\Sales\Application\RemindInstallments;
 use App\Modules\Sales\Application\RenewPlans;
+use App\Modules\Sales\Application\Takings;
 use App\Modules\Sales\Domain\OnlineGateway;
+use App\Modules\Sales\Domain\RedirectGateway;
+use App\Modules\Sales\Http\CampaignController;
 use App\Modules\Sales\Http\CatalogController;
 use App\Modules\Sales\Http\CompanyController;
 use App\Modules\Sales\Http\CompanyDoorController;
@@ -30,9 +34,11 @@ use App\Modules\Sales\Http\SalesController;
 use App\Modules\Sales\Http\WebController;
 use App\Modules\Sales\Http\WebPageController;
 use App\Modules\Sales\Infrastructure\Culqi;
+use App\Modules\Sales\Infrastructure\MercadoPago;
 use App\Shared\Outbox\OutboxHandler;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -49,6 +55,8 @@ final class SalesServiceProvider extends ServiceProvider
         $this->app->bind(PaidModules::class, ModuleAccess::class);
         $this->app->bind(PaymentDates::class, DuePayments::class);
         $this->app->bind(OnlineGateway::class, Culqi::class);
+        $this->app->bind(RedirectGateway::class, MercadoPago::class);
+        $this->app->bind(PastSales::class, Takings::class);
     }
 
     public function boot(): void
@@ -73,6 +81,11 @@ final class SalesServiceProvider extends ServiceProvider
             Route::get('web/files/{file}', [WebController::class, 'textFile'])->whereUuid('file');
             Route::get('web/pictures/{picture}', [WebController::class, 'picture'])->whereUuid('picture');
             Route::post('web/leads', [WebController::class, 'store'])->middleware('throttle:leads');
+            // Desde un correo, y el botón de Gmail la pide sin abrir la página: la firma hace de permiso
+            Route::prefix('baja/{lead}/{send}')->whereUuid(['lead', 'send'])->middleware(['signed:relative', 'throttle:60,1'])->group(function (): void {
+                Route::get('/', [CampaignController::class, 'leaving'])->name('leads.leave');
+                Route::post('/', [CampaignController::class, 'leave'])->withoutMiddleware(ValidateCsrfToken::class);
+            });
             Route::post('company-door/look', [CompanyDoorController::class, 'look'])->middleware('throttle:company-door');
             Route::post('company-door/again', [CompanyDoorController::class, 'again'])->middleware('throttle:company-door');
 
@@ -95,6 +108,8 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::post('purchases/{order}/payment', [CatalogController::class, 'report'])->whereUuid('order')->middleware('throttle:purchases');
                 Route::get('purchases/{order}/online', [OnlineController::class, 'form'])->whereUuid('order');
                 Route::post('purchases/{order}/online', [OnlineController::class, 'pay'])->whereUuid('order');
+                Route::post('purchases/{order}/online/leave', [OnlineController::class, 'leave'])->whereUuid('order');
+                Route::post('purchases/{order}/online/back', [OnlineController::class, 'back'])->whereUuid('order')->middleware('throttle:60,1');
                 Route::post('purchases/{order}/cancel', [CatalogController::class, 'cancel'])->whereUuid('order');
             });
 
@@ -103,11 +118,15 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::get('/', [MonthlyController::class, 'mine']);
                 Route::get('{charge}/online', [MonthlyController::class, 'form'])->whereUuid('charge');
                 Route::post('{charge}/online', [MonthlyController::class, 'pay'])->whereUuid('charge');
+                Route::post('{charge}/online/leave', [MonthlyController::class, 'leave'])->whereUuid('charge');
+                Route::post('{charge}/online/back', [MonthlyController::class, 'back'])->whereUuid('charge')->middleware('throttle:60,1');
             });
             Route::middleware('person:PARENT')->prefix('family/{student}/monthly')->whereUuid(['student', 'charge'])->group(function (): void {
                 Route::get('/', [MonthlyController::class, 'ofChild']);
                 Route::get('{charge}/online', [MonthlyController::class, 'childForm']);
                 Route::post('{charge}/online', [MonthlyController::class, 'payChild']);
+                Route::post('{charge}/online/leave', [MonthlyController::class, 'leaveChild']);
+                Route::post('{charge}/online/back', [MonthlyController::class, 'backChild'])->middleware('throttle:60,1');
             });
 
             // Es de toda la institución, venda cursos o no
@@ -143,6 +162,7 @@ final class SalesServiceProvider extends ServiceProvider
                     Route::post('{charge}/extend', [MonthlyController::class, 'extend']);
                 });
                 Route::put('instructions', [SalesController::class, 'explain']);
+                Route::post('prices', [SalesController::class, 'raise']);
                 Route::get('online', [OnlineController::class, 'show']);
                 Route::put('online', [OnlineController::class, 'connect'])->middleware('plan:SALES');
                 Route::delete('online', [OnlineController::class, 'disconnect']);
@@ -160,7 +180,16 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::get('coupons', [SalesController::class, 'coupons']);
                 Route::post('coupons', [SalesController::class, 'coupon'])->middleware('plan:SALES');
                 Route::put('coupons/{coupon}', [SalesController::class, 'coupon'])->whereUuid('coupon');
-                Route::prefix('leads')->group(fn () => LeadController::routes());
+                Route::prefix('leads')->group(function (): void {
+                    Route::get('campaigns', [CampaignController::class, 'index']);
+                    Route::post('campaigns', [CampaignController::class, 'store'])->middleware('throttle:20,60');
+                    Route::get('campaigns/audience', [CampaignController::class, 'audience']);
+                    Route::get('campaigns/{send}/sheet', [CampaignController::class, 'sheet'])->whereUuid('send')->middleware('throttle:20,1');
+                    Route::post('campaigns/{send}/results', [CampaignController::class, 'results'])->whereUuid('send')->middleware('throttle:uploads');
+                    Route::get('phones', [CampaignController::class, 'phones']);
+                    Route::put('phones', [CampaignController::class, 'confirmPhones']);
+                    LeadController::routes();
+                });
                 Route::get('companies', [CompanyController::class, 'index']);
                 Route::post('companies', [CompanyController::class, 'store']);
                 Route::prefix('companies/{company}')->whereUuid(['company', 'deal', 'student'])->group(function (): void {

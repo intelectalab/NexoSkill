@@ -1,4 +1,4 @@
-import { soles } from '../leads/look';
+import { soles } from '../money';
 import type { MyPlan } from './api';
 import { texts as t } from './texts';
 

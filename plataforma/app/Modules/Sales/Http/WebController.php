@@ -16,6 +16,7 @@ use App\Modules\Sales\Domain\WebBody;
 use App\Modules\Tenancy\Application\Contracts\Features;
 use App\Shared\Leads\LeadBook;
 use App\Shared\Leads\LeadWork;
+use App\Shared\Money\Country;
 use App\Shared\Tenancy\TenantContext;
 use App\Shared\Text\Marks;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response as HtmlResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
 /** La página que cualquiera abre, sin cuenta. Solo lo publicado, y solo si la institución la encendió. */
@@ -135,7 +137,7 @@ final readonly class WebController
     {
         // Sin ventas no hay Prospectos donde llegue
         abort_unless($this->features->showsWeb() && $this->features->sells(), 404);
-        $request->validate(['product_id' => ['nullable', 'uuid'], 'bundle' => ['nullable', 'boolean']]);
+        $request->validate(['product_id' => ['nullable', 'uuid'], 'bundle' => ['nullable', 'boolean'], 'phone_country' => ['nullable', Rule::in(Country::codes())], 'utm' => ['nullable', 'array']]);
         // Lo que le interesa sale del catálogo, no de lo que escriba
         $request->merge(['interest' => null, 'size' => null, 'source' => null]);
         $lead = LeadWork::read($request, fromWeb: true);
@@ -143,7 +145,7 @@ final readonly class WebController
             $wanted = $request->string('product_id')->value();
             $title = $wanted === '' ? null : ($this->offers->listed($wanted, $request->boolean('bundle'))->title ?? array_column($this->plans->listed(), 'title', 'id')[$wanted] ?? null);
             $lead['interest'] = $title === null ? null : mb_substr($title, 0, 160);
-            $id = (new LeadWork(new LeadBook($this->leads)))->add($lead, ['product' => $title !== null && $this->isOffered($wanted) ? $wanted : null]);
+            $id = (new LeadWork(new LeadBook($this->leads)))->add($lead, ['country' => $request->string('phone_country')->value() ?: null, 'product' => $title !== null && $this->isOffered($wanted) ? $wanted : null]);
             DB::afterCommit(fn () => event(new LeadArrived($id, (string) $lead['name'], $lead['interest'])));
         }));
 

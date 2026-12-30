@@ -9,6 +9,7 @@ use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Sales\Domain\ModulePlan;
 use App\Modules\Sales\Domain\Money;
 use App\Modules\Tenancy\Application\Contracts\Features;
+use App\Modules\Tenancy\Application\Contracts\LocalMoney;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -100,8 +101,8 @@ final readonly class ModuleOffers
             throw ValidationException::withMessages(['modules' => 'Elige un pago que exista para cada módulo.']);
         }
         $total = Money::cents($terms['initial']) + array_sum(array_map(Money::cents(...), $terms['parts']));
-        if ($total > 9999900) {
-            throw ValidationException::withMessages(['parts' => 'El total no puede pasar de S/ 99,999.']);
+        if ($total > ($most = LocalMoney::currency())->most() * 100) {
+            throw ValidationException::withMessages(['parts' => "El total no puede pasar de {$most->write($most->most())}."]);
         }
         DB::transaction(function () use ($courseId, $title, $terms, $opens, $total): void {
             $tenant = $this->context->tenantId();

@@ -361,6 +361,7 @@ export const texts = {
   coursePricesHint:
     'Solo salen los cursos publicados. Los que no ofreces no se ven en el catálogo.',
   noCourses: 'Todavía no hay cursos publicados.',
+  raise: 'Cambiar varios precios',
   price: 'Precio, en soles',
   priceOf: (course: string) => `Precio de «${course}», en soles`,
   offered: 'Se ofrece en el catálogo',
@@ -462,9 +463,24 @@ export const texts = {
   checkingHelp:
     'Se cortó la respuesta de un pago en línea. La plataforma lo averigua sola cada 5 minutos. Si sigue así después de 15, busca el pago en tu CulqiPanel antes de confirmar o anular.',
   online: {
-    title: 'Pago en línea con Culqi',
+    title: 'Pago en línea',
     about:
-      'Quien compra paga con tarjeta o Yape sin salir de la plataforma y entra al curso en el momento. El dinero va directo a tu cuenta de Culqi, que cobra su comisión. NexoSkill no lo toca.',
+      'Quien compra paga con tarjeta y entra al curso en el momento. El dinero va directo a tu cuenta de la pasarela, que cobra su comisión. NexoSkill no lo toca.',
+    provider: 'Con qué cobras',
+    providers: { CULQI: 'Culqi', MERCADOPAGO: 'Mercado Pago' } as Record<string, string>,
+    /** Qué hace distinto a cada una. */
+    choose: {
+      CULQI: 'Tarjeta o Yape, sin salir de la plataforma. Solo en soles.',
+      MERCADOPAGO:
+        'Se paga en la página de Mercado Pago y se vuelve aquí. En la moneda del país de tu cuenta.',
+    } as Record<string, string>,
+    awayWhere:
+      'En mercadopago.com, en Tus integraciones, crea una aplicación de pagos en línea y copia su Access Token de producción.',
+    accessKey: 'Access Token',
+    accessHint: 'Empieza con APP_USR-. Se guarda cifrada y no se vuelve a mostrar.',
+    accountOf: (name: string) => `Cobras con ${name}`,
+    range: (least: string, most: string) => `Admite pagos de ${least} a ${most}.`,
+    awayTrial: 'Es una llave de prueba: tus alumnos todavía no ven el pago en línea.',
     where:
       'Necesitas una cuenta en Culqi. Las llaves están en tu CulqiPanel, en Desarrollo, API Keys.',
     publicKey: 'Llave pública',
@@ -474,14 +490,14 @@ export const texts = {
     connect: 'Conectar',
     live: 'Conectado',
     trial: 'En prueba',
-    liveNow: 'Quien compra ya puede pagar con tarjeta o Yape.',
+    liveNow: 'Quien compra ya puede pagar en línea.',
     trialNow:
       'Son llaves de prueba: tus alumnos todavía no ven el pago en línea. Haz un pago de prueba y, si sale bien, cambia a las llaves reales.',
     secretEnds: (last: string) => `Llave privada terminada en ${last}`,
     test: 'Hacer un pago de prueba',
     change: 'Cambiar las llaves',
     off: 'Desconectar',
-    offTitle: '¿Desconectar Culqi?',
+    offTitle: '¿Desconectar el pago en línea?',
     offDetail:
       'Nadie podrá pagar en línea hasta que lo conectes otra vez. Las ventas ya pagadas no cambian.',
   },
@@ -490,6 +506,15 @@ export const texts = {
     testTitle: 'Pago de prueba',
     testAbout:
       'No se cobra nada. Usa la tarjeta de prueba 4111 1111 1111 1111, con vencimiento 09/30 y CVV 123.',
+    away: (amount: string) => `Pagar ${amount} con Mercado Pago`,
+    awayAbout: 'Pagas en la página de Mercado Pago y vuelves aquí. Tienes 15 minutos para hacerlo.',
+    leaving: 'Te llevamos a Mercado Pago…',
+    checking: 'Comprobando tu pago…',
+    awayUnknown: 'Todavía no vemos tu pago',
+    awayUnknownDetail:
+      'Si ya pagaste, puede tardar unos minutos: lo verás en «Mis compras». Si no llegaste a pagar, sigue donde lo dejaste.',
+    again: 'Volver a Mercado Pago',
+    recheck: 'Comprobar otra vez',
     secure: 'Escribes tu tarjeta o tu código de Yape en el formulario de Culqi. Aquí no se guarda.',
     pay: (amount: string) => `Pagar ${amount}`,
     loading: 'Abriendo el formulario…',

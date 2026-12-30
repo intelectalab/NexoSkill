@@ -92,8 +92,8 @@ final readonly class CatalogController
 
     public function purchases(): JsonResponse
     {
-        $isOpen = $this->online->isOpen();
-        $orders = array_map(fn (array $o): array => [...$o, 'online' => $isOpen && $o['status'] === 'PENDING' && ! $o['checking'] && OnlinePayments::covers((string) $o['total'])], $this->orders->mine());
+        $range = $this->online->range();
+        $orders = array_map(fn (array $o): array => [...$o, 'online' => $o['status'] === 'PENDING' && ! $o['checking'] && OnlinePayments::covers((string) $o['total'], $range)], $this->orders->mine());
 
         return new JsonResponse(['data' => $orders, 'instructions' => $this->offers->instructions(), 'plan' => $this->context->elevate(fn (): ?array => $this->subscriptions->mine($this->person->id()))]);
     }

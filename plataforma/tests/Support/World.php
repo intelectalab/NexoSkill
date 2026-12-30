@@ -236,6 +236,9 @@ final class World
             $add('sales_leads_contacts', null, ['lead_id' => $this->id['interesado'], 'name' => 'Rosa']);
             $add('sales_leads_proposals', null, ['lead_id' => $this->id['interesado'], 'title' => 'Plan', 'sent_on' => '2026-12-21']);
             $add('sales_leads_moves', null, ['lead_id' => $this->id['interesado'], 'stage_id' => $this->id['etapa']]);
+            $this->id['envio'] = (string) Str::uuid();
+            $add('sales_leads_sends', null, ['id' => $this->id['envio'], 'name' => 'AutoCAD', 'channel' => 'EMAIL', 'filters_json' => '{}', 'author' => 'Ana']);
+            $add('sales_leads_sent', null, ['send_id' => $this->id['envio'], 'lead_id' => $this->id['interesado'], 'to_text' => 'a@ejemplo.test']);
             $add('sales_leads_views', null, ['owner_id' => $this->id['admin'], 'name' => 'x', 'filters_json' => '{}']);
         });
     }

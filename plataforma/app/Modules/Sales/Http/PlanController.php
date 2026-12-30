@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Http;
 
+use App\Modules\Sales\Application\OnlinePayments;
 use App\Modules\Sales\Application\Orders;
 use App\Modules\Sales\Application\Plans;
 use App\Modules\Sales\Application\Subscriptions;
+use App\Modules\Tenancy\Application\Contracts\LocalMoney;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Los planes por mes que arma la institución, y quién está suscrito. */
 final readonly class PlanController
@@ -20,7 +23,7 @@ final readonly class PlanController
     private const array TEXTS = ['title.*' => 'Escribe un nombre, en hasta 120 letras.', 'summary.*' => 'Admite hasta 500 letras.', 'price.*' => 'Escribe el precio en números, por ejemplo 59.90.', 'included.*' => 'De 1 a 30 cursos, o todos.', 'courses.*' => 'Elige al menos un curso.',
         'student_id.*' => 'Elige a quien se suscribe.', 'method.*' => 'Elige cómo pagó.', 'reference.*' => 'Admite hasta 40 letras y números.'];
 
-    public function __construct(private Plans $plans, private Subscriptions $subscriptions, private Orders $orders) {}
+    public function __construct(private Plans $plans, private Subscriptions $subscriptions, private Orders $orders, private OnlinePayments $online) {}
 
     public function index(): JsonResponse
     {
@@ -30,10 +33,15 @@ final readonly class PlanController
     public function save(Request $request, ?string $plan = null): JsonResponse
     {
         abort_unless($this->plans->areOffered(), 404);
-        $request->validate(['title' => ['required', 'string', 'max:120'], 'summary' => ['nullable', 'string', 'max:500'], 'price' => ['required', 'numeric', 'decimal:0,2', 'between:1,99999'], 'included' => ['nullable', 'integer', 'between:1,30'], 'listed' => ['required', 'boolean'],
+        $request->validate(['title' => ['required', 'string', 'max:120'], 'summary' => ['nullable', 'string', 'max:500'], 'price' => SalesController::amounts(), 'included' => ['nullable', 'integer', 'between:1,30'], 'listed' => ['required', 'boolean'],
             'courses' => ['present', 'array', 'list', 'max:100'], 'courses.*' => ['uuid', 'distinct'], 'categories' => ['nullable', 'array', 'list', 'max:30'], 'categories.*' => ['uuid', 'distinct']], self::TEXTS);
         /** @var list<string> $courses */
         $courses = $request->input('courses');
+        // Un plan se cobra cada mes: si la pasarela no admite ese importe, se sabe ahora y no el primer mes
+        $range = $this->online->range();
+        if ($range !== null && ! OnlinePayments::covers($request->string('price')->value(), $range)) {
+            throw ValidationException::withMessages(['price' => 'Con tu pago en línea se cobra entre '.LocalMoney::write($range['least']).' y '.LocalMoney::write($range['most']).'.']);
+        }
         $this->plans->save($plan, ['title' => $request->string('title')->squish()->value(), 'summary' => $request->string('summary')->trim()->value() ?: null, 'price' => $request->string('price')->value(), 'included' => $request->integer('included') ?: null, 'listed' => $request->boolean('listed')], $courses, array_values($request->array('categories')));
 
         return $this->index();

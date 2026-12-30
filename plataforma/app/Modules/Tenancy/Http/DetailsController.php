@@ -4,36 +4,46 @@ declare(strict_types=1);
 
 namespace App\Modules\Tenancy\Http;
 
+use App\Modules\Sales\Application\Contracts\PastSales;
+use App\Modules\Tenancy\Application\Contracts\LocalMoney;
 use App\Modules\Tenancy\Application\UsedFeatures;
+use App\Shared\Money\Country;
+use App\Shared\Money\Currency;
 use App\Shared\Tenancy\Level;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Los datos de la institución, quién puede crear su cuenta y cuánto dura una sesión sin uso. */
 final readonly class DetailsController
 {
-    private const array SETTINGS = ['legal_name', 'tax_id', 'address', 'contact_email', 'contact_phone', 'timezone', 'open_signup', 'google_login', 'microsoft_login', 'microsoft_tenant', 'idle_minutes'];
+    private const array SETTINGS = ['legal_name', 'tax_id', 'address', 'contact_email', 'contact_phone', 'timezone', 'country', 'currency', 'open_signup', 'google_login', 'microsoft_login', 'microsoft_tenant', 'idle_minutes'];
 
     /** En el orden en que se ofrecen: la primera activa es la que aparece al abrir. */
     private const array KID_DOORS = ['FACES', 'CARD', 'FAMILY', 'REMEMBERED', 'SECRET'];
 
-    public function __construct(private TenantContext $context) {}
+    public function __construct(private TenantContext $context, private PastSales $sales) {}
 
     public function show(): JsonResponse
     {
-        return new JsonResponse(['data' => $this->now(), 'google_ready' => UsedFeatures::googleReady(), 'microsoft_ready' => UsedFeatures::microsoftReady(), 'kid_doors' => self::doors(DB::table('tenant_settings')->value('kid_doors'))]);
+        return new JsonResponse(['data' => $this->now(), 'google_ready' => UsedFeatures::googleReady(), 'microsoft_ready' => UsedFeatures::microsoftReady(), 'kid_doors' => self::doors(DB::table('tenant_settings')->value('kid_doors')), 'has_sold' => $this->sales->hasSold()]);
     }
 
     public function update(Request $request): JsonResponse
     {
+        // Desde otro país, su número de contribuyente tiene otra forma
+        $peru = ($request->string('country')->value() ?: LocalMoney::country()) === 'PE';
+        $request->merge(['tax_id' => $request->filled('tax_id') ? mb_strtoupper(trim($request->string('tax_id')->value())) : null]);
         /** @var array<string, string|int|bool|null> $clean */
         $clean = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'legal_name' => ['present', 'nullable', 'string', 'max:150'],
-            'tax_id' => ['present', 'nullable', 'string', 'regex:/^(10|15|16|17|20)[0-9]{9}$/D'],
+            'tax_id' => ['present', 'nullable', 'string', $peru ? 'regex:/^(10|15|16|17|20)[0-9]{9}$/D' : 'regex:/^[0-9A-Z.-]{5,20}$/D'],
+            'country' => ['sometimes', 'required', Rule::in(Country::codes())],
+            'currency' => ['sometimes', 'required', Rule::enum(Currency::class)],
             'address' => ['present', 'nullable', 'string', 'max:200'],
             'contact_email' => ['present', 'nullable', 'string', 'email', 'max:254'],
             'contact_phone' => ['present', 'nullable', 'string', 'max:20', 'regex:/^[0-9 +()-]+$/D'],
@@ -45,7 +55,7 @@ final readonly class DetailsController
             'idle_minutes' => ['present', 'nullable', 'integer', 'between:15,120'],
         ], [
             'name.*' => 'Escribe el nombre, de hasta 150 letras.', 'legal_name.*' => 'Admite hasta 150 letras.',
-            'tax_id.*' => 'El RUC lleva 11 números y empieza con 10, 15, 16, 17 o 20.', 'address.*' => 'Admite hasta 200 letras.',
+            'tax_id.*' => $peru ? 'El RUC lleva 11 números y empieza con 10, 15, 16, 17 o 20.' : 'Escribe el número completo, de 5 a 20 letras y números.', 'country.*' => 'Elige un país.', 'currency.*' => 'Elige una moneda.', 'address.*' => 'Admite hasta 200 letras.',
             'contact_email.*' => 'Escribe un correo válido.', 'contact_phone.*' => 'Escribe un teléfono válido, de hasta 20 números.',
             'microsoft_tenant.*' => 'Escribe el dominio de su Microsoft 365, como colegio.edu.pe.',
             'timezone.*' => 'Elige una zona horaria.', 'idle_minutes.*' => 'Escribe entre 15 y 120 minutos, o déjalo vacío.',
@@ -67,6 +77,9 @@ final readonly class DetailsController
             $changes = array_filter($clean, fn (mixed $value, string $field): bool => $value !== $before[$field], ARRAY_FILTER_USE_BOTH);
             if ($changes === []) {
                 return;
+            }
+            if (isset($changes['currency']) && $this->sales->hasSold()) {
+                throw ValidationException::withMessages(['currency' => 'Ya hay ventas en '.$before['currency'].'. Cambiarla mostraría esas ventas en otra moneda.']);
             }
             if (isset($changes['name'])) {
                 // La base solo deja cambiar el nombre, y solo el de esta institución

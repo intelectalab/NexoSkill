@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { Institution } from '../institution/api';
 import { useHead } from '../landing/head';
@@ -10,6 +10,7 @@ import { plain } from '../ui/plain';
 import { RichText } from '../ui/RichText';
 import { TextFiles } from '../ui/text/place';
 import { useLoad } from '../ui/useLoad';
+import { rememberUtm } from '../utm';
 import { type Page, type Stock, web } from './api';
 import type { Wanted } from './Courses';
 import { PublicPage } from './PublicPage';
@@ -20,6 +21,7 @@ const t = texts.page;
 /** La página pública, para quien llega sin ingresar. */
 export function Visit({ institution, onEnter }: { institution: Institution; onEnter: () => void }) {
   const [shown, error] = useLoad(web.visit, 'web');
+  useEffect(() => rememberUtm(), []);
   if (shown === null)
     return (
       <main className="grid min-h-dvh place-items-center p-6">
@@ -60,7 +62,10 @@ function Shown({
       />
       {asking && (
         <Dialog title={wanted ? t.askAbout(wanted.title) : t.ask} onClose={() => setAsking(null)}>
-          <AskForm send={(lead) => askInstitution(lead, wanted)} />
+          <AskForm
+            country={institution.country ?? 'PE'}
+            send={(lead) => askInstitution(lead, wanted)}
+          />
         </Dialog>
       )}
       {reading && (

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { type ApiError, asApiError } from '../http';
-import { soles } from '../leads/look';
+import { soles } from '../money';
 import { landingUrl } from '../place';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';

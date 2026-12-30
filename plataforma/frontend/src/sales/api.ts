@@ -51,8 +51,10 @@ export type SaleOrder = Order & { who: string };
 /** online: ahora mismo se puede pagar con tarjeta o Yape. */
 export type MyOrder = Order & { online: boolean };
 
-/** Lo que necesita el formulario de Culqi. */
+/** Lo que necesita el formulario de la pasarela. */
 export interface PayForm {
+  /** Se paga en la página de Mercado Pago, no aquí. */
+  away?: boolean;
   public_key: string;
   cents: number;
   total: string;
@@ -77,8 +79,12 @@ export interface PayResult {
   status: 'PAID' | 'CHALLENGE' | 'FAILED' | 'UNKNOWN';
   message: string | null;
 }
-/** La cuenta de Culqi de la institución. La llave privada nunca vuelve al navegador. */
+/** La cuenta con la que cobra la institución. La llave privada nunca vuelve al navegador. */
 export interface Connection {
+  provider?: 'CULQI' | 'MERCADOPAGO';
+  /** Entre cuánto y cuánto admite por cobro. */
+  least?: string;
+  most?: string;
   public_key: string;
   secret_last: string;
   live: boolean;
@@ -619,6 +625,12 @@ export const shop = {
     request<Data<PayResult>>('POST', `/purchases/${id}/online`, {
       body: { ...body, ...(parts > 1 ? { parts } : {}) },
     }).then(data),
+  /** A dónde ir a pagar, y cómo quedó al volver. */
+  leave: (id: string, parts: number) =>
+    request<Data<{ url: string }>>('POST', `/purchases/${id}/online/leave`, {
+      body: { parts },
+    }).then((r) => r.data.url),
+  back: (id: string) => request<Data<PayResult>>('POST', `/purchases/${id}/online/back`).then(data),
 };
 
 /** Lo cobrado en un periodo, en soles. */
@@ -700,7 +712,7 @@ export const sales = {
     }).then(data),
   online: (signal: AbortSignal) =>
     request<Data<Connection | null>>('GET', '/sales/online', { signal }),
-  connect: (body: { public_key: string; secret_key: string }) =>
+  connect: (body: { provider?: string; public_key?: string; secret_key: string }) =>
     request<Data<Connection | null>>('PUT', '/sales/online', { body }),
   disconnect: () => request<Data<Connection | null>>('DELETE', '/sales/online'),
   testPay: (body: PaySource) =>
@@ -709,12 +721,7 @@ export const sales = {
     request<Offers>('PUT', '/sales/instructions', { body: { instructions } }),
 };
 
-const soles = new Intl.NumberFormat('es-PE', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-/** «S/ 1,250.00», sin que se parta en dos líneas. */
-export const money = (amount: string) => `S/\u00a0${soles.format(Number(amount))}`;
+export { money } from '../money';
 
 /** Cuánto es cada cuota: lo que sobra va en la última, como lo reparte el servidor. */
 export function eachPart(total: string, parts: number): [each: string, last: string] {

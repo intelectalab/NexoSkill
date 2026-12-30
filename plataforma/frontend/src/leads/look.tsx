@@ -1,12 +1,12 @@
 import { type SelectHTMLAttributes, useState } from 'react';
 
 import { dayOf, shortDay } from '../dates';
-import { money } from '../sales/api';
+import { brief } from '../money';
 import type { Lead, Step } from './api';
 import { texts as t, type Whose } from './texts';
 
-/** «S/ 590» sin céntimos cuando no los hay, como se lee en una lista. */
-export const soles = (amount: string) => money(amount).replace(/\.00$/, '');
+/** En la moneda de quien la mira: «S/ 590» sin céntimos cuando no los hay, como se lee en una lista. */
+export const soles = (amount: string) => brief(amount);
 /** «Academia Cumbre» es la institución; de una persona interesada en un curso, su nombre. */
 export const titleOf = (lead: Pick<Lead, 'name' | 'interest'>, whose: Whose) =>
   whose === 'platform' ? (lead.interest ?? lead.name) : lead.name;

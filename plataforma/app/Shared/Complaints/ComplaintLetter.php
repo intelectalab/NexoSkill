@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\Complaints;
 
+use App\Shared\Money\Currency;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
@@ -15,7 +16,7 @@ use Illuminate\Support\Carbon;
 final class ComplaintLetter extends Mailable implements ShouldBeEncrypted
 {
     /** @param array<string, mixed> $sheet */
-    public function __construct(public readonly array $sheet, public readonly string $owner, public readonly string $color) {}
+    public function __construct(public readonly array $sheet, public readonly string $owner, public readonly string $color, public readonly Currency $currency = Currency::Sol) {}
 
     public function envelope(): Envelope
     {

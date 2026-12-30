@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Application;
 
+use App\Modules\Sales\Mail\CampaignLetter;
+use App\Modules\Tenancy\Application\Contracts\MailBrand;
 use App\Shared\Leads\LeadLetter;
 use App\Shared\Outbox\OutboxHandler;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +23,7 @@ final class LeadMail implements OutboxHandler
 
     public function handle(array $payload): void
     {
-        /** @var array{email: string, subject: string, body: string, author: string, answer_to: string|null} $payload */
-        Mail::to($payload['email'])->send(new LeadLetter($payload['subject'], $payload['body'], DB::table('tenants')->sole(['name'])->name, $payload['author'], $payload['answer_to']));
+        /** @var array{email: string, subject: string, body: string, author: string, answer_to: string|null, leave?: string} $payload */
+        Mail::to($payload['email'])->send(isset($payload['leave']) ? new CampaignLetter($payload['subject'], $payload['body'], MailBrand::now(), $payload['author'], $payload['answer_to'], $payload['leave']) : new LeadLetter($payload['subject'], $payload['body'], DB::table('tenants')->sole(['name'])->name, $payload['author'], $payload['answer_to']));
     }
 }

@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { PhoneField } from '../ui/PhoneField';
 import { TextArea } from '../ui/TextArea';
 import { useSubmit } from '../ui/useSubmit';
 import type { LeadInput } from './api';
@@ -21,11 +22,19 @@ export const blankLead: LeadInput = {
 };
 
 /** Pedir información sin tener cuenta. */
-export function AskForm({ send }: { send: (lead: LeadInput) => Promise<unknown> }) {
+export function AskForm({
+  send,
+  country: usual,
+}: {
+  send: (lead: LeadInput & { phone_country?: string }) => Promise<unknown>;
+  /** El país de la institución: sin él, el teléfono va como se escriba. */
+  country?: string | undefined;
+}) {
+  const [country, setCountry] = useState(usual ?? 'PE');
   const [draft, setDraft] = useState(blankLead);
   const [sent, setSent] = useState(false);
   const form = useSubmit(async () => {
-    await send(draft);
+    await send(usual === undefined ? draft : { ...draft, phone_country: country });
     setSent(true);
   });
   if (sent)
@@ -53,7 +62,27 @@ export function AskForm({ send }: { send: (lead: LeadInput) => Promise<unknown> 
         maxLength={254}
         {...field('email')}
       />
-      <Field label={texts.phone} type="tel" autoComplete="tel" maxLength={20} {...field('phone')} />
+      {usual === undefined ? (
+        <Field
+          label={texts.phone}
+          type="tel"
+          autoComplete="tel"
+          maxLength={20}
+          {...field('phone')}
+        />
+      ) : (
+        <PhoneField
+          label={texts.phone}
+          autoComplete="tel"
+          value={draft.phone}
+          country={country}
+          error={form.fields.phone}
+          onChange={(next) => {
+            setDraft((now) => ({ ...now, phone: next.phone }));
+            setCountry(next.country);
+          }}
+        />
+      )}
       <TextArea label={texts.message} rows={3} maxLength={1000} {...field('message')} />
       <div className="grid gap-1">
         <Check

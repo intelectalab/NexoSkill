@@ -22,7 +22,7 @@ final class InstitutionController
             ->join('tenant_settings', 'tenant_settings.tenant_id', '=', 'tenants.id')
             ->sole(['tenants.name', 'tenants.kind', 'tenant_settings.brand_color', 'tenant_settings.logo_file_id', 'tenant_settings.level', 'tenant_settings.style', 'tenant_settings.setup_at', 'tenant_settings.look_json', 'tenant_settings.classic_look',
                 'tenant_settings.template_json', 'tenant_settings.login_title', 'tenant_settings.login_text', 'tenant_settings.login_photo_id',
-                'tenant_settings.idle_minutes', 'tenant_settings.legal_name', 'tenant_settings.tax_id', 'tenant_settings.address', 'tenant_settings.kid_doors', 'tenant_settings.embed_sites']);
+                'tenant_settings.idle_minutes', 'tenant_settings.legal_name', 'tenant_settings.tax_id', 'tenant_settings.address', 'tenant_settings.kid_doors', 'tenant_settings.embed_sites', 'tenant_settings.country', 'tenant_settings.currency']);
 
         $ownBrand = $features->ownBrand();
 
@@ -56,6 +56,9 @@ final class InstitutionController
             'idle_minutes' => $institution->idle_minutes,
             // Lo que se comprueba antes de subir, y de qué sitios se puede incrustar algo en un texto
             'file_limits' => $limits->now(),
+            // Con qué moneda se escriben sus precios, y con qué prefijo se entiende un teléfono
+            'country' => $institution->country,
+            'currency' => $institution->currency,
             'embed_sites' => EmbedSites::of($institution->embed_sites),
             // Los que la ley pide en el libro de reclamaciones
             'legal' => ['name' => $institution->legal_name, 'tax_id' => $institution->tax_id, 'address' => $institution->address],

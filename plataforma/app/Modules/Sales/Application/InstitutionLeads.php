@@ -7,6 +7,7 @@ namespace App\Modules\Sales\Application;
 use App\Modules\Identity\Application\Contracts\OwnFields;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Sales\Domain\Events\LeadNeedsStaff;
+use App\Modules\Tenancy\Application\Contracts\LocalMoney;
 use App\Shared\Leads\LeadSide;
 use App\Shared\Outbox\Outbox;
 use App\Shared\Tenancy\TenantContext;
@@ -72,16 +73,33 @@ final readonly class InstitutionLeads implements LeadSide
         return $this->fields;
     }
 
+    public function country(): string
+    {
+        return $this->context->elevate(LocalMoney::country(...));
+    }
+
     public function products(): array
     {
         return array_values(DB::table('courses')->where('status', '<>', 'ARCHIVED')->selectRaw('id, title, false as bundle')->unionAll(DB::table('course_bundles')->selectRaw('id, title, true'))
             ->orderBy('title')->limit(1000)->get()->map(fn (stdClass $p): array => ['id' => $p->id, 'title' => $p->title, 'bundle' => $p->bundle])->all());
     }
 
+    /** Publicidad: con el logo de la institución, su formato y cómo darse de baja. */
+    public function advertise(string $email, string $subject, string $body, string $leave): void
+    {
+        $this->send($email, $subject, $body, ['leave' => $leave]);
+    }
+
     public function mail(string $email, string $subject, string $body): void
     {
+        $this->send($email, $subject, $body, []);
+    }
+
+    /** @param array<string, string> $more */
+    private function send(string $email, string $subject, string $body, array $more): void
+    {
         $id = (string) $this->context->userId();
-        $this->outbox->add(LeadMail::TOPIC, ['lead:'.Str::uuid() => ['email' => $email, 'subject' => $subject, 'body' => $body, 'author' => $this->me()['name'], 'answer_to' => $this->context->elevate(fn (): ?string => $this->people->describe([$id])[$id]['email'] ?? null)]]);
+        $this->outbox->add(LeadMail::TOPIC, ['lead:'.Str::uuid() => [...$more, 'email' => $email, 'subject' => $subject, 'body' => $body, 'author' => $this->me()['name'], 'answer_to' => $this->context->elevate(fn (): ?string => $this->people->describe([$id])[$id]['email'] ?? null)]]);
     }
 
     /**

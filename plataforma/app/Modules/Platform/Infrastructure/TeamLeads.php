@@ -67,6 +67,11 @@ final readonly class TeamLeads implements LeadSide
         return null;
     }
 
+    public function country(): ?string
+    {
+        return null;
+    }
+
     public function products(): array
     {
         return [];

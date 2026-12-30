@@ -43,6 +43,9 @@ interface LeadSide
      */
     public function own(): ?OwnFields;
 
+    /** El país de donde se entienden los teléfonos que llegan sin su prefijo. Null: no se comprueban (NexoSkill). */
+    public function country(): ?string;
+
     /** @return list<array{id: string, title: string, bundle: bool}> lo que se le puede ofrecer: cursos y paquetes */
     public function products(): array;
 

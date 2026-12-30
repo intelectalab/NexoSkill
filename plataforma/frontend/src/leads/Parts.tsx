@@ -82,12 +82,14 @@ export function Rows<T extends { id: string }>({
   );
 }
 
-export type ContactDraft = Record<'name' | 'job' | 'email' | 'phone', string>;
+export type ContactDraft = Record<'name' | 'job' | 'email' | 'phone', string> & { part?: string };
 /** De quién son los contactos: de un prospecto o de un cliente. */
 interface ContactBook<T> {
   save: (id: string | null, draft: ContactDraft) => Promise<T>;
   drop: (id: string) => Promise<T>;
   onSaved: (next: T) => void;
+  /** Se anota quién decide y quién solo gestiona. */
+  parts?: boolean;
 }
 
 export function Contacts<T>({ items, ...book }: ContactBook<T> & { items: Contact[] }) {
@@ -102,6 +104,7 @@ export function Contacts<T>({ items, ...book }: ContactBook<T> & { items: Contac
           <p className="break-words">
             <strong>{c.name}</strong>
             {c.job && ` · ${c.job}`}
+            {c.part && ` · ${t.contacts.parts[c.part]}`}
           </p>
           <p className="text-muted flex flex-wrap gap-x-4 break-all">
             {c.email && <a href={`mailto:${c.email}`}>{c.email}</a>}
@@ -116,6 +119,7 @@ export function Contacts<T>({ items, ...book }: ContactBook<T> & { items: Contac
 }
 
 function ContactForm<T>({
+  parts = false,
   save,
   contact,
   onSaved,
@@ -126,12 +130,13 @@ function ContactForm<T>({
     job: contact?.job ?? '',
     email: contact?.email ?? '',
     phone: contact?.phone ?? '',
+    ...(parts && { part: contact?.part ?? '' }),
   });
   const form = useSubmit(async () => {
     onSaved(await save(contact?.id ?? null, draft));
     onClose();
   });
-  const field = (name: keyof typeof draft) => ({
+  const field = (name: Exclude<keyof typeof draft, 'part'>) => ({
     value: draft[name],
     error: form.fields[name],
     onChange: (e: { target: { value: string } }) =>
@@ -143,6 +148,14 @@ function ContactForm<T>({
       <Field label={t.optional(t.contacts.job)} maxLength={80} {...field('job')} />
       <Field label={t.optional(t.email)} type="email" maxLength={254} {...field('email')} />
       <Field label={t.optional(t.phone)} type="tel" maxLength={20} {...field('phone')} />
+      {parts && (
+        <Select
+          label={t.contacts.part}
+          options={{ '': t.contacts.noPart, ...t.contacts.parts }}
+          value={draft.part ?? ''}
+          onChange={(e) => setDraft((now) => ({ ...now, part: e.target.value }))}
+        />
+      )}
     </Form>
   );
 }

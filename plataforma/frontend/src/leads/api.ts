@@ -1,3 +1,4 @@
+import { utm } from '../utm';
 import { asApiError, request } from '../http';
 import type { OwnField } from '../institution/api';
 import type { SolutionKind } from '../landing/api';
@@ -46,6 +47,8 @@ export interface Lead {
   own?: Record<string, string>;
   email: string | null;
   phone: string | null;
+  /** Con su país, solo dígitos. Null: no se sabe de qué país es. */
+  phone_full?: string | null;
   /** El curso que le interesa o, en NexoSkill, su institución. */
   interest: string | null;
   size: number | null;
@@ -73,6 +76,8 @@ export interface Contact {
   job: string | null;
   email: string | null;
   phone: string | null;
+  /** Quien decide la compra o quien solo la gestiona. */
+  part?: 'DECIDES' | 'HANDLES' | null;
 }
 export interface Proposal {
   id: string;
@@ -101,6 +106,10 @@ export interface OpenLead extends Lead {
   uses_now: string | null;
   /** Aceptó que le escriban. */
   consented: boolean;
+  /** Dónde trabaja. */
+  company?: string | null;
+  /** Lo que traía el enlace del anuncio por el que llegó. */
+  campaign?: Record<string, string> | null;
   lost_reason: string | null;
   notes: Note[];
   tasks: Task[];
@@ -120,6 +129,10 @@ export interface Filters {
   tag?: string;
   when?: string;
   q?: string;
+  /** Del anuncio por el que llegó. */
+  campaign?: string;
+  /** Parte del cargo de uno de sus contactos. */
+  job?: string;
   /** Por un dato propio: id del campo → lo que contiene. */
   own?: Record<string, string>;
 }
@@ -140,6 +153,10 @@ export interface CrmSetup {
   others?: string[];
   products?: { id: string; title: string; bundle: boolean }[];
   fields?: OwnField[];
+  campaigns?: string[];
+  country?: string | null;
+  /** Teléfonos que no dicen de qué país son. */
+  unsure_phones?: number;
   tags: string[];
   views: SavedView[];
   summary: {
@@ -180,9 +197,13 @@ export interface LeadDetails {
   /** Vacío: `interest` es un texto. */
   product: string;
   own: Record<string, string>;
+  company?: string;
+  phone_country?: string;
   contacts: { name: string; job: string; email: string; phone: string }[];
 }
 export type LeadChange = Partial<{
+  company: string;
+  phone_country: string;
   last_name: string;
   product: string;
   own: Record<string, string>;
@@ -220,6 +241,8 @@ export interface TaskInput {
 }
 export interface Imported {
   created: number;
+  /** Los que llegaron sin país en el teléfono: se tomó el de la institución. */
+  assumed?: number;
   repeated: { row: number; name: string }[];
   errors: { row: number; message: string }[];
 }
@@ -228,7 +251,7 @@ interface Data<T> {
   data: T;
 }
 const data = <T>(r: Data<T>) => r.data;
-const query = ({ own = {}, ...filters }: Filters, more: Record<string, string> = {}) =>
+export const filterQuery = ({ own = {}, ...filters }: Filters, more: Record<string, string> = {}) =>
   new URLSearchParams(
     [
       ...(Object.entries(filters) as [string, string][]),
@@ -252,17 +275,21 @@ const leadsAt = (base: string, path: string) => {
     files: `/api/v1${base}/files/`,
     setup: (signal: AbortSignal) => get<CrmSetup>('setup', signal),
     list: (filters: Filters, page: number, signal: AbortSignal) =>
-      request<LeadPage>('GET', `${base}?${query(filters, { page: String(page) }).toString()}`, {
-        signal,
-      }),
+      request<LeadPage>(
+        'GET',
+        `${base}?${filterQuery(filters, { page: String(page) }).toString()}`,
+        {
+          signal,
+        },
+      ),
     board: (f: Filters, signal: AbortSignal) =>
-      get<Column[]>(`board?${query(f).toString()}`, signal),
+      get<Column[]>(`board?${filterQuery(f).toString()}`, signal),
     agenda: (f: Filters, signal: AbortSignal) =>
-      get<Todo[]>(`agenda?${query(f).toString()}`, signal),
+      get<Todo[]>(`agenda?${filterQuery(f).toString()}`, signal),
     forecast: (f: Filters, signal: AbortSignal) =>
-      get<Forecast>(`forecast?${query(f).toString()}`, signal),
+      get<Forecast>(`forecast?${filterQuery(f).toString()}`, signal),
     exportUrl: (f: Filters, ids: string[] = []) => {
-      const wanted = query(f);
+      const wanted = filterQuery(f);
       ids.forEach((id) => wanted.append('ids[]', id));
       return `/api/v1${base}/export?${wanted.toString()}`;
     },
@@ -318,7 +345,15 @@ export const makeClient = (lead: string, body: object) =>
 
 export const askNexoSkill = (body: LeadInput & { kind: SolutionKind | ''; origin: Origin }) =>
   request<undefined>('POST', '/landing/leads', { body });
-export const askInstitution = (body: LeadInput, product: { id: string; bundle: boolean } | null) =>
+export const askInstitution = (
+  body: LeadInput & { phone_country?: string },
+  product: { id: string; bundle: boolean } | null,
+) =>
   request<undefined>('POST', '/web/leads', {
-    body: { ...body, product_id: product?.id ?? null, bundle: product?.bundle ?? false },
+    body: {
+      ...body,
+      product_id: product?.id ?? null,
+      bundle: product?.bundle ?? false,
+      utm: utm(),
+    },
   });

@@ -2,7 +2,7 @@ import type { CourseOffer, ModuleInput } from './api';
 
 /** «100», «100.5» o «100,50». */
 export const isPrice = (text: string) =>
-  /^\d{1,6}([.,]\d{1,2})?$/.test(text.trim()) && Number(text.replace(',', '.')) > 0;
+  /^\d{1,8}([.,]\d{1,2})?$/.test(text.trim()) && Number(text.replace(',', '.')) > 0;
 export const priceOf = (text: string) => text.trim().replace(',', '.');
 /** «150.00» se escribe «150». */
 export const short = (amount: string) => amount.replace(/\.00$/, '');

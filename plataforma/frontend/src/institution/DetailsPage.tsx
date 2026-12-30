@@ -7,6 +7,8 @@ import { request } from '../http';
 import type { KidWay } from '../kids/api';
 import { KidWays } from '../kids/KidWays';
 import { useMay } from '../permissions';
+import { countries, countryNames, setCountry } from '../countries';
+import { currencies, type Currency, inMoney, setCurrency } from '../money';
 import { hrefOf } from '../router';
 import { useFeature, useSay } from '../template';
 import type { Level } from '../theme/palette';
@@ -35,6 +37,8 @@ interface Details {
   contact_email: string | null;
   contact_phone: string | null;
   timezone: string;
+  country?: string;
+  currency?: Currency;
   open_signup: boolean;
   google_login: boolean;
   microsoft_login?: boolean;
@@ -48,7 +52,16 @@ interface Loading {
   google_ready: boolean;
   microsoft_ready?: boolean;
   kid_doors?: KidWay[];
+  /** Con algo vendido, la moneda ya no cambia. */
+  has_sold?: boolean;
 }
+
+const currencyNames = Object.fromEntries(
+  Object.entries(currencies).map(([code, { name, symbol }]) => [
+    code,
+    `${name.charAt(0).toUpperCase()}${name.slice(1)} (${symbol})`,
+  ]),
+);
 
 /** Quién es la institución y cómo se entra a ella. */
 export function DetailsPage({ onSaved }: { onSaved: (changes: Partial<Institution>) => void }) {
@@ -86,6 +99,7 @@ function Form({
   const people = useMay('people.manage');
   const exports = useMay('reports.view') && people;
   const children = draft.level === 'KINDER';
+  const peru = (draft.country ?? 'PE') === 'PE';
   const microsoft = draft.microsoft_login === true && loaded.microsoft_ready === true;
   const form = useSubmit(async () => {
     const { data } = await request<Loading>('PUT', '/institution/details', {
@@ -93,7 +107,11 @@ function Form({
     });
     setDraft(data);
     setIdle(String(data.idle_minutes ?? ''));
+    setCurrency(data.currency);
+    setCountry(data.country);
     onSaved({
+      ...(data.currency && { currency: data.currency }),
+      ...(data.country && { country: data.country }),
       name: data.name,
       signup: data.open_signup,
       google: data.google_login && loaded.google_ready,
@@ -136,7 +154,12 @@ function Form({
           </p>
           <Field label={t.legalName} maxLength={150} {...text('legal_name')} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t.taxId} inputMode="numeric" maxLength={11} {...text('tax_id')} />
+            <Field
+              label={peru ? t.taxId : t.taxIdElse}
+              {...(peru && { inputMode: 'numeric' })}
+              maxLength={peru ? 11 : 20}
+              {...text('tax_id')}
+            />
             <Field label={t.phone} type="tel" maxLength={20} {...text('contact_phone')} />
           </div>
           <Field label={t.street} hint={t.legalHint} maxLength={200} {...text('address')} />
@@ -204,6 +227,32 @@ function Form({
 
           <section className={box}>
             <h2 className="text-2xl font-bold">{t.region}</h2>
+            {draft.country !== undefined && (
+              <Select
+                label={t.country}
+                hint={t.countryHint}
+                options={countryNames}
+                value={draft.country}
+                error={form.fields.country}
+                onChange={(e) => {
+                  const country = e.target.value;
+                  const usual = countries[country]?.[2];
+                  // El país trae su moneda, salvo que ya haya ventas en otra
+                  change({ country, ...(usual && !loaded.has_sold && { currency: usual }) });
+                }}
+              />
+            )}
+            {draft.currency !== undefined && (
+              <Select
+                label={t.currency}
+                hint={loaded.has_sold ? t.currencySold : t.currencyHint}
+                options={currencyNames}
+                value={draft.currency}
+                disabled={loaded.has_sold}
+                error={form.fields.currency}
+                onChange={(e) => change({ currency: e.target.value as Currency })}
+              />
+            )}
             <Select
               label={t.zone}
               options={{
@@ -255,7 +304,7 @@ function Form({
         <section className={box}>
           <h2 className="text-2xl font-bold">{t.payments}</h2>
           <p>
-            {t.paymentsDetail}{' '}
+            {inMoney(t.paymentsDetail)}{' '}
             <Link to="/ventas/precios" className="text-brand-ink font-semibold underline">
               {t.sales}
             </Link>

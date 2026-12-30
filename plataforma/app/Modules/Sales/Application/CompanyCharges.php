@@ -9,6 +9,7 @@ use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Sales\Domain\Events\PaymentsCompleted;
 use App\Modules\Sales\Domain\ModulePlan;
 use App\Modules\Sales\Domain\Money;
+use App\Modules\Tenancy\Application\Contracts\LocalMoney;
 use App\Shared\Outbox\Outbox;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -224,6 +225,7 @@ final readonly class CompanyCharges
         }
         $owner = (string) DB::table('tenants')->value('name');
         $day = implode('/', array_reverse(explode('-', (string) $due->due_on)));
+        $money = LocalMoney::write(...);
         $modules = DB::table('sales_company_charge_modules')->where('charge_id', $due->charge_id)->orderBy('title')->pluck('title')->all();
         $people = DB::table('sales_company_charge_people')->where('charge_id', $due->charge_id)->where('amount', '>', 0)->count();
         $how = DB::table('sales_settings')->value('instructions');
@@ -233,7 +235,7 @@ final readonly class CompanyCharges
             default => "Vence el $day el pago de «{$due->title}»",
         };
         $body = implode("\n\n", array_filter([
-            "{$company->name}: el cobro {$due->part} de {$due->parts} de «{$due->title}» es de S/ {$due->total}, por $people ".($people === 1 ? 'persona' : 'personas').". Vence el $day.",
+            "{$company->name}: el cobro {$due->part} de {$due->parts} de «{$due->title}» es de {$money($due->total)}, por $people ".($people === 1 ? 'persona' : 'personas').". Vence el $day.",
             $modules === [] ? null : 'Con este pago se abre a su personal: '.implode(', ', $modules).'.',
             is_string($how) ? "Cómo pagar:\n$how" : null,
         ]));

@@ -64,6 +64,9 @@ export interface Institution {
   legal?: { name: string | null; tax_id: string | null; address: string | null };
   /** Cuánto puede pesar lo que se sube, en MB. */
   file_limits?: Limits;
+  /** De dónde es, y en qué moneda están sus precios. */
+  country?: string;
+  currency?: string;
   /** De qué sitios se puede incrustar algo en un texto. */
   embed_sites?: Site[];
 }

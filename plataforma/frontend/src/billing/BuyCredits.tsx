@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { type Pack, shop, teacherShop } from '../ai/api';
 import { credits, texts } from '../ai/texts';
 import { day } from '../dates';
-import { soles } from '../leads/look';
+import { soles } from '../money';
 import { Tag } from '../participation/common';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';

@@ -4,7 +4,7 @@ import { Check, X } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
-import { soles } from '../leads/look';
+import { soles } from '../money';
 import { Tag } from '../participation/common';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';

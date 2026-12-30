@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { card, Tag } from '../participation/common';
+import { currency, money } from '../money';
 import { hrefOf } from '../router';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
@@ -8,6 +9,7 @@ import { Confirm } from '../ui/Confirm';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Connection, sales } from './api';
@@ -15,7 +17,7 @@ import { TEST_PAY_PATH, texts } from './texts';
 
 const t = texts.online;
 
-/** La cuenta de Culqi de la institución: conectarla, probarla y quitarla. */
+/** La cuenta con la que cobra la institución: conectarla, probarla y quitarla. */
 export function Online() {
   const say = useSay();
   const [loaded, error, set] = useLoad(sales.online, 'online');
@@ -41,7 +43,21 @@ export function Online() {
                 <Tag ok warn={!data.live}>
                   {data.live ? t.live : t.trial}
                 </Tag>
-                <p>{say(data.live ? t.liveNow : t.trialNow)}</p>
+                <p className="font-semibold">
+                  {t.accountOf(t.providers[data.provider ?? 'CULQI'] ?? '')}
+                </p>
+                <p>
+                  {say(
+                    data.live
+                      ? t.liveNow
+                      : data.provider === 'MERCADOPAGO'
+                        ? t.awayTrial
+                        : t.trialNow,
+                  )}
+                </p>
+                {data.provider === 'MERCADOPAGO' && data.least && data.most && (
+                  <p>{t.range(money(data.least), money(data.most))}</p>
+                )}
                 <p className="text-muted break-all">
                   {data.public_key}
                   <br />
@@ -49,7 +65,7 @@ export function Online() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                {!data.live && (
+                {!data.live && data.provider !== 'MERCADOPAGO' && (
                   // Sin Link: la página de pago se carga entera
                   <a
                     href={hrefOf(TEST_PAY_PATH)}
@@ -89,31 +105,54 @@ function Keys({
   onSaved: (next: { data: Connection | null }) => void;
   onClose: (() => void) | null;
 }) {
+  // Fuera del Perú, Culqi no cobra
+  const [provider, setProvider] = useState(currency() === 'PEN' ? 'CULQI' : 'MERCADOPAGO');
+  const away = provider === 'MERCADOPAGO';
   const [publicKey, setPublicKey] = useState('');
   const [secretKey, setSecretKey] = useState('');
   const form = useSubmit(async () => {
-    onSaved(await sales.connect({ public_key: publicKey, secret_key: secretKey }));
+    onSaved(
+      await sales.connect(
+        away
+          ? { provider, secret_key: secretKey }
+          : { public_key: publicKey, secret_key: secretKey },
+      ),
+    );
   });
   return (
     <form onSubmit={form.onSubmit} noValidate className="grid gap-4">
-      <p>{t.where}</p>
+      {currency() === 'PEN' && (
+        <Select
+          label={t.provider}
+          hint={t.choose[provider]}
+          options={t.providers}
+          value={provider}
+          onChange={(e) => {
+            setProvider(e.target.value);
+            setSecretKey('');
+          }}
+        />
+      )}
+      <p>{away ? t.awayWhere : t.where}</p>
       {form.message && <Notice>{form.message}</Notice>}
+      {!away && (
+        <Field
+          label={t.publicKey}
+          hint={t.publicHint}
+          value={publicKey}
+          maxLength={100}
+          autoComplete="off"
+          spellCheck={false}
+          error={form.fields.public_key}
+          onChange={(e) => setPublicKey(e.target.value)}
+        />
+      )}
       <Field
-        label={t.publicKey}
-        hint={t.publicHint}
-        value={publicKey}
-        maxLength={100}
-        autoComplete="off"
-        spellCheck={false}
-        error={form.fields.public_key}
-        onChange={(e) => setPublicKey(e.target.value)}
-      />
-      <Field
-        label={t.secretKey}
-        hint={t.secretHint}
+        label={away ? t.accessKey : t.secretKey}
+        hint={away ? t.accessHint : t.secretHint}
         type="password"
         value={secretKey}
-        maxLength={100}
+        maxLength={220}
         // Para que el navegador no ofrezca guardarla como contraseña de la persona
         autoComplete="new-password"
         error={form.fields.secret_key}

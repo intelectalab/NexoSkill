@@ -13,6 +13,7 @@ import { useLoad } from '../ui/useLoad';
 import { Agenda } from './Agenda';
 import type { CrmSetup, Filters, Lead, LeadsApi } from './api';
 import { Board } from './Board';
+import { Campaigns, campaignTexts, Phones } from './Campaigns';
 import { LeadCard, type MakeClient } from './LeadCard';
 
 import { List } from './List';
@@ -25,7 +26,7 @@ import { Add, Import, SaveView, Stages } from './Panels';
 import { texts as t, type Whose } from './texts';
 
 type Look = keyof typeof t.looks;
-type Showing = 'add' | 'import' | 'stages' | 'view' | 'unview' | 'fields';
+type Showing = 'campaign' | 'phones' | 'add' | 'import' | 'stages' | 'view' | 'unview' | 'fields';
 const action =
   'rounded-button border-line hover:bg-soft inline-flex min-h-12 items-center border-2 px-6 font-semibold no-underline';
 const same = (a: Filters, b: Filters) => {
@@ -164,6 +165,11 @@ export function Leads({
             <a href={hrefOf(api.exportUrl(wanted))} download className={action}>
               {t.export}
             </a>
+            {whose !== 'platform' && (
+              <Button look="plain" onClick={() => setShowing('campaign')}>
+                {campaignTexts.open}
+              </Button>
+            )}
             <Button onClick={() => setShowing('add')}>{t.add}</Button>
           </div>
         </header>
@@ -267,6 +273,18 @@ export function Leads({
             onChange={filter}
           />
         </div>
+        {(setup?.unsure_phones ?? 0) > 0 && (
+          <p className="bg-warn-soft flex flex-wrap items-center gap-x-3 rounded-xl px-4 py-1">
+            {campaignTexts.phones.warn(setup?.unsure_phones ?? 0)}
+            <button
+              type="button"
+              onClick={() => setShowing('phones')}
+              className="min-h-11 font-semibold underline"
+            >
+              {campaignTexts.phones.fix}
+            </button>
+          </p>
+        )}
         {(problem ?? setupError) && <Notice>{problem ?? setupError}</Notice>}
         <p role="status" className={said ? 'text-ok font-semibold' : 'sr-only'}>
           {said}
@@ -336,6 +354,16 @@ export function Leads({
               if (isNew) reload();
               navigate(`${api.path}/${id}`);
             }}
+            onClose={() => setShowing(null)}
+          />
+        )}
+        {showing === 'campaign' && (
+          <Campaigns filters={wanted} onSent={reload} onClose={() => setShowing(null)} />
+        )}
+        {showing === 'phones' && (
+          <Phones
+            country={setup?.country ?? 'PE'}
+            onDone={reload}
             onClose={() => setShowing(null)}
           />
         )}
@@ -479,6 +507,19 @@ function FilterRow({
         {whose === 'platform'
           ? pick('plan', f.plan, plain(setup?.plans ?? []))
           : pick('plan', f.interest, plain(setup?.interests ?? []), plain(setup?.others ?? []))}
+        {whose !== 'platform' &&
+          (setup?.campaigns?.length ?? 0) > 0 &&
+          pick('campaign', f.campaign, plain(setup?.campaigns ?? []))}
+        {whose !== 'platform' && (
+          <input
+            aria-label={f.job}
+            placeholder={f.job}
+            value={filters.job ?? ''}
+            maxLength={80}
+            onChange={(e) => onChange({ ...filters, job: e.target.value })}
+            className="border-line bg-surface min-h-11 rounded-xl border px-3 sm:w-32"
+          />
+        )}
         {(setup?.fields ?? []).map((field) => {
           const value = filters.own?.[field.id] ?? '';
           const set = (next: string) =>

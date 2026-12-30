@@ -76,4 +76,10 @@ export const monthly = {
     request<Data<MonthForm>>('GET', `${of(child)}/${id}/online`, { signal }).then(data),
   pay: (id: string, child: string | null, body: PaySource) =>
     request<Data<PayResult>>('POST', `${of(child)}/${id}/online`, { body }).then(data),
+  leave: (id: string, child: string | null) =>
+    request<Data<{ url: string }>>('POST', `${of(child)}/${id}/online/leave`).then(
+      (r) => r.data.url,
+    ),
+  back: (id: string, child: string | null) =>
+    request<Data<PayResult>>('POST', `${of(child)}/${id}/online/back`).then(data),
 };

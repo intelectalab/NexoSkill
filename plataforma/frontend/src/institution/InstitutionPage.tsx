@@ -6,7 +6,9 @@ import { type Faces, kids, type Remembered } from '../kids/api';
 import { FacesPage, GardenDoor, RememberedPage } from '../kids/FacesPage';
 import { KidsHome } from '../kids/KidsHome';
 import { texts as kidsTexts } from '../kids/texts';
+import { setCountry } from '../countries';
 import { setLimits } from '../limits';
+import { setCurrency } from '../money';
 import { moodle } from '../moodle/api';
 import { ChooseForMoodle } from '../moodle/ChooseForMoodle';
 import { landingUrl } from '../place';
@@ -259,6 +261,8 @@ function Pages({ onSites }: { onSites: (sites: Site[]) => void }) {
       )
         setView({ kind: 'garden' });
       setLimits(institution.file_limits);
+      setCurrency(institution.currency);
+      setCountry(institution.country);
       if (institution.embed_sites) onSites(institution.embed_sites);
       setState({ kind: 'ready', institution });
     };

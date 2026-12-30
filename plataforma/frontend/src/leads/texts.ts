@@ -140,6 +140,8 @@ export const texts = {
     source: 'Origen',
     plan: 'Plan',
     interest: 'Interés',
+    campaign: 'Campaña',
+    job: 'Cargo',
     offered: 'Cursos y paquetes',
     others: 'Lo que piden y no ofreces',
     when: 'Fecha',
@@ -294,6 +296,10 @@ export const texts = {
     plan: 'Plan',
     ruc: 'RUC o DNI',
     city: 'Ciudad',
+    worksAt: 'Empresa donde trabaja (opcional)',
+    worksAtHint:
+      'Aunque todavía no sea tu cliente. Así ves si varios de la misma empresa preguntaron.',
+    came: 'Llegó por la campaña',
     uses: 'Qué plataforma usa hoy',
     tags: 'Etiquetas',
     tagsHint: 'Separadas por comas.',
@@ -302,6 +308,9 @@ export const texts = {
     saved: 'Guardado.',
   },
   contacts: {
+    part: 'Qué papel tiene',
+    noPart: 'No se sabe',
+    parts: { DECIDES: 'Decide la compra', HANDLES: 'Solo la gestiona' },
     others: 'Otros contactos',
     othersDetail: 'Si es una empresa, con quién más se habla: quien decide, quien coordina.',
     none: 'Agrega a quién más conoces ahí: quien decide, quien paga.',
@@ -370,6 +379,10 @@ export const texts = {
     } satisfies Record<StageKind, string>,
   },
   importing: {
+    assumed: (n: number, place: string) =>
+      n === 1
+        ? `1 teléfono llegó sin país: se tomó el de ${place}.`
+        : `${String(n)} teléfonos llegaron sin país: se tomó el de ${place}.`,
     title: 'Importar interesados',
     about:
       'Sube un Excel o un CSV. La primera fila lleva los títulos: Nombre y Correo o Teléfono son obligatorios.',

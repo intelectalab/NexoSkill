@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Field } from '../ui/Field';
+import { country } from '../countries';
 import { Notice } from '../ui/Notice';
+import { PhoneField } from '../ui/PhoneField';
 import { Select } from '../ui/Select';
 import { useSubmit } from '../ui/useSubmit';
 import type { CrmSetup, LeadChange, LeadsApi, OpenLead } from './api';
@@ -44,19 +46,30 @@ export function DataForm({
     ruc: lead.ruc ?? '',
     city: lead.city ?? '',
     uses_now: lead.uses_now ?? '',
+    company: lead.company ?? '',
+    phone_country: country(),
     tags: lead.tags.join(', '),
     no_contact: lead.no_contact,
   });
   const [saved, setSaved] = useState(false);
   const form = useSubmit(async () => {
-    const { kind, tags, other, last_name, product, own, ...rest } = draft;
+    const { kind, tags, other, last_name, product, own, company, phone_country, ...rest } = draft;
     const list = tags.split(',').map((x) => x.trim());
     // Eligió «Otro» y no escribió qué: no le interesa nada todavía
     if (other && !rest.interest.trim()) rest.interest = '';
     const body: LeadChange = {
       ...rest,
       tags: [...new Set(list.filter(Boolean))],
-      ...(platform ? { kind } : { last_name, product, own }),
+      ...(platform
+        ? { kind }
+        : {
+            last_name,
+            product,
+            own,
+            company,
+            // Solo si lo escribió de nuevo: el que ya tenía su país lo conserva
+            ...((rest.phone !== (lead.phone ?? '') || !lead.phone_full) && { phone_country }),
+          }),
     };
     onSaved(await api.change(lead.id, body));
     setSaved(true);
@@ -93,7 +106,17 @@ export function DataForm({
           </>
         )}
         <Field label={t.email} type="email" maxLength={254} {...field('email')} />
-        <Field label={t.phone} type="tel" maxLength={20} {...field('phone')} />
+        {platform || (lead.phone_full && draft.phone === lead.phone) ? (
+          <Field label={t.phone} type="tel" maxLength={20} {...field('phone')} />
+        ) : (
+          <PhoneField
+            label={t.phone}
+            value={draft.phone}
+            country={draft.phone_country}
+            error={form.fields.phone}
+            onChange={(next) => set({ phone: next.phone, phone_country: next.country })}
+          />
+        )}
         {platform && (
           <>
             <Select label={t.kind} options={{ '': t.noKind, ...texts.kinds }} {...field('kind')} />
@@ -114,7 +137,11 @@ export function DataForm({
         />
         <Field label={t.ruc} inputMode="numeric" maxLength={11} {...field('ruc')} />
         <Field label={t.city} maxLength={80} {...field('city')} />
-        {platform && <Field label={t.uses} maxLength={80} {...field('uses_now')} />}
+        {platform ? (
+          <Field label={t.uses} maxLength={80} {...field('uses_now')} />
+        ) : (
+          <Field label={t.worksAt} maxLength={160} {...field('company')} />
+        )}
         <Select label={t.source} options={texts.sources} {...field('source')} />
         <OwnInputs
           fields={setup.fields ?? []}
